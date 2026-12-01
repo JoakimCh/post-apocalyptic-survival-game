@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildChunk, CHUNK_SIZE } from '../src/terrain.js';
+import { buildChunk, CHUNK_SIZE, meshHeight, terrainAt, worldAtRegion } from '../src/terrain.js';
 import { ChunkStream } from '../src/stream.js';
+import { PLANT_STRIDE, scatterVegetation } from '../src/vegetation-data.js';
 
 const vertex = (buffer, index) => Array.from(buffer.slice(3 * index, 3 * index + 3));
 
@@ -56,4 +57,49 @@ test('stream requests nearby chunks, rejects stale work, and unloads distant mes
   stream.update(CHUNK_SIZE * 11, 0);
   assert.equal(stream.active.size, 6);
   assert.equal(removed.length, 4);
+});
+
+test('settlement cores are flat and connected by gently graded winding valleys', () => {
+  for (const seed of [42, -15, 20261201]) {
+    const height = (x, z) => terrainAt(x, z, seed).height;
+    for (const [ix, iz] of [[-1, -1], [0, 0], [1, 0], [0, 1]]) {
+      const { x, z } = worldAtRegion(ix, iz, seed);
+      for (const [dx, dz] of [[30, 0], [-30, 0], [0, 30], [0, -30]]) {
+        assert.equal(height(x + dx, z + dz), height(x, z));
+      }
+    }
+    for (const [dx, dz] of [[1, 0], [0, 1]]) {
+      let a = worldAtRegion(-1, -1, seed);
+      for (let i = 1; i <= 128; i++) {
+        const b = worldAtRegion(-1 + dx * i / 128, -1 + dz * i / 128, seed);
+        const grade = Math.abs(height(b.x, b.z) - height(a.x, a.z)) / Math.hypot(a.x - b.x, a.z - b.z);
+        assert.ok(grade < 0.06, `grade ${grade} for seed ${seed} at ${i}`);
+        a = b;
+      }
+    }
+    const valley = worldAtRegion(0.5, 0, seed);
+    let peak = -Infinity;
+    for (let col = 2; col <= 8; col++) {
+      for (let row = 2; row <= 8; row++) {
+        const point = worldAtRegion(col / 10, row / 10, seed);
+        peak = Math.max(peak, height(point.x, point.z));
+      }
+    }
+    assert.ok(peak - height(valley.x, valley.z) > 100);
+  }
+});
+
+test('vegetation regenerates inside its owning chunk and sits on the rendered terrain', () => {
+  const seed = 20261201;
+  const { positions } = buildChunk(1, 0, seed);
+  const plants = scatterVegetation(1, 0, seed, positions);
+  assert.deepEqual(scatterVegetation(1, 0, seed, positions), plants);
+  assert.ok(plants.scrub.length > 0);
+  for (const group of [plants.scrub, plants.snags]) {
+    for (let i = 0; i < group.length; i += PLANT_STRIDE) {
+      const [x, y, z] = group.subarray(i, i + PLANT_STRIDE);
+      assert.ok(x >= 0 && x < CHUNK_SIZE && z >= 0 && z < CHUNK_SIZE);
+      assert.ok(Math.abs(y - (meshHeight(positions, x, z) - 0.035)) < 0.0001);
+    }
+  }
 });

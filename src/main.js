@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { CHUNK_SIZE, heightAt, indices } from './terrain.js';
+import { CHUNK_SIZE, heightAt, indices, terrainAt, terrainUVs, worldAtRegion } from './terrain.js';
 import { ChunkStream } from './stream.js';
+import { createTerrainMaterial } from './surface.js';
+import { createVegetation } from './vegetation.js';
 import './style.css';
 
 const stats = document.querySelector('#stats');
@@ -27,7 +29,7 @@ function start() {
   const radius = 4;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9a947f);
-  scene.fog = new THREE.Fog(0x9a947f, 285, 495);
+  scene.fog = new THREE.Fog(0x9a947f, 315, 515);
   scene.add(new THREE.HemisphereLight(0xf6e9d1, 0x695643, 1.5));
   const sun = new THREE.DirectionalLight(0xffdcb7, 2.1);
   sun.position.set(-220, 135, 80);
@@ -35,7 +37,8 @@ function start() {
 
   const camera = new THREE.PerspectiveCamera(57, 1, 0.5, 600);
   camera.rotation.order = 'YXZ';
-  camera.position.set(64, heightAt(64, 64, seed) + 55, 64);
+  const start = worldAtRegion(0, 0, seed);
+  camera.position.set(start.x, heightAt(start.x, start.z, seed) + 42, start.z);
   camera.rotation.set(-0.24, Math.PI * 0.15, 0);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
   renderer.setClearColor(scene.background);
@@ -51,25 +54,30 @@ function start() {
   addEventListener('resize', resize);
   resize();
 
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+  const material = createTerrainMaterial(seed);
+  const vegetation = createVegetation();
   const worker = new Worker(new URL('./terrain-worker.js', import.meta.url), { type: 'module' });
   const stream = new ChunkStream({
     radius,
     request: ({ x, z }) => worker.postMessage({ x, z, seed }),
-    add: ({ x, z, positions, normals, colors }) => {
+    add: ({ x, z, positions, normals, colors, scrub, snags }) => {
       const geometry = new THREE.BufferGeometry();
       geometry.setIndex(new THREE.BufferAttribute(indices, 1));
       geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
       geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
       geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geometry.setAttribute('uv', new THREE.BufferAttribute(terrainUVs, 2));
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.set(x * CHUNK_SIZE, 0, z * CHUNK_SIZE);
+      const plants = vegetation(scrub, snags);
+      mesh.add(plants);
       scene.add(mesh);
-      return mesh;
+      return { mesh, plants };
     },
-    remove: mesh => {
+    remove: ({ mesh, plants }) => {
       scene.remove(mesh);
       mesh.geometry.dispose();
+      for (const instances of plants.children) instances.dispose();
     },
   });
   worker.onmessage = ({ data }) => stream.receive(data);
@@ -139,14 +147,23 @@ function start() {
     ).normalize().applyAxisAngle(THREE.Object3D.DEFAULT_UP, camera.rotation.y);
     camera.position.addScaledVector(movement, delta * (held('ShiftLeft', 'ShiftRight') ? 240 : 65));
     const { x, z } = camera.position;
-    camera.position.y = Math.max(camera.position.y, heightAt(x, z, seed) + 5);
+    const terrain = terrainAt(x, z, seed);
+    camera.position.y = Math.max(camera.position.y, terrain.height + 5);
 
     stream.update(x, z);
     stream.pump();
+    for (const { mesh, plants } of stream.active.values()) {
+      const nearestX = THREE.MathUtils.clamp(x, mesh.position.x, mesh.position.x + CHUNK_SIZE);
+      const nearestZ = THREE.MathUtils.clamp(z, mesh.position.z, mesh.position.z + CHUNK_SIZE);
+      plants.visible = (x - nearestX) ** 2 + (z - nearestZ) ** 2 < 160 ** 2;
+    }
     renderer.render(scene, camera);
     if (now >= nextStats) {
       nextStats = now + 180;
-      stats.textContent = `Seed ${seed} · Chunk ${stream.center} · ${stream.active.size}/${stream.wanted.size} loaded`;
+      const landform = terrain.site >= 0.99 ? 'Settlement shelf'
+        : terrain.upland < 0.15 ? 'Valley floor'
+          : 'Highlands';
+      stats.textContent = `Seed ${seed} · Chunk ${stream.center} · ${stream.active.size}/${stream.wanted.size} loaded · ${landform}`;
     }
   });
 }

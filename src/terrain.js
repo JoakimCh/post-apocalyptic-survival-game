@@ -3,7 +3,7 @@ const SEGMENTS = 32;
 const STRIDE = SEGMENTS + 1;
 const STEP = CHUNK_SIZE / SEGMENTS;
 
-function randomAt(x, z, seed) {
+export function randomAt(x, z, seed) {
   let value = Math.imul(x, 0x45d9f3b) ^ Math.imul(z, 0x27d4eb2d) ^ seed;
   value = Math.imul(value ^ (value >>> 16), 0x45d9f3b);
   return ((value ^ (value >>> 16)) >>> 0) / 0x100000000;
@@ -12,28 +12,68 @@ function randomAt(x, z, seed) {
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = t => t * t * (3 - 2 * t);
 
-function noise(x, z, seed) {
+export function noise(x, z, seed, period = 0) {
   const ix = Math.floor(x);
   const iz = Math.floor(z);
   const tx = smooth(x - ix);
   const tz = smooth(z - iz);
-  return mix(
-    mix(randomAt(ix, iz, seed), randomAt(ix + 1, iz, seed), tx),
-    mix(randomAt(ix, iz + 1, seed), randomAt(ix + 1, iz + 1, seed), tx),
-    tz,
-  );
+  const x0 = period ? ((ix % period) + period) % period : ix;
+  const z0 = period ? ((iz % period) + period) % period : iz;
+  const x1 = period ? (x0 + 1) % period : ix + 1;
+  const z1 = period ? (z0 + 1) % period : iz + 1;
+  return mix(mix(randomAt(x0, z0, seed), randomAt(x1, z0, seed), tx),
+    mix(randomAt(x0, z1, seed), randomAt(x1, z1, seed), tx), tz);
+}
+
+const REGION_SIZE = 1152;
+const blend = (from, to, value) => smooth(Math.max(0, Math.min(1, (value - from) / (to - from))));
+const regionOffset = (x, z, seed) => 530 * (noise(x / 1536, z / 1536, seed) - 0.5);
+
+export function worldAtRegion(u, v, seed) {
+  const targetX = u * REGION_SIZE;
+  const targetZ = v * REGION_SIZE;
+  let x = targetX;
+  let z = targetZ;
+  // Invert the warp to locate a valley or settlement shelf in world coordinates.
+  for (let t = 0; t < 12; t++) {
+    [x, z] = [targetX - regionOffset(x, z, seed ^ 0x41a99),
+      targetZ - regionOffset(x, z, seed ^ 0x934b5)];
+  }
+  return { x, z };
+}
+
+export function terrainAt(x, z, seed) {
+  // Sample a continuous warped regional grid so corridors remain connected across chunks.
+  const u = (x + regionOffset(x, z, seed ^ 0x41a99)) / REGION_SIZE;
+  const v = (z + regionOffset(x, z, seed ^ 0x934b5)) / REGION_SIZE;
+  const ix = Math.round(u);
+  const iz = Math.round(v);
+  const dx = Math.abs(u - ix) * REGION_SIZE;
+  const dz = Math.abs(v - iz) * REGION_SIZE;
+  const siteRadius = mix(52, 139, randomAt(ix, iz, seed ^ 0x9dc71));
+  const site = 1 - blend(siteRadius, siteRadius + 75, Math.hypot(dx, dz));
+  const upland = blend(35, 415, Math.min(dx, dz)) * (1 - site);
+  const floor = 17 + 35 * mix(noise(u / 3, v / 3, seed ^ 0x2fc14),
+    noise(ix / 3, iz / 3, seed ^ 0x2fc14), site);
+  const ridge = (1 - Math.abs(2 * noise(x / 395, z / 395, seed ^ 0x25d11) - 1)) ** 4;
+  const relief = 50 + 200 * ridge + 85 * noise(x / 610, z / 610, seed);
+  const detail = noise(x / 67, z / 67, seed ^ 0x70291) +
+    0.25 * noise(x / 23, z / 23, seed ^ 0x6a527);
+  return { height: floor + upland * relief + detail * (0.65 + 11 * upland) * (1 - site),
+    site, upland };
 }
 
 export function heightAt(x, z, seed) {
-  const region = noise(x / 900, z / 900, seed);
-  const hills = noise(x / 270, z / 270, seed ^ 0x2fc14);
-  const ridge = 1 - Math.abs(2 * noise(x / 390, z / 390, seed ^ 0x25d11) - 1);
-  const details = noise(x / 74, z / 74, seed ^ 0x70291) * 10 +
-    noise(x / 24, z / 24, seed ^ 0x6a527) * 2;
-  return (region - 0.5) * 95 + hills * 42 + ridge ** 4 * (22 + 115 * region) + details;
+  return terrainAt(x, z, seed).height;
 }
 
 export const indices = new Uint16Array(SEGMENTS * SEGMENTS * 6);
+export const terrainUVs = new Float32Array(STRIDE ** 2 * 2);
+for (let row = 0; row < STRIDE; row++) {
+  for (let col = 0; col < STRIDE; col++) {
+    terrainUVs.set([col * STEP / 16, row * STEP / 16], (row * STRIDE + col) * 2);
+  }
+}
 for (let row = 0, i = 0; row < SEGMENTS; row++) {
   for (let col = 0; col < SEGMENTS; col++) {
     const a = row * STRIDE + col;
@@ -79,4 +119,19 @@ export function buildChunk(cx, cz, seed) {
     }
   }
   return { positions, normals, colors };
+}
+
+export function meshHeight(positions, x, z) {
+  const gx = x / STEP;
+  const gz = z / STEP;
+  const col = Math.min(Math.floor(gx), SEGMENTS - 1);
+  const row = Math.min(Math.floor(gz), SEGMENTS - 1);
+  const u = gx - col;
+  const v = gz - row;
+  const a = (row * STRIDE + col) * 3 + 1;
+  const b = a + STRIDE * 3;
+  if (u + v <= 1) {
+    return positions[a] * (1 - u - v) + positions[a + 3] * u + positions[b] * v;
+  }
+  return positions[b + 3] * (u + v - 1) + positions[b] * (1 - u) + positions[a + 3] * (1 - v);
 }
