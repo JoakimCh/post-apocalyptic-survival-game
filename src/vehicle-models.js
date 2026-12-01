@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=valley-roads-2';
+import { CAR_LENGTH, CAR_WIDTH, WRECK_TYPES } from './road-vehicles.js?v=mountain-roads-1';
 
 const AXLE_Z = 1.33;
 const WHEEL_RADIUS = 0.35;
@@ -58,12 +58,21 @@ export function createVehicleModels() {
   const rim = new THREE.CylinderGeometry(0.195, 0.195, 0.023, 12).rotateZ(Math.PI / 2);
   const hub = new THREE.CylinderGeometry(0.072, 0.072, 0.025, 8).rotateZ(Math.PI / 2);
   const material = color => new THREE.MeshLambertMaterial({ color });
-  const paint = [0x657b6c, 0x85513b, 0x65644d, 0x694637].map(material);
   const rubber = material(0x252320);
   const glass = material(0x39535c);
   const black = material(0x2c3230);
   const bareMetal = material(0x65615b);
   const headlights = material(0xdbcc9d);
+  const darkPaint = material(0x23262a);
+  const scoop = new THREE.BoxGeometry(0.42, 0.32, 0.57);
+  const scoopIntake = new THREE.BoxGeometry(0.35, 0.11, 0.09);
+  const rearLip = new THREE.BoxGeometry(1.48, 0.085, 0.19);
+  const exhaust = new THREE.CylinderGeometry(0.064, 0.064, 0.25, 10).rotateX(Math.PI * 0.5);
+  const roundLamp = new THREE.CylinderGeometry(0.072, 0.072, 0.04, 12).rotateX(Math.PI * 0.5);
+  const cargo = new THREE.BoxGeometry(1.64, 0.69, 2.08);
+  const pickupBed = new THREE.BoxGeometry(0.12, 0.21, 1.52);
+  const cargoDoor = new THREE.BoxGeometry(0.64, 0.39, 0.025);
+  const wreckColor = [0x85513b, 0x65644d, 0x694637, 0x746a5b].map(material);
   const tailLights = material(0xb24835);
   const signal = material(0xb87330);
   const plates = material(0xb5ad86);
@@ -97,23 +106,43 @@ export function createVehicleModels() {
   function buildShell(wreckStyle) {
     const shell = new THREE.Group();
     const wreck = wreckStyle !== null;
-    const color = paint[wreck ? wreckStyle + 1 : 0];
+    const color = wreck ? wreckColor[wreckStyle] : darkPaint;
     const part = (geometry, surface, x, y, z) => add(shell, geometry, surface, x, y, z);
     part(body, color, 0, 0, 0);
-    const windows = part(cabin, wreck ? black : glass, 0, 1.10, 0.12);
+    const cabinLength = [0.83, 1.17, 0.66, 0.80][wreckStyle] ?? 0.95;
+    const cabinZ = !wreck ? 0.38 : wreckStyle >= 2 ? -0.45 : 0.12;
+    const windows = part(cabin, wreck ? black : glass, 0, 1.10, cabinZ);
+    windows.scale.z = cabinLength;
     if (wreckStyle === 1) windows.rotation.z = 0.12;
-    part(roof, color, 0, 1.35, 0.25);
+    const top = part(roof, color, 0, 1.35, cabinZ + 0.13);
+    top.scale.z = cabinLength;
+    if (!wreck) {
+      part(scoop, bareMetal, 0, 1.02, -1.03);
+      part(scoopIntake, black, 0, 1.15, -1.34);
+      part(rearLip, darkPaint, 0, 0.93, 1.88);
+      for (const side of [-1, 1]) part(exhaust, bareMetal, side * 0.67, 0.37, 2.05);
+    } else if (wreckStyle === 2) {
+      for (const side of [-1, 1]) part(pickupBed, color, side * 0.77, 0.98, 1.26);
+      part(bumper, color, 0, 0.92, 1.98);
+    } else if (wreckStyle === 3) {
+      part(cargo, color, 0, 1.16, 0.93);
+      for (const side of [-1, 1]) part(cargoDoor, bareMetal, side * 0.35, 1.23, 1.98);
+    }
     part(bumper, black, 0, 0.47, -2.04).rotation.y = wreck ? 0.18 : 0;
     part(bumper, black, 0, 0.47, 2.04);
     part(grille, black, 0, 0.65, -2.04);
     part(plate, wreck ? bareMetal : plates, 0, 0.62, 2.08);
     for (const side of [-1, 1]) {
-      part(lamp, wreck ? bareMetal : headlights, side * 0.62, 0.67, -2.06);
+      if (wreck) part(lamp, bareMetal, side * 0.62, 0.67, -2.06);
+      else {
+        part(roundLamp, headlights, side * 0.55, 0.68, -2.08);
+        part(roundLamp, headlights, side * 0.72, 0.68, -2.08);
+      }
       part(lamp, tailLights, side * 0.61, 0.68, 2.07);
       const indicator = part(lamp, signal, side * 0.78, 0.67, 2.07);
       indicator.scale.x = 0.25;
       part(rocker, black, side * 0.89, 0.55, 0);
-      part(pillar, color, side * 0.66, 1.10, 0.26).rotation.z = side * 0.20;
+      part(pillar, color, side * 0.66, 1.10, cabinZ + 0.16).rotation.z = side * 0.20;
       part(handle, bareMetal, side * 0.90, 0.80, 0.20);
       if (!wreck) part(mirror, black, side * 0.83, 1.04, -0.52);
     }
@@ -149,6 +178,10 @@ export function createVehicleModels() {
         group.add(mount);
         wheels.push({ mount, tire: spinner, front: z < 0 });
       }
+    }
+    if (wreckStyle !== null) {
+      const { length, width, height } = WRECK_TYPES[wreckStyle];
+      group.scale.set(width / CAR_WIDTH, height / (wreckStyle === 3 ? 1.50 : 1.40), length / CAR_LENGTH);
     }
     return { group, wheels };
   };

@@ -5,7 +5,7 @@ Generate an explorable open landscape, mountains, roads, buildings, settlements 
 
 ## In the current explorer
 
-A warped, seeded grid sets the valley corridors and flat settlement sites. Worn two-lane roads connect the sites. The asphalt is about 8.4 metres wide and has narrow shoulders, dashed yellow markings, sand-filled breaks, and roadside wrecks. You can fly over the network or drive it. Buildings, populated settlements, and caves are still planned.
+A warped, seeded grid sets the valley corridors and flat settlement sites. Worn two-lane roads connect the sites. The asphalt is about 8.4 metres wide and has narrow shoulders, dashed yellow markings, sand-filled breaks, and roadside wrecks. Bends and grades vary along each corridor, and selected exposed shoulders have guardrails. You can fly over the network or drive it. Buildings, populated settlements, and caves are still planned.
 
 ## Proposed generation architecture
 1. Generate a reproducible regional terrain and biome field from a world seed.

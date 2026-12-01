@@ -115,3 +115,24 @@ test('rear handbrake lock increases sideslip in a turn and stops rear wheel anim
   assert.equal(locked.wheelTravel[3], 0);
   assert.ok(Math.abs(locked.wheelTravel[0]) > 1);
 });
+
+test('a collidable roadside guardrail stops the player car', async () => {
+  await loadRapier();
+  const chunks = new Map();
+  const car = { x: 160, z: 20, yaw: -Math.PI / 2 };
+  loadChunk(chunks, 1, 0);
+  const chunk = chunks.get('1,0');
+  const ground = meshHeight(chunk.positions, car.x - CHUNK_SIZE, car.z);
+  chunk.guardrails = [{
+    a: { x: 171, y: ground, z: 17 },
+    b: { x: 171, y: ground, z: 23 },
+  }];
+  const drive = createRapierDrive(car, ground, wheels, seed);
+  try {
+    const pose = advance(drive, chunks, 200, 1);
+    assert.ok(pose.x > 166 && pose.x < 170);
+    assert.ok(pose.speed < 1);
+  } finally {
+    drive.dispose();
+  }
+});

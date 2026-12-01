@@ -105,7 +105,7 @@ test('higher detail replaces coarse chunks as the camera approaches without drop
 
 test('wash, rocky slope and scrub cover produce distinct seeded surface blends', () => {
   const seed = 20261201;
-  const wash = worldAtRegion(0.23, 0.02, seed);
+  const wash = worldAtRegion(0.12, 10 / 1152, seed);
   const washTerrain = terrainAt(wash.x, wash.z, seed);
   assert.ok(washTerrain.wash > 0.8);
   const sand = surfaceAt(wash.x, wash.z, seed, washTerrain, 1);
@@ -181,12 +181,22 @@ test('settlement cores are flat and connected by gently graded winding valleys',
     }
     for (const [dx, dz] of [[1, 0], [0, 1]]) {
       let a = worldAtRegion(-1, -1, seed);
+      const start = a;
+      const end = worldAtRegion(-1 + dx, -1 + dz, seed);
+      const baseline = Math.hypot(end.x - start.x, end.z - start.z);
+      let peakGrade = 0;
+      let offLine = 0;
       for (let i = 1; i <= 128; i++) {
         const b = worldAtRegion(-1 + dx * i / 128, -1 + dz * i / 128, seed);
         const grade = Math.abs(height(b.x, b.z) - height(a.x, a.z)) / Math.hypot(a.x - b.x, a.z - b.z);
-        assert.ok(grade < 0.06, `grade ${grade} for seed ${seed} at ${i}`);
+        assert.ok(grade < 0.18, `grade ${grade} for seed ${seed} at ${i}`);
+        peakGrade = Math.max(peakGrade, grade);
+        offLine = Math.max(offLine, Math.abs((b.x - start.x) * (end.z - start.z) -
+          (b.z - start.z) * (end.x - start.x)) / baseline);
         a = b;
       }
+      assert.ok(peakGrade > 0.045);
+      assert.ok(offLine > 19);
     }
     const valley = worldAtRegion(0.5, 0, seed);
     let peak = -Infinity;
@@ -207,8 +217,8 @@ test('vegetation regenerates inside its owning chunk and sits on the rendered te
   assert.deepEqual(scatterVegetation(1, 0, seed, positions), plants);
   assert.ok(plants.scrub.length > 0);
   assert.ok(plants.rocks.length > 0);
-  const cactusPatch = buildChunk(3, 0, seed);
-  const patch = scatterVegetation(3, 0, seed, cactusPatch.positions);
+  const cactusPatch = buildChunk(1, 0, seed);
+  const patch = scatterVegetation(1, 0, seed, cactusPatch.positions);
   assert.ok(patch.cacti.length >= 3 * PLANT_STRIDE);
   const rockField = buildChunk(4, 1, seed);
   const { rocks } = scatterVegetation(4, 1, seed, rockField.positions);
@@ -217,8 +227,8 @@ test('vegetation regenerates inside its owning chunk and sits on the rendered te
     const [x, y, z] = patch.cacti.subarray(i, i + PLANT_STRIDE);
     assert.ok(Math.abs(y - (meshHeight(cactusPatch.positions, x, z) - 0.035)) < 0.0001);
   }
-  const coarse = buildChunk(3, 0, seed, true);
-  const distant = scatterVegetation(3, 0, seed, coarse.positions, true);
+  const coarse = buildChunk(1, 0, seed, true);
+  const distant = scatterVegetation(1, 0, seed, coarse.positions, true);
   const locations = data => Array.from({ length: data.length / PLANT_STRIDE }, (_, i) => {
     const offset = i * PLANT_STRIDE;
     return [data[offset], data[offset + 2]];

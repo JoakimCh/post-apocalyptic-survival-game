@@ -1,7 +1,7 @@
-import { buildChunk } from './terrain.js?v=valley-roads-2';
-import { scatterVegetation } from './vegetation-data.js?v=valley-roads-2';
+import { buildChunk } from './terrain.js?v=mountain-roads-1';
+import { scatterVegetation } from './vegetation-data.js?v=mountain-roads-1';
 
-import { wrecksForChunk } from './road-vehicles.js?v=valley-roads-2';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=mountain-roads-1';
 
 self.onmessage = ({ data: { x, z, seed, coarse, coarseProps } }) => {
   const { positions, normals, colors, weights, horizon, roadCoordinates } = buildChunk(x, z, seed, coarse);
@@ -13,6 +13,7 @@ self.onmessage = ({ data: { x, z, seed, coarse, coarseProps } }) => {
   if (!coarse) transfer.push(weights.buffer);
   if (hasProps) transfer.push(props.scrub.buffer, props.snags.buffer, props.rocks.buffer, props.cacti.buffer);
   self.postMessage({ x, z, coarse, coarseProps, positions, normals, colors, horizon, roadCoordinates,
-    weights: coarse ? null : weights, wrecks: hasProps ? wrecksForChunk(x, z, seed) : [], ...props },
+    weights: coarse ? null : weights, wrecks: hasProps ? wrecksForChunk(x, z, seed) : [],
+    guardrails: hasProps ? guardrailsForChunk(x, z, seed) : [], ...props },
     transfer);
 };

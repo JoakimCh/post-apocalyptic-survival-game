@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { advanceCar, CAR_LENGTH, CAR_WIDTH, parkedCar, wrecksForChunk } from '../src/road-vehicles.js';
+import { advanceCar, CAR_LENGTH, CAR_WIDTH, guardrailsForChunk, parkedCar, railSpan, wrecksForChunk, WRECK_TYPES } from '../src/road-vehicles.js';
 import {
   buildChunk, CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, terrainAt, worldAtRegion,
 } from '../src/terrain.js';
@@ -67,4 +67,37 @@ test('the starter car accelerates, brakes, reverses, steers, and stops at a wrec
   assert.notEqual(car.yaw, yaw);
   for (let i = 0; i < 60; i++) advanceCar(car, 1 / 60, 0, 0, seed, []);
   assert.equal(car.speed, 0);
+});
+
+test('roadside guardrails follow exposed road shoulders and belong to a single chunk', () => {
+  const seen = new Set();
+  let count = 0;
+  for (let cz = -6; cz <= 6; cz++) {
+    for (let cx = -6; cx <= 6; cx++) {
+      const rails = guardrailsForChunk(cx, cz, seed);
+      assert.deepEqual(guardrailsForChunk(cx, cz, seed), rails);
+      for (const rail of rails) {
+        const span = railSpan(rail);
+        assert.equal(Math.floor(span.x / CHUNK_SIZE), cx);
+        assert.equal(Math.floor(span.z / CHUNK_SIZE), cz);
+        assert.ok(span.length > 3 && span.length < 8);
+        assert.ok(terrainAt(span.x, span.z, seed).roadDistance > ROAD_HALF_WIDTH + ROAD_SHOULDER);
+        const id = `${rail.a.x},${rail.a.z}`;
+        assert.ok(!seen.has(id));
+        seen.add(id);
+        count++;
+      }
+    }
+  }
+  assert.ok(count > 20);
+});
+
+test('seeded wrecks include all four body types', () => {
+  const styles = new Set();
+  for (let z = -4; z <= 4; z++) {
+    for (let x = -4; x <= 4; x++) {
+      for (const wreck of wrecksForChunk(x, z, seed)) styles.add(wreck.style);
+    }
+  }
+  assert.deepEqual([...styles].sort(), WRECK_TYPES.map((_, i) => i));
 });

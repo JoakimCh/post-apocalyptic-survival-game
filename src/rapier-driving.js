@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=valley-roads-2';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, indices, terrainAt } from './terrain.js?v=valley-roads-2';
+import { CAR_LENGTH, CAR_WIDTH, RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=mountain-roads-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, indices, terrainAt } from './terrain.js?v=mountain-roads-1';
 
 import { createDrivetrain } from './drivetrain.js?v=driving-feel-1';
 
@@ -76,9 +76,20 @@ export function createRapierDrive(car, groundY, wheelLayout, seed) {
           .setTranslation(chunk.x - originX, 0, chunk.z - originZ).setFriction(0.75);
         const handles = [world.createCollider(terrain)];
         for (const wreck of chunk.wrecks) {
-          handles.push(world.createCollider(RAPIER.ColliderDesc.cuboid(CAR_WIDTH / 2, 0.59, CAR_LENGTH / 2)
-            .setTranslation(wreck.x - originX, wreck.y + 0.55, wreck.z - originZ)
+          const { length, width, height } = WRECK_TYPES[wreck.style] ?? WRECK_TYPES[1];
+          handles.push(world.createCollider(RAPIER.ColliderDesc.cuboid(width / 2, height * 0.43, length / 2)
+            .setTranslation(wreck.x - originX, wreck.y + height * 0.38, wreck.z - originZ)
             .setRotation(yawRotation(wreck.yaw)).setFriction(0.7)));
+        }
+        for (const rail of chunk.guardrails ?? []) {
+          const span = railSpan(rail);
+          const rotation = yawRotation(span.yaw);
+          const sin = Math.sin(span.pitch / 2);
+          const cos = Math.cos(span.pitch / 2);
+          handles.push(world.createCollider(RAPIER.ColliderDesc.cuboid(RAIL_WIDTH / 2, 0.40, span.length / 2 + 0.03)
+            .setTranslation(span.x - originX, span.y - 0.17, span.z - originZ)
+            .setRotation({ x: rotation.w * sin, y: rotation.y * cos, z: -rotation.y * sin, w: rotation.w * cos })
+            .setFriction(0.35)));
         }
         colliders.set(key, { chunk, handles });
       }

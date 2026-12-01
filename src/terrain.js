@@ -30,12 +30,36 @@ export const REGION_SIZE = 1152;
 export const ROAD_HALF_WIDTH = 4.2;
 export const ROAD_SHOULDER = 1;
 const blend = (from, to, value) => smooth(Math.max(0, Math.min(1, (value - from) / (to - from))));
-const regionOffset = (x, z, seed) => 530 * (noise(x / 1536, z / 1536, seed) - 0.5);
+const TAU = 2 * Math.PI;
+const regionOffset = (x, z, seed) => 300 * (noise(x / 1536, z / 1536, seed) - 0.5);
+const bendSeed = (seed, salt) => ((seed ^ salt) >>> 0) % 4093 / 4093 * TAU;
+function corridorBend(along, seed) {
+  const phase = bendSeed(seed, 0x50721);
+  return 23 * Math.sin(along * TAU / 425 + phase) +
+    8 * Math.sin(along * TAU / 238 + phase * 0.73);
+}
+
+function offsetU(x, z, seed) {
+  return regionOffset(x, z, seed ^ 0x41a99) + corridorBend(z, seed ^ 0x1af57);
+}
+
+function offsetV(x, z, seed) {
+  return regionOffset(x, z, seed ^ 0x934b5) + corridorBend(x, seed ^ 0x9bea1);
+}
+
+export function raisedRoad(along, lane, acrossX, seed) {
+  const phase = randomAt(lane, Number(acrossX), seed ^ 0x4ea113) * TAU;
+  const hill = 0.5 + 0.5 * Math.cos(along * TAU / 635 + phase);
+  const height = 11 * hill * hill + 2.3 * Math.sin(along * TAU / 445 + phase);
+  const bank = Math.cos(along * TAU / 1230 + phase * 0.72);
+  const side = Math.sign(bank);
+  return { height, side, bank };
+}
 
 export function regionAtWorld(x, z, seed) {
   return {
-    u: (x + regionOffset(x, z, seed ^ 0x41a99)) / REGION_SIZE,
-    v: (z + regionOffset(x, z, seed ^ 0x934b5)) / REGION_SIZE,
+    u: (x + offsetU(x, z, seed)) / REGION_SIZE,
+    v: (z + offsetV(x, z, seed)) / REGION_SIZE,
   };
 }
 
@@ -45,9 +69,9 @@ export function worldAtRegion(u, v, seed) {
   let x = targetX;
   let z = targetZ;
   // Invert the warp to locate a valley or settlement shelf in world coordinates.
-  for (let t = 0; t < 12; t++) {
-    [x, z] = [targetX - regionOffset(x, z, seed ^ 0x41a99),
-      targetZ - regionOffset(x, z, seed ^ 0x934b5)];
+  for (let t = 0; t < 24; t++) {
+    [x, z] = [targetX - offsetU(x, z, seed),
+      targetZ - offsetV(x, z, seed)];
   }
   return { x, z };
 }
@@ -111,7 +135,20 @@ export function terrainAt(x, z, seed) {
       (1 - 0.87 * gully);
     outcrop = exposure * (ledge + 6.5 * (joint - 0.5) + 4 * (weathering - 0.5) - 7 * gully);
   }
-  const height = base + detail * (0.65 + 11 * upland) * (1 - site) + outcrop - 2.3 * wash;
+  let roadLift = 0;
+  if (valleyDistance < 80 && site < 1) {
+    const alongU = u * REGION_SIZE;
+    const alongV = v * REGION_SIZE;
+    const lift = (along, cross, lane, acrossX) => {
+      if (Math.abs(cross) >= 80) return 0;
+      const hill = raisedRoad(along, lane, acrossX, seed);
+      const width = mix(80, 25, blend(-0.28, 0.65, hill.bank * Math.sign(cross)));
+      return hill.height * (1 - blend(6, width, Math.abs(cross)));
+    };
+    roadLift = lift(alongU, alongV - iz * REGION_SIZE, iz, true) * blend(142, 326, dx) +
+      lift(alongV, alongU - ix * REGION_SIZE, ix, false) * blend(142, 326, dz);
+  }
+  const height = base + roadLift + detail * (0.65 + 11 * upland) * (1 - site) + outcrop - 2.3 * wash;
   return { height, site, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance: valleyDistance };
 }
 

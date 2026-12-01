@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PLANT_STRIDE, PLANT_VARIANTS } from './vegetation-data.js?v=valley-roads-2';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=landscape-range-1';
+import { PLANT_STRIDE, PLANT_VARIANTS } from './vegetation-data.js?v=mountain-roads-1';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=mountain-roads-1';
 import { cactusShape, plantShape } from './vegetation-shapes.js?v=hillside-props-1';
 import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=landscape-range-1';
 import { terrainDistanceFade } from './terrain-fade.js?v=distance-controls-1';

@@ -1,11 +1,17 @@
 import {
   CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, heightAt,
-  randomAt, regionAtWorld, worldAtRegion,
-} from './terrain.js?v=valley-roads-2';
+  raisedRoad, randomAt, regionAtWorld, worldAtRegion,
+} from './terrain.js?v=mountain-roads-1';
 
 const SLOTS_PER_ROAD = 8;
 export const CAR_WIDTH = 1.8;
 export const CAR_LENGTH = 4.2;
+export const WRECK_TYPES = [
+  { length: 3.65, width: 1.65, height: 1.37 },
+  { length: 4.40, width: 1.82, height: 1.64 },
+  { length: 4.70, width: 1.89, height: 1.82 },
+  { length: 4.86, width: 1.92, height: 2.00 },
+];
 
 export function wrecksForChunk(cx, cz, seed) {
   const left = cx * CHUNK_SIZE;
@@ -17,22 +23,87 @@ export function wrecksForChunk(cx, cz, seed) {
     const along = acrossX ? u : v;
     const across = acrossX ? v : u;
     const lane = Math.round(across);
-    if (Math.abs(across - lane) > 0.10) continue;
+    if (Math.abs(across - lane) > 0.13) continue;
     const nearestSlot = Math.floor(along * SLOTS_PER_ROAD);
     for (let slot = nearestSlot - 1; slot <= nearestSlot + 1; slot++) {
       const salt = seed ^ (acrossX ? 0x2392a : 0x91f3d);
       if (randomAt(slot, lane, salt) > 0.42) continue;
       const distance = (slot + 0.5 + (randomAt(slot, lane, salt ^ 0x514db) - 0.5) * 0.3) / SLOTS_PER_ROAD;
-      const offset = randomAt(slot, lane, salt ^ 0x9f0f1) > 0.5 ? shoulder : -shoulder;
-      const { x, z } = acrossX ? worldAtRegion(distance, lane + offset, seed)
-        : worldAtRegion(lane + offset, distance, seed);
+      const side = randomAt(slot, lane, salt ^ 0x9f0f1) > 0.5 ? 1 : -1;
+      const offset = side * shoulder;
+      if (guardedRoad(distance * REGION_SIZE, lane, acrossX, side, seed)) continue;
+      const { x, z } = roadPoint(distance * REGION_SIZE, lane, acrossX, offset * REGION_SIZE, seed);
       if (x < left || x >= left + CHUNK_SIZE || z < top || z >= top + CHUNK_SIZE) continue;
       const angle = randomAt(slot, lane, salt ^ 0x280ac);
-      const yaw = (acrossX ? -Math.PI / 2 : 0) + (angle > 0.5 ? Math.PI : 0) + (angle - 0.5) * 0.62;
-      wrecks.push({ x, z, yaw, style: Math.floor(randomAt(slot, lane, salt ^ 0x3510d) * 3) });
+      const ahead = roadPoint(distance * REGION_SIZE + 2, lane, acrossX, offset * REGION_SIZE, seed);
+      const yaw = Math.atan2(x - ahead.x, z - ahead.z) + (angle > 0.5 ? Math.PI : 0) + (angle - 0.5) * 0.62;
+      const style = Math.floor(randomAt(slot, lane, salt ^ 0x3510d) * WRECK_TYPES.length);
+      wrecks.push({ x, z, yaw, style });
     }
   }
   return wrecks;
+}
+
+const RAIL_STEP = 5;
+
+function roadPoint(along, lane, acrossX, cross, seed) {
+  return acrossX ? worldAtRegion(along / REGION_SIZE, lane + cross / REGION_SIZE, seed)
+    : worldAtRegion(lane + cross / REGION_SIZE, along / REGION_SIZE, seed);
+}
+
+function guardedRoad(along, lane, acrossX, side, seed) {
+  const junction = Math.abs(along - Math.round(along / REGION_SIZE) * REGION_SIZE);
+  if (junction < 225) return false;
+  const hill = raisedRoad(along, lane, acrossX, seed);
+  return hill.height > 8 && Math.abs(hill.bank) > 0.35 && side === hill.side;
+}
+
+export function guardrailsForChunk(cx, cz, seed) {
+  const left = cx * CHUNK_SIZE;
+  const top = cz * CHUNK_SIZE;
+  const { u, v } = regionAtWorld(left + CHUNK_SIZE / 2, top + CHUNK_SIZE / 2, seed);
+  const rails = [];
+  for (const acrossX of [true, false]) {
+    const along = (acrossX ? u : v) * REGION_SIZE;
+    const across = acrossX ? v : u;
+    const lane = Math.round(across);
+    if (Math.abs(across - lane) > 0.13) continue;
+    const reach = CHUNK_SIZE * 0.95;
+    for (let slot = Math.floor((along - reach) / RAIL_STEP); slot <= Math.ceil((along + reach) / RAIL_STEP); slot++) {
+      const middle = (slot + 0.5) * RAIL_STEP;
+      const side = raisedRoad(middle, lane, acrossX, seed).side;
+      if (!guardedRoad(middle, lane, acrossX, side, seed)) continue;
+      const cross = side * (ROAD_HALF_WIDTH + ROAD_SHOULDER + 0.55);
+      const center = roadPoint(middle, lane, acrossX, cross, seed);
+      if (center.x < left || center.x >= left + CHUNK_SIZE || center.z < top || center.z >= top + CHUNK_SIZE) continue;
+      const below = roadPoint(middle, lane, acrossX, cross + side * 13, seed);
+      if (heightAt(center.x, center.z, seed) - heightAt(below.x, below.z, seed) < 2.3) continue;
+      const a = roadPoint(slot * RAIL_STEP, lane, acrossX, cross, seed);
+      const b = roadPoint((slot + 1) * RAIL_STEP, lane, acrossX, cross, seed);
+      rails.push({
+        a: { ...a, y: heightAt(a.x, a.z, seed) },
+        b: { ...b, y: heightAt(b.x, b.z, seed) },
+      });
+    }
+  }
+  return rails;
+}
+
+export const RAIL_HEIGHT = 0.31;
+export const RAIL_WIDTH = 0.24;
+
+export function railSpan({ a, b }) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const dz = b.z - a.z;
+  return {
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2 + 0.75,
+    z: (a.z + b.z) / 2,
+    length: Math.hypot(dx, dy, dz),
+    yaw: Math.atan2(dx, dz),
+    pitch: -Math.atan2(dy, Math.hypot(dx, dz)),
+  };
 }
 
 export function parkedCar(seed) {
