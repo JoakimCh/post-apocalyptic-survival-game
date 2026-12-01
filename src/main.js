@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { CHUNK_SIZE, coarseIndices, heightAt, indices, terrainAt, worldAtRegion } from './terrain.js?v=desert-valley-1';
-import { ChunkStream } from './stream.js?v=desert-valley-1';
-import { createTerrainMaterials } from './surface.js?v=desert-valley-1';
-import { createVegetation } from './vegetation.js?v=desert-valley-1';
-import { createAtmosphere } from './sky.js?v=desert-valley-1';
-import { createDistantTerrain } from './distant-terrain.js?v=desert-valley-1';
+import { CHUNK_SIZE, coarseIndices, heightAt, indices, terrainAt, worldAtRegion } from './terrain.js?v=rock-relief-1';
+import { ChunkStream } from './stream.js?v=rock-relief-1';
+import { createTerrainMaterials } from './surface.js?v=rock-relief-1';
+import { createVegetation } from './vegetation.js?v=rock-relief-1';
+import { createAtmosphere } from './sky.js?v=rock-relief-1';
+import { createDistantTerrain } from './distant-terrain.js?v=rock-relief-1';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
 import {
   MAX_DRAW_RADIUS, MAX_PITCH, MIN_DRAW_RADIUS, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=desert-valley-1';
+} from './explorer-url.js?v=rock-relief-1';
 
 const stats = document.querySelector('#stats');
 const fps = document.querySelector('#fps');
@@ -74,7 +74,7 @@ function start() {
   const updateVegetation = createVegetation(seed, scene);
   let worker;
   try {
-    worker = new Worker(new URL('./terrain-worker.js?v=desert-valley-1', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./terrain-worker.js?v=rock-relief-1', import.meta.url), { type: 'module' });
   } catch {
     showError('The browser could not start the terrain worker. Open the hosted explorer or serve it locally over HTTP.');
     return;

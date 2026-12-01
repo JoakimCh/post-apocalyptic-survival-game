@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { noise } from './terrain.js?v=desert-valley-1';
+import { noise } from './terrain.js?v=rock-relief-1';
 import { terrainDistanceFade } from './terrain-fade.js';
 
 function createSurfacePattern(seed) {

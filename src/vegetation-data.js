@@ -1,4 +1,4 @@
-import { CHUNK_SIZE, meshHeight, randomAt, surfaceAt, terrainAt } from './terrain.js?v=desert-valley-1';
+import { CHUNK_SIZE, meshHeight, randomAt, surfaceAt, terrainAt } from './terrain.js?v=rock-relief-1';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;

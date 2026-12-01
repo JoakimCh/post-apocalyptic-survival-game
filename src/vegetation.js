@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLANT_STRIDE, PLANT_VARIANTS } from './vegetation-data.js';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=desert-valley-1';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=rock-relief-1';
 import { plantShape } from './vegetation-shapes.js';
 
 function branches(segments) {

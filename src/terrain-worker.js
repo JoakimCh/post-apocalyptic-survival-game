@@ -1,5 +1,5 @@
-import { buildChunk } from './terrain.js?v=desert-valley-1';
-import { scatterVegetation } from './vegetation-data.js?v=desert-valley-1';
+import { buildChunk } from './terrain.js?v=rock-relief-1';
+import { scatterVegetation } from './vegetation-data.js?v=rock-relief-1';
 
 self.onmessage = ({ data: { x, z, seed, coarse } }) => {
   const { positions, normals, colors, weights } = buildChunk(x, z, seed, coarse);

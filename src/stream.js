@@ -1,4 +1,4 @@
-import { CHUNK_SIZE } from './terrain.js?v=desert-valley-1';
+import { CHUNK_SIZE } from './terrain.js?v=rock-relief-1';
 
 const chunkKey = (x, z) => `${x},${z}`;
 

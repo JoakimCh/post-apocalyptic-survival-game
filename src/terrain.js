@@ -67,11 +67,24 @@ export function terrainAt(x, z, seed) {
     (1 - blend(94, 172, valleyDistance)) *
     blend(0.40, 0.66, noise(x / 325, z / 325, seed ^ 0x9872c));
   const base = floor + upland * relief;
-  // Tilt sedimentary beds across ridges, with softer ledges lower down.
-  const beds = (base + 0.15 * x - 0.09 * z) / 18;
-  const bedEdge = blend(0.68, 0.91, beds - Math.floor(beds));
-  const ledge = blend(0.34, 0.83, upland) * (5 * bedEdge - 2.3);
-  const height = base + detail * (0.65 + 11 * upland) * (1 - site) + ledge - 2.3 * wash;
+  // Fold the beds gradually and break the ledges where the rock weathers faster.
+  const fold = 25 * (noise(x / 157, z / 157, seed ^ 0x381c7) - 0.5);
+  const beddingHeight = base + 0.15 * x - 0.09 * z + fold;
+  const spacing = 19 * (noise(beddingHeight / 48, (x - z) / 135, seed ^ 0x749a2) - 0.5);
+  const beds = (beddingHeight + spacing) / 18;
+  const bed = beds - Math.floor(beds);
+  const bedEdge = blend(0.48, 0.73, bed) * (1 - blend(0.83, 1, bed));
+  const exposure = blend(0.34, 0.83, upland);
+  let outcrop = 0;
+  if (exposure > 0) {
+    // Use two differently oriented scales for knobs and shallow breaks in the slope.
+    const joint = noise((0.8 * x + 0.6 * z) / 37, (0.8 * z - 0.6 * x) / 23, seed ^ 0x62f9c);
+    const weathering = noise(x / 83, z / 83, seed ^ 0x814da);
+    const bedStrength = noise(beddingHeight / 22, (x + z) / 96, seed ^ 0x162d8);
+    const ledge = (5 * bedEdge - 1.8) * blend(0.24, 0.68, 0.48 * weathering + 0.52 * bedStrength);
+    outcrop = exposure * (ledge + 6.5 * (joint - 0.5) + 4 * (weathering - 0.5));
+  }
+  const height = base + detail * (0.65 + 11 * upland) * (1 - site) + outcrop - 2.3 * wash;
   return { height, site, upland, wash, fan, bedEdge };
 }
 
