@@ -88,8 +88,8 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   font: inherit;
 }
 .photo-button:hover, .photo-button:active { background: #565244; }
-#enter-photo { margin-top: 9px; }
-#photo-controls {
+#enter-photo, #run-benchmark { margin-top: 9px; }
+#photo-controls, #benchmark-panel {
   position: fixed;
   bottom: max(12px, env(safe-area-inset-bottom));
   left: 50%;
@@ -112,6 +112,16 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 }
 #photo-link[hidden] { display: none; }
 #photo-status:not(:empty) { display: block; margin-top: 4px; }
+#benchmark-panel { padding: 8px 12px; }
+#benchmark-status { margin: 0 0 6px; }
+#benchmark-progress, #benchmark-report {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 6px;
+  display: block;
+}
+#benchmark-report { margin: 6px 0 0; }
+#benchmark-progress[hidden], #benchmark-report[hidden] { display: none; }
 #error {
   position: fixed;
   top: 45%;

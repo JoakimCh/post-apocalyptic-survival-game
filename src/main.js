@@ -6,6 +6,7 @@ import { createVegetation } from './vegetation.js?v=landscape-range-1';
 import { createAtmosphere } from './sky.js?v=rock-relief-1';
 import { createDistantTerrain } from './distant-terrain.js?v=landscape-range-1';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js';
 import {
   MAX_DRAW_RADIUS, MAX_PITCH, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
@@ -40,6 +41,7 @@ function start() {
     ? Number(seedParam) | 0
     : 20261201;
   const drawDistance = { value: saved.drawRadius * CHUNK_SIZE };
+  let benchmark = null;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9a947f);
   const horizonColor = new THREE.Color();
@@ -59,6 +61,7 @@ function start() {
   canvas.setAttribute('aria-label', 'Drag to look around the landscape');
   canvas.addEventListener('webglcontextlost', () => {
     renderer.setAnimationLoop(null);
+    if (benchmark) finishBenchmark('Benchmark cancelled because WebGL stopped.');
     showError('The browser lost its graphics connection. Reload the explorer to try again.');
   });
   const world = document.querySelector('#world');
@@ -66,6 +69,7 @@ function start() {
 
   let photoAspect = saved.photo ? (saved.photoAspect ?? window.innerWidth / window.innerHeight) : null;
   function resize() {
+    if (benchmark) finishBenchmark('Benchmark cancelled because the viewport changed.');
     const aspect = photoAspect ?? window.innerWidth / window.innerHeight;
     const width = Math.min(window.innerWidth, Math.round(window.innerHeight * aspect));
     const height = Math.min(window.innerHeight, Math.round(window.innerWidth / aspect));
@@ -118,10 +122,12 @@ function start() {
   worker.onerror = event => {
     event.preventDefault();
     renderer.setAnimationLoop(null);
+    if (benchmark) finishBenchmark('Benchmark cancelled because terrain streaming stopped.');
     showError('The terrain worker failed to load or run. Reload to restart the explorer.');
   };
   worker.onmessageerror = () => {
     renderer.setAnimationLoop(null);
+    if (benchmark) finishBenchmark('Benchmark cancelled because terrain streaming stopped.');
     showError('The browser could not read the terrain data. Reload to restart the explorer.');
   };
 
@@ -133,6 +139,13 @@ function start() {
   ]);
   const held = (...codes) => codes.some(code => keyboard.has(code) || touch.has(code));
   addEventListener('keydown', event => {
+    if (!benchmarkPanel.hidden) {
+      if (event.code === 'Escape') {
+        event.preventDefault();
+        closeBenchmark();
+      }
+      return;
+    }
     if (photoAspect !== null && event.code === 'Escape') {
       event.preventDefault();
       if (photoControls.hidden) showPhotoControls();
@@ -167,14 +180,14 @@ function start() {
   let lastX;
   let lastY;
   canvas.addEventListener('pointerdown', event => {
-    if (photoAspect !== null || event.button !== 0 || lookPointer !== null) return;
+    if (!benchmarkPanel.hidden || photoAspect !== null || event.button !== 0 || lookPointer !== null) return;
     lookPointer = event.pointerId;
     lastX = event.clientX;
     lastY = event.clientY;
     canvas.setPointerCapture(lookPointer);
   });
   canvas.addEventListener('pointermove', event => {
-    if (photoAspect !== null || event.pointerId !== lookPointer) return;
+    if (!benchmarkPanel.hidden || photoAspect !== null || event.pointerId !== lookPointer) return;
     camera.rotation.y -= (event.clientX - lastX) * 0.004;
     camera.rotation.x = THREE.MathUtils.clamp(
       camera.rotation.x - (event.clientY - lastY) * 0.004, -MAX_PITCH, MAX_PITCH);
@@ -249,6 +262,14 @@ function start() {
   const copyPhoto = document.querySelector('#copy-photo');
   const photoLink = document.querySelector('#photo-link');
   const photoStatus = document.querySelector('#photo-status');
+  const runBenchmark = document.querySelector('#run-benchmark');
+  const benchmarkPanel = document.querySelector('#benchmark-panel');
+  const benchmarkStatus = document.querySelector('#benchmark-status');
+  const benchmarkProgress = document.querySelector('#benchmark-progress');
+  const benchmarkReport = document.querySelector('#benchmark-report');
+  const copyBenchmark = document.querySelector('#copy-benchmark');
+  const closeBenchmarkButton = document.querySelector('#close-benchmark');
+  benchmarkProgress.max = FLIGHT_DURATION_MS / 1000;
 
   function showPhotoControls() {
     photoControls.hidden = false;
@@ -268,13 +289,17 @@ function start() {
     resize();
   }
 
-  enterPhoto.addEventListener('click', () => {
-    startHour = worldHourAt(performance.now());
-    photoAspect = camera.aspect;
+  function clearFlightInput() {
     keyboard.clear();
     touch.clear();
     if (lookPointer !== null && canvas.hasPointerCapture(lookPointer)) canvas.releasePointerCapture(lookPointer);
     lookPointer = null;
+  }
+
+  enterPhoto.addEventListener('click', () => {
+    startHour = worldHourAt(performance.now());
+    photoAspect = camera.aspect;
+    clearFlightInput();
     updatePhotoMode();
     saveView();
     showPhotoControls();
@@ -313,6 +338,73 @@ function start() {
     }
   });
   photoLink.addEventListener('focus', () => photoLink.select());
+
+  runBenchmark.addEventListener('click', () => {
+    if (!error.hidden || photoAspect !== null || !benchmarkPanel.hidden) return;
+    const now = performance.now();
+    const home = { position: camera.position.clone(), rotation: camera.rotation.clone(), hour: worldHourAt(now) };
+    const from = worldAtRegion(0.18, 0.045, seed);
+    const to = worldAtRegion(2.40, 0.045, seed);
+    const yaw = Math.atan2(from.x - to.x, from.z - to.z);
+    const run = new FlightBenchmark(now, {
+      build: new URL(import.meta.url).searchParams.get('v'),
+      seed, weather: 'clear', time: 12,
+      terrainMetres: drawDistance.value,
+      objectMetres: Number(objectDistance.value),
+      effectiveObjectMetres: Math.floor(effectiveObjectDistance),
+      viewport: [window.innerWidth, window.innerHeight],
+      renderSize: [canvas.width, canvas.height],
+      pixelRatio: renderer.getPixelRatio(),
+      browser: navigator.userAgent,
+    });
+    benchmark = { home, from, to, yaw, run };
+    clearFlightInput();
+    canvas.style.cursor = 'default';
+    flightHud.hidden = true;
+    benchmarkPanel.hidden = false;
+    benchmarkStatus.textContent = 'Preparing benchmark terrain…';
+    benchmarkProgress.hidden = true;
+    benchmarkReport.hidden = true;
+    copyBenchmark.hidden = true;
+    copyBenchmark.textContent = 'Copy report';
+    closeBenchmarkButton.textContent = 'Cancel';
+    closeBenchmarkButton.focus({ preventScroll: true });
+  });
+
+  function finishBenchmark(message, report = null) {
+    const { home } = benchmark;
+    benchmark = null;
+    camera.position.copy(home.position);
+    camera.rotation.copy(home.rotation);
+    startHour = home.hour;
+    startTime = performance.now();
+    canvas.style.cursor = '';
+    benchmarkStatus.textContent = message;
+    benchmarkProgress.hidden = true;
+    copyBenchmark.hidden = report === null;
+    benchmarkReport.value = report ? JSON.stringify(report, null, 2) : '';
+    closeBenchmarkButton.textContent = 'Close';
+  }
+
+  function closeBenchmark() {
+    if (benchmark) finishBenchmark('Benchmark cancelled.');
+    benchmarkPanel.hidden = true;
+    flightHud.hidden = false;
+    runBenchmark.focus({ preventScroll: true });
+  }
+  closeBenchmarkButton.addEventListener('click', closeBenchmark);
+  copyBenchmark.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(benchmarkReport.value);
+      if (!benchmarkPanel.hidden) copyBenchmark.textContent = 'Report copied';
+    } catch {
+      if (benchmarkPanel.hidden) return;
+      benchmarkReport.hidden = false;
+      benchmarkReport.focus();
+      benchmarkReport.select();
+    }
+  });
+
   updatePhotoMode();
   weather.addEventListener('change', () => saveView());
   time.addEventListener('input', () => {
@@ -329,14 +421,23 @@ function start() {
   let fpsStart = previous;
   let frames = 0;
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) saveView();
+    if (document.hidden) {
+      if (benchmark) finishBenchmark('Benchmark cancelled because the game went into the background.');
+      saveView();
+    }
     fpsStart = performance.now();
     frames = 0;
   });
   renderer.setAnimationLoop(now => {
     const delta = Math.min(Math.max(0, now - previous) / 1000, 0.05);
     previous = now;
-    if (photoAspect === null) {
+    const flight = benchmark;
+    if (flight) {
+      const progress = flight.run.progress(now);
+      camera.position.x = THREE.MathUtils.lerp(flight.from.x, flight.to.x, progress);
+      camera.position.z = THREE.MathUtils.lerp(flight.from.z, flight.to.z, progress);
+      camera.rotation.set(-0.21, flight.yaw, 0);
+    } else if (photoAspect === null && benchmarkPanel.hidden) {
       movement.set(
         Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft')),
         Number(held('KeyE')) - Number(held('KeyQ')),
@@ -346,15 +447,33 @@ function start() {
     }
     const { x, z } = camera.position;
     const terrain = terrainAt(x, z, seed);
-    camera.position.y = Math.max(camera.position.y, terrain.height + 5);
+    camera.position.y = flight ? terrain.height + 48 : Math.max(camera.position.y, terrain.height + 5);
 
     stream.update(x, z);
     stream.pump();
     updateVegetation(x, z, objectChunks, effectiveObjectDistance);
     updateDistantTerrain(x, z);
-    const worldHour = worldHourAt(now);
-    updateAtmosphere(worldHour, weather.value, camera);
+    const worldHour = flight ? 12 : worldHourAt(now);
+    updateAtmosphere(worldHour, flight ? 'clear' : weather.value, camera);
     renderer.render(scene, camera);
+    if (flight) {
+      const missing = Math.max(0, stream.wanted.size - stream.active.size);
+      const result = flight.run.frame(now, missing, missing === 0 && !stream.pending, renderer.info.render);
+      if (result.status === 'flying') {
+        if (benchmarkProgress.hidden) {
+          benchmarkStatus.textContent = 'Measuring valley flight…';
+          benchmarkProgress.value = 0;
+          benchmarkProgress.hidden = false;
+        }
+        const seconds = Math.floor(flight.run.progress(now) * benchmarkProgress.max);
+        if (benchmarkProgress.value !== seconds) benchmarkProgress.value = seconds;
+      } else if (result.status === 'complete') {
+        const { report } = result;
+        finishBenchmark(`${report.averageFps} FPS average · ${report.frameTimeMs.p95} ms p95 frame time`, report);
+      } else if (result.status === 'timeout') {
+        finishBenchmark('Benchmark stopped. Terrain did not load in time.');
+      }
+    }
     if (!document.hidden) {
       frames++;
       const elapsed = now - fpsStart;
@@ -363,7 +482,7 @@ function start() {
         frames = 0;
         fpsStart = now;
       }
-      if (photoAspect === null && now >= nextSave) {
+      if (!flight && photoAspect === null && benchmarkPanel.hidden && now >= nextSave) {
         nextSave = now + 500;
         saveView(now);
       }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=landscape-range-2">
+  <link rel="stylesheet" href="./src/style.css?v=benchmark-1">
   <script type="importmap">
     {
       "imports": {
@@ -42,6 +42,7 @@
         <output id="object-limit" for="draw-distance object-distance" hidden></output>
       </div>
       <button type="button" id="enter-photo" class="photo-button">Photo mode</button>
+      <button type="button" id="run-benchmark" class="photo-button">Run benchmark</button>
     </header>
     <p class="desktop-controls">WASD or arrows to fly · Drag to look · Q/E to descend/ascend · Shift to fly faster</p>
     <div class="touch-controls" aria-label="Flight controls">
@@ -64,6 +65,13 @@
     <input id="photo-link" aria-label="View link" type="url" readonly hidden>
     <span id="photo-status" role="status"></span>
   </div>
+  <section id="benchmark-panel" aria-label="Benchmark" hidden>
+    <p id="benchmark-status" role="status">Preparing benchmark terrain…</p>
+    <progress id="benchmark-progress" aria-label="Benchmark flight progress" hidden></progress>
+    <button type="button" id="copy-benchmark" class="photo-button" hidden>Copy report</button>
+    <button type="button" id="close-benchmark" class="photo-button">Cancel</button>
+    <textarea id="benchmark-report" aria-label="Benchmark report" rows="5" readonly hidden></textarea>
+  </section>
   <p id="error" role="alert" hidden></p>
   <noscript>The explorer needs JavaScript enabled.</noscript>
   <script>
@@ -95,6 +103,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=landscape-range-2"></script>
+  <script type="module" src="./src/main.js?v=benchmark-1"></script>
 </body>
 </html>

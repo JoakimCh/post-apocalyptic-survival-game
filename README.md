@@ -14,6 +14,8 @@ A Web Worker generates the closest missing terrain chunk first. The renderer str
 
 A full day takes six real minutes. Use the Time slider to jump to dusk or midnight, and the Weather menu to preview clear skies, wispy clouds, scattered clouds, or overcast. Automatic weather blends between seeded conditions as the clock advances. Stars are strongest under a clear night sky. The address updates as you explore, so refreshing or sharing it restores your location, camera angle, time of day, weather, and both draw distances. Choose **Photo mode** to freeze the camera and time, then **Copy link** to share the frozen view. Shared photos preserve the original framing across screen sizes. Use **Hide controls** for a clear view, then tap the landscape or press Escape to bring them back.
 
+Choose **Run benchmark** to fly a repeatable 12-second valley route at the selected terrain and object distances. The explorer warms up first and then reports average FPS, frame-time percentiles, terrain streaming backlog, and rendering workload. **Copy report** includes the world seed, settings, and render resolution so runs on the same device can be compared. Keep the tab in front and the viewport unchanged for the whole flight.
+
 To run the terrain, streaming, and sky tests, use Node.js 22.12 or newer and run `npm ci` followed by `npm test`. The npm dependency is only needed for the tests. Keep its Three.js version aligned with the import map in `index.html`.
 
 ## Design documents
