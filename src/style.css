@@ -13,26 +13,48 @@ body { margin: 0; overflow: hidden; }
 #world[data-photo] canvas { cursor: default; }
 #world[data-photo] canvas:focus { outline: none; }
 .overlay { pointer-events: none; }
+.hud-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 20px;
+}
 header {
   box-sizing: border-box;
-  width: fit-content;
-  max-width: calc(100% - 40px);
-  margin: 20px;
+  min-width: 0;
   padding: 12px 17px;
   background: #181c18e8;
   border: 1px solid #99917b8c;
   border-radius: 5px;
 }
-.hud-heading {
+#flight-menu summary {
   display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0 12px;
-  margin-bottom: 3px;
+  min-height: 32px;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
 }
+#flight-menu summary::-webkit-details-marker { display: none; }
+#flight-menu summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-right: 2px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+#flight-menu[open] summary::before { transform: rotate(45deg); }
 h1 { margin: 0; font: 600 1.4rem Georgia, serif; }
 output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 #fps {
+  padding: 6px 10px;
+  background: #181c18e8;
+  border: 1px solid #99917b8c;
+  border-radius: 5px;
   color: #fff1cf;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -134,7 +156,8 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 }
 
 @media (any-pointer: coarse) {
-  header { margin: 12px; max-width: calc(100% - 24px); }
+  .hud-top { margin: 12px; }
+  #flight-menu summary { min-height: 44px; }
   .sky-controls input, .sky-controls select { min-height: 40px; }
   .desktop-controls { display: none; }
   .touch-controls {

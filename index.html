@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=benchmark-1">
+  <link rel="stylesheet" href="./src/style.css?v=hillside-props-1">
   <script type="importmap">
     {
       "imports": {
@@ -18,32 +18,35 @@
 <body>
   <main id="world" aria-label="Interactive 3D landscape"></main>
   <div id="flight-hud" class="overlay">
-    <header>
-      <div class="hud-heading">
-        <h1>Wasteland Explorer</h1>
-        <div id="fps" aria-label="Frames per second">— FPS</div>
-      </div>
-      <output id="stats">Starting explorer…</output>
-      <div class="sky-controls">
-        <label for="world-time">Time <span id="clock">10:00</span></label>
-        <input id="world-time" type="range" min="0" max="23.75" step="0.25" value="10">
-        <label for="weather">Weather</label>
-        <select id="weather">
-          <option value="auto">Automatic</option>
-          <option value="clear">Clear</option>
-          <option value="wispy">Wispy clouds</option>
-          <option value="scattered">Scattered clouds</option>
-          <option value="overcast">Overcast</option>
-        </select>
-        <label for="draw-distance">Terrain distance <output id="draw-range" for="draw-distance">512 m</output></label>
-        <input id="draw-distance" type="range" min="2" max="24" step="1" value="4">
-        <label for="object-distance">Object distance <output id="object-range" for="object-distance">160 m</output></label>
-        <input id="object-distance" type="range" min="64" max="1024" step="32" value="160" aria-describedby="object-limit">
-        <output id="object-limit" for="draw-distance object-distance" hidden></output>
-      </div>
-      <button type="button" id="enter-photo" class="photo-button">Photo mode</button>
-      <button type="button" id="run-benchmark" class="photo-button">Run benchmark</button>
-    </header>
+    <div class="hud-top">
+      <header>
+        <details id="flight-menu" open>
+          <summary>Menu</summary>
+          <h1>Wasteland Explorer</h1>
+          <output id="stats">Starting explorer…</output>
+          <div class="sky-controls">
+            <label for="world-time">Time <span id="clock">10:00</span></label>
+            <input id="world-time" type="range" min="0" max="23.75" step="0.25" value="10">
+            <label for="weather">Weather</label>
+            <select id="weather">
+              <option value="auto">Automatic</option>
+              <option value="clear">Clear</option>
+              <option value="wispy">Wispy clouds</option>
+              <option value="scattered">Scattered clouds</option>
+              <option value="overcast">Overcast</option>
+            </select>
+            <label for="draw-distance">Terrain distance <output id="draw-range" for="draw-distance">512 m</output></label>
+            <input id="draw-distance" type="range" min="2" max="24" step="1" value="4">
+            <label for="object-distance">Object distance <output id="object-range" for="object-distance">160 m</output></label>
+            <input id="object-distance" type="range" min="64" max="1024" step="32" value="160" aria-describedby="object-limit">
+            <output id="object-limit" for="draw-distance object-distance" hidden></output>
+          </div>
+          <button type="button" id="enter-photo" class="photo-button">Photo mode</button>
+          <button type="button" id="run-benchmark" class="photo-button">Run benchmark</button>
+        </details>
+      </header>
+      <div id="fps" aria-label="Frames per second">— FPS</div>
+    </div>
     <p class="desktop-controls">WASD or arrows to fly · Drag to look · Q/E to descend/ascend · Shift to fly faster</p>
     <div class="touch-controls" aria-label="Flight controls">
       <div class="pad">
@@ -103,6 +106,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=benchmark-1"></script>
+  <script type="module" src="./src/main.js?v=hillside-props-1"></script>
 </body>
 </html>

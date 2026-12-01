@@ -43,6 +43,14 @@ export function worldAtRegion(u, v, seed) {
   return { x, z };
 }
 
+export function settlementSiteAt(regionX, regionZ, seed) {
+  const { x, z } = worldAtRegion(regionX, regionZ, seed);
+  return {
+    id: `settlement:${regionX}:${regionZ}`,
+    x, y: heightAt(x, z, seed), z,
+  };
+}
+
 export function terrainAt(x, z, seed) {
   // Sample a continuous warped regional grid so corridors remain connected across chunks.
   const u = (x + regionOffset(x, z, seed ^ 0x41a99)) / REGION_SIZE;

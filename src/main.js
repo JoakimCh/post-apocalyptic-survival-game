@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { CHUNK_SIZE, coarseIndices, heightAt, indices, terrainAt, worldAtRegion } from './terrain.js?v=landscape-range-1';
+import { CHUNK_SIZE, coarseIndices, heightAt, indices, settlementSiteAt, terrainAt, worldAtRegion } from './terrain.js?v=hillside-props-1';
 import { ChunkStream } from './stream.js?v=landscape-range-1';
 import { createTerrainMaterials } from './surface.js?v=landscape-range-1';
-import { createVegetation } from './vegetation.js?v=landscape-range-1';
+import { createVegetation } from './vegetation.js?v=hillside-props-1';
 import { createAtmosphere } from './sky.js?v=rock-relief-1';
 import { createDistantTerrain } from './distant-terrain.js?v=landscape-range-1';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
@@ -50,10 +50,11 @@ function start() {
 
   const camera = new THREE.PerspectiveCamera(57, 1, 0.5, 6000);
   camera.rotation.order = 'YXZ';
-  const start = worldAtRegion(0, 0, seed);
+  const start = settlementSiteAt(0, 0, seed);
   const x = saved.x ?? start.x;
   const z = saved.z ?? start.z;
-  camera.position.set(x, saved.y ?? heightAt(x, z, seed) + 42, z);
+  const groundY = x === start.x && z === start.z ? start.y : heightAt(x, z, seed);
+  camera.position.set(x, saved.y ?? groundY + 42, z);
   camera.rotation.set(saved.pitch ?? -0.24, saved.yaw ?? Math.PI * 0.15, 0);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
   renderer.setClearColor(scene.background);
@@ -85,7 +86,7 @@ function start() {
   const objectChunks = new Set();
   let worker;
   try {
-    worker = new Worker(new URL('./terrain-worker.js?v=landscape-range-1', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./terrain-worker.js?v=hillside-props-1', import.meta.url), { type: 'module' });
   } catch {
     showError('The browser could not start the terrain worker. Open the hosted explorer or serve it locally over HTTP.');
     return;
@@ -94,7 +95,7 @@ function start() {
     radius: saved.drawRadius,
     detailRadius: 3,
     request: ({ x, z, coarse, coarseProps }) => worker.postMessage({ x, z, seed, coarse, coarseProps }),
-    add: ({ x, z, positions, normals, colors, weights, horizon, coarse, coarseProps, scrub, snags, rocks }) => {
+    add: ({ x, z, positions, normals, colors, weights, horizon, coarse, coarseProps, scrub, snags, rocks, cacti }) => {
       const geometry = new THREE.BufferGeometry();
       geometry.setIndex(new THREE.BufferAttribute(coarse ? coarseIndices : indices, 1));
       geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -105,7 +106,7 @@ function start() {
       const mesh = new THREE.Mesh(geometry, coarse ? materials.coarse : materials.detailed);
       mesh.position.set(x * CHUNK_SIZE, 0, z * CHUNK_SIZE);
       scene.add(mesh);
-      const chunk = { mesh, x: mesh.position.x, z: mesh.position.z, coarse, scrub, snags, rocks };
+      const chunk = { mesh, x: mesh.position.x, z: mesh.position.z, coarse, scrub, snags, rocks, cacti };
       if (!coarse || coarseProps) objectChunks.add(chunk);
       return chunk;
     },

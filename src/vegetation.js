@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PLANT_STRIDE, PLANT_VARIANTS } from './vegetation-data.js';
+import { PLANT_STRIDE, PLANT_VARIANTS } from './vegetation-data.js?v=hillside-props-1';
 import { CHUNK_SIZE, randomAt } from './terrain.js?v=landscape-range-1';
-import { plantShape } from './vegetation-shapes.js';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=hillside-props-1';
 import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=landscape-range-1';
 import { terrainDistanceFade } from './terrain-fade.js?v=distance-controls-1';
 
@@ -55,11 +55,12 @@ export function createVegetation(seed, scene) {
   };
   const transform = new THREE.Object3D();
   const tint = new THREE.Color();
-  const batches = Array.from({ length: 5 * PLANT_VARIANTS }, (_, index) => {
+  const batches = Array.from({ length: 6 * PLANT_VARIANTS }, (_, index) => {
     const group = Math.floor(index / PLANT_VARIANTS);
     const variant = index % PLANT_VARIANTS;
     const geometry = group === 2 ? rockShape(seed, variant)
-      : branches(plantShape(seed, variant, group % 3 === 1), group > 2 ? 3 : 5);
+      : group === 3 ? branches(cactusShape(variant), 6)
+      : branches(plantShape(seed, variant, group === 1 || group === 5), group >= 4 ? 3 : 5);
     return { geometry, mesh: null, capacity: 0, needed: 0 };
   });
   let selected = [];
@@ -69,11 +70,11 @@ export function createVegetation(seed, scene) {
 
   function visitPlants(visit) {
     for (const chunk of selected) {
-      const groups = [chunk.scrub, chunk.snags, chunk.rocks ?? EMPTY];
+      const groups = [chunk.scrub, chunk.snags, chunk.rocks ?? EMPTY, chunk.cacti ?? EMPTY];
       for (let group = 0; group < groups.length; group++) {
         const data = groups[group];
         for (let i = 0; i < data.length; i += PLANT_STRIDE) {
-          const batchGroup = chunk.coarse && group < 2 ? group + 3 : group;
+          const batchGroup = chunk.coarse && group < 2 ? group + 4 : group;
           visit(batches[batchGroup * PLANT_VARIANTS + data[i + 6]], chunk, data, i, group);
         }
       }
@@ -127,6 +128,7 @@ export function createVegetation(seed, scene) {
       mesh.setMatrixAt(index, transform.matrix);
       if (group === 0) tint.setRGB(0.15 + tone * 0.10, 0.16 + tone * 0.10, 0.055 + tone * 0.07);
       else if (group === 1) tint.setRGB(0.075 + tone * 0.08, 0.05 + tone * 0.06, 0.036 + tone * 0.05);
+      else if (group === 3) tint.setRGB(0.12 + tone * 0.09, 0.23 + tone * 0.13, 0.10 + tone * 0.08);
       else tint.setRGB(0.18 + tone * 0.15, 0.15 + tone * 0.14, 0.115 + tone * 0.12);
       const firstColor = mesh.instanceColor === null;
       mesh.setColorAt(index, tint);

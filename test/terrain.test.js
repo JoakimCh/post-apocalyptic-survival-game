@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { buildChunk, CHUNK_SIZE, coarseIndices, indices, meshHeight, surfaceAt, terrainAt, worldAtRegion } from '../src/terrain.js';
+import { buildChunk, CHUNK_SIZE, coarseIndices, indices, meshHeight, settlementSiteAt, surfaceAt, terrainAt, worldAtRegion } from '../src/terrain.js';
 import { ChunkStream } from '../src/stream.js';
 import { PLANT_STRIDE, PLANT_VARIANTS, scatterVegetation } from '../src/vegetation-data.js';
 import { createVegetation } from '../src/vegetation.js';
@@ -170,7 +170,11 @@ test('settlement cores are flat and connected by gently graded winding valleys',
   for (const seed of [42, -15, 20261201]) {
     const height = (x, z) => terrainAt(x, z, seed).height;
     for (const [ix, iz] of [[-1, -1], [0, 0], [1, 0], [0, 1]]) {
-      const { x, z } = worldAtRegion(ix, iz, seed);
+      const site = settlementSiteAt(ix, iz, seed);
+      const { x, y, z } = site;
+      assert.deepEqual(site, settlementSiteAt(ix, iz, seed));
+      assert.equal(site.id, `settlement:${ix}:${iz}`);
+      assert.equal(y, height(x, z));
       for (const [dx, dz] of [[30, 0], [-30, 0], [0, 30], [0, -30]]) {
         assert.equal(height(x + dx, z + dz), height(x, z));
       }
@@ -203,6 +207,25 @@ test('vegetation regenerates inside its owning chunk and sits on the rendered te
   assert.deepEqual(scatterVegetation(1, 0, seed, positions), plants);
   assert.ok(plants.scrub.length > 0);
   assert.ok(plants.rocks.length > 0);
+  const cactusPatch = buildChunk(3, 0, seed);
+  const patch = scatterVegetation(3, 0, seed, cactusPatch.positions);
+  assert.ok(patch.cacti.length >= 3 * PLANT_STRIDE);
+  const rockField = buildChunk(4, 1, seed);
+  const { rocks } = scatterVegetation(4, 1, seed, rockField.positions);
+  assert.ok(rocks.some((value, i) => i % PLANT_STRIDE === 4 && value >= 2.8));
+  for (let i = 0; i < patch.cacti.length; i += PLANT_STRIDE) {
+    const [x, y, z] = patch.cacti.subarray(i, i + PLANT_STRIDE);
+    assert.ok(Math.abs(y - (meshHeight(cactusPatch.positions, x, z) - 0.035)) < 0.0001);
+  }
+  const coarse = buildChunk(3, 0, seed, true);
+  const distant = scatterVegetation(3, 0, seed, coarse.positions, true);
+  const locations = data => Array.from({ length: data.length / PLANT_STRIDE }, (_, i) => {
+    const offset = i * PLANT_STRIDE;
+    return [data[offset], data[offset + 2]];
+  });
+  assert.ok(distant.cacti.length > 0);
+  assert.deepEqual(locations(distant.cacti),
+    locations(patch.cacti).filter((_, i) => patch.cacti[i * PLANT_STRIDE + 4] >= 0.8));
   for (const group of [plants.scrub, plants.snags]) {
     for (let i = 0; i < group.length; i += PLANT_STRIDE) {
       const [x, y, z] = group.subarray(i, i + PLANT_STRIDE);

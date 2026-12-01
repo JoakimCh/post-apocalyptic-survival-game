@@ -65,6 +65,27 @@ function treeShape({ height, lean, limbs, spread }, random) {
   return branches;
 }
 
+export function cactusShape(variant) {
+  const height = [2.1, 2.7, 3.2, 1.65][variant];
+  const radius = [0.15, 0.20, 0.18, 0.12][variant];
+  const shoulder = height * 0.36;
+  const crown = height - radius;
+  const segments = [
+    [[0, 0, 0], [0, crown, 0], radius, radius * 0.95],
+    [[0, crown, 0], [0, height, 0], radius * 0.95, radius * 0.50],
+  ];
+  for (let arm = 0; arm < 1 + variant % 3; arm++) {
+    const side = arm % 2 === 0 ? -1 : 1;
+    const y = shoulder + arm * height * 0.12;
+    const joint = [side * radius * (2.4 + arm * 0.4), y + radius, arm === 2 ? radius * 1.5 : 0];
+    const tip = [joint[0] * 1.13, y + height * (0.32 - arm * 0.05), joint[2]];
+    segments.push([[0, y, 0], joint, radius * 0.73, radius * 0.70],
+      [joint, tip, radius * 0.70, radius * 0.60],
+      [tip, [tip[0], tip[1] + radius * 0.65, tip[2]], radius * 0.60, radius * 0.30]);
+  }
+  return segments;
+}
+
 export function plantShape(seed, variant, isTree) {
   let next = 0;
   const salt = isTree ? 0x4713c : 0x6ab29;

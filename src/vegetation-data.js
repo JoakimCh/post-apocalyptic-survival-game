@@ -1,4 +1,4 @@
-import { CHUNK_SIZE, meshHeight, randomAt, surfaceAt, terrainAt } from './terrain.js?v=landscape-range-1';
+import { CHUNK_SIZE, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=landscape-range-1';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
@@ -9,6 +9,7 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false) {
   const scrub = [];
   const snags = [];
   const rocks = [];
+  const cacti = [];
   for (let row = 0; row < CELLS; row++) {
     for (let col = 0; col < CELLS; col++) {
       const cellX = cx * CELLS + col;
@@ -28,21 +29,39 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false) {
       const { rock, gravel, scrub: cover } =
         surfaceAt(worldX, worldZ, seed, terrain, 1 / Math.hypot(1, slope));
       const y = meshHeight(positions, x, z, coarse);
+      const boulderChance = (0.015 + 0.12 * gravel + 0.085 * rock) *
+        (1 - terrain.site) * (1 - terrain.wash);
       if (sample(0x95269) < 0.035 + 0.53 * gravel + 0.44 * rock * (1 - rock)) {
-        const scale = (0.42 + 1.7 * sample(0x61b56) ** 2) * (0.6 + gravel + rock);
+        const sizeRoll = sample(0x61b56);
+        const scale = sample(0x851de) < boulderChance
+          ? 2.8 + 3.8 * sizeRoll
+          : (0.42 + 1.7 * sizeRoll ** 2) * (0.6 + gravel + rock);
         if (!coarse || scale >= 0.8) rocks.push(x, y - 0.10 * scale, z, sample(0x856a1) * Math.PI * 2, scale,
           sample(0x15293), Math.floor(sample(0x57f3e) * PLANT_VARIANTS));
       }
-      const density = (0.024 + cover * 0.29) * (1 - 0.60 * rock) * (1 - 0.78 * terrain.wash);
-      if (roll > density) continue;
-      const isTree = roll < density * 0.09 && cover > 0.28;
-      const plants = isTree ? snags : scrub;
-      const size = (isTree ? 0.8 : 0.43) + sample(0x85d6fa) * 0.88;
+      const patch = noise(worldX / 58, worldZ / 58, seed ^ 0x25e41);
+      const openGround = (1 - 0.60 * rock) * (1 - 0.78 * terrain.wash) * (1 - 0.78 * terrain.site);
+      const hillside = terrain.upland > 0.04 && terrain.upland < 0.64;
+      const treeDensity = hillside && slope < 0.48
+        ? (0.009 + 0.046 * patch ** 2 + 0.04 * cover) * openGround
+        : cover > 0.28 ? 0.027 * cover * openGround : 0;
+      const cactusDensity = patch > 0.58 && terrain.upland < 0.55 && slope < 0.4
+        ? 0.13 * (patch - 0.58) * openGround
+        : 0;
+      const shrubDensity = (0.028 + 0.32 * cover + 0.055 * patch ** 3) * openGround;
+      if (roll >= treeDensity + cactusDensity + shrubDensity) continue;
+      const isTree = roll < treeDensity;
+      const isCactus = !isTree && roll < treeDensity + cactusDensity;
+      const plants = isTree ? snags : isCactus ? cacti : scrub;
+      const size = (isTree ? 0.8 : isCactus ? 0.68 : 0.43) + sample(0x85d6fa) * 0.88;
       if (coarse && !isTree && size < 0.8) continue;
       plants.push(x, y - 0.035, z,
         sample(0x6bc53) * Math.PI * 2, size, sample(0x993ba),
         Math.floor(sample(0xf1381) * PLANT_VARIANTS));
     }
   }
-  return { scrub: Float32Array.from(scrub), snags: Float32Array.from(snags), rocks: Float32Array.from(rocks) };
+  return {
+    scrub: Float32Array.from(scrub), snags: Float32Array.from(snags),
+    rocks: Float32Array.from(rocks), cacti: Float32Array.from(cacti),
+  };
 }
