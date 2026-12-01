@@ -9,7 +9,7 @@ import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
 import {
   MAX_DRAW_RADIUS, MAX_PITCH, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=distance-controls-1';
+} from './explorer-url.js?v=photo-mode-1';
 
 const stats = document.querySelector('#stats');
 const fps = document.querySelector('#fps');
@@ -61,11 +61,16 @@ function start() {
     renderer.setAnimationLoop(null);
     showError('The browser lost its graphics connection. Reload the explorer to try again.');
   });
-  document.querySelector('#world').append(canvas);
+  const world = document.querySelector('#world');
+  world.append(canvas);
 
+  let photoAspect = saved.photo ? (saved.photoAspect ?? window.innerWidth / window.innerHeight) : null;
   function resize() {
-    renderer.setSize(window.innerWidth, window.innerHeight, false);
-    camera.aspect = window.innerWidth / window.innerHeight;
+    const aspect = photoAspect ?? window.innerWidth / window.innerHeight;
+    const width = Math.min(window.innerWidth, Math.round(window.innerHeight * aspect));
+    const height = Math.min(window.innerHeight, Math.round(window.innerWidth / aspect));
+    renderer.setSize(Math.max(1, width), Math.max(1, height));
+    camera.aspect = aspect;
     camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize);
@@ -127,7 +132,13 @@ function start() {
   ]);
   const held = (...codes) => codes.some(code => keyboard.has(code) || touch.has(code));
   addEventListener('keydown', event => {
-    if (!keys.has(event.code) || event.altKey || event.ctrlKey || event.metaKey ||
+    if (photoAspect !== null && event.code === 'Escape') {
+      event.preventDefault();
+      if (photoControls.hidden) showPhotoControls();
+      else resumeFlight();
+      return;
+    }
+    if (photoAspect !== null || !keys.has(event.code) || event.altKey || event.ctrlKey || event.metaKey ||
       event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
     event.preventDefault();
     keyboard.add(event.code);
@@ -155,14 +166,14 @@ function start() {
   let lastX;
   let lastY;
   canvas.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || lookPointer !== null) return;
+    if (photoAspect !== null || event.button !== 0 || lookPointer !== null) return;
     lookPointer = event.pointerId;
     lastX = event.clientX;
     lastY = event.clientY;
     canvas.setPointerCapture(lookPointer);
   });
   canvas.addEventListener('pointermove', event => {
-    if (event.pointerId !== lookPointer) return;
+    if (photoAspect !== null || event.pointerId !== lookPointer) return;
     camera.rotation.y -= (event.clientX - lastX) * 0.004;
     camera.rotation.x = THREE.MathUtils.clamp(
       camera.rotation.x - (event.clientY - lastY) * 0.004, -MAX_PITCH, MAX_PITCH);
@@ -209,13 +220,93 @@ function start() {
   weather.value = saved.weather;
   let startHour = saved.time ?? Number(time.value);
   let startTime = performance.now();
-  const worldHourAt = now => startHour + Math.max(0, now - startTime) * 24 / REAL_MS_PER_DAY;
-  function saveView(now = performance.now()) {
+  const worldHourAt = now => photoAspect === null
+    ? startHour + Math.max(0, now - startTime) * 24 / REAL_MS_PER_DAY : startHour;
+
+  function viewUrl(now = performance.now()) {
     const url = new URL(location.href);
     writeExplorerState(url.searchParams, camera.position, camera.rotation, worldHourAt(now),
-      weather.value, stream.radius, Number(objectDistance.value));
+      weather.value, stream.radius, Number(objectDistance.value), photoAspect);
+    if (photoAspect !== null) url.searchParams.set('seed', seed);
+    return url;
+  }
+
+  function saveView(now = performance.now()) {
+    const url = viewUrl(now);
     if (url.href !== location.href) history.replaceState(history.state, '', url);
   }
+
+  const flightHud = document.querySelector('#flight-hud');
+  const enterPhoto = document.querySelector('#enter-photo');
+  const photoControls = document.querySelector('#photo-controls');
+  const copyPhoto = document.querySelector('#copy-photo');
+  const photoLink = document.querySelector('#photo-link');
+  const photoStatus = document.querySelector('#photo-status');
+
+  function showPhotoControls() {
+    photoControls.hidden = false;
+    copyPhoto.focus({ preventScroll: true });
+  }
+
+  function updatePhotoMode() {
+    const active = photoAspect !== null;
+    world.toggleAttribute('data-photo', active);
+    flightHud.hidden = active;
+    photoControls.hidden = !active;
+    photoLink.hidden = true;
+    photoStatus.textContent = '';
+    canvas.tabIndex = active ? 0 : -1;
+    canvas.setAttribute('aria-label', active ? 'Frozen landscape. Tap to show photo controls.'
+      : 'Drag to look around the landscape');
+    resize();
+  }
+
+  enterPhoto.addEventListener('click', () => {
+    startHour = worldHourAt(performance.now());
+    photoAspect = camera.aspect;
+    keyboard.clear();
+    touch.clear();
+    if (lookPointer !== null && canvas.hasPointerCapture(lookPointer)) canvas.releasePointerCapture(lookPointer);
+    lookPointer = null;
+    updatePhotoMode();
+    saveView();
+    showPhotoControls();
+  });
+
+  function resumeFlight() {
+    photoAspect = null;
+    startTime = performance.now();
+    updatePhotoMode();
+    saveView();
+    enterPhoto.focus({ preventScroll: true });
+  }
+  document.querySelector('#resume-flight').addEventListener('click', resumeFlight);
+  document.querySelector('#hide-photo-controls').addEventListener('click', () => {
+    photoControls.hidden = true;
+    canvas.focus({ preventScroll: true });
+  });
+  canvas.addEventListener('click', () => {
+    if (photoAspect !== null && photoControls.hidden) showPhotoControls();
+  });
+
+  copyPhoto.addEventListener('click', async () => {
+    const link = viewUrl().href;
+    try {
+      await navigator.clipboard.writeText(link);
+      if (photoAspect !== null) {
+        photoLink.hidden = true;
+        photoStatus.textContent = 'Link copied.';
+      }
+    } catch {
+      if (photoAspect === null) return;
+      photoLink.value = link;
+      photoLink.hidden = false;
+      photoLink.select();
+      photoStatus.textContent = 'Select and copy the link.';
+    }
+  });
+  photoLink.addEventListener('focus', () => photoLink.select());
+  updatePhotoMode();
   weather.addEventListener('change', () => saveView());
   time.addEventListener('input', () => {
     const now = performance.now();
@@ -238,12 +329,14 @@ function start() {
   renderer.setAnimationLoop(now => {
     const delta = Math.min(Math.max(0, now - previous) / 1000, 0.05);
     previous = now;
-    movement.set(
-      Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft')),
-      Number(held('KeyE')) - Number(held('KeyQ')),
-      Number(held('KeyS', 'ArrowDown')) - Number(held('KeyW', 'ArrowUp')),
-    ).normalize().applyAxisAngle(THREE.Object3D.DEFAULT_UP, camera.rotation.y);
-    camera.position.addScaledVector(movement, delta * (held('ShiftLeft', 'ShiftRight') ? 240 : 65));
+    if (photoAspect === null) {
+      movement.set(
+        Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft')),
+        Number(held('KeyE')) - Number(held('KeyQ')),
+        Number(held('KeyS', 'ArrowDown')) - Number(held('KeyW', 'ArrowUp')),
+      ).normalize().applyAxisAngle(THREE.Object3D.DEFAULT_UP, camera.rotation.y);
+      camera.position.addScaledVector(movement, delta * (held('ShiftLeft', 'ShiftRight') ? 240 : 65));
+    }
     const { x, z } = camera.position;
     const terrain = terrainAt(x, z, seed);
     camera.position.y = Math.max(camera.position.y, terrain.height + 5);
@@ -263,7 +356,7 @@ function start() {
         frames = 0;
         fpsStart = now;
       }
-      if (now >= nextSave) {
+      if (photoAspect === null && now >= nextSave) {
         nextSave = now + 500;
         saveView(now);
       }

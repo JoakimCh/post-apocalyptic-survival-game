@@ -36,4 +36,6 @@ Two starting viewpoints are the [valley wash](https://joakimch.github.io/post-ap
 
 ## Photo mode and repeatable captures
 
-A future photo mode could hide the HUD and touch controls, pause the clock and camera, and offer **Copy view link**. The same frozen-view behaviour would support agent-driven captures and let Joakim send a precise frame. A browser capture script could then open saved views, wait for terrain readiness, and record a screenshot with the build and view URL. The review loop can already start with the explorer URLs and browser screenshots.
+Open **Photo mode** to freeze the camera and time and hide the flight HUD. **Copy link** shares the frozen view with its original framing. **Hide controls** clears the rest of the screen. Tap the landscape or press Escape to restore the controls.
+
+Use frozen links as repeatable references for agent-driven captures and before-and-after reviews. A future browser capture script could open saved views, wait for terrain readiness, and record a screenshot with the build and view URL.

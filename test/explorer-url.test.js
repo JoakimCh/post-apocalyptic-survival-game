@@ -32,3 +32,38 @@ test('object distance is independent of terrain distance and accepts only slider
     assert.equal(readExplorerState(new URLSearchParams({ objects: value })).objectDistance, 160);
   }
 });
+
+test('photo links preserve the frozen view and clear framing on resume', () => {
+  const params = new URLSearchParams('seed=42');
+  const position = { x: 358.12345, y: 121.12345, z: -64.12345 };
+  const rotation = { x: -0.3123456, y: -1.7123456 };
+  const time = 39.4123456;
+  const aspect = 0.527027;
+  writeExplorerState(params, position, rotation, time, 'wispy', 24, 512, aspect);
+
+  assert.deepEqual(readExplorerState(params), {
+    ...position,
+    pitch: rotation.x,
+    yaw: rotation.y,
+    time,
+    weather: 'wispy',
+    drawRadius: 24,
+    objectDistance: 512,
+    photo: true,
+    photoAspect: aspect,
+  });
+  assert.equal(params.get('seed'), '42');
+
+  writeExplorerState(params, position, rotation, time, 'wispy', 24, 512);
+  assert.equal(readExplorerState(params).photo, false);
+  assert.equal(params.has('aspect'), false);
+  assert.equal(params.get('seed'), '42');
+});
+
+test('invalid photo frame dimensions fall back to the current viewport', () => {
+  for (const aspect of ['', '-1', '0', '100000', 'Infinity', 'bad']) {
+    const state = readExplorerState(new URLSearchParams({ photo: '1', aspect }));
+    assert.equal(state.photo, true);
+    assert.equal(state.photoAspect, undefined);
+  }
+});

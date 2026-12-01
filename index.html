@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=distance-controls-1">
+  <link rel="stylesheet" href="./src/style.css?v=photo-mode-1">
   <script type="importmap">
     {
       "imports": {
@@ -17,7 +17,7 @@
 </head>
 <body>
   <main id="world" aria-label="Interactive 3D landscape"></main>
-  <div class="overlay">
+  <div id="flight-hud" class="overlay">
     <header>
       <div class="hud-heading">
         <h1>Wasteland Explorer</h1>
@@ -40,6 +40,7 @@
         <label for="object-distance">Object distance <output id="object-range" for="object-distance">160 m</output></label>
         <input id="object-distance" type="range" min="64" max="512" step="32" value="160">
       </div>
+      <button type="button" id="enter-photo" class="photo-button">Photo mode</button>
     </header>
     <p class="desktop-controls">WASD or arrows to fly · Drag to look · Q/E to descend/ascend · Shift to fly faster</p>
     <div class="touch-controls" aria-label="Flight controls">
@@ -54,6 +55,13 @@
         <button data-key="KeyQ" aria-label="Descend">−</button>
       </div>
     </div>
+  </div>
+  <div id="photo-controls" aria-label="Photo mode controls" role="group" hidden>
+    <button type="button" id="copy-photo" class="photo-button">Copy link</button>
+    <button type="button" id="hide-photo-controls" class="photo-button">Hide controls</button>
+    <button type="button" id="resume-flight" class="photo-button">Resume flight</button>
+    <input id="photo-link" aria-label="View link" type="url" readonly hidden>
+    <span id="photo-status" role="status"></span>
   </div>
   <p id="error" role="alert" hidden></p>
   <noscript>The explorer needs JavaScript enabled.</noscript>
@@ -86,6 +94,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=distance-controls-1"></script>
+  <script type="module" src="./src/main.js?v=photo-mode-1"></script>
 </body>
 </html>

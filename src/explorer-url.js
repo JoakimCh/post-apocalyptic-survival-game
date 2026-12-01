@@ -11,6 +11,8 @@ export const DEFAULT_OBJECT_DISTANCE = 160;
 export const MAX_PITCH = 1.48;
 const FULL_TURN = 2 * Math.PI;
 const MAX_COORDINATE = 10_000_000;
+const MIN_PHOTO_ASPECT = 0.1;
+const MAX_PHOTO_ASPECT = 10;
 
 function readNumber(params, name, min, max) {
   const value = params.get(name);
@@ -33,19 +35,31 @@ export function readExplorerState(params) {
     weather: Object.hasOwn(PRESETS, weather) ? weather : 'auto',
     drawRadius: Number.isInteger(drawRadius) ? drawRadius : DEFAULT_DRAW_RADIUS,
     objectDistance: objectDistance % OBJECT_DISTANCE_STEP === 0 ? objectDistance : DEFAULT_OBJECT_DISTANCE,
+    photo: params.get('photo') === '1',
+    photoAspect: readNumber(params, 'aspect', MIN_PHOTO_ASPECT, MAX_PHOTO_ASPECT),
   };
 }
 
 export function writeExplorerState(params, position, rotation, time, weather,
-  drawRadius = DEFAULT_DRAW_RADIUS, objectDistance = DEFAULT_OBJECT_DISTANCE) {
-  params.set('x', position.x.toFixed(2));
-  params.set('y', position.y.toFixed(2));
-  params.set('z', position.z.toFixed(2));
-  params.set('pitch', rotation.x.toFixed(4));
+  drawRadius = DEFAULT_DRAW_RADIUS, objectDistance = DEFAULT_OBJECT_DISTANCE, photoAspect = null) {
+  const isPhoto = photoAspect !== null;
+  const positionPrecision = isPhoto ? 5 : 2;
+  const viewPrecision = isPhoto ? 7 : 4;
+  params.set('x', position.x.toFixed(positionPrecision));
+  params.set('y', position.y.toFixed(positionPrecision));
+  params.set('z', position.z.toFixed(positionPrecision));
+  params.set('pitch', rotation.x.toFixed(viewPrecision));
   const yaw = ((rotation.y + Math.PI) % FULL_TURN + FULL_TURN) % FULL_TURN - Math.PI;
-  params.set('yaw', yaw.toFixed(4));
+  params.set('yaw', yaw.toFixed(viewPrecision));
   // Keep the elapsed days because automatic weather depends on the full clock.
-  params.set('time', time.toFixed(4));
+  params.set('time', time.toFixed(viewPrecision));
+  if (isPhoto) {
+    params.set('photo', '1');
+    params.set('aspect', photoAspect.toFixed(7));
+  } else {
+    params.delete('photo');
+    params.delete('aspect');
+  }
   if (weather === 'auto') params.delete('weather');
   else params.set('weather', weather);
   params.delete('fog');
