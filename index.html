@@ -64,7 +64,7 @@
     }
     window.addEventListener('error', event => {
       if (event.target instanceof HTMLScriptElement) {
-        reportStartupError('The explorer could not load its game files. Reload this page and check that you are that your browser can reach cdn.jsdelivr.net.');
+        reportStartupError('The explorer could not load its game files. Reload the page and check that your browser can reach cdn.jsdelivr.net.');
       } else if (event instanceof ErrorEvent && event.error) {
         reportStartupError('The explorer stopped with a browser error. Reload the page and try again.');
       }
