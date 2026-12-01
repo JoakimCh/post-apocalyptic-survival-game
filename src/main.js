@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, coarseIndices, heightAt, indices, meshHeight, settlementSiteAt, terrainAt, worldAtRegion } from './terrain.js?v=mountain-roads-1';
-import { ChunkStream } from './stream.js?v=mountain-roads-1';
-import { createTerrainMaterials } from './surface.js?v=mountain-roads-1';
-import { createVegetation } from './vegetation.js?v=mountain-roads-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, coarseIndices, heightAt, indices, meshHeight, settlementSiteAt, terrainAt, worldAtRegion } from './terrain.js?v=graded-roads-1';
+import { ChunkStream } from './stream.js?v=graded-roads-1';
+import { createTerrainMaterials } from './surface.js?v=graded-roads-1';
+import { createVegetation } from './vegetation.js?v=graded-roads-1';
 import { createAtmosphere } from './sky.js?v=rock-relief-1';
-import { createDistantTerrain } from './distant-terrain.js?v=mountain-roads-1';
+import { createDistantTerrain } from './distant-terrain.js?v=graded-roads-1';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
-import { RAIL_HEIGHT, RAIL_WIDTH, advanceCar, parkedCar, railSpan } from './road-vehicles.js?v=mountain-roads-1';
-import { createVehicleModels } from './vehicle-models.js?v=mountain-roads-1';
+import { RAIL_HEIGHT, RAIL_WIDTH, advanceCar, parkedCar, railSpan } from './road-vehicles.js?v=graded-roads-1';
+import { createVehicleModels } from './vehicle-models.js?v=graded-roads-1';
 import { createCarAudio } from './car-audio.js?v=driving-feel-1';
-import { createDrivetrain } from './drivetrain.js?v=driving-feel-1';
+import { createDrivetrain } from './drivetrain.js?v=graded-roads-1';
 import { createGamepadControls } from './gamepad-controls.js?v=gamepad-1';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js';
 import {
@@ -129,7 +129,7 @@ function start() {
   scene.add(carMesh);
   let worker;
   try {
-    worker = new Worker(new URL('./terrain-worker.js?v=mountain-roads-1', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./terrain-worker.js?v=graded-roads-1', import.meta.url), { type: 'module' });
   } catch {
     showError('The browser could not start the terrain worker. Open the hosted explorer or serve it locally over HTTP.');
     return;
@@ -412,7 +412,7 @@ function start() {
       driveButton.disabled = true;
       driveButton.textContent = 'Loading car…';
       try {
-        vehiclePhysics ??= await import('./rapier-driving.js?v=mountain-roads-1');
+        vehiclePhysics ??= await import('./rapier-driving.js?v=graded-roads-1');
         await vehiclePhysics.loadRapier();
         if (photoAspect === null && benchmarkPanel.hidden && error.hidden) {
           const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));

@@ -1,8 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CAR_LENGTH, CAR_WIDTH, RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=mountain-roads-1';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, indices, terrainAt } from './terrain.js?v=mountain-roads-1';
+import { CAR_LENGTH, CAR_WIDTH, RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=graded-roads-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, indices, terrainAt } from './terrain.js?v=graded-roads-1';
 
-import { createDrivetrain } from './drivetrain.js?v=driving-feel-1';
+import { createDrivetrain } from './drivetrain.js?v=graded-roads-1';
 
 const STEP = 1 / 60;
 const TRIANGLES = Uint32Array.from(indices);
@@ -32,7 +32,7 @@ export function createRapierDrive(car, groundY, wheelLayout, seed) {
   const chassis = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
     .setTranslation(0, groundY + WHEEL_RADIUS + SUSPENSION_REST - WHEEL_ANCHOR + 0.05, 0)
     .setRotation(yawRotation(car.yaw))
-    .setLinearDamping(0.10).setAngularDamping(1.45).setCcdEnabled(true).setCanSleep(false));
+    .setLinearDamping(0.047).setAngularDamping(1.45).setCcdEnabled(true).setCanSleep(false));
   world.createCollider(RAPIER.ColliderDesc.cuboid(CAR_WIDTH / 2 - 0.06, 0.32, CAR_LENGTH / 2 - 0.15)
     .setMass(1120).setFriction(0.65), chassis);
   const vehicle = world.createVehicleController(chassis);

@@ -1,5 +1,6 @@
 export const IDLE_RPM = 850;
 export const REDLINE_RPM = 5600;
+export const TOP_SPEED = 50;
 const RATIOS = [3.52, 2.09, 1.42, 1.00, 0.81];
 const REVERSE_RATIO = 3.35;
 const FINAL_DRIVE = 4.1;
@@ -27,7 +28,7 @@ export function createDrivetrain() {
 
     if (gear > 0 && shiftTime === 0) {
       const coupledRPM = wheelRPM * RATIOS[gear - 1];
-      const upshiftRPM = 4350 + 1050 * pedal;
+      const upshiftRPM = 4250 + 800 * pedal;
       if (gear < RATIOS.length && coupledRPM > upshiftRPM) {
         gear++;
         shiftTime = 0.22;
@@ -42,11 +43,13 @@ export function createDrivetrain() {
     const targetRPM = Math.max(IDLE_RPM, Math.min(REDLINE_RPM, wheelRPM * ratio + slip));
     rpm += (targetRPM - rpm) * (1 - Math.exp(-delta / (shiftTime ? 0.075 : 0.14)));
 
-    const torque = (158 + 31 * Math.sin(Math.PI * Math.min(1, rpm / REDLINE_RPM))) *
-      (1 - 0.48 * Math.max(0, (rpm - 3900) / (REDLINE_RPM - 3900)));
+    const torque = (224 + 50 * Math.sin(Math.PI * Math.min(1, rpm / REDLINE_RPM))) *
+      (1 - 0.24 * Math.max(0, (rpm - 4250) / (REDLINE_RPM - 4250)));
     const tractionLimit = gear < 0 ? 4150 : 8100;
     const driveForce = Math.min(tractionLimit, torque * ratio * FINAL_DRIVE / 0.35);
-    const revLimit = gear < 0 ? Math.min(1, Math.max(0, 8 - Math.abs(forwardSpeed))) : 1;
+    const speed = Math.abs(forwardSpeed);
+    const revLimit = gear < 0 ? Math.min(1, Math.max(0, 8 - speed))
+      : Math.min(1, Math.max(0, (TOP_SPEED - speed) / 4));
     const shiftFactor = shiftTime === 0 ? 1 : 0.22 + 0.78 * (1 - shiftTime / 0.22) ** 2;
     state.gear = gear < 0 ? 'R' : String(gear);
     state.rpm = rpm;

@@ -105,7 +105,7 @@ test('higher detail replaces coarse chunks as the camera approaches without drop
 
 test('wash, rocky slope and scrub cover produce distinct seeded surface blends', () => {
   const seed = 20261201;
-  const wash = worldAtRegion(0.12, 10 / 1152, seed);
+  const wash = worldAtRegion(0.18, 16 / 1152, seed);
   const washTerrain = terrainAt(wash.x, wash.z, seed);
   assert.ok(washTerrain.wash > 0.8);
   const sand = surfaceAt(wash.x, wash.z, seed, washTerrain, 1);

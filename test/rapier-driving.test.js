@@ -136,3 +136,23 @@ test('a collidable roadside guardrail stops the player car', async () => {
     drive.dispose();
   }
 });
+
+test('the player car exceeds 150 km/h on a flat straight', async () => {
+  await loadRapier();
+  const chunks = new Map();
+  const car = { x: 160, z: 64, yaw: -Math.PI / 2 };
+  const { positions } = buildChunk(0, 0, seed);
+  for (let i = 1; i < positions.length; i += 3) positions[i] = 0;
+  for (let cx = 0; cx < 18; cx++) {
+    chunks.set(cx + ',0', { x: cx * CHUNK_SIZE, z: 0, positions, wrecks: [] });
+  }
+  const drive = createRapierDrive(car, 0, wheels, seed);
+  try {
+    const pose = advance(drive, chunks, 40 * 60, 1);
+    const kmh = pose.speed * 3.6;
+    assert.ok(kmh > 150 && kmh <= 181, `Measured ${kmh.toFixed(1)} km/h`);
+    assert.ok(Number(pose.drivetrain.gear) >= 4);
+  } finally {
+    drive.dispose();
+  }
+});

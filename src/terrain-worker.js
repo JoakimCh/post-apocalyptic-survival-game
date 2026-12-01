@@ -1,7 +1,7 @@
-import { buildChunk } from './terrain.js?v=mountain-roads-1';
-import { scatterVegetation } from './vegetation-data.js?v=mountain-roads-1';
+import { buildChunk } from './terrain.js?v=graded-roads-1';
+import { scatterVegetation } from './vegetation-data.js?v=graded-roads-1';
 
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=mountain-roads-1';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=graded-roads-1';
 
 self.onmessage = ({ data: { x, z, seed, coarse, coarseProps } }) => {
   const { positions, normals, colors, weights, horizon, roadCoordinates } = buildChunk(x, z, seed, coarse);

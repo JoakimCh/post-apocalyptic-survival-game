@@ -1,7 +1,9 @@
 import {
   CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, heightAt,
   raisedRoad, randomAt, regionAtWorld, worldAtRegion,
-} from './terrain.js?v=mountain-roads-1';
+} from './terrain.js?v=graded-roads-1';
+
+import { TOP_SPEED } from './drivetrain.js?v=graded-roads-1';
 
 const SLOTS_PER_ROAD = 8;
 export const CAR_WIDTH = 1.8;
@@ -113,7 +115,7 @@ export function parkedCar(seed) {
 }
 
 export function advanceCar(car, delta, throttle, steer, seed, wrecks) {
-  const roadSpeed = 25;
+  const roadSpeed = TOP_SPEED;
   const reverseSpeed = 7;
   const acceleration = throttle === 0 ? 0
     : car.speed * throttle < 0 ? 13 : throttle > 0 ? 7 : 4.5;

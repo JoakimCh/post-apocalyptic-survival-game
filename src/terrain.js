@@ -29,6 +29,7 @@ export function noise(x, z, seed, period = 0) {
 export const REGION_SIZE = 1152;
 export const ROAD_HALF_WIDTH = 4.2;
 export const ROAD_SHOULDER = 1;
+const ROAD_BED_HALF_WIDTH = ROAD_HALF_WIDTH + ROAD_SHOULDER + STEP;
 const blend = (from, to, value) => smooth(Math.max(0, Math.min(1, (value - from) / (to - from))));
 const TAU = 2 * Math.PI;
 const regionOffset = (x, z, seed) => 300 * (noise(x / 1536, z / 1536, seed) - 0.5);
@@ -103,7 +104,7 @@ export function terrainAt(x, z, seed) {
     0.25 * noise(x / 23, z / 23, seed ^ 0x6a527);
   const washOffset = 24 * (noise(x / 260, z / 260, seed ^ 0x1673f) - 0.5);
   const washDistance = Math.abs(valleyDistance - 19 - washOffset);
-  const roadBlend = 1 - blend(ROAD_HALF_WIDTH + ROAD_SHOULDER, 9, valleyDistance);
+  const roadBlend = 1 - blend(ROAD_BED_HALF_WIDTH, ROAD_BED_HALF_WIDTH + 8, valleyDistance);
   const wash = (1 - site) * (1 - blend(4, 24, washDistance)) * (1 - roadBlend);
   const shoulder = (1 - site) * blend(7, 16, washDistance) * (1 - blend(22, 43, washDistance));
   const gravelBar = shoulder > 0
@@ -143,12 +144,12 @@ export function terrainAt(x, z, seed) {
       if (Math.abs(cross) >= 80) return 0;
       const hill = raisedRoad(along, lane, acrossX, seed);
       const width = mix(80, 25, blend(-0.28, 0.65, hill.bank * Math.sign(cross)));
-      return hill.height * (1 - blend(6, width, Math.abs(cross)));
+      return hill.height * (1 - blend(ROAD_BED_HALF_WIDTH, width, Math.abs(cross)));
     };
     roadLift = lift(alongU, alongV - iz * REGION_SIZE, iz, true) * blend(142, 326, dx) +
       lift(alongV, alongU - ix * REGION_SIZE, ix, false) * blend(142, 326, dz);
   }
-  const height = base + roadLift + detail * (0.65 + 11 * upland) * (1 - site) + outcrop - 2.3 * wash;
+  const height = base + roadLift + detail * (0.65 + 11 * upland) * (1 - site) * (1 - roadBlend) + outcrop - 2.3 * wash;
   return { height, site, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance: valleyDistance };
 }
 
