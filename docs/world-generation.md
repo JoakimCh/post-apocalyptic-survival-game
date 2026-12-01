@@ -20,3 +20,6 @@ Rivers, lakes, tunnels, bunkers, interiors, simulated historical decay and persi
 - Show procedural materials, mostly barren vegetation and a visible day-night cycle.
 - Provide tablet-friendly navigation and measure actual performance on target hardware.
 - Proposed developer controls: world seed, regeneration, graphics quality and performance statistics.
+
+## Ruined civilization
+Visible pre-disaster ruins, burned buildings and damaged roads are part of the world explorer. Generate recognizable remains of civilization with varied damage and abandonment. Functional scavenging and persistent loot are later work. See [ruins and resources](ruins-and-resources.md).
