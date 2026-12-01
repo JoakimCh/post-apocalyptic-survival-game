@@ -55,7 +55,7 @@ function start() {
   resize();
 
   const material = createTerrainMaterial(seed);
-  const vegetation = createVegetation();
+  const updateVegetation = createVegetation(seed, scene);
   const worker = new Worker(new URL('./terrain-worker.js', import.meta.url), { type: 'module' });
   const stream = new ChunkStream({
     radius,
@@ -69,15 +69,12 @@ function start() {
       geometry.setAttribute('uv', new THREE.BufferAttribute(terrainUVs, 2));
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.set(x * CHUNK_SIZE, 0, z * CHUNK_SIZE);
-      const plants = vegetation(scrub, snags);
-      mesh.add(plants);
       scene.add(mesh);
-      return { mesh, plants };
+      return { mesh, x: mesh.position.x, z: mesh.position.z, scrub, snags };
     },
-    remove: ({ mesh, plants }) => {
+    remove: ({ mesh }) => {
       scene.remove(mesh);
       mesh.geometry.dispose();
-      for (const instances of plants.children) instances.dispose();
     },
   });
   worker.onmessage = ({ data }) => stream.receive(data);
@@ -152,11 +149,7 @@ function start() {
 
     stream.update(x, z);
     stream.pump();
-    for (const { mesh, plants } of stream.active.values()) {
-      const nearestX = THREE.MathUtils.clamp(x, mesh.position.x, mesh.position.x + CHUNK_SIZE);
-      const nearestZ = THREE.MathUtils.clamp(z, mesh.position.z, mesh.position.z + CHUNK_SIZE);
-      plants.visible = (x - nearestX) ** 2 + (z - nearestZ) ** 2 < 160 ** 2;
-    }
+    updateVegetation(x, z, stream.active.values());
     renderer.render(scene, camera);
     if (now >= nextStats) {
       nextStats = now + 180;

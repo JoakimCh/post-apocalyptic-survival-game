@@ -2,7 +2,8 @@ import { CHUNK_SIZE, meshHeight, noise, randomAt, terrainAt } from './terrain.js
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
-export const PLANT_STRIDE = 6;
+export const PLANT_VARIANTS = 4;
+export const PLANT_STRIDE = 7;
 
 export function scatterVegetation(cx, cz, seed, positions) {
   const scrub = [];
@@ -27,7 +28,8 @@ export function scatterVegetation(cx, cz, seed, positions) {
       const plants = isTree ? snags : scrub;
       const size = (isTree ? 0.8 : 0.43) + sample(0x85d6fa) * 0.88;
       plants.push(x, meshHeight(positions, x, z) - 0.035, z,
-        sample(0x6bc53) * Math.PI * 2, size, sample(0x993ba));
+        sample(0x6bc53) * Math.PI * 2, size, sample(0x993ba),
+        Math.floor(sample(0xf1381) * PLANT_VARIANTS));
     }
   }
   return { scrub: Float32Array.from(scrub), snags: Float32Array.from(snags) };

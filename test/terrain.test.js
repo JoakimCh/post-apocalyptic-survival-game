@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import * as THREE from 'three';
 import { buildChunk, CHUNK_SIZE, meshHeight, terrainAt, worldAtRegion } from '../src/terrain.js';
 import { ChunkStream } from '../src/stream.js';
-import { PLANT_STRIDE, scatterVegetation } from '../src/vegetation-data.js';
+import { PLANT_STRIDE, PLANT_VARIANTS, scatterVegetation } from '../src/vegetation-data.js';
+import { createVegetation } from '../src/vegetation.js';
+import { plantShape } from '../src/vegetation-shapes.js';
 
 const vertex = (buffer, index) => Array.from(buffer.slice(3 * index, 3 * index + 3));
 
@@ -100,6 +103,45 @@ test('vegetation regenerates inside its owning chunk and sits on the rendered te
       const [x, y, z] = group.subarray(i, i + PLANT_STRIDE);
       assert.ok(x >= 0 && x < CHUNK_SIZE && z >= 0 && z < CHUNK_SIZE);
       assert.ok(Math.abs(y - (meshHeight(positions, x, z) - 0.035)) < 0.0001);
+      assert.ok(Number.isInteger(group[i + 6]) && group[i + 6] >= 0 && group[i + 6] < PLANT_VARIANTS);
     }
   }
+});
+
+test('seeded branch geometry varies by form and seed', () => {
+  for (const isTree of [false, true]) {
+    const forms = Array.from({ length: PLANT_VARIANTS }, (_, variant) => plantShape(42, variant, isTree));
+    assert.equal(new Set(forms.map(form => JSON.stringify(form))).size, PLANT_VARIANTS);
+    assert.deepEqual(forms[0], plantShape(42, 0, isTree));
+    assert.notDeepEqual(forms[0], plantShape(43, 0, isTree));
+  }
+});
+
+test('nearby chunks share an instance batch and expired chunks leave it', () => {
+  const scene = new THREE.Scene();
+  const update = createVegetation(42, scene);
+  const scrub = Float32Array.of(11, 6, 2, 0, 1, 0.5, 0);
+  const snags = new Float32Array();
+  const a = { x: -128, z: 0, scrub, snags };
+  const b = { x: 0, z: 0, scrub, snags };
+  update(0, 0, [a, b]);
+  assert.equal(scene.children.length, 1);
+  const [mesh] = scene.children;
+  assert.equal(mesh.count, 2);
+  const matrix = new THREE.Matrix4();
+  mesh.getMatrixAt(0, matrix);
+  assert.equal(matrix.elements[12] + mesh.position.x, -117);
+
+  const version = mesh.instanceMatrix.version;
+  update(1, 0, [a, b]);
+  assert.equal(mesh.instanceMatrix.version, version);
+
+  update(1, 0, [b]);
+  assert.equal(mesh.count, 1);
+  mesh.getMatrixAt(0, matrix);
+  assert.equal(matrix.elements[12] + mesh.position.x, 11);
+
+  update(400, 0, [b]);
+  assert.equal(mesh.visible, false);
+  assert.equal(mesh.count, 0);
 });

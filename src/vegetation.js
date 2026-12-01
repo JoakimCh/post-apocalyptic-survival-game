@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PLANT_STRIDE } from './vegetation-data.js';
+import { PLANT_STRIDE, PLANT_VARIANTS } from './vegetation-data.js';
+import { CHUNK_SIZE } from './terrain.js';
+import { plantShape } from './vegetation-shapes.js';
 
 function branches(segments) {
   const up = new THREE.Vector3(0, 1, 0);
@@ -18,57 +20,98 @@ function branches(segments) {
   return merged;
 }
 
-export function createVegetation() {
-  const scrubSegments = [];
-  for (let i = 0; i < 8; i++) {
-    const angle = i * 2.39996;
-    const spread = 0.25 + 0.11 * (i % 4);
-    const x = Math.cos(angle) * spread;
-    const z = Math.sin(angle) * spread;
-    const height = 0.37 + 0.1 * (i % 5);
-    const fork = [x * 0.48, height * 0.54, z * 0.48];
-    scrubSegments.push([[0, 0, 0], fork, 0.037, 0.021],
-      [fork, [x, height, z], 0.021, 0.003],
-      [fork, [x - z * 0.4, height * 0.88, z + x * 0.4], 0.014, 0.002]);
-  }
-  const scrubGeometry = branches(scrubSegments);
-  const snagGeometry = branches([
-    [[0, 0, 0], [0.16, 1.9, 0.05], 0.25, 0.15],
-    [[0.16, 1.9, 0.05], [-0.16, 3.7, 0.24], 0.15, 0.08],
-    [[-0.16, 3.7, 0.24], [0.12, 4.5, 0.32], 0.08, 0.045],
-    [[0.1, 1.8, 0.05], [0.98, 2.66, -0.27], 0.11, 0.053],
-    [[0.98, 2.66, -0.27], [1.46, 3.6, -0.52], 0.053, 0.014],
-    [[0.04, 2.57, 0.12], [-0.77, 3.07, -0.08], 0.095, 0.044],
-    [[-0.77, 3.07, -0.08], [-1.14, 3.29, -0.25], 0.044, 0.021],
-    [[-0.04, 3.21, 0.19], [-0.25, 3.9, 0.92], 0.077, 0.027],
-  ]);
+const VEGETATION_RANGE = 160;
+
+export function createVegetation(seed, scene) {
   const material = new THREE.MeshStandardMaterial({ roughness: 1 });
   const transform = new THREE.Object3D();
   const tint = new THREE.Color();
+  const batches = Array.from({ length: 2 * PLANT_VARIANTS }, (_, index) => ({
+    geometry: branches(plantShape(seed, index % PLANT_VARIANTS, index >= PLANT_VARIANTS)),
+    mesh: null,
+    capacity: 0,
+    needed: 0,
+  }));
+  let selected = [];
+  let previous = [];
+  let anchorX;
+  let anchorZ;
 
-  function instances(data, geometry, isTree) {
-    const mesh = new THREE.InstancedMesh(geometry, material, data.length / PLANT_STRIDE);
-    for (let i = 0, offset = 0; offset < data.length; i++, offset += PLANT_STRIDE) {
-      const [x, y, z, yaw, size, tone] = data.subarray(offset, offset + PLANT_STRIDE);
-      transform.position.set(x, y, z);
-      transform.rotation.set(0, yaw, 0);
+  function visitPlants(visit) {
+    for (const chunk of selected) {
+      for (const [data, base] of [[chunk.scrub, 0], [chunk.snags, PLANT_VARIANTS]]) {
+        for (let i = 0; i < data.length; i += PLANT_STRIDE) {
+          visit(batches[base + data[i + 6]], chunk, data, i, base !== 0);
+        }
+      }
+    }
+  }
+
+  function update(x, z, activeChunks) {
+    selected.length = 0;
+    for (const chunk of activeChunks) {
+      const dx = Math.max(0, chunk.x - x, x - chunk.x - CHUNK_SIZE);
+      const dz = Math.max(0, chunk.z - z, z - chunk.z - CHUNK_SIZE);
+      if (dx ** 2 + dz ** 2 < VEGETATION_RANGE ** 2) selected.push(chunk);
+    }
+
+    const nextX = Math.floor(x / CHUNK_SIZE) * CHUNK_SIZE;
+    const nextZ = Math.floor(z / CHUNK_SIZE) * CHUNK_SIZE;
+    if (nextX === anchorX && nextZ === anchorZ && selected.length === previous.length &&
+        selected.every((chunk, i) => chunk === previous[i])) return;
+
+    anchorX = nextX;
+    anchorZ = nextZ;
+    for (const batch of batches) batch.needed = 0;
+    visitPlants(batch => { batch.needed++; });
+
+    for (const batch of batches) {
+      if (batch.needed > batch.capacity) {
+        if (batch.mesh) {
+          scene.remove(batch.mesh);
+          batch.mesh.dispose();
+        }
+        batch.capacity = Math.max(8, 2 ** Math.ceil(Math.log2(batch.needed)));
+        batch.mesh = new THREE.InstancedMesh(batch.geometry, material, batch.capacity);
+        batch.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        scene.add(batch.mesh);
+      }
+      if (!batch.mesh) continue;
+      batch.mesh.count = 0;
+      batch.mesh.visible = batch.needed > 0;
+      batch.mesh.position.set(anchorX, 0, anchorZ);
+    }
+
+    visitPlants(({ mesh }, chunk, data, i, isTree) => {
+      transform.position.set(chunk.x - anchorX + data[i], data[i + 1], chunk.z - anchorZ + data[i + 2]);
+      transform.rotation.set(0, data[i + 3], 0);
+      const size = data[i + 4];
+      const tone = data[i + 5];
       transform.scale.set(size, size * (0.83 + tone * 0.38), size);
       transform.updateMatrix();
-      mesh.setMatrixAt(i, transform.matrix);
+      const index = mesh.count++;
+      mesh.setMatrixAt(index, transform.matrix);
       tint.setRGB(
         isTree ? 0.075 + tone * 0.08 : 0.24 + tone * 0.11,
         isTree ? 0.05 + tone * 0.06 : 0.16 + tone * 0.11,
         isTree ? 0.036 + tone * 0.05 : 0.064 + tone * 0.08,
       );
-      mesh.setColorAt(i, tint);
+      const firstColor = mesh.instanceColor === null;
+      mesh.setColorAt(index, tint);
+      if (firstColor) mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    });
+    for (const { mesh } of batches) {
+      if (!mesh?.count) continue;
+      mesh.computeBoundingSphere();
+      for (const attribute of [mesh.instanceMatrix, mesh.instanceColor]) {
+        attribute.clearUpdateRanges();
+        attribute.addUpdateRange(0, mesh.count * attribute.itemSize);
+        attribute.needsUpdate = true;
+      }
     }
-    return mesh;
+
+    [previous, selected] = [selected, previous];
   }
 
-  return (scrub, snags) => {
-    const group = new THREE.Group();
-    if (scrub.length) group.add(instances(scrub, scrubGeometry, false));
-    if (snags.length) group.add(instances(snags, snagGeometry, true));
-    return group;
-  };
+  return update;
 }
