@@ -66,6 +66,7 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+#gamepad-hint { margin: 5px 0 0; font-size: 0.82rem; color: #d7c7a9; }
 .sky-controls {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);

@@ -10,6 +10,7 @@ import { advanceCar, parkedCar } from './road-vehicles.js?v=valley-roads-2';
 import { createVehicleModels } from './vehicle-models.js?v=valley-roads-2';
 import { createCarAudio } from './car-audio.js?v=driving-feel-1';
 import { createDrivetrain } from './drivetrain.js?v=driving-feel-1';
+import { createGamepadControls } from './gamepad-controls.js?v=gamepad-1';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js';
 import {
   MAX_DRAW_RADIUS, MAX_PITCH, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
@@ -168,6 +169,25 @@ function start() {
     if (benchmark) finishBenchmark('Benchmark cancelled because terrain streaming stopped.');
     showError('The browser could not read the terrain data. Reload to restart the explorer.');
   };
+
+  const readPad = createGamepadControls();
+  const gamepadHint = document.querySelector('#gamepad-hint');
+  let gamepadAvailable = typeof navigator.getGamepads === 'function';
+
+  function pollGamepad() {
+    const focused = !document.hidden && document.hasFocus();
+    let pads;
+    if (focused && gamepadAvailable) {
+      try {
+        pads = navigator.getGamepads();
+      } catch {
+        gamepadAvailable = false;
+      }
+    }
+    const state = readPad(pads, focused);
+    if (gamepadHint.hidden === state.connected) gamepadHint.hidden = !state.connected;
+    return state;
+  }
 
   const keyboard = new Set();
   const touch = new Map();
@@ -364,7 +384,7 @@ function start() {
       driveButton.disabled = true;
       driveButton.textContent = 'Loading car…';
       try {
-        vehiclePhysics ??= await import('./rapier-driving.js?v=driving-feel-1');
+        vehiclePhysics ??= await import('./rapier-driving.js?v=gamepad-1');
         await vehiclePhysics.loadRapier();
         if (photoAspect === null && benchmarkPanel.hidden && error.hidden) {
           const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
@@ -546,14 +566,14 @@ function start() {
     return chunk ? meshHeight(chunk.positions, x - chunk.x, z - chunk.z, chunk.coarse) : heightAt(x, z, seed);
   }
 
-  function updateCar(delta, now) {
-    const forward = Number(held('KeyW', 'ArrowUp')) - Number(held('KeyS', 'ArrowDown'));
-    const steer = Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft'));
+  function updateCar(delta, now, pad) {
+    const forward = (Number(held('KeyW', 'ArrowUp')) - Number(held('KeyS', 'ArrowDown'))) || pad.drive;
+    const steer = (Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft'))) || pad.steer;
     let y;
     let telemetry;
     let slide = 0;
     if (physicsDrive) {
-      const pose = physicsDrive.step(delta, forward, steer, stream.active);
+      const pose = physicsDrive.step(delta, forward, steer, stream.active, pad.handbrake);
       car.x = pose.x;
       car.z = pose.z;
       car.speed = pose.speed;
@@ -584,8 +604,9 @@ function start() {
           }
         }
       }
-      advanceCar(car, delta, forward, steer, seed, nearbyWrecks);
-      telemetry = basicDrivetrain(delta, forward, car.speed);
+      if (pad.handbrake) car.speed = Math.sign(car.speed) * Math.max(0, Math.abs(car.speed) - delta * 8);
+      advanceCar(car, delta, pad.handbrake ? 0 : forward, steer, seed, nearbyWrecks);
+      telemetry = basicDrivetrain(delta, pad.handbrake ? 0 : forward, car.speed);
       y = groundAt(car.x, car.z);
       carMesh.position.set(car.x, y, car.z);
       carMesh.rotation.y = car.yaw;
@@ -636,20 +657,25 @@ function start() {
     const delta = Math.min(Math.max(0, now - previous) / 1000, 0.05);
     previous = now;
     const flight = benchmark;
+    const pad = pollGamepad();
+    if (pad.toggleDrive && !flight && photoAspect === null && benchmarkPanel.hidden) toggleDrive();
     if (flight) {
       const progress = flight.run.progress(now);
       camera.position.x = THREE.MathUtils.lerp(flight.from.x, flight.to.x, progress);
       camera.position.z = THREE.MathUtils.lerp(flight.from.z, flight.to.z, progress);
       camera.rotation.set(-0.21, flight.yaw, 0);
     } else if (driving) {
-      updateCar(delta, now);
+      updateCar(delta, now, pad);
     } else if (photoAspect === null && benchmarkPanel.hidden) {
+      camera.rotation.y -= pad.lookX * delta * 2.3;
+      camera.rotation.x = THREE.MathUtils.clamp(
+        camera.rotation.x - pad.lookY * delta * 1.9, -MAX_PITCH, MAX_PITCH);
       movement.set(
-        Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft')),
-        Number(held('KeyE')) - Number(held('KeyQ')),
-        Number(held('KeyS', 'ArrowDown')) - Number(held('KeyW', 'ArrowUp')),
-      ).normalize().applyAxisAngle(THREE.Object3D.DEFAULT_UP, camera.rotation.y);
-      camera.position.addScaledVector(movement, delta * (held('ShiftLeft', 'ShiftRight') ? 240 : 65));
+        (Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft'))) || pad.moveX,
+        (Number(held('KeyE')) - Number(held('KeyQ'))) || pad.climb,
+        (Number(held('KeyS', 'ArrowDown')) - Number(held('KeyW', 'ArrowUp'))) || pad.moveZ,
+      ).clampLength(0, 1).applyAxisAngle(THREE.Object3D.DEFAULT_UP, camera.rotation.y);
+      camera.position.addScaledVector(movement, delta * (held('ShiftLeft', 'ShiftRight') || pad.fast ? 240 : 65));
     }
     const { x, z } = camera.position;
     const terrain = terrainAt(x, z, seed);

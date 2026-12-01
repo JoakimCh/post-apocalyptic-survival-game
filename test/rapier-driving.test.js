@@ -65,3 +65,53 @@ test('the Rapier chassis collides with a roadside wreck', async () => {
     drive.dispose();
   }
 });
+
+test('holding the handbrake slows the car with A held and does not engage reverse', async () => {
+  await loadRapier();
+  const chunks = new Map();
+  const car = { x: 160, z: 20, yaw: -Math.PI / 2 };
+  loadChunk(chunks, 1, 0);
+  const ground = meshHeight(chunks.get('1,0').positions, car.x - CHUNK_SIZE, car.z);
+  const drive = createRapierDrive(car, ground, wheels, seed);
+  try {
+    const movingSpeed = advance(drive, chunks, 115, 1).speed;
+    assert.ok(movingSpeed > 7);
+    let pose;
+    for (let i = 0; i < 100; i++) pose = drive.step(1 / 60, 1, 0, chunks, true);
+    assert.ok(pose.speed < movingSpeed * 0.5);
+    assert.notEqual(pose.drivetrain.gear, 'R');
+  } finally {
+    drive.dispose();
+  }
+});
+
+test('rear handbrake lock increases sideslip in a turn and stops rear wheel animation', async () => {
+  await loadRapier();
+  const chunks = new Map();
+  const car = { x: 160, z: 20, yaw: -Math.PI / 2 };
+  loadChunk(chunks, 1, 0);
+  const ground = meshHeight(chunks.get('1,0').positions, car.x - CHUNK_SIZE, car.z);
+
+  function turn(handbrake) {
+    const drive = createRapierDrive(car, ground, wheels, seed);
+    try {
+      const initial = advance(drive, chunks, 145, 1).wheels.map(wheel => wheel.rotation);
+      let pose;
+      let peakSlide = 0;
+      for (let i = 0; i < 45; i++) {
+        pose = drive.step(1 / 60, 0, 1, chunks, handbrake);
+        peakSlide = Math.max(peakSlide, pose.slide);
+      }
+      return { peakSlide, wheelTravel: pose.wheels.map((wheel, i) => wheel.rotation - initial[i]) };
+    } finally {
+      drive.dispose();
+    }
+  }
+
+  const ordinary = turn(false);
+  const locked = turn(true);
+  assert.ok(locked.peakSlide > ordinary.peakSlide * 1.5);
+  assert.equal(locked.wheelTravel[1], 0);
+  assert.equal(locked.wheelTravel[3], 0);
+  assert.ok(Math.abs(locked.wheelTravel[0]) > 1);
+});

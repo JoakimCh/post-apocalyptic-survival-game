@@ -49,6 +49,7 @@ export function createRapierDrive(car, groundY, wheelLayout, seed) {
 
   const colliders = new Map();
   const contact = { x: 0, y: 0, z: 0 };
+  const rawWheelAngles = new Float64Array(wheelLayout.length);
   let clock = 0;
   let steering = 0;
   const updateDrivetrain = createDrivetrain();
@@ -96,7 +97,7 @@ export function createRapierDrive(car, groundY, wheelLayout, seed) {
     return true;
   }
 
-  function step(delta, throttle, steer, chunks) {
+  function step(delta, throttle, steer, chunks, handbrake = false) {
     syncTerrain(chunks);
     clock = Math.min(clock + delta, STEP * 4);
     while (clock >= STEP) {
@@ -111,7 +112,7 @@ export function createRapierDrive(car, groundY, wheelLayout, seed) {
       const forwardZ = 2 * (q.x * q.x + q.y * q.y) - 1;
       const forwardSpeed = x * forwardX + z * forwardZ;
       const speed = Math.hypot(x, z);
-      const drivetrain = updateDrivetrain(STEP, throttle, forwardSpeed);
+      const drivetrain = updateDrivetrain(STEP, handbrake ? Math.min(0, throttle) : throttle, forwardSpeed);
       const steerLimit = 0.52 / (1 + (speed / 11) ** 1.35);
       const steerTarget = -steer * steerLimit;
       steering += (steerTarget - steering) * (1 - Math.exp(-STEP / (steer === 0 ? 0.14 : 0.20)));
@@ -119,11 +120,15 @@ export function createRapierDrive(car, groundY, wheelLayout, seed) {
       for (const [i, wheel] of wheelLayout.entries()) {
         const hit = vehicle.wheelIsInContact(i) ? vehicle.wheelContactPoint(i, contact) : null;
         const paved = hit && terrainAt(hit.x + originX, hit.z + originZ, seed).roadDistance <= ROAD_HALF_WIDTH;
-        vehicle.setWheelFrictionSlip(i, paved ? 1.85 : 1.05);
-        vehicle.setWheelSideFrictionStiffness(i, paved ? 1.12 : 0.78);
+        const rearLocked = handbrake && !wheel.front;
+        const slip = rearLocked ? (paved ? 0.70 : 0.56) : (paved ? 1.85 : 1.05);
+        const sideGrip = rearLocked ? (paved ? 0.22 : 0.16) : (paved ? 1.12 : 0.78);
+        vehicle.setWheelFrictionSlip(i, slip);
+        vehicle.setWheelSideFrictionStiffness(i, sideGrip);
         vehicle.setWheelSteering(i, wheel.front ? steering : 0);
-        vehicle.setWheelEngineForce(i, drivetrain.force * (wheel.front ? 0.20 : 0.30));
-        vehicle.setWheelBrake(i, drivetrain.brake * (wheel.front ? 1.14 : 0.86));
+        vehicle.setWheelEngineForce(i, handbrake ? 0 : drivetrain.force * (wheel.front ? 0.20 : 0.30));
+        const serviceBrake = drivetrain.brake * (wheel.front ? 1.14 : 0.86);
+        vehicle.setWheelBrake(i, rearLocked ? Math.max(145, serviceBrake) : serviceBrake);
       }
       vehicle.updateVehicle(STEP, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC);
       world.step();
@@ -136,7 +141,10 @@ export function createRapierDrive(car, groundY, wheelLayout, seed) {
       pose.speed = Math.hypot(velocity.x, velocity.z);
       for (const [i, wheel] of pose.wheels.entries()) {
         wheel.y = BODY_HEIGHT + WHEEL_ANCHOR - vehicle.wheelSuspensionLength(i);
-        wheel.rotation = -vehicle.wheelRotation(i);
+        const rawAngle = vehicle.wheelRotation(i);
+        // Rapier uses virtual wheels. Preserve the rendered rear angle during a lockup.
+        if (!handbrake || wheelLayout[i].front) wheel.rotation -= rawAngle - rawWheelAngles[i];
+        rawWheelAngles[i] = rawAngle;
         wheel.steer = vehicle.wheelSteering(i);
       }
     }
