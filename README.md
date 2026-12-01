@@ -7,4 +7,8 @@ An original browser-based 3D post-apocalyptic survival game inspired by the atmo
 - [Procedural world](docs/world-generation.md)
 - [Technical direction](docs/technical-direction.md)
 
+- [Survivor simulation](docs/survivor-simulation.md)
+- [Underground locations](docs/underground-locations.md)
+- [World persistence and internal testing](docs/world-persistence.md)
+
 These are living documents. Confirmed requirements are distinguished from proposals and open decisions. No implementation has begun.
