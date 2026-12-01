@@ -1,6 +1,7 @@
-import { CHUNK_SIZE } from './terrain.js?v=rock-relief-1';
+import { CHUNK_SIZE } from './terrain.js?v=landscape-range-1';
 
 const chunkKey = (x, z) => `${x},${z}`;
+const chunkDetail = chunk => chunk.coarseProps ? 2 : chunk.coarse ? 1 : 0;
 
 export class ChunkStream {
   constructor({ radius, detailRadius = Infinity, request, add, remove }) {
@@ -16,6 +17,8 @@ export class ChunkStream {
     this.center = null;
     this.previousRadius = null;
     this.previousDetailRadius = null;
+    this.propsRadius = 0;
+    this.previousPropsRadius = null;
     this.requests = this.wanted.entries();
   }
 
@@ -24,10 +27,11 @@ export class ChunkStream {
     const z = Math.floor(worldZ / CHUNK_SIZE);
     const center = chunkKey(x, z);
     if (center === this.center && this.radius === this.previousRadius &&
-        this.detailRadius === this.previousDetailRadius) return;
+        this.detailRadius === this.previousDetailRadius && this.propsRadius === this.previousPropsRadius) return;
     this.center = center;
     this.previousRadius = this.radius;
     this.previousDetailRadius = this.detailRadius;
+    this.previousPropsRadius = this.propsRadius;
 
     const candidates = [];
     for (let dz = -this.radius; dz <= this.radius; dz++) {
@@ -38,7 +42,10 @@ export class ChunkStream {
         const gapZ = Math.max(0, Math.abs(dz) - 1);
         if (gapX ** 2 + gapZ ** 2 >= this.radius ** 2 && distance !== 0) continue;
         const chunk = { x: x + dx, z: z + dz, distance };
-        if (Math.max(Math.abs(dx), Math.abs(dz)) > this.detailRadius) chunk.coarse = true;
+        if (Math.max(Math.abs(dx), Math.abs(dz)) > this.detailRadius) {
+          chunk.coarse = true;
+          if (gapX ** 2 + gapZ ** 2 < this.propsRadius ** 2) chunk.coarseProps = true;
+        }
         candidates.push(chunk);
       }
     }
@@ -57,8 +64,9 @@ export class ChunkStream {
   pump() {
     if (this.pending) return;
     for (const [key, chunk] of this.requests) {
-      if (this.activeDetail.get(key) === Boolean(chunk.coarse)) continue;
-      this.pending = { key, coarse: Boolean(chunk.coarse) };
+      const detail = chunkDetail(chunk);
+      if (this.activeDetail.get(key) === detail) continue;
+      this.pending = { key, detail };
       this.request(chunk);
       return;
     }
@@ -66,15 +74,15 @@ export class ChunkStream {
 
   receive(chunk) {
     const key = chunkKey(chunk.x, chunk.z);
-    const coarse = Boolean(chunk.coarse);
-    if (key !== this.pending?.key || coarse !== this.pending.coarse) return;
+    const detail = chunkDetail(chunk);
+    if (key !== this.pending?.key || detail !== this.pending.detail) return;
     this.pending = null;
     const target = this.wanted.get(key);
-    if (!target || Boolean(target.coarse) !== coarse) return;
+    if (!target || detail !== chunkDetail(target)) return;
     const previous = this.active.get(key);
     const resource = this.add(chunk);
     if (previous) this.remove(previous);
     this.active.set(key, resource);
-    this.activeDetail.set(key, coarse);
+    this.activeDetail.set(key, detail);
   }
 }

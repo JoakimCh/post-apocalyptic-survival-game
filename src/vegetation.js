@@ -1,18 +1,18 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLANT_STRIDE, PLANT_VARIANTS } from './vegetation-data.js';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=rock-relief-1';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=landscape-range-1';
 import { plantShape } from './vegetation-shapes.js';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=distance-controls-1';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=landscape-range-1';
 import { terrainDistanceFade } from './terrain-fade.js?v=distance-controls-1';
 
-function branches(segments) {
+function branches(segments, sides = 5) {
   const up = new THREE.Vector3(0, 1, 0);
   const pieces = segments.map(([start, end, base, tip]) => {
     const bottom = new THREE.Vector3(...start);
     const top = new THREE.Vector3(...end);
     const direction = top.clone().sub(bottom);
-    const geometry = new THREE.CylinderGeometry(tip, base, direction.length(), 5);
+    const geometry = new THREE.CylinderGeometry(tip, base, direction.length(), sides);
     geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, direction.normalize()));
     geometry.translate(...bottom.lerp(top, 0.5));
     return geometry;
@@ -45,24 +45,23 @@ export function createVegetation(seed, scene) {
   material.onBeforeCompile = shader => {
     shader.uniforms.objectDistance = objectDistance;
     terrainDistanceFade(shader, 'uniform float objectDistance;', `
-      float sizeFactor = smoothstep(0.55, 1.35, fadePosition.y);
-      float smallRange = min(objectDistance, max(${DEFAULT_OBJECT_DISTANCE}.0, objectDistance * 0.60));
+      float sizeFactor = smoothstep(0.8, 1.45, fadePosition.y);
+      float smallRange = min(objectDistance, max(${DEFAULT_OBJECT_DISTANCE}.0, min(370.0, objectDistance * 0.60)));
       float range = mix(smallRange, objectDistance, sizeFactor);
-      float fade = smoothstep(max(0.0, range - 38.0), range, terrainDistance);
+      float fade = smoothstep(max(0.0, range - max(38.0, range * 0.14)), range, terrainDistance);
       if (fade > terrainNoise) discard;
     `, `vec3((modelMatrix * instanceMatrix[3]).x,
       length(instanceMatrix[0].xyz), (modelMatrix * instanceMatrix[3]).z)`);
   };
   const transform = new THREE.Object3D();
   const tint = new THREE.Color();
-  const batches = Array.from({ length: 3 * PLANT_VARIANTS }, (_, index) => ({
-    geometry: index < 2 * PLANT_VARIANTS
-      ? branches(plantShape(seed, index % PLANT_VARIANTS, index >= PLANT_VARIANTS))
-      : rockShape(seed, index % PLANT_VARIANTS),
-    mesh: null,
-    capacity: 0,
-    needed: 0,
-  }));
+  const batches = Array.from({ length: 5 * PLANT_VARIANTS }, (_, index) => {
+    const group = Math.floor(index / PLANT_VARIANTS);
+    const variant = index % PLANT_VARIANTS;
+    const geometry = group === 2 ? rockShape(seed, variant)
+      : branches(plantShape(seed, variant, group % 3 === 1), group > 2 ? 3 : 5);
+    return { geometry, mesh: null, capacity: 0, needed: 0 };
+  });
   let selected = [];
   let previous = [];
   let anchorX;
@@ -74,7 +73,8 @@ export function createVegetation(seed, scene) {
       for (let group = 0; group < groups.length; group++) {
         const data = groups[group];
         for (let i = 0; i < data.length; i += PLANT_STRIDE) {
-          visit(batches[group * PLANT_VARIANTS + data[i + 6]], chunk, data, i, group);
+          const batchGroup = chunk.coarse && group < 2 ? group + 3 : group;
+          visit(batches[batchGroup * PLANT_VARIANTS + data[i + 6]], chunk, data, i, group);
         }
       }
     }

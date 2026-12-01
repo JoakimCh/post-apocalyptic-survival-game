@@ -1,4 +1,5 @@
 export const CHUNK_SIZE = 128;
+export const HORIZON_GRID_STEP = 64;
 const SEGMENTS = 32;
 const STRIDE = SEGMENTS + 1;
 const STEP = CHUNK_SIZE / SEGMENTS;
@@ -63,6 +64,10 @@ export function terrainAt(x, z, seed) {
   const washOffset = 24 * (noise(x / 260, z / 260, seed ^ 0x1673f) - 0.5);
   const washDistance = Math.abs(valleyDistance - 19 - washOffset);
   const wash = (1 - site) * (1 - blend(4, 24, washDistance));
+  const shoulder = (1 - site) * blend(7, 16, washDistance) * (1 - blend(22, 43, washDistance));
+  const gravelBar = shoulder > 0
+    ? shoulder * blend(0.46, 0.72, noise((x + 0.7 * z) / 85, (z - 0.7 * x) / 68, seed ^ 0x31f24))
+    : 0;
   const fan = (1 - site) * blend(22, 75, valleyDistance) *
     (1 - blend(94, 172, valleyDistance)) *
     blend(0.40, 0.66, noise(x / 325, z / 325, seed ^ 0x9872c));
@@ -81,11 +86,16 @@ export function terrainAt(x, z, seed) {
     const joint = noise((0.8 * x + 0.6 * z) / 37, (0.8 * z - 0.6 * x) / 23, seed ^ 0x62f9c);
     const weathering = noise(x / 83, z / 83, seed ^ 0x814da);
     const bedStrength = noise(beddingHeight / 22, (x + z) / 96, seed ^ 0x162d8);
-    const ledge = (5 * bedEdge - 1.8) * blend(0.24, 0.68, 0.48 * weathering + 0.52 * bedStrength);
-    outcrop = exposure * (ledge + 6.5 * (joint - 0.5) + 4 * (weathering - 0.5));
+    // Water follows locally bent falls across several beds, interrupting adjacent ledges.
+    const channelX = x * 0.91 + z * 0.41 + 29 * (weathering - 0.5);
+    const drainage = noise(channelX / 49, z / 245, seed ^ 0x2958d);
+    const gully = 1 - blend(0.025, 0.15, Math.abs(drainage - 0.43));
+    const ledge = (5 * bedEdge - 1.8) * blend(0.24, 0.68, 0.48 * weathering + 0.52 * bedStrength) *
+      (1 - 0.87 * gully);
+    outcrop = exposure * (ledge + 6.5 * (joint - 0.5) + 4 * (weathering - 0.5) - 7 * gully);
   }
   const height = base + detail * (0.65 + 11 * upland) * (1 - site) + outcrop - 2.3 * wash;
-  return { height, site, upland, wash, fan, bedEdge };
+  return { height, site, upland, wash, fan, gravelBar, bedEdge };
 }
 
 export function heightAt(x, z, seed) {
@@ -97,7 +107,9 @@ export function surfaceAt(x, z, seed, terrain, normalY) {
   const patch = noise(x / 39, z / 39, seed ^ 0x140fc);
   const rock = Math.max(blend(0.045, 0.23, 1 - normalY),
     blend(0.44, 0.81, terrain.upland) * blend(0.29, 0.67, grain));
-  const gravel = (1 - rock) * Math.min(1, terrain.fan * 0.9 +
+  const talus = blend(0.18, 0.53, terrain.upland) * (1 - blend(0.60, 0.90, terrain.upland)) *
+    blend(0.42, 0.74, patch) * 0.6;
+  const gravel = (1 - rock) * Math.min(1, terrain.fan * 0.9 + terrain.gravelBar * 0.62 + talus +
     blend(0.06, 0.32, terrain.upland) * (1 - blend(0.42, 0.85, terrain.upland)) * patch);
   const scrub = (1 - rock - gravel) * (1 - terrain.site * 0.7) * (1 - terrain.wash * 0.94) *
     (1 - blend(0.18, 0.75, terrain.upland)) * blend(0.48, 0.81, patch * 0.64 + grain * 0.36);
@@ -115,6 +127,7 @@ const palette = {
 function makeGrid(stride) {
   const points = [];
   const triangles = [];
+  const cells = [];
   const byCoordinate = new Map();
 
   function point(col, row) {
@@ -130,6 +143,7 @@ function makeGrid(stride) {
   }
   for (let row = 0; row < SEGMENTS; row += stride) {
     for (let col = 0; col < SEGMENTS; col += stride) {
+      cells.push(triangles.length);
       const right = col + stride;
       const bottom = row + stride;
       const a = point(col, row);
@@ -154,7 +168,8 @@ function makeGrid(stride) {
       for (let i = 0; i < edge.length; i++) triangles.push(center, edge[i], edge[(i + 1) % edge.length]);
     }
   }
-  return { points, indices: Uint16Array.from(triangles) };
+  cells.push(triangles.length);
+  return { points, cells, indices: Uint16Array.from(triangles) };
 }
 
 const fineGrid = makeGrid(1);
@@ -168,6 +183,8 @@ export function buildChunk(cx, cz, seed, coarse = false) {
   const normals = new Float32Array(positions.length);
   const colors = new Float32Array(positions.length);
   const weights = new Float32Array(positions.length);
+  const horizon = new Float32Array(points.length * 2);
+  const sampleHorizon = horizonSampler(seed);
   // Cache adjacent height samples. Both grids use the same central difference at shared vertices.
   const sampleStride = STRIDE + 2;
   const heights = new Float32Array(sampleStride ** 2).fill(NaN);
@@ -199,6 +216,7 @@ export function buildChunk(cx, cz, seed, coarse = false) {
     const looseSand = Math.max(terrain.wash, 0.15 + 0.56 * noise(worldX / 93, worldZ / 93, seed ^ 0x76b04));
     const bedTone = 0.79 + 0.27 * terrain.bedEdge;
     positions.set([x, terrain.height, z], index);
+    sampleHorizon(worldX, worldZ, horizon, i * 2);
     normals.set([nx / length, ny / length, nz / length], index);
     weights.set([rock, gravel, scrub], index);
     for (let channel = 0; channel < 3; channel++) {
@@ -207,10 +225,35 @@ export function buildChunk(cx, cz, seed, coarse = false) {
         rock * bedTone * palette.rock[channel] + scrub * palette.scrub[channel]);
     }
   }
-  return { positions, normals, colors, weights };
+  return { positions, normals, colors, weights, horizon };
 }
 
-export function meshHeight(positions, x, z) {
+export function meshHeight(positions, x, z, coarse = false) {
+  if (coarse) {
+    const step = STEP * 4;
+    const axis = CHUNK_SIZE / step;
+    const cell = Math.min(Math.floor(z / step), axis - 1) * axis + Math.min(Math.floor(x / step), axis - 1);
+    const { cells, indices } = coarseGrid;
+    for (let i = cells[cell]; i < cells[cell + 1]; i += 3) {
+      const a = indices[i] * 3;
+      const b = indices[i + 1] * 3;
+      const c = indices[i + 2] * 3;
+      const ax = positions[a];
+      const az = positions[a + 2];
+      const bx = positions[b] - ax;
+      const bz = positions[b + 2] - az;
+      const cx = positions[c] - ax;
+      const cz = positions[c + 2] - az;
+      const area = bx * cz - bz * cx;
+      const u = ((x - ax) * cz - (z - az) * cx) / area;
+      const v = (bx * (z - az) - bz * (x - ax)) / area;
+      if (u >= -1e-7 && v >= -1e-7 && u + v <= 1 + 1e-7) {
+        return (1 - u - v) * positions[a + 1] + u * positions[b + 1] + v * positions[c + 1];
+      }
+    }
+    throw new RangeError('Point is outside the coarse terrain tile');
+  }
+
   const gx = x / STEP;
   const gz = z / STEP;
   const col = Math.min(Math.floor(gx), SEGMENTS - 1);
@@ -223,4 +266,44 @@ export function meshHeight(positions, x, z) {
     return positions[a] * (1 - u - v) + positions[a + 3] * u + positions[b] * v;
   }
   return positions[b + 3] * (u + v - 1) + positions[b] * (1 - u) + positions[a + 3] * (1 - v);
+}
+
+export function horizonVertex(x, z, heights) {
+  const step = HORIZON_GRID_STEP;
+  const height = heights(x, z);
+  const nx = heights(x - step, z) - heights(x + step, z);
+  const nz = heights(x, z - step) - heights(x, z + step);
+  const ny = 2 * step;
+  const length = Math.hypot(nx, ny, nz);
+  return [height, nx / length, ny / length, nz / length];
+}
+
+function horizonSampler(seed) {
+  const heights = new Map();
+  const points = new Map();
+  const height = (x, z) => {
+    const key = `${x},${z}`;
+    if (!heights.has(key)) heights.set(key, heightAt(x, z, seed));
+    return heights.get(key);
+  };
+  const point = (x, z) => {
+    const key = `${x},${z}`;
+    if (!points.has(key)) points.set(key, horizonVertex(x, z, height));
+    return points.get(key);
+  };
+  return (x, z, output, offset) => {
+    const step = HORIZON_GRID_STEP;
+    const ax = Math.floor(x / step) * step;
+    const az = Math.floor(z / step) * step;
+    const u = (x - ax) / step;
+    const v = (z - az) / step;
+    const b = point(ax, az + step);
+    const c = point(ax + step, az);
+    const near = u + v <= 1;
+    const a = near ? point(ax, az) : point(ax + step, az + step);
+    const w = near ? 1 - u - v : u + v - 1;
+    const bu = near ? v : 1 - u;
+    const cu = near ? u : 1 - v;
+    for (let i = 0; i < 4; i++) output[offset + i] = a[i] * w + b[i] * bu + c[i] * cu;
+  };
 }

@@ -23,12 +23,12 @@ test('object distance is independent of terrain distance and accepts only slider
   const params = new URLSearchParams();
   const position = { x: 0, y: 100, z: 0 };
   const rotation = { x: 0, y: 0 };
-  for (const objectDistance of [64, 160, 512]) {
+  for (const objectDistance of [64, 160, 512, 1024]) {
     writeExplorerState(params, position, rotation, 12, 'clear', 24, objectDistance);
     assert.equal(readExplorerState(params).objectDistance, objectDistance);
     assert.equal(readExplorerState(params).drawRadius, 24);
   }
-  for (const value of ['', '32', '63', '161', '544', 'Infinity']) {
+  for (const value of ['', '32', '63', '161', '1056', 'Infinity']) {
     assert.equal(readExplorerState(new URLSearchParams({ objects: value })).objectDistance, 160);
   }
 });

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { noise } from './terrain.js?v=rock-relief-1';
+import { noise } from './terrain.js?v=landscape-range-1';
 import { terrainDistanceFade } from './terrain-fade.js?v=distance-controls-1';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js';
 
 function createSurfacePattern(seed) {
   const size = 128;
@@ -29,28 +30,49 @@ function createSurfacePattern(seed) {
 
 export function createTerrainMaterials(seed, drawDistance, horizonColor) {
   const pattern = createSurfacePattern(seed);
+  const horizonTint = new THREE.Color(HORIZON_TINT);
 
   function create(detailed) {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true });
     material.customProgramCacheKey = () => detailed ? 'terrain-close' : 'terrain-middle';
     material.onBeforeCompile = shader => {
       shader.uniforms.drawDistance = drawDistance;
-      terrainDistanceFade(shader, 'uniform float drawDistance;', `
-        float fadeWidth = max(96.0, drawDistance * 0.07);
-        float fade = smoothstep(drawDistance - fadeWidth, drawDistance, terrainDistance);
-        if (fade > terrainNoise) discard;
+      shader.uniforms.horizonColor = { value: horizonColor };
+      shader.uniforms.horizonTint = { value: horizonTint };
+      terrainDistanceFade(shader, `
+        uniform float drawDistance;
+        uniform vec3 horizonColor;
+        uniform vec3 horizonTint;
+        ${HORIZON_TRANSITION_GLSL}
+      `, `
+        if (terrainDistance > drawDistance) discard;
+        float terrainLod = horizonBlend(terrainDistance, drawDistance);
+        diffuseColor.rgb = mix(diffuseColor.rgb, horizonTint, terrainLod);
       `);
-      if (!detailed) {
-        shader.uniforms.horizonColor = { value: horizonColor };
-        shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nuniform vec3 horizonColor;')
-          .replace('#include <tonemapping_fragment>', `
-            float haze = smoothstep(1500.0, 3400.0, terrainDistance) * 0.88;
-            gl_FragColor.rgb = mix(gl_FragColor.rgb, horizonColor, haze);
-            #include <tonemapping_fragment>
-          `);
-        return;
-      }
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `
+          #include <common>
+          uniform float drawDistance;
+          attribute vec4 horizon;
+          ${HORIZON_TRANSITION_GLSL}
+        `)
+        .replace('#include <beginnormal_vertex>', `
+          #include <beginnormal_vertex>
+          vec2 worldXZ = (modelMatrix * vec4(position, 1.0)).xz;
+          float terrainLod = horizonBlend(distance(worldXZ, cameraPosition.xz), drawDistance);
+          objectNormal = mix(objectNormal, horizon.yzw, terrainLod);
+        `)
+        .replace('#include <begin_vertex>', `
+          #include <begin_vertex>
+          transformed.y = mix(transformed.y, horizon.x, terrainLod);
+        `);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <tonemapping_fragment>', `
+        float terrainHaze = smoothstep(1500.0, 3400.0, terrainDistance) * 0.88;
+        float haze = mix(terrainHaze, horizonHaze(terrainDistance), terrainLod);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, horizonColor, haze);
+        #include <tonemapping_fragment>
+      `);
+      if (!detailed) return;
 
       shader.uniforms.surfacePattern = { value: pattern };
       shader.vertexShader = shader.vertexShader
@@ -95,7 +117,8 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor) {
         .replace('#include <normal_fragment_maps>', `
           #include <normal_fragment_maps>
           // A little surface relief on the rock and gravel without a separate normal texture.
-          float microHeight = (detail - 0.5) * strength * dot(surfaceMix, vec3(0.12, 0.07, 0.02));
+          float microHeight = (detail - 0.5) * strength * (1.0 - terrainLod) *
+            dot(surfaceMix, vec3(0.12, 0.07, 0.02));
           vec3 east = dFdx(-vViewPosition);
           vec3 north = dFdy(-vViewPosition);
           vec3 gradX = cross(north, normal);

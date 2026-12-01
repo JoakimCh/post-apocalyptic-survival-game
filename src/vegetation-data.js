@@ -1,11 +1,11 @@
-import { CHUNK_SIZE, meshHeight, randomAt, surfaceAt, terrainAt } from './terrain.js?v=rock-relief-1';
+import { CHUNK_SIZE, meshHeight, randomAt, surfaceAt, terrainAt } from './terrain.js?v=landscape-range-1';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
 export const PLANT_VARIANTS = 4;
 export const PLANT_STRIDE = 7;
 
-export function scatterVegetation(cx, cz, seed, positions) {
+export function scatterVegetation(cx, cz, seed, positions, coarse = false) {
   const scrub = [];
   const snags = [];
   const rocks = [];
@@ -27,10 +27,10 @@ export function scatterVegetation(cx, cz, seed, positions) {
       ) / 2;
       const { rock, gravel, scrub: cover } =
         surfaceAt(worldX, worldZ, seed, terrain, 1 / Math.hypot(1, slope));
-      const y = meshHeight(positions, x, z);
+      const y = meshHeight(positions, x, z, coarse);
       if (sample(0x95269) < 0.035 + 0.53 * gravel + 0.44 * rock * (1 - rock)) {
         const scale = (0.42 + 1.7 * sample(0x61b56) ** 2) * (0.6 + gravel + rock);
-        rocks.push(x, y - 0.10 * scale, z, sample(0x856a1) * Math.PI * 2, scale,
+        if (!coarse || scale >= 0.8) rocks.push(x, y - 0.10 * scale, z, sample(0x856a1) * Math.PI * 2, scale,
           sample(0x15293), Math.floor(sample(0x57f3e) * PLANT_VARIANTS));
       }
       const density = (0.024 + cover * 0.29) * (1 - 0.60 * rock) * (1 - 0.78 * terrain.wash);
@@ -38,6 +38,7 @@ export function scatterVegetation(cx, cz, seed, positions) {
       const isTree = roll < density * 0.09 && cover > 0.28;
       const plants = isTree ? snags : scrub;
       const size = (isTree ? 0.8 : 0.43) + sample(0x85d6fa) * 0.88;
+      if (coarse && !isTree && size < 0.8) continue;
       plants.push(x, y - 0.035, z,
         sample(0x6bc53) * Math.PI * 2, size, sample(0x993ba),
         Math.floor(sample(0xf1381) * PLANT_VARIANTS));

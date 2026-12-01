@@ -266,3 +266,58 @@ test('object distance expands and shrinks the selected chunks without moving', (
   update(0, 0, chunks, 64);
   assert.equal(scene.children[0].count, 1);
 });
+
+test('coarse tiles can generate grounded larger objects without promoting terrain', () => {
+  const seed = 20261201;
+  const chunk = buildChunk(4, 0, seed, true);
+  const props = scatterVegetation(4, 0, seed, chunk.positions, true);
+  assert.ok(props.rocks.length + props.scrub.length + props.snags.length > 0);
+  for (const [name, group] of Object.entries(props)) {
+    for (let i = 0; i < group.length; i += PLANT_STRIDE) {
+      const [x, y, z, , size] = group.subarray(i, i + PLANT_STRIDE);
+      if (name !== 'snags') assert.ok(size >= 0.8);
+      const sink = name === 'rocks' ? 0.1 * size : 0.035;
+      assert.ok(Math.abs(meshHeight(chunk.positions, x, z, true) - y - sink) < 0.001);
+    }
+  }
+
+  const requested = [];
+  const stream = new ChunkStream({
+    radius: 12, detailRadius: 4,
+    request: chunk => requested.push(chunk),
+    add: chunk => chunk,
+    remove: () => {},
+  });
+  stream.update(0, 0);
+  const drain = () => {
+    stream.pump();
+    while (requested.length) {
+      stream.receive(requested.shift());
+      stream.pump();
+    }
+  };
+  drain();
+  assert.equal(stream.active.get('7,0').coarseProps, undefined);
+  stream.propsRadius = 8;
+  stream.update(0, 0);
+  drain();
+  assert.equal(stream.active.get('7,0').coarse, true);
+  assert.equal(stream.active.get('7,0').coarseProps, true);
+  assert.equal(stream.active.get('10,0').coarseProps, undefined);
+});
+
+test('both terrain resolutions meet the same horizon plane at shared edges', () => {
+  const first = buildChunk(-2, 1, 42);
+  const second = buildChunk(-1, 1, 42, true);
+  const base = 128;
+  const farEdge = new Map();
+  for (let i = 0; i < second.positions.length / 3; i++) {
+    if (second.positions[i * 3] === 0) farEdge.set(second.positions[i * 3 + 2], i);
+  }
+  for (let z = 0; z <= base; z += 4) {
+    const a = (z / 4 * 33 + 32) * 4;
+    const b = farEdge.get(z) * 4;
+    assert.deepEqual(first.horizon.slice(a, a + 4), second.horizon.slice(b, b + 4));
+    if (z % 64 === 0) assert.equal(first.horizon[a], first.positions[a / 4 * 3 + 1]);
+  }
+});

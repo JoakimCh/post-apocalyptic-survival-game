@@ -1,15 +1,15 @@
 import * as THREE from 'three';
-import { CHUNK_SIZE, coarseIndices, heightAt, indices, terrainAt, worldAtRegion } from './terrain.js?v=rock-relief-1';
-import { ChunkStream } from './stream.js?v=distance-controls-1';
-import { createTerrainMaterials } from './surface.js?v=distance-controls-1';
-import { createVegetation } from './vegetation.js?v=distance-controls-1';
+import { CHUNK_SIZE, coarseIndices, heightAt, indices, terrainAt, worldAtRegion } from './terrain.js?v=landscape-range-1';
+import { ChunkStream } from './stream.js?v=landscape-range-1';
+import { createTerrainMaterials } from './surface.js?v=landscape-range-1';
+import { createVegetation } from './vegetation.js?v=landscape-range-1';
 import { createAtmosphere } from './sky.js?v=rock-relief-1';
-import { createDistantTerrain } from './distant-terrain.js?v=distance-controls-1';
+import { createDistantTerrain } from './distant-terrain.js?v=landscape-range-1';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
 import {
   MAX_DRAW_RADIUS, MAX_PITCH, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=photo-mode-1';
+} from './explorer-url.js?v=landscape-range-1';
 
 const stats = document.querySelector('#stats');
 const fps = document.querySelector('#fps');
@@ -78,10 +78,10 @@ function start() {
 
   const materials = createTerrainMaterials(seed, drawDistance, horizonColor);
   const updateVegetation = createVegetation(seed, scene);
-  const detailedChunks = new Set();
+  const objectChunks = new Set();
   let worker;
   try {
-    worker = new Worker(new URL('./terrain-worker.js?v=rock-relief-1', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./terrain-worker.js?v=landscape-range-1', import.meta.url), { type: 'module' });
   } catch {
     showError('The browser could not start the terrain worker. Open the hosted explorer or serve it locally over HTTP.');
     return;
@@ -89,23 +89,24 @@ function start() {
   const stream = new ChunkStream({
     radius: saved.drawRadius,
     detailRadius: 3,
-    request: ({ x, z, coarse }) => worker.postMessage({ x, z, seed, coarse }),
-    add: ({ x, z, positions, normals, colors, weights, coarse, scrub, snags, rocks }) => {
+    request: ({ x, z, coarse, coarseProps }) => worker.postMessage({ x, z, seed, coarse, coarseProps }),
+    add: ({ x, z, positions, normals, colors, weights, horizon, coarse, coarseProps, scrub, snags, rocks }) => {
       const geometry = new THREE.BufferGeometry();
       geometry.setIndex(new THREE.BufferAttribute(coarse ? coarseIndices : indices, 1));
       geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
       geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
       geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geometry.setAttribute('horizon', new THREE.BufferAttribute(horizon, 4));
       if (!coarse) geometry.setAttribute('surfaceWeights', new THREE.BufferAttribute(weights, 3));
       const mesh = new THREE.Mesh(geometry, coarse ? materials.coarse : materials.detailed);
       mesh.position.set(x * CHUNK_SIZE, 0, z * CHUNK_SIZE);
       scene.add(mesh);
-      const chunk = { mesh, x: mesh.position.x, z: mesh.position.z, scrub, snags, rocks };
-      if (!coarse) detailedChunks.add(chunk);
+      const chunk = { mesh, x: mesh.position.x, z: mesh.position.z, coarse, scrub, snags, rocks };
+      if (!coarse || coarseProps) objectChunks.add(chunk);
       return chunk;
     },
     remove: chunk => {
-      detailedChunks.delete(chunk);
+      objectChunks.delete(chunk);
       scene.remove(chunk.mesh);
       chunk.mesh.geometry.dispose();
     },
@@ -202,8 +203,11 @@ function start() {
     stream.radius = Number(distance.value);
     drawDistance.value = stream.radius * CHUNK_SIZE;
     const objectMetres = Number(objectDistance.value);
-    effectiveObjectDistance = Math.min(objectMetres, drawDistance.value);
-    stream.detailRadius = Math.max(3, Math.ceil(effectiveObjectDistance / CHUNK_SIZE));
+    // Fit objects to the part of the terrain before it changes into the horizon mesh.
+    const transitionWidth = Math.max(96, drawDistance.value * 0.07);
+    effectiveObjectDistance = Math.min(objectMetres, drawDistance.value - transitionWidth);
+    stream.detailRadius = Math.max(3, Math.ceil(Math.min(effectiveObjectDistance, 512) / CHUNK_SIZE));
+    stream.propsRadius = Math.ceil(effectiveObjectDistance / CHUNK_SIZE);
     range.textContent = `${drawDistance.value} m`;
     distance.setAttribute('aria-valuetext', `${drawDistance.value} metres`);
     objectRange.textContent = `${objectMetres} m`;
@@ -343,7 +347,7 @@ function start() {
 
     stream.update(x, z);
     stream.pump();
-    updateVegetation(x, z, detailedChunks, effectiveObjectDistance);
+    updateVegetation(x, z, objectChunks, effectiveObjectDistance);
     updateDistantTerrain(x, z);
     const worldHour = worldHourAt(now);
     updateAtmosphere(worldHour, weather.value, camera);

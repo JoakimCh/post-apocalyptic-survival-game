@@ -4,7 +4,7 @@ export const MIN_DRAW_RADIUS = 2;
 export const MAX_DRAW_RADIUS = 24;
 export const DEFAULT_DRAW_RADIUS = 4;
 export const MIN_OBJECT_DISTANCE = 64;
-export const MAX_OBJECT_DISTANCE = 512;
+export const MAX_OBJECT_DISTANCE = 1024;
 export const OBJECT_DISTANCE_STEP = 32;
 export const DEFAULT_OBJECT_DISTANCE = 160;
 
