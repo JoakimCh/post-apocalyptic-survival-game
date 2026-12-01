@@ -90,6 +90,9 @@ function start() {
   const vehicleModel = createVehicleModels();
   const car = parkedCar(seed);
   let driving = false;
+  let loadingDrive = false;
+  let physicsDrive;
+  let vehiclePhysics;
   const { group: carMesh, wheels } = vehicleModel();
   carMesh.position.set(car.x, heightAt(car.x, car.z, seed), car.z);
   carMesh.rotation.y = car.yaw;
@@ -125,7 +128,8 @@ function start() {
           const { group: model } = vehicleModel(wreck.style);
           const x = wreck.x - chunk.x;
           const z = wreck.z - chunk.z;
-          model.position.set(x, meshHeight(positions, x, z, coarse), z);
+          wreck.y = meshHeight(positions, x, z, coarse);
+          model.position.set(x, wreck.y, z);
           model.rotation.y = wreck.yaw;
           group.add(model);
         }
@@ -338,8 +342,32 @@ function start() {
     lookPointer = null;
   }
 
-  function toggleDrive() {
-    if (photoAspect !== null || !benchmarkPanel.hidden || !error.hidden) return;
+  async function toggleDrive() {
+    if (loadingDrive || photoAspect !== null || !benchmarkPanel.hidden || !error.hidden) return;
+    if (!driving) {
+      loadingDrive = true;
+      driveButton.disabled = true;
+      driveButton.textContent = 'Loading car…';
+      try {
+        vehiclePhysics ??= await import('./rapier-driving.js?v=rapier-driving-1');
+        await vehiclePhysics.loadRapier();
+        if (photoAspect === null && benchmarkPanel.hidden && error.hidden) {
+          const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
+          physicsDrive = vehiclePhysics.createRapierDrive(car, groundAt(car.x, car.z), wheelLayout, seed);
+        }
+      } catch (cause) {
+        console.warn('Rapier unavailable. Using basic driving for this session.', cause);
+      } finally {
+        loadingDrive = false;
+        driveButton.disabled = false;
+        driveButton.textContent = 'Drive car';
+      }
+      if (photoAspect !== null || !benchmarkPanel.hidden || !error.hidden) return;
+    } else {
+      physicsDrive?.dispose();
+      physicsDrive = undefined;
+    }
+
     clearFlightInput();
     driving = !driving;
     car.speed = 0;
@@ -351,9 +379,16 @@ function start() {
     enterPhoto.disabled = driving;
     runBenchmark.disabled = driving;
     canvas.setAttribute('aria-label', driving ? 'Chase camera' : 'Drag to look around the landscape');
-    world.toggleAttribute('data-driving', driving);
-    if (!driving) {
-      camera.position.set(car.x, carMesh.position.y + 12, car.z);
+    if (driving) world.dataset.driving = physicsDrive ? 'rapier' : 'basic';
+    else {
+      delete world.dataset.driving;
+      carMesh.rotation.set(0, car.yaw, 0);
+      for (const { mount, tire } of wheels) {
+        mount.position.y = 0.35;
+        mount.rotation.y = 0;
+        tire.rotation.x = 0;
+      }
+      camera.position.set(car.x, groundAt(car.x, car.z) + 12, car.z);
       camera.rotation.set(-0.24, car.yaw, 0);
       saveView();
     }
@@ -480,6 +515,8 @@ function start() {
   time.addEventListener('change', () => saveView());
   const movement = new THREE.Vector3();
   const cameraTarget = new THREE.Vector3();
+  const chassisOffset = new THREE.Vector3();
+  const chaseDirection = new THREE.Vector3();
 
   function groundAt(x, z) {
     const cx = Math.floor(x / CHUNK_SIZE);
@@ -491,24 +528,45 @@ function start() {
   function updateCar(delta) {
     const forward = Number(held('KeyW', 'ArrowUp')) - Number(held('KeyS', 'ArrowDown'));
     const steer = Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft'));
-    const nearbyWrecks = [];
-    if (forward || car.speed) {
-      const cx = Math.floor(car.x / CHUNK_SIZE);
-      const cz = Math.floor(car.z / CHUNK_SIZE);
-      for (let z = cz - 1; z <= cz + 1; z++) {
-        for (let x = cx - 1; x <= cx + 1; x++) {
-          const chunk = stream.active.get(`${x},${z}`);
-          if (chunk?.wrecks.length) nearbyWrecks.push(...chunk.wrecks);
+    let y;
+    if (physicsDrive) {
+      const pose = physicsDrive.step(delta, forward, steer, stream.active);
+      car.x = pose.x;
+      car.z = pose.z;
+      car.speed = pose.speed;
+      carMesh.quaternion.copy(pose.rotation);
+      chaseDirection.set(0, 0, 1).applyQuaternion(carMesh.quaternion);
+      if (Math.hypot(chaseDirection.x, chaseDirection.z) > 0.15) {
+        car.yaw = Math.atan2(chaseDirection.x, chaseDirection.z);
+      }
+      chassisOffset.set(0, pose.bodyHeight, 0).applyQuaternion(carMesh.quaternion);
+      carMesh.position.set(pose.x, pose.y, pose.z).sub(chassisOffset);
+      y = carMesh.position.y;
+      for (const [i, { mount, tire }] of wheels.entries()) {
+        mount.position.y = pose.wheels[i].y;
+        mount.rotation.y = pose.wheels[i].steer;
+        tire.rotation.x = pose.wheels[i].rotation;
+      }
+    } else {
+      const nearbyWrecks = [];
+      if (forward || car.speed) {
+        const cx = Math.floor(car.x / CHUNK_SIZE);
+        const cz = Math.floor(car.z / CHUNK_SIZE);
+        for (let z = cz - 1; z <= cz + 1; z++) {
+          for (let x = cx - 1; x <= cx + 1; x++) {
+            const chunk = stream.active.get(`${x},${z}`);
+            if (chunk?.wrecks.length) nearbyWrecks.push(...chunk.wrecks);
+          }
         }
       }
-    }
-    advanceCar(car, delta, forward, steer, seed, nearbyWrecks);
-    const y = groundAt(car.x, car.z);
-    carMesh.position.set(car.x, y, car.z);
-    carMesh.rotation.y = car.yaw;
-    for (const { tire, mount, front } of wheels) {
-      tire.rotation.x -= car.speed * delta / 0.35;
-      if (front) mount.rotation.y = -steer * 0.43;
+      advanceCar(car, delta, forward, steer, seed, nearbyWrecks);
+      y = groundAt(car.x, car.z);
+      carMesh.position.set(car.x, y, car.z);
+      carMesh.rotation.y = car.yaw;
+      for (const { tire, mount, front } of wheels) {
+        tire.rotation.x -= car.speed * delta / 0.35;
+        if (front) mount.rotation.y = -steer * 0.43;
+      }
     }
     const behindX = car.x + Math.sin(car.yaw) * 7.2;
     const behindZ = car.z + Math.cos(car.yaw) * 7.2;

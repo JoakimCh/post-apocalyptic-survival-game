@@ -13,7 +13,7 @@ Consider Web Workers for CPU-heavy generation, typed arrays for mesh data, insta
 
 ## Vehicle physics
 
-Prototype with Rapier 3D first. Its raycast vehicle controller applies suspension and tire forces to one rigid chassis and exposes wheel state for rendering. The [JavaScript controller](https://rapier.rs/docs/user_guides/javascript/character_controller/#vehicle-controller) and [compatibility package](https://rapier.rs/docs/user_guides/javascript/getting_started_js/#using-rapier-without-a-bundler) fit the current static browser deployment. Load it on first entry to the car and keep fly mode independent of the physics step.
+The Explorer now has an initial Rapier 3D driving prototype. Its raycast vehicle controller applies suspension and tire forces to one rigid chassis and exposes wheel state for rendering. The [JavaScript controller](https://rapier.rs/docs/user_guides/javascript/character_controller/#vehicle-controller) and [compatibility package](https://rapier.rs/docs/user_guides/javascript/getting_started_js/#using-rapier-without-a-bundler) fit the current static browser deployment. It loads on first entry to the car. Fly mode runs independently of the physics step.
 
 | Option | Fit |
 | --- | --- |
@@ -21,7 +21,7 @@ Prototype with Rapier 3D first. Its raycast vehicle controller applies suspensio
 | [cannon-es](https://pmndrs.github.io/cannon-es/docs/classes/RaycastVehicle.html) | JavaScript raycast vehicle. A fallback if WebAssembly startup or packaging becomes a problem. |
 | [JoltPhysics.js](https://jrouwe.github.io/JoltPhysics.js/) | Browser demos for cars, motorcycles and tracked vehicles. Revisit if the game needs those broader vehicle types. |
 
-Run the trial at a fixed timestep using the existing terrain triangles near the car as collision geometry. Check braking, cornering, grip on pavement versus sand, wreck contacts and chunk-boundary transitions. Measure startup and frame times on the target Android device before replacing the current controller.
+The prototype steps at 60 Hz and uses the rendered terrain triangles from nearby detailed chunks. Tests cover braking, reversing, steering, wreck contacts, and seam crossings. Tire grip currently uses distance to the road center. Sand-filled cuts in the asphalt are visual only. Measure startup and frame times on the target Android device and tune steering and grip there.
 
 ## Suggested development sequence
 1. Minimal rendering shell, fly camera, desktop/touch input and diagnostics.

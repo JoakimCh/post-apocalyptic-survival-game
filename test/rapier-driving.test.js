@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createRapierDrive, loadRapier } from '../src/rapier-driving.js';
+import { CHUNK_SIZE, buildChunk, meshHeight } from '../src/terrain.js';
+
+const seed = 20261201;
+const wheels = [-0.84, 0.84].flatMap(x => [-1.33, 1.33].map(z => ({ x, z, front: z < 0 })));
+
+function loadChunk(chunks, cx, cz, wrecks = []) {
+  const { positions } = buildChunk(cx, cz, seed);
+  const x = cx * CHUNK_SIZE;
+  const z = cz * CHUNK_SIZE;
+  chunks.set(`${cx},${cz}`, {
+    x, z, positions,
+    wrecks: wrecks.map(wreck => ({ ...wreck, y: meshHeight(positions, wreck.x - x, wreck.z - z) })),
+  });
+}
+
+function advance(drive, chunks, steps, throttle, steering = 0) {
+  let pose;
+  for (let i = 0; i < steps; i++) pose = drive.step(1 / 60, throttle, steering, chunks);
+  return pose;
+}
+
+test('Rapier waits for missing terrain and drives across a streamed collision seam', async () => {
+  await loadRapier();
+  const chunks = new Map();
+  const car = { x: 125, z: 20, yaw: -Math.PI / 2 };
+  loadChunk(chunks, 0, 0);
+  const ground = meshHeight(chunks.get('0,0').positions, car.x, car.z);
+  const drive = createRapierDrive(car, ground, wheels, seed);
+  try {
+    let pose = advance(drive, chunks, 60, 1);
+    assert.equal(pose.x, car.x);
+    assert.equal(pose.speed, 0);
+    loadChunk(chunks, 1, 0);
+    pose = advance(drive, chunks, 120, 1);
+    assert.ok(pose.x > CHUNK_SIZE + 6);
+    assert.ok(pose.speed > 7);
+    assert.ok(Math.abs(pose.y - ground - 0.7) < 0.22, 'suspension should keep the chassis above the seam');
+    assert.ok(Math.abs(pose.wheels[0].rotation) > 5);
+    pose = advance(drive, chunks, 120, -1);
+    const beforeReversing = pose.x;
+    pose = advance(drive, chunks, 120, -1, 0.35);
+    assert.ok(pose.x < beforeReversing - 3);
+    assert.notEqual(pose.wheels[0].steer, 0);
+    assert.equal(pose.wheels[1].steer, 0);
+  } finally {
+    drive.dispose();
+  }
+});
+
+test('the Rapier chassis collides with a roadside wreck', async () => {
+  await loadRapier();
+  const chunks = new Map();
+  const car = { x: 160, z: 20, yaw: -Math.PI / 2 };
+  loadChunk(chunks, 1, 0, [{ x: 172, z: 20, yaw: car.yaw }]);
+  const ground = meshHeight(chunks.get('1,0').positions, car.x - CHUNK_SIZE, car.z);
+  const drive = createRapierDrive(car, ground, wheels, seed);
+  try {
+    const pose = advance(drive, chunks, 180, 1);
+    assert.ok(pose.x > car.x + 5 && pose.x < 169);
+    assert.ok(pose.speed < 1);
+  } finally {
+    drive.dispose();
+  }
+});
