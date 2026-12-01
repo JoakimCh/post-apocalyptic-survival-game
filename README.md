@@ -15,7 +15,9 @@ Open the address printed by Vite. Fly with WASD or the arrow keys, use Q/E to de
 
 A Web Worker generates the closest missing terrain chunk first. The renderer holds a window of up to 81 chunks centered on the camera and releases terrain meshes as they leave that window. The on-screen counter shows the current chunk and how many nearby chunks are loaded. Fly from level settlement shelves through valleys to mountain ridges. Dust and gravel textures, dry scrub, and occasional dead trees are generated from the world seed. Roads and buildings can use the valleys and shelves in later stages.
 
-Run `npm test` for deterministic terrain, seam, and streaming checks. `npm run build` writes a static site to `dist/`.
+A full day takes six real minutes. Use the Time slider to jump to dusk or midnight, and the Weather menu to preview clear skies, wispy clouds, scattered clouds, or overcast. Automatic weather blends between seeded conditions as the clock advances. Stars are strongest under a clear night sky.
+
+Run `npm test` for terrain, streaming, and sky checks. `npm run build` writes a static site to `dist/`.
 
 ## Design documents
 

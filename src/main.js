@@ -3,17 +3,22 @@ import { CHUNK_SIZE, heightAt, indices, terrainAt, terrainUVs, worldAtRegion } f
 import { ChunkStream } from './stream.js';
 import { createTerrainMaterial } from './surface.js';
 import { createVegetation } from './vegetation.js';
+import { createAtmosphere } from './sky.js';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
 import './style.css';
 
 const stats = document.querySelector('#stats');
 const error = document.querySelector('#error');
 
 function showError(message) {
+  delete error.dataset.timeout;
+  stats.textContent = 'Explorer paused';
   error.textContent = message;
   error.hidden = false;
 }
 
 function start() {
+  if (!error.hidden) return;
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -22,6 +27,7 @@ function start() {
     return;
   }
 
+  stats.textContent = 'Preparing terrain renderer…';
   const seedParam = new URLSearchParams(location.search).get('seed');
   const seed = Number.isInteger(Number(seedParam)) && seedParam !== null
     ? Number(seedParam) | 0
@@ -30,10 +36,7 @@ function start() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9a947f);
   scene.fog = new THREE.Fog(0x9a947f, 315, 515);
-  scene.add(new THREE.HemisphereLight(0xf6e9d1, 0x695643, 1.5));
-  const sun = new THREE.DirectionalLight(0xffdcb7, 2.1);
-  sun.position.set(-220, 135, 80);
-  scene.add(sun);
+  const updateAtmosphere = createAtmosphere(seed, scene);
 
   const camera = new THREE.PerspectiveCamera(57, 1, 0.5, 600);
   camera.rotation.order = 'YXZ';
@@ -44,6 +47,10 @@ function start() {
   renderer.setClearColor(scene.background);
   const canvas = renderer.domElement;
   canvas.setAttribute('aria-label', 'Drag to look around the landscape');
+  canvas.addEventListener('webglcontextlost', () => {
+    renderer.setAnimationLoop(null);
+    showError('The browser lost its graphics connection. Reload the explorer to try again.');
+  });
   document.querySelector('#world').append(canvas);
 
   function resize() {
@@ -56,7 +63,13 @@ function start() {
 
   const material = createTerrainMaterial(seed);
   const updateVegetation = createVegetation(seed, scene);
-  const worker = new Worker(new URL('./terrain-worker.js', import.meta.url), { type: 'module' });
+  let worker;
+  try {
+    worker = new Worker(new URL('./terrain-worker.js', import.meta.url), { type: 'module' });
+  } catch {
+    showError('The browser could not start the terrain worker. Open the hosted build or use the development server.');
+    return;
+  }
   const stream = new ChunkStream({
     radius,
     request: ({ x, z }) => worker.postMessage({ x, z, seed }),
@@ -78,7 +91,15 @@ function start() {
     },
   });
   worker.onmessage = ({ data }) => stream.receive(data);
-  worker.onerror = () => showError('Terrain generation stopped. Reload to restart the explorer.');
+  worker.onerror = event => {
+    event.preventDefault();
+    renderer.setAnimationLoop(null);
+    showError('The terrain worker failed to load or run. Reload to restart the explorer.');
+  };
+  worker.onmessageerror = () => {
+    renderer.setAnimationLoop(null);
+    showError('The browser could not read the terrain data. Reload to restart the explorer.');
+  };
 
   const keyboard = new Set();
   const touch = new Map();
@@ -88,7 +109,8 @@ function start() {
   ]);
   const held = (...codes) => codes.some(code => keyboard.has(code) || touch.has(code));
   addEventListener('keydown', event => {
-    if (!keys.has(event.code) || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!keys.has(event.code) || event.altKey || event.ctrlKey || event.metaKey ||
+      event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
     event.preventDefault();
     keyboard.add(event.code);
   });
@@ -131,6 +153,16 @@ function start() {
   });
   canvas.addEventListener('lostpointercapture', () => { lookPointer = null; });
 
+  const weather = document.querySelector('#weather');
+  const time = document.querySelector('#world-time');
+  const clock = document.querySelector('#clock');
+  let startHour = Number(time.value);
+  let startTime = performance.now();
+  time.addEventListener('input', () => {
+    const day = Math.floor((startHour + (performance.now() - startTime) * 24 / REAL_MS_PER_DAY) / 24);
+    startHour = day * 24 + Number(time.value);
+    startTime = performance.now();
+  });
   const movement = new THREE.Vector3();
   let previous = performance.now();
   let nextStats = 0;
@@ -150,13 +182,27 @@ function start() {
     stream.update(x, z);
     stream.pump();
     updateVegetation(x, z, stream.active.values());
+    const worldHour = startHour + Math.max(0, now - startTime) * 24 / REAL_MS_PER_DAY;
+    updateAtmosphere(worldHour, weather.value, camera);
     renderer.render(scene, camera);
-    if (now >= nextStats) {
+    if (stream.active.size && !stats.dataset.firstTerrain) {
+      stats.dataset.firstTerrain = 'true';
+      if (error.dataset.timeout) {
+        delete error.dataset.timeout;
+        error.hidden = true;
+      }
+    }
+    if (now >= nextStats && error.hidden) {
       nextStats = now + 180;
+      clock.textContent = clockLabel(worldHour);
+      time.setAttribute('aria-valuetext', clock.textContent);
+      if (document.activeElement !== time) time.value = Math.floor(hourOfDay(worldHour) * 4) / 4;
       const landform = terrain.site >= 0.99 ? 'Settlement shelf'
         : terrain.upland < 0.15 ? 'Valley floor'
           : 'Highlands';
-      stats.textContent = `Seed ${seed} · Chunk ${stream.center} · ${stream.active.size}/${stream.wanted.size} loaded · ${landform}`;
+      stats.textContent = stream.active.size
+        ? `Seed ${seed} · Chunk ${stream.center} · ${stream.active.size}/${stream.wanted.size} loaded · ${landform}`
+        : `Loading terrain · 0/${stream.wanted.size} chunks`;
     }
   });
 }

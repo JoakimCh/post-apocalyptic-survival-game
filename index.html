@@ -11,7 +11,19 @@
   <div class="overlay">
     <header>
       <h1>Wasteland Explorer</h1>
-      <output id="stats">Generating terrain…</output>
+      <output id="stats">Starting explorer…</output>
+      <div class="sky-controls">
+        <label for="world-time">Time <span id="clock">10:00</span></label>
+        <input id="world-time" type="range" min="0" max="23.75" step="0.25" value="10">
+        <label for="weather">Weather</label>
+        <select id="weather">
+          <option value="auto">Automatic</option>
+          <option value="clear">Clear</option>
+          <option value="wispy">Wispy clouds</option>
+          <option value="scattered">Scattered clouds</option>
+          <option value="overcast">Overcast</option>
+        </select>
+      </div>
     </header>
     <p class="desktop-controls">WASD or arrows to fly · Drag to look · Q/E to descend/ascend · Shift to fly faster</p>
     <div class="touch-controls" aria-label="Flight controls">
@@ -28,6 +40,36 @@
     </div>
   </div>
   <p id="error" role="alert" hidden></p>
+  <noscript>The explorer needs JavaScript enabled.</noscript>
+  <script>
+    const startupError = document.querySelector('#error');
+    const startupStats = document.querySelector('#stats');
+    function reportStartupError(message) {
+      if (!startupError.hidden) return;
+      startupStats.textContent = 'Explorer paused';
+      startupError.textContent = message;
+      startupError.hidden = false;
+    }
+    if (location.protocol === 'file:') {
+      reportStartupError('Open the explorer through its web address or the local development server. Opening the HTML file directly prevents the game files from loading.');
+    }
+    window.addEventListener('error', event => {
+      if (event.target instanceof HTMLScriptElement) {
+        reportStartupError('The explorer could not load its game files. Reload this page and check that you are using the full hosted build.');
+      } else if (event instanceof ErrorEvent && event.error) {
+        reportStartupError('The explorer stopped with a browser error. Reload the page and try again.');
+      }
+    }, true);
+    window.addEventListener('unhandledrejection', () => {
+      reportStartupError('The explorer stopped while loading. Reload the page and try again.');
+    });
+    setTimeout(() => {
+      if (!startupStats.dataset.firstTerrain && startupError.hidden) {
+        reportStartupError('No terrain arrived after 20 seconds. Reload the page. If this repeats, share the page address and browser version.');
+        startupError.dataset.timeout = 'true';
+      }
+    }, 20_000);
+  </script>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
