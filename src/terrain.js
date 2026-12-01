@@ -52,73 +52,149 @@ export function terrainAt(x, z, seed) {
   const dz = Math.abs(v - iz) * REGION_SIZE;
   const siteRadius = mix(52, 139, randomAt(ix, iz, seed ^ 0x9dc71));
   const site = 1 - blend(siteRadius, siteRadius + 75, Math.hypot(dx, dz));
-  const upland = blend(35, 415, Math.min(dx, dz)) * (1 - site);
+  const valleyDistance = Math.min(dx, dz);
+  const upland = blend(35, 415, valleyDistance) * (1 - site);
   const floor = 17 + 35 * mix(noise(u / 3, v / 3, seed ^ 0x2fc14),
     noise(ix / 3, iz / 3, seed ^ 0x2fc14), site);
   const ridge = (1 - Math.abs(2 * noise(x / 395, z / 395, seed ^ 0x25d11) - 1)) ** 4;
   const relief = 50 + 200 * ridge + 85 * noise(x / 610, z / 610, seed);
   const detail = noise(x / 67, z / 67, seed ^ 0x70291) +
     0.25 * noise(x / 23, z / 23, seed ^ 0x6a527);
-  return { height: floor + upland * relief + detail * (0.65 + 11 * upland) * (1 - site),
-    site, upland };
+  const washOffset = 24 * (noise(x / 260, z / 260, seed ^ 0x1673f) - 0.5);
+  const washDistance = Math.abs(valleyDistance - 19 - washOffset);
+  const wash = (1 - site) * (1 - blend(4, 24, washDistance));
+  const fan = (1 - site) * blend(22, 75, valleyDistance) *
+    (1 - blend(94, 172, valleyDistance)) *
+    blend(0.40, 0.66, noise(x / 325, z / 325, seed ^ 0x9872c));
+  const base = floor + upland * relief;
+  // Tilt sedimentary beds across ridges, with softer ledges lower down.
+  const beds = (base + 0.15 * x - 0.09 * z) / 18;
+  const bedEdge = blend(0.68, 0.91, beds - Math.floor(beds));
+  const ledge = blend(0.34, 0.83, upland) * (5 * bedEdge - 2.3);
+  const height = base + detail * (0.65 + 11 * upland) * (1 - site) + ledge - 2.3 * wash;
+  return { height, site, upland, wash, fan, bedEdge };
 }
 
 export function heightAt(x, z, seed) {
   return terrainAt(x, z, seed).height;
 }
 
-export const indices = new Uint16Array(SEGMENTS * SEGMENTS * 6);
-export const terrainUVs = new Float32Array(STRIDE ** 2 * 2);
-for (let row = 0; row < STRIDE; row++) {
-  for (let col = 0; col < STRIDE; col++) {
-    terrainUVs.set([col * STEP / 16, row * STEP / 16], (row * STRIDE + col) * 2);
-  }
-}
-for (let row = 0, i = 0; row < SEGMENTS; row++) {
-  for (let col = 0; col < SEGMENTS; col++) {
-    const a = row * STRIDE + col;
-    const b = a + STRIDE;
-    indices.set([a, b, a + 1, a + 1, b, b + 1], i);
-    i += 6;
-  }
+export function surfaceAt(x, z, seed, terrain, normalY) {
+  const grain = noise(x / 148, z / 148, seed ^ 0x83921);
+  const patch = noise(x / 39, z / 39, seed ^ 0x140fc);
+  const rock = Math.max(blend(0.045, 0.23, 1 - normalY),
+    blend(0.44, 0.81, terrain.upland) * blend(0.29, 0.67, grain));
+  const gravel = (1 - rock) * Math.min(1, terrain.fan * 0.9 +
+    blend(0.06, 0.32, terrain.upland) * (1 - blend(0.42, 0.85, terrain.upland)) * patch);
+  const scrub = (1 - rock - gravel) * (1 - terrain.site * 0.7) * (1 - terrain.wash * 0.94) *
+    (1 - blend(0.18, 0.75, terrain.upland)) * blend(0.48, 0.81, patch * 0.64 + grain * 0.36);
+  return { rock, gravel, scrub };
 }
 
-export function buildChunk(cx, cz, seed) {
-  const positions = new Float32Array(STRIDE ** 2 * 3);
+const palette = {
+  sand: [0.42, 0.28, 0.15],
+  hardpan: [0.28, 0.18, 0.10],
+  gravel: [0.24, 0.16, 0.12],
+  rock: [0.22, 0.20, 0.17],
+  scrub: [0.17, 0.19, 0.071],
+};
+
+function makeGrid(stride) {
+  const points = [];
+  const triangles = [];
+  const byCoordinate = new Map();
+
+  function point(col, row) {
+    const key = row * STRIDE + col;
+    if (!byCoordinate.has(key)) {
+      byCoordinate.set(key, points.length / 2);
+      points.push(col * STEP, row * STEP);
+    }
+    return byCoordinate.get(key);
+  }
+  for (let row = 0; row <= SEGMENTS; row += stride) {
+    for (let col = 0; col <= SEGMENTS; col += stride) point(col, row);
+  }
+  for (let row = 0; row < SEGMENTS; row += stride) {
+    for (let col = 0; col < SEGMENTS; col += stride) {
+      const right = col + stride;
+      const bottom = row + stride;
+      const a = point(col, row);
+      const b = point(col, bottom);
+      const c = point(right, bottom);
+      const d = point(right, row);
+      if (stride === 1 || (col > 0 && row > 0 && right < SEGMENTS && bottom < SEGMENTS)) {
+        triangles.push(a, b, d, d, b, c);
+        continue;
+      }
+
+      // Subdivide the tile perimeter to meet the fine grid vertex-for-vertex.
+      const edge = [a];
+      if (col === 0) for (let i = row + 1; i < bottom; i++) edge.push(point(col, i));
+      edge.push(b);
+      if (bottom === SEGMENTS) for (let i = col + 1; i < right; i++) edge.push(point(i, bottom));
+      edge.push(c);
+      if (right === SEGMENTS) for (let i = bottom - 1; i > row; i--) edge.push(point(right, i));
+      edge.push(d);
+      if (row === 0) for (let i = right - 1; i > col; i--) edge.push(point(i, row));
+      const center = point(col + stride / 2, row + stride / 2);
+      for (let i = 0; i < edge.length; i++) triangles.push(center, edge[i], edge[(i + 1) % edge.length]);
+    }
+  }
+  return { points, indices: Uint16Array.from(triangles) };
+}
+
+const fineGrid = makeGrid(1);
+const coarseGrid = makeGrid(4);
+export const indices = fineGrid.indices;
+export const coarseIndices = coarseGrid.indices;
+
+export function buildChunk(cx, cz, seed, coarse = false) {
+  const { points } = coarse ? coarseGrid : fineGrid;
+  const positions = new Float32Array(points.length / 2 * 3);
   const normals = new Float32Array(positions.length);
   const colors = new Float32Array(positions.length);
-  // The extra ring gives adjacent chunks identical slope samples at shared vertices.
+  const weights = new Float32Array(positions.length);
+  // Cache adjacent height samples. Both grids use the same central difference at shared vertices.
   const sampleStride = STRIDE + 2;
-  const heights = new Float32Array(sampleStride ** 2);
-  for (let row = -1; row <= STRIDE; row++) {
-    for (let col = -1; col <= STRIDE; col++) {
-      heights[(row + 1) * sampleStride + col + 1] =
-        heightAt(cx * CHUNK_SIZE + col * STEP, cz * CHUNK_SIZE + row * STEP, seed);
+  const heights = new Float32Array(sampleStride ** 2).fill(NaN);
+  const originX = cx * CHUNK_SIZE;
+  const originZ = cz * CHUNK_SIZE;
+  function sampleHeight(col, row) {
+    const index = (row + 1) * sampleStride + col + 1;
+    if (Number.isNaN(heights[index])) {
+      heights[index] = heightAt(originX + col * STEP, originZ + row * STEP, seed);
+    }
+    return heights[index];
+  }
+  for (let i = 0, index = 0; i < points.length; i += 2, index += 3) {
+    const x = points[i];
+    const z = points[i + 1];
+    const col = x / STEP;
+    const row = z / STEP;
+    const worldX = originX + x;
+    const worldZ = originZ + z;
+    const terrain = terrainAt(worldX, worldZ, seed);
+    heights[(row + 1) * sampleStride + col + 1] = terrain.height;
+    const nx = sampleHeight(col - 1, row) - sampleHeight(col + 1, row);
+    const nz = sampleHeight(col, row - 1) - sampleHeight(col, row + 1);
+    const ny = 2 * STEP;
+    const length = Math.hypot(nx, ny, nz);
+    const { rock, gravel, scrub } = surfaceAt(worldX, worldZ, seed, terrain, ny / length);
+    const tone = 0.82 + 0.27 * noise(worldX / 112, worldZ / 112, seed ^ 0x7282b);
+    const openGround = 1 - rock - gravel - scrub;
+    const looseSand = Math.max(terrain.wash, 0.15 + 0.56 * noise(worldX / 93, worldZ / 93, seed ^ 0x76b04));
+    const bedTone = 0.79 + 0.27 * terrain.bedEdge;
+    positions.set([x, terrain.height, z], index);
+    normals.set([nx / length, ny / length, nz / length], index);
+    weights.set([rock, gravel, scrub], index);
+    for (let channel = 0; channel < 3; channel++) {
+      colors[index + channel] = tone * (openGround * mix(palette.hardpan[channel], palette.sand[channel], looseSand) +
+        gravel * palette.gravel[channel] +
+        rock * bedTone * palette.rock[channel] + scrub * palette.scrub[channel]);
     }
   }
-
-  for (let row = 0; row < STRIDE; row++) {
-    for (let col = 0; col < STRIDE; col++) {
-      const index = (row * STRIDE + col) * 3;
-      const sample = (row + 1) * sampleStride + col + 1;
-      const y = heights[sample];
-      const nx = heights[sample - 1] - heights[sample + 1];
-      const nz = heights[sample - sampleStride] - heights[sample + sampleStride];
-      const ny = 2 * STEP;
-      const length = Math.hypot(nx, ny, nz);
-      const rock = Math.min(1, (1 - ny / length) * 4);
-      const sediment = noise((cx * CHUNK_SIZE + col * STEP) / 52,
-        (cz * CHUNK_SIZE + row * STEP) / 52, seed ^ 0x83921);
-      positions.set([col * STEP, y, row * STEP], index);
-      normals.set([nx / length, ny / length, nz / length], index);
-      colors.set([
-        mix(0.17 + sediment * 0.15, 0.21, rock),
-        mix(0.11 + sediment * 0.12, 0.19, rock),
-        mix(0.075 + sediment * 0.10, 0.17, rock),
-      ], index);
-    }
-  }
-  return { positions, normals, colors };
+  return { positions, normals, colors, weights };
 }
 
 export function meshHeight(positions, x, z) {

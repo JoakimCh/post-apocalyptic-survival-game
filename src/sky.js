@@ -140,7 +140,6 @@ export function createAtmosphere(seed, scene, horizonColor) {
       .lerp(twilightHorizon, twilight * 0.66).lerp(graySky, sheet * daylight * 0.4);
     uniforms.cloudLight.value.copy(nightCloud).lerp(dayCloud, daylight)
       .lerp(duskCloud, twilight * 0.57);
-    scene.fog?.color.copy(uniforms.horizon.value);
     ambient.color.copy(uniforms.zenith.value).lerp(uniforms.horizon.value, 0.68);
     ambient.intensity = 0.61 + 1.55 * daylight;
     sun.position.copy(uniforms.sunDirection.value);

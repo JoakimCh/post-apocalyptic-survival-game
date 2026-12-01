@@ -35,13 +35,8 @@
           <option value="scattered">Scattered clouds</option>
           <option value="overcast">Overcast</option>
         </select>
-        <label for="fog">Distance fog</label>
-        <select id="fog">
-          <option value="off">Off</option>
-          <option value="on">On</option>
-        </select>
         <label for="draw-distance">Draw distance <output id="draw-range" for="draw-distance">512 m</output></label>
-        <input id="draw-distance" type="range" min="2" max="6" step="1" value="4">
+        <input id="draw-distance" type="range" min="2" max="12" step="1" value="4">
       </div>
     </header>
     <p class="desktop-controls">WASD or arrows to fly · Drag to look · Q/E to descend/ascend · Shift to fly faster</p>
@@ -89,6 +84,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=draw-distance-1"></script>
+  <script type="module" src="./src/main.js?v=desert-valley-1"></script>
 </body>
 </html>

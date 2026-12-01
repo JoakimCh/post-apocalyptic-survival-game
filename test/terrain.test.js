@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { buildChunk, CHUNK_SIZE, meshHeight, terrainAt, worldAtRegion } from '../src/terrain.js';
+import { buildChunk, CHUNK_SIZE, coarseIndices, indices, meshHeight, surfaceAt, terrainAt, worldAtRegion } from '../src/terrain.js';
 import { ChunkStream } from '../src/stream.js';
 import { PLANT_STRIDE, PLANT_VARIANTS, scatterVegetation } from '../src/vegetation-data.js';
 import { createVegetation } from '../src/vegetation.js';
@@ -27,6 +27,82 @@ test('adjacent chunks share heights, normals, and colors in both axes', () => {
   }
   assert.deepEqual(buildChunk(-1, -1, 42), center);
   assert.notDeepEqual(buildChunk(-1, -1, 43).positions, center.positions);
+});
+
+test('coarse terrain uses fewer triangles and stitches to the detailed grid on each edge', () => {
+  const span = CHUNK_SIZE / 4 + 1;
+  const coarse = buildChunk(-1, 2, 42, true);
+  assert.ok(coarseIndices.length < indices.length / 4);
+  assert.ok(Math.max(...coarseIndices) < coarse.positions.length / 3);
+  const coarseVertices = new Map();
+  for (let i = 0; i < coarse.positions.length / 3; i++) {
+    const [x, , z] = vertex(coarse.positions, i);
+    coarseVertices.set(`${x},${z}`, i);
+  }
+  const borders = [
+    { x: -2, z: 2, detailed: i => i * span + span - 1, point: i => `0,${i * 4}` },
+    { x: 0, z: 2, detailed: i => i * span, point: i => `128,${i * 4}` },
+    { x: -1, z: 1, detailed: i => (span - 1) * span + i, point: i => `${i * 4},0` },
+    { x: -1, z: 3, detailed: i => i, point: i => `${i * 4},128` },
+  ];
+  for (const { x, z, detailed, point } of borders) {
+    const neighbor = buildChunk(x, z, 42);
+    for (let i = 0; i < span; i++) {
+      const a = coarseVertices.get(point(i));
+      const b = detailed(i);
+      assert.equal(coarse.positions[a * 3 + 1], neighbor.positions[b * 3 + 1]);
+      for (const key of ['normals', 'colors', 'weights']) {
+        assert.deepEqual(vertex(coarse[key], a), vertex(neighbor[key], b));
+      }
+    }
+  }
+});
+
+test('higher detail replaces coarse chunks as the camera approaches without dropping coverage', () => {
+  const requested = [];
+  const removed = [];
+  const stream = new ChunkStream({
+    radius: 2,
+    detailRadius: 0,
+    request: chunk => requested.push(chunk),
+    add: chunk => chunk,
+    remove: chunk => removed.push(chunk),
+  });
+  stream.update(0, 0);
+  stream.pump();
+  while (requested.length) {
+    stream.receive(requested.shift());
+    stream.pump();
+  }
+  const previous = stream.active.get('1,0');
+  assert.equal(previous.coarse, true);
+
+  stream.update(CHUNK_SIZE, 0);
+  assert.equal(stream.active.get('1,0'), previous);
+  stream.pump();
+  const replacement = requested.shift();
+  assert.deepEqual(replacement, { x: 1, z: 0, distance: 0 });
+  stream.receive(replacement);
+  assert.equal(stream.active.get('1,0'), replacement);
+  assert.ok(removed.includes(previous));
+});
+
+test('wash, rocky slope and scrub cover produce distinct seeded surface blends', () => {
+  const seed = 20261201;
+  const wash = worldAtRegion(0.23, 0.02, seed);
+  const washTerrain = terrainAt(wash.x, wash.z, seed);
+  assert.ok(washTerrain.wash > 0.8);
+  const sand = surfaceAt(wash.x, wash.z, seed, washTerrain, 1);
+  assert.ok(sand.rock + sand.gravel + sand.scrub < 0.15);
+
+  const slope = worldAtRegion(0.36, 0.18, seed);
+  assert.equal(surfaceAt(slope.x, slope.z, seed, terrainAt(slope.x, slope.z, seed), 0.6).rock, 1);
+  const cover = Array.from({ length: 25 }, (_, i) => {
+    const x = 350 + i * 13;
+    const z = 125;
+    return surfaceAt(x, z, seed, terrainAt(x, z, seed), 1).scrub;
+  });
+  assert.ok(Math.max(...cover) - Math.min(...cover) > 0.2);
 });
 
 test('stream requests nearby chunks, rejects stale work, and unloads distant meshes', () => {
@@ -110,6 +186,7 @@ test('vegetation regenerates inside its owning chunk and sits on the rendered te
   const plants = scatterVegetation(1, 0, seed, positions);
   assert.deepEqual(scatterVegetation(1, 0, seed, positions), plants);
   assert.ok(plants.scrub.length > 0);
+  assert.ok(plants.rocks.length > 0);
   for (const group of [plants.scrub, plants.snags]) {
     for (let i = 0; i < group.length; i += PLANT_STRIDE) {
       const [x, y, z] = group.subarray(i, i + PLANT_STRIDE);

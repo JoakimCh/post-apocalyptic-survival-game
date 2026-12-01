@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLANT_STRIDE, PLANT_VARIANTS } from './vegetation-data.js';
-import { CHUNK_SIZE } from './terrain.js';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=desert-valley-1';
 import { plantShape } from './vegetation-shapes.js';
 
 function branches(segments) {
@@ -20,14 +20,32 @@ function branches(segments) {
   return merged;
 }
 
+function rockShape(seed, variant) {
+  const geometry = new THREE.IcosahedronGeometry(1);
+  const positions = geometry.getAttribute('position');
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i);
+    const y = positions.getY(i);
+    const z = positions.getZ(i);
+    const shape = randomAt(Math.round(x * 30 + y * 90), Math.round(z * 60), seed ^ variant);
+    const scale = 0.70 + 0.52 * shape;
+    positions.setXYZ(i, x * scale, Math.max(-0.25, y * scale * (0.40 + variant * 0.13)), z * scale * 0.78);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 const VEGETATION_RANGE = 160;
+const EMPTY = new Float32Array();
 
 export function createVegetation(seed, scene) {
   const material = new THREE.MeshStandardMaterial({ roughness: 1 });
   const transform = new THREE.Object3D();
   const tint = new THREE.Color();
-  const batches = Array.from({ length: 2 * PLANT_VARIANTS }, (_, index) => ({
-    geometry: branches(plantShape(seed, index % PLANT_VARIANTS, index >= PLANT_VARIANTS)),
+  const batches = Array.from({ length: 3 * PLANT_VARIANTS }, (_, index) => ({
+    geometry: index < 2 * PLANT_VARIANTS
+      ? branches(plantShape(seed, index % PLANT_VARIANTS, index >= PLANT_VARIANTS))
+      : rockShape(seed, index % PLANT_VARIANTS),
     mesh: null,
     capacity: 0,
     needed: 0,
@@ -39,9 +57,11 @@ export function createVegetation(seed, scene) {
 
   function visitPlants(visit) {
     for (const chunk of selected) {
-      for (const [data, base] of [[chunk.scrub, 0], [chunk.snags, PLANT_VARIANTS]]) {
+      const groups = [chunk.scrub, chunk.snags, chunk.rocks ?? EMPTY];
+      for (let group = 0; group < groups.length; group++) {
+        const data = groups[group];
         for (let i = 0; i < data.length; i += PLANT_STRIDE) {
-          visit(batches[base + data[i + 6]], chunk, data, i, base !== 0);
+          visit(batches[group * PLANT_VARIANTS + data[i + 6]], chunk, data, i, group);
         }
       }
     }
@@ -82,7 +102,7 @@ export function createVegetation(seed, scene) {
       batch.mesh.position.set(anchorX, 0, anchorZ);
     }
 
-    visitPlants(({ mesh }, chunk, data, i, isTree) => {
+    visitPlants(({ mesh }, chunk, data, i, group) => {
       transform.position.set(chunk.x - anchorX + data[i], data[i + 1], chunk.z - anchorZ + data[i + 2]);
       transform.rotation.set(0, data[i + 3], 0);
       const size = data[i + 4];
@@ -91,11 +111,9 @@ export function createVegetation(seed, scene) {
       transform.updateMatrix();
       const index = mesh.count++;
       mesh.setMatrixAt(index, transform.matrix);
-      tint.setRGB(
-        isTree ? 0.075 + tone * 0.08 : 0.24 + tone * 0.11,
-        isTree ? 0.05 + tone * 0.06 : 0.16 + tone * 0.11,
-        isTree ? 0.036 + tone * 0.05 : 0.064 + tone * 0.08,
-      );
+      if (group === 0) tint.setRGB(0.15 + tone * 0.10, 0.16 + tone * 0.10, 0.055 + tone * 0.07);
+      else if (group === 1) tint.setRGB(0.075 + tone * 0.08, 0.05 + tone * 0.06, 0.036 + tone * 0.05);
+      else tint.setRGB(0.18 + tone * 0.15, 0.15 + tone * 0.14, 0.115 + tone * 0.12);
       const firstColor = mesh.instanceColor === null;
       mesh.setColorAt(index, tint);
       if (firstColor) mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);

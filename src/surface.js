@@ -1,47 +1,101 @@
 import * as THREE from 'three';
-import { noise } from './terrain.js';
+import { noise } from './terrain.js?v=desert-valley-1';
 import { terrainDistanceFade } from './terrain-fade.js';
 
-export function createTerrainMaterial(seed, drawDistance) {
-  const size = 256;
-  const color = new Uint8Array(size * size * 4);
-  const relief = new Uint8Array(color.length);
+function createSurfacePattern(seed) {
+  const size = 128;
+  const data = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const sample = (frequency, salt) =>
         noise(x * frequency / size, y * frequency / size, seed ^ salt, frequency);
-      const dust = sample(8, 0x32c39);
-      const gravel = Math.max(0, (sample(58, 0x39dba) - 0.59) * 2.4);
-      const grain = sample(128, 0x41d6f);
-      const shade = 185 + dust * 44 + gravel * 26 + grain * 14;
-      const bump = 54 + dust * 22 + gravel * 146 + grain * 24;
-      const index = (y * size + x) * 4;
-      color.set([Math.min(255, shade + 5), shade, shade - dust * 13, 255], index);
-      relief.set([bump, bump, bump, 255], index);
+      const ripples = Math.sin(2 * Math.PI * (y * 17 / size + 0.58 * sample(5, 71)));
+      const sand = 0.53 + 0.17 * ripples + 0.17 * (sample(57, 72) - 0.5);
+      const gravel = 0.40 + 0.55 * Math.max(0, (sample(27, 81) - 0.47) / 0.53);
+      const ridge = Math.abs(0.6 - sample(9, 91));
+      const rock = 0.27 + Math.min(0.50, ridge * 4) + 0.13 * sample(41, 92);
+      const scrub = 0.35 + 0.38 * sample(16, 101);
+      data.set([sand * 255, gravel * 255, rock * 255, scrub * 255], (y * size + x) * 4);
     }
   }
-  function texture(data) {
-    const result = new THREE.DataTexture(data, size, size);
-    result.wrapS = result.wrapT = THREE.RepeatWrapping;
-    result.magFilter = THREE.LinearFilter;
-    result.minFilter = THREE.LinearMipmapLinearFilter;
-    result.generateMipmaps = true;
-    result.needsUpdate = true;
-    return result;
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export function createTerrainMaterials(seed, drawDistance) {
+  const pattern = createSurfacePattern(seed);
+
+  function create(detailed) {
+    const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+    material.customProgramCacheKey = () => detailed ? 'terrain-close' : 'terrain-middle';
+    material.onBeforeCompile = shader => {
+      shader.uniforms.drawDistance = drawDistance;
+      terrainDistanceFade(shader, 'uniform float drawDistance;', `
+        float fade = smoothstep(drawDistance - 96.0, drawDistance, terrainDistance);
+        if (fade > terrainNoise) discard;
+      `);
+      if (!detailed) return;
+
+      shader.uniforms.surfacePattern = { value: pattern };
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `
+          #include <common>
+          attribute vec3 surfaceWeights;
+          varying vec3 surfaceMix;
+          varying vec3 terrainWorld;
+          varying vec3 terrainNormal;
+        `)
+        .replace('#include <begin_vertex>', `
+          #include <begin_vertex>
+          surfaceMix = surfaceWeights;
+          terrainWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          terrainNormal = normal;
+        `);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `
+          #include <common>
+          uniform sampler2D surfacePattern;
+          varying vec3 surfaceMix;
+          varying vec3 terrainWorld;
+          varying vec3 terrainNormal;
+        `)
+        .replace('#include <color_fragment>', `
+          #include <color_fragment>
+          vec4 ground = texture2D(surfacePattern, terrainWorld.xz * 0.22);
+          vec3 projection = pow(abs(normalize(terrainNormal)), vec3(4.0));
+          projection /= dot(projection, vec3(1.0));
+          // Include the vertical axes so stone detail follows the cliff faces.
+          vec3 strata = vec3(
+            texture2D(surfacePattern, terrainWorld.zy * vec2(0.12, 0.29)).b,
+            texture2D(surfacePattern, terrainWorld.xz * 0.15).b,
+            texture2D(surfacePattern, terrainWorld.xy * vec2(0.12, 0.29)).b
+          );
+          float sandWeight = 1.0 - dot(surfaceMix, vec3(1.0));
+          float detail = dot(vec4(surfaceMix, sandWeight),
+            vec4(dot(strata, projection), ground.g, ground.a, ground.r));
+          float strength = 1.0 - smoothstep(100.0, 380.0, length(vViewPosition));
+          diffuseColor.rgb *= mix(1.0, 0.64 + 0.69 * detail, strength);
+        `)
+        .replace('#include <normal_fragment_maps>', `
+          #include <normal_fragment_maps>
+          // A little surface relief on the rock and gravel without a separate normal texture.
+          float microHeight = (detail - 0.5) * strength * dot(surfaceMix, vec3(0.12, 0.07, 0.02));
+          vec3 east = dFdx(-vViewPosition);
+          vec3 north = dFdy(-vViewPosition);
+          vec3 gradX = cross(north, normal);
+          vec3 gradY = cross(normal, east);
+          float area = dot(east, gradX);
+          vec3 gradient = dFdx(microHeight) * gradX + dFdy(microHeight) * gradY;
+          normal = normalize(max(abs(area), 1e-6) * normal - sign(area) * gradient);
+        `);
+    };
+    return material;
   }
-  const material = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 1,
-    map: texture(color),
-    bumpMap: texture(relief),
-    bumpScale: 0.12,
-  });
-  material.onBeforeCompile = shader => {
-    shader.uniforms.drawDistance = drawDistance;
-    terrainDistanceFade(shader, 'uniform float drawDistance;', `
-      float fade = smoothstep(drawDistance - 96.0, drawDistance, terrainDistance);
-      if (fade > terrainNoise) discard;
-    `);
-  };
-  return material;
+
+  return { detailed: create(true), coarse: create(false) };
 }

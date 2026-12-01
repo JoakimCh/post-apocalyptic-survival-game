@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { CHUNK_SIZE, heightAt, indices, terrainAt, terrainUVs, worldAtRegion } from './terrain.js';
-import { ChunkStream } from './stream.js?v=draw-distance-1';
-import { createTerrainMaterial } from './surface.js?v=draw-distance-1';
-import { createVegetation } from './vegetation.js';
-import { createAtmosphere } from './sky.js?v=draw-distance-1';
-import { createDistantTerrain } from './distant-terrain.js';
+import { CHUNK_SIZE, coarseIndices, heightAt, indices, terrainAt, worldAtRegion } from './terrain.js?v=desert-valley-1';
+import { ChunkStream } from './stream.js?v=desert-valley-1';
+import { createTerrainMaterials } from './surface.js?v=desert-valley-1';
+import { createVegetation } from './vegetation.js?v=desert-valley-1';
+import { createAtmosphere } from './sky.js?v=desert-valley-1';
+import { createDistantTerrain } from './distant-terrain.js?v=desert-valley-1';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
 import {
   MAX_DRAW_RADIUS, MAX_PITCH, MIN_DRAW_RADIUS, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=draw-distance-1';
+} from './explorer-url.js?v=desert-valley-1';
 
 const stats = document.querySelector('#stats');
 const fps = document.querySelector('#fps');
@@ -41,10 +41,6 @@ function start() {
   const drawDistance = { value: saved.drawRadius * CHUNK_SIZE };
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9a947f);
-  const fog = document.querySelector('#fog');
-  const distanceFog = new THREE.Fog(0x9a947f, 128, 390);
-  fog.value = saved.fog ? 'on' : 'off';
-  scene.fog = saved.fog ? distanceFog : null;
   const horizonColor = new THREE.Color();
   const updateAtmosphere = createAtmosphere(seed, scene, horizonColor);
   const updateDistantTerrain = createDistantTerrain(seed, scene, horizonColor);
@@ -74,36 +70,40 @@ function start() {
   addEventListener('resize', resize);
   resize();
 
-  const material = createTerrainMaterial(seed, drawDistance);
+  const materials = createTerrainMaterials(seed, drawDistance);
   const updateVegetation = createVegetation(seed, scene);
   let worker;
   try {
-    worker = new Worker(new URL('./terrain-worker.js', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./terrain-worker.js?v=desert-valley-1', import.meta.url), { type: 'module' });
   } catch {
     showError('The browser could not start the terrain worker. Open the hosted explorer or serve it locally over HTTP.');
     return;
   }
   const stream = new ChunkStream({
     radius: saved.drawRadius,
-    request: ({ x, z }) => worker.postMessage({ x, z, seed }),
-    add: ({ x, z, positions, normals, colors, scrub, snags }) => {
+    detailRadius: 3,
+    request: ({ x, z, coarse }) => worker.postMessage({ x, z, seed, coarse }),
+    add: ({ x, z, positions, normals, colors, weights, coarse, scrub, snags, rocks }) => {
       const geometry = new THREE.BufferGeometry();
-      geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+      geometry.setIndex(new THREE.BufferAttribute(coarse ? coarseIndices : indices, 1));
       geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
       geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
       geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      geometry.setAttribute('uv', new THREE.BufferAttribute(terrainUVs, 2));
-      const mesh = new THREE.Mesh(geometry, material);
+      if (!coarse) geometry.setAttribute('surfaceWeights', new THREE.BufferAttribute(weights, 3));
+      const mesh = new THREE.Mesh(geometry, coarse ? materials.coarse : materials.detailed);
       mesh.position.set(x * CHUNK_SIZE, 0, z * CHUNK_SIZE);
       scene.add(mesh);
-      return { mesh, x: mesh.position.x, z: mesh.position.z, scrub, snags };
+      return { mesh, x: mesh.position.x, z: mesh.position.z, scrub, snags, rocks };
     },
     remove: ({ mesh }) => {
       scene.remove(mesh);
       mesh.geometry.dispose();
     },
   });
-  worker.onmessage = ({ data }) => stream.receive(data);
+  worker.onmessage = ({ data }) => {
+    stream.receive(data);
+    stream.pump();
+  };
   worker.onerror = event => {
     event.preventDefault();
     renderer.setAnimationLoop(null);
@@ -180,8 +180,6 @@ function start() {
     drawDistance.value = stream.radius * CHUNK_SIZE;
     range.textContent = `${drawDistance.value} m`;
     distance.setAttribute('aria-valuetext', `${drawDistance.value} metres`);
-    distanceFog.near = drawDistance.value * 0.25;
-    distanceFog.far = drawDistance.value * 390 / 512;
   }
   updateDrawDistance();
   distance.addEventListener('input', () => {
@@ -196,14 +194,10 @@ function start() {
   function saveView(now = performance.now()) {
     const url = new URL(location.href);
     writeExplorerState(url.searchParams, camera.position, camera.rotation, worldHourAt(now),
-      weather.value, scene.fog !== null, stream.radius);
+      weather.value, stream.radius);
     if (url.href !== location.href) history.replaceState(history.state, '', url);
   }
   weather.addEventListener('change', () => saveView());
-  fog.addEventListener('change', () => {
-    scene.fog = fog.value === 'on' ? distanceFog : null;
-    saveView();
-  });
   time.addEventListener('input', () => {
     const now = performance.now();
     const day = Math.floor(worldHourAt(now) / 24);
