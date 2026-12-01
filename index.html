@@ -20,6 +20,7 @@
   <div class="overlay">
     <header>
       <h1>Wasteland Explorer</h1>
+      <div id="fps" aria-label="Frames per second">— FPS</div>
       <output id="stats">Starting explorer…</output>
       <div class="sky-controls">
         <label for="world-time">Time <span id="clock">10:00</span></label>
@@ -32,6 +33,8 @@
           <option value="scattered">Scattered clouds</option>
           <option value="overcast">Overcast</option>
         </select>
+        <label for="fog">Distance fog</label>
+        <input id="fog" type="checkbox">
       </div>
     </header>
     <p class="desktop-controls">WASD or arrows to fly · Drag to look · Q/E to descend/ascend · Shift to fly faster</p>

@@ -5,8 +5,10 @@ import { createTerrainMaterial } from './surface.js';
 import { createVegetation } from './vegetation.js';
 import { createAtmosphere } from './sky.js';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
+import { MAX_PITCH, readExplorerState, writeExplorerState } from './explorer-url.js';
 
 const stats = document.querySelector('#stats');
+const fps = document.querySelector('#fps');
 const error = document.querySelector('#error');
 
 function showError(message) {
@@ -27,21 +29,28 @@ function start() {
   }
 
   stats.textContent = 'Preparing terrain renderer…';
-  const seedParam = new URLSearchParams(location.search).get('seed');
+  const params = new URLSearchParams(location.search);
+  const saved = readExplorerState(params);
+  const seedParam = params.get('seed');
   const seed = Number.isInteger(Number(seedParam)) && seedParam !== null
     ? Number(seedParam) | 0
     : 20261201;
   const radius = 4;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9a947f);
-  scene.fog = new THREE.Fog(0x9a947f, 315, 515);
+  const fog = document.querySelector('#fog');
+  const distanceFog = new THREE.Fog(0x9a947f, 315, 515);
+  fog.checked = saved.fog;
+  scene.fog = fog.checked ? distanceFog : null;
   const updateAtmosphere = createAtmosphere(seed, scene);
 
   const camera = new THREE.PerspectiveCamera(57, 1, 0.5, 600);
   camera.rotation.order = 'YXZ';
   const start = worldAtRegion(0, 0, seed);
-  camera.position.set(start.x, heightAt(start.x, start.z, seed) + 42, start.z);
-  camera.rotation.set(-0.24, Math.PI * 0.15, 0);
+  const x = saved.x ?? start.x;
+  const z = saved.z ?? start.z;
+  camera.position.set(x, saved.y ?? heightAt(x, z, seed) + 42, z);
+  camera.rotation.set(saved.pitch ?? -0.24, saved.yaw ?? Math.PI * 0.15, 0);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
   renderer.setClearColor(scene.background);
   const canvas = renderer.domElement;
@@ -146,7 +155,7 @@ function start() {
     if (event.pointerId !== lookPointer) return;
     camera.rotation.y -= (event.clientX - lastX) * 0.004;
     camera.rotation.x = THREE.MathUtils.clamp(
-      camera.rotation.x - (event.clientY - lastY) * 0.004, -1.48, 1.48);
+      camera.rotation.x - (event.clientY - lastY) * 0.004, -MAX_PITCH, MAX_PITCH);
     lastX = event.clientX;
     lastY = event.clientY;
   });
@@ -155,18 +164,40 @@ function start() {
   const weather = document.querySelector('#weather');
   const time = document.querySelector('#world-time');
   const clock = document.querySelector('#clock');
-  let startHour = Number(time.value);
+  weather.value = saved.weather;
+  let startHour = saved.time ?? Number(time.value);
   let startTime = performance.now();
-  time.addEventListener('input', () => {
-    const day = Math.floor((startHour + (performance.now() - startTime) * 24 / REAL_MS_PER_DAY) / 24);
-    startHour = day * 24 + Number(time.value);
-    startTime = performance.now();
+  const worldHourAt = now => startHour + Math.max(0, now - startTime) * 24 / REAL_MS_PER_DAY;
+  function saveView(now = performance.now()) {
+    const url = new URL(location.href);
+    writeExplorerState(url.searchParams, camera.position, camera.rotation, worldHourAt(now), weather.value, fog.checked);
+    if (url.href !== location.href) history.replaceState(history.state, '', url);
+  }
+  weather.addEventListener('change', () => saveView());
+  fog.addEventListener('change', () => {
+    scene.fog = fog.checked ? distanceFog : null;
+    saveView();
   });
+  time.addEventListener('input', () => {
+    const now = performance.now();
+    const day = Math.floor(worldHourAt(now) / 24);
+    startHour = day * 24 + Number(time.value);
+    startTime = now;
+  });
+  time.addEventListener('change', () => saveView());
   const movement = new THREE.Vector3();
   let previous = performance.now();
   let nextStats = 0;
+  let nextSave = 0;
+  let fpsStart = previous;
+  let frames = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saveView();
+    fpsStart = performance.now();
+    frames = 0;
+  });
   renderer.setAnimationLoop(now => {
-    const delta = Math.min((now - previous) / 1000, 0.05);
+    const delta = Math.min(Math.max(0, now - previous) / 1000, 0.05);
     previous = now;
     movement.set(
       Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft')),
@@ -181,9 +212,22 @@ function start() {
     stream.update(x, z);
     stream.pump();
     updateVegetation(x, z, stream.active.values());
-    const worldHour = startHour + Math.max(0, now - startTime) * 24 / REAL_MS_PER_DAY;
+    const worldHour = worldHourAt(now);
     updateAtmosphere(worldHour, weather.value, camera);
     renderer.render(scene, camera);
+    if (now >= nextSave && !document.hidden) {
+      nextSave = now + 500;
+      saveView(now);
+    }
+    if (!document.hidden) {
+      frames++;
+      const elapsed = now - fpsStart;
+      if (elapsed >= 1000) {
+        fps.textContent = `${Math.round(frames * 1000 / elapsed)} FPS`;
+        frames = 0;
+        fpsStart = now;
+      }
+    }
     if (stream.active.size && !stats.dataset.firstTerrain) {
       stats.dataset.firstTerrain = 'true';
       if (error.dataset.timeout) {

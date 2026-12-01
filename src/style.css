@@ -19,7 +19,7 @@ header {
   border-radius: 5px;
 }
 h1 { margin: 0 0 3px; font: 600 1.4rem Georgia, serif; }
-output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
+output, #fps { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 .sky-controls {
   display: grid;
   grid-template-columns: max-content minmax(8rem, 1fr);
@@ -35,7 +35,9 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   max-width: 100%;
   font: inherit;
 }
-.sky-controls input { width: 100%; accent-color: #c9aa73; }
+.sky-controls input { accent-color: #c9aa73; }
+.sky-controls input[type="range"] { width: 100%; }
+.sky-controls input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; }
 .sky-controls select {
   color: inherit;
   background: #262c25;
@@ -69,7 +71,7 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 
 @media (any-pointer: coarse) {
   header { margin: 12px; }
-  .sky-controls input, .sky-controls select { min-height: 40px; }
+  .sky-controls input[type="range"], .sky-controls select { min-height: 40px; }
   .desktop-controls { display: none; }
   .touch-controls {
     position: absolute;
