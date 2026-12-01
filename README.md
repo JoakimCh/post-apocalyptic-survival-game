@@ -22,6 +22,7 @@ To run the terrain, streaming, and sky tests, use Node.js 22.12 or newer and run
 - [Procedural world](docs/world-generation.md)
 - [Terrain generation research](docs/terrain-generation-research.md)
 - [Technical direction](docs/technical-direction.md)
+- [Graphics self-improvement loop](docs/graphics-self-improvement.md)
 - [Survivor simulation](docs/survivor-simulation.md)
 - [Underground locations](docs/underground-locations.md)
 - [World persistence and internal testing](docs/world-persistence.md)
