@@ -3,7 +3,7 @@ import { CHUNK_SIZE, heightAt, indices, terrainAt, terrainUVs, worldAtRegion } f
 import { ChunkStream } from './stream.js';
 import { createTerrainMaterial } from './surface.js';
 import { createVegetation } from './vegetation.js';
-import { createAtmosphere } from './sky.js';
+import { createAtmosphere } from './sky.js?v=explorer-hud-2';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
 import { MAX_PITCH, readExplorerState, writeExplorerState } from './explorer-url.js';
 
@@ -39,9 +39,9 @@ function start() {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9a947f);
   const fog = document.querySelector('#fog');
-  const distanceFog = new THREE.Fog(0x9a947f, 315, 515);
-  fog.checked = saved.fog;
-  scene.fog = fog.checked ? distanceFog : null;
+  const distanceFog = new THREE.Fog(0x9a947f, 128, 390);
+  fog.value = saved.fog ? 'on' : 'off';
+  scene.fog = saved.fog ? distanceFog : null;
   const updateAtmosphere = createAtmosphere(seed, scene);
 
   const camera = new THREE.PerspectiveCamera(57, 1, 0.5, 600);
@@ -170,12 +170,12 @@ function start() {
   const worldHourAt = now => startHour + Math.max(0, now - startTime) * 24 / REAL_MS_PER_DAY;
   function saveView(now = performance.now()) {
     const url = new URL(location.href);
-    writeExplorerState(url.searchParams, camera.position, camera.rotation, worldHourAt(now), weather.value, fog.checked);
+    writeExplorerState(url.searchParams, camera.position, camera.rotation, worldHourAt(now), weather.value, scene.fog !== null);
     if (url.href !== location.href) history.replaceState(history.state, '', url);
   }
   weather.addEventListener('change', () => saveView());
   fog.addEventListener('change', () => {
-    scene.fog = fog.checked ? distanceFog : null;
+    scene.fog = fog.value === 'on' ? distanceFog : null;
     saveView();
   });
   time.addEventListener('input', () => {
@@ -215,17 +215,17 @@ function start() {
     const worldHour = worldHourAt(now);
     updateAtmosphere(worldHour, weather.value, camera);
     renderer.render(scene, camera);
-    if (now >= nextSave && !document.hidden) {
-      nextSave = now + 500;
-      saveView(now);
-    }
     if (!document.hidden) {
       frames++;
       const elapsed = now - fpsStart;
-      if (elapsed >= 1000) {
+      if (elapsed >= 500) {
         fps.textContent = `${Math.round(frames * 1000 / elapsed)} FPS`;
         frames = 0;
         fpsStart = now;
+      }
+      if (now >= nextSave) {
+        nextSave = now + 500;
+        saveView(now);
       }
     }
     if (stream.active.size && !stats.dataset.firstTerrain) {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css">
+  <link rel="stylesheet" href="./src/style.css?v=explorer-hud-2">
   <script type="importmap">
     {
       "imports": {
@@ -19,8 +19,10 @@
   <main id="world" aria-label="Interactive 3D landscape"></main>
   <div class="overlay">
     <header>
-      <h1>Wasteland Explorer</h1>
-      <div id="fps" aria-label="Frames per second">— FPS</div>
+      <div class="hud-heading">
+        <h1>Wasteland Explorer</h1>
+        <div id="fps" aria-label="Frames per second">— FPS</div>
+      </div>
       <output id="stats">Starting explorer…</output>
       <div class="sky-controls">
         <label for="world-time">Time <span id="clock">10:00</span></label>
@@ -34,7 +36,10 @@
           <option value="overcast">Overcast</option>
         </select>
         <label for="fog">Distance fog</label>
-        <input id="fog" type="checkbox">
+        <select id="fog">
+          <option value="off">Off</option>
+          <option value="on">On</option>
+        </select>
       </div>
     </header>
     <p class="desktop-controls">WASD or arrows to fly · Drag to look · Q/E to descend/ascend · Shift to fly faster</p>
@@ -82,6 +87,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/main.js?v=explorer-hud-2"></script>
 </body>
 </html>
