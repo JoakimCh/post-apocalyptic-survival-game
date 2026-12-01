@@ -13,3 +13,6 @@ Use weathered concrete, cracked roads, rusted metal, muted earth tones, restrain
 
 ## Open decisions
 Cause and age of the apocalypse, geography, visual references, creature biology and behavior, story, player perspective, combat, survival and progression mechanics remain undecided. Classic Fallout is an inspiration, not a requirement to reproduce its setting or assets.
+
+## Traces of the old world
+Burned buildings, devastated cities and broken roads should convey the loss of civilization and reinforce the bleak atmosphere. Useful items remain scattered but scarce after years of scavenging. See [ruins and resources](ruins-and-resources.md).
