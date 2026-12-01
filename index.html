@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
+  <link rel="stylesheet" href="./src/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
   <main id="world" aria-label="Interactive 3D landscape"></main>
@@ -55,7 +64,7 @@
     }
     window.addEventListener('error', event => {
       if (event.target instanceof HTMLScriptElement) {
-        reportStartupError('The explorer could not load its game files. Reload this page and check that you are using the full hosted build.');
+        reportStartupError('The explorer could not load its game files. Reload this page and check that you are that your browser can reach cdn.jsdelivr.net.');
       } else if (event instanceof ErrorEvent && event.error) {
         reportStartupError('The explorer stopped with a browser error. Reload the page and try again.');
       }
@@ -70,6 +79,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="/src/main.js"></script>
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>

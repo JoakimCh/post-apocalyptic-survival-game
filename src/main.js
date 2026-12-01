@@ -5,7 +5,6 @@ import { createTerrainMaterial } from './surface.js';
 import { createVegetation } from './vegetation.js';
 import { createAtmosphere } from './sky.js';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
-import './style.css';
 
 const stats = document.querySelector('#stats');
 const error = document.querySelector('#error');
@@ -67,7 +66,7 @@ function start() {
   try {
     worker = new Worker(new URL('./terrain-worker.js', import.meta.url), { type: 'module' });
   } catch {
-    showError('The browser could not start the terrain worker. Open the hosted build or use the development server.');
+    showError('The browser could not start the terrain worker. Open the hosted explorer or serve it locally over HTTP.');
     return;
   }
   const stream = new ChunkStream({

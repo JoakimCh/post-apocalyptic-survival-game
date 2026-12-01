@@ -4,20 +4,17 @@ An original browser-based 3D post-apocalyptic survival game inspired by the atmo
 
 ## Run the terrain prototype
 
-Use Node.js 22.12 or newer and a browser with WebGL 2.
+Open the [hosted explorer](https://joakimch.github.io/post-apocalyptic-survival-game/) in a browser with WebGL 2 and import map support. For local development, serve the repository root over HTTP with any static server. For example, run `python3 -m http.server 8000` and open `http://localhost:8000/`.
 
-```sh
-npm ci
-npm run dev
-```
+The browser loads native JavaScript modules and fetches the pinned Three.js release from jsDelivr. GitHub Pages serves the root of `main` directly. No build step is needed.
 
-Open the address printed by Vite. Fly with WASD or the arrow keys, use Q/E to descend or ascend, hold Shift for faster flight, and drag to look around. Touch devices show flight buttons. Add `?seed=42` to the URL to explore a different reproducible landscape.
+Fly with WASD or the arrow keys, use Q/E to descend or ascend, hold Shift for faster flight, and drag to look around. Touch devices show flight buttons. Add `?seed=42` to the URL to explore a different reproducible landscape.
 
 A Web Worker generates the closest missing terrain chunk first. The renderer holds a window of up to 81 chunks centered on the camera and releases terrain meshes as they leave that window. The on-screen counter shows the current chunk and how many nearby chunks are loaded. Fly from level settlement shelves through valleys to mountain ridges. Dust and gravel textures, dry scrub, and occasional dead trees are generated from the world seed. Roads and buildings can use the valleys and shelves in later stages.
 
 A full day takes six real minutes. Use the Time slider to jump to dusk or midnight, and the Weather menu to preview clear skies, wispy clouds, scattered clouds, or overcast. Automatic weather blends between seeded conditions as the clock advances. Stars are strongest under a clear night sky.
 
-Run `npm test` for terrain, streaming, and sky checks. `npm run build` writes a static site to `dist/`.
+To run the terrain, streaming, and sky tests, use Node.js 22.12 or newer and run `npm ci` followed by `npm test`. The npm dependency is only needed for the tests. Keep its Three.js version aligned with the import map in `index.html`.
 
 ## Design documents
 
