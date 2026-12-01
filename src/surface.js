@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { noise } from './terrain.js?v=landscape-range-1';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, noise } from './terrain.js?v=valley-roads-1';
 import { terrainDistanceFade } from './terrain-fade.js?v=distance-controls-1';
 import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js';
 
@@ -39,14 +39,42 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor) {
       shader.uniforms.drawDistance = drawDistance;
       shader.uniforms.horizonColor = { value: horizonColor };
       shader.uniforms.horizonTint = { value: horizonTint };
+      shader.uniforms.roadPattern = { value: pattern };
       terrainDistanceFade(shader, `
         uniform float drawDistance;
         uniform vec3 horizonColor;
         uniform vec3 horizonTint;
+        uniform sampler2D roadPattern;
+        varying vec2 terrainRoad;
         ${HORIZON_TRANSITION_GLSL}
       `, `
         if (terrainDistance > drawDistance) discard;
         float terrainLod = horizonBlend(terrainDistance, drawDistance);
+        vec2 axes = abs(fract(terrainRoad / ${REGION_SIZE}.0 + 0.5) - 0.5) * ${REGION_SIZE}.0;
+        float edgeDistance = min(axes.x, axes.y);
+        float edgeAA = clamp(fwidth(edgeDistance), 0.06, 2.1);
+        if (edgeDistance < ${(ROAD_HALF_WIDTH + ROAD_SHOULDER + 2).toFixed(1)}) {
+          float along = axes.x < axes.y ? terrainRoad.y : terrainRoad.x;
+          vec2 wearUV = terrainRoad * vec2(0.089, 0.083);
+          float wear = texture2D(roadPattern, wearUV).b;
+          float patches = texture2D(roadPattern, wearUV * 0.53).g;
+          float shoulder = 1.0 - smoothstep(${ROAD_HALF_WIDTH}, ${ROAD_HALF_WIDTH + ROAD_SHOULDER} + edgeAA, edgeDistance);
+          float asphaltEdge = ${ROAD_HALF_WIDTH} - smoothstep(0.55, 0.81, patches) * 1.15;
+          float asphalt = 1.0 - smoothstep(asphaltEdge - edgeAA, asphaltEdge + edgeAA, edgeDistance);
+          asphalt *= 1.0 - smoothstep(0.68, 0.85, patches);
+          float crackPhase = fract(along * 0.076 + edgeDistance * 0.143 + 0.52 * wear);
+          float crack = (1.0 - smoothstep(0.009, 0.032, abs(crackPhase - 0.5))) *
+            smoothstep(0.36, 0.58, wear) * (1.0 - smoothstep(50.0, 240.0, terrainDistance));
+          vec3 pavement = mix(vec3(0.094, 0.092, 0.086), vec3(0.156, 0.145, 0.126), wear);
+          pavement *= 1.0 - 0.62 * crack;
+          float paint = (1.0 - smoothstep(0.09, 0.17 + edgeAA, edgeDistance)) *
+            smoothstep(5.0, 5.3, mod(along, 8.0)) * (1.0 - smoothstep(6.7, 7.0, mod(along, 8.0)));
+          paint *= smoothstep(7.0, 13.0, max(axes.x, axes.y)) *
+            (1.0 - smoothstep(0.37, 0.62, wear)) * (1.0 - smoothstep(60.0, 220.0, terrainDistance));
+          pavement = mix(pavement, vec3(0.50, 0.40, 0.21), 0.57 * paint);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.82, shoulder * 0.55);
+          diffuseColor.rgb = mix(diffuseColor.rgb, pavement, asphalt);
+        }
         diffuseColor.rgb = mix(diffuseColor.rgb, horizonTint, terrainLod);
       `);
       shader.vertexShader = shader.vertexShader
@@ -54,6 +82,8 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor) {
           #include <common>
           uniform float drawDistance;
           attribute vec4 horizon;
+          attribute vec2 roadCoordinates;
+          varying vec2 terrainRoad;
           ${HORIZON_TRANSITION_GLSL}
         `)
         .replace('#include <beginnormal_vertex>', `
@@ -65,6 +95,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor) {
         .replace('#include <begin_vertex>', `
           #include <begin_vertex>
           transformed.y = mix(transformed.y, horizon.x, terrainLod);
+          terrainRoad = roadCoordinates;
         `);
       shader.fragmentShader = shader.fragmentShader.replace('#include <tonemapping_fragment>', `
         float terrainHaze = smoothstep(1500.0, 3400.0, terrainDistance) * 0.88;

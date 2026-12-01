@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=hillside-props-1">
+  <link rel="stylesheet" href="./src/style.css?v=valley-roads-1">
   <script type="importmap">
     {
       "imports": {
@@ -45,9 +45,12 @@
           <button type="button" id="run-benchmark" class="photo-button">Run benchmark</button>
         </details>
       </header>
-      <div id="fps" aria-label="Frames per second">— FPS</div>
+      <div class="hud-actions">
+        <div id="fps" aria-label="Frames per second">— FPS</div>
+        <button type="button" id="toggle-drive" class="photo-button">Drive car</button>
+      </div>
     </div>
-    <p class="desktop-controls">WASD or arrows to fly · Drag to look · Q/E to descend/ascend · Shift to fly faster</p>
+    <p class="desktop-controls">WASD or arrows to fly · Drag to look · Q/E to descend/ascend · Shift to fly faster · F to drive</p>
     <div class="touch-controls" aria-label="Flight controls">
       <div class="pad">
         <button data-key="KeyW" aria-label="Forward">↑</button>
@@ -106,6 +109,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=hillside-props-1"></script>
+  <script type="module" src="./src/main.js?v=valley-roads-1"></script>
 </body>
 </html>

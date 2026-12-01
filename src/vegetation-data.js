@@ -1,4 +1,4 @@
-import { CHUNK_SIZE, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=landscape-range-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=valley-roads-1';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
@@ -22,6 +22,7 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false) {
       const worldX = cx * CHUNK_SIZE + x;
       const worldZ = cz * CHUNK_SIZE + z;
       const terrain = terrainAt(worldX, worldZ, seed);
+      if (terrain.roadDistance < ROAD_HALF_WIDTH + ROAD_SHOULDER + 1.5) continue;
       const slope = Math.hypot(
         terrainAt(worldX + 2, worldZ, seed).height - terrain.height,
         terrainAt(worldX, worldZ + 2, seed).height - terrain.height,

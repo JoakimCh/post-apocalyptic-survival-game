@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import { CHUNK_SIZE, coarseIndices, heightAt, indices, settlementSiteAt, terrainAt, worldAtRegion } from './terrain.js?v=hillside-props-1';
+import { CHUNK_SIZE, coarseIndices, heightAt, indices, meshHeight, settlementSiteAt, terrainAt, worldAtRegion } from './terrain.js?v=valley-roads-1';
 import { ChunkStream } from './stream.js?v=landscape-range-1';
-import { createTerrainMaterials } from './surface.js?v=landscape-range-1';
-import { createVegetation } from './vegetation.js?v=hillside-props-1';
+import { createTerrainMaterials } from './surface.js?v=valley-roads-1';
+import { createVegetation } from './vegetation.js?v=valley-roads-1';
 import { createAtmosphere } from './sky.js?v=rock-relief-1';
 import { createDistantTerrain } from './distant-terrain.js?v=landscape-range-1';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=valley-roads-1';
+import { createVehicleModels } from './vehicle-models.js?v=valley-roads-1';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js';
 import {
   MAX_DRAW_RADIUS, MAX_PITCH, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
@@ -84,9 +86,17 @@ function start() {
   const materials = createTerrainMaterials(seed, drawDistance, horizonColor);
   const updateVegetation = createVegetation(seed, scene);
   const objectChunks = new Set();
+  const wreckChunks = new Set();
+  const vehicleModel = createVehicleModels();
+  const car = parkedCar(seed);
+  let driving = false;
+  const { group: carMesh, wheels } = vehicleModel();
+  carMesh.position.set(car.x, heightAt(car.x, car.z, seed), car.z);
+  carMesh.rotation.y = car.yaw;
+  scene.add(carMesh);
   let worker;
   try {
-    worker = new Worker(new URL('./terrain-worker.js?v=hillside-props-1', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./terrain-worker.js?v=valley-roads-1', import.meta.url), { type: 'module' });
   } catch {
     showError('The browser could not start the terrain worker. Open the hosted explorer or serve it locally over HTTP.');
     return;
@@ -95,23 +105,40 @@ function start() {
     radius: saved.drawRadius,
     detailRadius: 3,
     request: ({ x, z, coarse, coarseProps }) => worker.postMessage({ x, z, seed, coarse, coarseProps }),
-    add: ({ x, z, positions, normals, colors, weights, horizon, coarse, coarseProps, scrub, snags, rocks, cacti }) => {
+    add: ({ x, z, positions, normals, colors, weights, horizon, roadCoordinates, coarse, coarseProps, scrub, snags, rocks, cacti, wrecks }) => {
       const geometry = new THREE.BufferGeometry();
       geometry.setIndex(new THREE.BufferAttribute(coarse ? coarseIndices : indices, 1));
       geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
       geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
       geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       geometry.setAttribute('horizon', new THREE.BufferAttribute(horizon, 4));
+      geometry.setAttribute('roadCoordinates', new THREE.BufferAttribute(roadCoordinates, 2));
       if (!coarse) geometry.setAttribute('surfaceWeights', new THREE.BufferAttribute(weights, 3));
       const mesh = new THREE.Mesh(geometry, coarse ? materials.coarse : materials.detailed);
       mesh.position.set(x * CHUNK_SIZE, 0, z * CHUNK_SIZE);
       scene.add(mesh);
-      const chunk = { mesh, x: mesh.position.x, z: mesh.position.z, coarse, scrub, snags, rocks, cacti };
+      const chunk = { mesh, x: mesh.position.x, z: mesh.position.z, coarse, scrub, snags, rocks, cacti, positions, wrecks };
+      if (wrecks.length) {
+        const group = new THREE.Group();
+        group.visible = false;
+        for (const wreck of wrecks) {
+          const { group: model } = vehicleModel(wreck.style);
+          const x = wreck.x - chunk.x;
+          const z = wreck.z - chunk.z;
+          model.position.set(x, meshHeight(positions, x, z, coarse), z);
+          model.rotation.y = wreck.yaw;
+          group.add(model);
+        }
+        mesh.add(group);
+        chunk.wreckGroup = group;
+        wreckChunks.add(chunk);
+      }
       if (!coarse || coarseProps) objectChunks.add(chunk);
       return chunk;
     },
     remove: chunk => {
       objectChunks.delete(chunk);
+      wreckChunks.delete(chunk);
       scene.remove(chunk.mesh);
       chunk.mesh.geometry.dispose();
     },
@@ -153,8 +180,14 @@ function start() {
       else resumeFlight();
       return;
     }
-    if (photoAspect !== null || !keys.has(event.code) || event.altKey || event.ctrlKey || event.metaKey ||
+    if (photoAspect !== null || event.altKey || event.ctrlKey || event.metaKey ||
       event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
+    if (event.code === 'KeyF') {
+      event.preventDefault();
+      if (!event.repeat) toggleDrive();
+      return;
+    }
+    if (!keys.has(event.code)) return;
     event.preventDefault();
     keyboard.add(event.code);
   });
@@ -181,7 +214,7 @@ function start() {
   let lastX;
   let lastY;
   canvas.addEventListener('pointerdown', event => {
-    if (!benchmarkPanel.hidden || photoAspect !== null || event.button !== 0 || lookPointer !== null) return;
+    if (driving || !benchmarkPanel.hidden || photoAspect !== null || event.button !== 0 || lookPointer !== null) return;
     lookPointer = event.pointerId;
     lastX = event.clientX;
     lastY = event.clientY;
@@ -258,6 +291,14 @@ function start() {
   }
 
   const flightHud = document.querySelector('#flight-hud');
+  const driveButton = document.querySelector('#toggle-drive');
+  const desktopHelp = document.querySelector('.desktop-controls');
+  const flightHelp = desktopHelp.textContent;
+  const touchControls = document.querySelector('.touch-controls');
+  const flightKeys = [...touchControls.querySelectorAll('.pad button')];
+  const flightLabels = flightKeys.map(button => button.getAttribute('aria-label'));
+  const driveLabels = ['Accelerate', 'Steer left', 'Brake or reverse', 'Steer right'];
+  const altitudeControls = touchControls.querySelector('.altitude');
   const enterPhoto = document.querySelector('#enter-photo');
   const photoControls = document.querySelector('#photo-controls');
   const copyPhoto = document.querySelector('#copy-photo');
@@ -296,6 +337,28 @@ function start() {
     if (lookPointer !== null && canvas.hasPointerCapture(lookPointer)) canvas.releasePointerCapture(lookPointer);
     lookPointer = null;
   }
+
+  function toggleDrive() {
+    if (photoAspect !== null || !benchmarkPanel.hidden || !error.hidden) return;
+    clearFlightInput();
+    driving = !driving;
+    car.speed = 0;
+    driveButton.textContent = driving ? 'Exit car' : 'Drive car';
+    touchControls.setAttribute('aria-label', driving ? 'Driving controls' : 'Flight controls');
+    flightKeys.forEach((button, i) => button.setAttribute('aria-label', (driving ? driveLabels : flightLabels)[i]));
+    altitudeControls.hidden = driving;
+    desktopHelp.textContent = driving ? 'W/↑ accelerate · S/↓ brake or reverse · A/D or ←/→ steer · F exit' : flightHelp;
+    enterPhoto.disabled = driving;
+    runBenchmark.disabled = driving;
+    canvas.setAttribute('aria-label', driving ? 'Chase camera' : 'Drag to look around the landscape');
+    world.toggleAttribute('data-driving', driving);
+    if (!driving) {
+      camera.position.set(car.x, carMesh.position.y + 12, car.z);
+      camera.rotation.set(-0.24, car.yaw, 0);
+      saveView();
+    }
+  }
+  driveButton.addEventListener('click', toggleDrive);
 
   enterPhoto.addEventListener('click', () => {
     startHour = worldHourAt(performance.now());
@@ -341,7 +404,7 @@ function start() {
   photoLink.addEventListener('focus', () => photoLink.select());
 
   runBenchmark.addEventListener('click', () => {
-    if (!error.hidden || photoAspect !== null || !benchmarkPanel.hidden) return;
+    if (driving || !error.hidden || photoAspect !== null || !benchmarkPanel.hidden) return;
     const now = performance.now();
     const home = { position: camera.position.clone(), rotation: camera.rotation.clone(), hour: worldHourAt(now) };
     const from = worldAtRegion(0.18, 0.045, seed);
@@ -416,6 +479,43 @@ function start() {
   });
   time.addEventListener('change', () => saveView());
   const movement = new THREE.Vector3();
+  const cameraTarget = new THREE.Vector3();
+
+  function groundAt(x, z) {
+    const cx = Math.floor(x / CHUNK_SIZE);
+    const cz = Math.floor(z / CHUNK_SIZE);
+    const chunk = stream.active.get(`${cx},${cz}`);
+    return chunk ? meshHeight(chunk.positions, x - chunk.x, z - chunk.z, chunk.coarse) : heightAt(x, z, seed);
+  }
+
+  function updateCar(delta) {
+    const forward = Number(held('KeyW', 'ArrowUp')) - Number(held('KeyS', 'ArrowDown'));
+    const steer = Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft'));
+    const nearbyWrecks = [];
+    if (forward || car.speed) {
+      const cx = Math.floor(car.x / CHUNK_SIZE);
+      const cz = Math.floor(car.z / CHUNK_SIZE);
+      for (let z = cz - 1; z <= cz + 1; z++) {
+        for (let x = cx - 1; x <= cx + 1; x++) {
+          const chunk = stream.active.get(`${x},${z}`);
+          if (chunk?.wrecks.length) nearbyWrecks.push(...chunk.wrecks);
+        }
+      }
+    }
+    advanceCar(car, delta, forward, steer, seed, nearbyWrecks);
+    const y = groundAt(car.x, car.z);
+    carMesh.position.set(car.x, y, car.z);
+    carMesh.rotation.y = car.yaw;
+    for (const { tire, mount, front } of wheels) {
+      tire.rotation.x -= car.speed * delta / 0.35;
+      if (front) mount.rotation.y = -steer * 0.43;
+    }
+    const behindX = car.x + Math.sin(car.yaw) * 7.2;
+    const behindZ = car.z + Math.cos(car.yaw) * 7.2;
+    camera.position.set(behindX, Math.max(y + 3.8, groundAt(behindX, behindZ) + 2), behindZ);
+    cameraTarget.set(car.x - Math.sin(car.yaw) * 3.5, y + 1.05, car.z - Math.cos(car.yaw) * 3.5);
+    camera.lookAt(cameraTarget);
+  }
   let previous = performance.now();
   let nextStats = 0;
   let nextSave = 0;
@@ -424,7 +524,7 @@ function start() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       if (benchmark) finishBenchmark('Benchmark cancelled because the game went into the background.');
-      saveView();
+      if (!driving) saveView();
     }
     fpsStart = performance.now();
     frames = 0;
@@ -438,6 +538,8 @@ function start() {
       camera.position.x = THREE.MathUtils.lerp(flight.from.x, flight.to.x, progress);
       camera.position.z = THREE.MathUtils.lerp(flight.from.z, flight.to.z, progress);
       camera.rotation.set(-0.21, flight.yaw, 0);
+    } else if (driving) {
+      updateCar(delta);
     } else if (photoAspect === null && benchmarkPanel.hidden) {
       movement.set(
         Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft')),
@@ -448,7 +550,17 @@ function start() {
     }
     const { x, z } = camera.position;
     const terrain = terrainAt(x, z, seed);
-    camera.position.y = flight ? terrain.height + 48 : Math.max(camera.position.y, terrain.height + 5);
+    const wreckDistance = Math.min(effectiveObjectDistance, 350);
+    carMesh.visible = driving || Math.hypot(car.x - x, car.z - z) < wreckDistance;
+    if (!driving) {
+      camera.position.y = flight ? terrain.height + 48 : Math.max(camera.position.y, terrain.height + 5);
+      if (carMesh.visible) carMesh.position.y = groundAt(car.x, car.z);
+    }
+    for (const chunk of wreckChunks) {
+      const dx = Math.max(0, chunk.x - x, x - chunk.x - CHUNK_SIZE);
+      const dz = Math.max(0, chunk.z - z, z - chunk.z - CHUNK_SIZE);
+      chunk.wreckGroup.visible = dx * dx + dz * dz < wreckDistance * wreckDistance;
+    }
 
     stream.update(x, z);
     stream.pump();
@@ -483,7 +595,7 @@ function start() {
         frames = 0;
         fpsStart = now;
       }
-      if (!flight && photoAspect === null && benchmarkPanel.hidden && now >= nextSave) {
+      if (!flight && !driving && photoAspect === null && benchmarkPanel.hidden && now >= nextSave) {
         nextSave = now + 500;
         saveView(now);
       }
