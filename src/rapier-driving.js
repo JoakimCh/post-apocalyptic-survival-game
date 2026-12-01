@@ -2,6 +2,8 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=valley-roads-2';
 import { CHUNK_SIZE, ROAD_HALF_WIDTH, indices, terrainAt } from './terrain.js?v=valley-roads-2';
 
+import { createDrivetrain } from './drivetrain.js?v=driving-feel-1';
+
 const STEP = 1 / 60;
 const TRIANGLES = Uint32Array.from(indices);
 const SUSPENSION_REST = 0.31;
@@ -49,9 +51,10 @@ export function createRapierDrive(car, groundY, wheelLayout, seed) {
   const contact = { x: 0, y: 0, z: 0 };
   let clock = 0;
   let steering = 0;
+  const updateDrivetrain = createDrivetrain();
   const pose = {
     x: car.x, y: groundY + BODY_HEIGHT, z: car.z, rotation: yawRotation(car.yaw),
-    speed: 0, bodyHeight: BODY_HEIGHT, wheels: wheelLayout.map(() => ({ y: WHEEL_RADIUS, rotation: 0, steer: 0 })),
+    speed: 0, drivetrain: updateDrivetrain(0, 0, 0), slide: 0, bodyHeight: BODY_HEIGHT, wheels: wheelLayout.map(() => ({ y: WHEEL_RADIUS, rotation: 0, steer: 0 })),
   };
 
   function syncTerrain(chunks) {
@@ -108,19 +111,19 @@ export function createRapierDrive(car, groundY, wheelLayout, seed) {
       const forwardZ = 2 * (q.x * q.x + q.y * q.y) - 1;
       const forwardSpeed = x * forwardX + z * forwardZ;
       const speed = Math.hypot(x, z);
-      const braking = throttle * forwardSpeed < -0.6;
-      const maxSpeed = throttle > 0 ? 25 : 7;
-      const engine = braking || speed >= maxSpeed ? 0 : throttle * 2150;
-      const steerLimit = 0.56 / (1 + speed * 0.07);
-      steering += (-steer * steerLimit - steering) * 0.19;
+      const drivetrain = updateDrivetrain(STEP, throttle, forwardSpeed);
+      const steerLimit = 0.52 / (1 + (speed / 11) ** 1.35);
+      const steerTarget = -steer * steerLimit;
+      steering += (steerTarget - steering) * (1 - Math.exp(-STEP / (steer === 0 ? 0.14 : 0.20)));
+      pose.slide = Math.min(1, Math.abs(x * forwardZ - z * forwardX) / 5);
       for (const [i, wheel] of wheelLayout.entries()) {
         const hit = vehicle.wheelIsInContact(i) ? vehicle.wheelContactPoint(i, contact) : null;
         const paved = hit && terrainAt(hit.x + originX, hit.z + originZ, seed).roadDistance <= ROAD_HALF_WIDTH;
         vehicle.setWheelFrictionSlip(i, paved ? 1.85 : 1.05);
         vehicle.setWheelSideFrictionStiffness(i, paved ? 1.12 : 0.78);
         vehicle.setWheelSteering(i, wheel.front ? steering : 0);
-        vehicle.setWheelEngineForce(i, engine);
-        vehicle.setWheelBrake(i, braking ? 92 : throttle === 0 ? 9 : 0);
+        vehicle.setWheelEngineForce(i, drivetrain.force * (wheel.front ? 0.20 : 0.30));
+        vehicle.setWheelBrake(i, drivetrain.brake * (wheel.front ? 1.14 : 0.86));
       }
       vehicle.updateVehicle(STEP, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC);
       world.step();

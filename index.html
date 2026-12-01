@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=valley-roads-2">
+  <link rel="stylesheet" href="./src/style.css?v=driving-feel-1">
   <script type="importmap">
     {
       "imports": {
@@ -51,6 +51,14 @@
         <button type="button" id="toggle-drive" class="photo-button">Drive car</button>
       </div>
     </div>
+    <section id="driving-dash" aria-label="Driving instruments" hidden>
+      <div class="driving-speed"><span id="car-speed">0</span> <span class="dash-unit">km/h</span></div>
+      <div class="driving-readouts">
+        <div><span class="dash-unit">Gear</span> <span id="car-gear">1</span></div>
+        <div><span id="car-rpm">850</span> <span class="dash-unit">RPM</span></div>
+      </div>
+      <button type="button" id="toggle-car-sound" class="photo-button">Mute</button>
+    </section>
     <p class="desktop-controls">WASD or arrows to fly · Drag to look · Q/E to descend/ascend · Shift to fly faster · F to drive</p>
     <div class="touch-controls" aria-label="Flight controls">
       <div class="pad">
@@ -110,6 +118,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=rapier-driving-1"></script>
+  <script type="module" src="./src/main.js?v=driving-feel-1"></script>
 </body>
 </html>

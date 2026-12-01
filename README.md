@@ -7,7 +7,7 @@ An original 3D post-apocalyptic world explorer for desktop and touch browsers. F
 Open the [hosted explorer](https://joakimch.github.io/post-apocalyptic-survival-game/) in a browser with WebGL 2 and import map support.
 
 - **Fly** with WASD or the arrow keys. Use Q/E to descend or ascend, hold Shift to fly faster, and drag to look around. Touch devices show on-screen flight controls.
-- **Drive** with the **Drive car** button or F. The car starts near the first settlement site and stays where you leave it during the session. Use WASD, the arrows, or the touch pad to accelerate, brake or reverse, and steer. Choose **Exit car** or press F to return to flight.
+- **Drive** with the **Drive car** button or F. The car starts near the first settlement site and stays where you leave it during the session. Use WASD, the arrows, or the touch pad to accelerate, brake or reverse, and steer. The dashboard shows speed in km/h, automatic gear, and engine RPM. Use **Mute** to silence the synthesized engine and tire audio. Choose **Exit car** or press F to return to flight.
 - **Explore and share** with **Menu**. Adjust time, weather, and draw distances. The FPS counter stays visible when the menu is collapsed. Add `?seed=42` for a different reproducible landscape. The URL preserves your view and settings. **Photo mode** freezes the camera and time for a shareable shot. Tap the landscape or press Escape to restore hidden photo controls.
 - **Benchmark** with **Run benchmark**. The explorer warms up, flies a repeatable 12-second valley route, and reports frame times, terrain streaming backlog, and rendering workload. Use **Copy report** to capture settings and render resolution alongside the results. Keep the tab in front and the viewport stable during the run.
 
