@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1e231f">
+  <title>Wasteland Explorer</title>
+</head>
+<body>
+  <main id="world" aria-label="Interactive 3D landscape"></main>
+  <div class="overlay">
+    <header>
+      <h1>Wasteland Explorer</h1>
+      <output id="stats">Generating terrain…</output>
+    </header>
+    <p class="desktop-controls">WASD or arrows to fly · Drag to look · Q/E to descend/ascend · Shift to fly faster</p>
+    <div class="touch-controls" aria-label="Flight controls">
+      <div class="pad">
+        <button data-key="KeyW" aria-label="Forward">↑</button>
+        <button data-key="KeyA" aria-label="Left">←</button>
+        <button data-key="KeyS" aria-label="Backward">↓</button>
+        <button data-key="KeyD" aria-label="Right">→</button>
+      </div>
+      <div class="altitude">
+        <button data-key="KeyE" aria-label="Ascend">+</button>
+        <button data-key="KeyQ" aria-label="Descend">−</button>
+      </div>
+    </div>
+  </div>
+  <p id="error" role="alert" hidden></p>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
