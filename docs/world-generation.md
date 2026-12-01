@@ -1,7 +1,11 @@
 # Procedural world
 
 ## Agreed scope
-Generate an explorable open landscape, mountains, roads, buildings, settlements or cities, caves and textures procedurally. The initial deliverable is a freely navigable 3D world with a flying camera, before player mechanics. Sparse vegetation, survivor farms and eventual creatures belong to the world vision.
+Generate an explorable open landscape, mountains, roads, buildings, settlements or cities, caves and textures procedurally. The first milestone is a freely navigable 3D world with a flying camera and prototype driving. Sparse vegetation, survivor farms and eventual creatures belong to the world vision.
+
+## In the current explorer
+
+A warped, seeded grid sets the valley corridors and flat settlement sites. Worn two-lane roads connect the sites. The asphalt is about 8.4 metres wide and has narrow shoulders, dashed yellow markings, sand-filled breaks, and roadside wrecks. You can fly over the network or drive it. Buildings, populated settlements, and caves are still planned.
 
 ## Proposed generation architecture
 1. Generate a reproducible regional terrain and biome field from a world seed.
@@ -22,4 +26,4 @@ Rivers, lakes, tunnels, bunkers, interiors, simulated historical decay and persi
 - Proposed developer controls: world seed, regeneration, graphics quality and performance statistics.
 
 ## Ruined civilization
-Visible pre-disaster ruins, burned buildings and damaged roads are part of the world explorer. Generate recognizable remains of civilization with varied damage and abandonment. Functional scavenging and persistent loot are later work. See [ruins and resources](ruins-and-resources.md).
+Damaged roads and wrecked cars are the first visible remains of civilization. Burned buildings and larger ruins will add recognizable places with varied damage and abandonment. Functional scavenging and persistent loot are later work. See [ruins and resources](ruins-and-resources.md).

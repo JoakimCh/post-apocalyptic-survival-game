@@ -6,9 +6,9 @@ Keep a seeded heightfield for the open surface. Generate valleys and building si
 
 The terrain follows a warped regional grid. Lowland corridors follow the grid lines, settlement shelves occupy their intersections, and mountain relief rises between corridors. Each shelf has a level core and a gradual transition into the valley. Shelf sizes vary by seed. The HUD identifies the terrain under the camera.
 
-The Web Worker samples a shared height function and places vegetation on the rendered triangle surface. Seeded patches favor dry scrub and occasional dead trees in valleys, with thinner cover on rocky slopes and settlement shelves. Textures add dust, gravel, and small changes in surface relief. A chunk owns its plant placements. The renderer keeps four seeded scrub shapes and four seeded dead-tree shapes, with distinct branch layouts. Nearby chunks share one instance batch per shape, for at most eight vegetation draws in a main scene pass. As chunks enter or leave the nearby set, the renderer rewrites the used portion of each batch and reuses its buffer capacity.
+The Web Worker samples the shared height function and places props on the rendered triangle surface. Dry scrub, cacti, dead trees, loose rock, and occasional boulders vary with the seed and terrain. Each chunk owns its placements. Chunks share instanced batches by object shape and level of detail. Nearby terrain uses a 4-metre mesh grid. Farther chunks use a 16-metre grid with matching tile edges.
 
-The prototype guarantees useful terrain shapes for a future road system. Its underlying network can still look regular from high altitude. Future regions can vary the number and arrangement of valleys, intersections, and sites instead of placing a road on every corridor. Current road grades are checks of sampled centerlines, and road curvature, drainage, and construction geometry need their own pass.
+The current roads follow the warped valley grid. The road shader uses shared coordinates from both terrain mesh resolutions so the asphalt stays aligned across chunk edges. The network can still look regular from high altitude. Future routing can choose which corridors to connect and account for curvature, drainage, and grades on hillside routes.
 
 ## Where each technique fits
 
