@@ -3,6 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLANT_STRIDE, PLANT_VARIANTS } from './vegetation-data.js';
 import { CHUNK_SIZE, randomAt } from './terrain.js?v=rock-relief-1';
 import { plantShape } from './vegetation-shapes.js';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=distance-controls-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=distance-controls-1';
 
 function branches(segments) {
   const up = new THREE.Vector3(0, 1, 0);
@@ -35,11 +37,22 @@ function rockShape(seed, variant) {
   return geometry;
 }
 
-const VEGETATION_RANGE = 160;
 const EMPTY = new Float32Array();
 
 export function createVegetation(seed, scene) {
   const material = new THREE.MeshStandardMaterial({ roughness: 1 });
+  const objectDistance = { value: DEFAULT_OBJECT_DISTANCE };
+  material.onBeforeCompile = shader => {
+    shader.uniforms.objectDistance = objectDistance;
+    terrainDistanceFade(shader, 'uniform float objectDistance;', `
+      float sizeFactor = smoothstep(0.55, 1.35, fadePosition.y);
+      float smallRange = min(objectDistance, max(${DEFAULT_OBJECT_DISTANCE}.0, objectDistance * 0.60));
+      float range = mix(smallRange, objectDistance, sizeFactor);
+      float fade = smoothstep(max(0.0, range - 38.0), range, terrainDistance);
+      if (fade > terrainNoise) discard;
+    `, `vec3((modelMatrix * instanceMatrix[3]).x,
+      length(instanceMatrix[0].xyz), (modelMatrix * instanceMatrix[3]).z)`);
+  };
   const transform = new THREE.Object3D();
   const tint = new THREE.Color();
   const batches = Array.from({ length: 3 * PLANT_VARIANTS }, (_, index) => ({
@@ -67,12 +80,13 @@ export function createVegetation(seed, scene) {
     }
   }
 
-  function update(x, z, activeChunks) {
+  function update(x, z, activeChunks, distance = DEFAULT_OBJECT_DISTANCE) {
+    objectDistance.value = distance;
     selected.length = 0;
     for (const chunk of activeChunks) {
       const dx = Math.max(0, chunk.x - x, x - chunk.x - CHUNK_SIZE);
       const dz = Math.max(0, chunk.z - z, z - chunk.z - CHUNK_SIZE);
-      if (dx ** 2 + dz ** 2 < VEGETATION_RANGE ** 2) selected.push(chunk);
+      if (dx ** 2 + dz ** 2 < distance ** 2) selected.push(chunk);
     }
 
     const nextX = Math.floor(x / CHUNK_SIZE) * CHUNK_SIZE;

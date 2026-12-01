@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { noise } from './terrain.js?v=rock-relief-1';
-import { terrainDistanceFade } from './terrain-fade.js';
+import { terrainDistanceFade } from './terrain-fade.js?v=distance-controls-1';
 
 function createSurfacePattern(seed) {
   const size = 128;
@@ -27,7 +27,7 @@ function createSurfacePattern(seed) {
   return texture;
 }
 
-export function createTerrainMaterials(seed, drawDistance) {
+export function createTerrainMaterials(seed, drawDistance, horizonColor) {
   const pattern = createSurfacePattern(seed);
 
   function create(detailed) {
@@ -36,10 +36,21 @@ export function createTerrainMaterials(seed, drawDistance) {
     material.onBeforeCompile = shader => {
       shader.uniforms.drawDistance = drawDistance;
       terrainDistanceFade(shader, 'uniform float drawDistance;', `
-        float fade = smoothstep(drawDistance - 96.0, drawDistance, terrainDistance);
+        float fadeWidth = max(96.0, drawDistance * 0.07);
+        float fade = smoothstep(drawDistance - fadeWidth, drawDistance, terrainDistance);
         if (fade > terrainNoise) discard;
       `);
-      if (!detailed) return;
+      if (!detailed) {
+        shader.uniforms.horizonColor = { value: horizonColor };
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform vec3 horizonColor;')
+          .replace('#include <tonemapping_fragment>', `
+            float haze = smoothstep(1500.0, 3400.0, terrainDistance) * 0.88;
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, horizonColor, haze);
+            #include <tonemapping_fragment>
+          `);
+        return;
+      }
 
       shader.uniforms.surfacePattern = { value: pattern };
       shader.vertexShader = shader.vertexShader

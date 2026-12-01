@@ -11,7 +11,9 @@ body { margin: 0; overflow: hidden; }
 #world canvas:active { cursor: grabbing; }
 .overlay { pointer-events: none; }
 header {
+  box-sizing: border-box;
   width: fit-content;
+  max-width: calc(100% - 40px);
   margin: 20px;
   padding: 12px 17px;
   background: #181c18e8;
@@ -35,10 +37,11 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 }
 .sky-controls {
   display: grid;
-  grid-template-columns: max-content minmax(8rem, 1fr);
+  grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
   gap: 5px 10px;
   width: max-content;
+  max-width: 100%;
   margin-top: 9px;
   pointer-events: auto;
 }
@@ -81,7 +84,7 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 }
 
 @media (any-pointer: coarse) {
-  header { margin: 12px; }
+  header { margin: 12px; max-width: calc(100% - 24px); }
   .sky-controls input, .sky-controls select { min-height: 40px; }
   .desktop-controls { display: none; }
   .touch-controls {

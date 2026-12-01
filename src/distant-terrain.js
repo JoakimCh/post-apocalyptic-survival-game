@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { heightAt } from './terrain.js?v=rock-relief-1';
-import { terrainDistanceFade } from './terrain-fade.js';
+import { terrainDistanceFade } from './terrain-fade.js?v=distance-controls-1';
 
 const GRID_STEP = 64;
 const HALF_WIDTH = 4096;

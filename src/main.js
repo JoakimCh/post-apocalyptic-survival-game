@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { CHUNK_SIZE, coarseIndices, heightAt, indices, terrainAt, worldAtRegion } from './terrain.js?v=rock-relief-1';
-import { ChunkStream } from './stream.js?v=rock-relief-1';
-import { createTerrainMaterials } from './surface.js?v=rock-relief-1';
-import { createVegetation } from './vegetation.js?v=rock-relief-1';
+import { ChunkStream } from './stream.js?v=distance-controls-1';
+import { createTerrainMaterials } from './surface.js?v=distance-controls-1';
+import { createVegetation } from './vegetation.js?v=distance-controls-1';
 import { createAtmosphere } from './sky.js?v=rock-relief-1';
-import { createDistantTerrain } from './distant-terrain.js?v=rock-relief-1';
+import { createDistantTerrain } from './distant-terrain.js?v=distance-controls-1';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
 import {
-  MAX_DRAW_RADIUS, MAX_PITCH, MIN_DRAW_RADIUS, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=rock-relief-1';
+  MAX_DRAW_RADIUS, MAX_PITCH, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
+  OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
+} from './explorer-url.js?v=distance-controls-1';
 
 const stats = document.querySelector('#stats');
 const fps = document.querySelector('#fps');
@@ -70,8 +71,9 @@ function start() {
   addEventListener('resize', resize);
   resize();
 
-  const materials = createTerrainMaterials(seed, drawDistance);
+  const materials = createTerrainMaterials(seed, drawDistance, horizonColor);
   const updateVegetation = createVegetation(seed, scene);
+  const detailedChunks = new Set();
   let worker;
   try {
     worker = new Worker(new URL('./terrain-worker.js?v=rock-relief-1', import.meta.url), { type: 'module' });
@@ -93,11 +95,14 @@ function start() {
       const mesh = new THREE.Mesh(geometry, coarse ? materials.coarse : materials.detailed);
       mesh.position.set(x * CHUNK_SIZE, 0, z * CHUNK_SIZE);
       scene.add(mesh);
-      return { mesh, x: mesh.position.x, z: mesh.position.z, scrub, snags, rocks };
+      const chunk = { mesh, x: mesh.position.x, z: mesh.position.z, scrub, snags, rocks };
+      if (!coarse) detailedChunks.add(chunk);
+      return chunk;
     },
-    remove: ({ mesh }) => {
-      scene.remove(mesh);
-      mesh.geometry.dispose();
+    remove: chunk => {
+      detailedChunks.delete(chunk);
+      scene.remove(chunk.mesh);
+      chunk.mesh.geometry.dispose();
     },
   });
   worker.onmessage = ({ data }) => {
@@ -171,22 +176,36 @@ function start() {
   const clock = document.querySelector('#clock');
   const distance = document.querySelector('#draw-distance');
   const range = document.querySelector('#draw-range');
+  const objectDistance = document.querySelector('#object-distance');
+  const objectRange = document.querySelector('#object-range');
+  objectDistance.min = MIN_OBJECT_DISTANCE;
+  objectDistance.max = MAX_OBJECT_DISTANCE;
+  objectDistance.step = OBJECT_DISTANCE_STEP;
+  objectDistance.value = saved.objectDistance;
   distance.min = MIN_DRAW_RADIUS;
   distance.max = MAX_DRAW_RADIUS;
   distance.value = saved.drawRadius;
 
-  function updateDrawDistance() {
+  let effectiveObjectDistance;
+  function updateDistances() {
     stream.radius = Number(distance.value);
     drawDistance.value = stream.radius * CHUNK_SIZE;
+    const objectMetres = Number(objectDistance.value);
+    effectiveObjectDistance = Math.min(objectMetres, drawDistance.value);
+    stream.detailRadius = Math.max(3, Math.ceil(effectiveObjectDistance / CHUNK_SIZE));
     range.textContent = `${drawDistance.value} m`;
     distance.setAttribute('aria-valuetext', `${drawDistance.value} metres`);
+    objectRange.textContent = `${objectMetres} m`;
+    objectDistance.setAttribute('aria-valuetext', `${objectMetres} metres`);
   }
-  updateDrawDistance();
-  distance.addEventListener('input', () => {
-    updateDrawDistance();
+  updateDistances();
+  function changeDistance() {
+    updateDistances();
     stream.update(camera.position.x, camera.position.z);
     saveView();
-  });
+  }
+  distance.addEventListener('input', changeDistance);
+  objectDistance.addEventListener('input', changeDistance);
   weather.value = saved.weather;
   let startHour = saved.time ?? Number(time.value);
   let startTime = performance.now();
@@ -194,7 +213,7 @@ function start() {
   function saveView(now = performance.now()) {
     const url = new URL(location.href);
     writeExplorerState(url.searchParams, camera.position, camera.rotation, worldHourAt(now),
-      weather.value, stream.radius);
+      weather.value, stream.radius, Number(objectDistance.value));
     if (url.href !== location.href) history.replaceState(history.state, '', url);
   }
   weather.addEventListener('change', () => saveView());
@@ -231,7 +250,7 @@ function start() {
 
     stream.update(x, z);
     stream.pump();
-    updateVegetation(x, z, stream.active.values());
+    updateVegetation(x, z, detailedChunks, effectiveObjectDistance);
     updateDistantTerrain(x, z);
     const worldHour = worldHourAt(now);
     updateAtmosphere(worldHour, weather.value, camera);

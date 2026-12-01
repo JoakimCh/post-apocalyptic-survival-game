@@ -15,15 +15,19 @@ export class ChunkStream {
     this.pending = null;
     this.center = null;
     this.previousRadius = null;
+    this.previousDetailRadius = null;
+    this.requests = this.wanted.entries();
   }
 
   update(worldX, worldZ) {
     const x = Math.floor(worldX / CHUNK_SIZE);
     const z = Math.floor(worldZ / CHUNK_SIZE);
     const center = chunkKey(x, z);
-    if (center === this.center && this.radius === this.previousRadius) return;
+    if (center === this.center && this.radius === this.previousRadius &&
+        this.detailRadius === this.previousDetailRadius) return;
     this.center = center;
     this.previousRadius = this.radius;
+    this.previousDetailRadius = this.detailRadius;
 
     const candidates = [];
     for (let dz = -this.radius; dz <= this.radius; dz++) {
@@ -40,6 +44,7 @@ export class ChunkStream {
     }
     candidates.sort((a, b) => a.distance - b.distance);
     this.wanted = new Map(candidates.map(chunk => [chunkKey(chunk.x, chunk.z), chunk]));
+    this.requests = this.wanted.entries();
 
     for (const [key, resource] of this.active) {
       if (this.wanted.has(key)) continue;
@@ -51,7 +56,7 @@ export class ChunkStream {
 
   pump() {
     if (this.pending) return;
-    for (const [key, chunk] of this.wanted) {
+    for (const [key, chunk] of this.requests) {
       if (this.activeDetail.get(key) === Boolean(chunk.coarse)) continue;
       this.pending = { key, coarse: Boolean(chunk.coarse) };
       this.request(chunk);

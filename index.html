@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=explorer-hud-2">
+  <link rel="stylesheet" href="./src/style.css?v=distance-controls-1">
   <script type="importmap">
     {
       "imports": {
@@ -35,8 +35,10 @@
           <option value="scattered">Scattered clouds</option>
           <option value="overcast">Overcast</option>
         </select>
-        <label for="draw-distance">Draw distance <output id="draw-range" for="draw-distance">512 m</output></label>
-        <input id="draw-distance" type="range" min="2" max="12" step="1" value="4">
+        <label for="draw-distance">Terrain distance <output id="draw-range" for="draw-distance">512 m</output></label>
+        <input id="draw-distance" type="range" min="2" max="24" step="1" value="4">
+        <label for="object-distance">Object distance <output id="object-range" for="object-distance">160 m</output></label>
+        <input id="object-distance" type="range" min="64" max="512" step="32" value="160">
       </div>
     </header>
     <p class="desktop-controls">WASD or arrows to fly · Drag to look · Q/E to descend/ascend · Shift to fly faster</p>
@@ -84,6 +86,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=rock-relief-1"></script>
+  <script type="module" src="./src/main.js?v=distance-controls-1"></script>
 </body>
 </html>

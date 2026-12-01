@@ -85,6 +85,22 @@ test('higher detail replaces coarse chunks as the camera approaches without drop
   stream.receive(replacement);
   assert.equal(stream.active.get('1,0'), replacement);
   assert.ok(removed.includes(previous));
+
+  stream.pump();
+  while (requested.length) {
+    stream.receive(requested.shift());
+    stream.pump();
+  }
+
+  stream.detailRadius = 1;
+  stream.update(CHUNK_SIZE, 0);
+  assert.equal(stream.active.get('0,0').coarse, true);
+  stream.pump();
+  while (requested.length) {
+    stream.receive(requested.shift());
+    stream.pump();
+  }
+  assert.equal(stream.active.get('0,0').coarse, undefined);
 });
 
 test('wash, rocky slope and scrub cover produce distinct seeded surface blends', () => {
@@ -233,4 +249,20 @@ test('nearby chunks share an instance batch and expired chunks leave it', () => 
   update(400, 0, [b]);
   assert.equal(mesh.visible, false);
   assert.equal(mesh.count, 0);
+});
+
+
+test('object distance expands and shrinks the selected chunks without moving', () => {
+  const scene = new THREE.Scene();
+  const update = createVegetation(42, scene);
+  const scrub = Float32Array.of(11, 6, 2, 0, 1, 0.5, 0);
+  const snags = new Float32Array();
+  const chunks = [{ x: 0, z: 0, scrub, snags }, { x: 384, z: 0, scrub, snags }];
+
+  update(0, 0, chunks, 160);
+  assert.equal(scene.children[0].count, 1);
+  update(0, 0, chunks, 512);
+  assert.equal(scene.children[0].count, 2);
+  update(0, 0, chunks, 64);
+  assert.equal(scene.children[0].count, 1);
 });
