@@ -8,8 +8,8 @@ import {
 const seed = 20261201;
 
 test('roads connect settlement centers and use the same coordinates on both terrain meshes', () => {
-  assert.ok(ROAD_HALF_WIDTH > CAR_WIDTH);
-  assert.ok(CAR_LENGTH > ROAD_HALF_WIDTH);
+  assert.ok(ROAD_HALF_WIDTH - CAR_WIDTH >= 2);
+  assert.ok(CAR_LENGTH > CAR_WIDTH);
   for (let along = 0; along <= 1; along += 1 / 16) {
     for (const point of [worldAtRegion(along, -1, seed), worldAtRegion(1, along, seed)]) {
       const terrain = terrainAt(point.x, point.z, seed);

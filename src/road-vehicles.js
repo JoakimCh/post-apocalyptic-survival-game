@@ -1,7 +1,7 @@
 import {
   CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, heightAt,
   randomAt, regionAtWorld, worldAtRegion,
-} from './terrain.js?v=valley-roads-1';
+} from './terrain.js?v=valley-roads-2';
 
 const SLOTS_PER_ROAD = 8;
 export const CAR_WIDTH = 1.8;
@@ -36,8 +36,8 @@ export function wrecksForChunk(cx, cz, seed) {
 }
 
 export function parkedCar(seed) {
-  const point = worldAtRegion(0.027, 1.65 / REGION_SIZE, seed);
-  const ahead = worldAtRegion(0.037, 1.65 / REGION_SIZE, seed);
+  const point = worldAtRegion(0.027, ROAD_HALF_WIDTH * 0.5 / REGION_SIZE, seed);
+  const ahead = worldAtRegion(0.037, ROAD_HALF_WIDTH * 0.5 / REGION_SIZE, seed);
   return { ...point, yaw: Math.atan2(point.x - ahead.x, point.z - ahead.z), speed: 0 };
 }
 

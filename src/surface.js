@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, noise } from './terrain.js?v=valley-roads-1';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, noise } from './terrain.js?v=valley-roads-2';
 import { terrainDistanceFade } from './terrain-fade.js?v=distance-controls-1';
 import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js';
 
@@ -40,40 +40,73 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor) {
       shader.uniforms.horizonColor = { value: horizonColor };
       shader.uniforms.horizonTint = { value: horizonTint };
       shader.uniforms.roadPattern = { value: pattern };
+      shader.uniforms.roadSeed = { value: (seed >>> 0) % 4093 };
       terrainDistanceFade(shader, `
         uniform float drawDistance;
         uniform vec3 horizonColor;
         uniform vec3 horizonTint;
         uniform sampler2D roadPattern;
+        uniform float roadSeed;
         varying vec2 terrainRoad;
+        float roadRandom(vec2 key) {
+          vec3 hash = fract(vec3(key.xyx) * vec3(0.1031, 0.11369, 0.13787));
+          hash += dot(hash, hash.yzx + 19.19);
+          return fract((hash.x + hash.y) * hash.z);
+        }
         ${HORIZON_TRANSITION_GLSL}
       `, `
         if (terrainDistance > drawDistance) discard;
         float terrainLod = horizonBlend(terrainDistance, drawDistance);
-        vec2 axes = abs(fract(terrainRoad / ${REGION_SIZE}.0 + 0.5) - 0.5) * ${REGION_SIZE}.0;
-        float edgeDistance = min(axes.x, axes.y);
-        float edgeAA = clamp(fwidth(edgeDistance), 0.06, 2.1);
+        vec2 center = round(terrainRoad / ${REGION_SIZE}.0) * ${REGION_SIZE}.0;
+        vec2 offset = terrainRoad - center;
+        vec2 axes = abs(offset);
+        bool northSouth = axes.x < axes.y;
+        float across = northSouth ? offset.x : offset.y;
+        float edgeDistance = abs(across);
+        float edgeAA = clamp(fwidth(across), 0.06, 1.4);
         if (edgeDistance < ${(ROAD_HALF_WIDTH + ROAD_SHOULDER + 2).toFixed(1)}) {
-          float along = axes.x < axes.y ? terrainRoad.y : terrainRoad.x;
-          vec2 wearUV = terrainRoad * vec2(0.089, 0.083);
-          float wear = texture2D(roadPattern, wearUV).b;
-          float patches = texture2D(roadPattern, wearUV * 0.53).g;
+          float along = northSouth ? terrainRoad.y : terrainRoad.x;
+          vec2 wearUV = terrainRoad * vec2(0.071, 0.064);
+          vec4 roadGrain = texture2D(roadPattern, wearUV);
+          float stain = texture2D(roadPattern, wearUV * 0.26).b;
           float shoulder = 1.0 - smoothstep(${ROAD_HALF_WIDTH}, ${ROAD_HALF_WIDTH + ROAD_SHOULDER} + edgeAA, edgeDistance);
-          float asphaltEdge = ${ROAD_HALF_WIDTH} - smoothstep(0.55, 0.81, patches) * 1.15;
+          float asphaltEdge = ${ROAD_HALF_WIDTH} + (stain - 0.58) * 0.34;
           float asphalt = 1.0 - smoothstep(asphaltEdge - edgeAA, asphaltEdge + edgeAA, edgeDistance);
-          asphalt *= 1.0 - smoothstep(0.68, 0.85, patches);
-          float crackPhase = fract(along * 0.076 + edgeDistance * 0.143 + 0.52 * wear);
-          float crack = (1.0 - smoothstep(0.009, 0.032, abs(crackPhase - 0.5))) *
-            smoothstep(0.36, 0.58, wear) * (1.0 - smoothstep(50.0, 240.0, terrainDistance));
-          vec3 pavement = mix(vec3(0.094, 0.092, 0.086), vec3(0.156, 0.145, 0.126), wear);
-          pavement *= 1.0 - 0.62 * crack;
-          float paint = (1.0 - smoothstep(0.09, 0.17 + edgeAA, edgeDistance)) *
-            smoothstep(5.0, 5.3, mod(along, 8.0)) * (1.0 - smoothstep(6.7, 7.0, mod(along, 8.0)));
-          paint *= smoothstep(7.0, 13.0, max(axes.x, axes.y)) *
-            (1.0 - smoothstep(0.37, 0.62, wear)) * (1.0 - smoothstep(60.0, 220.0, terrainDistance));
-          pavement = mix(pavement, vec3(0.50, 0.40, 0.21), 0.57 * paint);
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.82, shoulder * 0.55);
-          diffuseColor.rgb = mix(diffuseColor.rgb, pavement, asphalt);
+
+          // A single seeded event per occupied interval keeps damage off most of the road.
+          float slot = floor(along / 19.0);
+          float route = (northSouth ? center.x : center.y) / ${REGION_SIZE}.0;
+          vec2 key = vec2(slot + roadSeed, route + (northSouth ? 27.0 : -41.0));
+          float event = roadRandom(key);
+          float washout = 0.0;
+          float fracture = 0.0;
+          float junctionClearance = max(axes.x, axes.y);
+          float longitudinal = mod(along, 19.0) - mix(4.0, 15.0, roadRandom(key + vec2(13.0, 3.0)));
+          if (event < 0.48 && junctionClearance > 9.0 && abs(longitudinal) < 3.8) {
+            bool fullWidth = event < 0.11;
+            float side = roadRandom(key + vec2(2.0, 31.0)) < 0.5 ? -1.0 : 1.0;
+            float span = mix(0.48, 1.52, roadRandom(key + vec2(47.0, 7.0)));
+            float lateral = (across - side * 3.15) / 3.0;
+            float distanceToCut = (longitudinal + across * 0.19 + (roadGrain.b - 0.55) * 0.85) / span;
+            float shape = length(vec2(distanceToCut, fullWidth ? across / 5.9 : lateral));
+            float washoutAA = clamp(edgeAA / span, 0.10, 0.80);
+            washout = 1.0 - smoothstep(0.90 - washoutAA, 1.00 + washoutAA, shape);
+            fracture = (1.0 - smoothstep(0.02, 0.12, abs(shape - 1.12))) * (1.0 - washout);
+          }
+          vec3 pavement = vec3(0.123, 0.117, 0.109) +
+            vec3((stain - 0.53) * 0.052 + (roadGrain.r - 0.5) * 0.038);
+          pavement *= 1.0 - 0.26 * fracture * (1.0 - smoothstep(35.0, 130.0, terrainDistance));
+
+          float dash = mod(along, 9.0);
+          float stripeWidth = max(0.09, edgeAA * 0.65);
+          float paint = (1.0 - smoothstep(0.04, stripeWidth + 0.08, edgeDistance)) *
+            smoothstep(2.6, 2.8, dash) * (1.0 - smoothstep(6.55, 6.75, dash));
+          paint *= smoothstep(7.0, 11.0, junctionClearance) *
+            mix(0.67, 0.97, roadGrain.r) * (1.0 - smoothstep(95.0, 320.0, terrainDistance));
+          pavement = mix(pavement, vec3(0.63, 0.46, 0.080), paint);
+          vec3 sand = diffuseColor.rgb * (0.94 + roadGrain.r * 0.13);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.88, shoulder * 0.50);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(pavement, sand, washout), asphalt);
         }
         diffuseColor.rgb = mix(diffuseColor.rgb, horizonTint, terrainLod);
       `);

@@ -11,6 +11,18 @@ Separate world generation, chunk management, rendering, materials, time and ligh
 
 Consider Web Workers for CPU-heavy generation, typed arrays for mesh data, instancing and batching, distance-based LOD, frustum culling, bounded caches, reusable textures and adjustable render resolution. Generate and dispose resources deliberately. Use modest shadow budgets and avoid expensive effects by default. These are proposed approaches to test, not guaranteed optimizations.
 
+## Vehicle physics
+
+Prototype with Rapier 3D first. Its raycast vehicle controller applies suspension and tire forces to one rigid chassis and exposes wheel state for rendering. The [JavaScript controller](https://rapier.rs/docs/user_guides/javascript/character_controller/#vehicle-controller) and [compatibility package](https://rapier.rs/docs/user_guides/javascript/getting_started_js/#using-rapier-without-a-bundler) fit the current static browser deployment. Load it on first entry to the car and keep fly mode independent of the physics step.
+
+| Option | Fit |
+| --- | --- |
+| [Rapier 3D](https://rapier.rs/docs/user_guides/javascript/character_controller/#vehicle-controller) | Built-in raycast suspension and an available no-bundler WebAssembly package. First prototype. |
+| [cannon-es](https://pmndrs.github.io/cannon-es/docs/classes/RaycastVehicle.html) | JavaScript raycast vehicle. A fallback if WebAssembly startup or packaging becomes a problem. |
+| [JoltPhysics.js](https://jrouwe.github.io/JoltPhysics.js/) | Browser demos for cars, motorcycles and tracked vehicles. Revisit if the game needs those broader vehicle types. |
+
+Run the trial at a fixed timestep using the existing terrain triangles near the car as collision geometry. Check braking, cornering, grip on pavement versus sand, wreck contacts and chunk-boundary transitions. Measure startup and frame times on the target Android device before replacing the current controller.
+
 ## Suggested development sequence
 1. Minimal rendering shell, fly camera, desktop/touch input and diagnostics.
 2. Seeded terrain and chunk boundaries; test reproducibility and streaming.

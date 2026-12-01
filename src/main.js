@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { CHUNK_SIZE, coarseIndices, heightAt, indices, meshHeight, settlementSiteAt, terrainAt, worldAtRegion } from './terrain.js?v=valley-roads-1';
+import { CHUNK_SIZE, coarseIndices, heightAt, indices, meshHeight, settlementSiteAt, terrainAt, worldAtRegion } from './terrain.js?v=valley-roads-2';
 import { ChunkStream } from './stream.js?v=landscape-range-1';
-import { createTerrainMaterials } from './surface.js?v=valley-roads-1';
-import { createVegetation } from './vegetation.js?v=valley-roads-1';
+import { createTerrainMaterials } from './surface.js?v=valley-roads-2';
+import { createVegetation } from './vegetation.js?v=valley-roads-2';
 import { createAtmosphere } from './sky.js?v=rock-relief-1';
 import { createDistantTerrain } from './distant-terrain.js?v=landscape-range-1';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=valley-roads-1';
-import { createVehicleModels } from './vehicle-models.js?v=valley-roads-1';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=valley-roads-2';
+import { createVehicleModels } from './vehicle-models.js?v=valley-roads-2';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js';
 import {
   MAX_DRAW_RADIUS, MAX_PITCH, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
@@ -96,7 +96,7 @@ function start() {
   scene.add(carMesh);
   let worker;
   try {
-    worker = new Worker(new URL('./terrain-worker.js?v=valley-roads-1', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./terrain-worker.js?v=valley-roads-2', import.meta.url), { type: 'module' });
   } catch {
     showError('The browser could not start the terrain worker. Open the hosted explorer or serve it locally over HTTP.');
     return;

@@ -27,7 +27,7 @@ export function noise(x, z, seed, period = 0) {
 }
 
 export const REGION_SIZE = 1152;
-export const ROAD_HALF_WIDTH = 3.5;
+export const ROAD_HALF_WIDTH = 4.2;
 export const ROAD_SHOULDER = 1;
 const blend = (from, to, value) => smooth(Math.max(0, Math.min(1, (value - from) / (to - from))));
 const regionOffset = (x, z, seed) => 530 * (noise(x / 1536, z / 1536, seed) - 0.5);
