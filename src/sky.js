@@ -91,10 +91,10 @@ function makeCloudPattern(seed) {
   return texture;
 }
 
-export function createAtmosphere(seed, scene) {
+export function createAtmosphere(seed, scene, horizonColor) {
   const uniforms = {
     zenith: { value: new THREE.Color() },
-    horizon: { value: new THREE.Color() },
+    horizon: { value: horizonColor },
     sunDirection: { value: new THREE.Vector3() },
     cloudLight: { value: new THREE.Color() },
     night: { value: 0 },

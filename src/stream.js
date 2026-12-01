@@ -12,14 +12,16 @@ export class ChunkStream {
     this.wanted = new Map();
     this.pending = null;
     this.center = null;
+    this.previousRadius = null;
   }
 
   update(worldX, worldZ) {
     const x = Math.floor(worldX / CHUNK_SIZE);
     const z = Math.floor(worldZ / CHUNK_SIZE);
     const center = chunkKey(x, z);
-    if (center === this.center) return;
+    if (center === this.center && this.radius === this.previousRadius) return;
     this.center = center;
+    this.previousRadius = this.radius;
 
     const candidates = [];
     for (let dz = -this.radius; dz <= this.radius; dz++) {

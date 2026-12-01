@@ -1,5 +1,9 @@
 import { PRESETS } from './world-time.js';
 
+export const MIN_DRAW_RADIUS = 2;
+export const MAX_DRAW_RADIUS = 6;
+export const DEFAULT_DRAW_RADIUS = 4;
+
 export const MAX_PITCH = 1.48;
 const FULL_TURN = 2 * Math.PI;
 const MAX_COORDINATE = 10_000_000;
@@ -13,6 +17,7 @@ function readNumber(params, name, min, max) {
 
 export function readExplorerState(params) {
   const weather = params.get('weather');
+  const drawRadius = readNumber(params, 'draw', MIN_DRAW_RADIUS, MAX_DRAW_RADIUS);
   return {
     x: readNumber(params, 'x', -MAX_COORDINATE, MAX_COORDINATE),
     y: readNumber(params, 'y', -MAX_COORDINATE, MAX_COORDINATE),
@@ -22,10 +27,11 @@ export function readExplorerState(params) {
     time: readNumber(params, 'time', 0, Number.MAX_SAFE_INTEGER),
     weather: Object.hasOwn(PRESETS, weather) ? weather : 'auto',
     fog: params.get('fog') === '1',
+    drawRadius: Number.isInteger(drawRadius) ? drawRadius : DEFAULT_DRAW_RADIUS,
   };
 }
 
-export function writeExplorerState(params, position, rotation, time, weather, fog) {
+export function writeExplorerState(params, position, rotation, time, weather, fog, drawRadius = DEFAULT_DRAW_RADIUS) {
   params.set('x', position.x.toFixed(2));
   params.set('y', position.y.toFixed(2));
   params.set('z', position.z.toFixed(2));
@@ -38,4 +44,6 @@ export function writeExplorerState(params, position, rotation, time, weather, fo
   else params.set('weather', weather);
   if (fog) params.set('fog', '1');
   else params.delete('fog');
+  if (drawRadius === DEFAULT_DRAW_RADIUS) params.delete('draw');
+  else params.set('draw', drawRadius);
 }

@@ -60,6 +60,18 @@ test('stream requests nearby chunks, rejects stale work, and unloads distant mes
   stream.update(CHUNK_SIZE * 11, 0);
   assert.equal(stream.active.size, 6);
   assert.equal(removed.length, 4);
+
+  stream.radius = 2;
+  stream.update(CHUNK_SIZE * 11, 0);
+  assert.equal(stream.wanted.size, 25);
+  stream.pump();
+  const outside = requested.shift();
+  stream.radius = 0;
+  stream.update(CHUNK_SIZE * 11, 0);
+  assert.equal(stream.wanted.size, 1);
+  assert.equal(stream.active.size, 1);
+  stream.receive(outside);
+  assert.equal(stream.active.size, 1);
 });
 
 test('settlement cores are flat and connected by gently graded winding valleys', () => {

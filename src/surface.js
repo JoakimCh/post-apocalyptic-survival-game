@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { noise } from './terrain.js';
+import { terrainDistanceFade } from './terrain-fade.js';
 
-export function createTerrainMaterial(seed) {
+export function createTerrainMaterial(seed, drawDistance) {
   const size = 256;
   const color = new Uint8Array(size * size * 4);
   const relief = new Uint8Array(color.length);
@@ -28,11 +29,19 @@ export function createTerrainMaterial(seed) {
     result.needsUpdate = true;
     return result;
   }
-  return new THREE.MeshStandardMaterial({
+  const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 1,
     map: texture(color),
     bumpMap: texture(relief),
     bumpScale: 0.12,
   });
+  material.onBeforeCompile = shader => {
+    shader.uniforms.drawDistance = drawDistance;
+    terrainDistanceFade(shader, 'uniform float drawDistance;', `
+      float fade = smoothstep(drawDistance - 96.0, drawDistance, terrainDistance);
+      if (fade > terrainNoise) discard;
+    `);
+  };
+  return material;
 }

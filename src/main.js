@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { CHUNK_SIZE, heightAt, indices, terrainAt, terrainUVs, worldAtRegion } from './terrain.js';
-import { ChunkStream } from './stream.js';
-import { createTerrainMaterial } from './surface.js';
+import { ChunkStream } from './stream.js?v=draw-distance-1';
+import { createTerrainMaterial } from './surface.js?v=draw-distance-1';
 import { createVegetation } from './vegetation.js';
-import { createAtmosphere } from './sky.js?v=explorer-hud-2';
+import { createAtmosphere } from './sky.js?v=draw-distance-1';
+import { createDistantTerrain } from './distant-terrain.js';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
-import { MAX_PITCH, readExplorerState, writeExplorerState } from './explorer-url.js';
+import {
+  MAX_DRAW_RADIUS, MAX_PITCH, MIN_DRAW_RADIUS, readExplorerState, writeExplorerState,
+} from './explorer-url.js?v=draw-distance-1';
 
 const stats = document.querySelector('#stats');
 const fps = document.querySelector('#fps');
@@ -35,16 +38,18 @@ function start() {
   const seed = Number.isInteger(Number(seedParam)) && seedParam !== null
     ? Number(seedParam) | 0
     : 20261201;
-  const radius = 4;
+  const drawDistance = { value: saved.drawRadius * CHUNK_SIZE };
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9a947f);
   const fog = document.querySelector('#fog');
   const distanceFog = new THREE.Fog(0x9a947f, 128, 390);
   fog.value = saved.fog ? 'on' : 'off';
   scene.fog = saved.fog ? distanceFog : null;
-  const updateAtmosphere = createAtmosphere(seed, scene);
+  const horizonColor = new THREE.Color();
+  const updateAtmosphere = createAtmosphere(seed, scene, horizonColor);
+  const updateDistantTerrain = createDistantTerrain(seed, scene, horizonColor);
 
-  const camera = new THREE.PerspectiveCamera(57, 1, 0.5, 600);
+  const camera = new THREE.PerspectiveCamera(57, 1, 0.5, 6000);
   camera.rotation.order = 'YXZ';
   const start = worldAtRegion(0, 0, seed);
   const x = saved.x ?? start.x;
@@ -69,7 +74,7 @@ function start() {
   addEventListener('resize', resize);
   resize();
 
-  const material = createTerrainMaterial(seed);
+  const material = createTerrainMaterial(seed, drawDistance);
   const updateVegetation = createVegetation(seed, scene);
   let worker;
   try {
@@ -79,7 +84,7 @@ function start() {
     return;
   }
   const stream = new ChunkStream({
-    radius,
+    radius: saved.drawRadius,
     request: ({ x, z }) => worker.postMessage({ x, z, seed }),
     add: ({ x, z, positions, normals, colors, scrub, snags }) => {
       const geometry = new THREE.BufferGeometry();
@@ -164,13 +169,34 @@ function start() {
   const weather = document.querySelector('#weather');
   const time = document.querySelector('#world-time');
   const clock = document.querySelector('#clock');
+  const distance = document.querySelector('#draw-distance');
+  const range = document.querySelector('#draw-range');
+  distance.min = MIN_DRAW_RADIUS;
+  distance.max = MAX_DRAW_RADIUS;
+  distance.value = saved.drawRadius;
+
+  function updateDrawDistance() {
+    stream.radius = Number(distance.value);
+    drawDistance.value = stream.radius * CHUNK_SIZE;
+    range.textContent = `${drawDistance.value} m`;
+    distance.setAttribute('aria-valuetext', `${drawDistance.value} metres`);
+    distanceFog.near = drawDistance.value * 0.25;
+    distanceFog.far = drawDistance.value * 390 / 512;
+  }
+  updateDrawDistance();
+  distance.addEventListener('input', () => {
+    updateDrawDistance();
+    stream.update(camera.position.x, camera.position.z);
+    saveView();
+  });
   weather.value = saved.weather;
   let startHour = saved.time ?? Number(time.value);
   let startTime = performance.now();
   const worldHourAt = now => startHour + Math.max(0, now - startTime) * 24 / REAL_MS_PER_DAY;
   function saveView(now = performance.now()) {
     const url = new URL(location.href);
-    writeExplorerState(url.searchParams, camera.position, camera.rotation, worldHourAt(now), weather.value, scene.fog !== null);
+    writeExplorerState(url.searchParams, camera.position, camera.rotation, worldHourAt(now),
+      weather.value, scene.fog !== null, stream.radius);
     if (url.href !== location.href) history.replaceState(history.state, '', url);
   }
   weather.addEventListener('change', () => saveView());
@@ -212,6 +238,7 @@ function start() {
     stream.update(x, z);
     stream.pump();
     updateVegetation(x, z, stream.active.values());
+    updateDistantTerrain(x, z);
     const worldHour = worldHourAt(now);
     updateAtmosphere(worldHour, weather.value, camera);
     renderer.render(scene, camera);
