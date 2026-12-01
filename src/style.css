@@ -55,6 +55,7 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   font: inherit;
 }
 .sky-controls input { width: 100%; accent-color: #c9aa73; }
+#object-limit { grid-column: 1 / -1; font-size: 0.87rem; }
 .sky-controls select {
   color: inherit;
   background: #262c25;

@@ -190,6 +190,7 @@ function start() {
   const range = document.querySelector('#draw-range');
   const objectDistance = document.querySelector('#object-distance');
   const objectRange = document.querySelector('#object-range');
+  const objectLimit = document.querySelector('#object-limit');
   objectDistance.min = MIN_OBJECT_DISTANCE;
   objectDistance.max = MAX_OBJECT_DISTANCE;
   objectDistance.step = OBJECT_DISTANCE_STEP;
@@ -212,6 +213,8 @@ function start() {
     distance.setAttribute('aria-valuetext', `${drawDistance.value} metres`);
     objectRange.textContent = `${objectMetres} m`;
     objectDistance.setAttribute('aria-valuetext', `${objectMetres} metres`);
+    objectLimit.hidden = objectMetres <= effectiveObjectDistance;
+    objectLimit.textContent = objectLimit.hidden ? '' : `Terrain limits objects to ${Math.floor(effectiveObjectDistance)} m`;
   }
   updateDistances();
   function changeDistance() {

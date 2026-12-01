@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=photo-mode-1">
+  <link rel="stylesheet" href="./src/style.css?v=landscape-range-2">
   <script type="importmap">
     {
       "imports": {
@@ -38,7 +38,8 @@
         <label for="draw-distance">Terrain distance <output id="draw-range" for="draw-distance">512 m</output></label>
         <input id="draw-distance" type="range" min="2" max="24" step="1" value="4">
         <label for="object-distance">Object distance <output id="object-range" for="object-distance">160 m</output></label>
-        <input id="object-distance" type="range" min="64" max="1024" step="32" value="160">
+        <input id="object-distance" type="range" min="64" max="1024" step="32" value="160" aria-describedby="object-limit">
+        <output id="object-limit" for="draw-distance object-distance" hidden></output>
       </div>
       <button type="button" id="enter-photo" class="photo-button">Photo mode</button>
     </header>
@@ -94,6 +95,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=landscape-range-1"></script>
+  <script type="module" src="./src/main.js?v=landscape-range-2"></script>
 </body>
 </html>
