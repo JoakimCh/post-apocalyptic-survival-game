@@ -1,19 +1,19 @@
-import { buildChunk } from './terrain.js?v=graded-roads-1';
-import { scatterVegetation } from './vegetation-data.js?v=graded-roads-1';
+import { buildChunk } from './terrain.js?v=canyon-region-1';
+import { scatterVegetation } from './vegetation-data.js?v=canyon-region-1';
 
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=graded-roads-1';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=canyon-region-1';
 
-self.onmessage = ({ data: { x, z, seed, coarse, coarseProps } }) => {
-  const { positions, normals, colors, weights, horizon, roadCoordinates } = buildChunk(x, z, seed, coarse);
+self.onmessage = ({ data: { x, z, seed, coarse, coarseProps, region } }) => {
+  const { positions, normals, colors, weights, horizon, roadCoordinates } = buildChunk(x, z, seed, coarse, region);
   const empty = new Float32Array();
   const hasProps = !coarse || coarseProps;
-  const props = hasProps ? scatterVegetation(x, z, seed, positions, coarse)
+  const props = hasProps ? scatterVegetation(x, z, seed, positions, coarse, region)
     : { scrub: empty, snags: empty, rocks: empty, cacti: empty };
   const transfer = [positions.buffer, normals.buffer, colors.buffer, horizon.buffer, roadCoordinates.buffer];
   if (!coarse) transfer.push(weights.buffer);
   if (hasProps) transfer.push(props.scrub.buffer, props.snags.buffer, props.rocks.buffer, props.cacti.buffer);
   self.postMessage({ x, z, coarse, coarseProps, positions, normals, colors, horizon, roadCoordinates,
-    weights: coarse ? null : weights, wrecks: hasProps ? wrecksForChunk(x, z, seed) : [],
-    guardrails: hasProps ? guardrailsForChunk(x, z, seed) : [], ...props },
+    weights: coarse ? null : weights, wrecks: hasProps ? wrecksForChunk(x, z, seed, region) : [],
+    guardrails: hasProps ? guardrailsForChunk(x, z, seed, region) : [], ...props },
     transfer);
 };

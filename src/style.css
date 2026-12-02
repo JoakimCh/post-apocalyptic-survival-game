@@ -143,6 +143,18 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 }
 .photo-button:disabled { opacity: 0.5; cursor: default; }
 .photo-button:enabled:hover, .photo-button:enabled:active { background: #565244; }
+.world-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin-top: 5px;
+}
+.world-links a {
+  pointer-events: auto;
+  touch-action: manipulation;
+  color: inherit;
+  padding: 8px 0;
+}
 #enter-photo, #run-benchmark { margin-top: 9px; }
 #photo-controls, #benchmark-panel {
   position: fixed;

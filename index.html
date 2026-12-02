@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=gamepad-1">
+  <link rel="stylesheet" href="./src/style.css?v=canyon-region-1">
   <script type="importmap">
     {
       "imports": {
@@ -44,6 +44,10 @@
             <output id="object-limit" for="draw-distance object-distance" hidden></output>
           </div>
           <button type="button" id="enter-photo" class="photo-button">Photo mode</button>
+          <div class="world-links">
+            <a id="switch-world" href="?world=canyon">Canyon region preview</a>
+            <a id="alternate-seed" href="?world=canyon&amp;seed=20261202" hidden>Try the other seed</a>
+          </div>
           <button type="button" id="run-benchmark" class="photo-button">Run benchmark</button>
         </details>
       </header>
@@ -119,6 +123,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=graded-roads-1"></script>
+  <script type="module" src="./src/main.js?v=canyon-region-1"></script>
 </body>
 </html>

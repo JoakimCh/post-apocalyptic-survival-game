@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, noise } from './terrain.js?v=graded-roads-1';
+import { BRIDGE_HALF_SPAN } from './regional-layout.js?v=canyon-region-1';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, noise } from './terrain.js?v=canyon-region-1';
 import { terrainDistanceFade } from './terrain-fade.js?v=distance-controls-1';
 import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js';
 
@@ -28,26 +29,32 @@ function createSurfacePattern(seed) {
   return texture;
 }
 
-export function createTerrainMaterials(seed, drawDistance, horizonColor) {
+export function createTerrainMaterials(seed, drawDistance, horizonColor, region) {
   const pattern = createSurfacePattern(seed);
   const horizonTint = new THREE.Color(HORIZON_TINT);
 
   function create(detailed) {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-    material.customProgramCacheKey = () => detailed ? 'terrain-close' : 'terrain-middle';
+    material.customProgramCacheKey = () => `terrain-${detailed ? 'close' : 'middle'}-${region ? 'region' : 'grid'}`;
+    const roadType = region ? 'vec4' : 'vec2';
     material.onBeforeCompile = shader => {
       shader.uniforms.drawDistance = drawDistance;
       shader.uniforms.horizonColor = { value: horizonColor };
       shader.uniforms.horizonTint = { value: horizonTint };
       shader.uniforms.roadPattern = { value: pattern };
       shader.uniforms.roadSeed = { value: (seed >>> 0) % 4093 };
+      if (region) {
+        shader.uniforms.crossingX = { value: region.crossingX };
+        shader.uniforms.branchLength = { value: region.branchLength };
+      }
       terrainDistanceFade(shader, `
         uniform float drawDistance;
         uniform vec3 horizonColor;
         uniform vec3 horizonTint;
         uniform sampler2D roadPattern;
         uniform float roadSeed;
-        varying vec2 terrainRoad;
+        varying ${roadType} terrainRoad;
+        ${region ? 'uniform float crossingX; uniform float branchLength;' : ''}
         float roadRandom(vec2 key) {
           vec3 hash = fract(vec3(key.xyx) * vec3(0.1031, 0.11369, 0.13787));
           hash += dot(hash, hash.yzx + 19.19);
@@ -57,16 +64,31 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor) {
       `, `
         if (terrainDistance > drawDistance) discard;
         float terrainLod = horizonBlend(terrainDistance, drawDistance);
+        ${region ? `
+        float mainClearance = abs(terrainRoad.x - crossingX);
+        float branchDistance = length(vec2(terrainRoad.w, max(0.0, max(-terrainRoad.z, terrainRoad.z - branchLength))));
+        float mainDistance = mainClearance < ${BRIDGE_HALF_SPAN}.0 ? 1e4 : abs(terrainRoad.y);
+        bool branch = branchDistance < mainDistance;
+        float edgeDistance = min(mainDistance, branchDistance);
+        float across = branch ? terrainRoad.w : terrainRoad.y;
+        float along = branch ? terrainRoad.z : terrainRoad.x;
+        float route = branch ? 31.0 : 19.0;
+        float junctionClearance = max(abs(terrainRoad.y), branchDistance);
+        vec2 wearUV = vec2(along, across) * vec2(0.071, 0.064);
+        ` : `
         vec2 center = round(terrainRoad / ${REGION_SIZE}.0) * ${REGION_SIZE}.0;
         vec2 offset = terrainRoad - center;
         vec2 axes = abs(offset);
         bool northSouth = axes.x < axes.y;
         float across = northSouth ? offset.x : offset.y;
         float edgeDistance = abs(across);
+        float along = northSouth ? terrainRoad.y : terrainRoad.x;
+        float route = (northSouth ? center.x : center.y) / ${REGION_SIZE}.0 + (northSouth ? 27.0 : -41.0);
+        float junctionClearance = max(axes.x, axes.y);
+        vec2 wearUV = terrainRoad * vec2(0.071, 0.064);
+        `}
         float edgeAA = clamp(fwidth(across), 0.06, 1.4);
         if (edgeDistance < ${(ROAD_HALF_WIDTH + ROAD_SHOULDER + 2).toFixed(1)}) {
-          float along = northSouth ? terrainRoad.y : terrainRoad.x;
-          vec2 wearUV = terrainRoad * vec2(0.071, 0.064);
           vec4 roadGrain = texture2D(roadPattern, wearUV);
           float stain = texture2D(roadPattern, wearUV * 0.26).b;
           float shoulder = 1.0 - smoothstep(${ROAD_HALF_WIDTH}, ${ROAD_HALF_WIDTH + ROAD_SHOULDER} + edgeAA, edgeDistance);
@@ -75,12 +97,10 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor) {
 
           // A single seeded event per occupied interval keeps damage off most of the road.
           float slot = floor(along / 19.0);
-          float route = (northSouth ? center.x : center.y) / ${REGION_SIZE}.0;
-          vec2 key = vec2(slot + roadSeed, route + (northSouth ? 27.0 : -41.0));
+          vec2 key = vec2(slot + roadSeed, route);
           float event = roadRandom(key);
           float washout = 0.0;
           float fracture = 0.0;
-          float junctionClearance = max(axes.x, axes.y);
           float longitudinal = mod(along, 19.0) - mix(4.0, 15.0, roadRandom(key + vec2(13.0, 3.0)));
           if (event < 0.48 && junctionClearance > 9.0 && abs(longitudinal) < 3.8) {
             bool fullWidth = event < 0.11;
@@ -115,8 +135,8 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor) {
           #include <common>
           uniform float drawDistance;
           attribute vec4 horizon;
-          attribute vec2 roadCoordinates;
-          varying vec2 terrainRoad;
+          attribute ${roadType} roadCoordinates;
+          varying ${roadType} terrainRoad;
           ${HORIZON_TRANSITION_GLSL}
         `)
         .replace('#include <beginnormal_vertex>', `

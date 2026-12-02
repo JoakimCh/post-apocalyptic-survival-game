@@ -1,15 +1,17 @@
+import { bridgeSurface, createRegionalLayout, mainRoadZ } from './regional-layout.js?v=canyon-region-1';
+import { addRegionalFeatures } from './regional-features.js?v=canyon-region-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, coarseIndices, heightAt, indices, meshHeight, settlementSiteAt, terrainAt, worldAtRegion } from './terrain.js?v=graded-roads-1';
-import { ChunkStream } from './stream.js?v=graded-roads-1';
-import { createTerrainMaterials } from './surface.js?v=graded-roads-1';
-import { createVegetation } from './vegetation.js?v=graded-roads-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, coarseIndices, heightAt, indices, meshHeight, settlementSiteAt, terrainAt, worldAtRegion } from './terrain.js?v=canyon-region-1';
+import { ChunkStream } from './stream.js?v=canyon-region-1';
+import { createTerrainMaterials } from './surface.js?v=canyon-region-1';
+import { createVegetation } from './vegetation.js?v=canyon-region-1';
 import { createAtmosphere } from './sky.js?v=rock-relief-1';
-import { createDistantTerrain } from './distant-terrain.js?v=graded-roads-1';
+import { createDistantTerrain } from './distant-terrain.js?v=canyon-region-1';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
-import { RAIL_HEIGHT, RAIL_WIDTH, advanceCar, parkedCar, railSpan } from './road-vehicles.js?v=graded-roads-1';
-import { createVehicleModels } from './vehicle-models.js?v=graded-roads-1';
+import { RAIL_HEIGHT, RAIL_WIDTH, advanceCar, parkedCar, railSpan } from './road-vehicles.js?v=canyon-region-1';
+import { createVehicleModels } from './vehicle-models.js?v=canyon-region-1';
 import { createCarAudio } from './car-audio.js?v=driving-feel-1';
-import { createDrivetrain } from './drivetrain.js?v=graded-roads-1';
+import { createDrivetrain } from './drivetrain.js?v=canyon-region-1';
 import { createGamepadControls } from './gamepad-controls.js?v=gamepad-1';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js';
 import {
@@ -45,22 +47,31 @@ function start() {
   const seed = Number.isInteger(Number(seedParam)) && seedParam !== null
     ? Number(seedParam) | 0
     : 20261201;
+  const region = params.get('world') === 'canyon' ? createRegionalLayout(seed) : null;
+  const worldLink = document.querySelector('#switch-world');
+  const alternateLink = document.querySelector('#alternate-seed');
+  worldLink.textContent = region ? 'Classic landscape' : 'Canyon region preview';
+  worldLink.href = region ? './' : '?world=canyon&draw=10&time=12&weather=clear';
+  alternateLink.hidden = !region;
+  alternateLink.href = `?world=canyon&seed=${seed === 20261201 ? 20261202 : 20261201}&draw=10&time=12&weather=clear`;
   const drawDistance = { value: saved.drawRadius * CHUNK_SIZE };
   let benchmark = null;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9a947f);
   const horizonColor = new THREE.Color();
   const updateAtmosphere = createAtmosphere(seed, scene, horizonColor);
-  const updateDistantTerrain = createDistantTerrain(seed, scene, horizonColor);
+  const updateDistantTerrain = createDistantTerrain(seed, scene, horizonColor, region);
+  if (region) addRegionalFeatures(scene, region, drawDistance);
 
   const camera = new THREE.PerspectiveCamera(57, 1, 0.5, 6000);
   camera.rotation.order = 'YXZ';
-  const start = settlementSiteAt(0, 0, seed);
+  const car = parkedCar(seed, region);
+  const start = region ? { x: car.x - 55, z: car.z + 85 } : settlementSiteAt(0, 0, seed);
   const x = saved.x ?? start.x;
   const z = saved.z ?? start.z;
-  const groundY = x === start.x && z === start.z ? start.y : heightAt(x, z, seed);
-  camera.position.set(x, saved.y ?? groundY + 42, z);
-  camera.rotation.set(saved.pitch ?? -0.24, saved.yaw ?? Math.PI * 0.15, 0);
+  const groundY = heightAt(x, z, seed, region);
+  camera.position.set(x, saved.y ?? groundY + (region ? 125 : 42), z);
+  camera.rotation.set(saved.pitch ?? (region ? -0.26 : -0.24), saved.yaw ?? (region ? -1.35 : Math.PI * 0.15), 0);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
   renderer.setClearColor(scene.background);
   const canvas = renderer.domElement;
@@ -86,7 +97,7 @@ function start() {
   addEventListener('resize', resize);
   resize();
 
-  const materials = createTerrainMaterials(seed, drawDistance, horizonColor);
+  const materials = createTerrainMaterials(seed, drawDistance, horizonColor, region);
   const updateVegetation = createVegetation(seed, scene);
   const objectChunks = new Set();
   const roadsideChunks = new Set();
@@ -114,7 +125,6 @@ function start() {
     return rails;
   }
   const vehicleModel = createVehicleModels();
-  const car = parkedCar(seed);
   let driving = false;
   let loadingDrive = false;
   let physicsDrive;
@@ -124,12 +134,12 @@ function start() {
   const carAudio = createCarAudio();
   let basicDrivetrain = createDrivetrain();
   const { group: carMesh, wheels } = vehicleModel();
-  carMesh.position.set(car.x, heightAt(car.x, car.z, seed), car.z);
+  carMesh.position.set(car.x, heightAt(car.x, car.z, seed, region), car.z);
   carMesh.rotation.y = car.yaw;
   scene.add(carMesh);
   let worker;
   try {
-    worker = new Worker(new URL('./terrain-worker.js?v=graded-roads-1', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./terrain-worker.js?v=canyon-region-1', import.meta.url), { type: 'module' });
   } catch {
     showError('The browser could not start the terrain worker. Open the hosted explorer or serve it locally over HTTP.');
     return;
@@ -137,7 +147,7 @@ function start() {
   const stream = new ChunkStream({
     radius: saved.drawRadius,
     detailRadius: 3,
-    request: ({ x, z, coarse, coarseProps }) => worker.postMessage({ x, z, seed, coarse, coarseProps }),
+    request: ({ x, z, coarse, coarseProps }) => worker.postMessage({ x, z, seed, coarse, coarseProps, region }),
     add: ({ x, z, positions, normals, colors, weights, horizon, roadCoordinates, coarse, coarseProps, scrub, snags, rocks, cacti, wrecks, guardrails }) => {
       const geometry = new THREE.BufferGeometry();
       geometry.setIndex(new THREE.BufferAttribute(coarse ? coarseIndices : indices, 1));
@@ -145,7 +155,7 @@ function start() {
       geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
       geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       geometry.setAttribute('horizon', new THREE.BufferAttribute(horizon, 4));
-      geometry.setAttribute('roadCoordinates', new THREE.BufferAttribute(roadCoordinates, 2));
+      geometry.setAttribute('roadCoordinates', new THREE.BufferAttribute(roadCoordinates, region ? 4 : 2));
       if (!coarse) geometry.setAttribute('surfaceWeights', new THREE.BufferAttribute(weights, 3));
       const mesh = new THREE.Mesh(geometry, coarse ? materials.coarse : materials.detailed);
       mesh.position.set(x * CHUNK_SIZE, 0, z * CHUNK_SIZE);
@@ -412,11 +422,11 @@ function start() {
       driveButton.disabled = true;
       driveButton.textContent = 'Loading car…';
       try {
-        vehiclePhysics ??= await import('./rapier-driving.js?v=graded-roads-1');
+        vehiclePhysics ??= await import('./rapier-driving.js?v=canyon-region-1');
         await vehiclePhysics.loadRapier();
         if (photoAspect === null && benchmarkPanel.hidden && error.hidden) {
           const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
-          physicsDrive = vehiclePhysics.createRapierDrive(car, groundAt(car.x, car.z), wheelLayout, seed);
+          physicsDrive = vehiclePhysics.createRapierDrive(car, groundAt(car.x, car.z), wheelLayout, seed, region);
         }
       } catch (cause) {
         console.warn('Rapier unavailable. Using basic driving for this session.', cause);
@@ -510,11 +520,14 @@ function start() {
     if (driving || !error.hidden || photoAspect !== null || !benchmarkPanel.hidden) return;
     const now = performance.now();
     const home = { position: camera.position.clone(), rotation: camera.rotation.clone(), hour: worldHourAt(now) };
-    const from = worldAtRegion(0.18, 0.045, seed);
-    const to = worldAtRegion(2.40, 0.045, seed);
+    const from = region ? { x: region.crossingX - 1100, z: mainRoadZ(region.crossingX - 1100, region) }
+      : worldAtRegion(0.18, 0.045, seed);
+    const to = region ? { x: region.crossingX + 1460, z: mainRoadZ(region.crossingX + 1460, region) }
+      : worldAtRegion(2.40, 0.045, seed);
     const yaw = Math.atan2(from.x - to.x, from.z - to.z);
     const run = new FlightBenchmark(now, {
       build: new URL(import.meta.url).searchParams.get('v'),
+      ...(region && { route: 'Canyon flight v1' }),
       seed, weather: 'clear', time: 12,
       terrainMetres: drawDistance.value,
       objectMetres: Number(objectDistance.value),
@@ -591,7 +604,9 @@ function start() {
     const cx = Math.floor(x / CHUNK_SIZE);
     const cz = Math.floor(z / CHUNK_SIZE);
     const chunk = stream.active.get(`${cx},${cz}`);
-    return chunk ? meshHeight(chunk.positions, x - chunk.x, z - chunk.z, chunk.coarse) : heightAt(x, z, seed);
+    const terrainY = chunk ? meshHeight(chunk.positions, x - chunk.x, z - chunk.z, chunk.coarse)
+      : heightAt(x, z, seed, region);
+    return region ? Math.max(terrainY, bridgeSurface(x, z, region)) : terrainY;
   }
 
   function updateCar(delta, now, pad) {
@@ -633,7 +648,7 @@ function start() {
         }
       }
       if (pad.handbrake) car.speed = Math.sign(car.speed) * Math.max(0, Math.abs(car.speed) - delta * 8);
-      advanceCar(car, delta, pad.handbrake ? 0 : forward, steer, seed, nearbyWrecks);
+      advanceCar(car, delta, pad.handbrake ? 0 : forward, steer, seed, nearbyWrecks, region);
       telemetry = basicDrivetrain(delta, pad.handbrake ? 0 : forward, car.speed);
       y = groundAt(car.x, car.z);
       carMesh.position.set(car.x, y, car.z);
@@ -662,7 +677,7 @@ function start() {
       carSpeed.textContent = Math.round(speed * 3.6);
       carGear.textContent = telemetry.gear;
       carRPM.textContent = Math.round(telemetry.rpm / 50) * 50;
-      const roadDistance = terrainAt(car.x, car.z, seed).roadDistance;
+      const roadDistance = terrainAt(car.x, car.z, seed, region).roadDistance;
       const loose = THREE.MathUtils.smoothstep(roadDistance, ROAD_HALF_WIDTH - 0.3, ROAD_HALF_WIDTH + 1);
       carAudio.update(telemetry, speed, loose, slide);
     }
@@ -706,7 +721,7 @@ function start() {
       camera.position.addScaledVector(movement, delta * (held('ShiftLeft', 'ShiftRight') || pad.fast ? 240 : 65));
     }
     const { x, z } = camera.position;
-    const terrain = terrainAt(x, z, seed);
+    const terrain = terrainAt(x, z, seed, region);
     const wreckDistance = Math.min(effectiveObjectDistance, 350);
     carMesh.visible = driving || Math.hypot(car.x - x, car.z - z) < wreckDistance;
     if (!driving) {

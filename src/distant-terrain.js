@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { heightAt, HORIZON_GRID_STEP, horizonVertex } from './terrain.js?v=graded-roads-1';
+import { heightAt, HORIZON_GRID_STEP, horizonVertex } from './terrain.js?v=canyon-region-1';
 import { terrainDistanceFade } from './terrain-fade.js?v=distance-controls-1';
 import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js';
 
@@ -7,7 +7,7 @@ const GRID_STEP = HORIZON_GRID_STEP;
 const HALF_WIDTH = 4096;
 const ANCHOR_STEP = 512;
 
-export function createDistantTerrain(seed, scene, horizonColor) {
+export function createDistantTerrain(seed, scene, horizonColor, region) {
   const width = HALF_WIDTH * 2;
   const segments = width / GRID_STEP;
   const geometry = new THREE.PlaneGeometry(width, width, segments, segments).rotateX(-Math.PI / 2);
@@ -49,7 +49,7 @@ export function createDistantTerrain(seed, scene, horizonColor) {
     for (let row = 0, i = 0; row <= segments; row++) {
       const sampleZ = z + row * GRID_STEP - HALF_WIDTH;
       for (let col = 0; col <= segments; col++, i++) {
-        positions.setY(i, heightAt(x + col * GRID_STEP - HALF_WIDTH, sampleZ, seed));
+        positions.setY(i, heightAt(x + col * GRID_STEP - HALF_WIDTH, sampleZ, seed, region));
       }
     }
     positions.needsUpdate = true;

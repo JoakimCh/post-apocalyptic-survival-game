@@ -1,11 +1,12 @@
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=graded-roads-1';
+import { WATER_LEVEL } from './regional-layout.js?v=canyon-region-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=canyon-region-1';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
 export const PLANT_VARIANTS = 4;
 export const PLANT_STRIDE = 7;
 
-export function scatterVegetation(cx, cz, seed, positions, coarse = false) {
+export function scatterVegetation(cx, cz, seed, positions, coarse = false, region) {
   const scrub = [];
   const snags = [];
   const rocks = [];
@@ -21,11 +22,11 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false) {
       const z = (row + sample(0x4c911)) * CELL_SIZE;
       const worldX = cx * CHUNK_SIZE + x;
       const worldZ = cz * CHUNK_SIZE + z;
-      const terrain = terrainAt(worldX, worldZ, seed);
-      if (terrain.roadDistance < ROAD_HALF_WIDTH + ROAD_SHOULDER + 1.5) continue;
+      const terrain = terrainAt(worldX, worldZ, seed, region);
+      if ((region && terrain.height < WATER_LEVEL + 0.5) || terrain.roadDistance < ROAD_HALF_WIDTH + ROAD_SHOULDER + 1.5) continue;
       const slope = Math.hypot(
-        terrainAt(worldX + 2, worldZ, seed).height - terrain.height,
-        terrainAt(worldX, worldZ + 2, seed).height - terrain.height,
+        terrainAt(worldX + 2, worldZ, seed, region).height - terrain.height,
+        terrainAt(worldX, worldZ + 2, seed, region).height - terrain.height,
       ) / 2;
       const { rock, gravel, scrub: cover } =
         surfaceAt(worldX, worldZ, seed, terrain, 1 / Math.hypot(1, slope));

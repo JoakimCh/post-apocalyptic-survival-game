@@ -1,36 +1,24 @@
+import { noise, randomAt } from './terrain-noise.js?v=canyon-region-1';
+import { regionalTerrain } from './regional-layout.js?v=canyon-region-1';
+
+export { noise, randomAt };
+
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;
 const SEGMENTS = 32;
 const STRIDE = SEGMENTS + 1;
 const STEP = CHUNK_SIZE / SEGMENTS;
 
-export function randomAt(x, z, seed) {
-  let value = Math.imul(x, 0x45d9f3b) ^ Math.imul(z, 0x27d4eb2d) ^ seed;
-  value = Math.imul(value ^ (value >>> 16), 0x45d9f3b);
-  return ((value ^ (value >>> 16)) >>> 0) / 0x100000000;
-}
-
 const mix = (a, b, t) => a + (b - a) * t;
-const smooth = t => t * t * (3 - 2 * t);
-
-export function noise(x, z, seed, period = 0) {
-  const ix = Math.floor(x);
-  const iz = Math.floor(z);
-  const tx = smooth(x - ix);
-  const tz = smooth(z - iz);
-  const x0 = period ? ((ix % period) + period) % period : ix;
-  const z0 = period ? ((iz % period) + period) % period : iz;
-  const x1 = period ? (x0 + 1) % period : ix + 1;
-  const z1 = period ? (z0 + 1) % period : iz + 1;
-  return mix(mix(randomAt(x0, z0, seed), randomAt(x1, z0, seed), tx),
-    mix(randomAt(x0, z1, seed), randomAt(x1, z1, seed), tx), tz);
-}
 
 export const REGION_SIZE = 1152;
 export const ROAD_HALF_WIDTH = 4.2;
 export const ROAD_SHOULDER = 1;
 const ROAD_BED_HALF_WIDTH = ROAD_HALF_WIDTH + ROAD_SHOULDER + STEP;
-const blend = (from, to, value) => smooth(Math.max(0, Math.min(1, (value - from) / (to - from))));
+const blend = (from, to, value) => {
+  const t = Math.max(0, Math.min(1, (value - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
 const TAU = 2 * Math.PI;
 const regionOffset = (x, z, seed) => 300 * (noise(x / 1536, z / 1536, seed) - 0.5);
 const bendSeed = (seed, salt) => ((seed ^ salt) >>> 0) % 4093 / 4093 * TAU;
@@ -85,7 +73,8 @@ export function settlementSiteAt(regionX, regionZ, seed) {
   };
 }
 
-export function terrainAt(x, z, seed) {
+export function terrainAt(x, z, seed, region) {
+  if (region) return regionalTerrain(x, z, region, ROAD_BED_HALF_WIDTH);
   // Sample a continuous warped regional grid so corridors remain connected across chunks.
   const { u, v } = regionAtWorld(x, z, seed);
   const ix = Math.round(u);
@@ -153,8 +142,8 @@ export function terrainAt(x, z, seed) {
   return { height, site, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance: valleyDistance };
 }
 
-export function heightAt(x, z, seed) {
-  return terrainAt(x, z, seed).height;
+export function heightAt(x, z, seed, region) {
+  return terrainAt(x, z, seed, region).height;
 }
 
 export function surfaceAt(x, z, seed, terrain, normalY) {
@@ -232,15 +221,15 @@ const coarseGrid = makeGrid(4);
 export const indices = fineGrid.indices;
 export const coarseIndices = coarseGrid.indices;
 
-export function buildChunk(cx, cz, seed, coarse = false) {
+export function buildChunk(cx, cz, seed, coarse = false, region) {
   const { points } = coarse ? coarseGrid : fineGrid;
   const positions = new Float32Array(points.length / 2 * 3);
   const normals = new Float32Array(positions.length);
   const colors = new Float32Array(positions.length);
   const weights = new Float32Array(positions.length);
   const horizon = new Float32Array(points.length * 2);
-  const roadCoordinates = new Float32Array(points.length);
-  const sampleHorizon = horizonSampler(seed);
+  const roadCoordinates = new Float32Array(points.length * (region ? 2 : 1));
+  const sampleHorizon = horizonSampler(seed, region);
   // Cache adjacent height samples. Both grids use the same central difference at shared vertices.
   const sampleStride = STRIDE + 2;
   const heights = new Float32Array(sampleStride ** 2).fill(NaN);
@@ -249,7 +238,7 @@ export function buildChunk(cx, cz, seed, coarse = false) {
   function sampleHeight(col, row) {
     const index = (row + 1) * sampleStride + col + 1;
     if (Number.isNaN(heights[index])) {
-      heights[index] = heightAt(originX + col * STEP, originZ + row * STEP, seed);
+      heights[index] = heightAt(originX + col * STEP, originZ + row * STEP, seed, region);
     }
     return heights[index];
   }
@@ -260,7 +249,7 @@ export function buildChunk(cx, cz, seed, coarse = false) {
     const row = z / STEP;
     const worldX = originX + x;
     const worldZ = originZ + z;
-    const terrain = terrainAt(worldX, worldZ, seed);
+    const terrain = terrainAt(worldX, worldZ, seed, region);
     heights[(row + 1) * sampleStride + col + 1] = terrain.height;
     const nx = sampleHeight(col - 1, row) - sampleHeight(col + 1, row);
     const nz = sampleHeight(col, row - 1) - sampleHeight(col, row + 1);
@@ -272,7 +261,11 @@ export function buildChunk(cx, cz, seed, coarse = false) {
     const looseSand = Math.max(terrain.wash, 0.15 + 0.56 * noise(worldX / 93, worldZ / 93, seed ^ 0x76b04));
     const bedTone = 0.79 + 0.27 * terrain.bedEdge;
     positions.set([x, terrain.height, z], index);
-    roadCoordinates.set([terrain.u * REGION_SIZE, terrain.v * REGION_SIZE], i);
+    if (region) {
+      roadCoordinates.set([worldX, terrain.mainAcross, terrain.branchAlong, terrain.branchAcross], i * 2);
+    } else {
+      roadCoordinates.set([terrain.u * REGION_SIZE, terrain.v * REGION_SIZE], i);
+    }
     sampleHorizon(worldX, worldZ, horizon, i * 2);
     normals.set([nx / length, ny / length, nz / length], index);
     weights.set([rock, gravel, scrub], index);
@@ -335,12 +328,12 @@ export function horizonVertex(x, z, heights) {
   return [height, nx / length, ny / length, nz / length];
 }
 
-function horizonSampler(seed) {
+function horizonSampler(seed, region) {
   const heights = new Map();
   const points = new Map();
   const height = (x, z) => {
     const key = `${x},${z}`;
-    if (!heights.has(key)) heights.set(key, heightAt(x, z, seed));
+    if (!heights.has(key)) heights.set(key, heightAt(x, z, seed, region));
     return heights.get(key);
   };
   const point = (x, z) => {

@@ -7,6 +7,30 @@ Generate an explorable open landscape, mountains, roads, buildings, settlements 
 
 A warped, seeded grid sets the valley corridors and flat settlement sites. Worn two-lane roads connect the sites. The asphalt is about 8.4 metres wide and has narrow shoulders, dashed yellow markings, sand-filled breaks, and roadside wrecks. Bends and grades vary along each corridor, and selected exposed shoulders have guardrails. You can fly over the network or drive it. Buildings, populated settlements, and caves are still planned.
 
+## A configurable state
+
+The state is a square region where most settlements, landmarks, and points of interest are concentrated. The terrain continues beyond its boundary, and rivers, ridges, and routes can cross it. Far Cry 2 is a reference for how a drive can move between distinct landscapes and destinations. The state's dimensions are open. Use prototype drives to judge the spacing between destinations before choosing a size.
+
+A **state definition** describes the features every generated version must contain and how they relate. For example, it could require a canyon, open flats, a river feeding a reservoir, a city site on buildable ground, two village sites, a road bridge over the river, and a railway linking the city to an outlying settlement. It can specify approximate placement or pin a landmark at a fixed location if the story calls for it. These are examples of requirements we can express. The full state's feature list is still open.
+
+The **seed** determines the placement and shape of features within those constraints. Two seeds might put the crossing and village on different sides of the canyon, with different approach roads and views. Both should meet the same requirements. The same definition and seed should reproduce the same layout regardless of which chunks load first.
+
+Plan the major landforms and water together, then reserve suitable ground for settlements. Route roads between those sites along gentler terrain, using passes and bridges where needed. Plan rail routes with gentler grades and broader curves. Check that the planned connections work before generating local detail. If a crossing or settlement site fails its constraints, try another candidate deterministically and report any required feature the generator cannot place.
+
+The current grid ties mountain relief to distance from the valley roads, which creates recurring blocks when viewed from above. The new layout gives ridges, basins, and canyons their own shapes and routes roads through them. Existing terrain chunks, materials, vegetation, worn road surfaces, roadside objects, and driving physics can be reused. Road rendering, grading, roadside placement, and tire grip will need to query the same generated road layout.
+
+### Canyon region prototype
+
+Open **Canyon region preview** in the explorer menu. **Try the other seed** switches between seeds `20261201` and `20261202`. The URL accepts any integer `seed` with `world=canyon`. Photo links include the selected world and seed. **Drive car** starts on the main road west of the bridge.
+
+The prototype covers a 3.2 km square for layout review. Land and the main road continue past it without a visible boundary. Its side road ends at a building-ready shelf. The region definition in [regional-layout.js](../src/regional-layout.js) sets the review extent, nominal crossing location, ridge height, and village radius. Seeded variation moves and reshapes those features. A future state definition can provide more required features and placement constraints.
+
+#### Acceptance checks
+
+- Define one small region with a long ridge, open flats, a canyon river, a road crossing, and a flat village site connected to the road. Leave the city, reservoir, and railway for the larger state.
+- Generate the region with two seeds. Confirm that both layouts contain the required features and that changing the seed gives visibly different landforms and road approaches. Regenerate one seed in a different chunk load order to check reproducibility.
+- Compare aerial views for the recurring square pattern. Drive both routes to check curves, grades, the crossing, and whether the landscape reads as distinct places along the way. Check continuity where the route crosses a chunk boundary.
+
 ## Proposed generation architecture
 1. Generate a reproducible regional terrain and biome field from a world seed.
 2. Derive suitable settlement locations and a road network from terrain constraints.
@@ -16,7 +40,7 @@ A warped, seeded grid sets the valley corridors and flat settlement sites. Worn 
 6. Generate reusable material textures (asphalt, soil, rock, concrete, metal, wood) with seeded algorithms.
 7. Stream local detail by chunk while keeping regional features consistent across boundaries.
 
-Rivers, lakes, tunnels, bunkers, interiors, simulated historical decay and persistent player modifications are promising proposals, not committed first-milestone requirements. World scale, finite versus effectively endless generation, cave representation and generation parameters remain open.
+Tunnels, bunkers, interiors, simulated historical decay, and persistent player modifications are longer-term proposals. Cave representation and generation parameters remain open.
 
 ## First milestone acceptance
 - Launch in a browser and fly around a generated landscape.
