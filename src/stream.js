@@ -1,19 +1,23 @@
-import { CHUNK_SIZE } from './terrain.js?v=perf-2';
+import { CHUNK_SIZE } from './terrain.js?v=perf-3';
 
 const chunkKey = (x, z) => `${x},${z}`;
 const chunkDetail = chunk => chunk.coarseProps ? 2 : chunk.coarse ? 1 : 0;
 
 export class ChunkStream {
-  constructor({ radius, detailRadius = Infinity, maxPending = 1, request, add, remove }) {
+  constructor({ radius, detailRadius = Infinity, maxPending = 1, prefetch = 0, request, add, remove }) {
     this.radius = radius;
     this.detailRadius = detailRadius;
     this.maxPending = maxPending;
+    // Extra rings loaded beyond the draw range, so crossing into a new tile reveals terrain that is already there.
+    this.prefetch = prefetch;
     this.request = request;
     this.add = add;
     this.remove = remove;
     this.active = new Map();
     this.activeDetail = new Map();
     this.wanted = new Map();
+    // Everything to keep loaded: the wanted tiles first, then the prefetch ring.
+    this.queue = new Map();
     // Requests sent to a worker and not yet received, by chunk key and detail level.
     this.pending = new Map();
     this.center = null;
@@ -21,7 +25,7 @@ export class ChunkStream {
     this.previousDetailRadius = null;
     this.propsRadius = 0;
     this.previousPropsRadius = null;
-    this.requests = this.wanted.entries();
+    this.requests = this.queue.entries();
     this.rescan = false;
   }
 
@@ -37,32 +41,44 @@ export class ChunkStream {
     this.previousPropsRadius = this.propsRadius;
 
     const candidates = [];
-    for (let dz = -this.radius; dz <= this.radius; dz++) {
-      for (let dx = -this.radius; dx <= this.radius; dx++) {
+    const reach = this.radius + this.prefetch;
+    for (let dz = -reach; dz <= reach; dz++) {
+      for (let dx = -reach; dx <= reach; dx++) {
         const distance = dx ** 2 + dz ** 2;
         // Keep every tile the circular draw range could touch from anywhere in the center tile.
         const gapX = Math.max(0, Math.abs(dx) - 1);
         const gapZ = Math.max(0, Math.abs(dz) - 1);
-        if (gapX ** 2 + gapZ ** 2 >= this.radius ** 2 && distance !== 0) continue;
+        const gap = gapX ** 2 + gapZ ** 2;
+        if (gap >= reach ** 2 && distance !== 0) continue;
         const chunk = { x: x + dx, z: z + dz, distance };
+        if (gap >= this.radius ** 2 && distance !== 0) chunk.prefetch = true;
         if (Math.max(Math.abs(dx), Math.abs(dz)) > this.detailRadius) {
           chunk.coarse = true;
-          if (gapX ** 2 + gapZ ** 2 < this.propsRadius ** 2) chunk.coarseProps = true;
+          if (gap < this.propsRadius ** 2) chunk.coarseProps = true;
         }
         candidates.push(chunk);
       }
     }
-    candidates.sort((a, b) => a.distance - b.distance);
-    this.wanted = new Map(candidates.map(chunk => [chunkKey(chunk.x, chunk.z), chunk]));
-    this.requests = this.wanted.entries();
+    // Wanted tiles load before prefetched ones, each nearest first.
+    candidates.sort((a, b) => Number(Boolean(a.prefetch)) - Number(Boolean(b.prefetch)) || a.distance - b.distance);
+    this.queue = new Map(candidates.map(chunk => [chunkKey(chunk.x, chunk.z), chunk]));
+    this.wanted = new Map(candidates.filter(chunk => !chunk.prefetch).map(chunk => [chunkKey(chunk.x, chunk.z), chunk]));
+    this.requests = this.queue.entries();
     this.rescan = false;
 
     for (const [key, resource] of this.active) {
-      if (this.wanted.has(key)) continue;
+      if (this.queue.has(key)) continue;
       this.remove(resource);
       this.active.delete(key);
       this.activeDetail.delete(key);
     }
+  }
+
+  // Wanted tiles that are not on screen yet.
+  get missing() {
+    let count = 0;
+    for (const key of this.wanted.keys()) if (!this.active.has(key)) count++;
+    return count;
   }
 
   pump() {
@@ -97,11 +113,11 @@ export class ChunkStream {
     this.pending.delete(key);
     if (this.rescan) {
       this.rescan = false;
-      this.requests = this.wanted.entries();
+      this.requests = this.queue.entries();
     }
-    const target = this.wanted.get(key);
+    const target = this.queue.get(key);
     if (!target || detail !== chunkDetail(target)) {
-      this.requests = this.wanted.entries();
+      this.requests = this.queue.entries();
       return;
     }
     const previous = this.active.get(key);

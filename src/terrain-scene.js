@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=perf-2';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=perf-2';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=perf-2';
-import { ChunkStream } from './stream.js?v=perf-2';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=perf-2';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=perf-3';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=perf-3';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=perf-3';
+import { ChunkStream } from './stream.js?v=perf-3';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=perf-3';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=perf-2', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=perf-3', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.
@@ -114,7 +114,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     // Children such as buildings and wrecks hang off an anchor at the chunk origin.
     let anchor;
     if (coarse) {
-      chunk.batchSlot = coarseBatch.add(geometry, x, z, stream.wanted.size);
+      chunk.batchSlot = coarseBatch.add(geometry, x, z, stream.queue.size);
       geometry.dispose();
       if (stops.length || wrecks.length || guardrails.length) {
         anchor = new THREE.Group();
@@ -194,6 +194,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     radius,
     detailRadius: 3,
     maxPending: count * 2,
+    prefetch: 1,
     request: ({ x, z, coarse, coarseProps }) => {
       workers[nextWorker].postMessage({ x, z, seed, coarse, coarseProps });
       nextWorker = (nextWorker + 1) % workers.length;

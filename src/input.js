@@ -1,5 +1,5 @@
-import { createGamepadControls } from './gamepad-controls.js?v=perf-2';
-import { createTouchStick } from './touch-stick.js?v=perf-2';
+import { createGamepadControls } from './gamepad-controls.js?v=perf-3';
+import { createTouchStick } from './touch-stick.js?v=perf-3';
 
 const MOVEMENT_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE',
@@ -73,11 +73,14 @@ export function createExplorerInput({ canvas, stickElement, gamepadHint, canLook
       return state;
     },
     flight(pad) {
+      // The last quarter of stick travel ramps from cruising up to top speed.
+      const t = Math.max(0, Math.min(1, (Math.hypot(stick.axes.x, stick.axes.y) - 0.75) / 0.25));
       return {
         x: axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']) || stick.axes.x || pad.moveX,
         y: axis(['KeyE'], ['KeyQ']) || pad.climb,
         z: axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']) || stick.axes.y || pad.moveZ,
         fast: held('ShiftLeft', 'ShiftRight') || pad.fast,
+        boost: t * t * (3 - 2 * t),
       };
     },
     drive(pad) {

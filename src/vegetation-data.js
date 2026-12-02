@@ -1,5 +1,5 @@
-import { roadsideClearing } from './roadside-sites.js?v=perf-2';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=perf-2';
+import { roadsideClearing } from './roadside-sites.js?v=perf-3';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=perf-3';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
@@ -69,7 +69,9 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
   };
 }
 
-export const PLANT_GROUPS = 6;
+// Groups: 0 scrub, 1 snags, 2 rocks, 3 cacti, then simplified far versions of scrub (4), snags (5) and cacti (6).
+export const PLANT_GROUPS = 7;
+export const FAR_PLANT_GROUP = [4, 5, 2, 6];
 const EMPTY = new Float32Array();
 const tints = [
   tone => [0.15 + tone * 0.10, 0.16 + tone * 0.10, 0.055 + tone * 0.07],
@@ -78,41 +80,47 @@ const tints = [
   tone => [0.12 + tone * 0.09, 0.23 + tone * 0.13, 0.10 + tone * 0.08],
 ];
 
-// Convert scattered plants into per-batch instance matrices (column-major) and linear colours.
+// Convert scattered plants into per-batch instance matrices (column-major), linear colours and sizes.
 // The worker does this once per chunk so the main thread only copies blocks when it rebatches.
+// Each batch is sorted largest first, so distance culling keeps a prefix.
 export function plantInstances({ scrub, snags, rocks = EMPTY, cacti = EMPTY }, coarse = false) {
   const groups = [scrub, snags, rocks, cacti];
-  const counts = new Uint32Array(PLANT_GROUPS * PLANT_VARIANTS);
-  const batchOf = (group, data, i) => (coarse && group < 2 ? group + 4 : group) * PLANT_VARIANTS + data[i + 6];
+  const byBatch = new Map();
   groups.forEach((data, group) => {
-    for (let i = 0; i < data.length; i += PLANT_STRIDE) counts[batchOf(group, data, i)]++;
-  });
-  const batches = [];
-  const byIndex = new Map();
-  counts.forEach((count, batch) => {
-    if (!count) return;
-    const entry = { batch, count: 0, matrices: new Float32Array(count * 16), colors: new Float32Array(count * 3) };
-    batches.push(entry);
-    byIndex.set(batch, entry);
-  });
-  groups.forEach((data, group) => {
+    const batchGroup = coarse ? FAR_PLANT_GROUP[group] : group;
     for (let i = 0; i < data.length; i += PLANT_STRIDE) {
-      const entry = byIndex.get(batchOf(group, data, i));
+      const batch = batchGroup * PLANT_VARIANTS + data[i + 6];
+      if (!byBatch.has(batch)) byBatch.set(batch, []);
+      byBatch.get(batch).push({ data, i, group });
+    }
+  });
+  return [...byBatch.keys()].sort((a, b) => a - b).map(batch => {
+    const plants = byBatch.get(batch).sort((a, b) => b.data[b.i + 4] - a.data[a.i + 4]);
+    const count = plants.length;
+    const entry = { batch, count, matrices: new Float32Array(count * 16), colors: new Float32Array(count * 3),
+      sizes: new Float32Array(count) };
+    plants.forEach(({ data, i, group }, k) => {
       const size = data[i + 4];
       const tone = data[i + 5];
       const cos = Math.cos(data[i + 3]);
       const sin = Math.sin(data[i + 3]);
-      const m = entry.count * 16;
       // Matches Object3D.updateMatrix for a Y rotation and scale (size, size * stretch, size).
       entry.matrices.set([
         cos * size, 0, -sin * size, 0,
         0, size * (0.83 + tone * 0.38), 0, 0,
         sin * size, 0, cos * size, 0,
         data[i], data[i + 1], data[i + 2], 1,
-      ], m);
-      entry.colors.set(tints[group](tone), entry.count * 3);
-      entry.count++;
-    }
+      ], k * 16);
+      entry.colors.set(tints[group](tone), k * 3);
+      entry.sizes[k] = size;
+    });
+    return entry;
   });
-  return batches;
+}
+
+// Distance at which the plant shader has fully faded a plant of this size. Mirrors vegetation.js.
+export function plantFadeRange(size, objectDistance, defaultDistance) {
+  const small = Math.min(objectDistance, Math.max(defaultDistance, Math.min(370, objectDistance * 0.6)));
+  const t = Math.max(0, Math.min(1, (size - 0.8) / (1.45 - 0.8)));
+  return small + (objectDistance - small) * t * t * (3 - 2 * t);
 }

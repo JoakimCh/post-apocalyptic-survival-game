@@ -187,3 +187,54 @@ test('the GPU comparison covers resolution, the detail shader, and antialiasing 
   assert.equal(takeSweep(storage), null);
   assert.equal(saveSweep({}, { setItem() { throw new Error('blocked'); } }), false);
 });
+
+test('plants past their fade range are left out and distant plants switch to simplified shapes', async () => {
+  const { FAR_PLANT_DISTANCE } = await import('../src/vegetation.js');
+  const { plantFadeRange } = await import('../src/vegetation-data.js');
+  // Small plants fade out by 370 m at 1024 m object distance. The largest stay until the full distance.
+  assert.equal(plantFadeRange(0.5, 1024, 160), 370);
+  assert.equal(plantFadeRange(2, 1024, 160), 1024);
+  assert.equal(plantFadeRange(0.5, 160, 160), 160);
+
+  const scene = new THREE.Scene();
+  const update = createVegetation(42, scene);
+  // Two shrubs in variant 0: one small, one large. Sorted largest first by the worker.
+  const scrub = Float32Array.of(10, 0, 10, 0, 0.5, 0.5, 0, 20, 0, 20, 0, 2, 0.5, 0);
+  const plants = plantInstances({ scrub, snags: new Float32Array() });
+  assert.deepEqual([...plants[0].sizes], [2, 0.5]);
+  const near = { x: 0, z: 0, plants };
+  const far = { x: 640, z: 0, plants };
+  update(0, 0, [near, far], 1024);
+  const meshes = new Map(scene.children.map(mesh => [mesh.geometry, mesh]));
+  const counts = [...meshes.values()].map(mesh => mesh.count);
+  // Near: both plants with full shapes. Far (512 m gap): only the large plant, in the far batch.
+  assert.deepEqual(counts.sort(), [1, 2]);
+  const farMesh = [...meshes.values()].find(mesh => mesh.count === 1);
+  const nearMesh = [...meshes.values()].find(mesh => mesh.count === 2);
+  assert.ok(farMesh.geometry.index.count < nearMesh.geometry.index.count / 2);
+  assert.ok(512 >= FAR_PLANT_DISTANCE);
+
+  // Changing only the object distance rebatches with the new fade ranges.
+  update(0, 0, [near, far], 640);
+  assert.equal(farMesh.count, 0);
+});
+
+test('the stream preloads a ring beyond the draw range without counting it as missing', () => {
+  const requested = [];
+  const stream = new ChunkStream({
+    radius: 2, prefetch: 1, maxPending: 100,
+    request: chunk => requested.push(chunk), add: chunk => chunk, remove: () => {},
+  });
+  stream.update(0, 0);
+  stream.pump();
+  assert.ok(stream.queue.size > stream.wanted.size);
+  // Every wanted tile is requested before any prefetch tile.
+  const firstPrefetch = requested.findIndex(chunk => chunk.prefetch);
+  assert.equal(firstPrefetch, stream.wanted.size);
+  for (const chunk of requested.splice(0, stream.wanted.size)) stream.receive(chunk);
+  assert.equal(stream.missing, 0);
+  for (const chunk of requested.splice(0)) stream.receive(chunk);
+  // Moving one tile east only needs tiles that were already preloaded.
+  stream.update(CHUNK_SIZE, 0);
+  assert.equal(stream.missing, 0);
+});

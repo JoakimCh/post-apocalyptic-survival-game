@@ -1,8 +1,8 @@
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=perf-2';
-import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=perf-2';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=perf-2';
-import { createHorizonGrid } from './horizon-grid.js?v=perf-2';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=perf-2';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=perf-3';
+import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=perf-3';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=perf-3';
+import { createHorizonGrid } from './horizon-grid.js?v=perf-3';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=perf-3';
 
 let region;
 let horizon;
@@ -31,7 +31,7 @@ function buildTerrainChunk({ x, z, seed, coarse, coarseProps }) {
   const plants = hasProps ? plantInstances(scatterVegetation(x, z, seed, positions, coarse, region, nearby), coarse) : [];
   const transfer = [positions.buffer, normals.buffer, colors.buffer, horizon.buffer, roadCoordinates.buffer];
   if (!coarse) transfer.push(weights.buffer);
-  for (const { matrices, colors } of plants) transfer.push(matrices.buffer, colors.buffer);
+  for (const { matrices, colors, sizes } of plants) transfer.push(matrices.buffer, colors.buffer, sizes.buffer);
   self.postMessage({ type: 'chunk', x, z, coarse, coarseProps, positions, normals, colors, horizon, roadCoordinates,
     weights: coarse ? null : weights, stops, plants,
     wrecks: hasProps ? wrecksForChunk(x, z, seed, region).filter(clearOfStops) : [],
