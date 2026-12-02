@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { randomAt } from './terrain-noise.js?v=buildings-1';
+import { randomAt } from './terrain-noise.js?v=buildings-2';
 
 const SIZE = 128;
 const PERIOD = {
@@ -7,47 +7,71 @@ const PERIOD = {
   timber: [1.2, 2], flooring: [1.8, 1.8], broken: [0.8, 0.8],
 };
 
+const smooth = t => t * t * (3 - 2 * t);
+
+// Tileable value noise with separate cell counts across and down, so streaks can be long and thin.
+function noise(x, y, cellsX, cellsY, salt) {
+  const gx = x / SIZE * cellsX;
+  const gy = y / SIZE * cellsY;
+  const ix = Math.floor(gx);
+  const iy = Math.floor(gy);
+  const tx = smooth(gx - ix);
+  const ty = smooth(gy - iy);
+  const at = (cx, cy) => randomAt(((cx % cellsX) + cellsX) % cellsX, ((cy % cellsY) + cellsY) % cellsY, salt);
+  const top = at(ix, iy) + (at(ix + 1, iy) - at(ix, iy)) * tx;
+  const bottom = at(ix, iy + 1) + (at(ix + 1, iy + 1) - at(ix, iy + 1)) * tx;
+  return top + (bottom - top) * ty;
+}
+
+// A few octaves of smooth noise, centred on zero. Replaces per-pixel random grain, which shimmers.
+function mottle(x, y, cells, salt) {
+  return (noise(x, y, cells, cells, salt) + 0.5 * noise(x, y, cells * 2, cells * 2, salt + 1) +
+    0.25 * noise(x, y, cells * 4, cells * 4, salt + 2)) / 1.75 - 0.5;
+}
+
 // Shared, tileable grayscale surfaces. The building palette supplies the material color.
 export function buildingTexturePixels(kind, weathered = false) {
   const pixels = new Uint8Array(SIZE * SIZE * 4);
   for (let y = 0; y < SIZE; y++) {
-    const v = y / SIZE;
     const row = Math.floor(y / 8);
     for (let x = 0; x < SIZE; x++) {
-      const u = x / SIZE;
-      const grain = randomAt(x, y, 4201) - 0.5;
-      const stain = Math.sin(u * 6.283 * 3 + Math.sin(v * 6.283 * 2))
-        * Math.cos(v * 6.283 + Math.cos(u * 6.283 * 2));
-      const fine = Math.sin((u * 4 - v * 3) * 6.283 + 0.65 * Math.cos(v * 6.283 * 7));
-      let tone = 219 + 24 * grain + 12 * stain;
+      const grain = mottle(x, y, 16, 4201);
+      const blotch = mottle(x, y, 4, 4301);
+      let tone = 219 + 30 * grain + 18 * blotch;
       if (kind === 'brick') {
         const shifted = (x + (row % 2) * 8) % SIZE;
         const brick = randomAt(Math.floor(shifted / 16), row, 1971);
         const joint = y % 8 === 0 || shifted % 16 === 0;
         const edge = y % 8 === 1 || shifted % 16 === 1;
-        tone = joint ? 129 + grain * 21 : 174 + 52 * brick + 27 * grain + (edge ? 17 : 0);
-        tone += fine * 7;
+        tone = joint ? 132 + grain * 30 : 176 + 50 * brick + 22 * grain + 12 * blotch + (edge ? 14 : 0);
+        // An occasional chipped or missing brick.
+        if (!joint && randomAt(Math.floor(shifted / 16), row, 2203) > 0.988) tone = 150 + 26 * grain;
       } else if (kind === 'timber') {
-        tone += Math.sin(u * 6.283 * 22 + v * 2 * Math.sin(v * 6.283)) * 15;
+        tone += Math.sin(x / SIZE * 6.283 * 22 + 2 * noise(x, y, 4, 2, 4401)) * 13;
         if (x % 32 < 2) tone -= 58;
       } else if (kind === 'roof') {
-        tone = 153 + 55 * grain + 18 * stain;
+        tone = 153 + 50 * grain + 24 * blotch;
         if (x % 64 < 2 || y % 32 < 2) tone -= 33;
       } else if (kind === 'flooring') {
         if (x % 32 < 2 || y % 32 < 2) tone -= 47;
-        tone += 7 * fine;
+        tone += 10 * blotch;
       } else if (kind === 'broken') {
-        tone = 140 + 67 * grain + 29 * stain + 21 * fine;
+        tone = 140 + 70 * grain + 30 * blotch;
       } else {
-        const pock = randomAt(x, y, 3097);
-        if (pock > 0.982) tone -= 70;
-        if (x < 2 || y < 2) tone -= 19;
+        // Cast concrete: faint formwork joints every metre and a grid of filled tie holes.
+        tone = 214 + 26 * grain + 22 * blotch;
+        if (y % 51 < 1) tone -= 16;
+        const tieX = x % 64 - 32;
+        const tieY = y % 64 - 25;
+        if (tieX * tieX + tieY * tieY < 5) tone -= 34;
+        if (randomAt(x, y, 3097) > 0.992) tone -= 40;
       }
       if (weathered) {
-        const streak = 0.5 + 0.5 * Math.sin(u * 6.283 * 9 + 0.28 * fine);
-        tone -= 32 * Math.max(0, stain) + 24 * streak * (0.6 + 0.4 * Math.cos(v * 6.283));
-        if (stain > 0.38 && grain > 0.24) tone += 36;
-        if (Math.abs(fine) < 0.085 && stain > 0.24) tone -= 46;
+        // Rain streaks: long, thin and uneven, darker towards the bottom of each run.
+        const streak = noise(x, y, 24, 2, 4501);
+        const run = noise(x, y, 6, 3, 4601);
+        tone -= 46 * Math.max(0, streak - 0.48) * (0.5 + run);
+        tone -= 20 * Math.max(0, blotch);
       }
       const i = (y * SIZE + x) * 4;
       pixels.fill(Math.max(0, Math.min(255, Math.round(tone))), i, i + 3);
@@ -70,16 +94,23 @@ export function buildingSurfaceMaterial(kind, weathered) {
   const period = new THREE.Vector2(...PERIOD[kind]);
   material.onBeforeCompile = shader => {
     shader.uniforms.buildingTexturePeriod = { value: period };
-    shader.vertexShader = 'uniform vec2 buildingTexturePeriod;\n' + shader.vertexShader.replace(
-      '#include <uv_vertex>', `#include <uv_vertex>
+    shader.vertexShader = 'uniform vec2 buildingTexturePeriod;\nattribute vec2 buildingSpan;\nvarying vec3 buildingGrime;\n' +
+      shader.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+      buildingGrime = vec3(1e3, 1e3, 0.0);
       #if defined(USE_MAP) && defined(USE_INSTANCING)
         vec3 tilePosition = (instanceMatrix * vec4(position, 1.0)).xyz;
         vec3 face = abs(normal);
         vec2 tile = face.y > 0.5 ? tilePosition.xz :
           (face.x > 0.5 ? tilePosition.zy : tilePosition.xy);
         vMapUv = tile / buildingTexturePeriod;
-      #endif`,
-    );
+        // Height above the building's base and below its roof, on vertical faces only.
+        buildingGrime = vec3(tilePosition.y - buildingSpan.x, buildingSpan.y - tilePosition.y, 1.0 - step(0.5, face.y));
+      #endif`);
+    shader.fragmentShader = 'varying vec3 buildingGrime;\n' + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      // Splashed dirt along the foot of walls and a damp stain under the roof edge.
+      float grime = mix(0.72, 1.0, smoothstep(0.0, 1.3, buildingGrime.x)) *
+        mix(0.86, 1.0, smoothstep(0.05, 0.75, buildingGrime.y));
+      diffuseColor.rgb *= mix(1.0, grime, buildingGrime.z);`);
   };
   return material;
 }

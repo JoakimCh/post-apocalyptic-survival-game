@@ -1,40 +1,40 @@
-import { createCityLighting } from './city-lighting.js?v=buildings-1';
-import { createCityLampUniforms } from './city-lamps.js?v=buildings-1';
-import { cityGallery, galleryLink } from './city-gallery.js?v=buildings-1';
-import { Foreground } from './foreground.js?v=buildings-1';
-import { createCarHeadlights } from './car-headlights.js?v=buildings-1';
-import { createWorldDefinition } from './world-definition.js?v=buildings-1';
-import { createWorldMap } from './world-map.js?v=buildings-1';
-import { createRoadsideModels } from './roadside-models.js?v=buildings-1';
-import { roadsideStopAt } from './roadside-sites.js?v=buildings-1';
-import { createMosaicWater } from './mosaic-features.js?v=buildings-1';
+import { createCityLighting } from './city-lighting.js?v=buildings-2';
+import { createCityLampUniforms } from './city-lamps.js?v=buildings-2';
+import { cityGallery, galleryLink } from './city-gallery.js?v=buildings-2';
+import { Foreground } from './foreground.js?v=buildings-2';
+import { createCarHeadlights } from './car-headlights.js?v=buildings-2';
+import { createWorldDefinition } from './world-definition.js?v=buildings-2';
+import { createWorldMap } from './world-map.js?v=buildings-2';
+import { createRoadsideModels } from './roadside-models.js?v=buildings-2';
+import { roadsideStopAt } from './roadside-sites.js?v=buildings-2';
+import { createMosaicWater } from './mosaic-features.js?v=buildings-2';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=buildings-1';
-import { createTerrainMaterials } from './surface.js?v=buildings-1';
-import { createVegetation } from './vegetation.js?v=buildings-1';
-import { createAtmosphere } from './sky.js?v=buildings-1';
-import { createDistantTerrain } from './distant-terrain.js?v=buildings-1';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=buildings-1';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=buildings-1';
-import { createVehicleModels } from './vehicle-models.js?v=buildings-1';
-import { createCarAudio } from './car-audio.js?v=buildings-1';
-import { createDrivetrain } from './drivetrain.js?v=buildings-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=buildings-1';
-import { createTerrainScene } from './terrain-scene.js?v=buildings-1';
-import { createExplorerInput } from './input.js?v=buildings-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=buildings-1';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=buildings-1';
-import { createBlobShadow } from './blob-shadows.js?v=buildings-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=buildings-1';
-import { createSurvivor } from './survivor-model.js?v=buildings-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=buildings-1';
-import { createSurvivorController } from './survivor-controller.js?v=buildings-1';
-import { findCarSpot } from './car-summon.js?v=buildings-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=buildings-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=buildings-2';
+import { createTerrainMaterials } from './surface.js?v=buildings-2';
+import { createVegetation } from './vegetation.js?v=buildings-2';
+import { createAtmosphere } from './sky.js?v=buildings-2';
+import { createDistantTerrain } from './distant-terrain.js?v=buildings-2';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=buildings-2';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=buildings-2';
+import { createVehicleModels } from './vehicle-models.js?v=buildings-2';
+import { createCarAudio } from './car-audio.js?v=buildings-2';
+import { createDrivetrain } from './drivetrain.js?v=buildings-2';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=buildings-2';
+import { createTerrainScene } from './terrain-scene.js?v=buildings-2';
+import { createExplorerInput } from './input.js?v=buildings-2';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=buildings-2';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=buildings-2';
+import { createBlobShadow } from './blob-shadows.js?v=buildings-2';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=buildings-2';
+import { createSurvivor } from './survivor-model.js?v=buildings-2';
+import { createSurvivorAnimator } from './survivor-animation.js?v=buildings-2';
+import { createSurvivorController } from './survivor-controller.js?v=buildings-2';
+import { findCarSpot } from './car-summon.js?v=buildings-2';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=buildings-2';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=buildings-1';
+} from './explorer-url.js?v=buildings-2';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -225,10 +225,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=buildings-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=buildings-2');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=buildings-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=buildings-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=buildings-2');
+    const { plantColliders } = await import('./plant-colliders.js?v=buildings-2');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);

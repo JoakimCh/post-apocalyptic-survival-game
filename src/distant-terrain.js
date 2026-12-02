@@ -1,8 +1,8 @@
-import { useEmptyPixels } from './foreground.js?v=buildings-1';
+import { useEmptyPixels } from './foreground.js?v=buildings-2';
 import * as THREE from 'three';
-import { HORIZON_GRID_STEP } from './terrain.js?v=buildings-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=buildings-1';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=buildings-1';
+import { HORIZON_GRID_STEP } from './terrain.js?v=buildings-2';
+import { terrainDistanceFade } from './terrain-fade.js?v=buildings-2';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=buildings-2';
 
 const GRID_STEP = HORIZON_GRID_STEP;
 const HALF_WIDTH = 4096;

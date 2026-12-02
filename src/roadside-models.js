@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=buildings-1';
-import { applyCityLamps } from './city-lamps.js?v=buildings-1';
-import { randomAt } from './terrain-noise.js?v=buildings-1';
-import { buildingFinishes } from './modular-building.js?v=buildings-1';
-import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=buildings-1';
+import { buildingSurfaceMaterial } from './building-textures.js?v=buildings-2';
+import { applyCityLamps } from './city-lamps.js?v=buildings-2';
+import { randomAt } from './terrain-noise.js?v=buildings-2';
+import { buildingFinishes } from './modular-building.js?v=buildings-2';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=buildings-2';
 
 const finishes = [
   { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },
@@ -88,7 +88,7 @@ export function createRoadsideModels(cityLamps) {
         for (const part of roadsideModularParts(building)) {
           if (!part.visible) continue;
           const box = { x: part.x, y: part.y, z: part.z, w: part.width, h: part.height, d: part.length,
-            color: palette[part.finish], pitch: part.pitch };
+            color: palette[part.finish], pitch: part.pitch, base: y, top: y + height };
           const wall = part.finish === 'wall' || part.finish === 'accent';
           const kind = wall ? style : {
             floor: 'flooring', roof: 'roof', foundation: 'concrete', door: 'timber', board: 'timber', damage: 'broken',
@@ -195,7 +195,13 @@ export function createRoadsideModels(cityLamps) {
     }
 
     function drawBoxes(boxParts, material = boxesMaterial) {
-      const mesh = new THREE.InstancedMesh(cube, material, boxParts.length);
+      // Each box knows its building's base and roof height, for grime near the ground and under the roof.
+      const geometry = cube.clone();
+      const span = new Float32Array(boxParts.length * 2);
+      const fallback = site.buildings[0].y;
+      boxParts.forEach(({ base = fallback, top = fallback + 3.2 }, i) => span.set([base, top], i * 2));
+      geometry.setAttribute('buildingSpan', new THREE.InstancedBufferAttribute(span, 2));
+      const mesh = new THREE.InstancedMesh(geometry, material, boxParts.length);
       boxParts.forEach(({ x, y, z, w, h, d, color, pitch }, i) => {
         transform.position.set(x, y, z);
         transform.scale.set(w, h, d);
@@ -260,8 +266,10 @@ export function createRoadsideModels(cityLamps) {
         interior.visible = (camera.x - site.x) ** 2 + (camera.z - site.z) ** 2 < 100 ** 2;
       },
       dispose() {
-        for (const mesh of meshes) mesh.dispose();
-        interior?.dispose();
+        for (const mesh of [...meshes, interior].filter(Boolean)) {
+          mesh.geometry.dispose();
+          mesh.dispose();
+        }
         gravelGeometry.dispose();
       },
     };
