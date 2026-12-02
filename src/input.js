@@ -1,5 +1,5 @@
-import { createGamepadControls } from './gamepad-controls.js?v=perf-9';
-import { createTouchStick } from './touch-stick.js?v=perf-9';
+import { createGamepadControls } from './gamepad-controls.js?v=perf-10';
+import { createTouchStick } from './touch-stick.js?v=perf-10';
 
 const MOVEMENT_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE',

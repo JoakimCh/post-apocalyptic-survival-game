@@ -1,8 +1,8 @@
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=perf-9';
-import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=perf-9';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=perf-9';
-import { createHorizonGrid } from './horizon-grid.js?v=perf-9';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=perf-9';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=perf-10';
+import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=perf-10';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=perf-10';
+import { createHorizonGrid } from './horizon-grid.js?v=perf-10';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=perf-10';
 
 let region;
 let horizon;

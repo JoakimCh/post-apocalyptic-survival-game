@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BONE_NAMES } from './survivor-model.js?v=perf-9';
+import { BONE_NAMES } from './survivor-model.js?v=perf-10';
 
 // Procedural animation for the survivor. Each state builds a target pose from code (bone Euler
 // angles plus a hips offset and body pitch); the animator eases every bone towards it, so

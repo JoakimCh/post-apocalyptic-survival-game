@@ -15,7 +15,7 @@ export const CAR_CAMERA = {
 };
 
 export function createFollowCamera(camera, groundAt) {
-  const state = { heading: 0, height: 0, eyeY: 0, pitch: 0, ready: false };
+  const state = { heading: 0, height: 0, floor: undefined, pitch: 0, ready: false };
 
   return {
     state,
@@ -27,6 +27,7 @@ export function createFollowCamera(camera, groundAt) {
     update(delta, target, heading, settings, pitch = 0) {
       const { distance, height, lookHeight, lookAhead, headingSeconds, heightSeconds, groundClearance } = settings;
       if (!state.ready) {
+        state.floor = undefined;
         state.heading = heading;
         state.height = target.y;
         state.pitch = pitch;
@@ -43,11 +44,11 @@ export function createFollowCamera(camera, groundAt) {
       const eyeZ = target.z + cos * distance * Math.cos(state.pitch);
       const desiredY = state.height + height - pitchOffset;
       const floor = groundAt(eyeX, eyeZ) + groundClearance;
-      const eyeY = Math.max(desiredY, floor);
-      // Rise over terrain quickly, settle back down gently.
-      state.eyeY = state.eyeY && Math.abs(state.eyeY - eyeY) < 20
-        ? damp(state.eyeY, eyeY, eyeY > state.eyeY ? 0.06 : 0.25, delta) : eyeY;
-      camera.position.set(eyeX, Math.max(state.eyeY, floor - 0.6), eyeZ);
+      // Only the lift over terrain is smoothed: rise over a ridge quickly, settle back gently.
+      // Following the target itself stays direct, so diving or climbing does not leave the camera behind.
+      state.floor = state.floor !== undefined && Math.abs(state.floor - floor) < 20
+        ? damp(state.floor, floor, floor > state.floor ? 0.05 : 0.3, delta) : floor;
+      camera.position.set(eyeX, Math.max(desiredY, state.floor, floor - 0.6), eyeZ);
       camera.lookAt(target.x - sin * lookAhead, state.height + lookHeight, target.z - cos * lookAhead);
     },
   };

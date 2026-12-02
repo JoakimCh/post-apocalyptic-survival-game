@@ -1,35 +1,35 @@
-import { Foreground } from './foreground.js?v=perf-9';
-import { createCarHeadlights } from './car-headlights.js?v=perf-9';
-import { createWorldDefinition } from './world-definition.js?v=perf-9';
-import { createWorldMap } from './world-map.js?v=perf-9';
-import { createRoadsideModels } from './roadside-models.js?v=perf-9';
-import { roadsideStopAt } from './roadside-sites.js?v=perf-9';
-import { createMosaicWater } from './mosaic-features.js?v=perf-9';
+import { Foreground } from './foreground.js?v=perf-10';
+import { createCarHeadlights } from './car-headlights.js?v=perf-10';
+import { createWorldDefinition } from './world-definition.js?v=perf-10';
+import { createWorldMap } from './world-map.js?v=perf-10';
+import { createRoadsideModels } from './roadside-models.js?v=perf-10';
+import { roadsideStopAt } from './roadside-sites.js?v=perf-10';
+import { createMosaicWater } from './mosaic-features.js?v=perf-10';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=perf-9';
-import { createTerrainMaterials } from './surface.js?v=perf-9';
-import { createVegetation } from './vegetation.js?v=perf-9';
-import { createAtmosphere } from './sky.js?v=perf-9';
-import { createDistantTerrain } from './distant-terrain.js?v=perf-9';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=perf-9';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=perf-9';
-import { createVehicleModels } from './vehicle-models.js?v=perf-9';
-import { createCarAudio } from './car-audio.js?v=perf-9';
-import { createDrivetrain } from './drivetrain.js?v=perf-9';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=perf-9';
-import { createTerrainScene } from './terrain-scene.js?v=perf-9';
-import { createExplorerInput } from './input.js?v=perf-9';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=perf-9';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=perf-9';
-import { createSurvivor } from './survivor-model.js?v=perf-9';
-import { createSurvivorAnimator } from './survivor-animation.js?v=perf-9';
-import { createSurvivorController } from './survivor-controller.js?v=perf-9';
-import { findCarSpot } from './car-summon.js?v=perf-9';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=perf-9';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=perf-10';
+import { createTerrainMaterials } from './surface.js?v=perf-10';
+import { createVegetation } from './vegetation.js?v=perf-10';
+import { createAtmosphere } from './sky.js?v=perf-10';
+import { createDistantTerrain } from './distant-terrain.js?v=perf-10';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=perf-10';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=perf-10';
+import { createVehicleModels } from './vehicle-models.js?v=perf-10';
+import { createCarAudio } from './car-audio.js?v=perf-10';
+import { createDrivetrain } from './drivetrain.js?v=perf-10';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=perf-10';
+import { createTerrainScene } from './terrain-scene.js?v=perf-10';
+import { createExplorerInput } from './input.js?v=perf-10';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=perf-10';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=perf-10';
+import { createSurvivor } from './survivor-model.js?v=perf-10';
+import { createSurvivorAnimator } from './survivor-animation.js?v=perf-10';
+import { createSurvivorController } from './survivor-controller.js?v=perf-10';
+import { findCarSpot } from './car-summon.js?v=perf-10';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=perf-10';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=perf-9';
+} from './explorer-url.js?v=perf-10';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -95,6 +95,8 @@ function start() {
   // The player-controlled survivor starts flying where the view starts. The camera orbits him.
   let cameraYaw = saved.yaw ?? 0.40;
   let cameraPitch = THREE.MathUtils.clamp(saved.pitch ?? -0.35, -1.2, 0.5);
+  // Manual looking (drag or right stick) pauses the camera's automatic swing behind him.
+  let manualLookUntil = 0;
   const pixelRatio = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO);
   const resolution = createAdaptiveResolution({ max: pixelRatio });
   renderer.setPixelRatio(pixelRatio);
@@ -194,18 +196,18 @@ function start() {
   survivorRoot.position.set(survivor.state.x, survivor.state.y, survivor.state.z);
   survivorRoot.rotation.y = survivor.state.yaw;
   animateSurvivor.update(0.5, survivor.animation());
-  const WALK_CAMERA = { distance: 4.4, height: 2.0, lookHeight: 1.45, lookAhead: 0, headingSeconds: 0.05, heightSeconds: 0.12, groundClearance: 0.6 };
-  const FLY_CAMERA = { distance: 6.5, height: 2.0, lookHeight: 1.1, lookAhead: 0, headingSeconds: 0.05, heightSeconds: 0.06, groundClearance: 0.8 };
+  const WALK_CAMERA = { distance: 4.4, height: 2.0, lookHeight: 1.45, lookAhead: 0, headingSeconds: 0.05, heightSeconds: 0.08, groundClearance: 0.6 };
+  const FLY_CAMERA = { distance: 6.5, height: 2.0, lookHeight: 1.1, lookAhead: 0, headingSeconds: 0.05, heightSeconds: 0.012, groundClearance: 0.8 };
   // Close enough to reach a door: within about 3.5 m of the car body.
   const nearCar = () => Math.hypot(survivor.state.x - car.x, survivor.state.z - car.z) < 5.8 &&
     Math.abs(survivor.state.y - carMesh.position.y) < 3;
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=perf-9');
+    vehiclePhysics = await import('./rapier-driving.js?v=perf-10');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=perf-9');
-    const { plantColliders } = await import('./plant-colliders.js?v=perf-9');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=perf-10');
+    const { plantColliders } = await import('./plant-colliders.js?v=perf-10');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -222,6 +224,7 @@ function start() {
     canLook: () => !sceneLocked(),
     look(dx, dy) {
       cameraYaw -= dx * 0.005;
+      manualLookUntil = performance.now() + 1500;
       cameraPitch = THREE.MathUtils.clamp(cameraPitch - dy * 0.004, -1.2, 0.5);
     },
   });
@@ -856,8 +859,21 @@ function start() {
     carAudio.update(carTelemetry, speed, loose, carSlide);
   }
 
+  // Swing the camera in behind him as he moves, so turning him turns the view and the D-pad alone
+  // can look around. Walking towards the camera keeps the view, so pressing back does not spin him.
+  function followMovement(delta, now) {
+    const { yaw, vx, vz, mode } = survivor.state;
+    const speed = Math.hypot(vx, vz);
+    if (now < manualLookUntil || speed < 0.3) return;
+    const behind = Math.atan2(Math.sin(yaw - cameraYaw), Math.cos(yaw - cameraYaw));
+    if (Math.abs(behind) > 2.3) return;
+    const rate = (mode === 'fly' ? 2.2 : 1.7) * Math.min(1, speed / 2);
+    cameraYaw += behind * (1 - Math.exp(-delta * rate));
+  }
+
   // One frame of play: controls, a shared physics step for the survivor and the car, then poses and camera.
   function play(delta, now, pad) {
+    if (pad.lookX || pad.lookY) manualLookUntil = now + 1500;
     cameraYaw -= pad.lookX * delta * 2.3;
     cameraPitch = THREE.MathUtils.clamp(cameraPitch - pad.lookY * delta * 1.9, -1.2, 0.5);
     if (driving) driveCar(delta, pad);
@@ -868,6 +884,7 @@ function start() {
       intent.jump = jumpRequested || pad.jump;
       jumpRequested = false;
       survivor.update(delta, intent, cameraYaw);
+      followMovement(delta, now);
     }
     let alpha = 1;
     if (physics) {

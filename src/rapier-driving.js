@@ -1,7 +1,7 @@
-import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=perf-9';
-import { ROAD_HALF_WIDTH, terrainAt } from './terrain.js?v=perf-9';
-import { createDrivetrain } from './drivetrain.js?v=perf-9';
-import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=perf-9';
+import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=perf-10';
+import { ROAD_HALF_WIDTH, terrainAt } from './terrain.js?v=perf-10';
+import { createDrivetrain } from './drivetrain.js?v=perf-10';
+import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=perf-10';
 
 export { loadRapier };
 
