@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { configureDinerLighting } from './diner-lighting.js?v=backdrop-fix-1';
-import { createRoomLighting } from './city-surface-lighting.js?v=backdrop-fix-1';
-import { modularStoreyHeights } from './modular-building.js?v=backdrop-fix-1';
-import { smoothstep } from './world-time.js?v=backdrop-fix-1';
+import { configureDinerLighting } from './diner-lighting.js?v=lighting-bench-1';
+import { createRoomLighting } from './city-surface-lighting.js?v=lighting-bench-1';
+import { modularStoreyHeights } from './modular-building.js?v=lighting-bench-1';
+import { smoothstep } from './world-time.js?v=lighting-bench-1';
 
 const ACTIVE_LIGHTS = 8;
 const FADE_SECONDS = 0.26;

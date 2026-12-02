@@ -1,39 +1,39 @@
-import { createCityLighting } from './city-lighting.js?v=backdrop-fix-1';
-import { cityGallery, galleryLink } from './city-gallery.js?v=backdrop-fix-1';
-import { Foreground } from './foreground.js?v=backdrop-fix-1';
-import { createCarHeadlights } from './car-headlights.js?v=backdrop-fix-1';
-import { createWorldDefinition } from './world-definition.js?v=backdrop-fix-1';
-import { createWorldMap } from './world-map.js?v=backdrop-fix-1';
-import { createRoadsideModels } from './roadside-models.js?v=backdrop-fix-1';
-import { roadsideStopAt } from './roadside-sites.js?v=backdrop-fix-1';
-import { createMosaicWater } from './mosaic-features.js?v=backdrop-fix-1';
+import { createCityLighting } from './city-lighting.js?v=lighting-bench-1';
+import { cityGallery, galleryLink } from './city-gallery.js?v=lighting-bench-1';
+import { Foreground } from './foreground.js?v=lighting-bench-1';
+import { createCarHeadlights } from './car-headlights.js?v=lighting-bench-1';
+import { createWorldDefinition } from './world-definition.js?v=lighting-bench-1';
+import { createWorldMap } from './world-map.js?v=lighting-bench-1';
+import { createRoadsideModels } from './roadside-models.js?v=lighting-bench-1';
+import { roadsideStopAt } from './roadside-sites.js?v=lighting-bench-1';
+import { createMosaicWater } from './mosaic-features.js?v=lighting-bench-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=backdrop-fix-1';
-import { createTerrainMaterials } from './surface.js?v=backdrop-fix-1';
-import { createVegetation } from './vegetation.js?v=backdrop-fix-1';
-import { createAtmosphere } from './sky.js?v=backdrop-fix-1';
-import { createDistantTerrain } from './distant-terrain.js?v=backdrop-fix-1';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=backdrop-fix-1';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=backdrop-fix-1';
-import { createVehicleModels } from './vehicle-models.js?v=backdrop-fix-1';
-import { createCarAudio } from './car-audio.js?v=backdrop-fix-1';
-import { createDrivetrain } from './drivetrain.js?v=backdrop-fix-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=backdrop-fix-1';
-import { createTerrainScene } from './terrain-scene.js?v=backdrop-fix-1';
-import { createExplorerInput } from './input.js?v=backdrop-fix-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=backdrop-fix-1';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=backdrop-fix-1';
-import { createBlobShadow } from './blob-shadows.js?v=backdrop-fix-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=backdrop-fix-1';
-import { createSurvivor } from './survivor-model.js?v=backdrop-fix-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=backdrop-fix-1';
-import { createSurvivorController } from './survivor-controller.js?v=backdrop-fix-1';
-import { findCarSpot } from './car-summon.js?v=backdrop-fix-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=backdrop-fix-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=lighting-bench-1';
+import { createTerrainMaterials } from './surface.js?v=lighting-bench-1';
+import { createVegetation } from './vegetation.js?v=lighting-bench-1';
+import { createAtmosphere } from './sky.js?v=lighting-bench-1';
+import { createDistantTerrain } from './distant-terrain.js?v=lighting-bench-1';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=lighting-bench-1';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=lighting-bench-1';
+import { createVehicleModels } from './vehicle-models.js?v=lighting-bench-1';
+import { createCarAudio } from './car-audio.js?v=lighting-bench-1';
+import { createDrivetrain } from './drivetrain.js?v=lighting-bench-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=lighting-bench-1';
+import { createTerrainScene } from './terrain-scene.js?v=lighting-bench-1';
+import { createExplorerInput } from './input.js?v=lighting-bench-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=lighting-bench-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=lighting-bench-1';
+import { createBlobShadow } from './blob-shadows.js?v=lighting-bench-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=lighting-bench-1';
+import { createSurvivor } from './survivor-model.js?v=lighting-bench-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=lighting-bench-1';
+import { createSurvivorController } from './survivor-controller.js?v=lighting-bench-1';
+import { findCarSpot } from './car-summon.js?v=lighting-bench-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=lighting-bench-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=backdrop-fix-1';
+} from './explorer-url.js?v=lighting-bench-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -224,10 +224,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=backdrop-fix-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=lighting-bench-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=backdrop-fix-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=backdrop-fix-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=lighting-bench-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=lighting-bench-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -705,7 +705,7 @@ function start() {
     const to = city ? { x: city.x, z: city.z } : worldAtRegion(1.05, 0.48, seed);
     const diner = city?.buildings.find(site => site.buildings[0].type === 'diner');
     const doorX = diner && diner.x + diner.rightX * (diner.buildings[0].modular.door + 1 - diner.buildings[0].width / 2);
-    const durationMs = diner ? 28_000 : city ? 20_000 : FLIGHT_DURATION_MS;
+    const durationMs = diner ? 18_000 : city ? 14_000 : FLIGHT_DURATION_MS;
     const hour = city ? 0 : 12;
     const yaw = Math.atan2(from.x - to.x, from.z - to.z);
     // Measure at a fixed render scale so runs stay comparable.
@@ -725,7 +725,7 @@ function start() {
       antialias,
       detailShader: config?.detail ?? true,
       browser: navigator.userAgent,
-    }, durationMs);
+    }, durationMs, city ? 2500 : undefined);
     benchmark = { origin, from, to, yaw, run, hour, diner, doorX, cityLighting: config?.cityLighting, detail: config?.detail ?? true };
     benchmarkProgress.max = durationMs / 1000;
     input.clear();
@@ -803,8 +803,10 @@ function start() {
     benchmarkLauncher = compareCityLights;
     const origin = { position: camera.position.clone(), rotation: camera.rotation.clone(), hour: worldHourAt(performance.now()) };
     const scale = fixedScale() ?? pixelRatio;
-    const configs = [...cityLightingSelect.options].filter(option => !option.hasAttribute('data-skip-night-benchmark'))
+    const forward = [...cityLightingSelect.options].filter(option => !option.hasAttribute('data-skip-night-benchmark'))
       .map(option => ({ cityLighting: option.value, label: option.text, antialias, scale, detail: graphics.detail }));
+    // Run every mode forward, then again in reverse, and average: this cancels out order and heat.
+    const configs = [...forward, ...forward.toReversed()];
     sweep = { city: true, configs, index: 0, runs: [], first: null, origin, returnUrl: viewUrl().href };
     flightMenuPanel.inert = true;
     continueSweep();
@@ -1120,7 +1122,7 @@ function start() {
     if (flight) {
       const { missing } = stream;
       const settled = missing === 0 && stream.pending.size === 0 && terrain.queued === 0;
-      const result = flight.run.frame(now, missing, settled, renderer.info.render);
+      const result = flight.run.frame(now, missing, settled, renderer.info.render, renderer.info.programs?.length ?? 0);
       if (result.status === 'flying') {
         if (benchmarkProgress.hidden) {
           benchmarkStatus.textContent = flight.cityLighting

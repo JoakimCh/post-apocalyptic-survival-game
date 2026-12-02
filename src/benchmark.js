@@ -5,8 +5,13 @@ const LOAD_TIMEOUT_MS = 30_000;
 const round = value => Math.round(value * 10) / 10;
 
 export class FlightBenchmark {
-  constructor(now, settings, durationMs = FLIGHT_DURATION_MS) {
+  // `warmupMs`: how long terrain must be settled before timing starts. Longer runs let shader
+  // compiles from a just-changed setting finish first.
+  constructor(now, settings, durationMs = FLIGHT_DURATION_MS, warmupMs = WARMUP_MS) {
     this.durationMs = durationMs;
+    this.warmupMs = warmupMs;
+    this.programsAtStart = null;
+    this.programs = 0;
     this.started = now;
     this.settings = settings;
     this.ready = null;
@@ -24,12 +29,15 @@ export class FlightBenchmark {
       : Math.min(1, (now - this.flightStarted) / this.durationMs);
   }
 
-  frame(now, missingTiles, terrainReady, { calls, triangles }) {
+  // `programs`: the renderer's compiled shader count, to catch compiles during the timed part.
+  frame(now, missingTiles, terrainReady, { calls, triangles }, programs = 0) {
+    this.programs = programs;
     if (this.flightStarted === null) {
       if (terrainReady) this.ready ??= now;
       else this.ready = null;
-      if (this.ready !== null && now - this.ready >= WARMUP_MS) {
+      if (this.ready !== null && now - this.ready >= this.warmupMs) {
         this.flightStarted = this.lastFrame = now;
+        this.programsAtStart = programs;
         return { status: 'flying' };
       }
       if (now - this.started >= LOAD_TIMEOUT_MS) return { status: 'timeout' };
@@ -70,6 +78,8 @@ export class FlightBenchmark {
         peakMissingTiles: this.peakMissingTiles,
         peakDrawCalls: this.peakDrawCalls,
         peakTriangles: this.peakTriangles,
+        // Shader compiles while timing stall the frame and make a setting look slower than it is.
+        shaderCompilesDuringRun: Math.max(0, this.programs - (this.programsAtStart ?? this.programs)),
       },
     };
   }

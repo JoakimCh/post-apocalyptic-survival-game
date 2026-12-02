@@ -23,6 +23,7 @@ export function summarizeRun(report, config) {
     averageFps: report.averageFps,
     frameTimeMs: report.frameTimeMs,
     framesOver50ms: report.framesOver50ms,
+    shaderCompilesDuringRun: report.shaderCompilesDuringRun,
     framesWithMissingTiles: report.framesWithMissingTiles,
     peakDrawCalls: report.peakDrawCalls,
     peakTriangles: report.peakTriangles,
@@ -32,11 +33,28 @@ export function summarizeRun(report, config) {
 export function sweepReport(first, runs, comparison = 'GPU comparison') {
   const { route, build, seed, weather, time, terrainMetres, objectMetres, effectiveObjectMetres, viewport, browser } = first;
   return { route: `${route} · ${comparison}`, build, seed, weather, time, terrainMetres, objectMetres,
-    effectiveObjectMetres, viewport, browser, runs };
+    effectiveObjectMetres, viewport, browser, runs, averages: settingAverages(runs) };
 }
 
+// One line per setting. A setting measured more than once (forward and reverse passes) shows its
+// average, so the order runs happen in, and the device warming up, do not decide the result.
 export function sweepSummary(runs) {
-  return runs.map(run => `${run.label}: ${run.averageFps} FPS`).join(' · ');
+  return settingAverages(runs).map(({ label, averageFps, runs: count }) =>
+    `${label}: ${averageFps} FPS${count > 1 ? ` (${count} runs)` : ''}`).join(' · ');
+}
+
+export function settingAverages(runs) {
+  const byLabel = new Map();
+  for (const run of runs) {
+    if (!byLabel.has(run.label)) byLabel.set(run.label, []);
+    byLabel.get(run.label).push(run);
+  }
+  return [...byLabel].map(([label, list]) => ({
+    label,
+    runs: list.length,
+    averageFps: Math.round(10 * list.reduce((sum, run) => sum + run.averageFps, 0) / list.length) / 10,
+    worstP95Ms: Math.max(...list.map(run => run.frameTimeMs?.p95 ?? 0)),
+  }));
 }
 
 export function saveSweep(state, storage = globalThis.sessionStorage) {

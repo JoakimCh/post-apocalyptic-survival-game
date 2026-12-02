@@ -4,10 +4,10 @@ When the user mentions the **self-improvement loop** or sends a game screenshot 
 
 # Module cache tag
 
-Every relative import in `src/` and the `main.js` script tag in `index.html` share one `?v=` cache tag, such as `?v=perf-11`. When you change any module, bump the tag everywhere at once so browsers fetch the new files together:
+Every relative import in `src/` and the `main.js` script and `style.css` link in `index.html` share one `?v=` cache tag, such as `?v=lighting-bench-1`. When you change any module, bump the tag everywhere at once so browsers fetch the new files together:
 
 ```sh
-sed -i -E "s#\?v=perf-11'#?v=NEW-TAG'#g" src/*.js && sed -i -E 's#main\.js\?v=perf-11#main.js?v=NEW-TAG#' index.html
+sed -i -E "s#\?v=lighting-bench-1'#?v=NEW-TAG'#g" src/*.js && sed -i -E 's#(main\.js|style\.css)\?v=[a-z0-9-]+#\1?v=NEW-TAG#' index.html
 ```
 
 `test/module-urls.test.js` fails if the tags drift apart, which would otherwise make the browser load a module twice.
