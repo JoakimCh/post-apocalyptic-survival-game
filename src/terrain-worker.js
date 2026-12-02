@@ -1,7 +1,7 @@
-import { buildChunk } from './terrain.js?v=canyon-region-2';
-import { scatterVegetation } from './vegetation-data.js?v=canyon-region-2';
+import { buildChunk } from './terrain.js?v=mosaic-1';
+import { scatterVegetation } from './vegetation-data.js?v=mosaic-1';
 
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=canyon-region-2';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=mosaic-1';
 
 let region;
 self.onmessage = ({ data }) => {

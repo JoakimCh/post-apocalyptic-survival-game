@@ -1,17 +1,18 @@
-import { bridgeSurface, createRegionalLayout, mainRoadZ } from './regional-layout.js?v=canyon-region-2';
-import { addRegionalFeatures } from './regional-features.js?v=canyon-region-2';
+import { createMosaicWater } from './mosaic-features.js?v=mosaic-1';
+import { bridgeSurface, createRegionalLayout, mainRoadZ } from './regional-layout.js?v=mosaic-1';
+import { addRegionalFeatures } from './regional-features.js?v=mosaic-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, coarseIndices, heightAt, indices, meshHeight, settlementSiteAt, terrainAt, worldAtRegion } from './terrain.js?v=canyon-region-2';
-import { ChunkStream } from './stream.js?v=canyon-region-2';
-import { createTerrainMaterials } from './surface.js?v=canyon-region-2';
-import { createVegetation } from './vegetation.js?v=canyon-region-2';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, coarseIndices, heightAt, indices, meshHeight, settlementSiteAt, terrainAt, worldAtRegion } from './terrain.js?v=mosaic-1';
+import { ChunkStream } from './stream.js?v=mosaic-1';
+import { createTerrainMaterials } from './surface.js?v=mosaic-1';
+import { createVegetation } from './vegetation.js?v=mosaic-1';
 import { createAtmosphere } from './sky.js?v=rock-relief-1';
-import { createDistantTerrain } from './distant-terrain.js?v=canyon-region-2';
+import { createDistantTerrain } from './distant-terrain.js?v=mosaic-1';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
-import { RAIL_HEIGHT, RAIL_WIDTH, advanceCar, parkedCar, railSpan } from './road-vehicles.js?v=canyon-region-2';
-import { createVehicleModels } from './vehicle-models.js?v=canyon-region-2';
+import { RAIL_HEIGHT, RAIL_WIDTH, advanceCar, parkedCar, railSpan } from './road-vehicles.js?v=mosaic-1';
+import { createVehicleModels } from './vehicle-models.js?v=mosaic-1';
 import { createCarAudio } from './car-audio.js?v=driving-feel-1';
-import { createDrivetrain } from './drivetrain.js?v=canyon-region-2';
+import { createDrivetrain } from './drivetrain.js?v=mosaic-1';
 import { createGamepadControls } from './gamepad-controls.js?v=gamepad-1';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js';
 import {
@@ -47,13 +48,23 @@ function start() {
   const seed = Number.isInteger(Number(seedParam)) && seedParam !== null
     ? Number(seedParam) | 0
     : 20261201;
-  const region = params.get('world') === 'canyon' ? createRegionalLayout(seed) : null;
-  const worldLink = document.querySelector('#switch-world');
+  const mode = params.get('world');
+  const canyon = mode === 'canyon';
+  const mosaic = mode === 'mosaic';
+  const region = canyon ? createRegionalLayout(seed) : mosaic ? { kind: 'mosaic' } : null;
+  document.querySelector('#classic-world').hidden = !region;
+  document.querySelector('#canyon-world').hidden = canyon;
+  document.querySelector('#mosaic-world').hidden = mosaic;
+  for (const link of document.querySelectorAll('.world-links a')) {
+    const target = new URL(link.href);
+    if (seedParam !== null) target.searchParams.set('seed', seed);
+    link.href = target.href;
+  }
   const alternateLink = document.querySelector('#alternate-seed');
-  worldLink.textContent = region ? 'Classic landscape' : 'Canyon region preview';
-  worldLink.href = region ? './' : '?world=canyon&draw=10&time=12&weather=clear';
   alternateLink.hidden = !region;
-  alternateLink.href = `?world=canyon&seed=${seed === 20261201 ? 20261202 : 20261201}&draw=10&time=12&weather=clear`;
+  if (region) {
+    alternateLink.href = `?world=${mode}&seed=${seed === 20261201 ? 20261202 : 20261201}&draw=${mosaic ? 18 : 10}&time=12&weather=clear`;
+  }
   const drawDistance = { value: saved.drawRadius * CHUNK_SIZE };
   let benchmark = null;
   const scene = new THREE.Scene();
@@ -61,17 +72,22 @@ function start() {
   const horizonColor = new THREE.Color();
   const updateAtmosphere = createAtmosphere(seed, scene, horizonColor);
   const updateDistantTerrain = createDistantTerrain(seed, scene, horizonColor, region);
-  if (region) addRegionalFeatures(scene, region, drawDistance);
+  if (canyon) addRegionalFeatures(scene, region, drawDistance);
+  const updateMosaicWater = mosaic ? createMosaicWater(scene, seed, drawDistance) : null;
 
   const camera = new THREE.PerspectiveCamera(57, 1, 0.5, 6000);
   camera.rotation.order = 'YXZ';
   const car = parkedCar(seed, region);
-  const start = region ? { x: car.x - 55, z: car.z + 85 } : settlementSiteAt(0, 0, seed);
+  const start = canyon ? { x: car.x - 55, z: car.z + 85 }
+    : mosaic ? worldAtRegion(2.55, 3.15, seed) : settlementSiteAt(0, 0, seed);
+  const startAltitude = mosaic ? 1020 : canyon ? 125 : 42;
+  const startPitch = mosaic ? -0.78 : canyon ? -0.26 : -0.24;
+  const startYaw = mosaic ? 0.40 : canyon ? -1.35 : Math.PI * 0.15;
   const x = saved.x ?? start.x;
   const z = saved.z ?? start.z;
   const groundY = heightAt(x, z, seed, region);
-  camera.position.set(x, saved.y ?? groundY + (region ? 125 : 42), z);
-  camera.rotation.set(saved.pitch ?? (region ? -0.26 : -0.24), saved.yaw ?? (region ? -1.35 : Math.PI * 0.15), 0);
+  camera.position.set(x, saved.y ?? groundY + startAltitude, z);
+  camera.rotation.set(saved.pitch ?? startPitch, saved.yaw ?? startYaw, 0);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
   renderer.setClearColor(scene.background);
   const canvas = renderer.domElement;
@@ -139,7 +155,7 @@ function start() {
   scene.add(carMesh);
   let worker;
   try {
-    worker = new Worker(new URL('./terrain-worker.js?v=canyon-region-2', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./terrain-worker.js?v=mosaic-1', import.meta.url), { type: 'module' });
     if (region) worker.postMessage({ region });
   } catch {
     showError('The browser could not start the terrain worker. Open the hosted explorer or serve it locally over HTTP.');
@@ -423,7 +439,7 @@ function start() {
       driveButton.disabled = true;
       driveButton.textContent = 'Loading car…';
       try {
-        vehiclePhysics ??= await import('./rapier-driving.js?v=canyon-region-2');
+        vehiclePhysics ??= await import('./rapier-driving.js?v=mosaic-1');
         await vehiclePhysics.loadRapier();
         if (photoAspect === null && benchmarkPanel.hidden && error.hidden) {
           const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
@@ -521,14 +537,14 @@ function start() {
     if (driving || !error.hidden || photoAspect !== null || !benchmarkPanel.hidden) return;
     const now = performance.now();
     const home = { position: camera.position.clone(), rotation: camera.rotation.clone(), hour: worldHourAt(now) };
-    const from = region ? { x: region.crossingX - 1100, z: mainRoadZ(region.crossingX - 1100, region) }
-      : worldAtRegion(0.18, 0.045, seed);
-    const to = region ? { x: region.crossingX + 1460, z: mainRoadZ(region.crossingX + 1460, region) }
-      : worldAtRegion(2.40, 0.045, seed);
+    const from = canyon ? { x: region.crossingX - 1100, z: mainRoadZ(region.crossingX - 1100, region) }
+      : mosaic ? worldAtRegion(1.05, 2.7, seed) : worldAtRegion(0.18, 0.045, seed);
+    const to = canyon ? { x: region.crossingX + 1460, z: mainRoadZ(region.crossingX + 1460, region) }
+      : mosaic ? worldAtRegion(1.05, 0.48, seed) : worldAtRegion(2.40, 0.045, seed);
     const yaw = Math.atan2(from.x - to.x, from.z - to.z);
     const run = new FlightBenchmark(now, {
       build: new URL(import.meta.url).searchParams.get('v'),
-      ...(region && { route: 'Canyon flight v1' }),
+      ...(region && { route: canyon ? 'Canyon flight v1' : 'Mosaic flight v1' }),
       seed, weather: 'clear', time: 12,
       terrainMetres: drawDistance.value,
       objectMetres: Number(objectDistance.value),
@@ -607,7 +623,7 @@ function start() {
     const chunk = stream.active.get(`${cx},${cz}`);
     const terrainY = chunk ? meshHeight(chunk.positions, x - chunk.x, z - chunk.z, chunk.coarse)
       : heightAt(x, z, seed, region);
-    return region ? Math.max(terrainY, bridgeSurface(x, z, region)) : terrainY;
+    return canyon ? Math.max(terrainY, bridgeSurface(x, z, region)) : terrainY;
   }
 
   function updateCar(delta, now, pad) {
@@ -739,6 +755,7 @@ function start() {
     stream.pump();
     updateVegetation(x, z, objectChunks, effectiveObjectDistance);
     updateDistantTerrain(x, z);
+    updateMosaicWater?.(x, z);
     const worldHour = flight ? 12 : worldHourAt(now);
     updateAtmosphere(worldHour, flight ? 'clear' : weather.value, camera);
     renderer.render(scene, camera);
@@ -785,7 +802,7 @@ function start() {
       clock.textContent = clockLabel(worldHour);
       time.setAttribute('aria-valuetext', clock.textContent);
       if (document.activeElement !== time) time.value = Math.floor(hourOfDay(worldHour) * 4) / 4;
-      const landform = terrain.site >= 0.99 ? 'Settlement shelf'
+      const landform = terrain.submerged ? 'Reservoir' : terrain.site >= 0.99 ? 'Settlement shelf'
         : terrain.upland < 0.15 ? 'Valley floor'
           : 'Highlands';
       stats.textContent = stream.active.size

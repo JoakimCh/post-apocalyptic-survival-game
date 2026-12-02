@@ -1,5 +1,5 @@
-import { WATER_LEVEL } from './regional-layout.js?v=canyon-region-2';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=canyon-region-2';
+import { WATER_LEVEL } from './regional-layout.js?v=mosaic-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=mosaic-1';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
@@ -23,7 +23,7 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
       const worldX = cx * CHUNK_SIZE + x;
       const worldZ = cz * CHUNK_SIZE + z;
       const terrain = terrainAt(worldX, worldZ, seed, region);
-      if ((region && terrain.height < WATER_LEVEL + 0.5) || terrain.roadDistance < ROAD_HALF_WIDTH + ROAD_SHOULDER + 1.5) continue;
+      if ((region?.kind === 'canyon' && terrain.height < WATER_LEVEL + 0.5) || terrain.submerged || terrain.roadDistance < ROAD_HALF_WIDTH + ROAD_SHOULDER + 1.5) continue;
       const slope = Math.hypot(
         terrainAt(worldX + 2, worldZ, seed, region).height - terrain.height,
         terrainAt(worldX, worldZ + 2, seed, region).height - terrain.height,

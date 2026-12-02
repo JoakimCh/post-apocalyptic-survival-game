@@ -1,9 +1,9 @@
-import { bridgeDeck, bridgeSurface } from './regional-layout.js?v=canyon-region-2';
+import { bridgeDeck, bridgeSurface } from './regional-layout.js?v=mosaic-1';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CAR_LENGTH, CAR_WIDTH, RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=canyon-region-2';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, indices, terrainAt } from './terrain.js?v=canyon-region-2';
+import { CAR_LENGTH, CAR_WIDTH, RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=mosaic-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, indices, terrainAt } from './terrain.js?v=mosaic-1';
 
-import { createDrivetrain } from './drivetrain.js?v=canyon-region-2';
+import { createDrivetrain } from './drivetrain.js?v=mosaic-1';
 
 const STEP = 1 / 60;
 const TRIANGLES = Uint32Array.from(indices);
@@ -30,7 +30,8 @@ export function createRapierDrive(car, groundY, wheelLayout, seed, region) {
   const originX = car.x;
   const originZ = car.z;
   world.timestep = STEP;
-  if (region) {
+  const canyon = region?.kind === 'canyon';
+  if (canyon) {
     const { vertices, triangles } = bridgeDeck(region);
     for (let i = 0; i < vertices.length; i += 3) {
       vertices[i] -= originX;
@@ -140,7 +141,7 @@ export function createRapierDrive(car, groundY, wheelLayout, seed, region) {
       for (const [i, wheel] of wheelLayout.entries()) {
         const hit = vehicle.wheelIsInContact(i) ? vehicle.wheelContactPoint(i, contact) : null;
         const paved = hit && terrainAt(hit.x + originX, hit.z + originZ, seed, region).roadDistance <= ROAD_HALF_WIDTH &&
-          (!region || !(bridgeSurface(hit.x + originX, hit.z + originZ, region) > hit.y + 0.5));
+          (!canyon || !(bridgeSurface(hit.x + originX, hit.z + originZ, region) > hit.y + 0.5));
         const rearLocked = handbrake && !wheel.front;
         const slip = rearLocked ? (paved ? 0.70 : 0.56) : (paved ? 1.85 : 1.05);
         const sideGrip = rearLocked ? (paved ? 0.22 : 0.16) : (paved ? 1.12 : 0.78);

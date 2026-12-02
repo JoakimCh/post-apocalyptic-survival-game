@@ -1,5 +1,5 @@
-import { planRouteSide, routeCenter, routeElevation } from './regional-route.js?v=canyon-region-2';
-import { noise, randomAt } from './terrain-noise.js?v=canyon-region-2';
+import { planRouteSide, routeCenter, routeElevation } from './regional-route.js?v=mosaic-1';
+import { noise, randomAt } from './terrain-noise.js?v=mosaic-1';
 
 export const CANYON_REGION = Object.freeze({
   halfExtent: 1600,
@@ -28,7 +28,7 @@ export function createRegionalLayout(seed, definition = CANYON_REGION) {
   const branchSide = varied(4, 1) < 0 ? -1 : 1;
   const branchLength = 355 + varied(5, 65);
   const region = {
-    ...definition, crossingX, crossingZ, branchX, branchSide, branchLength, terrainSeed: layoutSeed,
+    ...definition, kind: 'canyon', crossingX, crossingZ, branchX, branchSide, branchLength, terrainSeed: layoutSeed,
     riverBend: 85 + varied(8, 32),
     ridgeAngle: varied(9, 0.38),
     ridgeX: crossingX - 850 + varied(10, 110),

@@ -1,5 +1,6 @@
-import { noise, randomAt } from './terrain-noise.js?v=canyon-region-2';
-import { regionalTerrain } from './regional-layout.js?v=canyon-region-2';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=mosaic-1';
+import { noise, randomAt } from './terrain-noise.js?v=mosaic-1';
+import { regionalTerrain } from './regional-layout.js?v=mosaic-1';
 
 export { noise, randomAt };
 
@@ -74,7 +75,7 @@ export function settlementSiteAt(regionX, regionZ, seed) {
 }
 
 export function terrainAt(x, z, seed, region) {
-  if (region) return regionalTerrain(x, z, region, ROAD_BED_HALF_WIDTH);
+  if (region?.kind === 'canyon') return regionalTerrain(x, z, region, ROAD_BED_HALF_WIDTH);
   // Sample a continuous warped regional grid so corridors remain connected across chunks.
   const { u, v } = regionAtWorld(x, z, seed);
   const ix = Math.round(u);
@@ -83,8 +84,12 @@ export function terrainAt(x, z, seed, region) {
   const dz = Math.abs(v - iz) * REGION_SIZE;
   const siteRadius = mix(52, 139, randomAt(ix, iz, seed ^ 0x9dc71));
   const site = 1 - blend(siteRadius, siteRadius + 75, Math.hypot(dx, dz));
-  const valleyDistance = Math.min(dx, dz);
-  const upland = blend(35, 415, valleyDistance) * (1 - site);
+  const cell = region?.kind === 'mosaic' ? mosaicCellAt(u, v, seed) : null;
+  const openU = !cell || cell.missingU !== ix;
+  const openV = !cell || cell.missingV !== iz;
+  const valleyDistance = Math.min(openU ? dx : Infinity, openV ? dz : Infinity);
+  const upland = blend(35, 415, valleyDistance) * (1 - site) *
+    (cell?.plain ? 0.075 : cell?.reservoir ? 0.32 : 1);
   const floor = 17 + 35 * mix(noise(u / 3, v / 3, seed ^ 0x2fc14),
     noise(ix / 3, iz / 3, seed ^ 0x2fc14), site);
   const ridge = (1 - Math.abs(2 * noise(x / 395, z / 395, seed ^ 0x25d11) - 1)) ** 4;
@@ -135,11 +140,19 @@ export function terrainAt(x, z, seed, region) {
       const width = mix(80, 25, blend(-0.28, 0.65, hill.bank * Math.sign(cross)));
       return hill.height * (1 - blend(ROAD_BED_HALF_WIDTH, width, Math.abs(cross)));
     };
-    roadLift = lift(alongU, alongV - iz * REGION_SIZE, iz, true) * blend(142, 326, dx) +
-      lift(alongV, alongU - ix * REGION_SIZE, ix, false) * blend(142, 326, dz);
+    roadLift = (openV ? lift(alongU, alongV - iz * REGION_SIZE, iz, true) * blend(142, 326, dx) : 0) +
+      (openU ? lift(alongV, alongU - ix * REGION_SIZE, ix, false) * blend(142, 326, dz) : 0);
   }
-  const height = base + roadLift + detail * (0.65 + 11 * upland) * (1 - site) * (1 - roadBlend) + outcrop - 2.3 * wash;
-  return { height, site, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance: valleyDistance };
+  let height = base + roadLift + detail * (0.65 + 11 * upland) * (1 - site) * (1 - roadBlend) + outcrop - 2.3 * wash;
+  let submerged = false;
+  if (cell?.reservoir) {
+    const lake = reservoirAt(Math.floor(u), Math.floor(v), seed);
+    const distance = reservoirDistance(u, v, lake, seed);
+    const bed = lake.level - 22 + 22 * blend(0.15, 0.91, distance) + 16 * blend(0.88, 1.25, distance);
+    height = mix(bed, height, blend(0.93, 1.37, distance));
+    submerged = height < lake.level + 0.18 && distance < 1;
+  }
+  return { height, site, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance: valleyDistance, openU, openV, submerged };
 }
 
 export function heightAt(x, z, seed, region) {
@@ -261,8 +274,10 @@ export function buildChunk(cx, cz, seed, coarse = false, region) {
     const looseSand = Math.max(terrain.wash, 0.15 + 0.56 * noise(worldX / 93, worldZ / 93, seed ^ 0x76b04));
     const bedTone = 0.79 + 0.27 * terrain.bedEdge;
     positions.set([x, terrain.height, z], index);
-    if (region) {
+    if (region?.kind === 'canyon') {
       roadCoordinates.set([worldX, terrain.mainAcross, terrain.branchAlong, terrain.branchAcross], i * 2);
+    } else if (region?.kind === 'mosaic') {
+      roadCoordinates.set([terrain.u * REGION_SIZE, terrain.v * REGION_SIZE, Number(terrain.openU), Number(terrain.openV)], i * 2);
     } else {
       roadCoordinates.set([terrain.u * REGION_SIZE, terrain.v * REGION_SIZE], i);
     }

@@ -53,3 +53,9 @@ Tunnels, bunkers, interiors, simulated historical decay, and persistent player m
 
 ## Ruined civilization
 Damaged roads and wrecked cars are the first visible remains of civilization. Burned buildings and larger ruins will add recognizable places with varied damage and abandonment. Functional scavenging and persistent loot are later work. See [ruins and resources](ruins-and-resources.md).
+
+## Mosaic landscape preview
+
+Choose **Mosaic landscape** in the explorer menu to try a variation on Classic. The seed assigns landforms to the warped grid. Each district keeps regular mountain cells and open flats, with one pair of cells joined into a longer mountain range. Some districts also have a reservoir with an irregular shoreline. The starting district always includes one so it is easy to find from the opening view. **Drive car** starts on a road alongside the joined range.
+
+The shared edge inside a pair has no road or valley. The surrounding roads still connect, and terrain grading, asphalt, tire grip, and roadside objects all use the same layout. The district and water boundaries are calculated in world coordinates so they stay consistent as chunks load.

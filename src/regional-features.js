@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { terrainDistanceFade } from './terrain-fade.js?v=distance-controls-1';
-import { BRIDGE_HALF_SPAN, BRIDGE_HALF_WIDTH, WATER_LEVEL, riverPresence, riverWidth, riverX } from './regional-layout.js?v=canyon-region-2';
+import { createWaterMaterial } from './water-material.js?v=mosaic-1';
+import { BRIDGE_HALF_SPAN, BRIDGE_HALF_WIDTH, WATER_LEVEL, riverPresence, riverWidth, riverX } from './regional-layout.js?v=mosaic-1';
 
 export function addRegionalFeatures(scene, region, drawDistance) {
   const { crossingX, crossingZ, bridgeHeight } = region;
@@ -49,23 +49,5 @@ export function addRegionalFeatures(scene, region, drawDistance) {
   river.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   river.setIndex(indices);
   river.computeVertexNormals();
-  const water = new THREE.MeshLambertMaterial({ color: 0x4e766a });
-  water.onBeforeCompile = shader => {
-    shader.uniforms.drawDistance = drawDistance;
-    terrainDistanceFade(shader, `
-      uniform float drawDistance;
-      varying vec2 waterXZ;
-    `, `
-      if (terrainNoise < smoothstep(drawDistance * 0.73, drawDistance, terrainDistance)) discard;
-      float ripples = sin(waterXZ.y * 1.3 + sin(waterXZ.x * 0.51))
-        * sin(waterXZ.x * 0.42 - waterXZ.y * 0.27);
-      float glints = 1.0 - smoothstep(0.35, 2.2, fwidth(waterXZ.y));
-      diffuseColor.rgb *= 0.95 + 0.07 * sin(waterXZ.x * 0.11 + waterXZ.y * 0.043)
-        + 0.08 * ripples * glints;
-    `);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 waterXZ;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nwaterXZ = position.xz;');
-  };
-  scene.add(new THREE.Mesh(river, water));
+  scene.add(new THREE.Mesh(river, createWaterMaterial(drawDistance)));
 }

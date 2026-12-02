@@ -1,10 +1,11 @@
-import { BRIDGE_HALF_SPAN, BRIDGE_HALF_WIDTH, bridgeSurface, mainRoadZ } from './regional-layout.js?v=canyon-region-2';
+import { mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=mosaic-1';
+import { BRIDGE_HALF_SPAN, BRIDGE_HALF_WIDTH, bridgeSurface, mainRoadZ } from './regional-layout.js?v=mosaic-1';
 import {
   CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, heightAt,
   raisedRoad, randomAt, regionAtWorld, worldAtRegion,
-} from './terrain.js?v=canyon-region-2';
+} from './terrain.js?v=mosaic-1';
 
-import { TOP_SPEED } from './drivetrain.js?v=canyon-region-2';
+import { TOP_SPEED } from './drivetrain.js?v=mosaic-1';
 
 const SLOTS_PER_ROAD = 8;
 export const CAR_WIDTH = 1.8;
@@ -19,7 +20,7 @@ export const WRECK_TYPES = [
 export function wrecksForChunk(cx, cz, seed, region) {
   const left = cx * CHUNK_SIZE;
   const top = cz * CHUNK_SIZE;
-  if (region) {
+  if (region?.kind === 'canyon') {
     const wrecks = [];
     const spacing = 144;
     for (let slot = Math.floor(left / spacing); slot <= Math.floor((left + CHUNK_SIZE) / spacing); slot++) {
@@ -49,6 +50,8 @@ export function wrecksForChunk(cx, cz, seed, region) {
       if (randomAt(slot, lane, salt) > 0.42) continue;
       const distance = (slot + 0.5 + (randomAt(slot, lane, salt ^ 0x514db) - 0.5) * 0.3) / SLOTS_PER_ROAD;
       const side = randomAt(slot, lane, salt ^ 0x9f0f1) > 0.5 ? 1 : -1;
+      if (region?.kind === 'mosaic' &&
+          !mosaicRoadOpen(acrossX ? distance : lane, acrossX ? lane : distance, acrossX, seed)) continue;
       const offset = side * shoulder;
       if (guardedRoad(distance * REGION_SIZE, lane, acrossX, side, seed)) continue;
       const { x, z } = roadPoint(distance * REGION_SIZE, lane, acrossX, offset * REGION_SIZE, seed);
@@ -80,7 +83,7 @@ function guardedRoad(along, lane, acrossX, side, seed) {
 export function guardrailsForChunk(cx, cz, seed, region) {
   const left = cx * CHUNK_SIZE;
   const top = cz * CHUNK_SIZE;
-  if (region) {
+  if (region?.kind === 'canyon') {
     const rails = [];
     const start = region.crossingX - BRIDGE_HALF_SPAN;
     const end = region.crossingX + BRIDGE_HALF_SPAN;
@@ -109,18 +112,20 @@ export function guardrailsForChunk(cx, cz, seed, region) {
     const reach = CHUNK_SIZE * 0.95;
     for (let slot = Math.floor((along - reach) / RAIL_STEP); slot <= Math.ceil((along + reach) / RAIL_STEP); slot++) {
       const middle = (slot + 0.5) * RAIL_STEP;
+      if (region?.kind === 'mosaic' &&
+          !mosaicRoadOpen(acrossX ? middle / REGION_SIZE : lane, acrossX ? lane : middle / REGION_SIZE, acrossX, seed)) continue;
       const side = raisedRoad(middle, lane, acrossX, seed).side;
       if (!guardedRoad(middle, lane, acrossX, side, seed)) continue;
       const cross = side * (ROAD_HALF_WIDTH + ROAD_SHOULDER + 0.55);
       const center = roadPoint(middle, lane, acrossX, cross, seed);
       if (center.x < left || center.x >= left + CHUNK_SIZE || center.z < top || center.z >= top + CHUNK_SIZE) continue;
       const below = roadPoint(middle, lane, acrossX, cross + side * 13, seed);
-      if (heightAt(center.x, center.z, seed) - heightAt(below.x, below.z, seed) < 2.3) continue;
+      if (heightAt(center.x, center.z, seed, region) - heightAt(below.x, below.z, seed, region) < 2.3) continue;
       const a = roadPoint(slot * RAIL_STEP, lane, acrossX, cross, seed);
       const b = roadPoint((slot + 1) * RAIL_STEP, lane, acrossX, cross, seed);
       rails.push({
-        a: { ...a, y: heightAt(a.x, a.z, seed) },
-        b: { ...b, y: heightAt(b.x, b.z, seed) },
+        a: { ...a, y: heightAt(a.x, a.z, seed, region) },
+        b: { ...b, y: heightAt(b.x, b.z, seed, region) },
       });
     }
   }
@@ -145,10 +150,19 @@ export function railSpan({ a, b }) {
 }
 
 export function parkedCar(seed, region) {
-  if (region) {
+  if (region?.kind === 'canyon') {
     const x = region.crossingX - 410;
     const z = mainRoadZ(x, region) + ROAD_HALF_WIDTH * 0.5;
     return { x, z, yaw: Math.atan2(-2, mainRoadZ(x - 1, region) - mainRoadZ(x + 1, region)), speed: 0 };
+  }
+  if (region?.kind === 'mosaic') {
+    const { ridgeU, ridgeV, alongU } = mosaicDistrictAt(0, 0, seed);
+    const lane = (ROAD_HALF_WIDTH * 0.5) / REGION_SIZE;
+    const u = ridgeU + (alongU ? 0.16 : lane);
+    const v = ridgeV + (alongU ? lane : 0.16);
+    const point = worldAtRegion(u, v, seed);
+    const ahead = worldAtRegion(u + (alongU ? 0.01 : 0), v + (alongU ? 0 : 0.01), seed);
+    return { ...point, yaw: Math.atan2(point.x - ahead.x, point.z - ahead.z), speed: 0 };
   }
   const point = worldAtRegion(0.027, ROAD_HALF_WIDTH * 0.5 / REGION_SIZE, seed);
   const ahead = worldAtRegion(0.037, ROAD_HALF_WIDTH * 0.5 / REGION_SIZE, seed);
@@ -169,7 +183,7 @@ export function advanceCar(car, delta, throttle, steer, seed, wrecks, region) {
   const distance = Math.abs(car.speed) * delta;
   if (distance === 0) return;
   const roadHeight = (px, pz) => Math.max(heightAt(px, pz, seed, region),
-    region ? bridgeSurface(px, pz, region) : -Infinity);
+    region?.kind === 'canyon' ? bridgeSurface(px, pz, region) : -Infinity);
   const climb = roadHeight(x, z) - roadHeight(car.x, car.z);
   const hitsWreck = wrecks.some(wreck => {
     const next = Math.hypot(wreck.x - x, wreck.z - z);
