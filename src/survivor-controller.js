@@ -18,6 +18,15 @@ export const SURVIVOR = {
   climbSeconds: 1.15,
   heavyLanding: 13,
 };
+// Flight is slow near the ground, where there is detail to see and things to hit, and speeds up
+// with height: about a running pace at head height, full speed from 120 m up.
+export function flightSpeedAt(height, intent = {}) {
+  const lift = smooth(Math.min(1, Math.max(0, height) / 120));
+  const scale = 0.14 + 0.86 * Math.sqrt(lift);
+  const top = intent.fast ? SURVIVOR.fastFlightSpeed
+    : SURVIVOR.flightSpeed + (SURVIVOR.fastFlightSpeed - SURVIVOR.flightSpeed) * (intent.boost ?? 0);
+  return top * scale;
+}
 const CENTER = SURVIVOR.radius + SURVIVOR.halfHeight;
 const damp = (current, target, seconds, delta) => current + (target - current) * (1 - Math.exp(-delta / seconds));
 const dampAngle = (current, target, seconds, delta) =>
@@ -189,8 +198,7 @@ export function createSurvivorController({ x, y, z, yaw = 0, flying = true, grou
 
       if (state.mode === 'fly') {
         Object.assign(previous, { x: state.x, y: state.y, z: state.z });
-        const speed = intent.fast ? SURVIVOR.fastFlightSpeed
-          : SURVIVOR.flightSpeed + (SURVIVOR.fastFlightSpeed - SURVIVOR.flightSpeed) * (intent.boost ?? 0);
+        const speed = flightSpeedAt(state.y - groundAt(state.x, state.z), intent);
         const length = Math.max(1, Math.hypot(ix, intent.rise, iz));
         state.vx = ix / length * speed;
         state.vy = intent.rise / length * speed;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { DISTRICT_SIZE, mosaicDistrictAt, reservoirAt } from './mosaic-layout.js?v=roads-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=roads-1';
-import { createWaterMaterial } from './water-material.js?v=roads-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, reservoirAt } from './mosaic-layout.js?v=survivor-2';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=survivor-2';
+import { createWaterMaterial } from './water-material.js?v=survivor-2';
 
 function reservoirMesh(lake, seed, material) {
   const segments = 72;

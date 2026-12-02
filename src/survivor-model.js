@@ -17,6 +17,8 @@ const COLORS = {
   metal: [0.24, 0.23, 0.21],
   glove: [0.10, 0.075, 0.06],
   strap: [0.20, 0.13, 0.08],
+  lens: [0.018, 0.022, 0.028],
+  frame: [0.05, 0.048, 0.045],
 };
 
 // Joint positions in the standing bind pose. Arms hang straight down; animations add the rest.
@@ -202,16 +204,34 @@ function buildBody() {
       : y > 0.02 && y < 0.24 && z < -0.55 && Math.abs(x) > 0.18 ? C.stubble
         : y < -0.2 && z < 0.4 ? C.stubble : C.skin, { head: 1 }, 10, 8);
   b.box([0, 1.675, -0.115], [0.028, 0.05, 0.032], C.skin, { head: 1 });
+  // Dark wraparound sunglasses: two lenses, a brow bar and arms back to the ears.
+  for (const side of [1, -1]) {
+    b.box([0.039 * side, 1.703, -0.113], [0.052, 0.03, 0.012], C.lens, { head: 1 });
+    b.box([0.095 * side, 1.712, -0.035], [0.008, 0.011, 0.085], C.frame, { head: 1 });
+  }
+  b.box([0, 1.72, -0.117], [0.15, 0.011, 0.012], C.frame, { head: 1 });
 
   for (const side of [1, -1]) {
     const R = side > 0 ? 'R' : 'L';
     const x = 0.22 * side;
+    // The right sleeve is torn off at the shoulder, leaving a ragged cap, a bare arm and a
+    // leather bracer. The left keeps its sleeve under the shoulder armour.
+    const sleeve = side < 0;
+    const arm = sleeve ? C.jacket : C.skin;
     b.loft([
       ring(1.48, 0.068, 0.068, C.jacket, { chest: 0.4, [`upperArm${R}`]: 0.6 }, x),
-      ring(1.30, 0.058, 0.058, C.jacket, { [`upperArm${R}`]: 1 }, x + 0.004 * side),
-      ring(1.15, 0.05, 0.05, C.jacket, { [`upperArm${R}`]: 0.5, [`forearm${R}`]: 0.5 }, x + 0.006 * side),
-      ring(0.95, 0.042, 0.042, C.jacket, { [`forearm${R}`]: 1 }, x + 0.009 * side),
-      ring(0.925, 0.046, 0.046, C.jacketEdge, { [`forearm${R}`]: 0.6, [`hand${R}`]: 0.4 }, x + 0.01 * side),
+      ...(sleeve ? [] : [
+        ring(1.405, 0.066, 0.066, C.jacketEdge, { chest: 0.15, [`upperArm${R}`]: 0.85 }, x + 0.002 * side),
+        ring(1.395, 0.052, 0.052, C.skin, { [`upperArm${R}`]: 1 }, x + 0.002 * side),
+      ]),
+      ring(1.30, sleeve ? 0.058 : 0.052, sleeve ? 0.058 : 0.05, arm, { [`upperArm${R}`]: 1 }, x + 0.004 * side),
+      ring(1.15, sleeve ? 0.05 : 0.042, sleeve ? 0.05 : 0.042, arm, { [`upperArm${R}`]: 0.5, [`forearm${R}`]: 0.5 }, x + 0.006 * side),
+      ...(sleeve ? [] : [
+        ring(1.06, 0.044, 0.044, C.skin, { [`forearm${R}`]: 1 }, x + 0.007 * side),
+        ring(1.05, 0.047, 0.047, C.strap, { [`forearm${R}`]: 1 }, x + 0.007 * side),
+      ]),
+      ring(0.95, sleeve ? 0.042 : 0.045, sleeve ? 0.042 : 0.045, sleeve ? arm : C.strap, { [`forearm${R}`]: 1 }, x + 0.009 * side),
+      ring(0.925, 0.046, 0.046, sleeve ? C.jacketEdge : C.glove, { [`forearm${R}`]: 0.6, [`hand${R}`]: 0.4 }, x + 0.01 * side),
     ], 8);
     b.box([x + 0.011 * side, 0.865, -0.008], [0.058, 0.115, 0.05], C.glove, { [`hand${R}`]: 1 });
     b.loft([
