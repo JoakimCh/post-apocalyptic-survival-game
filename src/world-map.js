@@ -1,9 +1,9 @@
-import { createMinimap } from './minimap.js?v=perf-11';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=perf-11';
-import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=perf-11';
-import { roadsideStopAt } from './roadside-sites.js?v=perf-11';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=perf-11';
-import { stateAt } from './world-definition.js?v=perf-11';
+import { createMinimap } from './minimap.js?v=perf-12';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=perf-12';
+import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=perf-12';
+import { roadsideStopAt } from './roadside-sites.js?v=perf-12';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=perf-12';
+import { stateAt } from './world-definition.js?v=perf-12';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;

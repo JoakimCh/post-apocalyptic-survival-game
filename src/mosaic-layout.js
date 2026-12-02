@@ -1,4 +1,4 @@
-import { noise, randomAt } from './terrain-noise.js?v=perf-11';
+import { noise, randomAt } from './terrain-noise.js?v=perf-12';
 
 export const DISTRICT_SIZE = 3;
 const MERGED = 1;
