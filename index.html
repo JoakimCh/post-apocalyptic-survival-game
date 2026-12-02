@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=city-lighting-lab-1">
+  <link rel="stylesheet" href="./src/style.css?v=city-lighting-lab-2">
   <script type="importmap">
     {
       "imports": {
@@ -165,6 +165,7 @@
   </dialog>
   <section id="benchmark-panel" aria-label="Benchmark" hidden>
     <p id="benchmark-status" role="status">Preparing benchmark terrain…</p>
+    <span id="benchmark-fps" aria-label="Live frames per second" hidden>— FPS</span>
     <progress id="benchmark-progress" aria-label="Benchmark progress" hidden></progress>
     <button type="button" id="copy-benchmark" class="photo-button" hidden>Copy report</button>
     <button type="button" id="close-benchmark" class="photo-button">Cancel</button>
@@ -201,6 +202,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=city-lighting-lab-1"></script>
+  <script type="module" src="./src/main.js?v=city-lighting-lab-2"></script>
 </body>
 </html>

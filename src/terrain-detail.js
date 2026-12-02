@@ -1,4 +1,4 @@
-import { CHUNK_SIZE } from './terrain.js?v=city-lighting-lab-1';
+import { CHUNK_SIZE } from './terrain.js?v=city-lighting-lab-2';
 
 export const TERRAIN_DETAIL_END = 380;
 

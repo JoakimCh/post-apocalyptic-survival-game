@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { createRoomLighting } from './city-surface-lighting.js?v=city-lighting-lab-1';
-import { modularStoreyHeights } from './modular-building.js?v=city-lighting-lab-1';
-import { smoothstep } from './world-time.js?v=city-lighting-lab-1';
+import { createRoomLighting } from './city-surface-lighting.js?v=city-lighting-lab-2';
+import { modularStoreyHeights } from './modular-building.js?v=city-lighting-lab-2';
+import { smoothstep } from './world-time.js?v=city-lighting-lab-2';
 
 const ACTIVE_LIGHTS = 8;
 const FADE_SECONDS = 0.26;
