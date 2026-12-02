@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PLANT_GROUPS, PLANT_VARIANTS, plantInstances } from './vegetation-data.js?v=perf-1';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=perf-1';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=perf-1';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=perf-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=perf-1';
+import { PLANT_GROUPS, PLANT_VARIANTS, plantInstances } from './vegetation-data.js?v=perf-2';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=perf-2';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=perf-2';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=perf-2';
+import { terrainDistanceFade } from './terrain-fade.js?v=perf-2';
 
 function branches(segments, sides = 5) {
   const up = new THREE.Vector3(0, 1, 0);

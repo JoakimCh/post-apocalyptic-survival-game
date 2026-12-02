@@ -155,7 +155,7 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   color: inherit;
   padding: 8px 0;
 }
-#enter-photo, #run-benchmark { margin-top: 9px; }
+#enter-photo, #run-benchmark, #compare-gpu { margin-top: 9px; }
 #photo-controls, #benchmark-panel {
   position: fixed;
   bottom: max(12px, env(safe-area-inset-bottom));

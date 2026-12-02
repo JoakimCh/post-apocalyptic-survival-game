@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=perf-1';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=perf-1';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=perf-1';
-import { ChunkStream } from './stream.js?v=perf-1';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=perf-1';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=perf-2';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=perf-2';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=perf-2';
+import { ChunkStream } from './stream.js?v=perf-2';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=perf-2';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=perf-1', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=perf-2', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.
@@ -231,7 +231,8 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
       return chunk ? meshHeight(chunk.positions, x - chunk.x, z - chunk.z, chunk.coarse) : heightAt(x, z, seed, region);
     },
 
-    update(camera, wreckDistance) {
+    // `detailShader` false keeps every chunk on the middle-distance shader (a benchmark comparison).
+    update(camera, wreckDistance, detailShader = true) {
       const { x, z } = camera.position;
       for (const chunk of roadsideChunks) {
         const dx = Math.max(0, chunk.x - x, x - chunk.x - CHUNK_SIZE);
@@ -239,7 +240,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
         chunk.roadsideGroup.visible = dx * dx + dz * dz < wreckDistance * wreckDistance;
       }
       for (const chunk of detailedChunks) {
-        const material = terrainNeedsDetail(chunk.detailBounds, camera.position) ? materials.detailed : materials.coarse;
+        const material = detailShader && terrainNeedsDetail(chunk.detailBounds, camera.position) ? materials.detailed : materials.coarse;
         if (chunk.mesh.material !== material) chunk.mesh.material = material;
       }
     },

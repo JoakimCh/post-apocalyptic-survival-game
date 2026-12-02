@@ -1,29 +1,30 @@
-import { Foreground } from './foreground.js?v=perf-1';
-import { createCarHeadlights } from './car-headlights.js?v=perf-1';
-import { createWorldDefinition } from './world-definition.js?v=perf-1';
-import { createWorldMap } from './world-map.js?v=perf-1';
-import { createRoadsideModels } from './roadside-models.js?v=perf-1';
-import { roadsideStopAt } from './roadside-sites.js?v=perf-1';
-import { createMosaicWater } from './mosaic-features.js?v=perf-1';
+import { Foreground } from './foreground.js?v=perf-2';
+import { createCarHeadlights } from './car-headlights.js?v=perf-2';
+import { createWorldDefinition } from './world-definition.js?v=perf-2';
+import { createWorldMap } from './world-map.js?v=perf-2';
+import { createRoadsideModels } from './roadside-models.js?v=perf-2';
+import { roadsideStopAt } from './roadside-sites.js?v=perf-2';
+import { createMosaicWater } from './mosaic-features.js?v=perf-2';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=perf-1';
-import { createTerrainMaterials } from './surface.js?v=perf-1';
-import { createVegetation } from './vegetation.js?v=perf-1';
-import { createAtmosphere } from './sky.js?v=perf-1';
-import { createDistantTerrain } from './distant-terrain.js?v=perf-1';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=perf-1';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=perf-1';
-import { createVehicleModels } from './vehicle-models.js?v=perf-1';
-import { createCarAudio } from './car-audio.js?v=perf-1';
-import { createDrivetrain } from './drivetrain.js?v=perf-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=perf-1';
-import { createTerrainScene } from './terrain-scene.js?v=perf-1';
-import { createExplorerInput } from './input.js?v=perf-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=perf-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=perf-2';
+import { createTerrainMaterials } from './surface.js?v=perf-2';
+import { createVegetation } from './vegetation.js?v=perf-2';
+import { createAtmosphere } from './sky.js?v=perf-2';
+import { createDistantTerrain } from './distant-terrain.js?v=perf-2';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=perf-2';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=perf-2';
+import { createVehicleModels } from './vehicle-models.js?v=perf-2';
+import { createCarAudio } from './car-audio.js?v=perf-2';
+import { createDrivetrain } from './drivetrain.js?v=perf-2';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=perf-2';
+import { createTerrainScene } from './terrain-scene.js?v=perf-2';
+import { createExplorerInput } from './input.js?v=perf-2';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=perf-2';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=perf-2';
 import {
   MAX_DRAW_RADIUS, MAX_PITCH, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=perf-1';
+} from './explorer-url.js?v=perf-2';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -43,7 +44,8 @@ function start() {
   if (!error.hidden) return;
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true });
+    // `aa=0` turns antialiasing off. The GPU comparison uses it to measure the cost of MSAA.
+    renderer = new THREE.WebGLRenderer({ antialias: new URLSearchParams(location.search).get('aa') !== '0', stencil: true });
   } catch {
     showError('The explorer needs a browser with WebGL 2 enabled.');
     return;
@@ -293,6 +295,7 @@ function start() {
   const photoLink = $('#photo-link');
   const photoStatus = $('#photo-status');
   const runBenchmark = $('#run-benchmark');
+  const compareGpu = $('#compare-gpu');
   const benchmarkStatus = $('#benchmark-status');
   const benchmarkProgress = $('#benchmark-progress');
   const benchmarkReport = $('#benchmark-report');
@@ -341,7 +344,7 @@ function start() {
       driveButton.disabled = true;
       driveButton.textContent = 'Loading car…';
       try {
-        vehiclePhysics ??= await import('./rapier-driving.js?v=perf-1');
+        vehiclePhysics ??= await import('./rapier-driving.js?v=perf-2');
         await vehiclePhysics.loadRapier();
         if (!sceneLocked()) {
           const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
@@ -380,6 +383,7 @@ function start() {
       ? 'W/↑ accelerate · S/↓ brake or reverse · A/D or ←/→ steer · Space handbrake · F exit · M for map' : flightHelp;
     enterPhoto.disabled = driving;
     runBenchmark.disabled = driving;
+    compareGpu.disabled = driving;
     canvas.setAttribute('aria-label', driving ? 'Chase camera' : 'Drag to look around the landscape');
     if (driving) world.dataset.driving = physicsDrive ? 'rapier' : 'basic';
     else {
@@ -440,16 +444,21 @@ function start() {
   });
   photoLink.addEventListener('focus', () => photoLink.select());
 
-  runBenchmark.addEventListener('click', () => {
-    if (driving || sceneLocked()) return;
+  const antialias = renderer.getContextAttributes().antialias;
+  let sweep = null;
+  // After a sweep turns antialiasing off, closing the panel reloads the original view.
+  let restoreUrl = null;
+
+  // `config` comes from a GPU comparison sweep. A plain benchmark uses the current settings.
+  function startBenchmark(config = null) {
     const now = performance.now();
-    const origin = { position: camera.position.clone(), rotation: camera.rotation.clone(), hour: worldHourAt(now) };
+    const origin = sweep?.origin ?? { position: camera.position.clone(), rotation: camera.rotation.clone(), hour: worldHourAt(now) };
     const from = worldAtRegion(1.05, 2.7, seed);
     const to = worldAtRegion(1.05, 0.48, seed);
     const yaw = Math.atan2(from.x - to.x, from.z - to.z);
-    // Measure at the full render scale so runs stay comparable.
+    // Measure at a fixed render scale so runs stay comparable.
     resolution.reset();
-    setRenderScale(resolution.scale);
+    setRenderScale(config?.scale ?? resolution.scale);
     const run = new FlightBenchmark(now, {
       build: new URL(import.meta.url).searchParams.get('v'),
       route: 'Mosaic flight v1',
@@ -460,20 +469,67 @@ function start() {
       viewport: [window.innerWidth, window.innerHeight],
       renderSize: [canvas.width, canvas.height],
       pixelRatio: renderer.getPixelRatio(),
+      antialias,
+      detailShader: config?.detail ?? true,
       browser: navigator.userAgent,
     });
-    benchmark = { origin, from, to, yaw, run };
+    benchmark = { origin, from, to, yaw, run, detail: config?.detail ?? true };
     input.clear();
     canvas.style.cursor = 'default';
     flightHud.hidden = true;
     benchmarkPanel.hidden = false;
-    benchmarkStatus.textContent = 'Preparing benchmark terrain…';
+    benchmarkStatus.textContent = sweep
+      ? `Run ${sweep.index + 1} of ${sweep.configs.length}: ${config.label}. Preparing terrain…`
+      : 'Preparing benchmark terrain…';
     benchmarkProgress.hidden = true;
     benchmarkReport.hidden = true;
     copyBenchmark.hidden = true;
     copyBenchmark.textContent = 'Copy report';
     closeBenchmarkButton.textContent = 'Cancel';
     closeBenchmarkButton.focus({ preventScroll: true });
+  }
+
+  function continueSweep() {
+    const config = sweep.configs[sweep.index];
+    if (config.antialias === antialias) {
+      startBenchmark(config);
+      return;
+    }
+    // Antialiasing needs a new WebGL context, so reload with the other setting and carry on.
+    const url = new URL(location.href);
+    if (config.antialias) url.searchParams.delete('aa');
+    else url.searchParams.set('aa', '0');
+    url.searchParams.set('sweep', '1');
+    const { origin, ...state } = sweep;
+    if (!saveSweep({ ...state, origin: { position: origin.position.toArray(), rotation: origin.rotation.toArray().slice(0, 3), hour: origin.hour } })) {
+      sweep.index++;
+      if (sweep.index < sweep.configs.length) continueSweep();
+      else finishSweep('Antialiasing was not compared because this browser blocks session storage.');
+      return;
+    }
+    location.replace(url);
+  }
+
+  function finishSweep(note = '') {
+    const report = sweepReport(sweep.first, sweep.runs);
+    restoreUrl = !antialias && new URL(sweep.returnUrl).searchParams.get('aa') !== '0' ? sweep.returnUrl : null;
+    sweep = null;
+    benchmarkStatus.textContent = `${sweepSummary(report.runs)}${note ? ` · ${note}` : ''}`;
+    copyBenchmark.hidden = false;
+    benchmarkReport.value = JSON.stringify(report, null, 2);
+  }
+
+  runBenchmark.addEventListener('click', () => {
+    if (driving || sceneLocked()) return;
+    startBenchmark();
+  });
+  compareGpu.addEventListener('click', () => {
+    if (driving || sceneLocked()) return;
+    const origin = { position: camera.position.clone(), rotation: camera.rotation.clone(), hour: worldHourAt(performance.now()) };
+    sweep = { configs: sweepConfigs(pixelRatio), index: 0, runs: [], first: null, origin, returnUrl: viewUrl().href };
+    // Start from the context the page already has to save a reload.
+    sweep.configs.sort((a, b) => Number(b.antialias === antialias) - Number(a.antialias === antialias));
+    continueSweep();
   });
 
   function finishBenchmark(message, report = null) {
@@ -486,13 +542,31 @@ function start() {
     canvas.style.cursor = '';
     benchmarkStatus.textContent = message;
     benchmarkProgress.hidden = true;
+    closeBenchmarkButton.textContent = 'Close';
+    if (sweep && report) {
+      sweep.first ??= report;
+      sweep.runs.push(summarizeRun(report, sweep.configs[sweep.index]));
+      sweep.index++;
+      if (sweep.index < sweep.configs.length) continueSweep();
+      else finishSweep();
+      return;
+    }
+    if (sweep) {
+      // A cancelled or stalled run ends the comparison but keeps the finished runs.
+      if (sweep.runs.length) finishSweep(message);
+      else sweep = null;
+      return;
+    }
     copyBenchmark.hidden = report === null;
     benchmarkReport.value = report ? JSON.stringify(report, null, 2) : '';
-    closeBenchmarkButton.textContent = 'Close';
   }
 
   function closeBenchmark() {
     if (benchmark) finishBenchmark('Benchmark cancelled.');
+    if (restoreUrl) {
+      location.replace(restoreUrl);
+      return;
+    }
     benchmarkPanel.hidden = true;
     flightHud.hidden = false;
     runBenchmark.focus({ preventScroll: true });
@@ -511,6 +585,20 @@ function start() {
   });
 
   updatePhotoMode();
+  if (params.get('sweep') === '1') {
+    const url = new URL(location.href);
+    url.searchParams.delete('sweep');
+    history.replaceState(history.state, '', url);
+    const state = takeSweep();
+    if (state && !inPhoto()) {
+      sweep = { ...state, origin: {
+        position: new THREE.Vector3().fromArray(state.origin.position),
+        rotation: new THREE.Euler(...state.origin.rotation, 'YXZ'),
+        hour: state.origin.hour,
+      } };
+      continueSweep();
+    }
+  }
   weather.addEventListener('change', () => saveView());
   time.addEventListener('input', () => {
     const now = performance.now();
@@ -668,7 +756,7 @@ function start() {
     stream.update(x, z);
     // Spend more of the frame on new chunks while the view is still empty.
     terrain.processArrivals(stream.active.size < stream.wanted.size / 2 ? 12 : 4);
-    terrain.update(camera, wreckDistance);
+    terrain.update(camera, wreckDistance, flight?.detail ?? true);
     updateVegetation(x, z, terrain.objectChunks, effectiveObjectDistance);
     distantTerrain.update(x, z);
     updateMosaicWater(x, z);

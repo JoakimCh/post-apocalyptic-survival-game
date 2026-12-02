@@ -165,3 +165,25 @@ test('the horizon mesh waits for worker heights and follows the newest window', 
   assert.equal(mesh.geometry.getAttribute('position').getY(5), 1024 - 4096);
   assert.equal(requests.length, 2);
 });
+
+test('the GPU comparison covers resolution, the detail shader, and antialiasing and survives a reload', async () => {
+  const { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } = await import('../src/benchmark-sweep.js');
+  const configs = sweepConfigs(1.5);
+  assert.deepEqual(configs.map(config => config.id), ['full', 'resolution', 'detail', 'antialias']);
+  assert.equal(configs[1].scale, 1);
+  assert.equal(configs[3].antialias, false);
+  assert.equal(sweepConfigs(1)[1].scale, 0.75);
+
+  const report = { route: 'Mosaic flight v1', build: 'x', pixelRatio: 1.5, renderSize: [3, 4], averageFps: 44.7,
+    frameTimeMs: { p95: 33 }, framesOver50ms: 1, framesWithMissingTiles: 0, peakDrawCalls: 33, peakTriangles: 9 };
+  const runs = [summarizeRun(report, configs[0]), summarizeRun({ ...report, averageFps: 58 }, configs[1])];
+  assert.equal(sweepReport(report, runs).runs.length, 2);
+  assert.equal(sweepSummary(runs), 'Full settings: 44.7 FPS · Resolution ×1: 58 FPS');
+
+  const values = new Map();
+  const storage = { setItem: (k, v) => values.set(k, v), getItem: k => values.get(k) ?? null, removeItem: k => values.delete(k) };
+  assert.equal(saveSweep({ index: 3, runs }, storage), true);
+  assert.equal(takeSweep(storage).index, 3);
+  assert.equal(takeSweep(storage), null);
+  assert.equal(saveSweep({}, { setItem() { throw new Error('blocked'); } }), false);
+});
