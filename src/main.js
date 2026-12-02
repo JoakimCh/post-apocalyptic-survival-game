@@ -1,30 +1,30 @@
-import { Foreground } from './foreground.js?v=perf-3';
-import { createCarHeadlights } from './car-headlights.js?v=perf-3';
-import { createWorldDefinition } from './world-definition.js?v=perf-3';
-import { createWorldMap } from './world-map.js?v=perf-3';
-import { createRoadsideModels } from './roadside-models.js?v=perf-3';
-import { roadsideStopAt } from './roadside-sites.js?v=perf-3';
-import { createMosaicWater } from './mosaic-features.js?v=perf-3';
+import { Foreground } from './foreground.js?v=perf-4';
+import { createCarHeadlights } from './car-headlights.js?v=perf-4';
+import { createWorldDefinition } from './world-definition.js?v=perf-4';
+import { createWorldMap } from './world-map.js?v=perf-4';
+import { createRoadsideModels } from './roadside-models.js?v=perf-4';
+import { roadsideStopAt } from './roadside-sites.js?v=perf-4';
+import { createMosaicWater } from './mosaic-features.js?v=perf-4';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=perf-3';
-import { createTerrainMaterials } from './surface.js?v=perf-3';
-import { createVegetation } from './vegetation.js?v=perf-3';
-import { createAtmosphere } from './sky.js?v=perf-3';
-import { createDistantTerrain } from './distant-terrain.js?v=perf-3';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=perf-3';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=perf-3';
-import { createVehicleModels } from './vehicle-models.js?v=perf-3';
-import { createCarAudio } from './car-audio.js?v=perf-3';
-import { createDrivetrain } from './drivetrain.js?v=perf-3';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=perf-3';
-import { createTerrainScene } from './terrain-scene.js?v=perf-3';
-import { createExplorerInput } from './input.js?v=perf-3';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=perf-3';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=perf-3';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=perf-4';
+import { createTerrainMaterials } from './surface.js?v=perf-4';
+import { createVegetation } from './vegetation.js?v=perf-4';
+import { createAtmosphere } from './sky.js?v=perf-4';
+import { createDistantTerrain } from './distant-terrain.js?v=perf-4';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=perf-4';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=perf-4';
+import { createVehicleModels } from './vehicle-models.js?v=perf-4';
+import { createCarAudio } from './car-audio.js?v=perf-4';
+import { createDrivetrain } from './drivetrain.js?v=perf-4';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=perf-4';
+import { createTerrainScene } from './terrain-scene.js?v=perf-4';
+import { createExplorerInput } from './input.js?v=perf-4';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=perf-4';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=perf-4';
 import {
   MAX_DRAW_RADIUS, MAX_PITCH, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=perf-3';
+} from './explorer-url.js?v=perf-4';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -351,7 +351,7 @@ function start() {
       driveButton.disabled = true;
       driveButton.textContent = 'Loading car…';
       try {
-        vehiclePhysics ??= await import('./rapier-driving.js?v=perf-3');
+        vehiclePhysics ??= await import('./rapier-driving.js?v=perf-4');
         await vehiclePhysics.loadRapier();
         if (!sceneLocked()) {
           const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
@@ -453,6 +453,7 @@ function start() {
 
   const antialias = renderer.getContextAttributes().antialias;
   let sweep = null;
+  let sweepPending = false;
   // After a sweep turns antialiasing off, closing the panel reloads the original view.
   let restoreUrl = null;
 
@@ -554,7 +555,9 @@ function start() {
       sweep.first ??= report;
       sweep.runs.push(summarizeRun(report, sweep.configs[sweep.index]));
       sweep.index++;
-      if (sweep.index < sweep.configs.length) continueSweep();
+      // Start the next run at the top of the next frame. Its render-scale change would
+      // otherwise clear the canvas after this frame was drawn.
+      if (sweep.index < sweep.configs.length) sweepPending = true;
       else finishSweep();
       return;
     }
@@ -569,6 +572,11 @@ function start() {
   }
 
   function closeBenchmark() {
+    if (sweepPending) {
+      // Closed between two comparison runs: keep the finished runs and stop.
+      sweepPending = false;
+      finishSweep('Comparison cancelled.');
+    }
     if (benchmark) finishBenchmark('Benchmark cancelled.');
     if (restoreUrl) {
       location.replace(restoreUrl);
@@ -727,6 +735,10 @@ function start() {
     const frameMs = now - previous;
     const delta = Math.min(Math.max(0, frameMs) / 1000, 0.05);
     previous = now;
+    if (sweepPending) {
+      sweepPending = false;
+      continueSweep();
+    }
     const flight = benchmark;
     let pad = input.pollGamepad();
     if (pad.toggleMap && toggleMap()) return;
@@ -772,11 +784,13 @@ function start() {
     const worldHour = flight ? 12 : worldHourAt(now);
     const sunY = updateAtmosphere(worldHour, flight ? 'clear' : weather.value, camera);
     updateHeadlights(sunY, driving);
-    renderer.render(scene, camera);
+    // Resizing the canvas clears it, so change the render scale before drawing this frame.
+    // Resizing after the draw would show one empty (dark) frame.
     if (!flight && !inPhoto() && !document.hidden) {
       const scale = resolution.frame(now, frameMs);
       if (scale !== null) setRenderScale(scale);
     }
+    renderer.render(scene, camera);
     if (flight) {
       const { missing } = stream;
       const settled = missing === 0 && stream.pending.size === 0 && terrain.queued === 0;
