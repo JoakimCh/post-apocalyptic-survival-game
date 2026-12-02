@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=modular-2';
-import { randomAt } from './terrain-noise.js?v=modular-2';
-import { buildingFinishes } from './modular-building.js?v=modular-2';
-import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts } from './roadside-sites.js?v=modular-2';
+import { buildingSurfaceMaterial } from './building-textures.js?v=city-gallery-1';
+import { randomAt } from './terrain-noise.js?v=city-gallery-1';
+import { buildingFinishes } from './modular-building.js?v=city-gallery-1';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts } from './roadside-sites.js?v=city-gallery-1';
 
 const finishes = [
   { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },
@@ -25,7 +25,7 @@ const masonryTints = {
     { wall: 0x8a918d, accent: 0xa0a5a0 },
   ],
 };
-const labels = { fuel: 'FUEL', motel: 'MOTEL', diner: 'DINER', works: 'WORKS' };
+const labels = { fuel: 'FUEL', motel: 'MOTEL', diner: 'DINER', works: 'FACTORY', apartments: 'APARTMENTS' };
 
 export function createRoadsideModels() {
   const cube = new THREE.BoxGeometry();
@@ -136,37 +136,39 @@ export function createRoadsideModels() {
       const sign = new THREE.Mesh(panel, signMaterial(type, variant));
       sign.position.set(along, y + height - 0.5, face - 0.075);
       sign.rotation.y = Math.PI;
-      sign.scale.set(type === 'works' ? 4.5 : 3.4, 0.96, 1);
+      sign.scale.set(type === 'apartments' ? 5.7 : type === 'works' ? 4.5 : 3.4, 0.96, 1);
       group.add(sign);
 
       if (type === 'fuel') {
-        const canopyY = building.pumpsY + 3.65;
-        const pz = 19;
+        const { depth: pz, y: pumpsY } = building.forecourt ?? { depth: 19, y: building.pumpsY };
+        const canopyY = pumpsY + 3.65;
         for (const side of [-1, 1]) {
           const x = along + side * 4;
-          add(x, building.pumpsY + 0.13, pz, 1.75, 0.26, 1.19, 0x8b8270);
-          add(x, building.pumpsY + 0.72, pz, 0.68, 1.3, 0.52, trim);
-          add(x, building.pumpsY + 1.1, pz - 0.27, 0.54, 0.26, 0.06, 0xc5bb9d);
+          add(x, pumpsY + 0.13, pz, 1.75, 0.26, 1.19, 0x8b8270);
+          add(x, pumpsY + 0.72, pz, 0.68, 1.3, 0.52, trim);
+          add(x, pumpsY + 1.1, pz - 0.27, 0.54, 0.26, 0.06, 0xc5bb9d);
           const postX = along + side * 5.25;
-          const postY = ground(postX, 21);
-          add(postX, (postY + canopyY) / 2, 21, 0.28, canopyY - postY, 0.29, 0x72695a);
+          const postY = ground(postX, pz + 2);
+          add(postX, (postY + canopyY) / 2, pz + 2, 0.28, canopyY - postY, 0.29, 0x72695a);
         }
         add(along, canopyY, pz, 12, 0.35, 6.4, trim);
         add(along, canopyY + 0.23, pz, 11.85, 0.13, 6.29, roof);
       }
     }
-    const first = site.buildings[0];
-    const markerX = -site.entry + (site.entry > 0 ? -5 : 5);
-    const markerZ = 12.5;
-    const pole = ground(markerX, markerZ);
-    add(markerX, pole + 2.25, markerZ, 0.24, 4.5, 0.28, 0x655d51);
-    add(markerX, pole + 4.6, markerZ, 0.18, 0.92, 2.55, 0x6d6352);
-    for (const side of [-1, 1]) {
-      const marker = new THREE.Mesh(panel, signMaterial(first.type, first.variant));
-      marker.rotation.y = side * Math.PI / 2;
-      marker.position.set(markerX + side * 0.1, pole + 4.6, markerZ);
-      marker.scale.set(2.52, 0.89, 1);
-      group.add(marker);
+    if (!site.gallery) {
+      const first = site.buildings[0];
+      const markerX = -site.entry + (site.entry > 0 ? -5 : 5);
+      const markerZ = 12.5;
+      const pole = ground(markerX, markerZ);
+      add(markerX, pole + 2.25, markerZ, 0.24, 4.5, 0.28, 0x655d51);
+      add(markerX, pole + 4.6, markerZ, 0.18, 0.92, 2.55, 0x6d6352);
+      for (const side of [-1, 1]) {
+        const marker = new THREE.Mesh(panel, signMaterial(first.type, first.variant));
+        marker.rotation.y = side * Math.PI / 2;
+        marker.position.set(markerX + side * 0.1, pole + 4.6, markerZ);
+        marker.scale.set(2.52, 0.89, 1);
+        group.add(marker);
+      }
     }
 
     function drawBoxes(boxParts, material = boxesMaterial) {
@@ -214,14 +216,16 @@ export function createRoadsideModels() {
         }
       }
     }
-    gravel(-HALF_FRONTAGE, HALF_FRONTAGE, LOT_FRONT, LOT_BACK, 16, 9);
-    gravel(site.entry - 4.1, site.entry + 4.1, 4.8, LOT_FRONT, 4, 4, true);
+    if (!site.gallery) {
+      gravel(-HALF_FRONTAGE, HALF_FRONTAGE, LOT_FRONT, LOT_BACK, 16, 9);
+      gravel(site.entry - 4.1, site.entry + 4.1, 4.8, LOT_FRONT, 4, 4, true);
+    }
     const gravelGeometry = new THREE.BufferGeometry();
     gravelGeometry.setAttribute('position', new THREE.Float32BufferAttribute(lotPositions, 3));
     gravelGeometry.setAttribute('color', new THREE.Float32BufferAttribute(lotColors, 4));
     gravelGeometry.setIndex(lotIndices);
     gravelGeometry.computeVertexNormals();
-    group.add(new THREE.Mesh(gravelGeometry, lotMaterial));
+    if (lotIndices.length) group.add(new THREE.Mesh(gravelGeometry, lotMaterial));
     return {
       group,
       update(camera) {

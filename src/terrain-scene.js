@@ -1,11 +1,12 @@
+import { createCityStreet } from './city-street.js?v=city-gallery-1';
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=modular-2';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=modular-2';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=modular-2';
-import { ChunkStream } from './stream.js?v=modular-2';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=modular-2';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=city-gallery-1';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=city-gallery-1';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=city-gallery-1';
+import { ChunkStream } from './stream.js?v=city-gallery-1';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=city-gallery-1';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=modular-2', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=city-gallery-1', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.
@@ -107,7 +108,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
   }
 
   function add(data) {
-    const { x: cx, z: cz, positions, horizon, coarse, coarseProps, plants, wrecks, guardrails, stops } = data;
+    const { x: cx, z: cz, positions, horizon, coarse, coarseProps, plants, wrecks, guardrails, stops, cityStreet } = data;
     const x = cx * CHUNK_SIZE;
     const z = cz * CHUNK_SIZE;
     const geometry = terrainGeometry(data);
@@ -117,7 +118,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     if (coarse) {
       chunk.batchSlot = coarseBatch.add(geometry, x, z, stream.queue.size);
       geometry.dispose();
-      if (stops.length || wrecks.length || guardrails.length) {
+      if (stops.length || wrecks.length || guardrails.length || cityStreet) {
         anchor = new THREE.Group();
         anchor.position.set(x, 0, z);
       }
@@ -128,6 +129,10 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
       detailedChunks.add(chunk);
     }
     chunk.anchor = anchor;
+    if (cityStreet) {
+      chunk.cityStreet = createCityStreet(cityStreet, x, z);
+      anchor.add(chunk.cityStreet.mesh);
+    }
     if (stops.length) {
       stopChunks.add(chunk);
       chunk.roadsideObstacles = stops.flatMap(roadsideColliders);
@@ -172,6 +177,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     stopChunks.delete(chunk);
     detailedChunks.delete(chunk);
     chunk.railMesh?.dispose();
+    chunk.cityStreet?.dispose();
     chunk.stopModels?.forEach(model => model.dispose());
     if (chunk.anchor) foreground.remove(chunk.anchor);
     if (chunk.batchSlot) coarseBatch.remove(chunk.batchSlot);

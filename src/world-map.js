@@ -1,9 +1,10 @@
-import { createMinimap } from './minimap.js?v=modular-2';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=modular-2';
-import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=modular-2';
-import { roadsideStopAt } from './roadside-sites.js?v=modular-2';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=modular-2';
-import { stateAt } from './world-definition.js?v=modular-2';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=city-gallery-1';
+import { createMinimap } from './minimap.js?v=city-gallery-1';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=city-gallery-1';
+import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=city-gallery-1';
+import { roadsideStopAt } from './roadside-sites.js?v=city-gallery-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=city-gallery-1';
+import { stateAt } from './world-definition.js?v=city-gallery-1';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
@@ -16,7 +17,7 @@ export function createWorldMap(definition, playerPosition) {
   const dialog = document.querySelector('#map-dialog');
   const canvas = document.querySelector('#map-canvas');
   const context = canvas.getContext('2d');
-  const drawMinimap = createMinimap(document.querySelector('#minimap-canvas'), seed);
+  const drawMinimap = createMinimap(document.querySelector('#minimap-canvas'), seed, cityGallery(definition));
   const mapStatus = document.querySelector('#map-status');
   const waypointStatus = document.querySelector('#map-waypoint');
   const clearButton = document.querySelector('#map-clear');
@@ -44,7 +45,9 @@ export function createWorldMap(definition, playerPosition) {
   let dragged = false;
   const cellKey = (u, v) => `${Math.floor(u)},${Math.floor(v)}`;
   const known = point => visited.has(cellKey(point.u, point.v));
-  const cityName = city => known(city) ? city.name : 'City site';
+  const galleryCity = cityGallerySite(definition);
+  const cityName = city => city.id === galleryCity?.id ? city.name + ' · Building gallery'
+    : known(city) ? city.name : 'City site';
 
   function districtVisited(dx, dz) {
     for (let row = 0; row < DISTRICT_SIZE; row++) {

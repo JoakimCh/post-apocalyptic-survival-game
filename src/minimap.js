@@ -1,10 +1,10 @@
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=modular-2';
-import { REGION_SIZE, worldAtRegion } from './terrain.js?v=modular-2';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=city-gallery-1';
+import { REGION_SIZE, worldAtRegion } from './terrain.js?v=city-gallery-1';
 
 const RANGE = 675;
 const GOLD = '#ffc96e';
 
-export function createMinimap(canvas, seed) {
+export function createMinimap(canvas, seed, gallery) {
   const ctx = canvas.getContext('2d');
   const geometry = new Map();
   const world = point => worldAtRegion(point.u, point.v, seed);
@@ -34,7 +34,10 @@ export function createMinimap(canvas, seed) {
     const radius = size / 2;
     ctx.fillStyle = '#222822';
     ctx.fillRect(0, 0, size, size);
-    const scale = radius / RANGE;
+    const cityDistance = gallery ? Math.hypot(gallery.x - player.x, gallery.z - player.z) : Infinity;
+    const cityZoom = Math.min(1, Math.max(0, (cityDistance - 90) / 220));
+    const range = 105 + (RANGE - 105) * cityZoom;
+    const scale = radius / range;
     const cos = Math.cos(player.yaw);
     const sin = Math.sin(player.yaw);
     const project = p => {
@@ -49,7 +52,7 @@ export function createMinimap(canvas, seed) {
         else ctx.lineTo(x, y);
       }
     }
-    const reach = (RANGE + 220) / REGION_SIZE;
+    const reach = (range + 220) / REGION_SIZE;
     const left = Math.floor(player.u - reach);
     const right = Math.ceil(player.u + reach);
     const top = Math.floor(player.v - reach);
@@ -86,6 +89,21 @@ export function createMinimap(canvas, seed) {
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#aba68d';
     ctx.stroke();
+
+    if (cityDistance < range + 100) {
+      ctx.fillStyle = '#827b6b';
+      for (const street of gallery.streets) {
+        ctx.beginPath();
+        trace([
+          { x: gallery.x + street.left, z: gallery.z + street.front },
+          { x: gallery.x + street.right, z: gallery.z + street.front },
+          { x: gallery.x + street.right, z: gallery.z + street.back },
+          { x: gallery.x + street.left, z: gallery.z + street.back },
+        ]);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
 
     if (route?.length > 1) {
       ctx.beginPath();

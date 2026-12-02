@@ -7,7 +7,7 @@ Generate an explorable open landscape, mountains, roads, buildings, settlements 
 
 Mosaic is the explorer's landscape generator. It uses a seeded grid of mountain ranges, open flats, reservoirs, and valleys with worn two-lane roads. Some adjoining cells form one range. Roads stay open along the outer edges, while the shared edge has no valley or road. Geometry, road surfaces, vehicle grip, and roadside objects follow the same grid.
 
-[The world definition](../src/world-definition.js) places three test states near the starting area. Their seed determines their names, rectangular bounds, and reserved city sites. The terrain and roads continue through state lines and across the procedurally generated country between states. City sites use broad, gently blended shelves and keep the existing roads at their edges. City buildings, local streets, and neighborhoods are the next design stage.
+[The world definition](../src/world-definition.js) places three test states near the starting area. Their seed determines their names, rectangular bounds, and reserved city sites. The terrain and roads continue through state lines and across the procedurally generated country between states. City sites use broad, gently blended shelves and keep the existing roads at their edges. The first available city site hosts a building gallery. The other sites remain reserved for future neighborhoods.
 
 Open **Map** or press **M** in flight or while driving. The map shows the Mosaic grid, roads, reservoirs, state borders, and city sites. Drag to pan, use the wheel or plus and minus buttons to zoom, and use **All states** to return to the overview. Tap the map or choose a city site to place a waypoint. The map shows discovered city names and roadside stops as you visit their cells. Discovery is saved separately for each seed in the browser.
 
@@ -47,6 +47,10 @@ lake   lake   plains
 The four `ridge` cells form one 2×2 mountain area. Generate relief across the entire footprint, with room for broader slopes and higher peaks. The two `lake` cells share a basin and water level. A multi-cell city site can reserve one broad buildable footprint with roads entering at selected points. The seed can vary ridges, shorelines, and local terrain inside each footprint. Cells left unspecified can still use seeded Mosaic generation.
 
 Later, a river could be defined by an ordered list of cells with rough entry and exit points in local cell coordinates. For example, it could enter near the northwest corner of a cell, cut across the interior, and exit halfway down the eastern edge. Neighboring segments would share a crossing point, allowing one continuous channel with a downhill profile. Road crossings can become bridge sites. The layout format and river generation are open design ideas.
+
+## Building gallery
+
+Choose **Visit building gallery** in the World tab to jump to the first available city site in the current seed. The site also appears by name on the world map. The pilot block has a paved main street, side streets, sidewalks, and walks to a fuel stop with a pump canopy, a motel, apartments with an upper balcony, a diner with an awning, and a factory with a loading bay. All five buildings have walkable interiors. The local streets support driving and are currently separate from the regional road network.
 
 ## Roadside stops
 

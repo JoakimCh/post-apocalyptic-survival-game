@@ -1,8 +1,9 @@
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=modular-2';
-import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=modular-2';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=modular-2';
-import { createHorizonGrid } from './horizon-grid.js?v=modular-2';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=modular-2';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing } from './city-gallery.js?v=city-gallery-1';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=city-gallery-1';
+import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=city-gallery-1';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=city-gallery-1';
+import { createHorizonGrid } from './horizon-grid.js?v=city-gallery-1';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=city-gallery-1';
 
 let region;
 let horizon;
@@ -26,14 +27,20 @@ function buildTerrainChunk({ x, z, seed, coarse, coarseProps }) {
   const { positions, normals, colors, weights, horizon, roadCoordinates } = buildChunk(x, z, seed, coarse, region);
   const hasProps = !coarse || coarseProps;
   const nearby = roadsideStopsNearChunk(x, z, seed, region);
+  const gallery = cityGallery(region);
   const stops = nearby.filter(site => Math.floor(site.x / CHUNK_SIZE) === x && Math.floor(site.z / CHUNK_SIZE) === z);
-  const clearOfStops = ({ x, z }) => !nearby.some(site => roadsideClearing(site, x, z) || roadsideAccessClear(site, x, z));
-  const plants = hasProps ? plantInstances(scatterVegetation(x, z, seed, positions, coarse, region, nearby), coarse, positions) : [];
+  stops.push(...galleryBuildingsForChunk(gallery, x, z));
+  const cityStreet = gallery && Math.floor(gallery.x / CHUNK_SIZE) === x && Math.floor(gallery.z / CHUNK_SIZE) === z
+    ? gallery : null;
+  const clearOfGallery = (x, z) => !galleryClearing(gallery, x, z);
+  const clearOfStops = ({ x, z }) => clearOfGallery(x, z) &&
+    !nearby.some(site => roadsideClearing(site, x, z) || roadsideAccessClear(site, x, z));
+  const plants = hasProps ? plantInstances(scatterVegetation(x, z, seed, positions, coarse, region, nearby, clearOfGallery), coarse, positions) : [];
   const transfer = [positions.buffer, normals.buffer, colors.buffer, horizon.buffer, roadCoordinates.buffer];
   if (!coarse) transfer.push(weights.buffer);
   for (const { matrices, colors, sizes } of plants) transfer.push(matrices.buffer, colors.buffer, sizes.buffer);
   self.postMessage({ type: 'chunk', x, z, coarse, coarseProps, positions, normals, colors, horizon, roadCoordinates,
-    weights: coarse ? null : weights, stops, plants,
+    weights: coarse ? null : weights, stops, plants, cityStreet,
     wrecks: hasProps ? wrecksForChunk(x, z, seed, region).filter(clearOfStops) : [],
     guardrails: hasProps ? guardrailsForChunk(x, z, seed, region).filter(rail => clearOfStops(rail.a) && clearOfStops(rail.b)) : [] },
   transfer);

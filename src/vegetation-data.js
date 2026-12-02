@@ -1,5 +1,5 @@
-import { roadsideClearing } from './roadside-sites.js?v=modular-2';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=modular-2';
+import { roadsideClearing } from './roadside-sites.js?v=city-gallery-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=city-gallery-1';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
@@ -10,7 +10,7 @@ const smoothstep = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
-export function scatterVegetation(cx, cz, seed, positions, coarse = false, region, stops = []) {
+export function scatterVegetation(cx, cz, seed, positions, coarse = false, region, stops = [], allowed = () => true) {
   const scrub = [];
   const snags = [];
   const rocks = [];
@@ -26,7 +26,7 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
       const z = (row + sample(0x4c911)) * CELL_SIZE;
       const worldX = cx * CHUNK_SIZE + x;
       const worldZ = cz * CHUNK_SIZE + z;
-      if (stops.some(site => roadsideClearing(site, worldX, worldZ))) continue;
+      if (!allowed(worldX, worldZ) || stops.some(site => roadsideClearing(site, worldX, worldZ))) continue;
       const terrain = terrainAt(worldX, worldZ, seed, region);
       if (terrain.submerged || terrain.roadDistance < ROAD_HALF_WIDTH + ROAD_SHOULDER + 1.5) continue;
       const slope = Math.hypot(

@@ -1,7 +1,8 @@
-import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=modular-2';
-import { ROAD_HALF_WIDTH, terrainAt } from './terrain.js?v=modular-2';
-import { createDrivetrain } from './drivetrain.js?v=modular-2';
-import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=modular-2';
+import { cityGallery, galleryPavement } from './city-gallery.js?v=city-gallery-1';
+import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=city-gallery-1';
+import { ROAD_HALF_WIDTH, terrainAt } from './terrain.js?v=city-gallery-1';
+import { createDrivetrain } from './drivetrain.js?v=city-gallery-1';
+import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=city-gallery-1';
 
 export { loadRapier };
 
@@ -105,7 +106,10 @@ export function createCarBody(physics, car, groundY, wheelLayout, seed, region) 
       pose.slide = Math.min(1, Math.abs(x * forwardZ - z * forwardX) / 5);
       for (const [i, wheel] of wheelLayout.entries()) {
         const hit = vehicle.wheelIsInContact(i) ? vehicle.wheelContactPoint(i, contact) : null;
-        const paved = hit && terrainAt(hit.x + physics.offset.x, hit.z + physics.offset.z, seed, region).roadDistance <= ROAD_HALF_WIDTH;
+        const worldX = hit && hit.x + physics.offset.x;
+        const worldZ = hit && hit.z + physics.offset.z;
+        const paved = hit && (galleryPavement(cityGallery(region), worldX, worldZ) ||
+          terrainAt(worldX, worldZ, seed, region).roadDistance <= ROAD_HALF_WIDTH);
         const rearLocked = handbrake && !wheel.front;
         // A parked car holds all four wheels.
         const parked = !controls.driving;
