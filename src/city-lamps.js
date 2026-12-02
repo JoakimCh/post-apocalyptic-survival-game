@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { smoothstep } from './world-time.js?v=lit-surfaces-1';
+import { smoothstep } from './world-time.js?v=lit-surfaces-2';
 
 // "Lit surfaces": city lamps lit inside the building materials' own shaders, with no three.js
 // lights. Real point lights are evaluated for every lit pixel on screen (terrain and plants too)
@@ -17,6 +17,8 @@ export function createCityLampUniforms() {
     cityLamps: { value: Array.from({ length: CITY_LAMP_SLOTS }, () => new THREE.Vector4(0, -1e4, 0, 1)) },
     cityLampLevels: { value: new Float32Array(CITY_LAMP_SLOTS) },
     cityLampPower: { value: 0 },
+    // Active lamps are packed at the front, so the shader stops after this many.
+    cityLampCount: { value: 0 },
   };
 }
 
@@ -49,6 +51,7 @@ export function applyCityLamps(material, uniforms) {
       uniform vec4 cityLamps[${CITY_LAMP_SLOTS}];
       uniform float cityLampLevels[${CITY_LAMP_SLOTS}];
       uniform float cityLampPower;
+      uniform int cityLampCount;
       varying vec3 cityLampPoint;
       varying vec3 cityLampNormal;
     ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
@@ -56,10 +59,13 @@ export function applyCityLamps(material, uniforms) {
         vec3 lampFace = normalize(cityLampNormal);
         float lampLight = 0.0;
         for (int i = 0; i < ${CITY_LAMP_SLOTS}; i++) {
-          if (cityLampLevels[i] <= 0.0) continue;
+          if (i >= cityLampCount) break;
           vec3 offset = cityLamps[i].xyz - cityLampPoint;
           float distanceSquared = dot(offset, offset);
-          float fade = max(0.0, 1.0 - distanceSquared / (cityLamps[i].w * cityLamps[i].w));
+          float rangeSquared = cityLamps[i].w * cityLamps[i].w;
+          // Most lamps are out of range of most surfaces: skip the rest of the work for those.
+          if (distanceSquared >= rangeSquared) continue;
+          float fade = 1.0 - distanceSquared / rangeSquared;
           float facing = max(0.0, dot(lampFace, offset) * inversesqrt(max(distanceSquared, 0.01)));
           lampLight += cityLampLevels[i] * facing * fade * fade / (1.0 + 0.055 * distanceSquared);
         }
@@ -103,15 +109,17 @@ export function createCityLampSelector(fixtures, origin, uniforms) {
       spare.index = index;
       spare.weight = Math.min(step, weight);
     }
-    for (const [i, slot] of slots.entries()) {
-      if (slot.index === -1) {
-        uniforms.cityLampLevels.value[i] = 0;
-        continue;
-      }
+    // Pack the lit lamps at the front of the uniform arrays.
+    let count = 0;
+    for (const slot of slots) {
+      if (slot.index === -1 || slot.weight <= 0) continue;
       const fixture = fixtures[slot.index];
-      uniforms.cityLamps.value[i].set(origin.x + fixture.x, origin.y + fixture.y - 0.11, origin.z + fixture.z, fixture.range);
-      uniforms.cityLampLevels.value[i] = (KIND_LEVEL[fixture.kind] ?? 1) * slot.weight;
+      uniforms.cityLamps.value[count].set(origin.x + fixture.x, origin.y + fixture.y - 0.11, origin.z + fixture.z, fixture.range);
+      uniforms.cityLampLevels.value[count] = (KIND_LEVEL[fixture.kind] ?? 1) * slot.weight;
+      count++;
     }
+    uniforms.cityLampLevels.value.fill(0, count);
+    uniforms.cityLampCount.value = count;
     return slots;
   };
 }
