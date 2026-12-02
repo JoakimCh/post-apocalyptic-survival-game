@@ -1,0 +1,151 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { CHUNK_SIZE, indices } from './terrain.js?v=perf-8';
+import { RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=perf-8';
+
+export const PHYSICS_STEP = 1 / 60;
+const TRIANGLES = Uint32Array.from(indices);
+// Keep physics coordinates near zero: move the origin once the focus is this far away.
+const REBASE_DISTANCE = 1024;
+let initialization;
+
+export function loadRapier() {
+  initialization ??= RAPIER.init().catch(error => {
+    initialization = undefined;
+    throw error;
+  });
+  return initialization;
+}
+
+export function yawRotation(yaw) {
+  return { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) };
+}
+
+const chunkKey = (x, z) => `${Math.floor(x / CHUNK_SIZE)},${Math.floor(z / CHUNK_SIZE)}`;
+
+// One Rapier world around the player. Static colliders stream in for the detailed chunks
+// next to each focus point; bodies register as actors that run before and after each step.
+// `extraColliders(chunk, add)` lets other modules add colliders for a chunk (rocks, trunks).
+export function createPhysicsWorld({ origin = { x: 0, z: 0 }, extraColliders = () => {} } = {}) {
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  world.timestep = PHYSICS_STEP;
+  const offset = { x: origin.x, z: origin.z };
+  const colliders = new Map();
+  const actors = new Set();
+  let clock = 0;
+
+  function addChunk(key, chunk) {
+    const handles = [];
+    const add = desc => handles.push(world.createCollider(desc));
+    const at = (x, y, z) => ({ x: x - offset.x, y, z: z - offset.z });
+    const terrain = RAPIER.ColliderDesc.trimesh(chunk.positions, TRIANGLES, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES);
+    const corner = at(chunk.x, 0, chunk.z);
+    add(terrain.setTranslation(corner.x, 0, corner.z).setFriction(0.75));
+    for (const wreck of chunk.wrecks ?? []) {
+      const { length, width, height } = WRECK_TYPES[wreck.style] ?? WRECK_TYPES[1];
+      const p = at(wreck.x, wreck.y + height * 0.38, wreck.z);
+      add(RAPIER.ColliderDesc.cuboid(width / 2, height * 0.43, length / 2)
+        .setTranslation(p.x, p.y, p.z).setRotation(yawRotation(wreck.yaw)).setFriction(0.7));
+    }
+    for (const obstacle of chunk.roadsideObstacles ?? []) {
+      const p = at(obstacle.x, obstacle.y, obstacle.z);
+      add(RAPIER.ColliderDesc.cuboid(obstacle.width / 2, obstacle.height / 2, obstacle.length / 2)
+        .setTranslation(p.x, p.y, p.z).setRotation(yawRotation(obstacle.yaw)).setFriction(0.72));
+    }
+    for (const rail of chunk.guardrails ?? []) {
+      const span = railSpan(rail);
+      const rotation = yawRotation(span.yaw);
+      const sin = Math.sin(span.pitch / 2);
+      const cos = Math.cos(span.pitch / 2);
+      const p = at(span.x, span.y - 0.17, span.z);
+      add(RAPIER.ColliderDesc.cuboid(RAIL_WIDTH / 2, 0.40, span.length / 2 + 0.03)
+        .setTranslation(p.x, p.y, p.z)
+        .setRotation({ x: rotation.w * sin, y: rotation.y * cos, z: -rotation.y * sin, w: rotation.w * cos })
+        .setFriction(0.35));
+    }
+    extraColliders(chunk, (desc, x, y, z) => {
+      const p = at(x, y, z);
+      add(desc.setTranslation(p.x, p.y, p.z));
+    });
+    colliders.set(key, { chunk, handles });
+  }
+
+  function removeChunk(key) {
+    for (const handle of colliders.get(key).handles) world.removeCollider(handle, false);
+    colliders.delete(key);
+  }
+
+  return {
+    RAPIER,
+    world,
+    offset,
+
+    // Physics coordinates for a world position, and back.
+    toPhysics: (x, y, z) => ({ x: x - offset.x, y, z: z - offset.z }),
+    toWorld: (p) => ({ x: p.x + offset.x, y: p.y, z: p.z + offset.z }),
+
+    // Load colliders for the detailed chunks around each focus point and drop the rest.
+    sync(focuses, chunks) {
+      const wanted = new Set();
+      for (const { x, z } of focuses) {
+        const cx = Math.floor(x / CHUNK_SIZE);
+        const cz = Math.floor(z / CHUNK_SIZE);
+        for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) wanted.add(`${cx + dx},${cz + dz}`);
+      }
+      for (const [key, { chunk }] of colliders) {
+        if (!wanted.has(key) || chunks.get(key) !== chunk) removeChunk(key);
+      }
+      for (const key of wanted) {
+        const chunk = chunks.get(key);
+        if (chunk && !chunk.coarse && !colliders.has(key)) addChunk(key, chunk);
+      }
+      // Rebase around the first focus so coordinates stay small. Static colliders reload next sync.
+      const [focus] = focuses;
+      if (focus && Math.hypot(focus.x - offset.x, focus.z - offset.z) > REBASE_DISTANCE) {
+        const shiftX = Math.round(focus.x - offset.x);
+        const shiftZ = Math.round(focus.z - offset.z);
+        for (const key of [...colliders.keys()]) removeChunk(key);
+        offset.x += shiftX;
+        offset.z += shiftZ;
+        for (const actor of actors) actor.rebase?.(shiftX, shiftZ);
+      }
+    },
+
+    // True when colliders exist under every corner of a footprint around a world position.
+    hasSupport(x, z, margin = 3.6) {
+      for (const dx of [-margin, margin]) {
+        for (const dz of [-margin, margin]) {
+          if (!colliders.has(chunkKey(x + dx, z + dz))) return false;
+        }
+      }
+      return true;
+    },
+
+    addActor(actor) {
+      actors.add(actor);
+      return () => actors.delete(actor);
+    },
+
+    // Advance in fixed steps. Returns how far the next step has progressed (0-1) for interpolation.
+    step(delta) {
+      clock = Math.min(clock + delta, PHYSICS_STEP * 4);
+      while (clock >= PHYSICS_STEP) {
+        clock -= PHYSICS_STEP;
+        let ready = true;
+        for (const actor of actors) if (actor.ready && !actor.ready()) ready = false;
+        if (!ready) {
+          // Wait for terrain under an active body instead of letting it fall through.
+          clock = 0;
+          break;
+        }
+        for (const actor of actors) actor.beforeStep?.(PHYSICS_STEP);
+        world.step();
+        for (const actor of actors) actor.afterStep?.(PHYSICS_STEP);
+      }
+      return clock / PHYSICS_STEP;
+    },
+
+    dispose() {
+      world.free();
+    },
+  };
+}

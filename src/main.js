@@ -1,30 +1,31 @@
-import { Foreground } from './foreground.js?v=perf-7';
-import { createCarHeadlights } from './car-headlights.js?v=perf-7';
-import { createWorldDefinition } from './world-definition.js?v=perf-7';
-import { createWorldMap } from './world-map.js?v=perf-7';
-import { createRoadsideModels } from './roadside-models.js?v=perf-7';
-import { roadsideStopAt } from './roadside-sites.js?v=perf-7';
-import { createMosaicWater } from './mosaic-features.js?v=perf-7';
+import { Foreground } from './foreground.js?v=perf-8';
+import { createCarHeadlights } from './car-headlights.js?v=perf-8';
+import { createWorldDefinition } from './world-definition.js?v=perf-8';
+import { createWorldMap } from './world-map.js?v=perf-8';
+import { createRoadsideModels } from './roadside-models.js?v=perf-8';
+import { roadsideStopAt } from './roadside-sites.js?v=perf-8';
+import { createMosaicWater } from './mosaic-features.js?v=perf-8';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=perf-7';
-import { createTerrainMaterials } from './surface.js?v=perf-7';
-import { createVegetation } from './vegetation.js?v=perf-7';
-import { createAtmosphere } from './sky.js?v=perf-7';
-import { createDistantTerrain } from './distant-terrain.js?v=perf-7';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=perf-7';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=perf-7';
-import { createVehicleModels } from './vehicle-models.js?v=perf-7';
-import { createCarAudio } from './car-audio.js?v=perf-7';
-import { createDrivetrain } from './drivetrain.js?v=perf-7';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=perf-7';
-import { createTerrainScene } from './terrain-scene.js?v=perf-7';
-import { createExplorerInput } from './input.js?v=perf-7';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=perf-7';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=perf-7';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=perf-8';
+import { createTerrainMaterials } from './surface.js?v=perf-8';
+import { createVegetation } from './vegetation.js?v=perf-8';
+import { createAtmosphere } from './sky.js?v=perf-8';
+import { createDistantTerrain } from './distant-terrain.js?v=perf-8';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=perf-8';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=perf-8';
+import { createVehicleModels } from './vehicle-models.js?v=perf-8';
+import { createCarAudio } from './car-audio.js?v=perf-8';
+import { createDrivetrain } from './drivetrain.js?v=perf-8';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=perf-8';
+import { createTerrainScene } from './terrain-scene.js?v=perf-8';
+import { createExplorerInput } from './input.js?v=perf-8';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=perf-8';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=perf-8';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=perf-8';
 import {
   MAX_DRAW_RADIUS, MAX_PITCH, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=perf-7';
+} from './explorer-url.js?v=perf-8';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -159,9 +160,11 @@ function start() {
   const map = createWorldMap(region, () => driving
     ? { x: car.x, z: car.z, yaw: car.yaw, driving: true }
     : { x: camera.position.x, z: camera.position.z, yaw: camera.rotation.y });
-  let physicsDrive;
+  // The physics world and car body persist once created, so the parked car keeps its pose.
+  let physics;
+  let carBody;
   let vehiclePhysics;
-  let chaseReady = false;
+  const followCamera = createFollowCamera(camera, (x, z) => groundAt(x, z));
   let nextDashUpdate = 0;
   const carAudio = createCarAudio();
   let basicDrivetrain = createDrivetrain();
@@ -371,11 +374,13 @@ function start() {
       driveButton.disabled = true;
       driveButton.textContent = 'Loading car…';
       try {
-        vehiclePhysics ??= await import('./rapier-driving.js?v=perf-7');
+        vehiclePhysics ??= await import('./rapier-driving.js?v=perf-8');
         await vehiclePhysics.loadRapier();
-        if (!sceneLocked()) {
+        if (!sceneLocked() && !carBody) {
+          const { createPhysicsWorld } = await import('./physics-world.js?v=perf-8');
           const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
-          physicsDrive = vehiclePhysics.createRapierDrive(car, groundAt(car.x, car.z), wheelLayout, seed, region);
+          physics = createPhysicsWorld({ origin: car });
+          carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
         }
       } catch (cause) {
         console.warn('Rapier unavailable. Using basic driving for this session.', cause);
@@ -386,15 +391,15 @@ function start() {
       }
       if (sceneLocked()) return;
     } else {
-      physicsDrive?.dispose();
-      physicsDrive = undefined;
+      if (carBody) carBody.controls.driving = false;
     }
 
     input.clear();
     driving = !driving;
-    chaseReady = false;
+    followCamera.reset();
+    if (carBody) carBody.controls.driving = driving;
     nextDashUpdate = 0;
-    if (driving && !physicsDrive) basicDrivetrain = createDrivetrain();
+    if (driving && !carBody) basicDrivetrain = createDrivetrain();
     drivingDash.hidden = !driving;
     carAudio.setDriving(driving);
     car.speed = 0;
@@ -412,7 +417,7 @@ function start() {
     runBenchmark.disabled = driving;
     compareGpu.disabled = driving;
     canvas.setAttribute('aria-label', driving ? 'Chase camera' : 'Drag to look around the landscape');
-    if (driving) world.dataset.driving = physicsDrive ? 'rapier' : 'basic';
+    if (driving) world.dataset.driving = carBody ? 'rapier' : 'basic';
     else {
       delete world.dataset.driving;
       carMesh.rotation.set(0, car.yaw, 0);
@@ -643,10 +648,8 @@ function start() {
   });
   time.addEventListener('change', () => saveView());
   const movement = new THREE.Vector3();
-  const cameraTarget = new THREE.Vector3();
   const chassisOffset = new THREE.Vector3();
   const chaseDirection = new THREE.Vector3();
-  const chaseEye = new THREE.Vector3();
   const nearbyWrecks = [];
   const nearbyObstacles = [];
 
@@ -655,8 +658,12 @@ function start() {
     let y;
     let telemetry;
     let slide = 0;
-    if (physicsDrive) {
-      const pose = physicsDrive.step(delta, forward, steer, stream.active, handbrake);
+    if (carBody) {
+      Object.assign(carBody.controls, { throttle: forward, steer, handbrake });
+      carBody.setActive(true);
+      physics.sync([carBody.pose], stream.active);
+      // Draw the car between the last two fixed physics steps so it moves evenly at any frame rate.
+      const pose = carBody.render(physics.step(delta));
       car.x = pose.x;
       car.z = pose.z;
       car.speed = pose.speed;
@@ -700,18 +707,7 @@ function start() {
         if (front) mount.rotation.y = -steer * 0.43;
       }
     }
-    const behindX = car.x + Math.sin(car.yaw) * 7.2;
-    const behindZ = car.z + Math.cos(car.yaw) * 7.2;
-    chaseEye.set(behindX, Math.max(y + 3.8, groundAt(behindX, behindZ) + 2), behindZ);
-    if (chaseReady) camera.position.lerp(chaseEye, 1 - Math.exp(-delta * 10));
-    else {
-      camera.position.copy(chaseEye);
-      chaseReady = true;
-    }
-    const cameraGround = groundAt(camera.position.x, camera.position.z);
-    camera.position.y = Math.max(camera.position.y, cameraGround + 1.8);
-    cameraTarget.set(car.x - Math.sin(car.yaw) * 3.5, y + 1.05, car.z - Math.cos(car.yaw) * 3.5);
-    camera.lookAt(cameraTarget);
+    followCamera.update(delta, { x: car.x, y, z: car.z }, car.yaw, CAR_CAMERA);
 
     if (now >= nextDashUpdate) {
       nextDashUpdate = now + 85;

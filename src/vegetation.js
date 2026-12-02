@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { CACTUS, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=perf-7';
-import { tubeGeometry } from './plant-mesh.js?v=perf-7';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=perf-7';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=perf-7';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=perf-7';
-import { terrainDistanceFade } from './terrain-fade.js?v=perf-7';
+import { CACTUS, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=perf-8';
+import { tubeGeometry } from './plant-mesh.js?v=perf-8';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=perf-8';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=perf-8';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=perf-8';
+import { terrainDistanceFade } from './terrain-fade.js?v=perf-8';
 
 // Plants switch to the mid shapes (no twigs, fewer sides) and then the far shapes (three-sided,
 // straightened side branches) at these distances from the camera's tile.
