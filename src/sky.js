@@ -1,6 +1,6 @@
 import { useEmptyPixels } from './foreground.js?v=terrain-render-1';
 import * as THREE from 'three';
-import { noise } from './terrain.js';
+import { noise } from './terrain.js?v=mosaic-map-1';
 import { skyState } from './world-time.js';
 
 const vertexShader = deferred => /* glsl */ `

@@ -1,4 +1,4 @@
-import { mosaicCellAt } from './mosaic-layout.js?v=mosaic-map-1';
+import { mosaicCellAt } from './mosaic-layout.js?v=mosaic-gps-1';
 import { randomAt } from './terrain-noise.js?v=mosaic-map-1';
 
 const names = [

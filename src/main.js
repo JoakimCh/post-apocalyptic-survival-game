@@ -1,6 +1,6 @@
 import { Foreground } from './foreground.js?v=terrain-render-1';
 import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=terrain-render-1';
-import { createCarHeadlights } from './car-headlights.js?v=driving-controls-1';
+import { createCarHeadlights } from './car-headlights.js?v=driving-controls-2';
 import { createTouchStick } from './touch-stick.js?v=driving-controls-1';
 import { createWorldDefinition } from './world-definition.js?v=mosaic-map-1';
 import { createWorldMap } from './world-map.js?v=mosaic-gps-1';
@@ -308,7 +308,7 @@ function start() {
       if (!event.repeat) toggleDrive();
       return;
     }
-    if (!keys.has(event.code)) return;
+    if (!keys.has(event.code) && !(driving && event.code === 'Space' && !(event.target instanceof HTMLButtonElement))) return;
     event.preventDefault();
     keyboard.add(event.code);
   });
@@ -523,7 +523,7 @@ function start() {
     gamepadHint.textContent = driving
       ? 'Pad · A: accelerate · B: brake/reverse · Y: handbrake · Start: exit · Select: map'
       : flightPadHint;
-    desktopHelp.textContent = driving ? 'W/↑ accelerate · S/↓ brake or reverse · A/D or ←/→ steer · F exit · M for map' : flightHelp;
+    desktopHelp.textContent = driving ? 'W/↑ accelerate · S/↓ brake or reverse · A/D or ←/→ steer · Space handbrake · F exit · M for map' : flightHelp;
     enterPhoto.disabled = driving;
     runBenchmark.disabled = driving;
     canvas.setAttribute('aria-label', driving ? 'Chase camera' : 'Drag to look around the landscape');

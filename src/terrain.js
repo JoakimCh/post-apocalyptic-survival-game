@@ -1,4 +1,4 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=mosaic-map-1';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=mosaic-gps-1';
 import { noise, randomAt } from './terrain-noise.js?v=mosaic-map-1';
 import { citySiteAt } from './world-definition.js?v=mosaic-map-1';
 

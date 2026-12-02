@@ -23,11 +23,12 @@ export function createCarHeadlights(car) {
   car.add(bulbs);
   return (sunY, driving) => {
     const strength = headlightStrength(sunY, driving);
-    const enabled = strength > 0.015;
-    bulbs.visible = enabled;
+    bulbs.visible = strength > 0.015;
+    // Three.js recompiles every lit material when the number of visible lights changes.
+    // Keep the beams registered for the whole drive so dusk only changes their intensity.
     for (const beam of beams) {
-      beam.visible = enabled;
-      beam.intensity = strength * 238;
+      beam.visible = driving;
+      beam.intensity = bulbs.visible ? strength * 238 : 0;
     }
   };
 }

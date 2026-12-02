@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DISTRICT_SIZE, mosaicDistrictAt, reservoirAt } from './mosaic-layout.js?v=mosaic-map-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, reservoirAt } from './mosaic-layout.js?v=mosaic-gps-1';
 import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=mosaic-map-1';
 import { createWaterMaterial } from './water-material.js?v=mosaic-map-1';
 

@@ -1,5 +1,5 @@
 import { roadsideBlocksMove } from './roadside-sites.js?v=mosaic-map-1';
-import { mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=mosaic-map-1';
+import { mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=mosaic-gps-1';
 import {
   CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, heightAt,
   raisedRoad, randomAt, regionAtWorld, worldAtRegion,

@@ -28,6 +28,9 @@ test('headlights ramp up at twilight and shine in front of the car at night', ()
   assert.equal(beams.length, 2);
   update(sun(0), true);
   assert.ok(beams.every(beam => beam.visible && beam.intensity > 0 && beam.target.position.z < beam.position.z));
+  // Beams stay registered while driving so daylight changes do not force shader recompiles.
   update(sun(12), true);
+  assert.ok(beams.every(beam => beam.visible && beam.intensity === 0));
+  update(sun(0), false);
   assert.ok(beams.every(beam => !beam.visible));
 });
