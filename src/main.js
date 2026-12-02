@@ -1,35 +1,37 @@
-import { Foreground } from './foreground.js?v=perf-10';
-import { createCarHeadlights } from './car-headlights.js?v=perf-10';
-import { createWorldDefinition } from './world-definition.js?v=perf-10';
-import { createWorldMap } from './world-map.js?v=perf-10';
-import { createRoadsideModels } from './roadside-models.js?v=perf-10';
-import { roadsideStopAt } from './roadside-sites.js?v=perf-10';
-import { createMosaicWater } from './mosaic-features.js?v=perf-10';
+import { Foreground } from './foreground.js?v=perf-11';
+import { createCarHeadlights } from './car-headlights.js?v=perf-11';
+import { createWorldDefinition } from './world-definition.js?v=perf-11';
+import { createWorldMap } from './world-map.js?v=perf-11';
+import { createRoadsideModels } from './roadside-models.js?v=perf-11';
+import { roadsideStopAt } from './roadside-sites.js?v=perf-11';
+import { createMosaicWater } from './mosaic-features.js?v=perf-11';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=perf-10';
-import { createTerrainMaterials } from './surface.js?v=perf-10';
-import { createVegetation } from './vegetation.js?v=perf-10';
-import { createAtmosphere } from './sky.js?v=perf-10';
-import { createDistantTerrain } from './distant-terrain.js?v=perf-10';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=perf-10';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=perf-10';
-import { createVehicleModels } from './vehicle-models.js?v=perf-10';
-import { createCarAudio } from './car-audio.js?v=perf-10';
-import { createDrivetrain } from './drivetrain.js?v=perf-10';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=perf-10';
-import { createTerrainScene } from './terrain-scene.js?v=perf-10';
-import { createExplorerInput } from './input.js?v=perf-10';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=perf-10';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=perf-10';
-import { createSurvivor } from './survivor-model.js?v=perf-10';
-import { createSurvivorAnimator } from './survivor-animation.js?v=perf-10';
-import { createSurvivorController } from './survivor-controller.js?v=perf-10';
-import { findCarSpot } from './car-summon.js?v=perf-10';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=perf-10';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=perf-11';
+import { createTerrainMaterials } from './surface.js?v=perf-11';
+import { createVegetation } from './vegetation.js?v=perf-11';
+import { createAtmosphere } from './sky.js?v=perf-11';
+import { createDistantTerrain } from './distant-terrain.js?v=perf-11';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=perf-11';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=perf-11';
+import { createVehicleModels } from './vehicle-models.js?v=perf-11';
+import { createCarAudio } from './car-audio.js?v=perf-11';
+import { createDrivetrain } from './drivetrain.js?v=perf-11';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=perf-11';
+import { createTerrainScene } from './terrain-scene.js?v=perf-11';
+import { createExplorerInput } from './input.js?v=perf-11';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=perf-11';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=perf-11';
+import { createBlobShadow } from './blob-shadows.js?v=perf-11';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=perf-11';
+import { createSurvivor } from './survivor-model.js?v=perf-11';
+import { createSurvivorAnimator } from './survivor-animation.js?v=perf-11';
+import { createSurvivorController } from './survivor-controller.js?v=perf-11';
+import { findCarSpot } from './car-summon.js?v=perf-11';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=perf-11';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=perf-10';
+} from './explorer-url.js?v=perf-11';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -50,10 +52,13 @@ function showError(message) {
 
 function start() {
   if (!error.hidden) return;
+  const graphics = loadGraphics();
   let renderer;
   try {
     // `aa=0` turns antialiasing off. The GPU comparison uses it to measure the cost of MSAA.
-    renderer = new THREE.WebGLRenderer({ antialias: new URLSearchParams(location.search).get('aa') !== '0', stencil: true });
+    // `aa=0` turns antialiasing off for the GPU comparison; otherwise the saved setting decides.
+    const antialias = new URLSearchParams(location.search).get('aa') !== '0' && graphics.antialias;
+    renderer = new THREE.WebGLRenderer({ antialias, stencil: true });
   } catch {
     showError('The explorer needs a browser with WebGL 2 enabled.');
     return;
@@ -138,6 +143,10 @@ function start() {
   addEventListener('resize', resize);
   resize();
 
+  // A fixed resolution from the Graphics tab, or null when it adapts automatically.
+  const fixedScale = () => graphics.resolution === 'auto' ? null : Math.max(0.5, pixelRatio * Number(graphics.resolution));
+  const baseScale = () => fixedScale() ?? resolution.scale;
+
   function setRenderScale(scale) {
     if (renderer.getPixelRatio() === scale) return;
     renderer.setPixelRatio(scale);
@@ -147,7 +156,7 @@ function start() {
   const materials = createTerrainMaterials(seed, drawDistance, horizonColor, region);
   foreground.prepare(materials.coarse);
   foreground.prepare(materials.detailed);
-  const updateVegetation = createVegetation(seed, foreground);
+  const updateVegetation = createVegetation(seed, foreground, { patterns: materials.patterns });
   const vehicleModel = createVehicleModels();
   let terrain;
   try {
@@ -196,6 +205,8 @@ function start() {
   survivorRoot.position.set(survivor.state.x, survivor.state.y, survivor.state.z);
   survivorRoot.rotation.y = survivor.state.yaw;
   animateSurvivor.update(0.5, survivor.animation());
+  const survivorShadow = createBlobShadow(foreground, { radiusX: 0.42, radiusZ: 0.36, opacity: 0.55 });
+  const carShadow = createBlobShadow(foreground, { radiusX: 1.25, radiusZ: 2.7, opacity: 0.6, fadeHeight: 4 });
   const WALK_CAMERA = { distance: 4.4, height: 2.0, lookHeight: 1.45, lookAhead: 0, headingSeconds: 0.05, heightSeconds: 0.08, groundClearance: 0.6 };
   const FLY_CAMERA = { distance: 6.5, height: 2.0, lookHeight: 1.1, lookAhead: 0, headingSeconds: 0.05, heightSeconds: 0.012, groundClearance: 0.8 };
   // Close enough to reach a door: within about 3.5 m of the car body.
@@ -204,10 +215,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=perf-10');
+    vehiclePhysics = await import('./rapier-driving.js?v=perf-11');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=perf-10');
-    const { plantColliders } = await import('./plant-colliders.js?v=perf-10');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=perf-11');
+    const { plantColliders } = await import('./plant-colliders.js?v=perf-11');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -383,6 +394,47 @@ function start() {
   const photoStatus = $('#photo-status');
   const runBenchmark = $('#run-benchmark');
   const compareGpu = $('#compare-gpu');
+
+  // Menu tabs: World and Graphics.
+  const tabs = [...document.querySelectorAll('.menu-tabs [role="tab"]')];
+  function selectTab(tab) {
+    for (const other of tabs) {
+      const selected = other === tab;
+      other.setAttribute('aria-selected', String(selected));
+      other.tabIndex = selected ? 0 : -1;
+      $(`#${other.getAttribute('aria-controls')}`).hidden = !selected;
+    }
+  }
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => selectTab(tab));
+    tab.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      const next = tabs[(tabs.indexOf(tab) + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      selectTab(next);
+      next.focus();
+    });
+  }
+
+  // Graphics settings: applied at once and remembered on this device. Antialiasing needs a reload.
+  const resolutionSelect = $('#render-resolution');
+  resolutionSelect.value = graphics.resolution;
+  resolutionSelect.addEventListener('change', () => {
+    graphics.resolution = resolutionSelect.value;
+    saveGraphics(graphics);
+    resolution.reset();
+    setRenderScale(baseScale());
+  });
+  for (const [key, id] of [['shadows', '#setting-shadows'], ['sway', '#setting-sway'], ['detail', '#setting-detail'], ['antialias', '#setting-antialias']]) {
+    const box = $(id);
+    box.checked = graphics[key];
+    box.addEventListener('change', () => {
+      graphics[key] = box.checked;
+      saveGraphics(graphics);
+      if (key === 'shadows') updateVegetation.setShadows(graphics.shadows);
+      if (key === 'antialias') location.reload();
+    });
+  }
+  updateVegetation.setShadows(graphics.shadows);
   const benchmarkStatus = $('#benchmark-status');
   const benchmarkProgress = $('#benchmark-progress');
   const benchmarkReport = $('#benchmark-report');
@@ -407,7 +459,7 @@ function start() {
       : 'Drag to look around the landscape');
     // Photos always use the full render scale.
     if (active) resolution.reset();
-    setRenderScale(resolution.scale);
+    setRenderScale(baseScale());
     resize();
   }
 
@@ -631,7 +683,7 @@ function start() {
     const yaw = Math.atan2(from.x - to.x, from.z - to.z);
     // Measure at a fixed render scale so runs stay comparable.
     resolution.reset();
-    setRenderScale(config?.scale ?? resolution.scale);
+    setRenderScale(config?.scale ?? baseScale());
     const run = new FlightBenchmark(now, {
       build: BUILD,
       route: 'Mosaic flight v1',
@@ -905,6 +957,10 @@ function start() {
     survivorRoot.position.set(pose.x, pose.y, pose.z);
     survivorRoot.rotation.y = survivor.state.yaw;
     animateSurvivor.update(delta, survivor.animation());
+    // His shadow falls on whatever is below him: a rock, the car, or the ground.
+    const below = physics?.castDown(pose.x, pose.y + 0.5, pose.z, 12, survivor.collider);
+    survivorShadow.place({ x: pose.x, y: pose.y, z: pose.z, yaw: survivor.state.yaw, ground: groundAt,
+      surfaceY: below && !below.terrain ? below.y : null, enabled: graphics.shadows });
     const flying = survivor.state.mode === 'fly';
     followCamera.update(delta, pose, cameraYaw, flying ? FLY_CAMERA : WALK_CAMERA, cameraPitch);
     updateActionButtons();
@@ -924,7 +980,7 @@ function start() {
     fpsStart = performance.now();
     frames = 0;
     resolution.reset(fpsStart);
-    setRenderScale(resolution.scale);
+    setRenderScale(baseScale());
   });
   renderer.setAnimationLoop(now => {
     const frameMs = now - previous;
@@ -967,8 +1023,11 @@ function start() {
     stream.update(x, z);
     // Spend more of the frame on new chunks while the view is still empty.
     terrain.processArrivals(stream.missing > stream.wanted.size / 2 ? 12 : 4);
-    terrain.update(camera, wreckDistance, flight?.detail ?? true);
+    terrain.update(camera, wreckDistance, (flight?.detail ?? true) && graphics.detail);
     updateVegetation(x, z, terrain.objectChunks, effectiveObjectDistance);
+    updateVegetation.setWind(now / 1000, graphics.sway ? 1 : 0);
+    carShadow.place({ x: car.x, y: carMesh.position.y + 0.3, z: car.z, yaw: car.yaw, ground: groundAt,
+      enabled: graphics.shadows && carMesh.visible });
     distantTerrain.update(x, z);
     updateMosaicWater(x, z);
     if (!flight && !inPhoto()) map.update(now);
@@ -977,7 +1036,7 @@ function start() {
     updateHeadlights(sunY, driving);
     // Resizing the canvas clears it, so change the render scale before drawing this frame.
     // Resizing after the draw would show one empty (dark) frame.
-    if (!flight && !inPhoto() && !document.hidden) {
+    if (!flight && !inPhoto() && !document.hidden && graphics.resolution === 'auto') {
       const scale = resolution.frame(now, frameMs);
       if (scale !== null) setRenderScale(scale);
     }
@@ -1028,7 +1087,7 @@ function start() {
       if (document.activeElement !== time) time.value = Math.floor(hourOfDay(worldHour) * 4) / 4;
       const landform = ground.submerged ? 'Reservoir' : ground.city && ground.site >= 0.99 ? 'City site'
         : ground.site >= 0.99 ? 'Settlement shelf' : ground.upland < 0.15 ? 'Valley floor' : 'Highlands';
-      const scaleNote = resolution.scale < pixelRatio ? ` · ${Math.round(resolution.scale / pixelRatio * 100)}% resolution` : '';
+      const scaleNote = graphics.resolution === 'auto' && resolution.scale < pixelRatio ? ` · ${Math.round(resolution.scale / pixelRatio * 100)}% resolution` : '';
       stats.textContent = stream.active.size
         ? `Seed ${seed} · Chunk ${stream.center} · ${stream.wanted.size - stream.missing}/${stream.wanted.size} loaded · ${landform}${scaleNote}`
         : `Loading terrain · 0/${stream.wanted.size} chunks`;

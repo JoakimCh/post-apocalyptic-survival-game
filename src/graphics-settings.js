@@ -1,0 +1,27 @@
+// Per-device graphics settings, kept in this browser's storage. Distances stay in the page link.
+const KEY = 'wasteland-graphics';
+export const DEFAULT_GRAPHICS = Object.freeze({ resolution: 'auto', antialias: true, detail: true, shadows: true, sway: true });
+const RESOLUTIONS = ['auto', '1', '0.85', '0.7', '0.55'];
+
+export function loadGraphics(storage = globalThis.localStorage) {
+  const settings = { ...DEFAULT_GRAPHICS };
+  try {
+    const saved = JSON.parse(storage?.getItem(KEY) ?? 'null');
+    if (saved && typeof saved === 'object') {
+      if (RESOLUTIONS.includes(saved.resolution)) settings.resolution = saved.resolution;
+      for (const key of ['antialias', 'detail', 'shadows', 'sway']) {
+        if (typeof saved[key] === 'boolean') settings[key] = saved[key];
+      }
+    }
+  } catch { /* storage unavailable: use defaults */ }
+  return settings;
+}
+
+export function saveGraphics(settings, storage = globalThis.localStorage) {
+  try {
+    storage.setItem(KEY, JSON.stringify(settings));
+    return true;
+  } catch {
+    return false;
+  }
+}

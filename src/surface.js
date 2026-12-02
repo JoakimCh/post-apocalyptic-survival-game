@@ -1,26 +1,12 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=perf-10';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=perf-11';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, noise } from './terrain.js?v=perf-10';
-import { terrainDistanceFade } from './terrain-fade.js?v=perf-10';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=perf-10';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=perf-11';
+import { terrainDistanceFade } from './terrain-fade.js?v=perf-11';
+import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=perf-11';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=perf-11';
 
-function createSurfacePattern(seed) {
-  const size = 128;
-  const data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const sample = (frequency, salt) =>
-        noise(x * frequency / size, y * frequency / size, seed ^ salt, frequency);
-      const ripples = Math.sin(2 * Math.PI * (y * 17 / size + 0.58 * sample(5, 71)));
-      const sand = 0.53 + 0.17 * ripples + 0.17 * (sample(57, 72) - 0.5);
-      const gravel = 0.40 + 0.55 * Math.max(0, (sample(27, 81) - 0.47) / 0.53);
-      const ridge = Math.abs(0.6 - sample(9, 91));
-      const rock = 0.27 + Math.min(0.50, ridge * 4) + 0.13 * sample(41, 92);
-      const scrub = 0.35 + 0.38 * sample(16, 101);
-      data.set([sand * 255, gravel * 255, rock * 255, scrub * 255], (y * size + x) * 4);
-    }
-  }
-  const texture = new THREE.DataTexture(data, size, size);
+function createSurfacePattern(seed, variant) {
+  const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
@@ -30,7 +16,8 @@ function createSurfacePattern(seed) {
 }
 
 export function createTerrainMaterials(seed, drawDistance, horizonColor, region) {
-  const pattern = createSurfacePattern(seed);
+  const pattern = createSurfacePattern(seed, 0);
+  const variantPattern = createSurfacePattern(seed, 1);
   const mosaic = region?.kind === 'mosaic';
   const horizonTint = new THREE.Color(HORIZON_TINT);
 
@@ -151,6 +138,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region)
       if (!detailed) return;
 
       shader.uniforms.surfacePattern = { value: pattern };
+      shader.uniforms.surfaceVariant = { value: variantPattern };
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `
           #include <common>
@@ -158,9 +146,25 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region)
           varying vec3 surfaceMix;
           varying vec3 terrainWorld;
           varying vec3 terrainNormal;
+          varying float terrainVariant;
+          float variantHash(vec2 p) {
+            vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.11369, 0.13787));
+            q += dot(q, q.yzx + 19.19);
+            return fract((q.x + q.y) * q.z);
+          }
+          float variantNoise(vec2 p) {
+            vec2 cell = floor(p);
+            vec2 t = fract(p);
+            t = t * t * (3.0 - 2.0 * t);
+            return mix(mix(variantHash(cell), variantHash(cell + vec2(1.0, 0.0)), t.x),
+              mix(variantHash(cell + vec2(0.0, 1.0)), variantHash(cell + vec2(1.0, 1.0)), t.x), t.y);
+          }
         `)
         .replace('#include <begin_vertex>', `
           #include <begin_vertex>
+          // Which of the two detail patterns shows here: broad patches with soft borders.
+          terrainVariant = smoothstep(0.4, 0.6,
+            0.7 * variantNoise(worldXZ / 170.0) + 0.3 * variantNoise(worldXZ / 53.0 + 17.0));
           surfaceMix = surfaceWeights;
           terrainWorld = (TERRAIN_MODEL * vec4(transformed, 1.0)).xyz;
           terrainNormal = normal;
@@ -169,24 +173,38 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region)
         .replace('#include <common>', `
           #include <common>
           uniform sampler2D surfacePattern;
+          uniform sampler2D surfaceVariant;
           varying vec3 surfaceMix;
           varying vec3 terrainWorld;
           varying vec3 terrainNormal;
+          varying float terrainVariant;
+          struct SurfaceUV { vec2 uv; vec2 dx; vec2 dy; };
+          SurfaceUV surfaceUV(vec2 uv) { return SurfaceUV(uv, dFdx(uv), dFdy(uv)); }
+          // Sand, gravel, rock and scrub detail from one pattern. Rock uses the vertical
+          // projections only where the slope needs them, so flat ground costs one read.
+          vec4 sampleSurface(sampler2D pattern, SurfaceUV top, SurfaceUV side1, SurfaceUV side2, vec3 projection) {
+            vec4 ground = textureGrad(pattern, top.uv, top.dx, top.dy);
+            float rock = ground.b * projection.y;
+            if (projection.x > 0.02) rock += textureGrad(pattern, side1.uv, side1.dx, side1.dy).b * projection.x;
+            if (projection.z > 0.02) rock += textureGrad(pattern, side2.uv, side2.dx, side2.dy).b * projection.z;
+            float used = projection.y + (projection.x > 0.02 ? projection.x : 0.0) + (projection.z > 0.02 ? projection.z : 0.0);
+            return vec4(ground.r, ground.g, rock / used, ground.a);
+          }
         `)
         .replace('#include <color_fragment>', `
           #include <color_fragment>
-          vec4 ground = texture2D(surfacePattern, terrainWorld.xz * 0.22);
           vec3 projection = pow(abs(normalize(terrainNormal)), vec3(4.0));
           projection /= dot(projection, vec3(1.0));
+          // Texture coordinates and their derivatives are taken outside the branches below.
+          SurfaceUV topUV = surfaceUV(terrainWorld.xz * 0.22);
           // Include the vertical axes so stone detail follows the cliff faces.
-          vec3 strata = vec3(
-            texture2D(surfacePattern, terrainWorld.zy * vec2(0.12, 0.29)).b,
-            texture2D(surfacePattern, terrainWorld.xz * 0.15).b,
-            texture2D(surfacePattern, terrainWorld.xy * vec2(0.12, 0.29)).b
-          );
+          SurfaceUV sideX = surfaceUV(terrainWorld.zy * vec2(0.12, 0.29));
+          SurfaceUV sideZ = surfaceUV(terrainWorld.xy * vec2(0.12, 0.29));
+          vec4 surface = vec4(0.0);
+          if (terrainVariant < 0.99) surface += (1.0 - terrainVariant) * sampleSurface(surfacePattern, topUV, sideX, sideZ, projection);
+          if (terrainVariant > 0.01) surface += terrainVariant * sampleSurface(surfaceVariant, topUV, sideX, sideZ, projection);
           float sandWeight = 1.0 - dot(surfaceMix, vec3(1.0));
-          float detail = dot(vec4(surfaceMix, sandWeight),
-            vec4(dot(strata, projection), ground.g, ground.a, ground.r));
+          float detail = dot(vec4(surfaceMix, sandWeight), vec4(surface.b, surface.g, surface.a, surface.r));
           float strength = 1.0 - smoothstep(100.0, ${TERRAIN_DETAIL_END}.0, length(vViewPosition));
           diffuseColor.rgb *= mix(1.0, 0.64 + 0.69 * detail, strength);
         `)
@@ -207,5 +225,5 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region)
     return material;
   }
 
-  return { detailed: create(true), coarse: create(false) };
+  return { detailed: create(true), coarse: create(false), patterns: [pattern, variantPattern] };
 }

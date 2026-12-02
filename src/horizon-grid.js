@@ -1,4 +1,4 @@
-import { HORIZON_GRID_STEP as STEP, horizonVertex } from './terrain.js?v=perf-10';
+import { HORIZON_GRID_STEP as STEP, horizonVertex } from './terrain.js?v=perf-11';
 
 export function createHorizonGrid(stride, sampleHeight) {
   let previous = new Float32Array(stride ** 2);

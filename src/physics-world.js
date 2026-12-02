@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CHUNK_SIZE, indices } from './terrain.js?v=perf-10';
-import { RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=perf-10';
+import { CHUNK_SIZE, indices } from './terrain.js?v=perf-11';
+import { RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=perf-11';
 
 export const PHYSICS_STEP = 1 / 60;
 const TRIANGLES = Uint32Array.from(indices);
@@ -126,6 +126,13 @@ export function createPhysicsWorld({ origin = { x: 0, z: 0 }, extraColliders = (
         }
       }
       return true;
+    },
+
+    // The first surface below a world position within `maxDistance`: its height and whether it is the ground.
+    castDown(x, y, z, maxDistance, exclude) {
+      const origin = { x: x - offset.x, y, z: z - offset.z };
+      const hit = world.castRay(new RAPIER.Ray(origin, { x: 0, y: -1, z: 0 }), maxDistance, true, undefined, undefined, exclude);
+      return hit ? { y: y - hit.timeOfImpact, terrain: terrainHandles.has(hit.collider.handle) } : null;
     },
 
     addActor(actor) {

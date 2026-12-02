@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createAdaptiveResolution } from '../src/adaptive-resolution.js';
 import { ChunkStream } from '../src/stream.js';
 import { CHUNK_SIZE } from '../src/terrain.js';
-import { PLANT_STRIDE, plantInstances } from '../src/vegetation-data.js';
+import { PLANT_STRIDE, SHADOW, plantInstances } from '../src/vegetation-data.js';
 import { createVegetation } from '../src/vegetation.js';
 import { createVehicleModels } from '../src/vehicle-models.js';
 import { createDistantTerrain } from '../src/distant-terrain.js';
@@ -70,7 +70,8 @@ test('worker-built plant matrices match three.js object transforms', () => {
   const scrub = Float32Array.of(11, 6, 2, 0.7, 1.3, 0.5, 2, 40, 3, 9, 2.1, 0.8, 0.2, 1);
   const rocks = Float32Array.of(5, 1, 7, 4.1, 2.5, 0.3, 3);
   const batches = plantInstances({ scrub, snags: new Float32Array(), rocks });
-  assert.equal(batches.reduce((sum, batch) => sum + batch.count, 0), 3);
+  assert.equal(batches.filter(batch => batch.kind !== SHADOW).reduce((sum, batch) => sum + batch.count, 0), 3);
+  assert.equal(batches.find(batch => batch.kind === SHADOW).count, 3, 'each plant and rock casts a contact shadow');
   const object = new THREE.Object3D();
   for (const [data, group] of [[scrub, 0], [rocks, 2]]) {
     for (let i = 0; i < data.length; i += PLANT_STRIDE) {
@@ -91,6 +92,7 @@ test('worker-built plant matrices match three.js object transforms', () => {
 test('vegetation uses worker-built plant blocks without changing placement', () => {
   const scene = new THREE.Scene();
   const update = createVegetation(42, scene);
+  update.setShadows(false);
   const scrub = Float32Array.of(11, 6, 2, 0, 1, 0.5, 0);
   const plants = plantInstances({ scrub, snags: new Float32Array() });
   update(0, 0, [{ x: -128, z: 0, plants }, { x: 0, z: 0, plants }]);
@@ -198,6 +200,7 @@ test('plants past their fade range are left out and distant plants switch to sim
 
   const scene = new THREE.Scene();
   const update = createVegetation(42, scene);
+  update.setShadows(false);
   // Two shrubs in variant 0: one small, one large. Sorted largest first by the worker.
   const scrub = Float32Array.of(10, 0, 10, 0, 0.5, 0.5, 0, 20, 0, 20, 0, 2, 0.5, 0);
   const plants = plantInstances({ scrub, snags: new Float32Array() });

@@ -1,8 +1,8 @@
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=perf-10';
-import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=perf-10';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=perf-10';
-import { createHorizonGrid } from './horizon-grid.js?v=perf-10';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=perf-10';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=perf-11';
+import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=perf-11';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=perf-11';
+import { createHorizonGrid } from './horizon-grid.js?v=perf-11';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=perf-11';
 
 let region;
 let horizon;
@@ -28,7 +28,7 @@ function buildTerrainChunk({ x, z, seed, coarse, coarseProps }) {
   const nearby = roadsideStopsNearChunk(x, z, seed, region);
   const stops = nearby.filter(site => Math.floor(site.x / CHUNK_SIZE) === x && Math.floor(site.z / CHUNK_SIZE) === z);
   const clearOfStops = ({ x, z }) => !nearby.some(site => roadsideClearing(site, x, z) || roadsideAccessClear(site, x, z));
-  const plants = hasProps ? plantInstances(scatterVegetation(x, z, seed, positions, coarse, region, nearby), coarse) : [];
+  const plants = hasProps ? plantInstances(scatterVegetation(x, z, seed, positions, coarse, region, nearby), coarse, positions) : [];
   const transfer = [positions.buffer, normals.buffer, colors.buffer, horizon.buffer, roadCoordinates.buffer];
   if (!coarse) transfer.push(weights.buffer);
   for (const { matrices, colors, sizes } of plants) transfer.push(matrices.buffer, colors.buffer, sizes.buffer);

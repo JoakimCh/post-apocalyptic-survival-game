@@ -1,53 +1,167 @@
 import * as THREE from 'three';
-import { CACTUS, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=perf-10';
-import { tubeGeometry } from './plant-mesh.js?v=perf-10';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=perf-10';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=perf-10';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=perf-10';
-import { terrainDistanceFade } from './terrain-fade.js?v=perf-10';
+import { CACTUS, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=perf-11';
+import { tubeGeometry } from './plant-mesh.js?v=perf-11';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=perf-11';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=perf-11';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=perf-11';
+import { terrainDistanceFade } from './terrain-fade.js?v=perf-11';
 
 // Plants switch to the mid shapes (no twigs, fewer sides) and then the far shapes (three-sided,
 // straightened side branches) at these distances from the camera's tile.
 export const MID_PLANT_DISTANCE = 120;
 export const FAR_PLANT_DISTANCE = 300;
 
-export function rockShape(seed, variant) {
-  const geometry = new THREE.IcosahedronGeometry(1);
+// A boulder: a squashed, lumpy icosahedron, flat at the base. Nearby rocks use the finer
+// shape (80 faces); distant ones the simple one (20 faces).
+export function rockShape(seed, variant, detail = 1) {
+  const geometry = new THREE.IcosahedronGeometry(1, detail);
   const positions = geometry.getAttribute('position');
   for (let i = 0; i < positions.count; i++) {
     const x = positions.getX(i);
     const y = positions.getY(i);
     const z = positions.getZ(i);
-    const shape = randomAt(Math.round(x * 30 + y * 90), Math.round(z * 60), seed ^ variant);
-    const scale = 0.70 + 0.52 * shape;
+    // Keyed on the position so the copies of a shared corner move together.
+    const broad = randomAt(Math.round(x * 3 + y * 7), Math.round(z * 5), seed ^ variant);
+    const fine = randomAt(Math.round(x * 30 + y * 90), Math.round(z * 60), seed ^ variant ^ 0x51);
+    const scale = 0.72 + 0.36 * broad + 0.18 * fine * detail;
     positions.setXYZ(i, x * scale, Math.max(-0.25, y * scale * (0.40 + variant * 0.13)), z * scale * 0.78);
   }
   geometry.computeVertexNormals();
   return geometry;
 }
 
+// A soft dark disc lying on the ground, used for contact shadows under objects.
+let radialTexture;
+export function contactShadowTexture() {
+  if (!radialTexture) {
+    const size = 64;
+    const data = new Uint8Array(size * size * 4);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const r = Math.hypot((x + 0.5) / size * 2 - 1, (y + 0.5) / size * 2 - 1);
+        const t = Math.max(0, Math.min(1, (r - 0.15) / 0.85));
+        const alpha = Math.round(255 * (1 - t * t * (3 - 2 * t)) ** 1.4);
+        data.set([alpha, alpha, alpha, 255], (y * size + x) * 4);
+      }
+    }
+    radialTexture = new THREE.DataTexture(data, size, size);
+    radialTexture.magFilter = THREE.LinearFilter;
+    radialTexture.needsUpdate = true;
+  }
+  return radialTexture;
+}
 
-export function createVegetation(seed, scene) {
-  const material = new THREE.MeshStandardMaterial({ roughness: 1 });
-  const objectDistance = { value: DEFAULT_OBJECT_DISTANCE };
+export function contactShadowGeometry() {
+  return new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+}
+
+export function contactShadowMaterial(opacity = 0.42, fadeStart = 180, fadeEnd = 290) {
+  const material = new THREE.MeshBasicMaterial({
+    color: 0x000000, transparent: true, opacity, alphaMap: contactShadowTexture(), depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+  });
+  material.customProgramCacheKey = () => `contact-shadow-${fadeStart}-${fadeEnd}`;
   material.onBeforeCompile = shader => {
-    shader.uniforms.objectDistance = objectDistance;
-    terrainDistanceFade(shader, 'uniform float objectDistance;', `
-      float sizeFactor = smoothstep(0.8, 1.45, fadePosition.y);
-      float smallRange = min(objectDistance, max(${DEFAULT_OBJECT_DISTANCE}.0, min(370.0, objectDistance * 0.60)));
-      float range = mix(smallRange, objectDistance, sizeFactor);
-      float fade = smoothstep(max(0.0, range - max(38.0, range * 0.14)), range, terrainDistance);
-      if (fade > terrainNoise) discard;
-    `, `vec3((modelMatrix * instanceMatrix[3]).x,
-      length(instanceMatrix[0].xyz), (modelMatrix * instanceMatrix[3]).z)`);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 shadowWorld;')
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+        shadowWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        #ifdef USE_INSTANCING
+          shadowWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+        #endif`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 shadowWorld;')
+      .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
+        diffuseColor.a *= 1.0 - smoothstep(${fadeStart}.0, ${fadeEnd}.0, distance(shadowWorld.xz, cameraPosition.xz));`);
   };
+  return material;
+}
+
+// Plants and rocks share the distance fade. Shrubs and trees also sway a little in the wind,
+// everything is darker where it meets the ground, and rocks carry the terrain's rock texture.
+const ROCK_GLSL = `
+  uniform sampler2D rockPatterns[2];
+  varying vec3 rockWorld;
+  varying vec3 rockNormal;
+  varying float rockPick;
+  float rockDetail(sampler2D pattern, vec3 projection) {
+    return projection.x * texture2D(pattern, rockWorld.zy * 0.45).b +
+      projection.y * texture2D(pattern, rockWorld.xz * 0.45).b +
+      projection.z * texture2D(pattern, rockWorld.xy * 0.45).b;
+  }
+`;
+
+export function createVegetation(seed, scene, { patterns = null } = {}) {
+  const objectDistance = { value: DEFAULT_OBJECT_DISTANCE };
+  const wind = { time: { value: 0 }, strength: { value: 1 } };
+
+  function plantMaterial(kind) {
+    const material = new THREE.MeshStandardMaterial({ roughness: 1 });
+    const sway = kind === 'plant';
+    const rock = kind === 'rock' && patterns;
+    material.customProgramCacheKey = () => `vegetation-${kind}-${rock ? 'textured' : 'plain'}`;
+    material.onBeforeCompile = shader => {
+      shader.uniforms.objectDistance = objectDistance;
+      shader.uniforms.windTime = wind.time;
+      shader.uniforms.windStrength = wind.strength;
+      if (rock) shader.uniforms.rockPatterns = { value: patterns };
+      terrainDistanceFade(shader, `uniform float objectDistance;\nvarying float plantHeight;\n${rock ? ROCK_GLSL : ''}`, `
+        float sizeFactor = smoothstep(0.8, 1.45, fadePosition.y);
+        float smallRange = min(objectDistance, max(${DEFAULT_OBJECT_DISTANCE}.0, min(370.0, objectDistance * 0.60)));
+        float range = mix(smallRange, objectDistance, sizeFactor);
+        float fade = smoothstep(max(0.0, range - max(38.0, range * 0.14)), range, terrainDistance);
+        if (fade > terrainNoise) discard;
+      `, `vec3((modelMatrix * instanceMatrix[3]).x,
+        length(instanceMatrix[0].xyz), (modelMatrix * instanceMatrix[3]).z)`);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>
+          uniform float windTime;
+          uniform float windStrength;
+          varying float plantHeight;
+          ${rock ? 'varying vec3 rockWorld;\nvarying vec3 rockNormal;\nvarying float rockPick;' : ''}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          plantHeight = position.y;
+          ${sway ? `
+          // Bend more towards the tips; each plant has its own phase.
+          vec2 rootXZ = (modelMatrix * instanceMatrix[3]).xz;
+          float phase = dot(rootXZ, vec2(0.13, 0.071));
+          float height = clamp(position.y, 0.0, 1.6);
+          float gust = sin(windTime * 1.6 + phase) + 0.45 * sin(windTime * 3.3 + phase * 1.7);
+          transformed.xz += vec2(0.034, 0.02) * windStrength * height * height * gust;` : ''}
+          ${rock ? `
+          rockWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+          rockNormal = normalize(mat3(modelMatrix * instanceMatrix) * objectNormal);
+          rockPick = step(0.5, fract(sin(dot(rootXZ_rock(), vec2(12.9898, 78.233))) * 43758.5453));` : ''}`);
+      if (rock) {
+        shader.vertexShader = shader.vertexShader.replace('#include <common>',
+          '#include <common>\nvec2 rootXZ_rock() { return (modelMatrix * instanceMatrix[3]).xz; }');
+      }
+      shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        // Darker where it meets the ground, as if shaded by the soil and its own mass.
+        diffuseColor.rgb *= mix(0.58, 1.0, smoothstep(-0.2, ${kind === 'rock' ? '0.3' : '0.7'}, plantHeight));
+        ${rock ? `
+        vec3 projection = pow(abs(normalize(rockNormal)), vec3(4.0));
+        projection /= dot(projection, vec3(1.0));
+        float detail = rockPick < 0.5 ? rockDetail(rockPatterns[0], projection) : rockDetail(rockPatterns[1], projection);
+        diffuseColor.rgb *= 0.6 + 0.8 * detail;
+        // Sun-bleached tops.
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.22 + 0.012, smoothstep(0.5, 0.95, rockNormal.y) * 0.65);` : ''}`);
+    };
+    return material;
+  }
+  const materials = { plant: plantMaterial('plant'), cactus: plantMaterial('cactus'), rock: plantMaterial('rock'),
+    shadow: contactShadowMaterial() };
+  const materialFor = kind => kind === SHADOW ? materials.shadow : kind === ROCK ? materials.rock
+    : kind === CACTUS ? materials.cactus : materials.plant;
+  let shadowsEnabled = true;
   const batches = Array.from({ length: PLANT_GROUPS * PLANT_VARIANTS }, (_, index) => {
     const group = Math.floor(index / PLANT_VARIANTS);
     const variant = index % PLANT_VARIANTS;
     const { kind, lod } = plantGroupInfo(group);
-    const geometry = kind === ROCK ? rockShape(seed, variant)
+    const geometry = kind === SHADOW ? contactShadowGeometry()
+      : kind === ROCK ? rockShape(seed, variant, lod === 0 ? 1 : 0)
       : tubeGeometry(kind === CACTUS ? cactusShape(variant) : plantShape(seed, variant, kind === SNAG), lod);
-    return { geometry, mesh: null, capacity: 0, needed: 0 };
+    return { geometry, material: materialFor(kind), mesh: null, capacity: 0, needed: 0 };
   });
   let selected = [];
   let previous = [];
@@ -90,6 +204,8 @@ export function createVegetation(seed, scene) {
         let count = 0;
         while (count < entry.count && plantFadeRange(entry.sizes[count], distance, DEFAULT_OBJECT_DISTANCE) > near) count++;
         if (!count) continue;
+        // Contact shadows only matter nearby, and can be switched off.
+        if (entry.kind === SHADOW && (!shadowsEnabled || distanceLod > 1)) continue;
         const lod = Math.max(entry.lod ?? 0, distanceLod);
         const batch = plantGroup(entry.kind, lod) * PLANT_VARIANTS + entry.variant;
         batches[batch].needed += count;
@@ -104,7 +220,7 @@ export function createVegetation(seed, scene) {
           batch.mesh.dispose();
         }
         batch.capacity = Math.max(8, 2 ** Math.ceil(Math.log2(batch.needed)));
-        batch.mesh = new THREE.InstancedMesh(batch.geometry, material, batch.capacity);
+        batch.mesh = new THREE.InstancedMesh(batch.geometry, batch.material, batch.capacity);
         batch.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         batch.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(batch.capacity * 3), 3)
           .setUsage(THREE.DynamicDrawUsage);
@@ -146,5 +262,16 @@ export function createVegetation(seed, scene) {
     [previous, selected] = [selected, previous];
   }
 
+  update.setShadows = enabled => {
+    if (enabled === shadowsEnabled) return;
+    shadowsEnabled = enabled;
+    // Rebuild the batches on the next update.
+    previousDistance = undefined;
+  };
+  // Wind for the swaying plants: call every frame with the time in seconds; strength 0 turns sway off.
+  update.setWind = (time, strength = 1) => {
+    wind.time.value = time;
+    wind.strength.value = strength;
+  };
   return update;
 }

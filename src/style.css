@@ -169,6 +169,32 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   padding: 8px 0;
 }
 #enter-photo, #run-benchmark, #compare-gpu { margin-top: 9px; }
+.menu-tabs { display: flex; gap: 4px; margin-top: 10px; pointer-events: auto; }
+.menu-tabs button {
+  min-height: 34px;
+  padding: 0 14px;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: 1px solid #99917b;
+  border-radius: 5px 5px 0 0;
+  cursor: pointer;
+}
+.menu-tabs button[aria-selected="true"] { background: #3a3d33; border-bottom-color: #3a3d33; }
+[role="tabpanel"][hidden] { display: none; }
+.graphics-toggles {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border: 1px solid #99917b66;
+  border-radius: 5px;
+  pointer-events: auto;
+}
+.graphics-toggles legend { padding: 0 4px; font-size: 0.87rem; }
+.graphics-toggles label { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.graphics-toggles input { width: 18px; height: 18px; accent-color: #c9aa73; }
+.graphics-toggles small { color: #b9ad94; }
 #photo-controls, #benchmark-panel {
   position: fixed;
   bottom: max(12px, env(safe-area-inset-bottom));

@@ -26,32 +26,57 @@
           <h1>Wasteland Explorer <span id="build" class="build-tag"></span></h1>
           <output id="stats">Starting explorer…</output>
           <p id="gamepad-hint" hidden>Pad · Left stick: move · Right stick: look · A: jump or climb · Y: fly or land · B: call car · Start: get in · Select: map</p>
-          <div class="sky-controls">
-            <label for="world-time">Time <span id="clock">10:00</span></label>
-            <div class="time-row">
-              <input id="world-time" type="range" min="0" max="23.75" step="0.25" value="10">
-              <button type="button" id="pause-time" class="photo-button" aria-pressed="false">Pause</button>
+          <div class="menu-tabs" role="tablist" aria-label="Menu sections">
+            <button type="button" role="tab" id="tab-world" aria-selected="true" aria-controls="panel-world">World</button>
+            <button type="button" role="tab" id="tab-graphics" aria-selected="false" aria-controls="panel-graphics" tabindex="-1">Graphics</button>
+          </div>
+          <div id="panel-world" role="tabpanel" aria-labelledby="tab-world">
+            <div class="sky-controls">
+              <label for="world-time">Time <span id="clock">10:00</span></label>
+              <div class="time-row">
+                <input id="world-time" type="range" min="0" max="23.75" step="0.25" value="10">
+                <button type="button" id="pause-time" class="photo-button" aria-pressed="false">Pause</button>
+              </div>
+              <label for="weather">Weather</label>
+              <select id="weather">
+                <option value="auto">Automatic</option>
+                <option value="clear">Clear</option>
+                <option value="wispy">Wispy clouds</option>
+                <option value="scattered">Scattered clouds</option>
+                <option value="overcast">Overcast</option>
+              </select>
             </div>
-            <label for="weather">Weather</label>
-            <select id="weather">
-              <option value="auto">Automatic</option>
-              <option value="clear">Clear</option>
-              <option value="wispy">Wispy clouds</option>
-              <option value="scattered">Scattered clouds</option>
-              <option value="overcast">Overcast</option>
-            </select>
-            <label for="draw-distance">Terrain distance <output id="draw-range" for="draw-distance">512 m</output></label>
-            <input id="draw-distance" type="range" min="2" max="24" step="1" value="4">
-            <label for="object-distance">Object distance <output id="object-range" for="object-distance">160 m</output></label>
-            <input id="object-distance" type="range" min="64" max="1024" step="32" value="160" aria-describedby="object-limit">
-            <output id="object-limit" for="draw-distance object-distance" hidden></output>
+            <button type="button" id="enter-photo" class="photo-button">Photo mode</button>
+            <div class="world-links">
+              <a id="alternate-seed" href="?seed=20261202&amp;draw=18&amp;time=12&amp;weather=clear">Try the other seed</a>
+            </div>
           </div>
-          <button type="button" id="enter-photo" class="photo-button">Photo mode</button>
-          <div class="world-links">
-            <a id="alternate-seed" href="?seed=20261202&amp;draw=18&amp;time=12&amp;weather=clear">Try the other seed</a>
+          <div id="panel-graphics" role="tabpanel" aria-labelledby="tab-graphics" hidden>
+            <div class="sky-controls">
+              <label for="draw-distance">Terrain distance <output id="draw-range" for="draw-distance">512 m</output></label>
+              <input id="draw-distance" type="range" min="2" max="24" step="1" value="4">
+              <label for="object-distance">Object distance <output id="object-range" for="object-distance">160 m</output></label>
+              <input id="object-distance" type="range" min="64" max="1024" step="32" value="160" aria-describedby="object-limit">
+              <output id="object-limit" for="draw-distance object-distance" hidden></output>
+              <label for="render-resolution">Resolution</label>
+              <select id="render-resolution">
+                <option value="auto">Automatic</option>
+                <option value="1">Full</option>
+                <option value="0.85">85%</option>
+                <option value="0.7">70%</option>
+                <option value="0.55">55%</option>
+              </select>
+            </div>
+            <fieldset class="graphics-toggles">
+              <legend>Effects</legend>
+              <label><input type="checkbox" id="setting-shadows"> Contact shadows</label>
+              <label><input type="checkbox" id="setting-sway"> Plant sway</label>
+              <label><input type="checkbox" id="setting-detail"> Close terrain detail</label>
+              <label><input type="checkbox" id="setting-antialias"> Antialiasing <small>(reloads)</small></label>
+            </fieldset>
+            <button type="button" id="run-benchmark" class="photo-button">Run benchmark</button>
+            <button type="button" id="compare-gpu" class="photo-button">Compare GPU settings</button>
           </div>
-          <button type="button" id="run-benchmark" class="photo-button">Run benchmark</button>
-          <button type="button" id="compare-gpu" class="photo-button">Compare GPU settings</button>
         </details>
       </header>
       <div class="hud-actions">
@@ -164,6 +189,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=perf-10"></script>
+  <script type="module" src="./src/main.js?v=perf-11"></script>
 </body>
 </html>
