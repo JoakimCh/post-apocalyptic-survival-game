@@ -1,4 +1,4 @@
-import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=city-gallery-1';
+import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=city-gallery-2';
 
 const byWorld = new WeakMap();
 const lots = [

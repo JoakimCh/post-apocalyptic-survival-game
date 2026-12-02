@@ -1,8 +1,9 @@
 // Structural positions are in metres, relative to the front-left grid intersection.
 export const STOREY_HEIGHT = 2.8;
-const WALL = 0.22;
+export const WALL = 0.22;
 const SLAB = 0.18;
 export const DOOR_WIDTH = 1.15;
+export const DOOR_HEIGHT = 2.2;
 const DAMAGE_STRIPS = [
   { width: 0.32, setback: 1.0, wall: 1.65 },
   { width: 0.45, setback: 1.65, wall: 0.86 },
@@ -46,22 +47,22 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
   deck(0, 0, width, length, 0, 'floor');
   if (upstairs) {
     // One deck is both the upper floor and the ceiling below. Leave a 2 x 5 m stairwell.
-    deck(0, 0, width, 1, STOREY_HEIGHT, 'floor');
-    deck(0, 1, 1, 6, STOREY_HEIGHT, 'floor');
-    deck(3, 1, width, 6, STOREY_HEIGHT, 'floor');
-    deck(0, 6, width, length, STOREY_HEIGHT, 'floor');
+    deck(-WALL / 2, -WALL / 2, width + WALL / 2, 1, STOREY_HEIGHT, 'floor');
+    deck(-WALL / 2, 1, 1, 6, STOREY_HEIGHT, 'floor');
+    deck(3, 1, width + WALL / 2, 6, STOREY_HEIGHT, 'floor');
+    deck(-WALL / 2, 6, width + WALL / 2, length + WALL / 2, STOREY_HEIGHT, 'floor');
   }
 
   const roof = topFloor + heights.at(-1);
   const breachStart = width - 3;
   const breachEnd = width - 1;
   if (damaged) {
-    deck(0, 0, breachStart, length, roof, 'roof');
-    deck(breachEnd, 0, width, length, roof, 'roof');
+    deck(-WALL / 2, -WALL / 2, breachStart, length + WALL / 2, roof, 'roof');
+    deck(breachEnd, -WALL / 2, width + WALL / 2, length + WALL / 2, roof, 'roof');
     let x = breachStart;
     for (const strip of DAMAGE_STRIPS) {
       const edge = length - strip.setback;
-      deck(x, 0, x + strip.width, edge - 0.14, roof, 'roof');
+      deck(x, -WALL / 2, x + strip.width, edge - 0.14, roof, 'roof');
       deck(x, edge - 0.14, x + strip.width, edge, roof, 'damage');
       // Broken joist ends stick into the opening below the torn roofing.
       add(x + strip.width / 2, roof - 0.22, edge + 0.14,
@@ -77,13 +78,12 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
       add(width - dx, topFloor + h / 2, length - dz, w, h, d, 'debris', { interior: true, pitch });
     }
   } else {
-    deck(0, 0, width, length, roof, 'roof');
+    deck(-WALL / 2, -WALL / 2, width + WALL / 2, length + WALL / 2, roof, 'roof');
   }
 
-  // Straight wall pieces use whole bays. End posts finish the four shared corner points.
-  for (const x of [0, width]) {
-    for (const z of [0, length]) add(x, roof / 2, z, WALL, roof, WALL, 'accent');
-  }
+  // Wall tops meet the underside of each slab. Overlapping them puts the wall
+  // caps and deck tops in the same plane, which flickers as the camera moves.
+  const corners = [0, width].flatMap(x => [0, length].map(z => [x, z]));
   function wall(axis, fixed, start, end, bottom, opening, levelHeight) {
     const segment = (a, b, low, high, finish = 'wall') => {
       const center = (a + b) / 2;
@@ -106,13 +106,15 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
 
   const smallWindow = { width: 0.66, low: 1.0, high: 2.02 };
   const wideWindow = { width: 1.62, low: 0.95, high: 2.08 };
-  const entry = { width: DOOR_WIDTH, low: 0, high: 2.2 };
+  const entry = { width: DOOR_WIDTH, low: 0, high: DOOR_HEIGHT };
   const doorCenter = door + 1;
   for (const [i, levelHeight] of heights.entries()) {
     const bottom = i * STOREY_HEIGHT;
     const groundFloor = i === 0;
     const top = i === heights.length - 1;
-    const panel = (axis, fixed, start, end, opening) => wall(axis, fixed, start, end, bottom, opening, levelHeight);
+    const wallHeight = levelHeight - SLAB;
+    for (const [x, z] of corners) add(x, bottom + wallHeight / 2, z, WALL, wallHeight, WALL, 'accent');
+    const panel = (axis, fixed, start, end, opening) => wall(axis, fixed, start, end, bottom, opening, wallHeight);
     panel('x', 0, WALL / 2, 1);
     panel('x', 0, 1, 3, wideWindow);
     if (type === 'apartments' || type === 'motel') {
@@ -153,12 +155,15 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
 
   // The door is propped open outside the clear opening, with its hinge to the right.
   for (const side of [-1, 1]) {
-    add(doorCenter + side * (DOOR_WIDTH / 2 + 0.03), 1.10, -0.12, 0.06, 2.2, 0.08, 'trim');
+    add(doorCenter + side * (DOOR_WIDTH / 2 + 0.03), DOOR_HEIGHT / 2, -0.12, 0.06, DOOR_HEIGHT, 0.08, 'trim');
   }
-  add(doorCenter, 2.23, -0.12, DOOR_WIDTH + 0.12, 0.06, 0.08, 'trim');
+  add(doorCenter, DOOR_HEIGHT + 0.03, -0.12, DOOR_WIDTH + 0.12, 0.06, 0.08, 'trim');
   const hinge = doorCenter + DOOR_WIDTH / 2 + 0.025;
-  add(hinge, 1.05, -0.65, 0.055, 2.06, 1.04, 'door');
-  add(hinge - 0.05, 0.98, -1.08, 0.07, 0.045, 0.14, 'trim', { solid: false });
+  const leafWidth = DOOR_WIDTH - 0.035;
+  const leafHeight = DOOR_HEIGHT - 0.045;
+  const hingeDepth = -0.13;
+  add(hinge, 0.025 + leafHeight / 2, hingeDepth - leafWidth / 2, 0.055, leafHeight, leafWidth, 'door');
+  add(hinge - 0.05, 0.98, hingeDepth - leafWidth + 0.12, 0.07, 0.045, 0.14, 'trim', { solid: false });
   if (upstairs) {
     const stairCount = 16;
     for (let i = 0; i < stairCount; i++) {
@@ -191,7 +196,7 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
   }
 
   if (type === 'apartments') {
-    deck(doorCenter - 3.0, -1.7, doorCenter + 3.0, 0, STOREY_HEIGHT, 'floor');
+    deck(doorCenter - 3.0, -1.7, doorCenter + 3.0, -WALL / 2, STOREY_HEIGHT, 'floor');
     add(doorCenter, STOREY_HEIGHT + 0.44, -1.66, 6.0, 0.88, 0.09, 'accent');
     for (const side of [-1, 1]) {
       add(doorCenter + side * 2.96, STOREY_HEIGHT + 0.44, -0.83, 0.09, 0.88, 1.66, 'accent');

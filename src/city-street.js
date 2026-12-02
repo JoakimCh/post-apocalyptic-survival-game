@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { randomAt } from './terrain-noise.js?v=city-gallery-1';
+import { randomAt } from './terrain-noise.js?v=city-gallery-2';
 
 export function createCityStreet(gallery, originX, originZ) {
   const positions = [];

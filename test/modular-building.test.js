@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildingTexturePixels } from '../src/building-textures.js';
-import { createModularBuilding, STOREY_HEIGHT } from '../src/modular-building.js';
+import { createModularBuilding, DOOR_HEIGHT, STOREY_HEIGHT, WALL } from '../src/modular-building.js';
 import { createPhysicsWorld, loadRapier, PHYSICS_STEP } from '../src/physics-world.js';
 import { roadsideColliders, roadsideStopAt, sitePoint } from '../src/roadside-sites.js';
 import { createSurvivorController } from '../src/survivor-controller.js';
@@ -19,6 +19,19 @@ test('the modular roof breach removes collision without changing the floor or st
   assert.ok(!ruin.some(supportsRoofPoint));
   assert.deepEqual(ruin.filter(part => part.finish === 'floor'), intact.filter(part => part.finish === 'floor'));
   assert.deepEqual(ruin, createModularBuilding({ ...options, damaged: true }));
+});
+
+test('wall caps meet the ceiling underside and the door leaf fits its frame', () => {
+  const parts = createModularBuilding({ width: 12, length: 10, door: 4, approachY: -0.08, foundation: 0.32 });
+  const ceiling = parts.find(part => part.finish === 'floor' && part.z < 1 && part.y > 2);
+  const walls = parts.filter(part => (part.finish === 'wall' || part.finish === 'accent') && part.y < 2);
+  assert.ok(walls.length > 0);
+  const ceilingBottom = ceiling.y - ceiling.height / 2;
+  const top = Math.max(...walls.map(part => part.y + part.height / 2));
+  assert.ok(Math.abs(top - ceilingBottom) < 1e-8);
+  assert.ok(Math.abs((ceiling.length - 1) * 2 - WALL) < 1e-8);
+  const leaf = parts.find(part => part.finish === 'door');
+  assert.ok(DOOR_HEIGHT - (leaf.y + leaf.height / 2) < 0.03);
 });
 
 test('clean and worn brick share the grid but have distinct opaque surfaces', () => {

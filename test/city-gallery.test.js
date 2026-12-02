@@ -82,6 +82,16 @@ test('all five city buildings can be entered with streamed terrain and collision
         walkTo(2, 0.53);
         walkTo(2, 6.7);
         assert.ok(Math.abs(state.y - building.y - STOREY_HEIGHT) < 0.10, building.type);
+        if (building.type === 'apartments') {
+          walkTo(door, 6.7);
+          walkTo(door, -0.85);
+          assert.ok(Math.abs(state.y - building.y - STOREY_HEIGHT) < 0.10, 'balcony supports the survivor');
+          const ray = new physics.RAPIER.Ray(physics.toPhysics(state.x, state.y + 0.52, state.z),
+            { x: -site.backX, y: 0, z: -site.backZ });
+          assert.ok(physics.world.castRay(ray, 1.15, true), 'balcony railing is solid');
+          walkTo(door, 6.7);
+          walkTo(2, 6.7);
+        }
         walkTo(2, 0.53);
       }
       walkTo(door, 0.53);

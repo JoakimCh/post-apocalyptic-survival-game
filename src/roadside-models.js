@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=city-gallery-1';
-import { randomAt } from './terrain-noise.js?v=city-gallery-1';
-import { buildingFinishes } from './modular-building.js?v=city-gallery-1';
-import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts } from './roadside-sites.js?v=city-gallery-1';
+import { buildingSurfaceMaterial } from './building-textures.js?v=city-gallery-2';
+import { randomAt } from './terrain-noise.js?v=city-gallery-2';
+import { buildingFinishes, WALL as WALL_THICKNESS } from './modular-building.js?v=city-gallery-2';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts } from './roadside-sites.js?v=city-gallery-2';
 
 const finishes = [
   { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },
@@ -134,9 +134,14 @@ export function createRoadsideModels() {
       }
 
       const sign = new THREE.Mesh(panel, signMaterial(type, variant));
-      sign.position.set(along, y + height - 0.5, face - 0.075);
+      const signWidth = type === 'apartments' ? 5.7 : type === 'works' ? 4.5 : 3.4;
+      const signY = y + height - 0.60;
+      const front = building.modular ? face - WALL_THICKNESS / 2 : face;
+      const signDepth = 0.065;
+      add(along, signY, front - signDepth / 2, signWidth + 0.10, 1.04, signDepth, 0x4e483d);
+      sign.position.set(along, signY, front - signDepth - 0.004);
       sign.rotation.y = Math.PI;
-      sign.scale.set(type === 'apartments' ? 5.7 : type === 'works' ? 4.5 : 3.4, 0.96, 1);
+      sign.scale.set(signWidth, 0.96, 1);
       group.add(sign);
 
       if (type === 'fuel') {

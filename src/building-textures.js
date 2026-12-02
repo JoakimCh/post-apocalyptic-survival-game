@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { randomAt } from './terrain-noise.js?v=city-gallery-1';
+import { randomAt } from './terrain-noise.js?v=city-gallery-2';
 
 const SIZE = 128;
 const PERIOD = {
@@ -64,6 +64,7 @@ export function buildingSurfaceMaterial(kind, weathered) {
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
+  texture.anisotropy = 4;
   texture.needsUpdate = true;
   const material = new THREE.MeshLambertMaterial({ map: texture });
   const period = new THREE.Vector2(...PERIOD[kind]);
