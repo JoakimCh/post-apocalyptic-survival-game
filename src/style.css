@@ -212,12 +212,47 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
     align-items: end;
     justify-content: space-between;
   }
-  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
-  .pad button:first-child { grid-column: 2; }
-  .pad button:nth-child(2) { grid-column: 1; }
+  #movement-stick {
+    position: relative;
+    width: min(43vw, 182px);
+    height: min(31dvh, 170px);
+    min-height: 104px;
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+  }
+  .stick-base {
+    position: absolute;
+    left: 50%;
+    top: 54%;
+    width: clamp(86px, 23vw, 116px);
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    display: grid;
+    place-items: center;
+    border: 1px solid #c0b391a6;
+    border-radius: 50%;
+    background: #181c189c;
+    pointer-events: none;
+  }
+  .stick-base::before {
+    content: '';
+    position: absolute;
+    inset: 11%;
+    border: 1px solid #c0b39138;
+    border-radius: 50%;
+  }
+  .stick-thumb {
+    width: 42%;
+    aspect-ratio: 1;
+    border: 1px solid #d8cbacab;
+    border-radius: 50%;
+    background: #77745eec;
+  }
+  #movement-stick[data-active] .stick-thumb { background: #a29371f2; }
   .altitude { display: grid; gap: 5px; }
-  .altitude[hidden] { display: none; }
-  #driving-dash { right: 15px; }
+  .altitude[hidden], #touch-handbrake[hidden] { display: none; }
+  #driving-dash { right: 15px; bottom: calc(max(15px, env(safe-area-inset-bottom)) + 58px); }
   #toggle-car-sound { min-height: 40px; }
   .photo-button { min-height: 44px; }
   .touch-controls button {
@@ -233,6 +268,7 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
     user-select: none;
   }
   .touch-controls button:active { background: #565244; }
+  .touch-controls #touch-handbrake { width: auto; padding: 0 10px; font: inherit; }
 }
 
 @media (max-width: 375px) {

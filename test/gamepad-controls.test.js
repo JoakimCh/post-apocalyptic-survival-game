@@ -65,3 +65,42 @@ test('Start toggles once, and disconnecting or losing focus clears controller in
   assert.equal(read([pad]).drive, 0);
   assert.equal(read([pad]).handbrake, false);
 });
+
+test('Select toggles the map once and the face buttons and bumpers operate it', () => {
+  const pad = gamepad();
+  const read = createGamepadControls();
+  read([pad]);
+  set(pad, 8);
+  assert.equal(read([pad]).toggleMap, true);
+  assert.equal(read([pad]).toggleMap, false);
+  set(pad, 0);
+  set(pad, 5);
+  const center = read([pad]);
+  assert.equal(center.mapCenter, true);
+  assert.equal(center.mapZoom, 1);
+  assert.equal(read([pad]).mapCenter, false);
+  set(pad, 1);
+  assert.equal(read([pad]).mapBack, true);
+  assert.equal(read([pad]).mapBack, false);
+  assert.equal(read([pad], false).toggleMap, false);
+  assert.equal(read([pad]).toggleMap, false);
+});
+
+test('flight uses both sticks and an X look modifier works with a D-pad-only controller', () => {
+  const read = createGamepadControls();
+  const pad = gamepad();
+  pad.axes = [0.65, -0.7, -0.55, 0.6];
+  set(pad, 5);
+  const flight = read([pad]);
+  assert.ok(flight.moveX > 0 && flight.moveZ < 0);
+  assert.ok(flight.lookX < 0 && flight.lookY > 0);
+  assert.equal(flight.climb, 1);
+
+  const basic = gamepad('D-pad axis controller', '');
+  basic.axes = [-1, 0];
+  set(basic, 2);
+  const looking = read([basic]);
+  assert.equal(looking.lookX, -1);
+  assert.equal(looking.moveX, 0);
+  assert.equal(looking.steer, -1);
+});

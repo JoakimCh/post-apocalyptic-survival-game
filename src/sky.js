@@ -147,5 +147,6 @@ export function createAtmosphere(seed, scene, horizonColor) {
     sun.intensity = daylight * (1 - sheet * 0.74) * 2.2;
     moon.position.copy(uniforms.sunDirection.value).negate();
     moon.intensity = night * (1 - sheet * 0.8) * 0.24;
+    return sunY;
   };
 }

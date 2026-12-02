@@ -337,11 +337,13 @@ export function createWorldMap(definition, playerPosition) {
   });
   document.querySelector('#map-minus').addEventListener('click', () => zoomAt(1 / 1.35));
   document.querySelector('#map-plus').addEventListener('click', () => zoomAt(1.35));
-  document.querySelector('#map-center').addEventListener('click', () => {
+  function centerOnPlayer() {
     updatePlayer();
     center = { ...marker };
     schedule();
-  });
+  }
+
+  document.querySelector('#map-center').addEventListener('click', centerOnPlayer);
   document.querySelector('#map-states').addEventListener('click', showStates);
   destinations.addEventListener('change', () => {
     const city = states.find(state => state.city?.id === destinations.value)?.city;
@@ -358,6 +360,17 @@ export function createWorldMap(definition, playerPosition) {
   return {
     get open() { return dialog.open; },
     update: updatePlayer,
+    gamepad(pad, delta) {
+      if (pad.mapCenter) centerOnPlayer();
+      const x = pad.moveX || pad.lookX;
+      const y = pad.moveZ || pad.lookY;
+      if (x || y) {
+        center.u += x * delta * 480 / zoom;
+        center.v += y * delta * 480 / zoom;
+        schedule();
+      }
+      if (pad.mapZoom) zoomAt(Math.exp(pad.mapZoom * delta * 1.9));
+    },
     toggle() {
       if (dialog.open) dialog.close();
       else {

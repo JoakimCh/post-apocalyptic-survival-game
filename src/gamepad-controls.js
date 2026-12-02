@@ -11,13 +11,16 @@ function stick(x, y) {
 }
 
 const idle = Object.freeze({
-  connected: false, toggleDrive: false, drive: 0, steer: 0, handbrake: false,
+  connected: false, toggleDrive: false, toggleMap: false, mapBack: false, mapCenter: false, mapZoom: 0, drive: 0, steer: 0, handbrake: false,
   moveX: 0, moveZ: 0, climb: 0, lookX: 0, lookY: 0, fast: false,
 });
 
 export function createGamepadControls() {
   let lastPadIndex;
   let wasStart = false;
+  let wasSelect = false;
+  let wasA = false;
+  let wasB = false;
   const state = { ...idle };
 
   return (pads, active = true) => {
@@ -34,7 +37,7 @@ export function createGamepadControls() {
     pad ??= first;
     if (!pad || !active) {
       lastPadIndex = undefined;
-      wasStart = false;
+      wasStart = wasSelect = wasA = wasB = false;
       return idle;
     }
 
@@ -43,26 +46,41 @@ export function createGamepadControls() {
     const nintendo = standard && /Nintendo|Switch|Vendor:\s*057e/i.test(pad.id);
     const a = nintendo ? 1 : 0;
     const b = nintendo ? 0 : 1;
+    const x = nintendo ? 3 : 2;
     const y = nintendo ? 2 : 3;
     const [leftX, leftY] = stick(axis(pad, 0), axis(pad, 1));
     const dpadX = standard ? Number(pressed(pad, 15)) - Number(pressed(pad, 14)) : 0;
     const dpadY = standard ? Number(pressed(pad, 13)) - Number(pressed(pad, 12)) : 0;
     const [rightX, rightY] = standard ? stick(axis(pad, 2), axis(pad, 3)) : [0, 0];
     const start = pressed(pad, 9);
+    const select = pressed(pad, 8);
+    const aDown = pressed(pad, a);
+    const bDown = pressed(pad, b);
+    const samePad = lastPadIndex === pad.index;
+    const horizontal = dpadX || leftX;
+    const vertical = dpadY || leftY;
+    const lookModifier = pressed(pad, x);
 
     state.connected = true;
-    state.toggleDrive = lastPadIndex === pad.index && start && !wasStart;
-    state.drive = pressed(pad, b) ? -1 : Number(pressed(pad, a));
-    state.steer = dpadX || leftX;
+    state.toggleDrive = samePad && start && !wasStart;
+    state.toggleMap = samePad && select && !wasSelect;
+    state.mapBack = samePad && bDown && !wasB;
+    state.mapCenter = samePad && aDown && !wasA;
+    state.mapZoom = Number(pressed(pad, 5)) - Number(pressed(pad, 4));
+    state.drive = bDown ? -1 : Number(aDown);
+    state.steer = horizontal;
     state.handbrake = pressed(pad, y);
-    state.moveX = dpadX || leftX;
-    state.moveZ = dpadY || leftY;
-    state.climb = Number(pressed(pad, a) || pressed(pad, 5)) - Number(pressed(pad, b) || pressed(pad, 4));
-    state.lookX = rightX;
-    state.lookY = rightY;
+    state.moveX = lookModifier ? 0 : horizontal;
+    state.moveZ = lookModifier ? 0 : vertical;
+    state.climb = Number(aDown || pressed(pad, 5)) - Number(bDown || pressed(pad, 4));
+    state.lookX = rightX || (lookModifier ? horizontal : 0);
+    state.lookY = rightY || (lookModifier ? vertical : 0);
     state.fast = standard && pressed(pad, 7);
     lastPadIndex = pad.index;
     wasStart = start;
+    wasSelect = select;
+    wasA = aDown;
+    wasB = bDown;
     return state;
   };
 }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=mosaic-map-1">
+  <link rel="stylesheet" href="./src/style.css?v=driving-controls-1">
   <script type="importmap">
     {
       "imports": {
@@ -25,7 +25,7 @@
           <summary>Menu</summary>
           <h1>Wasteland Explorer</h1>
           <output id="stats">Starting explorer…</output>
-          <p id="gamepad-hint" hidden>Pad · Start: car or flight · A: accelerate · B: brake/reverse · Y: handbrake</p>
+          <p id="gamepad-hint" hidden>Pad · D-pad or left stick: move · Right stick or X + D-pad: look · Start: car · Select: map</p>
           <div class="sky-controls">
             <label for="world-time">Time <span id="clock">10:00</span></label>
             <input id="world-time" type="range" min="0" max="23.75" step="0.25" value="10">
@@ -67,16 +67,16 @@
     </section>
     <p class="desktop-controls">WASD or arrows to fly · Drag to look · Q/E to descend/ascend · Shift to fly faster · F to drive · M for map</p>
     <div class="touch-controls" aria-label="Flight controls">
-      <div class="pad">
-        <button data-key="KeyW" aria-label="Forward">↑</button>
-        <button data-key="KeyA" aria-label="Left">←</button>
-        <button data-key="KeyS" aria-label="Backward">↓</button>
-        <button data-key="KeyD" aria-label="Right">→</button>
+      <div id="movement-stick" role="group" aria-label="Analog flight movement">
+        <div class="stick-base" aria-hidden="true">
+          <span class="stick-thumb"></span>
+        </div>
       </div>
       <div class="altitude">
         <button data-key="KeyE" aria-label="Ascend">+</button>
         <button data-key="KeyQ" aria-label="Descend">−</button>
       </div>
+      <button type="button" id="touch-handbrake" data-key="Space" hidden>Handbrake</button>
     </div>
   </div>
   <div id="photo-controls" aria-label="Photo mode controls" role="group" hidden>
@@ -151,6 +151,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=mosaic-map-1"></script>
+  <script type="module" src="./src/main.js?v=driving-controls-1"></script>
 </body>
 </html>

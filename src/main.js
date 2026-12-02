@@ -1,5 +1,7 @@
+import { createCarHeadlights } from './car-headlights.js?v=driving-controls-1';
+import { createTouchStick } from './touch-stick.js?v=driving-controls-1';
 import { createWorldDefinition } from './world-definition.js?v=mosaic-map-1';
-import { createWorldMap } from './world-map.js?v=mosaic-map-1';
+import { createWorldMap } from './world-map.js?v=driving-controls-1';
 import { createRoadsideModels } from './roadside-models.js?v=mosaic-map-1';
 import { roadsideColliders, roadsideStopAt, sitePoint } from './roadside-sites.js?v=mosaic-map-1';
 import { createMosaicWater } from './mosaic-features.js?v=mosaic-map-1';
@@ -8,14 +10,14 @@ import { CHUNK_SIZE, ROAD_HALF_WIDTH, coarseIndices, heightAt, indices, meshHeig
 import { ChunkStream } from './stream.js?v=mosaic-map-1';
 import { createTerrainMaterials } from './surface.js?v=mosaic-map-1';
 import { createVegetation } from './vegetation.js?v=mosaic-map-1';
-import { createAtmosphere } from './sky.js?v=rock-relief-1';
+import { createAtmosphere } from './sky.js?v=driving-controls-1';
 import { createDistantTerrain } from './distant-terrain.js?v=mosaic-map-1';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
 import { RAIL_HEIGHT, RAIL_WIDTH, advanceCar, parkedCar, railSpan } from './road-vehicles.js?v=mosaic-map-1';
 import { createVehicleModels } from './vehicle-models.js?v=mosaic-map-1';
 import { createCarAudio } from './car-audio.js?v=driving-feel-1';
 import { createDrivetrain } from './drivetrain.js?v=mosaic-map-1';
-import { createGamepadControls } from './gamepad-controls.js?v=gamepad-1';
+import { createGamepadControls } from './gamepad-controls.js?v=driving-controls-1';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js';
 import {
   MAX_DRAW_RADIUS, MAX_PITCH, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
@@ -148,6 +150,7 @@ function start() {
   carMesh.position.set(car.x, heightAt(car.x, car.z, seed, region), car.z);
   carMesh.rotation.y = car.yaw;
   scene.add(carMesh);
+  const updateHeadlights = createCarHeadlights(carMesh);
   let worker;
   try {
     worker = new Worker(new URL('./terrain-worker.js?v=mosaic-map-1', import.meta.url), { type: 'module' });
@@ -239,6 +242,7 @@ function start() {
 
   const readPad = createGamepadControls();
   const gamepadHint = document.querySelector('#gamepad-hint');
+  const flightPadHint = gamepadHint.textContent;
   let gamepadAvailable = typeof navigator.getGamepads === 'function';
 
   function pollGamepad() {
@@ -258,6 +262,8 @@ function start() {
 
   const keyboard = new Set();
   const touch = new Map();
+  const stick = createTouchStick(document.querySelector('#movement-stick'));
+  let blockPadBack = false;
   const keys = new Set([
     'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE',
     'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight',
@@ -295,10 +301,7 @@ function start() {
     keyboard.add(event.code);
   });
   addEventListener('keyup', event => keyboard.delete(event.code));
-  addEventListener('blur', () => {
-    keyboard.clear();
-    touch.clear();
-  });
+  addEventListener('blur', clearFlightInput);
 
   for (const button of document.querySelectorAll('[data-key]')) {
     const code = button.dataset.key;
@@ -406,9 +409,8 @@ function start() {
   const desktopHelp = document.querySelector('.desktop-controls');
   const flightHelp = desktopHelp.textContent;
   const touchControls = document.querySelector('.touch-controls');
-  const flightKeys = [...touchControls.querySelectorAll('.pad button')];
-  const flightLabels = flightKeys.map(button => button.getAttribute('aria-label'));
-  const driveLabels = ['Accelerate', 'Steer left', 'Brake or reverse', 'Steer right'];
+  const movementStick = document.querySelector('#movement-stick');
+  const touchHandbrake = document.querySelector('#touch-handbrake');
   const altitudeControls = touchControls.querySelector('.altitude');
   const enterPhoto = document.querySelector('#enter-photo');
   const photoControls = document.querySelector('#photo-controls');
@@ -444,7 +446,12 @@ function start() {
 
   function clearFlightInput() {
     keyboard.clear();
+    for (const button of document.querySelectorAll('[data-key]')) {
+      const pointer = touch.get(button.dataset.key);
+      if (pointer !== undefined && button.hasPointerCapture(pointer)) button.releasePointerCapture(pointer);
+    }
     touch.clear();
+    stick.reset();
     if (lookPointer !== null && canvas.hasPointerCapture(lookPointer)) canvas.releasePointerCapture(lookPointer);
     lookPointer = null;
   }
@@ -497,9 +504,13 @@ function start() {
     car.speed = 0;
     driveButton.textContent = driving ? 'Exit car' : 'Drive car';
     touchControls.setAttribute('aria-label', driving ? 'Driving controls' : 'Flight controls');
-    flightKeys.forEach((button, i) => button.setAttribute('aria-label', (driving ? driveLabels : flightLabels)[i]));
+    movementStick.setAttribute('aria-label', driving ? 'Analog steering, throttle, and brake' : 'Analog flight movement');
     altitudeControls.hidden = driving;
-    desktopHelp.textContent = driving ? 'W/↑ accelerate · S/↓ brake or reverse · A/D or ←/→ steer · F exit' : flightHelp;
+    touchHandbrake.hidden = !driving;
+    gamepadHint.textContent = driving
+      ? 'Pad · A: accelerate · B: brake/reverse · Y: handbrake · Start: exit · Select: map'
+      : flightPadHint;
+    desktopHelp.textContent = driving ? 'W/↑ accelerate · S/↓ brake or reverse · A/D or ←/→ steer · F exit · M for map' : flightHelp;
     enterPhoto.disabled = driving;
     runBenchmark.disabled = driving;
     canvas.setAttribute('aria-label', driving ? 'Chase camera' : 'Drag to look around the landscape');
@@ -654,13 +665,14 @@ function start() {
   }
 
   function updateCar(delta, now, pad) {
-    const forward = (Number(held('KeyW', 'ArrowUp')) - Number(held('KeyS', 'ArrowDown'))) || pad.drive;
-    const steer = (Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft'))) || pad.steer;
+    const forward = (Number(held('KeyW', 'ArrowUp')) - Number(held('KeyS', 'ArrowDown'))) || -stick.axes.y || pad.drive;
+    const steer = (Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft'))) || stick.axes.x || pad.steer;
+    const handbrake = held('Space') || pad.handbrake;
     let y;
     let telemetry;
     let slide = 0;
     if (physicsDrive) {
-      const pose = physicsDrive.step(delta, forward, steer, stream.active, pad.handbrake);
+      const pose = physicsDrive.step(delta, forward, steer, stream.active, handbrake);
       car.x = pose.x;
       car.z = pose.z;
       car.speed = pose.speed;
@@ -693,9 +705,9 @@ function start() {
           }
         }
       }
-      if (pad.handbrake) car.speed = Math.sign(car.speed) * Math.max(0, Math.abs(car.speed) - delta * 8);
-      advanceCar(car, delta, pad.handbrake ? 0 : forward, steer, seed, nearbyWrecks, region, nearbyObstacles);
-      telemetry = basicDrivetrain(delta, pad.handbrake ? 0 : forward, car.speed);
+      if (handbrake) car.speed = Math.sign(car.speed) * Math.max(0, Math.abs(car.speed) - delta * 8);
+      advanceCar(car, delta, handbrake ? 0 : forward, steer, seed, nearbyWrecks, region, nearbyObstacles);
+      telemetry = basicDrivetrain(delta, handbrake ? 0 : forward, car.speed);
       y = groundAt(car.x, car.z);
       carMesh.position.set(car.x, y, car.z);
       carMesh.rotation.y = car.yaw;
@@ -745,9 +757,20 @@ function start() {
   renderer.setAnimationLoop(now => {
     const delta = Math.min(Math.max(0, now - previous) / 1000, 0.05);
     previous = now;
-    if (map.open) return;
     const flight = benchmark;
-    const pad = pollGamepad();
+    let pad = pollGamepad();
+    if (pad.toggleMap && toggleMap()) return;
+    if (map.open) {
+      if (pad.mapBack) {
+        blockPadBack = true;
+        toggleMap();
+      } else if (pad.connected) map.gamepad(pad, delta);
+      return;
+    }
+    if (blockPadBack) {
+      if (pad.drive >= 0) blockPadBack = false;
+      else pad = { ...pad, drive: 0, climb: Math.max(0, pad.climb) };
+    }
     if (pad.toggleDrive && !flight && photoAspect === null && benchmarkPanel.hidden) toggleDrive();
     if (flight) {
       const progress = flight.run.progress(now);
@@ -761,9 +784,9 @@ function start() {
       camera.rotation.x = THREE.MathUtils.clamp(
         camera.rotation.x - pad.lookY * delta * 1.9, -MAX_PITCH, MAX_PITCH);
       movement.set(
-        (Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft'))) || pad.moveX,
+        (Number(held('KeyD', 'ArrowRight')) - Number(held('KeyA', 'ArrowLeft'))) || stick.axes.x || pad.moveX,
         (Number(held('KeyE')) - Number(held('KeyQ'))) || pad.climb,
-        (Number(held('KeyS', 'ArrowDown')) - Number(held('KeyW', 'ArrowUp'))) || pad.moveZ,
+        (Number(held('KeyS', 'ArrowDown')) - Number(held('KeyW', 'ArrowUp'))) || stick.axes.y || pad.moveZ,
       ).clampLength(0, 1).applyAxisAngle(THREE.Object3D.DEFAULT_UP, camera.rotation.y);
       camera.position.addScaledVector(movement, delta * (held('ShiftLeft', 'ShiftRight') || pad.fast ? 240 : 65));
     }
@@ -788,7 +811,8 @@ function start() {
     updateMosaicWater(x, z);
     if (!flight && photoAspect === null) map.update(now);
     const worldHour = flight ? 12 : worldHourAt(now);
-    updateAtmosphere(worldHour, flight ? 'clear' : weather.value, camera);
+    const sunY = updateAtmosphere(worldHour, flight ? 'clear' : weather.value, camera);
+    updateHeadlights(sunY, driving);
     renderer.render(scene, camera);
     if (flight) {
       const missing = Math.max(0, stream.wanted.size - stream.active.size);
