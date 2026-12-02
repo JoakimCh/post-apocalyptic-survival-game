@@ -1,5 +1,7 @@
+import { createHorizonGrid } from './horizon-grid.js?v=terrain-render-1';
+import { useEmptyPixels } from './foreground.js?v=terrain-render-1';
 import * as THREE from 'three';
-import { heightAt, HORIZON_GRID_STEP, horizonVertex } from './terrain.js?v=mosaic-map-1';
+import { heightAt, HORIZON_GRID_STEP } from './terrain.js?v=mosaic-map-1';
 import { terrainDistanceFade } from './terrain-fade.js?v=distance-controls-1';
 import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js';
 
@@ -7,7 +9,7 @@ const GRID_STEP = HORIZON_GRID_STEP;
 const HALF_WIDTH = 4096;
 const ANCHOR_STEP = 512;
 
-export function createDistantTerrain(seed, scene, horizonColor, region) {
+export function createDistantTerrain(seed, scene, horizonColor, region, deferredBackground = false) {
   const width = HALF_WIDTH * 2;
   const segments = width / GRID_STEP;
   const geometry = new THREE.PlaneGeometry(width, width, segments, segments).rotateX(-Math.PI / 2);
@@ -30,12 +32,20 @@ export function createDistantTerrain(seed, scene, horizonColor, region) {
   };
 
   const backdrop = new THREE.Mesh(geometry, material);
-  backdrop.renderOrder = -90;
   backdrop.frustumCulled = false;
-  // Let the coarse terrain occlude itself, then give detailed chunks their own depth layer.
-  backdrop.onAfterRender = renderer => renderer.clearDepth();
+  if (deferredBackground) {
+    // Keep the horizon's self-occlusion, but shade only pixels the world left untouched.
+    backdrop.renderOrder = 90;
+    useEmptyPixels(material);
+  } else {
+    backdrop.renderOrder = -90;
+    backdrop.onAfterRender = renderer => renderer.clearDepth();
+  }
   scene.add(backdrop);
 
+  const updateGrid = createHorizonGrid(segments + 1, (x, z) => heightAt(x, z, seed, region));
+  const setHeight = positions.setY.bind(positions);
+  const setNormal = normals.setXYZ.bind(normals);
   let anchorX;
   let anchorZ;
   return (worldX, worldZ) => {
@@ -46,27 +56,8 @@ export function createDistantTerrain(seed, scene, horizonColor, region) {
     anchorZ = z;
     backdrop.position.set(x, 0, z);
 
-    for (let row = 0, i = 0; row <= segments; row++) {
-      const sampleZ = z + row * GRID_STEP - HALF_WIDTH;
-      for (let col = 0; col <= segments; col++, i++) {
-        positions.setY(i, heightAt(x + col * GRID_STEP - HALF_WIDTH, sampleZ, seed, region));
-      }
-    }
+    updateGrid(x - HALF_WIDTH, z - HALF_WIDTH, setHeight, setNormal);
     positions.needsUpdate = true;
-    const stride = segments + 1;
-    const left = x - HALF_WIDTH;
-    const top = z - HALF_WIDTH;
-    const height = (sampleX, sampleZ) => {
-      const col = Math.max(0, Math.min(segments, (sampleX - left) / GRID_STEP));
-      const row = Math.max(0, Math.min(segments, (sampleZ - top) / GRID_STEP));
-      return positions.getY(row * stride + col);
-    };
-    for (let row = 0, i = 0; row <= segments; row++) {
-      for (let col = 0; col <= segments; col++, i++) {
-        const [, nx, ny, nz] = horizonVertex(left + col * GRID_STEP, top + row * GRID_STEP, height);
-        normals.setXYZ(i, nx, ny, nz);
-      }
-    }
     normals.needsUpdate = true;
   };
 }

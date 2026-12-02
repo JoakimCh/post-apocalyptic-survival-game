@@ -1,3 +1,4 @@
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=terrain-render-1';
 import * as THREE from 'three';
 import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, noise } from './terrain.js?v=mosaic-map-1';
 import { terrainDistanceFade } from './terrain-fade.js?v=distance-controls-1';
@@ -180,7 +181,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region)
           float sandWeight = 1.0 - dot(surfaceMix, vec3(1.0));
           float detail = dot(vec4(surfaceMix, sandWeight),
             vec4(dot(strata, projection), ground.g, ground.a, ground.r));
-          float strength = 1.0 - smoothstep(100.0, 380.0, length(vViewPosition));
+          float strength = 1.0 - smoothstep(100.0, ${TERRAIN_DETAIL_END}.0, length(vViewPosition));
           diffuseColor.rgb *= mix(1.0, 0.64 + 0.69 * detail, strength);
         `)
         .replace('#include <normal_fragment_maps>', `

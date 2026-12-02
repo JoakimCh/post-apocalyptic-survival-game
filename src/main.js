@@ -1,3 +1,5 @@
+import { Foreground } from './foreground.js?v=terrain-render-1';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=terrain-render-1';
 import { createCarHeadlights } from './car-headlights.js?v=driving-controls-1';
 import { createTouchStick } from './touch-stick.js?v=driving-controls-1';
 import { createWorldDefinition } from './world-definition.js?v=mosaic-map-1';
@@ -8,10 +10,10 @@ import { createMosaicWater } from './mosaic-features.js?v=mosaic-map-1';
 import * as THREE from 'three';
 import { CHUNK_SIZE, ROAD_HALF_WIDTH, coarseIndices, heightAt, indices, meshHeight, terrainAt, worldAtRegion } from './terrain.js?v=mosaic-map-1';
 import { ChunkStream } from './stream.js?v=mosaic-map-1';
-import { createTerrainMaterials } from './surface.js?v=mosaic-map-1';
+import { createTerrainMaterials } from './surface.js?v=terrain-render-1';
 import { createVegetation } from './vegetation.js?v=mosaic-map-1';
-import { createAtmosphere } from './sky.js?v=driving-controls-1';
-import { createDistantTerrain } from './distant-terrain.js?v=mosaic-map-1';
+import { createAtmosphere } from './sky.js?v=terrain-render-1';
+import { createDistantTerrain } from './distant-terrain.js?v=terrain-render-1';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
 import { RAIL_HEIGHT, RAIL_WIDTH, advanceCar, parkedCar, railSpan } from './road-vehicles.js?v=mosaic-map-1';
 import { createVehicleModels } from './vehicle-models.js?v=mosaic-map-1';
@@ -39,7 +41,7 @@ function start() {
   if (!error.hidden) return;
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true });
   } catch {
     showError('The explorer needs a browser with WebGL 2 enabled.');
     return;
@@ -66,10 +68,13 @@ function start() {
   let benchmark = null;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9a947f);
+  const deferredBackground = renderer.getContextAttributes().stencil;
+  const foreground = new Foreground(deferredBackground);
+  scene.add(foreground);
   const horizonColor = new THREE.Color();
-  const updateAtmosphere = createAtmosphere(seed, scene, horizonColor);
-  const updateDistantTerrain = createDistantTerrain(seed, scene, horizonColor, region);
-  const updateMosaicWater = createMosaicWater(scene, seed, drawDistance);
+  const updateAtmosphere = createAtmosphere(seed, scene, horizonColor, deferredBackground);
+  const updateDistantTerrain = createDistantTerrain(seed, scene, horizonColor, region, deferredBackground);
+  const updateMosaicWater = createMosaicWater(foreground, seed, drawDistance);
 
   const camera = new THREE.PerspectiveCamera(57, 1, 0.5, 6000);
   camera.rotation.order = 'YXZ';
@@ -107,8 +112,10 @@ function start() {
   resize();
 
   const materials = createTerrainMaterials(seed, drawDistance, horizonColor, region);
-  const updateVegetation = createVegetation(seed, scene);
+  foreground.prepare(materials.coarse);
+  const updateVegetation = createVegetation(seed, foreground);
   const objectChunks = new Set();
+  const detailedChunks = new Set();
   const roadsideChunks = new Set();
   const railBox = new THREE.BoxGeometry();
   const railMaterial = new THREE.MeshLambertMaterial({ color: 0x8b8370 });
@@ -149,8 +156,8 @@ function start() {
   const { group: carMesh, wheels } = vehicleModel();
   carMesh.position.set(car.x, heightAt(car.x, car.z, seed, region), car.z);
   carMesh.rotation.y = car.yaw;
-  scene.add(carMesh);
   const updateHeadlights = createCarHeadlights(carMesh);
+  foreground.add(carMesh);
   let worker;
   try {
     worker = new Worker(new URL('./terrain-worker.js?v=mosaic-map-1', import.meta.url), { type: 'module' });
@@ -174,7 +181,6 @@ function start() {
       if (!coarse) geometry.setAttribute('surfaceWeights', new THREE.BufferAttribute(weights, 3));
       const mesh = new THREE.Mesh(geometry, coarse ? materials.coarse : materials.detailed);
       mesh.position.set(x * CHUNK_SIZE, 0, z * CHUNK_SIZE);
-      scene.add(mesh);
       const chunk = { mesh, x: mesh.position.x, z: mesh.position.z, coarse, scrub, snags, rocks, cacti, positions, wrecks, guardrails };
       if (stops.length) {
         chunk.roadsideObstacles = stops.flatMap(roadsideColliders);
@@ -213,6 +219,11 @@ function start() {
         roadsideChunks.add(chunk);
       }
       if (!coarse || coarseProps) objectChunks.add(chunk);
+      if (!coarse) {
+        chunk.detailBounds = terrainDetailBounds(chunk.x, chunk.z, positions, horizon);
+        detailedChunks.add(chunk);
+      }
+      foreground.add(mesh);
       return chunk;
     },
     remove: chunk => {
@@ -220,7 +231,8 @@ function start() {
       roadsideChunks.delete(chunk);
       chunk.railMesh?.dispose();
       chunk.stopModels?.forEach(model => model.dispose());
-      scene.remove(chunk.mesh);
+      detailedChunks.delete(chunk);
+      foreground.remove(chunk.mesh);
       chunk.mesh.geometry.dispose();
     },
   });
@@ -814,6 +826,11 @@ function start() {
     const worldHour = flight ? 12 : worldHourAt(now);
     const sunY = updateAtmosphere(worldHour, flight ? 'clear' : weather.value, camera);
     updateHeadlights(sunY, driving);
+    for (const chunk of detailedChunks) {
+      const material = terrainNeedsDetail(chunk.detailBounds, camera.position)
+        ? materials.detailed : materials.coarse;
+      if (chunk.mesh.material !== material) chunk.mesh.material = material;
+    }
     renderer.render(scene, camera);
     if (flight) {
       const missing = Math.max(0, stream.wanted.size - stream.active.size);

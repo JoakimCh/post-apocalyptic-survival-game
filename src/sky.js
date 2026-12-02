@@ -1,12 +1,14 @@
+import { useEmptyPixels } from './foreground.js?v=terrain-render-1';
 import * as THREE from 'three';
 import { noise } from './terrain.js';
 import { skyState } from './world-time.js';
 
-const vertexShader = /* glsl */ `
+const vertexShader = deferred => /* glsl */ `
   varying vec3 vDirection;
   void main() {
     vDirection = position;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    ${deferred ? 'gl_Position.z = gl_Position.w;' : ''}
   }
 `;
 
@@ -91,7 +93,7 @@ function makeCloudPattern(seed) {
   return texture;
 }
 
-export function createAtmosphere(seed, scene, horizonColor) {
+export function createAtmosphere(seed, scene, horizonColor, deferredBackground = false) {
   const uniforms = {
     zenith: { value: new THREE.Color() },
     horizon: { value: horizonColor },
@@ -103,9 +105,10 @@ export function createAtmosphere(seed, scene, horizonColor) {
     cloudPattern: { value: makeCloudPattern(seed) },
   };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(550, 24, 16), new THREE.ShaderMaterial({
-    uniforms, vertexShader, fragmentShader, side: THREE.BackSide, depthWrite: false,
+    uniforms, vertexShader: vertexShader(deferredBackground), fragmentShader, side: THREE.BackSide, depthWrite: false,
   }));
-  sky.renderOrder = -100;
+  sky.renderOrder = deferredBackground ? 100 : -100;
+  if (deferredBackground) useEmptyPixels(sky.material);
   sky.frustumCulled = false;
   const ambient = new THREE.HemisphereLight(0xffffff, 0x695643, 1);
   const sun = new THREE.DirectionalLight(0xffffff, 1);
