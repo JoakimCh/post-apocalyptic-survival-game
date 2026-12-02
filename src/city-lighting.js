@@ -1,8 +1,7 @@
 import * as THREE from 'three';
-import { configureDinerLighting } from './diner-lighting.js?v=lighting-bench-1';
-import { createRoomLighting } from './city-surface-lighting.js?v=lighting-bench-1';
-import { modularStoreyHeights } from './modular-building.js?v=lighting-bench-1';
-import { smoothstep } from './world-time.js?v=lighting-bench-1';
+import { createCityLampSelector, createCityLampUniforms } from './city-lamps.js?v=lit-surfaces-1';
+import { modularStoreyHeights } from './modular-building.js?v=lit-surfaces-1';
+import { smoothstep } from './world-time.js?v=lit-surfaces-1';
 
 const ACTIVE_LIGHTS = 8;
 const FADE_SECONDS = 0.26;
@@ -116,13 +115,17 @@ function distantGlow(fixtures, power) {
   };
 }
 
-export function createCityLighting(gallery, scene, pavementLight = { value: 0 }, dinerLighting = { power: { value: 0 } }) {
+// Modes: 'lit-surfaces' (default: lamps lit in the pavement and building shaders, no real lights),
+// and three real-light modes kept for comparison. Real lights look richer but cost far too much
+// on tablets: 'balanced' (8 nearby point lights), 'all-night' and 'always-on' (one per fixture).
+export const CITY_LIGHTING_MODES = ['lit-surfaces', 'balanced', 'all-night', 'always-on'];
+
+export function createCityLighting(gallery, scene, pavementLight = { value: 0 }, cityLamps = createCityLampUniforms()) {
   if (!gallery) return () => {};
   const group = new THREE.Group();
   group.position.set(gallery.x, gallery.y, gallery.z);
   scene.add(group);
   const fixtures = cityLightFixtures(gallery);
-  configureDinerLighting(dinerLighting, gallery, fixtures);
   const bodyMaterial = new THREE.MeshLambertMaterial({ color: 0x544b3b });
   const lensMaterial = new THREE.MeshBasicMaterial();
   const box = new THREE.BoxGeometry();
@@ -141,8 +144,8 @@ export function createCityLighting(gallery, scene, pavementLight = { value: 0 },
   detailed.add(housings, lenses);
   const glowPower = { value: 0 };
   const glow = distantGlow(fixtures, glowPower);
-  const rooms = createRoomLighting(gallery, glowPower);
-  group.add(detailed, glow.group, rooms.projected, rooms.baked);
+  const selectLamps = createCityLampSelector(fixtures, gallery, cityLamps);
+  group.add(detailed, glow.group);
   const nearby = new THREE.Group();
   const all = new THREE.Group();
   group.add(nearby, all);
@@ -167,25 +170,26 @@ export function createCityLighting(gallery, scene, pavementLight = { value: 0 },
   const off = new THREE.Color(0x797164);
   const on = new THREE.Color(0xffe9b9);
 
-  return (camera, focus, sunY, mode = 'balanced', delta = 1 / 60) => {
+  return (camera, focus, sunY, mode = 'lit-surfaces', delta = 1 / 60) => {
     const x = focus.x - gallery.x;
     const y = focus.y - gallery.y;
     const z = focus.z - gallery.z;
     const viewDistance = Math.hypot(camera.x - gallery.x, camera.y - gallery.y, camera.z - gallery.z);
     pavementLight.value = 0;
-    dinerLighting.power.value = 0;
+    cityLamps.cityLampPower.value = 0;
     group.visible = viewDistance < 900;
     if (!group.visible) return;
     const power = mode === 'always-on' ? 1 : cityLightStrength(sunY);
     detailed.visible = viewDistance < 220;
     glow.group.visible = power > 0.012;
     glowPower.value = power * (1 - smoothstep(650, 900, viewDistance));
-    rooms.projected.visible = power > 0.012 && (mode === 'projected' || mode === 'vertex' || mode === 'diner-surfaces');
-    if (rooms.diner) rooms.diner.visible = mode !== 'diner-surfaces';
-    rooms.baked.visible = power > 0.012 && mode === 'baked';
-    glow.pools.visible = mode !== 'vertex';
-    if (mode === 'vertex') pavementLight.value = glowPower.value;
-    if (mode === 'diner-surfaces') dinerLighting.power.value = glowPower.value;
+    const litSurfaces = !CITY_LIGHTING_MODES.slice(1).includes(mode);
+    // Lit surfaces light the pavement in its own shader, so the ground pools are not needed.
+    glow.pools.visible = !litSurfaces;
+    if (litSurfaces) {
+      pavementLight.value = glowPower.value;
+      selectLamps(focus, glowPower.value, delta);
+    }
     lensMaterial.color.copy(off).lerp(on, power);
     const realPower = power * (1 - smoothstep(145, 205, Math.hypot(x, z))) *
       (1 - smoothstep(20, 45, Math.abs(y)));

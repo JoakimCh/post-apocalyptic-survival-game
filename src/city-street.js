@@ -1,8 +1,9 @@
+import { applyCityLamps } from './city-lamps.js?v=lit-surfaces-1';
 import * as THREE from 'three';
-import { cityLightFixtures } from './city-lighting.js?v=lighting-bench-1';
-import { randomAt } from './terrain-noise.js?v=lighting-bench-1';
+import { cityLightFixtures } from './city-lighting.js?v=lit-surfaces-1';
+import { randomAt } from './terrain-noise.js?v=lit-surfaces-1';
 
-export function createCityStreet(gallery, originX, originZ, pavementLight = { value: 0 }) {
+export function createCityStreet(gallery, originX, originZ, pavementLight = { value: 0 }, cityLamps = null) {
   const lamps = cityLightFixtures(gallery).filter(fixture => fixture.kind !== 'ceiling');
   const lampStrengths = [];
   const positions = [];
@@ -93,12 +94,14 @@ export function createCityStreet(gallery, originX, originZ, pavementLight = { va
     shader.fragmentShader = `uniform float cityLampPower;
       varying float cityLamp;
       ${shader.fragmentShader}`.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      totalEmissiveRadiance += vec3(1.0, 0.74, 0.41) * cityLamp * cityLampPower;`);
+      // Light the pavement's own colour, so lane markings and wear stay visible under the lamps.
+      totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.74, 0.41) * 2.6 * cityLamp * cityLampPower;`);
   };
   const group = new THREE.Group();
   group.add(new THREE.Mesh(geometry, material));
 
-  const objectMaterial = new THREE.MeshLambertMaterial();
+  // Street furniture and the bus shelter catch the nearby lamps at night.
+  const objectMaterial = cityLamps ? applyCityLamps(new THREE.MeshLambertMaterial(), cityLamps) : new THREE.MeshLambertMaterial();
   const shapes = {
     box: new THREE.BoxGeometry(),
     trunk: new THREE.CylinderGeometry(0.32, 0.50, 1, 7),

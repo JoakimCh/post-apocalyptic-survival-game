@@ -1,7 +1,7 @@
 // Per-device graphics settings, kept in this browser's storage. Distances stay in the page link.
 const KEY = 'wasteland-graphics';
-export const DEFAULT_GRAPHICS = Object.freeze({ resolution: 'auto', antialias: true, detail: true, shadows: true, sway: true, cityLighting: 'balanced' });
-const CITY_LIGHTING = ['balanced', 'all-night', 'always-on', 'glow', 'projected', 'baked', 'vertex', 'diner-surfaces'];
+export const DEFAULT_GRAPHICS = Object.freeze({ resolution: 'auto', antialias: true, detail: true, shadows: true, sway: true, cityLighting: 'lit-surfaces' });
+const CITY_LIGHTING = ['lit-surfaces', 'balanced', 'all-night', 'always-on'];
 const RESOLUTIONS = ['auto', '1', '0.85', '0.7', '0.55'];
 
 export function loadGraphics(storage = globalThis.localStorage) {

@@ -19,6 +19,14 @@ The player is a low-poly wasteland survivor (`survivor-model.js`): one skinned m
 
 `physics-world.js` holds one Rapier world for the survivor and the car. It steps at a fixed 60 Hz, and rendering blends the last two steps. Colliders stream in for the detailed chunks around each focus point, and the origin moves with the player to keep coordinates small. The parked car is simulated only within 90 m of him. Farther away it is frozen until he comes back or calls it. `car-summon.js` picks where a called car appears. `follow-camera.js` is the shared third-person camera for walking, flight and driving.
 
+## City lighting
+
+The default city lighting, **Lit surfaces**, uses no three.js lights. Real point lights are evaluated for every lit pixel on screen, terrain and plants included, and changing their number recompiles every lit shader. On the Android tablet the real-light modes ran at 3.8–12.9 FPS, while the shader-based modes ran at about 39 FPS (city walk at night, 3 km terrain, 1 km objects).
+
+- `city-lamps.js` keeps one shared list of the 8 lamps nearest the player, faded in and out as the list changes. `applyCityLamps` adds a small loop over that list to the city building, sign and street-furniture materials. Light falls off within each fitting's range and only reaches faces turned towards it, which keeps it inside rooms. By day one uniform check skips it.
+- The street lights its own pavement from lamp strengths stored on its vertices (`city-street.js`), multiplied by the pavement colour so markings stay visible.
+- Distant lamps show as glow sprites. The real-light modes remain in the Graphics tab for comparison only.
+
 ## Vehicle physics
 
 The Explorer now has an initial Rapier 3D driving prototype. Its raycast vehicle controller applies suspension and tire forces to one rigid chassis and exposes wheel state for rendering. The [JavaScript controller](https://rapier.rs/docs/user_guides/javascript/character_controller/#vehicle-controller) and [compatibility package](https://rapier.rs/docs/user_guides/javascript/getting_started_js/#using-rapier-without-a-bundler) fit the current static browser deployment. Rapier loads in the background at startup and shares one world with the survivor.

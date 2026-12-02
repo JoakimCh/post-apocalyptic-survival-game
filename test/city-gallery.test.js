@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cityLightFixtures, cityLightStrength, createCityLighting } from '../src/city-lighting.js';
+import { createCityLampUniforms } from '../src/city-lamps.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cityGallery, galleryBuildingsForChunk, galleryLink, galleryPavement, galleryPropColliders } from '../src/city-gallery.js';
@@ -79,8 +80,8 @@ test('night uses fixture glows from a distance and a bounded pool of lights near
 
   const scene = new THREE.Scene();
   const pavementLight = { value: 0 };
-  const dinerLighting = { power: { value: 0 } };
-  const update = createCityLighting(gallery, scene, pavementLight, dinerLighting);
+  const cityLamps = createCityLampUniforms();
+  const update = createCityLighting(gallery, scene, pavementLight, cityLamps);
   const near = { x: gallery.x - 10, y: gallery.y + 2, z: gallery.z };
   const far = { ...near, x: gallery.x + 320 };
   function visible(kind) {
@@ -88,13 +89,13 @@ test('night uses fixture glows from a distance and a bounded pool of lights near
     scene.traverseVisible(object => { if (object[kind]) found.push(object); });
     return found;
   }
-  update(near, near, 0.6);
+  update(near, near, 0.6, 'balanced');
   assert.equal(visible('isPointLight').length, 0);
   assert.equal(visible('isPoints').length, 0);
-  update(far, far, -0.3);
+  update(far, far, -0.3, 'balanced');
   assert.equal(visible('isPoints').length, 1);
   assert.equal(visible('isPointLight').length, 0);
-  update(near, near, -0.3);
+  update(near, near, -0.3, 'balanced');
   const nearby = visible('isPointLight');
   assert.equal(nearby.length, 8);
   assert.ok(nearby.some(light => light.intensity > 0));
@@ -106,7 +107,7 @@ test('night uses fixture glows from a distance and a bounded pool of lights near
   const east = { ...near, x: gallery.x + 59 };
   for (let i = 0; i < 10; i++) update(west, west, -0.3, 'balanced', 0.06);
   const before = nearby.map(light => ({ position: light.position.clone(), intensity: light.intensity }));
-  update(east, east, -0.3);
+  update(east, east, -0.3, 'balanced');
   assert.ok(nearby.every((light, i) => before[i].intensity === 0 || light.position.equals(before[i].position)),
     'lit fixtures stay in place while fading out');
 
@@ -117,32 +118,20 @@ test('night uses fixture glows from a distance and a bounded pool of lights near
   assert.equal(visible('isPointLight').length, 0);
   update(near, near, 0.6, 'always-on');
   assert.equal(visible('isPointLight').length, fixtures.length);
-  update(near, near, -0.3, 'glow');
+  // Lit surfaces: no real lights; the pavement and building shaders read the nearest lamps.
+  for (let i = 0; i < 20; i++) update(near, near, -0.3, 'lit-surfaces', 0.05);
   assert.equal(visible('isPointLight').length, 0);
-  assert.ok(live.array.every(weight => weight === 0));
-
-  const roomLights = () => visible('isMesh').filter(mesh => 'bakedLight' in (mesh.material?.uniforms ?? {}));
-  update(near, near, -0.3, 'projected');
-  assert.ok(roomLights().length > 0);
-  assert.ok(roomLights().every(mesh => mesh.material.uniforms.bakedLight.value === null));
-  update(near, near, -0.3, 'baked');
-  assert.ok(roomLights().every(mesh => mesh.material.uniforms.bakedLight.value?.isDataTexture));
-  assert.ok(roomLights().some(mesh => mesh.material.uniforms.bakedLight.value.image.data.some(value => value > 0)));
-  update(near, near, -0.3, 'vertex');
+  assert.equal(pool.visible, false, 'the pavement lights itself, so no ground pools');
   assert.equal(pavementLight.value, 1);
-  assert.equal(pool.visible, false);
-  assert.equal(visible('isPointLight').length, 0);
-  update(near, near, 0.6, 'vertex');
+  assert.equal(cityLamps.cityLampPower.value, 1);
+  const levels = [...cityLamps.cityLampLevels.value];
+  assert.ok(levels.filter(level => level > 0).length >= 4, 'several nearby lamps are active');
+  for (const [i, lamp] of cityLamps.cityLamps.value.entries()) {
+    if (levels[i] > 0) assert.ok(Math.hypot(lamp.x - near.x, lamp.z - near.z) < 70, 'active lamps are near the player');
+  }
+  update(near, near, 0.6, 'lit-surfaces');
+  assert.equal(cityLamps.cityLampPower.value, 0, 'no lamp lighting by day');
   assert.equal(pavementLight.value, 0);
-  assert.equal(roomLights().length, 0);
-
-  update(near, near, -0.3, 'diner-surfaces');
-  assert.equal(dinerLighting.power.value, 1);
-  assert.equal(dinerLighting.uniforms.dinerCeilingLamps.value.length, 2);
-  assert.equal(visible('isPointLight').length, 0);
-  assert.ok(roomLights().length > 0, 'other buildings keep their projected pools');
-  update(near, near, -0.3, 'projected');
-  assert.equal(dinerLighting.power.value, 0);
 });
 
 test('all five city buildings can be entered with streamed terrain and collision', async () => {

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=lighting-bench-1';
-import { applyDinerLighting } from './diner-lighting.js?v=lighting-bench-1';
-import { randomAt } from './terrain-noise.js?v=lighting-bench-1';
-import { buildingFinishes } from './modular-building.js?v=lighting-bench-1';
-import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=lighting-bench-1';
+import { buildingSurfaceMaterial } from './building-textures.js?v=lit-surfaces-1';
+import { applyCityLamps } from './city-lamps.js?v=lit-surfaces-1';
+import { randomAt } from './terrain-noise.js?v=lit-surfaces-1';
+import { buildingFinishes } from './modular-building.js?v=lit-surfaces-1';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=lit-surfaces-1';
 
 const finishes = [
   { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },
@@ -28,7 +28,8 @@ const masonryTints = {
 };
 const labels = { fuel: 'FUEL', motel: 'MOTEL', diner: 'DINER', works: 'FACTORY', apartments: 'APARTMENTS' };
 
-export function createRoadsideModels(dinerLighting) {
+// `cityLamps`: shared lamp uniforms. City buildings light themselves from them at night.
+export function createRoadsideModels(cityLamps) {
   const cube = new THREE.BoxGeometry();
   const panel = new THREE.PlaneGeometry();
   const boxesMaterial = new THREE.MeshLambertMaterial();
@@ -36,12 +37,12 @@ export function createRoadsideModels(dinerLighting) {
     polygonOffsetFactor: -1.1, polygonOffsetUnits: -1 });
   const signs = new Map();
   const surfaceMaterials = new Map();
-  const dinerMaterials = new Map();
+  const litMaterials = new Map();
   const transform = new THREE.Object3D();
   const tint = new THREE.Color();
 
-  function signMaterial(type, variant) {
-    const key = `${type}:${variant}`;
+  function signMaterial(type, variant, lit = null) {
+    const key = `${type}:${variant}${lit ? ':lit' : ''}`;
     if (!signs.has(key)) {
       const canvas = document.createElement('canvas');
       canvas.width = 256;
@@ -59,7 +60,8 @@ export function createRoadsideModels(dinerLighting) {
       ctx.fillText(labels[type], 128, 37, 225);
       const map = new THREE.CanvasTexture(canvas);
       map.colorSpace = THREE.SRGBColorSpace;
-      signs.set(key, new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide }));
+      const material = new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide });
+      signs.set(key, lit ? applyCityLamps(material, lit) : material);
     }
     return signs.get(key);
   }
@@ -68,8 +70,8 @@ export function createRoadsideModels(dinerLighting) {
     const group = new THREE.Group();
     group.position.set(site.x - chunkX, 0, site.z - chunkZ);
     group.rotation.y = site.yaw;
-    const diner = site.gallery && site.buildings[0].type === 'diner' && dinerLighting?.uniforms;
-    const materials = diner ? dinerMaterials : surfaceMaterials;
+    const lit = site.gallery && cityLamps ? cityLamps : null;
+    const materials = lit ? litMaterials : surfaceMaterials;
     const parts = [];
     const interiors = [];
     const surfaces = new Map();
@@ -103,7 +105,7 @@ export function createRoadsideModels(dinerLighting) {
           surfaces.get(key).push(box);
           if (!materials.has(key)) {
             const material = buildingSurfaceMaterial(kind, weathered);
-            materials.set(key, diner ? applyDinerLighting(material, diner) : material);
+            materials.set(key, lit ? applyCityLamps(material, lit) : material);
           }
         }
       } else {
@@ -140,7 +142,7 @@ export function createRoadsideModels(dinerLighting) {
         }
       }
 
-      const sign = new THREE.Mesh(panel, signMaterial(type, variant));
+      const sign = new THREE.Mesh(panel, signMaterial(type, variant, lit));
       const rooftop = rooftopSign(building);
       if (rooftop) {
         const { panel: plate, posts } = rooftop;
@@ -184,7 +186,7 @@ export function createRoadsideModels(dinerLighting) {
       add(markerX, pole + 2.25, markerZ, 0.24, 4.5, 0.28, 0x655d51);
       add(markerX, pole + 4.6, markerZ, 0.18, 0.92, 2.55, 0x6d6352);
       for (const side of [-1, 1]) {
-        const marker = new THREE.Mesh(panel, signMaterial(first.type, first.variant));
+        const marker = new THREE.Mesh(panel, signMaterial(first.type, first.variant, lit));
         marker.rotation.y = side * Math.PI / 2;
         marker.position.set(markerX + side * 0.1, pole + 4.6, markerZ);
         marker.scale.set(2.52, 0.89, 1);
@@ -206,10 +208,10 @@ export function createRoadsideModels(dinerLighting) {
       group.add(mesh);
       return mesh;
     }
-    if (diner && !materials.has('boxes')) {
-      materials.set('boxes', applyDinerLighting(boxesMaterial.clone(), diner));
+    if (lit && !materials.has('boxes')) {
+      materials.set('boxes', applyCityLamps(boxesMaterial.clone(), lit));
     }
-    const boxMaterial = diner ? materials.get('boxes') : boxesMaterial;
+    const boxMaterial = lit ? materials.get('boxes') : boxesMaterial;
     const meshes = [drawBoxes(parts, boxMaterial)];
     for (const [key, batch] of surfaces) meshes.push(drawBoxes(batch, materials.get(key)));
     const interior = interiors.length ? drawBoxes(interiors, boxMaterial) : null;

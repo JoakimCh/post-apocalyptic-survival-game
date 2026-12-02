@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=lighting-bench-1">
+  <link rel="stylesheet" href="./src/style.css?v=lit-surfaces-1">
   <script type="importmap">
     {
       "imports": {
@@ -69,14 +69,10 @@
               </select>
               <label for="city-lighting-setting">City lighting</label>
               <select id="city-lighting-setting">
-                <option value="balanced">Balanced</option>
-                <option value="all-night">All lights at night</option>
-                <option value="always-on" data-skip-night-benchmark>All lights always on</option>
-                <option value="glow">Glow only</option>
-                <option value="projected">Projected pools</option>
-                <option value="baked">Baked interiors</option>
-                <option value="vertex">Vertex-lit pavement</option>
-                <option value="diner-surfaces">Diner surface lighting</option>
+                <option value="lit-surfaces">Lit surfaces (fast)</option>
+                <option value="balanced">Real lights: nearby (slow)</option>
+                <option value="all-night">Real lights: all at night (very slow)</option>
+                <option value="always-on" data-skip-night-benchmark>Real lights: always on</option>
               </select>
             </div>
             <fieldset class="graphics-toggles">
@@ -203,6 +199,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=lighting-bench-1"></script>
+  <script type="module" src="./src/main.js?v=lit-surfaces-1"></script>
 </body>
 </html>
