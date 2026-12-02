@@ -1,8 +1,11 @@
 import * as THREE from 'three';
-import { modularStoreyHeights } from './modular-building.js?v=city-gallery-4';
-import { smoothstep } from './world-time.js?v=city-gallery-4';
+import { modularStoreyHeights } from './modular-building.js?v=city-gallery-5';
+import { smoothstep } from './world-time.js?v=city-gallery-5';
 
-const ACTIVE_LIGHTS = 3;
+const ACTIVE_LIGHTS = 8;
+const FADE_SECONDS = 0.26;
+const NEAR_FULL = 44;
+const NEAR_LIMIT = 66;
 
 export function cityLightStrength(sunY) {
   return 1 - smoothstep(-0.16, 0.055, sunY);
@@ -40,10 +43,10 @@ export function cityLightFixtures(gallery) {
 
 function distantGlow(fixtures, power) {
   const group = new THREE.Group();
-  const outdoors = fixtures.filter(fixture => fixture.kind !== 'ceiling');
+  const outdoors = fixtures.flatMap((fixture, index) => fixture.kind === 'ceiling' ? [] : [{ fixture, index }]);
   const dots = new THREE.BufferGeometry();
   dots.setAttribute('position', new THREE.Float32BufferAttribute(
-    outdoors.flatMap(({ x, y, z }) => [x, y - 0.02, z]), 3,
+    outdoors.flatMap(({ fixture: { x, y, z } }) => [x, y - 0.02, z]), 3,
   ));
   const lightDots = new THREE.ShaderMaterial({
     uniforms: { power }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -65,31 +68,50 @@ function distantGlow(fixtures, power) {
 
   const ground = new THREE.PlaneGeometry(1, 1);
   ground.rotateX(-Math.PI / 2);
+  const live = new THREE.InstancedBufferAttribute(new Float32Array(outdoors.length), 1);
+  live.setUsage(THREE.DynamicDrawUsage);
+  ground.setAttribute('live', live);
   const groundGlow = new THREE.ShaderMaterial({
     uniforms: { power }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `
+      attribute float live;
       varying vec2 glowUv;
+      varying float liveWeight;
       void main() {
         glowUv = uv;
+        liveWeight = live;
         gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: `
       uniform float power;
       varying vec2 glowUv;
+      varying float liveWeight;
       void main() {
         float fade = 1.0 - smoothstep(0.0, 0.5, length(glowUv - 0.5));
-        gl_FragColor = vec4(1.0, 0.74, 0.41, fade * fade * power * 0.36);
+        gl_FragColor = vec4(1.0, 0.74, 0.41, fade * fade * power * 0.53 * (1.0 - liveWeight));
       }`,
   });
   const pools = new THREE.InstancedMesh(ground, groundGlow, outdoors.length);
   const transform = new THREE.Matrix4();
-  for (const [i, fixture] of outdoors.entries()) {
-    const size = fixture.kind === 'street' ? 13 : 4;
+  for (const [i, { fixture }] of outdoors.entries()) {
+    const size = fixture.kind === 'street' ? 20 : 7;
     pools.setMatrixAt(i, transform.makeScale(size, 1, size * 0.84).setPosition(fixture.x, 0.077, fixture.z));
   }
   pools.computeBoundingSphere();
   group.add(pools);
-  return group;
+  return {
+    group,
+    update(weights) {
+      let changed = false;
+      for (const [i, { index }] of outdoors.entries()) {
+        if (Math.abs(live.getX(i) - weights[index]) > 1e-6) {
+          live.setX(i, weights[index]);
+          changed = true;
+        }
+      }
+      if (changed) live.needsUpdate = true;
+    },
+  };
 }
 
 export function createCityLighting(gallery, scene) {
@@ -116,42 +138,88 @@ export function createCityLighting(gallery, scene) {
   detailed.add(housings, lenses);
   const glowPower = { value: 0 };
   const glow = distantGlow(fixtures, glowPower);
-  group.add(detailed, glow);
-  const lamps = new THREE.Group();
-  group.add(lamps);
+  group.add(detailed, glow.group);
+  const nearby = new THREE.Group();
+  const all = new THREE.Group();
+  group.add(nearby, all);
+  const makeLight = () => new THREE.PointLight(0xffdf9f, 0, 10, 2);
+  const setFixture = (light, fixture) => {
+    light.position.set(fixture.x, fixture.y - 0.11, fixture.z);
+    light.distance = fixture.range;
+  };
   const pool = Array.from({ length: ACTIVE_LIGHTS }, () => {
-    const light = new THREE.PointLight(0xffdf9f, 0, 10, 2);
-    lamps.add(light);
+    const light = makeLight();
+    nearby.add(light);
+    return { light, index: -1, weight: 0 };
+  });
+  const permanent = fixtures.map(fixture => {
+    const light = makeLight();
+    setFixture(light, fixture);
+    all.add(light);
     return light;
   });
-  const ranked = fixtures.map(fixture => ({ fixture, distance: 0 }));
+  const ranked = fixtures.map((fixture, index) => ({ fixture, index, score: 0, weight: 0 }));
+  const weights = new Float32Array(fixtures.length);
   const off = new THREE.Color(0x797164);
   const on = new THREE.Color(0xffe9b9);
 
-  return (camera, focus, sunY) => {
+  return (camera, focus, sunY, mode = 'balanced', delta = 1 / 60) => {
     const x = focus.x - gallery.x;
     const y = focus.y - gallery.y;
     const z = focus.z - gallery.z;
     const viewDistance = Math.hypot(camera.x - gallery.x, camera.y - gallery.y, camera.z - gallery.z);
     group.visible = viewDistance < 900;
     if (!group.visible) return;
-    const power = cityLightStrength(sunY);
+    const power = mode === 'always-on' ? 1 : cityLightStrength(sunY);
     detailed.visible = viewDistance < 220;
-    glow.visible = power > 0.012;
+    glow.group.visible = power > 0.012;
     glowPower.value = power * (1 - smoothstep(650, 900, viewDistance));
     lensMaterial.color.copy(off).lerp(on, power);
-    lamps.visible = power > 0.012 && Math.hypot(x, z) < 95 && Math.abs(y) < 19;
-    if (!lamps.visible) return;
-    for (const entry of ranked) {
-      const { fixture } = entry;
-      entry.distance = Math.hypot(fixture.x - x, fixture.y - y, fixture.z - z) / fixture.range;
+    const realPower = power * (1 - smoothstep(145, 205, Math.hypot(x, z))) *
+      (1 - smoothstep(20, 45, Math.abs(y)));
+    const allMode = mode === 'all-night' || mode === 'always-on';
+    all.visible = allMode && realPower > 0.001;
+    nearby.visible = mode === 'balanced' && realPower > 0.001 && Math.hypot(x, z) < 145;
+    weights.fill(0);
+
+    if (all.visible) {
+      weights.fill(realPower / power);
+      for (const [i, light] of permanent.entries()) light.intensity = fixtures[i].intensity * realPower;
+    } else if (nearby.visible) {
+      const retained = new Set(pool.filter(slot => slot.weight > 0).map(slot => slot.index));
+      for (const entry of ranked) {
+        const { fixture } = entry;
+        const distance = Math.hypot(fixture.x - x, 2 * (fixture.y - y), fixture.z - z);
+        entry.weight = 1 - smoothstep(NEAR_FULL, NEAR_LIMIT, distance);
+        entry.score = distance - (retained.has(entry.index) ? 4 : 0);
+      }
+      ranked.sort((a, b) => a.score - b.score);
+      const desired = new Map(ranked.filter(entry => entry.weight > 0).slice(0, ACTIVE_LIGHTS)
+        .map(entry => [entry.index, entry.weight]));
+      const step = Math.min(delta, 0.10) / FADE_SECONDS;
+      for (const slot of pool) {
+        const target = desired.get(slot.index) ?? 0;
+        slot.weight += Math.max(-step, Math.min(step, target - slot.weight));
+        if (slot.weight <= 0 && !desired.has(slot.index)) slot.index = -1;
+      }
+      const assigned = new Set(pool.map(slot => slot.index));
+      for (const [index, weight] of desired) {
+        if (assigned.has(index)) continue;
+        const spare = pool.find(slot => slot.index === -1);
+        if (!spare) break;
+        spare.index = index;
+        spare.weight = Math.min(step, weight);
+        setFixture(spare.light, fixtures[index]);
+      }
+      for (const slot of pool) {
+        if (slot.index === -1) {
+          slot.light.intensity = 0;
+          continue;
+        }
+        slot.light.intensity = fixtures[slot.index].intensity * realPower * slot.weight;
+        weights[slot.index] = slot.weight * realPower / power;
+      }
     }
-    ranked.sort((a, b) => a.distance - b.distance);
-    for (const [i, light] of pool.entries()) {
-      const { fixture, distance } = ranked[i];
-      light.position.set(fixture.x, fixture.y - 0.11, fixture.z);
-      light.distance = fixture.range;
-      light.intensity = distance < 1.25 ? fixture.intensity * power : 0;
-    }
+    glow.update(weights);
   };
 }

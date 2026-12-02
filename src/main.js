@@ -1,39 +1,39 @@
-import { createCityLighting } from './city-lighting.js?v=city-gallery-4';
-import { cityGallery, galleryLink } from './city-gallery.js?v=city-gallery-4';
-import { Foreground } from './foreground.js?v=city-gallery-4';
-import { createCarHeadlights } from './car-headlights.js?v=city-gallery-4';
-import { createWorldDefinition } from './world-definition.js?v=city-gallery-4';
-import { createWorldMap } from './world-map.js?v=city-gallery-4';
-import { createRoadsideModels } from './roadside-models.js?v=city-gallery-4';
-import { roadsideStopAt } from './roadside-sites.js?v=city-gallery-4';
-import { createMosaicWater } from './mosaic-features.js?v=city-gallery-4';
+import { createCityLighting } from './city-lighting.js?v=city-gallery-5';
+import { cityGallery, galleryLink } from './city-gallery.js?v=city-gallery-5';
+import { Foreground } from './foreground.js?v=city-gallery-5';
+import { createCarHeadlights } from './car-headlights.js?v=city-gallery-5';
+import { createWorldDefinition } from './world-definition.js?v=city-gallery-5';
+import { createWorldMap } from './world-map.js?v=city-gallery-5';
+import { createRoadsideModels } from './roadside-models.js?v=city-gallery-5';
+import { roadsideStopAt } from './roadside-sites.js?v=city-gallery-5';
+import { createMosaicWater } from './mosaic-features.js?v=city-gallery-5';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=city-gallery-4';
-import { createTerrainMaterials } from './surface.js?v=city-gallery-4';
-import { createVegetation } from './vegetation.js?v=city-gallery-4';
-import { createAtmosphere } from './sky.js?v=city-gallery-4';
-import { createDistantTerrain } from './distant-terrain.js?v=city-gallery-4';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=city-gallery-4';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=city-gallery-4';
-import { createVehicleModels } from './vehicle-models.js?v=city-gallery-4';
-import { createCarAudio } from './car-audio.js?v=city-gallery-4';
-import { createDrivetrain } from './drivetrain.js?v=city-gallery-4';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=city-gallery-4';
-import { createTerrainScene } from './terrain-scene.js?v=city-gallery-4';
-import { createExplorerInput } from './input.js?v=city-gallery-4';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=city-gallery-4';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=city-gallery-4';
-import { createBlobShadow } from './blob-shadows.js?v=city-gallery-4';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=city-gallery-4';
-import { createSurvivor } from './survivor-model.js?v=city-gallery-4';
-import { createSurvivorAnimator } from './survivor-animation.js?v=city-gallery-4';
-import { createSurvivorController } from './survivor-controller.js?v=city-gallery-4';
-import { findCarSpot } from './car-summon.js?v=city-gallery-4';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=city-gallery-4';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=city-gallery-5';
+import { createTerrainMaterials } from './surface.js?v=city-gallery-5';
+import { createVegetation } from './vegetation.js?v=city-gallery-5';
+import { createAtmosphere } from './sky.js?v=city-gallery-5';
+import { createDistantTerrain } from './distant-terrain.js?v=city-gallery-5';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=city-gallery-5';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=city-gallery-5';
+import { createVehicleModels } from './vehicle-models.js?v=city-gallery-5';
+import { createCarAudio } from './car-audio.js?v=city-gallery-5';
+import { createDrivetrain } from './drivetrain.js?v=city-gallery-5';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=city-gallery-5';
+import { createTerrainScene } from './terrain-scene.js?v=city-gallery-5';
+import { createExplorerInput } from './input.js?v=city-gallery-5';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=city-gallery-5';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=city-gallery-5';
+import { createBlobShadow } from './blob-shadows.js?v=city-gallery-5';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=city-gallery-5';
+import { createSurvivor } from './survivor-model.js?v=city-gallery-5';
+import { createSurvivorAnimator } from './survivor-animation.js?v=city-gallery-5';
+import { createSurvivorController } from './survivor-controller.js?v=city-gallery-5';
+import { findCarSpot } from './car-summon.js?v=city-gallery-5';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=city-gallery-5';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=city-gallery-4';
+} from './explorer-url.js?v=city-gallery-5';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -222,10 +222,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=city-gallery-4');
+    vehiclePhysics = await import('./rapier-driving.js?v=city-gallery-5');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=city-gallery-4');
-    const { plantColliders } = await import('./plant-colliders.js?v=city-gallery-4');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=city-gallery-5');
+    const { plantColliders } = await import('./plant-colliders.js?v=city-gallery-5');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -430,6 +430,12 @@ function start() {
     saveGraphics(graphics);
     resolution.reset();
     setRenderScale(baseScale());
+  });
+  const cityLightingSelect = $('#city-lighting-setting');
+  cityLightingSelect.value = graphics.cityLighting;
+  cityLightingSelect.addEventListener('change', () => {
+    graphics.cityLighting = cityLightingSelect.value;
+    saveGraphics(graphics);
   });
   for (const [key, id] of [['shadows', '#setting-shadows'], ['sway', '#setting-sway'], ['detail', '#setting-detail'], ['antialias', '#setting-antialias']]) {
     const box = $(id);
@@ -1041,7 +1047,8 @@ function start() {
     const worldHour = flight ? 12 : worldHourAt(now);
     const sunY = updateAtmosphere(worldHour, flight ? 'clear' : weather.value, camera);
     updateHeadlights(sunY, driving);
-    updateCityLighting(camera.position, inPhoto() ? camera.position : driving ? carMesh.position : survivor.state, sunY);
+    updateCityLighting(camera.position, inPhoto() ? camera.position : driving ? carMesh.position : survivor.state,
+      sunY, graphics.cityLighting, frameMs / 1000);
     // Resizing the canvas clears it, so change the render scale before drawing this frame.
     // Resizing after the draw would show one empty (dark) frame.
     if (!flight && !inPhoto() && !document.hidden && graphics.resolution === 'auto') {

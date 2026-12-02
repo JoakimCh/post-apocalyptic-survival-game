@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=city-gallery-4';
-import { randomAt } from './terrain-noise.js?v=city-gallery-4';
-import { buildingFinishes } from './modular-building.js?v=city-gallery-4';
-import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=city-gallery-4';
+import { buildingSurfaceMaterial } from './building-textures.js?v=city-gallery-5';
+import { randomAt } from './terrain-noise.js?v=city-gallery-5';
+import { buildingFinishes } from './modular-building.js?v=city-gallery-5';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=city-gallery-5';
 
 const finishes = [
   { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },

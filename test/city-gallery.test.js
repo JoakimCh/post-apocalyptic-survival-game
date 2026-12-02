@@ -94,8 +94,31 @@ test('night uses fixture glows from a distance and a bounded pool of lights near
   assert.equal(visible('isPointLight').length, 0);
   update(near, near, -0.3);
   const nearby = visible('isPointLight');
-  assert.equal(nearby.length, 3);
+  assert.equal(nearby.length, 8);
   assert.ok(nearby.some(light => light.intensity > 0));
+
+  const pool = visible('isInstancedMesh').find(mesh => mesh.geometry.getAttribute('live'));
+  const live = pool.geometry.getAttribute('live');
+  assert.ok(live.array.some(weight => weight > 0 && weight < 0.1), 'ground glow fades against the real light');
+  const west = { ...near, x: gallery.x - 59 };
+  const east = { ...near, x: gallery.x + 59 };
+  for (let i = 0; i < 10; i++) update(west, west, -0.3, 'balanced', 0.06);
+  const before = nearby.map(light => ({ position: light.position.clone(), intensity: light.intensity }));
+  update(east, east, -0.3);
+  assert.ok(nearby.every((light, i) => before[i].intensity === 0 || light.position.equals(before[i].position)),
+    'lit fixtures stay in place while fading out');
+
+  update(near, near, -0.3, 'all-night');
+  assert.equal(visible('isPointLight').length, fixtures.length);
+  assert.ok(live.array.every(weight => weight === 1), 'each fake pool fades out under a fully active light');
+  update(near, near, 0.6, 'all-night');
+  assert.equal(visible('isPointLight').length, 0);
+  update(near, near, 0.6, 'always-on');
+  assert.equal(visible('isPointLight').length, fixtures.length);
+  update(near, near, -0.3, 'glow');
+  assert.equal(visible('isPointLight').length, 0);
+  assert.ok(live.array.every(weight => weight === 0));
+
 });
 
 test('all five city buildings can be entered with streamed terrain and collision', async () => {
