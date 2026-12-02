@@ -1,11 +1,11 @@
-import { roadsideBlocksMove } from './roadside-sites.js?v=city-lighting-lab-3';
-import { mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=city-lighting-lab-3';
+import { roadsideBlocksMove } from './roadside-sites.js?v=backdrop-fix-1';
+import { mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=backdrop-fix-1';
 import {
   CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, heightAt,
   raisedRoad, randomAt, regionAtWorld, worldAtRegion,
-} from './terrain.js?v=city-lighting-lab-3';
+} from './terrain.js?v=backdrop-fix-1';
 
-import { TOP_SPEED } from './drivetrain.js?v=city-lighting-lab-3';
+import { TOP_SPEED } from './drivetrain.js?v=backdrop-fix-1';
 
 const SLOTS_PER_ROAD = 8;
 export const CAR_WIDTH = 1.8;

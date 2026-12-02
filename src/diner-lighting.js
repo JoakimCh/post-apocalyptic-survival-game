@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { WALL } from './modular-building.js?v=city-lighting-lab-3';
-import { roadsideBuildingHeight } from './roadside-sites.js?v=city-lighting-lab-3';
+import { WALL } from './modular-building.js?v=backdrop-fix-1';
+import { roadsideBuildingHeight } from './roadside-sites.js?v=backdrop-fix-1';
 
 export function configureDinerLighting(lighting, gallery, fixtures) {
   const site = gallery.buildings.find(site => site.buildings[0].type === 'diner');
