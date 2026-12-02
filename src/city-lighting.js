@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { modularStoreyHeights } from './modular-building.js?v=city-gallery-3';
-import { smoothstep } from './world-time.js?v=city-gallery-3';
+import { modularStoreyHeights } from './modular-building.js?v=city-gallery-4';
+import { smoothstep } from './world-time.js?v=city-gallery-4';
 
 const ACTIVE_LIGHTS = 3;
 

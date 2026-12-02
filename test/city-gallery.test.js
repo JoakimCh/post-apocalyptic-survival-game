@@ -5,7 +5,7 @@ import test from 'node:test';
 import { cityGallery, galleryBuildingsForChunk, galleryLink, galleryPavement, galleryPropColliders } from '../src/city-gallery.js';
 import { modularStoreyHeights, STOREY_HEIGHT } from '../src/modular-building.js';
 import { createPhysicsWorld, loadRapier, PHYSICS_STEP } from '../src/physics-world.js';
-import { roadsideColliders, sitePoint } from '../src/roadside-sites.js';
+import { roadsideBuildingHeight, roadsideColliders, rooftopSign, sitePoint } from '../src/roadside-sites.js';
 import { createSurvivorController } from '../src/survivor-controller.js';
 import { buildChunk, CHUNK_SIZE, meshHeight, terrainAt } from '../src/terrain.js';
 import { createWorldDefinition } from '../src/world-definition.js';
@@ -34,6 +34,23 @@ test('the city gallery uses one existing city and keeps the local roads on level
   for (const site of gallery.buildings) {
     assert.ok(galleryBuildingsForChunk(gallery, Math.floor(site.x / CHUNK_SIZE), Math.floor(site.z / CHUNK_SIZE)).includes(site));
     assert.ok(!galleryPavement(gallery, site.x, site.z));
+  }
+});
+
+test('gallery signs sit above the roof and their frame has collision', () => {
+  for (const site of gallery.buildings) {
+    const building = site.buildings[0];
+    const roof = building.y + roadsideBuildingHeight(building);
+    const { panel, posts } = rooftopSign(building);
+    assert.ok(panel.y - panel.height / 2 > roof);
+    assert.ok(panel.z > building.depth - building.length / 2);
+    assert.equal(posts.length, 2);
+    const obstacles = roadsideColliders(site);
+    for (const post of posts) {
+      assert.ok(Math.abs(post.y - post.height / 2 - roof) < 1e-8);
+      const worldPost = sitePoint(site, post.x, post.z);
+      assert.ok(obstacles.some(box => box.x === worldPost.x && box.z === worldPost.z && box.y === post.y));
+    }
   }
 });
 

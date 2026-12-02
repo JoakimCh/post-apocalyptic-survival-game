@@ -1,6 +1,6 @@
-import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=city-gallery-3';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=city-gallery-3';
-import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=city-gallery-3';
+import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=city-gallery-4';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=city-gallery-4';
+import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=city-gallery-4';
 
 const CACHE_LIMIT = 384;
 const plans = new Map();
@@ -170,6 +170,22 @@ export function roadsideBuildingHeight(building) {
     + building.detail * 0.85;
 }
 
+export function rooftopSign(building) {
+  if (!building.modular) return null;
+  const { type, along: x, depth, length, width, y } = building;
+  const roof = y + roadsideBuildingHeight(building);
+  const panelWidth = Math.min(width * 0.75, { apartments: 7.2, works: 6.0, motel: 5.6, diner: 5.1, fuel: 4.6 }[type] ?? 4.6);
+  const panelHeight = 1.18;
+  const z = depth - length / 2 + 0.72;
+  const clearance = 0.30;
+  const panel = { x, y: roof + clearance + panelHeight / 2, z, width: panelWidth, height: panelHeight, length: 0.14 };
+  const posts = [-1, 1].map(side => ({
+    x: x + side * panelWidth * 0.36, y: roof + (clearance + 0.23) / 2, z,
+    width: 0.10, height: clearance + 0.23, length: 0.12,
+  }));
+  return { panel, posts };
+}
+
 export function roadsideColliders(site) {
   return site.buildings.flatMap(building => {
     const height = roadsideBuildingHeight(building);
@@ -180,6 +196,12 @@ export function roadsideColliders(site) {
       ...sitePoint(site, part.x, part.z), yaw: site.yaw, pitch: part.pitch,
       y: part.y, width: part.width, length: part.length, height: part.height,
     })) : [body];
+    const sign = rooftopSign(building);
+    if (sign) {
+      for (const part of [sign.panel, ...sign.posts]) {
+        structure.push({ ...part, ...sitePoint(site, part.x, part.z), yaw: site.yaw });
+      }
+    }
     if (building.type !== 'fuel') return structure;
     const { depth, y } = building.forecourt ?? { depth: 19, y: building.pumpsY };
     const pumpColliders = [-4, 4].map(dx => ({ ...sitePoint(site, building.along + dx, depth), yaw: site.yaw,
