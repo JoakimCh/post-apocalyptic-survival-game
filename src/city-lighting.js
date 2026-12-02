@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { modularStoreyHeights } from './modular-building.js?v=city-gallery-6';
-import { smoothstep } from './world-time.js?v=city-gallery-6';
+import { createRoomLighting } from './city-surface-lighting.js?v=city-lighting-lab-1';
+import { modularStoreyHeights } from './modular-building.js?v=city-lighting-lab-1';
+import { smoothstep } from './world-time.js?v=city-lighting-lab-1';
 
 const ACTIVE_LIGHTS = 8;
 const FADE_SECONDS = 0.26;
@@ -100,7 +101,7 @@ function distantGlow(fixtures, power) {
   pools.computeBoundingSphere();
   group.add(pools);
   return {
-    group,
+    group, pools,
     update(weights) {
       let changed = false;
       for (const [i, { index }] of outdoors.entries()) {
@@ -114,7 +115,7 @@ function distantGlow(fixtures, power) {
   };
 }
 
-export function createCityLighting(gallery, scene) {
+export function createCityLighting(gallery, scene, pavementLight = { value: 0 }) {
   if (!gallery) return () => {};
   const group = new THREE.Group();
   group.position.set(gallery.x, gallery.y, gallery.z);
@@ -138,7 +139,8 @@ export function createCityLighting(gallery, scene) {
   detailed.add(housings, lenses);
   const glowPower = { value: 0 };
   const glow = distantGlow(fixtures, glowPower);
-  group.add(detailed, glow.group);
+  const rooms = createRoomLighting(gallery, glowPower);
+  group.add(detailed, glow.group, rooms.projected, rooms.baked);
   const nearby = new THREE.Group();
   const all = new THREE.Group();
   group.add(nearby, all);
@@ -168,12 +170,17 @@ export function createCityLighting(gallery, scene) {
     const y = focus.y - gallery.y;
     const z = focus.z - gallery.z;
     const viewDistance = Math.hypot(camera.x - gallery.x, camera.y - gallery.y, camera.z - gallery.z);
+    pavementLight.value = 0;
     group.visible = viewDistance < 900;
     if (!group.visible) return;
     const power = mode === 'always-on' ? 1 : cityLightStrength(sunY);
     detailed.visible = viewDistance < 220;
     glow.group.visible = power > 0.012;
     glowPower.value = power * (1 - smoothstep(650, 900, viewDistance));
+    rooms.projected.visible = power > 0.012 && (mode === 'projected' || mode === 'vertex');
+    rooms.baked.visible = power > 0.012 && mode === 'baked';
+    glow.pools.visible = mode !== 'vertex';
+    if (mode === 'vertex') pavementLight.value = glowPower.value;
     lensMaterial.color.copy(off).lerp(on, power);
     const realPower = power * (1 - smoothstep(145, 205, Math.hypot(x, z))) *
       (1 - smoothstep(20, 45, Math.abs(y)));

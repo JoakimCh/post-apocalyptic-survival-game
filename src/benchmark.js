@@ -5,7 +5,8 @@ const LOAD_TIMEOUT_MS = 30_000;
 const round = value => Math.round(value * 10) / 10;
 
 export class FlightBenchmark {
-  constructor(now, settings) {
+  constructor(now, settings, durationMs = FLIGHT_DURATION_MS) {
+    this.durationMs = durationMs;
     this.started = now;
     this.settings = settings;
     this.ready = null;
@@ -20,7 +21,7 @@ export class FlightBenchmark {
 
   progress(now) {
     return this.flightStarted === null ? 0
-      : Math.min(1, (now - this.flightStarted) / FLIGHT_DURATION_MS);
+      : Math.min(1, (now - this.flightStarted) / this.durationMs);
   }
 
   frame(now, missingTiles, terrainReady, { calls, triangles }) {

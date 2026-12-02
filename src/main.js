@@ -1,39 +1,39 @@
-import { createCityLighting } from './city-lighting.js?v=city-gallery-6';
-import { cityGallery, galleryLink } from './city-gallery.js?v=city-gallery-6';
-import { Foreground } from './foreground.js?v=city-gallery-6';
-import { createCarHeadlights } from './car-headlights.js?v=city-gallery-6';
-import { createWorldDefinition } from './world-definition.js?v=city-gallery-6';
-import { createWorldMap } from './world-map.js?v=city-gallery-6';
-import { createRoadsideModels } from './roadside-models.js?v=city-gallery-6';
-import { roadsideStopAt } from './roadside-sites.js?v=city-gallery-6';
-import { createMosaicWater } from './mosaic-features.js?v=city-gallery-6';
+import { createCityLighting } from './city-lighting.js?v=city-lighting-lab-1';
+import { cityGallery, galleryLink } from './city-gallery.js?v=city-lighting-lab-1';
+import { Foreground } from './foreground.js?v=city-lighting-lab-1';
+import { createCarHeadlights } from './car-headlights.js?v=city-lighting-lab-1';
+import { createWorldDefinition } from './world-definition.js?v=city-lighting-lab-1';
+import { createWorldMap } from './world-map.js?v=city-lighting-lab-1';
+import { createRoadsideModels } from './roadside-models.js?v=city-lighting-lab-1';
+import { roadsideStopAt } from './roadside-sites.js?v=city-lighting-lab-1';
+import { createMosaicWater } from './mosaic-features.js?v=city-lighting-lab-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=city-gallery-6';
-import { createTerrainMaterials } from './surface.js?v=city-gallery-6';
-import { createVegetation } from './vegetation.js?v=city-gallery-6';
-import { createAtmosphere } from './sky.js?v=city-gallery-6';
-import { createDistantTerrain } from './distant-terrain.js?v=city-gallery-6';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=city-gallery-6';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=city-gallery-6';
-import { createVehicleModels } from './vehicle-models.js?v=city-gallery-6';
-import { createCarAudio } from './car-audio.js?v=city-gallery-6';
-import { createDrivetrain } from './drivetrain.js?v=city-gallery-6';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=city-gallery-6';
-import { createTerrainScene } from './terrain-scene.js?v=city-gallery-6';
-import { createExplorerInput } from './input.js?v=city-gallery-6';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=city-gallery-6';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=city-gallery-6';
-import { createBlobShadow } from './blob-shadows.js?v=city-gallery-6';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=city-gallery-6';
-import { createSurvivor } from './survivor-model.js?v=city-gallery-6';
-import { createSurvivorAnimator } from './survivor-animation.js?v=city-gallery-6';
-import { createSurvivorController } from './survivor-controller.js?v=city-gallery-6';
-import { findCarSpot } from './car-summon.js?v=city-gallery-6';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=city-gallery-6';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=city-lighting-lab-1';
+import { createTerrainMaterials } from './surface.js?v=city-lighting-lab-1';
+import { createVegetation } from './vegetation.js?v=city-lighting-lab-1';
+import { createAtmosphere } from './sky.js?v=city-lighting-lab-1';
+import { createDistantTerrain } from './distant-terrain.js?v=city-lighting-lab-1';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=city-lighting-lab-1';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=city-lighting-lab-1';
+import { createVehicleModels } from './vehicle-models.js?v=city-lighting-lab-1';
+import { createCarAudio } from './car-audio.js?v=city-lighting-lab-1';
+import { createDrivetrain } from './drivetrain.js?v=city-lighting-lab-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=city-lighting-lab-1';
+import { createTerrainScene } from './terrain-scene.js?v=city-lighting-lab-1';
+import { createExplorerInput } from './input.js?v=city-lighting-lab-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=city-lighting-lab-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=city-lighting-lab-1';
+import { createBlobShadow } from './blob-shadows.js?v=city-lighting-lab-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=city-lighting-lab-1';
+import { createSurvivor } from './survivor-model.js?v=city-lighting-lab-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=city-lighting-lab-1';
+import { createSurvivorController } from './survivor-controller.js?v=city-lighting-lab-1';
+import { findCarSpot } from './car-summon.js?v=city-lighting-lab-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=city-lighting-lab-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=city-gallery-6';
+} from './explorer-url.js?v=city-lighting-lab-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -87,7 +87,8 @@ function start() {
   const drawDistance = { value: drawRadius * CHUNK_SIZE };
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9a947f);
-  const updateCityLighting = createCityLighting(gallery, scene);
+  const pavementLight = { value: 0 };
+  const updateCityLighting = createCityLighting(gallery, scene, pavementLight);
   const deferredBackground = renderer.getContextAttributes().stencil;
   const foreground = new Foreground(deferredBackground);
   scene.add(foreground);
@@ -168,7 +169,7 @@ function start() {
   let terrain;
   try {
     terrain = createTerrainScene({
-      seed, region, foreground, materials, vehicleModel, radius: drawRadius,
+      seed, region, foreground, materials, vehicleModel, radius: drawRadius, pavementLight,
       roadsideModel: createRoadsideModels(),
       onFailure: message => fail(message),
     });
@@ -222,10 +223,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=city-gallery-6');
+    vehiclePhysics = await import('./rapier-driving.js?v=city-lighting-lab-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=city-gallery-6');
-    const { plantColliders } = await import('./plant-colliders.js?v=city-gallery-6');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=city-lighting-lab-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=city-lighting-lab-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -402,6 +403,8 @@ function start() {
   const photoStatus = $('#photo-status');
   const runBenchmark = $('#run-benchmark');
   const compareGpu = $('#compare-gpu');
+  const compareCityLights = $('#compare-city-lights');
+  compareCityLights.hidden = !gallery;
 
   // Menu tabs: World and Graphics.
   const tabs = [...document.querySelectorAll('.menu-tabs [role="tab"]')];
@@ -454,7 +457,6 @@ function start() {
   const benchmarkReport = $('#benchmark-report');
   const copyBenchmark = $('#copy-benchmark');
   const closeBenchmarkButton = $('#close-benchmark');
-  benchmarkProgress.max = FLIGHT_DURATION_MS / 1000;
 
   function showPhotoControls() {
     photoControls.hidden = false;
@@ -561,6 +563,7 @@ function start() {
     enterPhoto.disabled = driving;
     runBenchmark.disabled = driving;
     compareGpu.disabled = driving;
+    compareCityLights.disabled = driving;
     canvas.setAttribute('aria-label', driving ? 'Chase camera' : 'Drag to look around');
     if (driving) world.dataset.driving = carBody ? 'rapier' : 'basic';
     else {
@@ -684,6 +687,7 @@ function start() {
 
   const antialias = renderer.getContextAttributes().antialias;
   let sweep = null;
+  let benchmarkLauncher = runBenchmark;
   let sweepPending = false;
   // After a sweep turns antialiasing off, closing the panel reloads the original view.
   let restoreUrl = null;
@@ -692,16 +696,22 @@ function start() {
   function startBenchmark(config = null) {
     const now = performance.now();
     const origin = sweep?.origin ?? { position: camera.position.clone(), rotation: camera.rotation.clone(), hour: worldHourAt(now) };
-    const from = worldAtRegion(1.05, 2.7, seed);
-    const to = worldAtRegion(1.05, 0.48, seed);
+    const city = config?.cityLighting ? gallery : null;
+    const from = city ? { x: city.x - 34, z: city.z } : worldAtRegion(1.05, 2.7, seed);
+    const to = city ? { x: city.x, z: city.z } : worldAtRegion(1.05, 0.48, seed);
+    const diner = city?.buildings.find(site => site.buildings[0].type === 'diner');
+    const doorX = diner && diner.x + diner.rightX * (diner.buildings[0].modular.door + 1 - diner.buildings[0].width / 2);
+    const durationMs = diner ? 28_000 : city ? 20_000 : FLIGHT_DURATION_MS;
+    const hour = city ? 0 : 12;
     const yaw = Math.atan2(from.x - to.x, from.z - to.z);
     // Measure at a fixed render scale so runs stay comparable.
     resolution.reset();
     setRenderScale(config?.scale ?? baseScale());
     const run = new FlightBenchmark(now, {
       build: BUILD,
-      route: 'Mosaic flight v1',
-      seed, weather: 'clear', time: 12,
+      route: city ? 'City gallery walk v2' : 'Mosaic flight v1',
+      seed, weather: 'clear', time: hour,
+      ...(city && { citySite: city.id, cityLighting: config.cityLighting, shadows: graphics.shadows, plantSway: graphics.sway }),
       terrainMetres: drawDistance.value,
       objectMetres: Number(objectDistance.value),
       effectiveObjectMetres: Math.floor(effectiveObjectDistance),
@@ -711,8 +721,9 @@ function start() {
       antialias,
       detailShader: config?.detail ?? true,
       browser: navigator.userAgent,
-    });
-    benchmark = { origin, from, to, yaw, run, detail: config?.detail ?? true };
+    }, durationMs);
+    benchmark = { origin, from, to, yaw, run, hour, diner, doorX, cityLighting: config?.cityLighting, detail: config?.detail ?? true };
+    benchmarkProgress.max = durationMs / 1000;
     input.clear();
     canvas.style.cursor = 'default';
     flightHud.hidden = true;
@@ -750,8 +761,14 @@ function start() {
   }
 
   function finishSweep(note = '') {
-    const report = sweepReport(sweep.first, sweep.runs);
-    restoreUrl = !antialias && new URL(sweep.returnUrl).searchParams.get('aa') !== '0' ? sweep.returnUrl : null;
+    const report = sweepReport(sweep.first, sweep.runs, sweep.city ? 'City lighting comparison' : undefined);
+    if (sweep.city) {
+      const { citySite, shadows, plantSway } = sweep.first;
+      Object.assign(report, { citySite, shadows, plantSway });
+    }
+    if (note && sweep.city) report.interrupted = note;
+    if (sweep.city) flightMenuPanel.inert = false;
+    restoreUrl = !sweep.city && !antialias && new URL(sweep.returnUrl).searchParams.get('aa') !== '0' ? sweep.returnUrl : null;
     sweep = null;
     benchmarkStatus.textContent = `${sweepSummary(report.runs)}${note ? ` · ${note}` : ''}`;
     copyBenchmark.hidden = false;
@@ -760,14 +777,28 @@ function start() {
 
   runBenchmark.addEventListener('click', () => {
     if (driving || sceneLocked()) return;
+    benchmarkLauncher = runBenchmark;
     startBenchmark();
   });
   compareGpu.addEventListener('click', () => {
     if (driving || sceneLocked()) return;
+    benchmarkLauncher = compareGpu;
     const origin = { position: camera.position.clone(), rotation: camera.rotation.clone(), hour: worldHourAt(performance.now()) };
     sweep = { configs: sweepConfigs(pixelRatio), index: 0, runs: [], first: null, origin, returnUrl: viewUrl().href };
     // Start from the context the page already has to save a reload.
     sweep.configs.sort((a, b) => Number(b.antialias === antialias) - Number(a.antialias === antialias));
+    continueSweep();
+  });
+
+  compareCityLights.addEventListener('click', () => {
+    if (!gallery || driving || sceneLocked()) return;
+    benchmarkLauncher = compareCityLights;
+    const origin = { position: camera.position.clone(), rotation: camera.rotation.clone(), hour: worldHourAt(performance.now()) };
+    const scale = fixedScale() ?? pixelRatio;
+    const configs = [...cityLightingSelect.options].filter(option => !option.hasAttribute('data-skip-night-benchmark'))
+      .map(option => ({ cityLighting: option.value, label: option.text, antialias, scale, detail: graphics.detail }));
+    sweep = { city: true, configs, index: 0, runs: [], first: null, origin, returnUrl: viewUrl().href };
+    flightMenuPanel.inert = true;
     continueSweep();
   });
 
@@ -784,7 +815,9 @@ function start() {
     closeBenchmarkButton.textContent = 'Close';
     if (sweep && report) {
       sweep.first ??= report;
-      sweep.runs.push(summarizeRun(report, sweep.configs[sweep.index]));
+      const run = summarizeRun(report, sweep.configs[sweep.index]);
+      if (sweep.city) Object.assign(run, { cityLighting: report.cityLighting, durationMs: report.durationMs, frames: report.frames });
+      sweep.runs.push(run);
       sweep.index++;
       // Start the next run at the top of the next frame. Its render-scale change would
       // otherwise clear the canvas after this frame was drawn.
@@ -795,7 +828,10 @@ function start() {
     if (sweep) {
       // A cancelled or stalled run ends the comparison but keeps the finished runs.
       if (sweep.runs.length) finishSweep(message);
-      else sweep = null;
+      else {
+        if (sweep.city) flightMenuPanel.inert = false;
+        sweep = null;
+      }
       return;
     }
     copyBenchmark.hidden = report === null;
@@ -815,7 +851,7 @@ function start() {
     }
     benchmarkPanel.hidden = true;
     flightHud.hidden = false;
-    runBenchmark.focus({ preventScroll: true });
+    benchmarkLauncher.focus({ preventScroll: true });
   }
   closeBenchmarkButton.addEventListener('click', closeBenchmark);
   copyBenchmark.addEventListener('click', async () => {
@@ -837,6 +873,7 @@ function start() {
     history.replaceState(history.state, '', url);
     const state = takeSweep();
     if (state && !inPhoto()) {
+      benchmarkLauncher = compareGpu;
       sweep = { ...state, origin: {
         position: new THREE.Vector3().fromArray(state.origin.position),
         rotation: new THREE.Euler(...state.origin.rotation, 'YXZ'),
@@ -1021,9 +1058,19 @@ function start() {
     if (pad.toggleDrive && !flight && !inPhoto() && !benchmarkOpen()) toggleDrive();
     if (flight) {
       const progress = flight.run.progress(now);
-      camera.position.x = THREE.MathUtils.lerp(flight.from.x, flight.to.x, progress);
-      camera.position.z = THREE.MathUtils.lerp(flight.from.z, flight.to.z, progress);
-      camera.rotation.set(-0.21, flight.yaw, 0);
+      if (flight.diner) {
+        const { from, diner, doorX } = flight;
+        const approach = Math.min(1, progress / 0.5);
+        const entry = Math.max(0, (progress - 0.5) / 0.5);
+        camera.position.x = THREE.MathUtils.lerp(from.x, doorX, approach);
+        camera.position.z = THREE.MathUtils.lerp(from.z, diner.z + diner.backZ * 7, entry);
+        const turn = THREE.MathUtils.smoothstep(progress, 0.43, 0.55);
+        camera.rotation.set(-0.09, THREE.MathUtils.lerp(-Math.PI / 2, -Math.PI, turn), 0);
+      } else {
+        camera.position.x = THREE.MathUtils.lerp(flight.from.x, flight.to.x, progress);
+        camera.position.z = THREE.MathUtils.lerp(flight.from.z, flight.to.z, progress);
+        camera.rotation.set(flight.cityLighting ? -0.06 : -0.21, flight.yaw, 0);
+      }
     } else if (!inPhoto() && !benchmarkOpen()) {
       play(delta, now, pad);
     }
@@ -1031,7 +1078,11 @@ function start() {
     const ground = terrainAt(x, z, seed, region);
     const wreckDistance = Math.min(effectiveObjectDistance, 350);
     carMesh.visible = driving || Math.hypot(car.x - x, car.z - z) < wreckDistance;
-    if (flight) camera.position.y = ground.height + 48;
+    if (flight) {
+      const inside = flight.diner && z >= flight.diner.z;
+      const floor = inside ? flight.diner.buildings[0].y : ground.height;
+      camera.position.y = floor + (flight.cityLighting ? 1.7 : 48);
+    }
     else if (!driving && !carBody?.active && carMesh.visible) carMesh.position.y = groundAt(car.x, car.z);
 
     stream.update(x, z);
@@ -1039,17 +1090,19 @@ function start() {
     terrain.processArrivals(stream.missing > stream.wanted.size / 2 ? 12 : 4);
     terrain.update(camera, wreckDistance, (flight?.detail ?? true) && graphics.detail);
     updateVegetation(x, z, terrain.objectChunks, effectiveObjectDistance);
-    updateVegetation.setWind(now / 1000, graphics.sway ? 1 : 0);
+    const windTime = flight?.cityLighting ? flight.run.progress(now) * flight.run.durationMs : now;
+    updateVegetation.setWind(windTime / 1000, graphics.sway ? 1 : 0);
     carShadow.place({ x: car.x, y: carMesh.position.y + 0.3, z: car.z, yaw: car.yaw, ground: groundAt,
       enabled: graphics.shadows && carMesh.visible });
     distantTerrain.update(x, z);
     updateMosaicWater(x, z);
     if (!flight && !inPhoto()) map.update(now);
-    const worldHour = flight ? 12 : worldHourAt(now);
+    const worldHour = flight?.hour ?? worldHourAt(now);
     const sunY = updateAtmosphere(worldHour, flight ? 'clear' : weather.value, camera);
     updateHeadlights(sunY, driving);
-    updateCityLighting(camera.position, inPhoto() ? camera.position : driving ? carMesh.position : survivor.state,
-      sunY, graphics.cityLighting, frameMs / 1000);
+    const lightFocus = driving ? carMesh.position : survivor.state;
+    updateCityLighting(camera.position, (flight?.cityLighting || inPhoto()) ? camera.position : lightFocus,
+      sunY, flight?.cityLighting ?? graphics.cityLighting, frameMs / 1000);
     // Resizing the canvas clears it, so change the render scale before drawing this frame.
     // Resizing after the draw would show one empty (dark) frame.
     if (!flight && !inPhoto() && !document.hidden && graphics.resolution === 'auto') {
@@ -1063,7 +1116,9 @@ function start() {
       const result = flight.run.frame(now, missing, settled, renderer.info.render);
       if (result.status === 'flying') {
         if (benchmarkProgress.hidden) {
-          benchmarkStatus.textContent = 'Measuring valley flight…';
+          benchmarkStatus.textContent = flight.cityLighting
+            ? `Run ${sweep.index + 1} of ${sweep.configs.length}: ${sweep.configs[sweep.index].label}. Measuring city walk…`
+            : 'Measuring valley flight…';
           benchmarkProgress.value = 0;
           benchmarkProgress.hidden = false;
         }

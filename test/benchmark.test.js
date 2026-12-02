@@ -38,3 +38,18 @@ test('terrain warmup times out without returning performance data', () => {
   assert.equal(flight.frame(30000, 2, false, render).status, 'warming');
   assert.deepEqual(flight.frame(30001, 2, false, render), { status: 'timeout' });
 });
+
+test('a custom city route measures its full duration and retains the lighting mode', () => {
+  const settings = { route: 'City gallery walk v1', cityLighting: 'glow', time: 0 };
+  const walk = new FlightBenchmark(0, settings, 20_000);
+  walk.frame(0, 0, true, render);
+  walk.frame(750, 0, true, render);
+  assert.equal(walk.progress(10_750), 0.5);
+  assert.equal(walk.frame(12_750, 0, true, render).status, 'flying');
+  const { status, report } = walk.frame(20_750, 0, true, render);
+  assert.equal(status, 'complete');
+  assert.equal(report.durationMs, 20_000);
+  assert.equal(report.route, settings.route);
+  assert.equal(report.cityLighting, 'glow');
+  assert.equal(report.time, 0);
+});

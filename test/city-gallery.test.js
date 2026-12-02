@@ -78,7 +78,8 @@ test('night uses fixture glows from a distance and a bounded pool of lights near
   assert.equal(cityLightStrength(-0.3), 1);
 
   const scene = new THREE.Scene();
-  const update = createCityLighting(gallery, scene);
+  const pavementLight = { value: 0 };
+  const update = createCityLighting(gallery, scene, pavementLight);
   const near = { x: gallery.x - 10, y: gallery.y + 2, z: gallery.z };
   const far = { ...near, x: gallery.x + 320 };
   function visible(kind) {
@@ -118,6 +119,21 @@ test('night uses fixture glows from a distance and a bounded pool of lights near
   update(near, near, -0.3, 'glow');
   assert.equal(visible('isPointLight').length, 0);
   assert.ok(live.array.every(weight => weight === 0));
+
+  const roomLights = () => visible('isMesh').filter(mesh => 'bakedLight' in (mesh.material?.uniforms ?? {}));
+  update(near, near, -0.3, 'projected');
+  assert.ok(roomLights().length > 0);
+  assert.ok(roomLights().every(mesh => mesh.material.uniforms.bakedLight.value === null));
+  update(near, near, -0.3, 'baked');
+  assert.ok(roomLights().every(mesh => mesh.material.uniforms.bakedLight.value?.isDataTexture));
+  assert.ok(roomLights().some(mesh => mesh.material.uniforms.bakedLight.value.image.data.some(value => value > 0)));
+  update(near, near, -0.3, 'vertex');
+  assert.equal(pavementLight.value, 1);
+  assert.equal(pool.visible, false);
+  assert.equal(visible('isPointLight').length, 0);
+  update(near, near, 0.6, 'vertex');
+  assert.equal(pavementLight.value, 0);
+  assert.equal(roomLights().length, 0);
 
 });
 

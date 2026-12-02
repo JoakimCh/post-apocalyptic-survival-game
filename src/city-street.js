@@ -1,7 +1,10 @@
 import * as THREE from 'three';
-import { randomAt } from './terrain-noise.js?v=city-gallery-6';
+import { cityLightFixtures } from './city-lighting.js?v=city-lighting-lab-1';
+import { randomAt } from './terrain-noise.js?v=city-lighting-lab-1';
 
-export function createCityStreet(gallery, originX, originZ) {
+export function createCityStreet(gallery, originX, originZ, pavementLight = { value: 0 }) {
+  const lamps = cityLightFixtures(gallery).filter(fixture => fixture.kind !== 'ceiling');
+  const lampStrengths = [];
   const positions = [];
   const colors = [];
   const triangles = [];
@@ -17,6 +20,13 @@ export function createCityStreet(gallery, originX, originZ) {
         positions.push(gallery.x - originX + x, gallery.y + lift, gallery.z - originZ + z);
         color.setHex(hex).multiplyScalar(1 - wear * randomAt(Math.round(x * 4), Math.round(z * 4), 191));
         colors.push(color.r, color.g, color.b);
+        let light = 0;
+        for (const lamp of lamps) {
+          const radius = lamp.kind === 'street' ? 10 : 3.5;
+          const fade = Math.max(0, 1 - Math.hypot(x - lamp.x, (z - lamp.z) / 0.84) / radius);
+          light += 0.53 * fade * fade;
+        }
+        lampStrengths.push(light);
         if (i < columns && j < rows) {
           const a = first + j * (columns + 1) + i;
           const b = a + columns + 1;
@@ -71,9 +81,20 @@ export function createCityStreet(gallery, originX, originZ) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('cityLampStrength', new THREE.Float32BufferAttribute(lampStrengths, 1));
   geometry.setIndex(triangles);
   geometry.computeVertexNormals();
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  material.onBeforeCompile = shader => {
+    shader.uniforms.cityLampPower = pavementLight;
+    shader.vertexShader = `attribute float cityLampStrength;
+      varying float cityLamp;
+      ${shader.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\ncityLamp = cityLampStrength;');
+    shader.fragmentShader = `uniform float cityLampPower;
+      varying float cityLamp;
+      ${shader.fragmentShader}`.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += vec3(1.0, 0.74, 0.41) * cityLamp * cityLampPower;`);
+  };
   const group = new THREE.Group();
   group.add(new THREE.Mesh(geometry, material));
 

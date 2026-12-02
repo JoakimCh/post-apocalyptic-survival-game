@@ -1,13 +1,13 @@
-import { galleryPropColliders } from './city-gallery.js?v=city-gallery-6';
-import { createCityStreet } from './city-street.js?v=city-gallery-6';
+import { galleryPropColliders } from './city-gallery.js?v=city-lighting-lab-1';
+import { createCityStreet } from './city-street.js?v=city-lighting-lab-1';
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=city-gallery-6';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=city-gallery-6';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=city-gallery-6';
-import { ChunkStream } from './stream.js?v=city-gallery-6';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=city-gallery-6';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=city-lighting-lab-1';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=city-lighting-lab-1';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=city-lighting-lab-1';
+import { ChunkStream } from './stream.js?v=city-lighting-lab-1';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=city-lighting-lab-1';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=city-gallery-6', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=city-lighting-lab-1', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.
@@ -59,7 +59,7 @@ function createCoarseBatch(material, foreground) {
   };
 }
 
-export function createTerrainScene({ seed, region, foreground, materials, vehicleModel, roadsideModel, radius, onFailure }) {
+export function createTerrainScene({ seed, region, foreground, materials, vehicleModel, roadsideModel, radius, pavementLight, onFailure }) {
   const objectChunks = new Set();
   const detailedChunks = new Set();
   const roadsideChunks = new Set();
@@ -131,7 +131,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     }
     chunk.anchor = anchor;
     if (cityStreet) {
-      chunk.cityStreet = createCityStreet(cityStreet, x, z);
+      chunk.cityStreet = createCityStreet(cityStreet, x, z, pavementLight);
       anchor.add(chunk.cityStreet.mesh);
       chunk.roadsideObstacles = galleryPropColliders(cityStreet);
     }

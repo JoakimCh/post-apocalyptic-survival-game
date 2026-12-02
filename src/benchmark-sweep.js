@@ -29,9 +29,9 @@ export function summarizeRun(report, config) {
   };
 }
 
-export function sweepReport(first, runs) {
+export function sweepReport(first, runs, comparison = 'GPU comparison') {
   const { route, build, seed, weather, time, terrainMetres, objectMetres, effectiveObjectMetres, viewport, browser } = first;
-  return { route: `${route} · GPU comparison`, build, seed, weather, time, terrainMetres, objectMetres,
+  return { route: `${route} · ${comparison}`, build, seed, weather, time, terrainMetres, objectMetres,
     effectiveObjectMetres, viewport, browser, runs };
 }
 

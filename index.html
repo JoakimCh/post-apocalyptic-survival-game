@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=city-gallery-6">
+  <link rel="stylesheet" href="./src/style.css?v=city-lighting-lab-1">
   <script type="importmap">
     {
       "imports": {
@@ -71,8 +71,11 @@
               <select id="city-lighting-setting">
                 <option value="balanced">Balanced</option>
                 <option value="all-night">All lights at night</option>
-                <option value="always-on">All lights always on</option>
+                <option value="always-on" data-skip-night-benchmark>All lights always on</option>
                 <option value="glow">Glow only</option>
+                <option value="projected">Projected pools</option>
+                <option value="baked">Baked interiors</option>
+                <option value="vertex">Vertex-lit pavement</option>
               </select>
             </div>
             <fieldset class="graphics-toggles">
@@ -84,6 +87,7 @@
             </fieldset>
             <button type="button" id="run-benchmark" class="photo-button">Run benchmark</button>
             <button type="button" id="compare-gpu" class="photo-button">Compare GPU settings</button>
+            <button type="button" id="compare-city-lights" class="photo-button" hidden>Compare city lighting</button>
           </div>
         </details>
       </header>
@@ -161,7 +165,7 @@
   </dialog>
   <section id="benchmark-panel" aria-label="Benchmark" hidden>
     <p id="benchmark-status" role="status">Preparing benchmark terrain…</p>
-    <progress id="benchmark-progress" aria-label="Benchmark flight progress" hidden></progress>
+    <progress id="benchmark-progress" aria-label="Benchmark progress" hidden></progress>
     <button type="button" id="copy-benchmark" class="photo-button" hidden>Copy report</button>
     <button type="button" id="close-benchmark" class="photo-button">Cancel</button>
     <textarea id="benchmark-report" aria-label="Benchmark report" rows="5" readonly hidden></textarea>
@@ -197,6 +201,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=city-gallery-6"></script>
+  <script type="module" src="./src/main.js?v=city-lighting-lab-1"></script>
 </body>
 </html>
