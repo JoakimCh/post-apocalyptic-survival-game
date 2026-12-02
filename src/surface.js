@@ -1,9 +1,9 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=lamps-4-1';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=buildings-1';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=lamps-4-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=lamps-4-1';
-import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=lamps-4-1';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=lamps-4-1';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=buildings-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=buildings-1';
+import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=buildings-1';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=buildings-1';
 
 function createSurfacePattern(seed, variant) {
   const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);

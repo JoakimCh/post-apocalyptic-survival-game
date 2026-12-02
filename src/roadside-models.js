@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=lamps-4-1';
-import { applyCityLamps } from './city-lamps.js?v=lamps-4-1';
-import { randomAt } from './terrain-noise.js?v=lamps-4-1';
-import { buildingFinishes } from './modular-building.js?v=lamps-4-1';
-import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=lamps-4-1';
+import { buildingSurfaceMaterial } from './building-textures.js?v=buildings-1';
+import { applyCityLamps } from './city-lamps.js?v=buildings-1';
+import { randomAt } from './terrain-noise.js?v=buildings-1';
+import { buildingFinishes } from './modular-building.js?v=buildings-1';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=buildings-1';
 
 const finishes = [
   { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },
@@ -91,7 +91,7 @@ export function createRoadsideModels(cityLamps) {
             color: palette[part.finish], pitch: part.pitch };
           const wall = part.finish === 'wall' || part.finish === 'accent';
           const kind = wall ? style : {
-            floor: 'flooring', roof: 'roof', foundation: 'concrete', door: 'timber', damage: 'broken',
+            floor: 'flooring', roof: 'roof', foundation: 'concrete', door: 'timber', board: 'timber', damage: 'broken',
           }[part.finish];
           if (!kind || part.interior) {
             (part.interior ? interiors : parts).push(box);

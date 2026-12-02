@@ -1,6 +1,6 @@
-import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=lamps-4-1';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=lamps-4-1';
-import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=lamps-4-1';
+import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=buildings-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=buildings-1';
+import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=buildings-1';
 
 const CACHE_LIMIT = 384;
 const plans = new Map();
@@ -159,7 +159,7 @@ export function roadsideStopsNearChunk(cx, cz, seed, region) {
 
 export function roadsideModularParts(building) {
   const { width, length, along, depth, y, foundation, modular } = building;
-  return createModularBuilding({ type: building.type, width, length, foundation, ...modular }).map(part => ({
+  return createModularBuilding({ type: building.type, width, length, foundation, seed: Math.floor(building.detail * 1e6), ...modular }).map(part => ({
     ...part, x: along - width / 2 + part.x, y: y + part.y, z: depth - length / 2 + part.z,
   }));
 }

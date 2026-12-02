@@ -1,3 +1,4 @@
+import { randomAt } from './terrain-noise.js?v=buildings-1';
 // Structural positions are in metres, relative to the front-left grid intersection.
 export const STOREY_HEIGHT = 2.8;
 export const WALL = 0.22;
@@ -22,6 +23,10 @@ export const buildingFinishes = {
     door: 0x5b6660, damage: 0x776e61, foundation: 0x777068, debris: 0x828078, furniture: 0x526361,
   },
 };
+// Shared by both styles: dusty window glass, weathered boards, and rooftop metal.
+for (const finishes of Object.values(buildingFinishes)) {
+  Object.assign(finishes, { glass: 0x313b3e, board: 0x7a6248, metal: 0x76736b, sill: 0x8d8779 });
+}
 
 export function modularStoreyHeights(type) {
   if (type === 'works') return [4.6];
@@ -29,7 +34,10 @@ export function modularStoreyHeights(type) {
   return [STOREY_HEIGHT, STOREY_HEIGHT];
 }
 
-export function createModularBuilding({ type = 'fuel', width, length, door, damaged, approachY, foundation }) {
+// `seed` varies the window fills and rooftop clutter between buildings.
+export function createModularBuilding({ type = 'fuel', width, length, door, damaged, approachY, foundation, seed = 0 }) {
+  const roll = (a, b = 0) => randomAt(Math.round(a * 7), Math.round(b * 13), seed ^ 0x51c3);
+  const openings = [];
   const heights = modularStoreyHeights(type);
   const upstairs = heights.length > 1;
   const topFloor = upstairs ? STOREY_HEIGHT : 0;
@@ -96,6 +104,8 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
     }
     const { width, low, high, offset = 0 } = opening;
     const center = (start + end) / 2 + offset;
+    // Remember windows (not doors) so they can be dressed once the walls are built.
+    if (low > 0) openings.push({ axis, fixed, center, width, low: bottom + low, high: bottom + high });
     const left = center - width / 2;
     const right = center + width / 2;
     segment(start, left, 0, levelHeight, 'accent');
@@ -150,6 +160,87 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
       } else {
         panel('z', x, 4, length - WALL / 2);
       }
+    }
+  }
+
+  // Windows: a frame, a sill below and a lintel above, then a fill chosen per window:
+  // dusty glass, broken glass, boards nailed across, or nothing at all.
+  for (const { axis, fixed, center, width: span, low, high } of openings) {
+    const outward = fixed === 0 ? -1 : 1;
+    const face = WALL / 2;
+    // Place a box along the wall: `u` along it, `y` up, `w` out from the wall centre line.
+    const piece = (u, y, w, along, height, across, finish, options = { solid: false }) => {
+      if (axis === 'x') add(center + u, y, fixed + w * outward, along, height, across, finish, options);
+      else add(fixed + w * outward, y, center + u, across, height, along, finish, options);
+    };
+    const height = high - low;
+    piece(0, low - 0.035, face + 0.03, span + 0.22, 0.07, 0.16, 'sill');
+    piece(0, high + 0.07, face + 0.01, span + 0.16, 0.14, 0.08, 'sill');
+    for (const side of [-1, 1]) piece(side * (span / 2 - 0.03), (low + high) / 2, 0, 0.06, height, WALL * 0.6, 'trim');
+    piece(0, high - 0.03, 0, span, 0.06, WALL * 0.6, 'trim');
+    const fill = roll(center + fixed * 3.1, low);
+    if (fill < 0.38) {
+      piece(0, (low + high) / 2, -0.02, span - 0.06, height - 0.04, 0.03, 'glass');
+    } else if (fill < 0.56) {
+      // Broken: a jagged lower pane and a shard hanging from the top.
+      piece(-span * 0.12, low + height * 0.22, -0.02, span * 0.74, height * 0.4, 0.03, 'glass');
+      piece(span * 0.22, high - height * 0.14, -0.02, span * 0.4, height * 0.22, 0.03, 'glass');
+    } else if (fill < 0.86) {
+      const boards = Math.max(2, Math.round(height / 0.32));
+      for (let i = 0; i < boards; i++) {
+        if (roll(center + i, fill * 9) < 0.18) continue;
+        const y = low + (i + 0.5) * height / boards;
+        piece((roll(i, center) - 0.5) * 0.08, y, face + 0.025, span + 0.18, 0.17, 0.04, 'board');
+      }
+    }
+  }
+
+  // A darker plinth along the base of each wall, broken at the entrance.
+  const plinth = (axis, fixed, start, end) => {
+    if (end - start < 0.05) return;
+    const outward = fixed === 0 ? -1 : 1;
+    if (axis === 'x') add((start + end) / 2, 0.22, fixed + outward * (WALL / 2 + 0.02), end - start, 0.44, 0.05, 'foundation', { solid: false });
+    else add(fixed + outward * (WALL / 2 + 0.02), 0.22, (start + end) / 2, 0.05, 0.44, end - start, 'foundation', { solid: false });
+  };
+  plinth('x', 0, -WALL / 2, doorCenter - DOOR_WIDTH / 2 - 0.1);
+  plinth('x', 0, doorCenter + DOOR_WIDTH / 2 + 0.1, width + WALL / 2);
+  plinth('x', length, -WALL / 2, width + WALL / 2);
+  plinth('z', 0, -WALL / 2, length + WALL / 2);
+  plinth('z', width, -WALL / 2, length + WALL / 2);
+
+  // Roofline: a projecting cornice and a low parapet, left open over a collapsed section.
+  const parapetEnd = damaged ? breachStart : width + WALL / 2;
+  const edge = (x0, z0, x1, z1) => {
+    const along = Math.hypot(x1 - x0, z1 - z0);
+    const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0);
+    const cx = (x0 + x1) / 2;
+    const cz = (z0 + z1) / 2;
+    add(cx, roof + 0.09, cz, alongX ? along + 0.3 : 0.38, 0.18, alongX ? 0.38 : along + 0.3, 'sill', { solid: false });
+    add(cx, roof + 0.36, cz, alongX ? along : WALL, 0.54, alongX ? WALL : along, 'accent');
+  };
+  edge(-WALL / 2, 0, parapetEnd, 0);
+  edge(-WALL / 2, length, parapetEnd, length);
+  edge(0, 0, 0, length);
+  if (!damaged) edge(width, 0, width, length);
+
+  // Rooftop clutter on intact flat roofs, kept clear of the sign at the front.
+  const clutter = Math.floor(roll(width, length) * 3) + 1;
+  for (let i = 0; i < clutter; i++) {
+    const x = 1.2 + roll(i, 1) * (parapetEnd - 3.2);
+    const z = 2.4 + roll(i, 2) * (length - 3.6);
+    const kind = roll(i, 3);
+    if (kind < 0.45) {
+      // Air-conditioning unit on a small frame.
+      add(x, roof + 0.42, z, 1.05, 0.66, 0.78, 'metal');
+      add(x, roof + 0.05, z, 1.2, 0.1, 0.9, 'trim', { solid: false });
+    } else if (kind < 0.75) {
+      // Vent stacks.
+      add(x, roof + 0.45, z, 0.22, 0.9, 0.22, 'metal', { solid: false });
+      add(x + 0.5, roof + 0.32, z + 0.2, 0.16, 0.64, 0.16, 'metal', { solid: false });
+    } else {
+      // A bent aerial.
+      add(x, roof + 1.1, z, 0.05, 2.2, 0.05, 'metal', { solid: false });
+      add(x, roof + 1.9, z, 0.9, 0.04, 0.04, 'metal', { solid: false, pitch: 0.2 });
     }
   }
 
