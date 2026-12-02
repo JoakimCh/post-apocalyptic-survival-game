@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { smoothstep } from './world-time.js?v=lit-surfaces-2';
+import { smoothstep } from './world-time.js?v=lamps-4-1';
 
 // "Lit surfaces": city lamps lit inside the building materials' own shaders, with no three.js
 // lights. Real point lights are evaluated for every lit pixel on screen (terrain and plants too)
@@ -83,7 +83,8 @@ export function applyCityLamps(material, uniforms) {
 // without lights popping. `fixtures` are in gallery space; `origin` is the gallery's world position.
 export function createCityLampSelector(fixtures, origin, uniforms) {
   const slots = Array.from({ length: CITY_LAMP_SLOTS }, () => ({ index: -1, weight: 0 }));
-  return (focus, power, delta) => {
+  // `limit`: how many lamps the surfaces may use at once (8, or 4 for more speed).
+  return (focus, power, delta, limit = CITY_LAMP_SLOTS) => {
     const x = focus.x - origin.x;
     const y = focus.y - origin.y;
     const z = focus.z - origin.z;
@@ -93,7 +94,7 @@ export function createCityLampSelector(fixtures, origin, uniforms) {
       // Keep lamps already shown a little longer so the list does not flicker at the edge.
       const held = slots.some(slot => slot.index === index && slot.weight > 0) ? 4 : 0;
       return { index, weight: 1 - smoothstep(NEAR_FULL, NEAR_LIMIT, distance), score: distance - held };
-    }).filter(entry => entry.weight > 0).sort((a, b) => a.score - b.score).slice(0, CITY_LAMP_SLOTS);
+    }).filter(entry => entry.weight > 0).sort((a, b) => a.score - b.score).slice(0, Math.min(limit, CITY_LAMP_SLOTS));
     const desired = new Map(wanted.map(entry => [entry.index, entry.weight]));
     const step = Math.min(delta, 0.1) / FADE_SECONDS;
     for (const slot of slots) {

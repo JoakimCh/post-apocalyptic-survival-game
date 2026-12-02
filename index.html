@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=lit-surfaces-2">
+  <link rel="stylesheet" href="./src/style.css?v=lamps-4-1">
   <script type="importmap">
     {
       "imports": {
@@ -73,6 +73,11 @@
                 <option value="balanced">Real lights: nearby (slow)</option>
                 <option value="all-night">Real lights: all at night (very slow)</option>
                 <option value="always-on" data-skip-night-benchmark>Real lights: always on</option>
+              </select>
+              <label for="city-lamps-setting">Lamps per surface</label>
+              <select id="city-lamps-setting">
+                <option value="8">8 nearest</option>
+                <option value="4">4 nearest (faster)</option>
               </select>
             </div>
             <fieldset class="graphics-toggles">
@@ -199,6 +204,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=lit-surfaces-2"></script>
+  <script type="module" src="./src/main.js?v=lamps-4-1"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { createCityLampSelector, createCityLampUniforms } from './city-lamps.js?v=lit-surfaces-2';
-import { modularStoreyHeights } from './modular-building.js?v=lit-surfaces-2';
-import { smoothstep } from './world-time.js?v=lit-surfaces-2';
+import { createCityLampSelector, createCityLampUniforms } from './city-lamps.js?v=lamps-4-1';
+import { modularStoreyHeights } from './modular-building.js?v=lamps-4-1';
+import { smoothstep } from './world-time.js?v=lamps-4-1';
 
 const ACTIVE_LIGHTS = 8;
 const FADE_SECONDS = 0.26;
@@ -170,7 +170,7 @@ export function createCityLighting(gallery, scene, pavementLight = { value: 0 },
   const off = new THREE.Color(0x797164);
   const on = new THREE.Color(0xffe9b9);
 
-  return (camera, focus, sunY, mode = 'lit-surfaces', delta = 1 / 60) => {
+  return (camera, focus, sunY, mode = 'lit-surfaces', delta = 1 / 60, lampLimit = 8) => {
     const x = focus.x - gallery.x;
     const y = focus.y - gallery.y;
     const z = focus.z - gallery.z;
@@ -188,7 +188,7 @@ export function createCityLighting(gallery, scene, pavementLight = { value: 0 },
     glow.pools.visible = !litSurfaces;
     if (litSurfaces) {
       pavementLight.value = glowPower.value;
-      selectLamps(focus, glowPower.value, delta);
+      selectLamps(focus, glowPower.value, delta, lampLimit);
     }
     lensMaterial.color.copy(off).lerp(on, power);
     const realPower = power * (1 - smoothstep(145, 205, Math.hypot(x, z))) *

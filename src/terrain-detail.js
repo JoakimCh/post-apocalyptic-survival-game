@@ -1,4 +1,4 @@
-import { CHUNK_SIZE } from './terrain.js?v=lit-surfaces-2';
+import { CHUNK_SIZE } from './terrain.js?v=lamps-4-1';
 
 export const TERRAIN_DETAIL_END = 380;
 

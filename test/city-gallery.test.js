@@ -203,3 +203,15 @@ test('all five city buildings can be entered with streamed terrain and collision
     }
   }
 });
+
+test('lit surfaces can be limited to the 4 nearest lamps', () => {
+  const scene = new THREE.Scene();
+  const cityLamps = createCityLampUniforms();
+  const update = createCityLighting(gallery, scene, { value: 0 }, cityLamps);
+  const near = { x: gallery.x - 10, y: gallery.y + 2, z: gallery.z };
+  for (let i = 0; i < 20; i++) update(near, near, -0.3, 'lit-surfaces', 0.05, 8);
+  assert.ok(cityLamps.cityLampCount.value > 4);
+  for (let i = 0; i < 20; i++) update(near, near, -0.3, 'lit-surfaces', 0.05, 4);
+  assert.equal(cityLamps.cityLampCount.value, 4);
+  assert.ok([...cityLamps.cityLampLevels.value].slice(4).every(level => level === 0));
+});

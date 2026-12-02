@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { CACTUS, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=lit-surfaces-2';
-import { tubeGeometry } from './plant-mesh.js?v=lit-surfaces-2';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=lit-surfaces-2';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=lit-surfaces-2';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=lit-surfaces-2';
-import { terrainDistanceFade } from './terrain-fade.js?v=lit-surfaces-2';
+import { CACTUS, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=lamps-4-1';
+import { tubeGeometry } from './plant-mesh.js?v=lamps-4-1';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=lamps-4-1';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=lamps-4-1';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=lamps-4-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=lamps-4-1';
 
 // Plants switch to the mid shapes (no twigs, fewer sides) and then the far shapes (three-sided,
 // straightened side branches) at these distances from the camera's tile.
@@ -77,7 +77,7 @@ export function contactShadowMaterial(opacity = 0.42, fadeStart = 180, fadeEnd =
   return material;
 }
 
-// Plants and rocks share the distance fade. Shrubs and trees also sway a little in the wind,
+// Plants and rocks share the distance fade. Shrubs also sway a little in the wind,
 // everything is darker where it meets the ground, and rocks carry the terrain's rock texture.
 const ROCK_GLSL = `
   uniform sampler2D rockPatterns[2];
@@ -149,10 +149,11 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
     };
     return material;
   }
-  const materials = { plant: plantMaterial('plant'), cactus: plantMaterial('cactus'), rock: plantMaterial('rock'),
+  // Only shrubs sway. Dead trees and cacti are stiff, so they share the rigid material.
+  const materials = { plant: plantMaterial('plant'), rigid: plantMaterial('rigid'), rock: plantMaterial('rock'),
     shadow: contactShadowMaterial() };
   const materialFor = kind => kind === SHADOW ? materials.shadow : kind === ROCK ? materials.rock
-    : kind === CACTUS ? materials.cactus : materials.plant;
+    : kind === CACTUS || kind === SNAG ? materials.rigid : materials.plant;
   let shadowsEnabled = true;
   const batches = Array.from({ length: PLANT_GROUPS * PLANT_VARIANTS }, (_, index) => {
     const group = Math.floor(index / PLANT_VARIANTS);
