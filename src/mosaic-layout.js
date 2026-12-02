@@ -80,3 +80,19 @@ export function reservoirDistance(u, v, lake, seed) {
   const warp = 0.81 + 0.34 * noise(u * 12, v * 12, seed ^ 0xa30d);
   return Math.hypot(dx, dz) / warp;
 }
+
+export function reservoirOutline(lake, seed, segments = 34) {
+  return Array.from({ length: segments }, (_, i) => {
+    const angle = i * Math.PI * 2 / segments;
+    const du = Math.cos(angle) * lake.radiusU;
+    const dv = Math.sin(angle) * lake.radiusV;
+    let low = 0;
+    let high = 1.24;
+    for (let j = 0; j < 6; j++) {
+      const radius = (low + high) / 2;
+      if (reservoirDistance(lake.u + du * radius, lake.v + dv * radius, lake, seed) < 0.91) low = radius;
+      else high = radius;
+    }
+    return { u: lake.u + du * low, v: lake.v + dv * low };
+  });
+}

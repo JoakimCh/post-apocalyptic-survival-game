@@ -1,7 +1,7 @@
 import { createCarHeadlights } from './car-headlights.js?v=driving-controls-1';
 import { createTouchStick } from './touch-stick.js?v=driving-controls-1';
 import { createWorldDefinition } from './world-definition.js?v=mosaic-map-1';
-import { createWorldMap } from './world-map.js?v=driving-controls-1';
+import { createWorldMap } from './world-map.js?v=mosaic-gps-1';
 import { createRoadsideModels } from './roadside-models.js?v=mosaic-map-1';
 import { roadsideColliders, roadsideStopAt, sitePoint } from './roadside-sites.js?v=mosaic-map-1';
 import { createMosaicWater } from './mosaic-features.js?v=mosaic-map-1';
@@ -137,7 +137,7 @@ function start() {
   const roadsideModel = createRoadsideModels();
   let driving = false;
   const map = createWorldMap(region, () => driving
-    ? { x: car.x, z: car.z, yaw: car.yaw }
+    ? { x: car.x, z: car.z, yaw: car.yaw, driving: true }
     : { x: camera.position.x, z: camera.position.z, yaw: camera.rotation.y });
   let loadingDrive = false;
   let physicsDrive;
@@ -465,6 +465,7 @@ function start() {
   }
 
   document.querySelector('#open-map').addEventListener('click', toggleMap);
+  document.querySelector('#minimap-open').addEventListener('click', toggleMap);
   document.querySelector('#map-dialog').addEventListener('close', () => carAudio.setVisible(!document.hidden));
 
   async function toggleDrive() {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=driving-controls-1">
+  <link rel="stylesheet" href="./src/style.css?v=mosaic-gps-1">
   <script type="importmap">
     {
       "imports": {
@@ -56,7 +56,12 @@
         <button type="button" id="toggle-drive" class="photo-button">Drive car</button>
       </div>
     </div>
-    <output id="map-waypoint" hidden></output>
+    <aside id="navigation-hud" aria-label="Navigation">
+      <button type="button" id="minimap-open" aria-label="Open world map" aria-haspopup="dialog">
+        <canvas id="minimap-canvas" aria-hidden="true"></canvas>
+      </button>
+      <output id="map-waypoint" hidden></output>
+    </aside>
     <section id="driving-dash" aria-label="Driving instruments" hidden>
       <div class="driving-speed"><span id="car-speed">0</span> <span class="dash-unit">km/h</span></div>
       <div class="driving-readouts">
@@ -107,6 +112,7 @@
       <div class="map-legend">
         <span class="map-state-key">State border</span>
         <span class="map-road-key">Road</span>
+        <span class="map-route-key">Route</span>
         <span class="map-water-key">Water</span>
         <span class="map-city-key">City site</span>
         <span class="map-player-key">You</span>
@@ -151,6 +157,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=driving-controls-1"></script>
+  <script type="module" src="./src/main.js?v=mosaic-gps-1"></script>
 </body>
 </html>

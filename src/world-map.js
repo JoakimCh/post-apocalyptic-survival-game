@@ -1,11 +1,13 @@
-import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=mosaic-map-1';
+import { createMinimap } from './minimap.js?v=mosaic-gps-1';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=mosaic-gps-1';
+import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=mosaic-gps-1';
 import { roadsideStopAt } from './roadside-sites.js?v=mosaic-map-1';
 import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=mosaic-map-1';
 import { stateAt } from './world-definition.js?v=mosaic-map-1';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
-const headings = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const formatDistance = metres => metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${Math.round(metres / 5) * 5} m`;
 const label = { fuel: 'Fuel stop', motel: 'Motel', diner: 'Diner', works: 'Industrial site' };
 const colors = { grid: '#424c43', road: '#b7a47c', city: '#e5b474', stop: '#cdd0b3' };
 
@@ -14,6 +16,7 @@ export function createWorldMap(definition, playerPosition) {
   const dialog = document.querySelector('#map-dialog');
   const canvas = document.querySelector('#map-canvas');
   const context = canvas.getContext('2d');
+  const drawMinimap = createMinimap(document.querySelector('#minimap-canvas'), seed);
   const mapStatus = document.querySelector('#map-status');
   const waypointStatus = document.querySelector('#map-waypoint');
   const clearButton = document.querySelector('#map-clear');
@@ -29,6 +32,10 @@ export function createWorldMap(definition, playerPosition) {
   let zoom = 64;
   let waypoint;
   let marker;
+  let approaches;
+  let lastStart;
+  let planned;
+  let route;
   let lastCell;
   let refreshDistance = 0;
   let hits = [];
@@ -58,7 +65,7 @@ export function createWorldMap(definition, playerPosition) {
 
   function updatePlayer(now = 0) {
     if (now && now < refreshDistance) return;
-    refreshDistance = now + 350;
+    refreshDistance = now + 120;
     const player = playerPosition();
     const point = regionAtWorld(player.x, player.z, seed);
     const key = cellKey(point.u, point.v);
@@ -70,21 +77,54 @@ export function createWorldMap(definition, playerPosition) {
         try { localStorage.setItem(progressKey, JSON.stringify([...visited])); } catch { /* optional storage */ }
       }
     }
-    marker = { ...point, yaw: player.yaw };
+    marker = { ...point, ...player };
     if (waypoint) {
-      const dx = waypoint.x - player.x;
-      const dz = waypoint.z - player.z;
-      const metres = Math.hypot(dx, dz);
-      const direction = headings[(Math.round(Math.atan2(dx, -dz) * 4 / Math.PI) + 8) % 8];
+      const start = nearestRoad(point, seed);
+      if (!lastStart || lastStart.edge !== start.edge || Math.abs(lastStart.along - start.along) > 0.055) {
+        planned = planRoadRoute(start, approaches, seed);
+        lastStart = start;
+      }
+      route = planned ? [start.snap, ...planned.slice(planned.length === 1 ? 0 : 1)] : null;
       const city = waypoint.id && states.find(state => state.city?.id === waypoint.id)?.city;
       const name = city ? cityName(city) : waypoint.name;
-      const distance = metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${Math.round(metres)} m`;
-      waypointStatus.textContent = `${name} · ${distance}${metres >= 30 ? ` ${direction}` : ''}`;
+      const metres = Math.hypot(waypoint.x - player.x, waypoint.z - player.z);
+      const { turn, distance } = routeInstructions(route ?? []);
+      const roadOffset = start.offset * REGION_SIZE;
+      let wrongWay = false;
+      if (player.driving && route?.length > 1) {
+        const a = route[0];
+        const b = route[1];
+        const length = Math.hypot(b.u - a.u, b.v - a.v);
+        if (length > 0.03) {
+          const sample = Math.min(1, 0.045 / length);
+          const onRoad = worldAtRegion(a.u, a.v, seed);
+          const ahead = worldAtRegion(a.u + (b.u - a.u) * sample, a.v + (b.v - a.v) * sample, seed);
+          const dx = ahead.x - onRoad.x;
+          const dz = ahead.z - onRoad.z;
+          wrongWay = (dx * Math.sin(player.yaw) + dz * Math.cos(player.yaw)) / Math.hypot(dx, dz) > 0.65;
+        }
+      }
+      let guidance;
+      if (metres < 25) guidance = 'Arrived';
+      else if (!route) guidance = `Waypoint · ${formatDistance(metres)} direct`;
+      else if (distance < 28) guidance = `Waypoint off road · ${formatDistance(metres)}`;
+      else if (roadOffset > 46 && player.driving) guidance = `Join road · ${formatDistance(roadOffset)}`;
+      else if (wrongWay) guidance = 'Turn around';
+      else if (turn) guidance = turn.distance < 32 ? `Turn ${turn.direction}`
+        : `Turn ${turn.direction} in ${formatDistance(turn.distance)}`;
+      else guidance = `Continue · ${formatDistance(distance)}`;
+      waypointStatus.textContent = guidance;
+      waypointStatus.title = name;
     }
+    drawMinimap(marker, route, waypoint);
   }
 
   function setWaypoint(point) {
     waypoint = point ? { ...point, ...worldAtRegion(point.u, point.v, seed) } : null;
+    approaches = waypoint ? waypointRoads(waypoint, seed) : null;
+    lastStart = null;
+    planned = null;
+    route = null;
     destinations.value = waypoint?.id ?? '';
     clearButton.disabled = !waypoint;
     waypointStatus.hidden = !waypoint;
@@ -104,22 +144,10 @@ export function createWorldMap(definition, playerPosition) {
 
   function drawReservoir(lake, px, py) {
     context.beginPath();
-    for (let i = 0; i <= 34; i++) {
-      const angle = i * Math.PI * 2 / 34;
-      const du = Math.cos(angle) * lake.radiusU;
-      const dv = Math.sin(angle) * lake.radiusV;
-      let low = 0;
-      let high = 1.24;
-      for (let j = 0; j < 6; j++) {
-        const r = (low + high) / 2;
-        if (reservoirDistance(lake.u + du * r, lake.v + dv * r, lake, seed) < 0.91) low = r;
-        else high = r;
-      }
-      const x = px(lake.u + du * low);
-      const y = py(lake.v + dv * low);
-      if (i === 0) context.moveTo(x, y);
-      else context.lineTo(x, y);
-    }
+    reservoirOutline(lake, seed).forEach(({ u, v }, i) => {
+      if (i === 0) context.moveTo(px(u), py(v));
+      else context.lineTo(px(u), py(v));
+    });
     context.closePath();
     context.fillStyle = '#356869';
     context.fill();
@@ -219,6 +247,29 @@ export function createWorldMap(definition, playerPosition) {
       }
       const city = state.city;
       if (city && inside(city)) hits.push({ ...city, name: cityName(city), type: 'city' });
+    }
+    if (route?.length) {
+      context.beginPath();
+      route.forEach(({ u, v }, i) => {
+        if (i === 0) context.moveTo(px(u), py(v));
+        else context.lineTo(px(u), py(v));
+      });
+      context.strokeStyle = '#4a371e';
+      context.lineWidth = 7;
+      context.stroke();
+      context.strokeStyle = '#ffc96e';
+      context.lineWidth = 4;
+      context.stroke();
+      const end = route.at(-1);
+      if (Math.hypot(end.u - waypoint.u, end.v - waypoint.v) > 0.012) {
+        context.beginPath();
+        context.moveTo(px(end.u), py(end.v));
+        context.lineTo(px(waypoint.u), py(waypoint.v));
+        context.setLineDash([4, 4]);
+        context.lineWidth = 2;
+        context.stroke();
+        context.setLineDash([]);
+      }
     }
     for (const target of hits) {
       if (target.type === 'water') continue;
