@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { WALL } from './modular-building.js?v=city-lighting-lab-3';
-import { roadsideBuildingHeight } from './roadside-sites.js?v=city-lighting-lab-3';
+import { WALL } from './modular-building.js?v=city-lighting-lab-4';
+import { roadsideBuildingHeight } from './roadside-sites.js?v=city-lighting-lab-4';
+
+const CEILING_LAMP_SLOTS = 2;
 
 export function configureDinerLighting(lighting, gallery, fixtures) {
   const site = gallery.buildings.find(site => site.buildings[0].type === 'diner');
@@ -14,17 +16,23 @@ export function configureDinerLighting(lighting, gallery, fixtures) {
     const distance = Math.hypot(lamp.x - x, lamp.z - z);
     return !nearest || distance < nearest.distance ? { lamp, distance } : nearest;
   }, null);
+  // A missing lamp gets zero range, which the shader treats as no light.
   const local = lamp => {
-    if (!lamp) return new THREE.Vector4(0, 0, 0, 1);
+    if (!lamp) return new THREE.Vector4(0, 0, 0, 0);
     return new THREE.Vector4(
       (lamp.x - x) * site.rightX, lamp.y - y - 0.11, (lamp.z - z) * site.backZ, lamp.range,
     );
   };
   const lamps = fixtures.filter(lamp => lamp.site === site);
   const ceiling = lamps.filter(lamp => lamp.kind === 'ceiling');
+  // The shader reads exactly CEILING_LAMP_SLOTS lamps, so pad or trim and say so if the count changes.
+  if (ceiling.length !== CEILING_LAMP_SLOTS) {
+    console.warn(`Diner has ${ceiling.length} ceiling lamps; the shader reads ${CEILING_LAMP_SLOTS}.`);
+  }
+  const ceilingLamps = Array.from({ length: CEILING_LAMP_SLOTS }, (_, i) => local(ceiling[i]));
   lighting.uniforms = {
     dinerLightPower: lighting.power,
-    dinerCeilingLamps: { value: ceiling.map(local) },
+    dinerCeilingLamps: { value: ceilingLamps },
     dinerEntryLamp: { value: local(lamps.find(lamp => lamp.kind === 'entrance')) },
     dinerStreetLamp: { value: local(street?.lamp) },
     dinerFloorY: { value: building.y },
@@ -51,7 +59,7 @@ export function applyDinerLighting(material, uniforms) {
     `);
     shader.fragmentShader = `
       uniform float dinerLightPower;
-      uniform vec4 dinerCeilingLamps[2];
+      uniform vec4 dinerCeilingLamps[${CEILING_LAMP_SLOTS}];
       uniform vec4 dinerEntryLamp;
       uniform vec4 dinerStreetLamp;
       uniform vec3 dinerRoom;
@@ -61,7 +69,7 @@ export function applyDinerLighting(material, uniforms) {
       float dinerLamp(vec4 lamp, vec3 faceNormal) {
         vec3 offset = lamp.xyz - dinerPoint;
         float distanceSquared = dot(offset, offset);
-        float fade = max(0.0, 1.0 - distanceSquared / (lamp.w * lamp.w));
+        float fade = lamp.w > 0.0 ? max(0.0, 1.0 - distanceSquared / (lamp.w * lamp.w)) : 0.0;
         float facing = max(0.0, dot(faceNormal, offset) * inversesqrt(max(distanceSquared, 0.01)));
         return facing * fade * fade / (1.0 + 0.055 * distanceSquared);
       }

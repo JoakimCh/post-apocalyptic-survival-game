@@ -1,9 +1,9 @@
-import { cityGallery, galleryBuildingsForChunk, galleryClearing } from './city-gallery.js?v=city-lighting-lab-3';
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=city-lighting-lab-3';
-import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=city-lighting-lab-3';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=city-lighting-lab-3';
-import { createHorizonGrid } from './horizon-grid.js?v=city-lighting-lab-3';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=city-lighting-lab-3';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing } from './city-gallery.js?v=city-lighting-lab-4';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=city-lighting-lab-4';
+import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=city-lighting-lab-4';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=city-lighting-lab-4';
+import { createHorizonGrid } from './horizon-grid.js?v=city-lighting-lab-4';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=city-lighting-lab-4';
 
 let region;
 let horizon;

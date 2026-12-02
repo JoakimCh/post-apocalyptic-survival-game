@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { configureDinerLighting } from './diner-lighting.js?v=city-lighting-lab-3';
-import { createRoomLighting } from './city-surface-lighting.js?v=city-lighting-lab-3';
-import { modularStoreyHeights } from './modular-building.js?v=city-lighting-lab-3';
-import { smoothstep } from './world-time.js?v=city-lighting-lab-3';
+import { configureDinerLighting } from './diner-lighting.js?v=city-lighting-lab-4';
+import { createRoomLighting } from './city-surface-lighting.js?v=city-lighting-lab-4';
+import { modularStoreyHeights } from './modular-building.js?v=city-lighting-lab-4';
+import { smoothstep } from './world-time.js?v=city-lighting-lab-4';
 
 const ACTIVE_LIGHTS = 8;
 const FADE_SECONDS = 0.26;
@@ -193,6 +193,14 @@ export function createCityLighting(gallery, scene, pavementLight = { value: 0 },
     all.visible = allMode && realPower > 0.001;
     nearby.visible = mode === 'balanced' && realPower > 0.001 && Math.hypot(x, z) < 145;
     weights.fill(0);
+    if (!nearby.visible) {
+      // Forget the old assignments so switching back to Balanced fades in from zero.
+      for (const slot of pool) {
+        slot.index = -1;
+        slot.weight = 0;
+        slot.light.intensity = 0;
+      }
+    }
 
     if (all.visible) {
       weights.fill(realPower / power);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { modularStoreyHeights } from './modular-building.js?v=city-lighting-lab-3';
-import { roadsideModularParts } from './roadside-sites.js?v=city-lighting-lab-3';
+import { modularStoreyHeights } from './modular-building.js?v=city-lighting-lab-4';
+import { roadsideModularParts } from './roadside-sites.js?v=city-lighting-lab-4';
 
 // Lamp-only lighting. The normal materials still render the day/night sky and headlights.
 export function createRoomLighting(gallery, power) {
