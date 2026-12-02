@@ -1,9 +1,8 @@
-import { bridgeDeck, bridgeSurface } from './regional-layout.js?v=roadside-stops-1';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CAR_LENGTH, CAR_WIDTH, RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=roadside-stops-1';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, indices, terrainAt } from './terrain.js?v=roadside-stops-1';
+import { CAR_LENGTH, CAR_WIDTH, RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=mosaic-map-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, indices, terrainAt } from './terrain.js?v=mosaic-map-1';
 
-import { createDrivetrain } from './drivetrain.js?v=roadside-stops-1';
+import { createDrivetrain } from './drivetrain.js?v=mosaic-map-1';
 
 const STEP = 1 / 60;
 const TRIANGLES = Uint32Array.from(indices);
@@ -30,15 +29,6 @@ export function createRapierDrive(car, groundY, wheelLayout, seed, region) {
   const originX = car.x;
   const originZ = car.z;
   world.timestep = STEP;
-  const canyon = region?.kind === 'canyon';
-  if (canyon) {
-    const { vertices, triangles } = bridgeDeck(region);
-    for (let i = 0; i < vertices.length; i += 3) {
-      vertices[i] -= originX;
-      vertices[i + 2] -= originZ;
-    }
-    world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, triangles).setFriction(0.75));
-  }
   const chassis = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
     .setTranslation(0, groundY + WHEEL_RADIUS + SUSPENSION_REST - WHEEL_ANCHOR + 0.05, 0)
     .setRotation(yawRotation(car.yaw))
@@ -145,8 +135,7 @@ export function createRapierDrive(car, groundY, wheelLayout, seed, region) {
       pose.slide = Math.min(1, Math.abs(x * forwardZ - z * forwardX) / 5);
       for (const [i, wheel] of wheelLayout.entries()) {
         const hit = vehicle.wheelIsInContact(i) ? vehicle.wheelContactPoint(i, contact) : null;
-        const paved = hit && terrainAt(hit.x + originX, hit.z + originZ, seed, region).roadDistance <= ROAD_HALF_WIDTH &&
-          (!canyon || !(bridgeSurface(hit.x + originX, hit.z + originZ, region) > hit.y + 0.5));
+        const paved = hit && terrainAt(hit.x + originX, hit.z + originZ, seed, region).roadDistance <= ROAD_HALF_WIDTH;
         const rearLocked = handbrake && !wheel.front;
         const slip = rearLocked ? (paved ? 0.70 : 0.56) : (paved ? 1.85 : 1.05);
         const sideGrip = rearLocked ? (paved ? 0.22 : 0.16) : (paved ? 1.12 : 0.78);

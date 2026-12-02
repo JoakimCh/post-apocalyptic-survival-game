@@ -1,18 +1,19 @@
 # Post-apocalyptic survival game
 
-An original 3D post-apocalyptic world explorer for desktop and touch browsers. Fly over seeded terrain or drive its worn valley roads. The current build has settlement sites, winding valley roads with guardrails on exposed slopes, and procedurally generated compact, sedan, pickup, and van wrecks. The player drives a black wasteland muscle car. Buildings, survivors, caves, and scavenging are planned.
+An original 3D post-apocalyptic world explorer for desktop and touch browsers. Fly over Mosaic's seeded mountain ranges and reservoirs or drive through its valleys past roadside fuel stops, motels, diners, and small industrial sites. A world map shows state borders and reserved city sites. Cities, survivors, caves, and scavenging are planned.
 
 ## Play
 
 Open the [hosted explorer](https://joakimch.github.io/post-apocalyptic-survival-game/) in a browser with WebGL 2 and import map support.
 
 - **Fly** with WASD or the arrow keys. Use Q/E to descend or ascend, hold Shift to fly faster, and drag to look around. Touch devices show on-screen flight controls.
-- **Drive** with the **Drive car** button or F. The car starts near the first settlement site and stays where you leave it during the session. Use WASD, the arrows, or the touch pad to accelerate, brake or reverse, and steer. The dashboard shows speed in km/h, automatic gear, and engine RPM. Use **Mute** to silence the synthesized engine and tire audio. Choose **Exit car** or press F to return to flight.
+- **Drive** with the **Drive car** button or F. The car starts on the approach to a roadside stop and stays where you leave it during the session. Use WASD, the arrows, or the touch pad to accelerate, brake or reverse, and steer. The dashboard shows speed in km/h, automatic gear, and engine RPM. Use **Mute** to silence the synthesized engine and tire audio. Choose **Exit car** or press F to return to flight.
+- **Map** with the **Map** button or M. Pan and zoom to see state borders, city sites, lakes, and roads. Tap the map or choose a city site to mark a waypoint. Discovered places are saved per seed.
 - **Gamepad:** Pair your Bluetooth controller with the device, then press a button in the open Explorer. **A** accelerates, **B** brakes and reverses, **Y** pulls the handbrake, and the **D-pad** steers. **Start** switches between driving and flight. In flight, use the D-pad or left stick to move, the right stick to look, and A/B or the shoulder buttons to climb and descend. If gamepad-only entry leaves sound silent, tap **Drive car** on the page once to enable browser audio.
 - **Explore and share** with **Menu**. Adjust time, weather, and draw distances. The FPS counter stays visible when the menu is collapsed. Add `?seed=42` for a different reproducible landscape. The URL preserves your view and settings. **Photo mode** freezes the camera and time for a shareable shot. Tap the landscape or press Escape to restore hidden photo controls.
 - **Benchmark** with **Run benchmark**. The explorer warms up, flies a repeatable 12-second valley route, and reports frame times, terrain streaming backlog, and rendering workload. Use **Copy report** to capture settings and render resolution alongside the results. Keep the tab in front and the viewport stable during the run.
 
-Terrain distance ranges from 256 to 3,072 metres, with a default of 512. Object distance ranges from 64 to 1,024 metres, with a default of 160, and is limited by visible terrain. Rapier handles the car's suspension, lower grip off the pavement, and collisions with wrecks and guardrails. Sand-filled breaks in the asphalt are visual. If Rapier cannot load, the basic driving controller is available.
+Terrain distance ranges from 256 to 3,072 metres, with a 2,048 metre default for new views. Object distance ranges from 64 to 1,024 metres, with a default of 160, and is limited by visible terrain. Rapier handles the car's suspension, lower grip off the pavement, and collisions with buildings, wrecks, and guardrails. Sand-filled breaks in the asphalt are visual. If Rapier cannot load, the basic driving controller is available.
 
 ## Develop locally
 

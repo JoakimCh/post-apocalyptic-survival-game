@@ -1,0 +1,372 @@
+import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=mosaic-map-1';
+import { roadsideStopAt } from './roadside-sites.js?v=mosaic-map-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=mosaic-map-1';
+import { stateAt } from './world-definition.js?v=mosaic-map-1';
+
+const MIN_ZOOM = 14;
+const MAX_ZOOM = 460;
+const headings = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const label = { fuel: 'Fuel stop', motel: 'Motel', diner: 'Diner', works: 'Industrial site' };
+const colors = { grid: '#424c43', road: '#b7a47c', city: '#e5b474', stop: '#cdd0b3' };
+
+export function createWorldMap(definition, playerPosition) {
+  const { seed, states } = definition;
+  const dialog = document.querySelector('#map-dialog');
+  const canvas = document.querySelector('#map-canvas');
+  const context = canvas.getContext('2d');
+  const mapStatus = document.querySelector('#map-status');
+  const waypointStatus = document.querySelector('#map-waypoint');
+  const clearButton = document.querySelector('#map-clear');
+  const destinations = document.querySelector('#map-destinations');
+  const visited = new Set();
+  const progressKey = `mosaic-map-visited-v1:${seed}`;
+  try {
+    const saved = JSON.parse(localStorage.getItem(progressKey) ?? '[]');
+    if (Array.isArray(saved)) for (const cell of saved.slice(-4096)) if (typeof cell === 'string') visited.add(cell);
+  } catch { /* play still works with browser storage disabled */ }
+
+  let center;
+  let zoom = 64;
+  let waypoint;
+  let marker;
+  let lastCell;
+  let refreshDistance = 0;
+  let hits = [];
+  let queued = false;
+  const pointers = new Map();
+  let dragged = false;
+  const cellKey = (u, v) => `${Math.floor(u)},${Math.floor(v)}`;
+  const known = point => visited.has(cellKey(point.u, point.v));
+  const cityName = city => known(city) ? city.name : 'City site';
+
+  function districtVisited(dx, dz) {
+    for (let row = 0; row < DISTRICT_SIZE; row++) {
+      for (let col = 0; col < DISTRICT_SIZE; col++) {
+        if (visited.has(cellKey(dx * DISTRICT_SIZE + col, dz * DISTRICT_SIZE + row))) return true;
+      }
+    }
+    return false;
+  }
+
+  function updateDestinations() {
+    destinations.length = 1;
+    for (const state of states) {
+      if (state.city) destinations.add(new Option(`${state.name} · ${cityName(state.city)}`, state.city.id));
+    }
+    destinations.value = waypoint?.id ?? '';
+  }
+
+  function updatePlayer(now = 0) {
+    if (now && now < refreshDistance) return;
+    refreshDistance = now + 350;
+    const player = playerPosition();
+    const point = regionAtWorld(player.x, player.z, seed);
+    const key = cellKey(point.u, point.v);
+    if (key !== lastCell) {
+      lastCell = key;
+      if (!visited.has(key)) {
+        if (visited.size >= 4096) visited.delete(visited.values().next().value);
+        visited.add(key);
+        try { localStorage.setItem(progressKey, JSON.stringify([...visited])); } catch { /* optional storage */ }
+      }
+    }
+    marker = { ...point, yaw: player.yaw };
+    if (waypoint) {
+      const dx = waypoint.x - player.x;
+      const dz = waypoint.z - player.z;
+      const metres = Math.hypot(dx, dz);
+      const direction = headings[(Math.round(Math.atan2(dx, -dz) * 4 / Math.PI) + 8) % 8];
+      const city = waypoint.id && states.find(state => state.city?.id === waypoint.id)?.city;
+      const name = city ? cityName(city) : waypoint.name;
+      const distance = metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${Math.round(metres)} m`;
+      waypointStatus.textContent = `${name} · ${distance}${metres >= 30 ? ` ${direction}` : ''}`;
+    }
+  }
+
+  function setWaypoint(point) {
+    waypoint = point ? { ...point, ...worldAtRegion(point.u, point.v, seed) } : null;
+    destinations.value = waypoint?.id ?? '';
+    clearButton.disabled = !waypoint;
+    waypointStatus.hidden = !waypoint;
+    if (!waypoint) waypointStatus.textContent = '';
+    updatePlayer();
+    schedule();
+  }
+
+  function schedule() {
+    if (!dialog.open || queued) return;
+    queued = true;
+    requestAnimationFrame(() => {
+      queued = false;
+      if (dialog.open) render();
+    });
+  }
+
+  function drawReservoir(lake, px, py) {
+    context.beginPath();
+    for (let i = 0; i <= 34; i++) {
+      const angle = i * Math.PI * 2 / 34;
+      const du = Math.cos(angle) * lake.radiusU;
+      const dv = Math.sin(angle) * lake.radiusV;
+      let low = 0;
+      let high = 1.24;
+      for (let j = 0; j < 6; j++) {
+        const r = (low + high) / 2;
+        if (reservoirDistance(lake.u + du * r, lake.v + dv * r, lake, seed) < 0.91) low = r;
+        else high = r;
+      }
+      const x = px(lake.u + du * low);
+      const y = py(lake.v + dv * low);
+      if (i === 0) context.moveTo(x, y);
+      else context.lineTo(x, y);
+    }
+    context.closePath();
+    context.fillStyle = '#356869';
+    context.fill();
+    context.strokeStyle = '#528f92';
+    context.lineWidth = 1;
+    context.stroke();
+  }
+
+  function render() {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height) return;
+    const ratio = Math.min(window.devicePixelRatio, 2);
+    const w = Math.round(width * ratio);
+    const h = Math.round(height * ratio);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.fillStyle = '#212921';
+    context.fillRect(0, 0, width, height);
+    const px = u => width / 2 + (u - center.u) * zoom;
+    const py = v => height / 2 + (v - center.v) * zoom;
+    const left = Math.floor(center.u - width / (2 * zoom));
+    const right = Math.ceil(center.u + width / (2 * zoom));
+    const top = Math.floor(center.v - height / (2 * zoom));
+    const bottom = Math.ceil(center.v + height / (2 * zoom));
+    hits = [];
+    const inside = p => p.u >= left && p.u <= right && p.v >= top && p.v <= bottom;
+    if (zoom >= 23) {
+      for (let v = top; v < bottom; v++) {
+        for (let u = left; u < right; u++) {
+          const cell = mosaicCellAt(u + 0.5, v + 0.5, seed);
+          context.fillStyle = cell.plain ? '#3b4332' : cell.reservoir ? '#343c34'
+            : cell.missingU !== null || cell.missingV !== null ? '#39342e' : '#2d342b';
+          context.fillRect(px(u), py(v), zoom + 0.5, zoom + 0.5);
+        }
+      }
+    }
+    for (const state of states) {
+      context.fillStyle = '#c49c5420';
+      context.fillRect(px(state.left), py(state.top), (state.right - state.left) * zoom, (state.bottom - state.top) * zoom);
+    }
+    if (zoom >= 18) {
+      context.beginPath();
+      for (let u = left; u <= right; u++) { context.moveTo(px(u), 0); context.lineTo(px(u), height); }
+      for (let v = top; v <= bottom; v++) { context.moveTo(0, py(v)); context.lineTo(width, py(v)); }
+      context.strokeStyle = colors.grid;
+      context.lineWidth = 1;
+      context.stroke();
+    }
+    context.beginPath();
+    for (let v = top; v <= bottom; v++) {
+      for (let u = left; u <= right; u++) {
+        if (u < right && mosaicRoadOpen(u + 0.5, v, true, seed)) {
+          context.moveTo(px(u), py(v)); context.lineTo(px(u + 1), py(v));
+        }
+        if (v < bottom && mosaicRoadOpen(u, v + 0.5, false, seed)) {
+          context.moveTo(px(u), py(v)); context.lineTo(px(u), py(v + 1));
+        }
+      }
+    }
+    context.lineWidth = zoom >= 45 ? 1.6 : 0.9;
+    context.strokeStyle = colors.road;
+    context.stroke();
+
+    for (let dz = Math.floor(top / DISTRICT_SIZE); dz <= Math.floor(bottom / DISTRICT_SIZE); dz++) {
+      for (let dx = Math.floor(left / DISTRICT_SIZE); dx <= Math.floor(right / DISTRICT_SIZE); dx++) {
+        const { lakeU, lakeV } = mosaicDistrictAt(dx, dz, seed);
+        if (lakeU !== null) {
+          const lake = reservoirAt(lakeU, lakeV, seed);
+          if (inside(lake)) {
+            drawReservoir(lake, px, py);
+            hits.push({ ...lake, name: known(lake) ? 'Discovered reservoir' : 'Reservoir', type: 'water' });
+          }
+        }
+        if (zoom >= 67 && districtVisited(dx, dz)) {
+          const stop = roadsideStopAt(dx, dz, seed, definition);
+          if (stop && inside(stop) && known(stop)) {
+            hits.push({ u: stop.u, v: stop.v, name: label[stop.buildings[0].type], type: 'stop' });
+          }
+        }
+      }
+    }
+    for (const state of states) {
+      if (state.right < left || state.left > right || state.bottom < top || state.top > bottom) continue;
+      context.lineWidth = 2;
+      context.strokeStyle = '#d7ad62';
+      context.setLineDash([7, 4]);
+      context.strokeRect(px(state.left), py(state.top), (state.right - state.left) * zoom, (state.bottom - state.top) * zoom);
+      context.setLineDash([]);
+      if (zoom >= 20) {
+        context.font = 'bold 13px system-ui';
+        context.fillStyle = '#f0ca88';
+        context.fillText(state.name, px(state.left) + 6, py(state.top) + 17);
+      }
+      const city = state.city;
+      if (city && inside(city)) hits.push({ ...city, name: cityName(city), type: 'city' });
+    }
+    for (const target of hits) {
+      if (target.type === 'water') continue;
+      const x = px(target.u);
+      const y = py(target.v);
+      context.fillStyle = colors[target.type];
+      const size = target.type === 'city' ? 8 : 5;
+      context.fillRect(x - size / 2, y - size / 2, size, size);
+      if (zoom >= 34) {
+        context.font = '12px system-ui';
+        context.strokeStyle = '#1c241f';
+        context.lineWidth = 3;
+        context.strokeText(target.name, x + 9, y + 13);
+        context.fillText(target.name, x + 9, y + 13);
+      }
+    }
+    if (waypoint) {
+      context.strokeStyle = '#e36958';
+      context.lineWidth = 2;
+      context.beginPath();
+      context.arc(px(waypoint.u), py(waypoint.v), 10, 0, Math.PI * 2);
+      context.stroke();
+    }
+    context.save();
+    context.translate(px(marker.u), py(marker.v));
+    context.rotate(-marker.yaw);
+    context.fillStyle = '#f9efc9';
+    context.strokeStyle = '#242622';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(0, -10);
+    context.lineTo(7, 7);
+    context.lineTo(0, 3);
+    context.lineTo(-7, 7);
+    context.closePath();
+    context.stroke();
+    context.fill();
+    context.restore();
+    const state = stateAt(definition, marker.u, marker.v);
+    mapStatus.textContent = `${state?.name ?? 'Open country'} · ${Math.floor(marker.u)}, ${Math.floor(marker.v)}`;
+  }
+
+  function zoomAt(factor, x = canvas.clientWidth / 2, y = canvas.clientHeight / 2) {
+    const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * factor));
+    center.u += (x - canvas.clientWidth / 2) * (1 / zoom - 1 / next);
+    center.v += (y - canvas.clientHeight / 2) * (1 / zoom - 1 / next);
+    zoom = next;
+    schedule();
+  }
+
+  function showStates() {
+    const left = Math.min(...states.map(state => state.left));
+    const right = Math.max(...states.map(state => state.right));
+    const top = Math.min(...states.map(state => state.top));
+    const bottom = Math.max(...states.map(state => state.bottom));
+    center = { u: (left + right) / 2, v: (top + bottom) / 2 };
+    zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, (canvas.clientWidth - 34) / (right - left),
+      (canvas.clientHeight - 34) / (bottom - top)));
+    schedule();
+  }
+
+  const position = event => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
+  const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    if (!pointers.size) dragged = false;
+    pointers.set(event.pointerId, position(event));
+    canvas.setPointerCapture(event.pointerId);
+    if (pointers.size > 1) dragged = true;
+  });
+  canvas.addEventListener('pointermove', event => {
+    const old = pointers.get(event.pointerId);
+    if (!old) return;
+    const next = position(event);
+    if (pointers.size === 2) {
+      const other = [...pointers].find(([id]) => id !== event.pointerId)[1];
+      const before = gap(next, other);
+      const after = gap(old, other);
+      if (before > 5 && after > 5) zoomAt(before / after, (next.x + other.x) / 2, (next.y + other.y) / 2);
+    } else {
+      if (gap(old, next) > 2) dragged = true;
+      center.u -= (next.x - old.x) / zoom;
+      center.v -= (next.y - old.y) / zoom;
+      schedule();
+    }
+    pointers.set(event.pointerId, next);
+  });
+  canvas.addEventListener('pointerup', event => {
+    pointers.delete(event.pointerId);
+    if (dragged) return;
+    const { x, y } = position(event);
+    const u = center.u + (x - canvas.clientWidth / 2) / zoom;
+    const v = center.v + (y - canvas.clientHeight / 2) / zoom;
+    const target = hits.find(p => Math.hypot(p.u - u, p.v - v) * zoom < (p.type === 'water' ? zoom * 0.2 : 13));
+    setWaypoint(target ?? { u, v, name: 'Waypoint' });
+  });
+  for (const event of ['lostpointercapture', 'pointercancel']) {
+    canvas.addEventListener(event, event => pointers.delete(event.pointerId));
+  }
+  canvas.addEventListener('wheel', event => {
+    event.preventDefault();
+    const { x, y } = position(event);
+    zoomAt(event.deltaY < 0 ? 1.22 : 1 / 1.22, x, y);
+  }, { passive: false });
+  canvas.addEventListener('keydown', event => {
+    const directions = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+    const step = directions[event.key];
+    if (!step) return;
+    event.preventDefault();
+    center.u += step[0] * 60 / zoom;
+    center.v += step[1] * 60 / zoom;
+    schedule();
+  });
+  document.querySelector('#map-minus').addEventListener('click', () => zoomAt(1 / 1.35));
+  document.querySelector('#map-plus').addEventListener('click', () => zoomAt(1.35));
+  document.querySelector('#map-center').addEventListener('click', () => {
+    updatePlayer();
+    center = { ...marker };
+    schedule();
+  });
+  document.querySelector('#map-states').addEventListener('click', showStates);
+  destinations.addEventListener('change', () => {
+    const city = states.find(state => state.city?.id === destinations.value)?.city;
+    if (city) {
+      center = { u: city.u, v: city.v };
+      setWaypoint({ ...city, name: cityName(city) });
+    } else setWaypoint(null);
+  });
+  clearButton.addEventListener('click', () => setWaypoint(null));
+  document.querySelector('#map-close').addEventListener('click', () => dialog.close());
+  window.addEventListener('resize', schedule);
+  dialog.addEventListener('close', () => pointers.clear());
+
+  return {
+    get open() { return dialog.open; },
+    update: updatePlayer,
+    toggle() {
+      if (dialog.open) dialog.close();
+      else {
+        updatePlayer();
+        updateDestinations();
+        dialog.showModal();
+        if (!center) showStates();
+        schedule();
+      }
+    },
+  };
+}

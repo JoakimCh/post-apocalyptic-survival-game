@@ -1,6 +1,6 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=roadside-stops-1';
-import { noise, randomAt } from './terrain-noise.js?v=roadside-stops-1';
-import { regionalTerrain } from './regional-layout.js?v=roadside-stops-1';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=mosaic-map-1';
+import { noise, randomAt } from './terrain-noise.js?v=mosaic-map-1';
+import { citySiteAt } from './world-definition.js?v=mosaic-map-1';
 
 export { noise, randomAt };
 
@@ -75,7 +75,6 @@ export function settlementSiteAt(regionX, regionZ, seed) {
 }
 
 export function terrainAt(x, z, seed, region) {
-  if (region?.kind === 'canyon') return regionalTerrain(x, z, region, ROAD_BED_HALF_WIDTH);
   // Sample a continuous warped regional grid so corridors remain connected across chunks.
   const { u, v } = regionAtWorld(x, z, seed);
   const ix = Math.round(u);
@@ -88,7 +87,9 @@ export function terrainAt(x, z, seed, region) {
   const openU = !cell || cell.missingU !== ix;
   const openV = !cell || cell.missingV !== iz;
   const valleyDistance = Math.min(openU ? dx : Infinity, openV ? dz : Infinity);
-  const upland = blend(35, 415, valleyDistance) * (1 - site) *
+  const city = citySiteAt(region, u, v);
+  const cityBlend = city ? 1 - blend(0.215, 0.414, Math.hypot(u - city.u, v - city.v)) : 0;
+  const upland = (1 - cityBlend) * blend(35, 415, valleyDistance) * (1 - site) *
     (cell?.plain ? 0.075 : cell?.reservoir ? 0.32 : 1);
   const floor = 17 + 35 * mix(noise(u / 3, v / 3, seed ^ 0x2fc14),
     noise(ix / 3, iz / 3, seed ^ 0x2fc14), site);
@@ -144,6 +145,10 @@ export function terrainAt(x, z, seed, region) {
       (openU ? lift(alongV, alongU - ix * REGION_SIZE, ix, false) * blend(142, 326, dz) : 0);
   }
   let height = base + roadLift + detail * (0.65 + 11 * upland) * (1 - site) * (1 - roadBlend) + outcrop - 2.3 * wash;
+  if (cityBlend > 0) {
+    const grade = 18.5 + 35 * noise(city.u / 3, city.v / 3, seed ^ 0x2fc14);
+    height = mix(height, grade, cityBlend);
+  }
   let submerged = false;
   if (cell?.reservoir) {
     const lake = reservoirAt(Math.floor(u), Math.floor(v), seed);
@@ -152,7 +157,7 @@ export function terrainAt(x, z, seed, region) {
     height = mix(bed, height, blend(0.93, 1.37, distance));
     submerged = height < lake.level + 0.18 && distance < 1;
   }
-  return { height, site, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance: valleyDistance, openU, openV, submerged };
+  return { height, site: Math.max(site, cityBlend), city, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance: valleyDistance, openU, openV, submerged };
 }
 
 export function heightAt(x, z, seed, region) {
@@ -274,9 +279,7 @@ export function buildChunk(cx, cz, seed, coarse = false, region) {
     const looseSand = Math.max(terrain.wash, 0.15 + 0.56 * noise(worldX / 93, worldZ / 93, seed ^ 0x76b04));
     const bedTone = 0.79 + 0.27 * terrain.bedEdge;
     positions.set([x, terrain.height, z], index);
-    if (region?.kind === 'canyon') {
-      roadCoordinates.set([worldX, terrain.mainAcross, terrain.branchAlong, terrain.branchAcross], i * 2);
-    } else if (region?.kind === 'mosaic') {
+    if (region?.kind === 'mosaic') {
       roadCoordinates.set([terrain.u * REGION_SIZE, terrain.v * REGION_SIZE, Number(terrain.openU), Number(terrain.openV)], i * 2);
     } else {
       roadCoordinates.set([terrain.u * REGION_SIZE, terrain.v * REGION_SIZE], i);

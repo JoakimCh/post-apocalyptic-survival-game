@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=roadside-stops-1">
+  <link rel="stylesheet" href="./src/style.css?v=mosaic-map-1">
   <script type="importmap">
     {
       "imports": {
@@ -45,19 +45,18 @@
           </div>
           <button type="button" id="enter-photo" class="photo-button">Photo mode</button>
           <div class="world-links">
-            <a id="classic-world" href="./" hidden>Classic landscape</a>
-            <a id="canyon-world" href="?world=canyon&amp;draw=10&amp;time=12&amp;weather=clear">Canyon region preview</a>
-            <a id="mosaic-world" href="?world=mosaic&amp;draw=18&amp;time=12&amp;weather=clear">Mosaic landscape</a>
-            <a id="alternate-seed" href="?world=canyon&amp;seed=20261202" hidden>Try the other seed</a>
+            <a id="alternate-seed" href="?seed=20261202&amp;draw=18&amp;time=12&amp;weather=clear">Try the other seed</a>
           </div>
           <button type="button" id="run-benchmark" class="photo-button">Run benchmark</button>
         </details>
       </header>
       <div class="hud-actions">
         <div id="fps" aria-label="Frames per second">— FPS</div>
+        <button type="button" id="open-map" class="photo-button" aria-haspopup="dialog" aria-keyshortcuts="M">Map</button>
         <button type="button" id="toggle-drive" class="photo-button">Drive car</button>
       </div>
     </div>
+    <output id="map-waypoint" hidden></output>
     <section id="driving-dash" aria-label="Driving instruments" hidden>
       <div class="driving-speed"><span id="car-speed">0</span> <span class="dash-unit">km/h</span></div>
       <div class="driving-readouts">
@@ -66,7 +65,7 @@
       </div>
       <button type="button" id="toggle-car-sound" class="photo-button">Mute</button>
     </section>
-    <p class="desktop-controls">WASD or arrows to fly · Drag to look · Q/E to descend/ascend · Shift to fly faster · F to drive</p>
+    <p class="desktop-controls">WASD or arrows to fly · Drag to look · Q/E to descend/ascend · Shift to fly faster · F to drive · M for map</p>
     <div class="touch-controls" aria-label="Flight controls">
       <div class="pad">
         <button data-key="KeyW" aria-label="Forward">↑</button>
@@ -87,6 +86,33 @@
     <input id="photo-link" aria-label="View link" type="url" readonly hidden>
     <span id="photo-status" role="status"></span>
   </div>
+  <dialog id="map-dialog" aria-labelledby="map-title">
+    <div class="map-layout">
+      <header class="map-toolbar">
+        <h2 id="map-title">World map</h2>
+        <output id="map-status"></output>
+        <button type="button" id="map-close" class="photo-button" autofocus>Close</button>
+      </header>
+      <canvas id="map-canvas" tabindex="0" aria-label="World grid showing state borders, roads, water, and city sites"></canvas>
+      <div class="map-controls">
+        <button type="button" id="map-minus" class="photo-button" aria-label="Zoom out">−</button>
+        <button type="button" id="map-plus" class="photo-button" aria-label="Zoom in">+</button>
+        <button type="button" id="map-center" class="photo-button">Center on me</button>
+        <button type="button" id="map-states" class="photo-button">All states</button>
+        <select id="map-destinations" aria-label="Choose a city site">
+          <option value="">Choose a city site</option>
+        </select>
+        <button type="button" id="map-clear" class="photo-button" disabled>Clear waypoint</button>
+      </div>
+      <div class="map-legend">
+        <span class="map-state-key">State border</span>
+        <span class="map-road-key">Road</span>
+        <span class="map-water-key">Water</span>
+        <span class="map-city-key">City site</span>
+        <span class="map-player-key">You</span>
+      </div>
+    </div>
+  </dialog>
   <section id="benchmark-panel" aria-label="Benchmark" hidden>
     <p id="benchmark-status" role="status">Preparing benchmark terrain…</p>
     <progress id="benchmark-progress" aria-label="Benchmark flight progress" hidden></progress>
@@ -125,6 +151,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=roadside-stops-1"></script>
+  <script type="module" src="./src/main.js?v=mosaic-map-1"></script>
 </body>
 </html>

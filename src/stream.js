@@ -1,4 +1,4 @@
-import { CHUNK_SIZE } from './terrain.js?v=roadside-stops-1';
+import { CHUNK_SIZE } from './terrain.js?v=mosaic-map-1';
 
 const chunkKey = (x, z) => `${x},${z}`;
 const chunkDetail = chunk => chunk.coarseProps ? 2 : chunk.coarse ? 1 : 0;

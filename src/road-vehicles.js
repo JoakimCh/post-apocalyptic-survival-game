@@ -1,12 +1,11 @@
-import { roadsideBlocksMove } from './roadside-sites.js?v=roadside-stops-1';
-import { mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=roadside-stops-1';
-import { BRIDGE_HALF_SPAN, BRIDGE_HALF_WIDTH, bridgeSurface, mainRoadZ } from './regional-layout.js?v=roadside-stops-1';
+import { roadsideBlocksMove } from './roadside-sites.js?v=mosaic-map-1';
+import { mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=mosaic-map-1';
 import {
   CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, heightAt,
   raisedRoad, randomAt, regionAtWorld, worldAtRegion,
-} from './terrain.js?v=roadside-stops-1';
+} from './terrain.js?v=mosaic-map-1';
 
-import { TOP_SPEED } from './drivetrain.js?v=roadside-stops-1';
+import { TOP_SPEED } from './drivetrain.js?v=mosaic-map-1';
 
 const SLOTS_PER_ROAD = 8;
 export const CAR_WIDTH = 1.8;
@@ -21,22 +20,6 @@ export const WRECK_TYPES = [
 export function wrecksForChunk(cx, cz, seed, region) {
   const left = cx * CHUNK_SIZE;
   const top = cz * CHUNK_SIZE;
-  if (region?.kind === 'canyon') {
-    const wrecks = [];
-    const spacing = 144;
-    for (let slot = Math.floor(left / spacing); slot <= Math.floor((left + CHUNK_SIZE) / spacing); slot++) {
-      if (randomAt(slot, 0, seed ^ 0x2392a) > 0.48) continue;
-      const x = (slot + 0.2 + 0.6 * randomAt(slot, 1, seed)) * spacing;
-      if (x < left || x >= left + CHUNK_SIZE || Math.abs(x - region.crossingX) < 160 ||
-          Math.abs(x - region.branchX) < 30) continue;
-      const side = randomAt(slot, 2, seed) < 0.5 ? -1 : 1;
-      const z = mainRoadZ(x, region) + side * (ROAD_HALF_WIDTH + ROAD_SHOULDER + 2.1);
-      if (z < top || z >= top + CHUNK_SIZE) continue;
-      const yaw = Math.atan2(-2, mainRoadZ(x - 1, region) - mainRoadZ(x + 1, region)) + side * 0.2;
-      wrecks.push({ x, z, yaw, style: Math.floor(randomAt(slot, 3, seed) * WRECK_TYPES.length) });
-    }
-    return wrecks;
-  }
   const { u, v } = regionAtWorld(left + CHUNK_SIZE / 2, top + CHUNK_SIZE / 2, seed);
   const wrecks = [];
   const shoulder = (ROAD_HALF_WIDTH + ROAD_SHOULDER + 1.6) / REGION_SIZE;
@@ -84,25 +67,6 @@ function guardedRoad(along, lane, acrossX, side, seed) {
 export function guardrailsForChunk(cx, cz, seed, region) {
   const left = cx * CHUNK_SIZE;
   const top = cz * CHUNK_SIZE;
-  if (region?.kind === 'canyon') {
-    const rails = [];
-    const start = region.crossingX - BRIDGE_HALF_SPAN;
-    const end = region.crossingX + BRIDGE_HALF_SPAN;
-    if (left > end || left + CHUNK_SIZE <= start) return rails;
-    for (const side of [-1, 1]) {
-      const z = region.crossingZ + side * (BRIDGE_HALF_WIDTH - 0.18);
-      if (z < top || z >= top + CHUNK_SIZE) continue;
-      const y = region.bridgeHeight;
-      for (let ax = start; ax < end; ax += RAIL_STEP) {
-        const bx = Math.min(ax + RAIL_STEP, end);
-        const middle = (ax + bx) / 2;
-        if (middle >= left && middle < left + CHUNK_SIZE) {
-          rails.push({ a: { x: ax, y, z }, b: { x: bx, y, z } });
-        }
-      }
-    }
-    return rails;
-  }
   const { u, v } = regionAtWorld(left + CHUNK_SIZE / 2, top + CHUNK_SIZE / 2, seed);
   const rails = [];
   for (const acrossX of [true, false]) {
@@ -151,11 +115,6 @@ export function railSpan({ a, b }) {
 }
 
 export function parkedCar(seed, region, firstStop) {
-  if (region?.kind === 'canyon') {
-    const x = region.crossingX - 410;
-    const z = mainRoadZ(x, region) + ROAD_HALF_WIDTH * 0.5;
-    return { x, z, yaw: Math.atan2(-2, mainRoadZ(x - 1, region) - mainRoadZ(x + 1, region)), speed: 0 };
-  }
   if (firstStop) {
     const { u, v, acrossX } = firstStop;
     const along = acrossX ? u : v;
@@ -194,9 +153,7 @@ export function advanceCar(car, delta, throttle, steer, seed, wrecks, region, ob
   const z = car.z - Math.cos(car.yaw) * car.speed * delta;
   const distance = Math.abs(car.speed) * delta;
   if (distance === 0) return;
-  const roadHeight = (px, pz) => Math.max(heightAt(px, pz, seed, region),
-    region?.kind === 'canyon' ? bridgeSurface(px, pz, region) : -Infinity);
-  const climb = roadHeight(x, z) - roadHeight(car.x, car.z);
+  const climb = heightAt(x, z, seed, region) - heightAt(car.x, car.z, seed, region);
   const hitsWreck = wrecks.some(wreck => {
     const next = Math.hypot(wreck.x - x, wreck.z - z);
     return next < 2.65 && next < Math.hypot(wreck.x - car.x, wreck.z - car.z);

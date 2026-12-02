@@ -1,20 +1,20 @@
-import { createRoadsideModels } from './roadside-models.js?v=roadside-stops-1';
-import { roadsideColliders, roadsideStopAt, sitePoint } from './roadside-sites.js?v=roadside-stops-1';
-import { createMosaicWater } from './mosaic-features.js?v=roadside-stops-1';
-import { bridgeSurface, createRegionalLayout, mainRoadZ } from './regional-layout.js?v=roadside-stops-1';
-import { addRegionalFeatures } from './regional-features.js?v=roadside-stops-1';
+import { createWorldDefinition } from './world-definition.js?v=mosaic-map-1';
+import { createWorldMap } from './world-map.js?v=mosaic-map-1';
+import { createRoadsideModels } from './roadside-models.js?v=mosaic-map-1';
+import { roadsideColliders, roadsideStopAt, sitePoint } from './roadside-sites.js?v=mosaic-map-1';
+import { createMosaicWater } from './mosaic-features.js?v=mosaic-map-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, coarseIndices, heightAt, indices, meshHeight, settlementSiteAt, terrainAt, worldAtRegion } from './terrain.js?v=roadside-stops-1';
-import { ChunkStream } from './stream.js?v=roadside-stops-1';
-import { createTerrainMaterials } from './surface.js?v=roadside-stops-1';
-import { createVegetation } from './vegetation.js?v=roadside-stops-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, coarseIndices, heightAt, indices, meshHeight, terrainAt, worldAtRegion } from './terrain.js?v=mosaic-map-1';
+import { ChunkStream } from './stream.js?v=mosaic-map-1';
+import { createTerrainMaterials } from './surface.js?v=mosaic-map-1';
+import { createVegetation } from './vegetation.js?v=mosaic-map-1';
 import { createAtmosphere } from './sky.js?v=rock-relief-1';
-import { createDistantTerrain } from './distant-terrain.js?v=roadside-stops-1';
+import { createDistantTerrain } from './distant-terrain.js?v=mosaic-map-1';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
-import { RAIL_HEIGHT, RAIL_WIDTH, advanceCar, parkedCar, railSpan } from './road-vehicles.js?v=roadside-stops-1';
-import { createVehicleModels } from './vehicle-models.js?v=roadside-stops-1';
+import { RAIL_HEIGHT, RAIL_WIDTH, advanceCar, parkedCar, railSpan } from './road-vehicles.js?v=mosaic-map-1';
+import { createVehicleModels } from './vehicle-models.js?v=mosaic-map-1';
 import { createCarAudio } from './car-audio.js?v=driving-feel-1';
-import { createDrivetrain } from './drivetrain.js?v=roadside-stops-1';
+import { createDrivetrain } from './drivetrain.js?v=mosaic-map-1';
 import { createGamepadControls } from './gamepad-controls.js?v=gamepad-1';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js';
 import {
@@ -50,47 +50,35 @@ function start() {
   const seed = Number.isInteger(Number(seedParam)) && seedParam !== null
     ? Number(seedParam) | 0
     : 20261201;
-  const mode = params.get('world');
-  const canyon = mode === 'canyon';
-  const mosaic = mode === 'mosaic';
-  const region = canyon ? createRegionalLayout(seed) : mosaic ? { kind: 'mosaic' } : null;
-  document.querySelector('#classic-world').hidden = !region;
-  document.querySelector('#canyon-world').hidden = canyon;
-  document.querySelector('#mosaic-world').hidden = mosaic;
-  for (const link of document.querySelectorAll('.world-links a')) {
-    const target = new URL(link.href);
-    if (seedParam !== null) target.searchParams.set('seed', seed);
-    link.href = target.href;
-  }
+  const region = createWorldDefinition(seed);
   const alternateLink = document.querySelector('#alternate-seed');
-  alternateLink.hidden = !region;
-  if (region) {
-    alternateLink.href = `?world=${mode}&seed=${seed === 20261201 ? 20261202 : 20261201}&draw=${mosaic ? 18 : 10}&time=12&weather=clear`;
+  alternateLink.href = `?seed=${seed === 20261201 ? 20261202 : 20261201}&draw=18&time=12&weather=clear`;
+  // Links from earlier versions keep their camera framing in Mosaic.
+  if (params.has('world')) {
+    const url = new URL(location.href);
+    url.searchParams.delete('world');
+    history.replaceState(history.state, '', url);
   }
-  const drawDistance = { value: saved.drawRadius * CHUNK_SIZE };
+  const drawRadius = !params.has('draw') && saved.x === undefined && saved.z === undefined ? 16 : saved.drawRadius;
+  const drawDistance = { value: drawRadius * CHUNK_SIZE };
   let benchmark = null;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9a947f);
   const horizonColor = new THREE.Color();
   const updateAtmosphere = createAtmosphere(seed, scene, horizonColor);
   const updateDistantTerrain = createDistantTerrain(seed, scene, horizonColor, region);
-  if (canyon) addRegionalFeatures(scene, region, drawDistance);
-  const updateMosaicWater = mosaic ? createMosaicWater(scene, seed, drawDistance) : null;
+  const updateMosaicWater = createMosaicWater(scene, seed, drawDistance);
 
   const camera = new THREE.PerspectiveCamera(57, 1, 0.5, 6000);
   camera.rotation.order = 'YXZ';
-  const firstStop = mosaic ? roadsideStopAt(0, 0, seed, region) : null;
+  const firstStop = roadsideStopAt(0, 0, seed, region);
   const car = parkedCar(seed, region, firstStop);
-  const start = canyon ? { x: car.x - 55, z: car.z + 85 }
-    : mosaic ? worldAtRegion(2.55, 3.15, seed) : settlementSiteAt(0, 0, seed);
-  const startAltitude = mosaic ? 1020 : canyon ? 125 : 42;
-  const startPitch = mosaic ? -0.78 : canyon ? -0.26 : -0.24;
-  const startYaw = mosaic ? 0.40 : canyon ? -1.35 : Math.PI * 0.15;
+  const start = worldAtRegion(2.55, 3.15, seed);
   const x = saved.x ?? start.x;
   const z = saved.z ?? start.z;
   const groundY = heightAt(x, z, seed, region);
-  camera.position.set(x, saved.y ?? groundY + startAltitude, z);
-  camera.rotation.set(saved.pitch ?? startPitch, saved.yaw ?? startYaw, 0);
+  camera.position.set(x, saved.y ?? groundY + 1020, z);
+  camera.rotation.set(saved.pitch ?? -0.78, saved.yaw ?? 0.40, 0);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6));
   renderer.setClearColor(scene.background);
   const canvas = renderer.domElement;
@@ -144,8 +132,11 @@ function start() {
     return rails;
   }
   const vehicleModel = createVehicleModels();
-  const roadsideModel = mosaic ? createRoadsideModels() : null;
+  const roadsideModel = createRoadsideModels();
   let driving = false;
+  const map = createWorldMap(region, () => driving
+    ? { x: car.x, z: car.z, yaw: car.yaw }
+    : { x: camera.position.x, z: camera.position.z, yaw: camera.rotation.y });
   let loadingDrive = false;
   let physicsDrive;
   let vehiclePhysics;
@@ -159,14 +150,14 @@ function start() {
   scene.add(carMesh);
   let worker;
   try {
-    worker = new Worker(new URL('./terrain-worker.js?v=roadside-stops-1', import.meta.url), { type: 'module' });
-    if (region) worker.postMessage({ region });
+    worker = new Worker(new URL('./terrain-worker.js?v=mosaic-map-1', import.meta.url), { type: 'module' });
+    worker.postMessage({ region });
   } catch {
     showError('The browser could not start the terrain worker. Open the hosted explorer or serve it locally over HTTP.');
     return;
   }
   const stream = new ChunkStream({
-    radius: saved.drawRadius,
+    radius: drawRadius,
     detailRadius: 3,
     request: ({ x, z, coarse, coarseProps }) => worker.postMessage({ x, z, seed, coarse, coarseProps }),
     add: ({ x, z, positions, normals, colors, weights, horizon, roadCoordinates, coarse, coarseProps, scrub, snags, rocks, cacti, wrecks, guardrails, stops }) => {
@@ -176,7 +167,7 @@ function start() {
       geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
       geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       geometry.setAttribute('horizon', new THREE.BufferAttribute(horizon, 4));
-      geometry.setAttribute('roadCoordinates', new THREE.BufferAttribute(roadCoordinates, region ? 4 : 2));
+      geometry.setAttribute('roadCoordinates', new THREE.BufferAttribute(roadCoordinates, 4));
       if (!coarse) geometry.setAttribute('surfaceWeights', new THREE.BufferAttribute(weights, 3));
       const mesh = new THREE.Mesh(geometry, coarse ? materials.coarse : materials.detailed);
       mesh.position.set(x * CHUNK_SIZE, 0, z * CHUNK_SIZE);
@@ -273,6 +264,12 @@ function start() {
   ]);
   const held = (...codes) => codes.some(code => keyboard.has(code) || touch.has(code));
   addEventListener('keydown', event => {
+    if (event.code === 'KeyM' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey &&
+        !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)) {
+      if (toggleMap()) event.preventDefault();
+      return;
+    }
+    if (map.open) return;
     if (!benchmarkPanel.hidden) {
       if (event.code === 'Escape') {
         event.preventDefault();
@@ -350,7 +347,7 @@ function start() {
   objectDistance.value = saved.objectDistance;
   distance.min = MIN_DRAW_RADIUS;
   distance.max = MAX_DRAW_RADIUS;
-  distance.value = saved.drawRadius;
+  distance.value = drawRadius;
 
   let effectiveObjectDistance;
   function updateDistances() {
@@ -452,15 +449,26 @@ function start() {
     lookPointer = null;
   }
 
+  function toggleMap() {
+    if (loadingDrive || photoAspect !== null || !benchmarkPanel.hidden || !error.hidden) return false;
+    clearFlightInput();
+    map.toggle();
+    carAudio.setVisible(!map.open && !document.hidden);
+    return true;
+  }
+
+  document.querySelector('#open-map').addEventListener('click', toggleMap);
+  document.querySelector('#map-dialog').addEventListener('close', () => carAudio.setVisible(!document.hidden));
+
   async function toggleDrive() {
-    if (loadingDrive || photoAspect !== null || !benchmarkPanel.hidden || !error.hidden) return;
+    if (map.open || loadingDrive || photoAspect !== null || !benchmarkPanel.hidden || !error.hidden) return;
     if (!driving) {
       carAudio.unlock();
       loadingDrive = true;
       driveButton.disabled = true;
       driveButton.textContent = 'Loading car…';
       try {
-        vehiclePhysics ??= await import('./rapier-driving.js?v=roadside-stops-1');
+        vehiclePhysics ??= await import('./rapier-driving.js?v=mosaic-map-1');
         await vehiclePhysics.loadRapier();
         if (photoAspect === null && benchmarkPanel.hidden && error.hidden) {
           const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
@@ -558,14 +566,12 @@ function start() {
     if (driving || !error.hidden || photoAspect !== null || !benchmarkPanel.hidden) return;
     const now = performance.now();
     const home = { position: camera.position.clone(), rotation: camera.rotation.clone(), hour: worldHourAt(now) };
-    const from = canyon ? { x: region.crossingX - 1100, z: mainRoadZ(region.crossingX - 1100, region) }
-      : mosaic ? worldAtRegion(1.05, 2.7, seed) : worldAtRegion(0.18, 0.045, seed);
-    const to = canyon ? { x: region.crossingX + 1460, z: mainRoadZ(region.crossingX + 1460, region) }
-      : mosaic ? worldAtRegion(1.05, 0.48, seed) : worldAtRegion(2.40, 0.045, seed);
+    const from = worldAtRegion(1.05, 2.7, seed);
+    const to = worldAtRegion(1.05, 0.48, seed);
     const yaw = Math.atan2(from.x - to.x, from.z - to.z);
     const run = new FlightBenchmark(now, {
       build: new URL(import.meta.url).searchParams.get('v'),
-      ...(region && { route: canyon ? 'Canyon flight v1' : 'Mosaic flight v1' }),
+      route: 'Mosaic flight v1',
       seed, weather: 'clear', time: 12,
       terrainMetres: drawDistance.value,
       objectMetres: Number(objectDistance.value),
@@ -644,7 +650,7 @@ function start() {
     const chunk = stream.active.get(`${cx},${cz}`);
     const terrainY = chunk ? meshHeight(chunk.positions, x - chunk.x, z - chunk.z, chunk.coarse)
       : heightAt(x, z, seed, region);
-    return canyon ? Math.max(terrainY, bridgeSurface(x, z, region)) : terrainY;
+    return terrainY;
   }
 
   function updateCar(delta, now, pad) {
@@ -728,7 +734,7 @@ function start() {
   let fpsStart = previous;
   let frames = 0;
   document.addEventListener('visibilitychange', () => {
-    carAudio.setVisible(!document.hidden);
+    carAudio.setVisible(!document.hidden && !map.open);
     if (document.hidden) {
       if (benchmark) finishBenchmark('Benchmark cancelled because the game went into the background.');
       if (!driving) saveView();
@@ -739,6 +745,7 @@ function start() {
   renderer.setAnimationLoop(now => {
     const delta = Math.min(Math.max(0, now - previous) / 1000, 0.05);
     previous = now;
+    if (map.open) return;
     const flight = benchmark;
     const pad = pollGamepad();
     if (pad.toggleDrive && !flight && photoAspect === null && benchmarkPanel.hidden) toggleDrive();
@@ -778,7 +785,8 @@ function start() {
     stream.pump();
     updateVegetation(x, z, objectChunks, effectiveObjectDistance);
     updateDistantTerrain(x, z);
-    updateMosaicWater?.(x, z);
+    updateMosaicWater(x, z);
+    if (!flight && photoAspect === null) map.update(now);
     const worldHour = flight ? 12 : worldHourAt(now);
     updateAtmosphere(worldHour, flight ? 'clear' : weather.value, camera);
     renderer.render(scene, camera);
@@ -825,7 +833,7 @@ function start() {
       clock.textContent = clockLabel(worldHour);
       time.setAttribute('aria-valuetext', clock.textContent);
       if (document.activeElement !== time) time.value = Math.floor(hourOfDay(worldHour) * 4) / 4;
-      const landform = terrain.submerged ? 'Reservoir' : terrain.site >= 0.99 ? 'Settlement shelf'
+      const landform = terrain.submerged ? 'Reservoir' : terrain.city && terrain.site >= 0.99 ? 'City site' : terrain.site >= 0.99 ? 'Settlement shelf'
         : terrain.upland < 0.15 ? 'Valley floor'
           : 'Highlands';
       stats.textContent = stream.active.size
