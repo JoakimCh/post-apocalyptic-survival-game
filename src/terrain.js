@@ -1,6 +1,6 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=mosaic-gps-1';
-import { noise, randomAt } from './terrain-noise.js?v=mosaic-map-1';
-import { citySiteAt } from './world-definition.js?v=mosaic-map-1';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=perf-1';
+import { noise, randomAt } from './terrain-noise.js?v=perf-1';
+import { citySiteAt } from './world-definition.js?v=perf-1';
 
 export { noise, randomAt };
 
@@ -238,6 +238,7 @@ const fineGrid = makeGrid(1);
 const coarseGrid = makeGrid(4);
 export const indices = fineGrid.indices;
 export const coarseIndices = coarseGrid.indices;
+export const COARSE_VERTEX_COUNT = coarseGrid.points.length / 2;
 
 export function buildChunk(cx, cz, seed, coarse = false, region) {
   const { points } = coarse ? coarseGrid : fineGrid;

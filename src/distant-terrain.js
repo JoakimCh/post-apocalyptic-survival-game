@@ -1,15 +1,15 @@
-import { createHorizonGrid } from './horizon-grid.js?v=terrain-render-1';
-import { useEmptyPixels } from './foreground.js?v=terrain-render-1';
+import { useEmptyPixels } from './foreground.js?v=perf-1';
 import * as THREE from 'three';
-import { heightAt, HORIZON_GRID_STEP } from './terrain.js?v=mosaic-map-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=distance-controls-1';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js';
+import { HORIZON_GRID_STEP } from './terrain.js?v=perf-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=perf-1';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=perf-1';
 
 const GRID_STEP = HORIZON_GRID_STEP;
 const HALF_WIDTH = 4096;
 const ANCHOR_STEP = 512;
 
-export function createDistantTerrain(seed, scene, horizonColor, region, deferredBackground = false) {
+// The horizon heights come from the terrain worker. `requestGrid` asks it for a new window.
+export function createDistantTerrain(scene, horizonColor, requestGrid, deferredBackground = false) {
   const width = HALF_WIDTH * 2;
   const segments = width / GRID_STEP;
   const geometry = new THREE.PlaneGeometry(width, width, segments, segments).rotateX(-Math.PI / 2);
@@ -43,21 +43,41 @@ export function createDistantTerrain(seed, scene, horizonColor, region, deferred
   }
   scene.add(backdrop);
 
-  const updateGrid = createHorizonGrid(segments + 1, (x, z) => heightAt(x, z, seed, region));
-  const setHeight = positions.setY.bind(positions);
-  const setNormal = normals.setXYZ.bind(normals);
+  const stride = segments + 1;
+  // Stay hidden until the first heights arrive, so the sky shows instead of a flat plane.
+  backdrop.visible = false;
   let anchorX;
   let anchorZ;
-  return (worldX, worldZ) => {
-    const x = Math.round(worldX / ANCHOR_STEP) * ANCHOR_STEP;
-    const z = Math.round(worldZ / ANCHOR_STEP) * ANCHOR_STEP;
-    if (x === anchorX && z === anchorZ) return;
-    anchorX = x;
-    anchorZ = z;
-    backdrop.position.set(x, 0, z);
+  let requested = null;
+  let waiting = false;
 
-    updateGrid(x - HALF_WIDTH, z - HALF_WIDTH, setHeight, setNormal);
-    positions.needsUpdate = true;
-    normals.needsUpdate = true;
+  function send() {
+    if (waiting || !requested) return;
+    waiting = true;
+    requestGrid(requested.x - HALF_WIDTH, requested.z - HALF_WIDTH, stride);
+  }
+
+  return {
+    update(worldX, worldZ) {
+      const x = Math.round(worldX / ANCHOR_STEP) * ANCHOR_STEP;
+      const z = Math.round(worldZ / ANCHOR_STEP) * ANCHOR_STEP;
+      if (x === anchorX && z === anchorZ) return;
+      anchorX = x;
+      anchorZ = z;
+      requested = { x, z };
+      send();
+    },
+    receive({ left, top, heights, normals: gridNormals }) {
+      waiting = false;
+      // Keep the mesh at the window the heights belong to until a newer window arrives.
+      backdrop.position.set(left + HALF_WIDTH, 0, top + HALF_WIDTH);
+      for (let i = 0; i < heights.length; i++) positions.array[i * 3 + 1] = heights[i];
+      normals.array.set(gridNormals);
+      positions.needsUpdate = true;
+      normals.needsUpdate = true;
+      backdrop.visible = true;
+      if (requested.x - HALF_WIDTH === left && requested.z - HALF_WIDTH === top) requested = null;
+      else send();
+    },
   };
 }

@@ -1,29 +1,46 @@
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=mosaic-map-1';
-import { CHUNK_SIZE, buildChunk } from './terrain.js?v=mosaic-map-1';
-import { scatterVegetation } from './vegetation-data.js?v=mosaic-map-1';
-
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=mosaic-map-1';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=perf-1';
+import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=perf-1';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=perf-1';
+import { createHorizonGrid } from './horizon-grid.js?v=perf-1';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=perf-1';
 
 let region;
-self.onmessage = ({ data }) => {
-  if (data.region) {
-    region = data.region;
-    return;
+let horizon;
+
+function buildHorizon({ seed, left, top, stride }) {
+  // The grid keeps its previous samples, so a shift only evaluates the newly exposed rows and columns.
+  if (horizon?.stride !== stride || horizon.seed !== seed) {
+    horizon = { stride, seed, update: createHorizonGrid(stride, (x, z) => heightAt(x, z, seed, region)) };
   }
-  const { x, z, seed, coarse, coarseProps } = data;
+  const heights = new Float32Array(stride ** 2);
+  const normals = new Float32Array(stride ** 2 * 3);
+  horizon.update(left, top, (i, y) => { heights[i] = y; }, (i, x, y, z) => {
+    normals[i * 3] = x;
+    normals[i * 3 + 1] = y;
+    normals[i * 3 + 2] = z;
+  });
+  self.postMessage({ type: 'horizon', left, top, heights, normals }, [heights.buffer, normals.buffer]);
+}
+
+function buildTerrainChunk({ x, z, seed, coarse, coarseProps }) {
   const { positions, normals, colors, weights, horizon, roadCoordinates } = buildChunk(x, z, seed, coarse, region);
-  const empty = new Float32Array();
   const hasProps = !coarse || coarseProps;
   const nearby = roadsideStopsNearChunk(x, z, seed, region);
   const stops = nearby.filter(site => Math.floor(site.x / CHUNK_SIZE) === x && Math.floor(site.z / CHUNK_SIZE) === z);
   const clearOfStops = ({ x, z }) => !nearby.some(site => roadsideClearing(site, x, z) || roadsideAccessClear(site, x, z));
-  const props = hasProps ? scatterVegetation(x, z, seed, positions, coarse, region, nearby)
-    : { scrub: empty, snags: empty, rocks: empty, cacti: empty };
+  const plants = hasProps ? plantInstances(scatterVegetation(x, z, seed, positions, coarse, region, nearby), coarse) : [];
   const transfer = [positions.buffer, normals.buffer, colors.buffer, horizon.buffer, roadCoordinates.buffer];
   if (!coarse) transfer.push(weights.buffer);
-  if (hasProps) transfer.push(props.scrub.buffer, props.snags.buffer, props.rocks.buffer, props.cacti.buffer);
-  self.postMessage({ x, z, coarse, coarseProps, positions, normals, colors, horizon, roadCoordinates,
-    weights: coarse ? null : weights, stops, wrecks: hasProps ? wrecksForChunk(x, z, seed, region).filter(clearOfStops) : [],
-    guardrails: hasProps ? guardrailsForChunk(x, z, seed, region).filter(rail => clearOfStops(rail.a) && clearOfStops(rail.b)) : [], ...props },
-    transfer);
+  for (const { matrices, colors } of plants) transfer.push(matrices.buffer, colors.buffer);
+  self.postMessage({ type: 'chunk', x, z, coarse, coarseProps, positions, normals, colors, horizon, roadCoordinates,
+    weights: coarse ? null : weights, stops, plants,
+    wrecks: hasProps ? wrecksForChunk(x, z, seed, region).filter(clearOfStops) : [],
+    guardrails: hasProps ? guardrailsForChunk(x, z, seed, region).filter(rail => clearOfStops(rail.a) && clearOfStops(rail.b)) : [] },
+  transfer);
+}
+
+self.onmessage = ({ data }) => {
+  if (data.region) region = data.region;
+  else if (data.type === 'horizon') buildHorizon(data);
+  else buildTerrainChunk(data);
 };

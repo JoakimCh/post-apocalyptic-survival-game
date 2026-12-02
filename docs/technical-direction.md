@@ -23,6 +23,19 @@ The Explorer now has an initial Rapier 3D driving prototype. Its raycast vehicle
 
 The prototype steps at 60 Hz and uses the rendered terrain triangles from nearby detailed chunks. Tests cover braking, reversing, steering, wreck contacts, and seam crossings. Tire grip currently uses distance to the road center. Sand-filled cuts in the asphalt are visual only. The automatic transmission uses gear ratios and wheel speed to model engine RPM. Throttle response, shift torque cuts, and speed-sensitive steering feed into the Rapier controller. The gamepad handbrake applies rear braking, cuts drive torque, and reduces rear grip to approximate a locked-wheel slide. The rendered rear wheels stop spinning until release. Native Web Audio synthesizes exhaust pulses and tire noise from the driving state. A user gesture unlocks sound, and the on-screen dashboard has a mute control. Measure startup and frame times on the target Android device and tune steering, grip, and audio there.
 
+## Rendering and streaming performance
+
+- **Terrain workers.** Chunk generation runs on a pool of up to four module workers (one fewer than the CPU cores). The stream keeps two requests per worker in flight, and the main thread turns results into scene objects within a per-frame time budget: 12 ms while the view is still filling, 4 ms afterwards.
+- **Horizon grid.** A separate worker samples the distant-terrain heights and normals and keeps the previous window, so a 512 m shift only evaluates the newly exposed rows. The main thread copies the result into the mesh.
+- **Plants.** Workers build each chunk's instance matrices and colours. When the plant batches change, the main thread copies these blocks and offsets their translations instead of composing every matrix again.
+- **Draw calls.** All coarse terrain tiles share one `BatchedMesh`, so the middle distance draws in a single call where `WEBGL_multi_draw` is available. Detailed chunks stay separate meshes because they switch between the close and middle shaders. Each wreck is one baked mesh rather than a body and four wheels.
+- **Lights.** The headlight spotlights stay registered for the whole drive and fade by intensity. Changing the number of visible lights would recompile every lit shader.
+- **Adaptive resolution.** When frames average under 50 FPS for 1.5 s, the render scale drops in 0.1 steps, never below one render pixel per CSS pixel. It returns after 6 s above 58 FPS. Photo mode and the benchmark always use the full scale.
+
+### WebGPU
+
+Keep `WebGLRenderer` for now. The current costs are CPU work and draw-call count, which the steps above address in WebGL 2. Terrain heights are also needed on the CPU for physics, plants, roads and the minimap, so moving generation to GPU compute would need readbacks or a second implementation. A hand-written WebGPU renderer would also need a WebGL fallback. If WebGPU becomes worthwhile, use three.js `WebGPURenderer`, which falls back to WebGL 2 itself. Port the `onBeforeCompile` GLSL in terrain, plants, water, horizon and sky to TSL first, then compare both renderers with the in-game benchmark.
+
 ## Suggested development sequence
 1. Minimal rendering shell, fly camera, desktop/touch input and diagnostics.
 2. Seeded terrain and chunk boundaries; test reproducibility and streaming.

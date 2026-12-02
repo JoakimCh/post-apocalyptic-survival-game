@@ -1,5 +1,5 @@
-import { mosaicRoadOpen } from './mosaic-layout.js?v=mosaic-gps-1';
-import { REGION_SIZE } from './terrain.js?v=mosaic-map-1';
+import { mosaicRoadOpen } from './mosaic-layout.js?v=perf-1';
+import { REGION_SIZE } from './terrain.js?v=perf-1';
 
 const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const samePoint = (a, b) => a.u === b.u && a.v === b.v;

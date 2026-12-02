@@ -1,0 +1,247 @@
+import * as THREE from 'three';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=perf-1';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=perf-1';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=perf-1';
+import { ChunkStream } from './stream.js?v=perf-1';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=perf-1';
+
+const WORKER_URL = new URL('./terrain-worker.js?v=perf-1', import.meta.url);
+
+export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
+  // Leave a core for the main thread and the GPU driver, and stop where returns diminish.
+  return Math.max(1, Math.min(4, (cores || 2) - 1));
+}
+
+// One draw call for every coarse terrain tile. Tiles reuse fixed-size geometry slots as they stream.
+function createCoarseBatch(material, foreground) {
+  const indexCount = coarseIndices.length;
+  let batch = null;
+  const freeSlots = [];
+
+  function create(capacity) {
+    const next = new THREE.BatchedMesh(capacity, capacity * COARSE_VERTEX_COUNT, capacity * indexCount, material);
+    next.frustumCulled = false;
+    return next;
+  }
+
+  function ensureCapacity() {
+    // Every slot holds one tile, so the batch is full when no slot is free and all instances are taken.
+    if (freeSlots.length || batch.instanceCount < batch.maxInstanceCount) return;
+    const capacity = Math.ceil(batch.maxInstanceCount * 1.5);
+    batch.setInstanceCount(capacity);
+    batch.setGeometrySize(capacity * COARSE_VERTEX_COUNT, capacity * indexCount);
+  }
+
+  return {
+    add(geometry, x, z, capacityHint) {
+      if (!batch) {
+        batch = create(Math.max(64, capacityHint));
+        foreground.add(batch);
+      }
+      ensureCapacity();
+      let geometryId;
+      if (freeSlots.length) {
+        geometryId = freeSlots.pop();
+        batch.setGeometryAt(geometryId, geometry);
+      } else {
+        geometryId = batch.addGeometry(geometry);
+      }
+      const instanceId = batch.addInstance(geometryId);
+      batch.setMatrixAt(instanceId, new THREE.Matrix4().makeTranslation(x, 0, z));
+      return { geometryId, instanceId };
+    },
+    remove({ geometryId, instanceId }) {
+      batch.deleteInstance(instanceId);
+      freeSlots.push(geometryId);
+    },
+  };
+}
+
+export function createTerrainScene({ seed, region, foreground, materials, vehicleModel, roadsideModel, radius, onFailure }) {
+  const objectChunks = new Set();
+  const detailedChunks = new Set();
+  const roadsideChunks = new Set();
+  const arrivals = [];
+  const railBox = new THREE.BoxGeometry();
+  const railMaterial = new THREE.MeshLambertMaterial({ color: 0x8b8370 });
+  const railTransform = new THREE.Object3D();
+  railTransform.rotation.order = 'YXZ';
+  const coarseBatch = createCoarseBatch(materials.coarse, foreground);
+  let horizonListener = () => {};
+
+  function buildRails(guardrails, originX, originZ) {
+    const rails = new THREE.InstancedMesh(railBox, railMaterial, guardrails.length * 2);
+    for (const [i, rail] of guardrails.entries()) {
+      const span = railSpan(rail);
+      railTransform.position.set(span.x - originX, span.y, span.z - originZ);
+      railTransform.rotation.set(span.pitch, span.yaw, 0);
+      railTransform.scale.set(RAIL_WIDTH, RAIL_HEIGHT, span.length + 0.055);
+      railTransform.updateMatrix();
+      rails.setMatrixAt(i * 2, railTransform.matrix);
+      railTransform.position.set(rail.a.x - originX, rail.a.y + 0.33, rail.a.z - originZ);
+      railTransform.rotation.set(0, span.yaw, 0);
+      railTransform.scale.set(0.15, 1.04, 0.18);
+      railTransform.updateMatrix();
+      rails.setMatrixAt(i * 2 + 1, railTransform.matrix);
+    }
+    rails.computeBoundingSphere();
+    return rails;
+  }
+
+  function terrainGeometry({ positions, normals, colors, weights, horizon, roadCoordinates, coarse }) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setIndex(new THREE.BufferAttribute(coarse ? coarseIndices : indices, 1));
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geometry.setAttribute('horizon', new THREE.BufferAttribute(horizon, 4));
+    geometry.setAttribute('roadCoordinates', new THREE.BufferAttribute(roadCoordinates, 4));
+    if (!coarse) geometry.setAttribute('surfaceWeights', new THREE.BufferAttribute(weights, 3));
+    // The shader can pull vertices toward the horizon heights, so cull against both surfaces.
+    const bounds = terrainDetailBounds(0, 0, positions, horizon);
+    geometry.boundingBox = new THREE.Box3(new THREE.Vector3(0, bounds.bottom, 0),
+      new THREE.Vector3(CHUNK_SIZE, bounds.top, CHUNK_SIZE));
+    geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
+    return geometry;
+  }
+
+  function add(data) {
+    const { x: cx, z: cz, positions, horizon, coarse, coarseProps, plants, wrecks, guardrails, stops } = data;
+    const x = cx * CHUNK_SIZE;
+    const z = cz * CHUNK_SIZE;
+    const geometry = terrainGeometry(data);
+    const chunk = { x, z, coarse, coarseProps, plants, positions, wrecks, guardrails };
+    // Children such as buildings and wrecks hang off an anchor at the chunk origin.
+    let anchor;
+    if (coarse) {
+      chunk.batchSlot = coarseBatch.add(geometry, x, z, stream.wanted.size);
+      geometry.dispose();
+      if (stops.length || wrecks.length || guardrails.length) {
+        anchor = new THREE.Group();
+        anchor.position.set(x, 0, z);
+      }
+    } else {
+      anchor = chunk.mesh = new THREE.Mesh(geometry, materials.detailed);
+      anchor.position.set(x, 0, z);
+      chunk.detailBounds = terrainDetailBounds(x, z, positions, horizon);
+      detailedChunks.add(chunk);
+    }
+    chunk.anchor = anchor;
+    if (stops.length) {
+      chunk.roadsideObstacles = stops.flatMap(roadsideColliders);
+      chunk.stopModels = stops.map(site => {
+        const model = roadsideModel(site, x, z, (along, depth) => {
+          const point = sitePoint(site, along, depth);
+          const px = point.x - x;
+          const pz = point.z - z;
+          if (px >= 0 && px <= CHUNK_SIZE && pz >= 0 && pz <= CHUNK_SIZE) return meshHeight(positions, px, pz, coarse);
+          return heightAt(point.x, point.z, seed, region);
+        });
+        anchor.add(model.group);
+        return model;
+      });
+    }
+    if (wrecks.length || guardrails.length) {
+      const group = new THREE.Group();
+      group.visible = false;
+      for (const wreck of wrecks) {
+        const model = vehicleModel.wreck(wreck.style);
+        wreck.y = meshHeight(positions, wreck.x - x, wreck.z - z, coarse);
+        model.position.set(wreck.x - x, wreck.y, wreck.z - z);
+        model.rotation.y = wreck.yaw;
+        group.add(model);
+      }
+      if (guardrails.length) {
+        chunk.railMesh = buildRails(guardrails, x, z);
+        group.add(chunk.railMesh);
+      }
+      anchor.add(group);
+      chunk.roadsideGroup = group;
+      roadsideChunks.add(chunk);
+    }
+    if (!coarse || coarseProps) objectChunks.add(chunk);
+    if (anchor) foreground.add(anchor);
+    return chunk;
+  }
+
+  function remove(chunk) {
+    objectChunks.delete(chunk);
+    roadsideChunks.delete(chunk);
+    detailedChunks.delete(chunk);
+    chunk.railMesh?.dispose();
+    chunk.stopModels?.forEach(model => model.dispose());
+    if (chunk.anchor) foreground.remove(chunk.anchor);
+    if (chunk.batchSlot) coarseBatch.remove(chunk.batchSlot);
+    else chunk.mesh.geometry.dispose();
+  }
+
+  const workers = [];
+  let nextWorker = 0;
+  function startWorker(onData) {
+    const worker = new Worker(WORKER_URL, { type: 'module' });
+    worker.postMessage({ region });
+    worker.onmessage = ({ data }) => onData(data);
+    worker.onerror = event => {
+      event.preventDefault();
+      onFailure('The terrain worker failed to load or run. Reload to restart the explorer.');
+    };
+    worker.onmessageerror = () => onFailure('The browser could not read the terrain data. Reload to restart the explorer.');
+    return worker;
+  }
+  const count = terrainWorkerCount();
+  // Two jobs per worker keep each one busy while the main thread handles the previous result.
+  const stream = new ChunkStream({
+    radius,
+    detailRadius: 3,
+    maxPending: count * 2,
+    request: ({ x, z, coarse, coarseProps }) => {
+      workers[nextWorker].postMessage({ x, z, seed, coarse, coarseProps });
+      nextWorker = (nextWorker + 1) % workers.length;
+    },
+    add,
+    remove,
+  });
+  for (let i = 0; i < count; i++) workers.push(startWorker(data => arrivals.push(data)));
+  // A separate worker keeps the horizon grid cache and never waits behind chunk jobs.
+  const horizonWorker = startWorker(data => horizonListener(data));
+
+  return {
+    stream,
+    objectChunks,
+    get queued() { return arrivals.length; },
+    requestHorizon(left, top, stride) {
+      horizonWorker.postMessage({ type: 'horizon', seed, left, top, stride });
+    },
+    onHorizon(listener) { horizonListener = listener; },
+
+    // Turn worker results into scene objects within a per-frame time budget.
+    processArrivals(budgetMs) {
+      const start = performance.now();
+      let handled = 0;
+      while (arrivals.length && (handled === 0 || performance.now() - start < budgetMs)) {
+        stream.receive(arrivals.shift());
+        handled++;
+      }
+      stream.pump();
+      return handled;
+    },
+
+    groundAt(x, z) {
+      const chunk = stream.active.get(`${Math.floor(x / CHUNK_SIZE)},${Math.floor(z / CHUNK_SIZE)}`);
+      return chunk ? meshHeight(chunk.positions, x - chunk.x, z - chunk.z, chunk.coarse) : heightAt(x, z, seed, region);
+    },
+
+    update(camera, wreckDistance) {
+      const { x, z } = camera.position;
+      for (const chunk of roadsideChunks) {
+        const dx = Math.max(0, chunk.x - x, x - chunk.x - CHUNK_SIZE);
+        const dz = Math.max(0, chunk.z - z, z - chunk.z - CHUNK_SIZE);
+        chunk.roadsideGroup.visible = dx * dx + dz * dz < wreckDistance * wreckDistance;
+      }
+      for (const chunk of detailedChunks) {
+        const material = terrainNeedsDetail(chunk.detailBounds, camera.position) ? materials.detailed : materials.coarse;
+        if (chunk.mesh.material !== material) chunk.mesh.material = material;
+      }
+    },
+  };
+}

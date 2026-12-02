@@ -1,8 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CAR_LENGTH, CAR_WIDTH, RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=mosaic-map-1';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, indices, terrainAt } from './terrain.js?v=mosaic-map-1';
+import { CAR_LENGTH, CAR_WIDTH, RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=perf-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, indices, terrainAt } from './terrain.js?v=perf-1';
 
-import { createDrivetrain } from './drivetrain.js?v=mosaic-map-1';
+import { createDrivetrain } from './drivetrain.js?v=perf-1';
 
 const STEP = 1 / 60;
 const TRIANGLES = Uint32Array.from(indices);

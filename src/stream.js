@@ -1,25 +1,28 @@
-import { CHUNK_SIZE } from './terrain.js?v=mosaic-map-1';
+import { CHUNK_SIZE } from './terrain.js?v=perf-1';
 
 const chunkKey = (x, z) => `${x},${z}`;
 const chunkDetail = chunk => chunk.coarseProps ? 2 : chunk.coarse ? 1 : 0;
 
 export class ChunkStream {
-  constructor({ radius, detailRadius = Infinity, request, add, remove }) {
+  constructor({ radius, detailRadius = Infinity, maxPending = 1, request, add, remove }) {
     this.radius = radius;
     this.detailRadius = detailRadius;
+    this.maxPending = maxPending;
     this.request = request;
     this.add = add;
     this.remove = remove;
     this.active = new Map();
     this.activeDetail = new Map();
     this.wanted = new Map();
-    this.pending = null;
+    // Requests sent to a worker and not yet received, by chunk key and detail level.
+    this.pending = new Map();
     this.center = null;
     this.previousRadius = null;
     this.previousDetailRadius = null;
     this.propsRadius = 0;
     this.previousPropsRadius = null;
     this.requests = this.wanted.entries();
+    this.rescan = false;
   }
 
   update(worldX, worldZ) {
@@ -52,6 +55,7 @@ export class ChunkStream {
     candidates.sort((a, b) => a.distance - b.distance);
     this.wanted = new Map(candidates.map(chunk => [chunkKey(chunk.x, chunk.z), chunk]));
     this.requests = this.wanted.entries();
+    this.rescan = false;
 
     for (const [key, resource] of this.active) {
       if (this.wanted.has(key)) continue;
@@ -62,23 +66,44 @@ export class ChunkStream {
   }
 
   pump() {
-    if (this.pending) return;
-    for (const [key, chunk] of this.requests) {
+    while (this.pending.size < this.maxPending) {
+      const next = this.nextRequest();
+      if (!next) return;
+      const [key, chunk] = next;
+      this.pending.set(key, chunkDetail(chunk));
+      this.request(chunk);
+    }
+  }
+
+  nextRequest() {
+    for (const entry of this.requests) {
+      const [key, chunk] = entry;
       const detail = chunkDetail(chunk);
       if (this.activeDetail.get(key) === detail) continue;
-      this.pending = { key, detail };
-      this.request(chunk);
-      return;
+      if (this.pending.has(key)) {
+        // A different detail level is still in flight. Look again once it returns.
+        if (this.pending.get(key) !== detail) this.rescan = true;
+        continue;
+      }
+      return entry;
     }
+    return null;
   }
 
   receive(chunk) {
     const key = chunkKey(chunk.x, chunk.z);
     const detail = chunkDetail(chunk);
-    if (key !== this.pending?.key || detail !== this.pending.detail) return;
-    this.pending = null;
+    if (this.pending.get(key) !== detail) return;
+    this.pending.delete(key);
+    if (this.rescan) {
+      this.rescan = false;
+      this.requests = this.wanted.entries();
+    }
     const target = this.wanted.get(key);
-    if (!target || detail !== chunkDetail(target)) return;
+    if (!target || detail !== chunkDetail(target)) {
+      this.requests = this.wanted.entries();
+      return;
+    }
     const previous = this.active.get(key);
     const resource = this.add(chunk);
     if (previous) this.remove(previous);

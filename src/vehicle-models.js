@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAR_LENGTH, CAR_WIDTH, WRECK_TYPES } from './road-vehicles.js?v=mosaic-map-1';
+import { CAR_LENGTH, CAR_WIDTH, WRECK_TYPES } from './road-vehicles.js?v=perf-1';
 
 const AXLE_Z = 1.33;
 const WHEEL_RADIUS = 0.35;
@@ -162,7 +162,7 @@ export function createVehicleModels() {
     return bake(wheel);
   }
 
-  return (wreckStyle = null) => {
+  function model(wreckStyle = null) {
     const group = new THREE.Group();
     if (!shellCache.has(wreckStyle)) shellCache.set(wreckStyle, buildShell(wreckStyle));
     group.add(shellCache.get(wreckStyle).clone());
@@ -184,5 +184,24 @@ export function createVehicleModels() {
       group.scale.set(width / CAR_WIDTH, height / (wreckStyle === 3 ? 1.50 : 1.40), length / CAR_LENGTH);
     }
     return { group, wheels };
+  }
+
+  // Wrecks never move their wheels, so each style collapses into one mesh and one draw call.
+  const wreckCache = new Map();
+  model.wreck = wreckStyle => {
+    if (!wreckCache.has(wreckStyle)) {
+      const { group } = model(wreckStyle);
+      group.updateMatrixWorld(true);
+      const pieces = [];
+      group.traverse(mesh => {
+        if (!mesh.isMesh) return;
+        pieces.push(mesh.geometry.clone().applyMatrix4(mesh.matrixWorld));
+      });
+      const geometry = mergeGeometries(pieces);
+      for (const piece of pieces) piece.dispose();
+      wreckCache.set(wreckStyle, geometry);
+    }
+    return new THREE.Mesh(wreckCache.get(wreckStyle), vertexPaint);
   };
+  return model;
 }

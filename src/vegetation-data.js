@@ -1,5 +1,5 @@
-import { roadsideClearing } from './roadside-sites.js?v=mosaic-map-1';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=mosaic-map-1';
+import { roadsideClearing } from './roadside-sites.js?v=perf-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=perf-1';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
@@ -67,4 +67,52 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
     scrub: Float32Array.from(scrub), snags: Float32Array.from(snags),
     rocks: Float32Array.from(rocks), cacti: Float32Array.from(cacti),
   };
+}
+
+export const PLANT_GROUPS = 6;
+const EMPTY = new Float32Array();
+const tints = [
+  tone => [0.15 + tone * 0.10, 0.16 + tone * 0.10, 0.055 + tone * 0.07],
+  tone => [0.075 + tone * 0.08, 0.05 + tone * 0.06, 0.036 + tone * 0.05],
+  tone => [0.18 + tone * 0.15, 0.15 + tone * 0.14, 0.115 + tone * 0.12],
+  tone => [0.12 + tone * 0.09, 0.23 + tone * 0.13, 0.10 + tone * 0.08],
+];
+
+// Convert scattered plants into per-batch instance matrices (column-major) and linear colours.
+// The worker does this once per chunk so the main thread only copies blocks when it rebatches.
+export function plantInstances({ scrub, snags, rocks = EMPTY, cacti = EMPTY }, coarse = false) {
+  const groups = [scrub, snags, rocks, cacti];
+  const counts = new Uint32Array(PLANT_GROUPS * PLANT_VARIANTS);
+  const batchOf = (group, data, i) => (coarse && group < 2 ? group + 4 : group) * PLANT_VARIANTS + data[i + 6];
+  groups.forEach((data, group) => {
+    for (let i = 0; i < data.length; i += PLANT_STRIDE) counts[batchOf(group, data, i)]++;
+  });
+  const batches = [];
+  const byIndex = new Map();
+  counts.forEach((count, batch) => {
+    if (!count) return;
+    const entry = { batch, count: 0, matrices: new Float32Array(count * 16), colors: new Float32Array(count * 3) };
+    batches.push(entry);
+    byIndex.set(batch, entry);
+  });
+  groups.forEach((data, group) => {
+    for (let i = 0; i < data.length; i += PLANT_STRIDE) {
+      const entry = byIndex.get(batchOf(group, data, i));
+      const size = data[i + 4];
+      const tone = data[i + 5];
+      const cos = Math.cos(data[i + 3]);
+      const sin = Math.sin(data[i + 3]);
+      const m = entry.count * 16;
+      // Matches Object3D.updateMatrix for a Y rotation and scale (size, size * stretch, size).
+      entry.matrices.set([
+        cos * size, 0, -sin * size, 0,
+        0, size * (0.83 + tone * 0.38), 0, 0,
+        sin * size, 0, cos * size, 0,
+        data[i], data[i + 1], data[i + 2], 1,
+      ], m);
+      entry.colors.set(tints[group](tone), entry.count * 3);
+      entry.count++;
+    }
+  });
+  return batches;
 }

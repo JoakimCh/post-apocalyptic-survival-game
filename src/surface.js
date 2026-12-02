@@ -1,8 +1,8 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=terrain-render-1';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=perf-1';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, noise } from './terrain.js?v=mosaic-map-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=distance-controls-1';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, noise } from './terrain.js?v=perf-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=perf-1';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=perf-1';
 
 function createSurfacePattern(seed) {
   const size = 128;
@@ -115,19 +115,25 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region)
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(pavement, sand, washout), asphalt);
         }
         diffuseColor.rgb = mix(diffuseColor.rgb, horizonTint, terrainLod);
-      `);
+      `, '(TERRAIN_MODEL * vec4(transformed, 1.0)).xyz');
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `
           #include <common>
           uniform float drawDistance;
           attribute vec4 horizon;
+          // Coarse tiles render through a BatchedMesh, which adds a per-tile matrix.
+          #ifdef USE_BATCHING
+            #define TERRAIN_MODEL (modelMatrix * batchingMatrix)
+          #else
+            #define TERRAIN_MODEL modelMatrix
+          #endif
           attribute ${roadType} roadCoordinates;
           varying ${roadType} terrainRoad;
           ${HORIZON_TRANSITION_GLSL}
         `)
         .replace('#include <beginnormal_vertex>', `
           #include <beginnormal_vertex>
-          vec2 worldXZ = (modelMatrix * vec4(position, 1.0)).xz;
+          vec2 worldXZ = (TERRAIN_MODEL * vec4(position, 1.0)).xz;
           float terrainLod = horizonBlend(distance(worldXZ, cameraPosition.xz), drawDistance);
           objectNormal = mix(objectNormal, horizon.yzw, terrainLod);
         `)
@@ -156,7 +162,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region)
         .replace('#include <begin_vertex>', `
           #include <begin_vertex>
           surfaceMix = surfaceWeights;
-          terrainWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          terrainWorld = (TERRAIN_MODEL * vec4(transformed, 1.0)).xyz;
           terrainNormal = normal;
         `);
       shader.fragmentShader = shader.fragmentShader
