@@ -1,5 +1,5 @@
-import { noise, randomAt } from './terrain-noise.js?v=canyon-region-1';
-import { regionalTerrain } from './regional-layout.js?v=canyon-region-1';
+import { noise, randomAt } from './terrain-noise.js?v=canyon-region-2';
+import { regionalTerrain } from './regional-layout.js?v=canyon-region-2';
 
 export { noise, randomAt };
 

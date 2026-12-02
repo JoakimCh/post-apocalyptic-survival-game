@@ -25,6 +25,8 @@ Open **Canyon region preview** in the explorer menu. **Try the other seed** swit
 
 The prototype covers a 3.2 km square for layout review. Land and the main road continue past it without a visible boundary. Its side road ends at a building-ready shelf. The region definition in [regional-layout.js](../src/regional-layout.js) sets the review extent, nominal crossing location, ridge height, and village radius. Seeded variation moves and reshapes those features. A future state definition can provide more required features and placement constraints.
 
+The canyon terrain is shaped before routing. The highway searches both banks of the bridge for gentle grades and low cross slopes, then smooths the resulting route and limits changes in elevation. Road grading blends into the terrain near the shoulders. The village spur connects to a terrace chosen for its gentle ground. The two sides of the river vary independently in width, wall shape, and gravel deposits. Mountain ranges beyond the valley give the pilot a varied skyline.
+
 #### Acceptance checks
 
 - Define one small region with a long ridge, open flats, a canyon river, a road crossing, and a flat village site connected to the road. Leave the city, reservoir, and railway for the larger state.

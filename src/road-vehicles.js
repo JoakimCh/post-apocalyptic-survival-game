@@ -1,10 +1,10 @@
-import { BRIDGE_HALF_SPAN, BRIDGE_HALF_WIDTH, bridgeSurface, mainRoadZ } from './regional-layout.js?v=canyon-region-1';
+import { BRIDGE_HALF_SPAN, BRIDGE_HALF_WIDTH, bridgeSurface, mainRoadZ } from './regional-layout.js?v=canyon-region-2';
 import {
   CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, heightAt,
   raisedRoad, randomAt, regionAtWorld, worldAtRegion,
-} from './terrain.js?v=canyon-region-1';
+} from './terrain.js?v=canyon-region-2';
 
-import { TOP_SPEED } from './drivetrain.js?v=canyon-region-1';
+import { TOP_SPEED } from './drivetrain.js?v=canyon-region-2';
 
 const SLOTS_PER_ROAD = 8;
 export const CAR_WIDTH = 1.8;

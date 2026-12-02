@@ -1,9 +1,15 @@
-import { buildChunk } from './terrain.js?v=canyon-region-1';
-import { scatterVegetation } from './vegetation-data.js?v=canyon-region-1';
+import { buildChunk } from './terrain.js?v=canyon-region-2';
+import { scatterVegetation } from './vegetation-data.js?v=canyon-region-2';
 
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=canyon-region-1';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=canyon-region-2';
 
-self.onmessage = ({ data: { x, z, seed, coarse, coarseProps, region } }) => {
+let region;
+self.onmessage = ({ data }) => {
+  if (data.region) {
+    region = data.region;
+    return;
+  }
+  const { x, z, seed, coarse, coarseProps } = data;
   const { positions, normals, colors, weights, horizon, roadCoordinates } = buildChunk(x, z, seed, coarse, region);
   const empty = new Float32Array();
   const hasProps = !coarse || coarseProps;

@@ -1,17 +1,17 @@
-import { bridgeSurface, createRegionalLayout, mainRoadZ } from './regional-layout.js?v=canyon-region-1';
-import { addRegionalFeatures } from './regional-features.js?v=canyon-region-1';
+import { bridgeSurface, createRegionalLayout, mainRoadZ } from './regional-layout.js?v=canyon-region-2';
+import { addRegionalFeatures } from './regional-features.js?v=canyon-region-2';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, coarseIndices, heightAt, indices, meshHeight, settlementSiteAt, terrainAt, worldAtRegion } from './terrain.js?v=canyon-region-1';
-import { ChunkStream } from './stream.js?v=canyon-region-1';
-import { createTerrainMaterials } from './surface.js?v=canyon-region-1';
-import { createVegetation } from './vegetation.js?v=canyon-region-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, coarseIndices, heightAt, indices, meshHeight, settlementSiteAt, terrainAt, worldAtRegion } from './terrain.js?v=canyon-region-2';
+import { ChunkStream } from './stream.js?v=canyon-region-2';
+import { createTerrainMaterials } from './surface.js?v=canyon-region-2';
+import { createVegetation } from './vegetation.js?v=canyon-region-2';
 import { createAtmosphere } from './sky.js?v=rock-relief-1';
-import { createDistantTerrain } from './distant-terrain.js?v=canyon-region-1';
+import { createDistantTerrain } from './distant-terrain.js?v=canyon-region-2';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
-import { RAIL_HEIGHT, RAIL_WIDTH, advanceCar, parkedCar, railSpan } from './road-vehicles.js?v=canyon-region-1';
-import { createVehicleModels } from './vehicle-models.js?v=canyon-region-1';
+import { RAIL_HEIGHT, RAIL_WIDTH, advanceCar, parkedCar, railSpan } from './road-vehicles.js?v=canyon-region-2';
+import { createVehicleModels } from './vehicle-models.js?v=canyon-region-2';
 import { createCarAudio } from './car-audio.js?v=driving-feel-1';
-import { createDrivetrain } from './drivetrain.js?v=canyon-region-1';
+import { createDrivetrain } from './drivetrain.js?v=canyon-region-2';
 import { createGamepadControls } from './gamepad-controls.js?v=gamepad-1';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js';
 import {
@@ -139,7 +139,8 @@ function start() {
   scene.add(carMesh);
   let worker;
   try {
-    worker = new Worker(new URL('./terrain-worker.js?v=canyon-region-1', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./terrain-worker.js?v=canyon-region-2', import.meta.url), { type: 'module' });
+    if (region) worker.postMessage({ region });
   } catch {
     showError('The browser could not start the terrain worker. Open the hosted explorer or serve it locally over HTTP.');
     return;
@@ -147,7 +148,7 @@ function start() {
   const stream = new ChunkStream({
     radius: saved.drawRadius,
     detailRadius: 3,
-    request: ({ x, z, coarse, coarseProps }) => worker.postMessage({ x, z, seed, coarse, coarseProps, region }),
+    request: ({ x, z, coarse, coarseProps }) => worker.postMessage({ x, z, seed, coarse, coarseProps }),
     add: ({ x, z, positions, normals, colors, weights, horizon, roadCoordinates, coarse, coarseProps, scrub, snags, rocks, cacti, wrecks, guardrails }) => {
       const geometry = new THREE.BufferGeometry();
       geometry.setIndex(new THREE.BufferAttribute(coarse ? coarseIndices : indices, 1));
@@ -422,7 +423,7 @@ function start() {
       driveButton.disabled = true;
       driveButton.textContent = 'Loading car…';
       try {
-        vehiclePhysics ??= await import('./rapier-driving.js?v=canyon-region-1');
+        vehiclePhysics ??= await import('./rapier-driving.js?v=canyon-region-2');
         await vehiclePhysics.loadRapier();
         if (photoAspect === null && benchmarkPanel.hidden && error.hidden) {
           const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));

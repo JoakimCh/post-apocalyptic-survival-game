@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   BRIDGE_HALF_SPAN, CANYON_REGION, WATER_LEVEL, branchRoadPoint, bridgeSurface,
-  createRegionalLayout, mainRoadZ, riverX,
+  createRegionalLayout, mainRoadZ, regionalLand, riverWidth, riverX,
 } from '../src/regional-layout.js';
 import { createRapierDrive, loadRapier } from '../src/rapier-driving.js';
 import { guardrailsForChunk, parkedCar } from '../src/road-vehicles.js';
@@ -40,6 +40,30 @@ test('both seeds meet the regional layout constraints with different drives', ()
     }
     const car = parkedCar(seed, region);
     assert.ok(terrainAt(car.x, car.z, seed, region).roadDistance < 3);
+  }
+});
+
+test('roads follow the ungraded land, while riverbanks and distant peaks retain variety', () => {
+  for (const seed of seeds) {
+    const region = createRegionalLayout(seed);
+    const { crossingX, crossingZ, halfExtent } = region;
+    for (let x = -halfExtent; x <= halfExtent; x += 8) {
+      if (Math.abs(x - crossingX) < BRIDGE_HALF_SPAN + 30) continue;
+      const z = mainRoadZ(x, region);
+      assert.ok(Math.abs(heightAt(x, z, seed, region) - regionalLand(x, z, region)) < 5,
+        'the highway should need only shallow cuts and fills away from the bridge');
+    }
+
+    const bankWidths = [];
+    for (let offset = -1200; offset <= 1200; offset += 80) {
+      const z = crossingZ + offset;
+      assert.ok(regionalLand(riverX(z, region), z, region) < WATER_LEVEL);
+      bankWidths.push(Math.abs(riverWidth(z, region, -1) - riverWidth(z, region, 1)));
+    }
+    assert.ok(Math.max(...bankWidths) > 6, 'the two banks vary independently');
+    const skyline = [-2300, 2300].flatMap(z =>
+      Array.from({ length: 31 }, (_, i) => heightAt((i - 15) * 130, z, seed, region)));
+    assert.ok(Math.max(...skyline) > 225, 'high peaks frame the region beyond the valley');
   }
 });
 

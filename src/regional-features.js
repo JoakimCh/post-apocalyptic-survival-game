@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { terrainDistanceFade } from './terrain-fade.js?v=distance-controls-1';
-import { BRIDGE_HALF_SPAN, BRIDGE_HALF_WIDTH, WATER_LEVEL, riverPresence, riverX } from './regional-layout.js?v=canyon-region-1';
+import { BRIDGE_HALF_SPAN, BRIDGE_HALF_WIDTH, WATER_LEVEL, riverPresence, riverWidth, riverX } from './regional-layout.js?v=canyon-region-2';
 
 export function addRegionalFeatures(scene, region, drawDistance) {
   const { crossingX, crossingZ, bridgeHeight } = region;
@@ -36,8 +36,10 @@ export function addRegionalFeatures(scene, region, drawDistance) {
   for (let i = 0; i <= segments; i++) {
     const z = crossingZ - extent + 2 * extent * i / segments;
     const x = riverX(z, region);
-    const halfWidth = 25 * riverPresence(z, region);
-    positions.push(x - halfWidth, WATER_LEVEL, z, x + halfWidth, WATER_LEVEL, z);
+    const presence = riverPresence(z, region);
+    const west = (riverWidth(z, region, -1) + 6) * presence;
+    const east = (riverWidth(z, region, 1) + 6) * presence;
+    positions.push(x - west, WATER_LEVEL, z, x + east, WATER_LEVEL, z);
     if (i > 0) {
       const a = 2 * (i - 1);
       indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);

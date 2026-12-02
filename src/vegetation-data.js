@@ -1,5 +1,5 @@
-import { WATER_LEVEL } from './regional-layout.js?v=canyon-region-1';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=canyon-region-1';
+import { WATER_LEVEL } from './regional-layout.js?v=canyon-region-2';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=canyon-region-2';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
