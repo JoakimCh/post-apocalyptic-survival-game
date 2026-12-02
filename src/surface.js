@@ -1,9 +1,9 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=surroundings-1';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=roads-1';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=surroundings-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=surroundings-1';
-import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=surroundings-1';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=surroundings-1';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=roads-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=roads-1';
+import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=roads-1';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=roads-1';
 
 function createSurfacePattern(seed, variant) {
   const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);
@@ -65,7 +65,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region)
           vec4 roadGrain = texture2D(roadPattern, wearUV);
           float stain = texture2D(roadPattern, wearUV * 0.26).b;
           float shoulder = 1.0 - smoothstep(${ROAD_HALF_WIDTH}, ${ROAD_HALF_WIDTH + ROAD_SHOULDER} + edgeAA, edgeDistance);
-          float asphaltEdge = ${ROAD_HALF_WIDTH} + (stain - 0.58) * 0.34;
+          float asphaltEdge = ${ROAD_HALF_WIDTH} + (stain - 0.58) * 0.34 + (roadGrain.g - 0.5) * 0.22;
           float asphalt = 1.0 - smoothstep(asphaltEdge - edgeAA, asphaltEdge + edgeAA, edgeDistance);
 
           // A single seeded event per occupied interval keeps damage off most of the road.
@@ -86,20 +86,72 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region)
             washout = 1.0 - smoothstep(0.90 - washoutAA, 1.00 + washoutAA, shape);
             fracture = (1.0 - smoothstep(0.02, 0.12, abs(shape - 1.12))) * (1.0 - washout);
           }
-          vec3 pavement = vec3(0.123, 0.117, 0.109) +
-            vec3((stain - 0.53) * 0.052 + (roadGrain.r - 0.5) * 0.038);
+          // Sun-bleached asphalt: broad blotches, and fine aggregate that fades out with distance.
+          // (The pattern's R channel is sand ripples, so it stays off the asphalt.)
+          float near = 1.0 - smoothstep(25.0, 90.0, terrainDistance);
+          float aggregate = mix(0.5, texture2D(roadPattern, terrainRoad.xy * 0.47).g, near);
+          vec3 pavement = vec3(0.158, 0.151, 0.140) * (0.86 + 0.30 * stain + 0.10 * roadGrain.a) +
+            vec3((aggregate - 0.5) * 0.050);
+
+          // Traffic polished the wheel paths lighter; drips left a dark streak down each lane.
+          float laneOffset = abs(abs(across) - 2.1);
+          float wheelPath = 1.0 - smoothstep(0.22, 0.5, abs(laneOffset - 0.86));
+          float oil = (1.0 - smoothstep(0.12, 0.55, laneOffset)) * smoothstep(0.35, 0.7, roadGrain.a);
+          pavement *= 1.0 + 0.09 * wheelPath - 0.20 * oil;
+
+          // Repairs: a darker, fresher rectangle over one lane or the whole width.
+          float repairSlot = floor(along / 31.0);
+          vec2 repairKey = vec2(repairSlot + roadSeed, route + 71.0);
+          float repairStart = mix(3.0, 20.0, roadRandom(repairKey + vec2(5.0, 1.0)));
+          float repairLength = mix(2.5, 8.0, roadRandom(repairKey + vec2(9.0, 4.0)));
+          float repairAlong = mod(along, 31.0) - repairStart;
+          float repairSide = roadRandom(repairKey + vec2(3.0, 8.0));
+          // Full width, or one lane: lateral runs from the centre line out across the patched lane.
+          float lateral = repairSide < 0.33 ? abs(across) : across * (repairSide < 0.66 ? 1.0 : -1.0);
+          float alongAA = clamp(fwidth(along), 0.04, 1.4);
+          float repair = roadRandom(repairKey) < 0.30 && junctionClearance > 9.0
+            ? smoothstep(-alongAA, alongAA, repairAlong) * (1.0 - smoothstep(repairLength - alongAA, repairLength + alongAA, repairAlong)) *
+              smoothstep(-0.15 - edgeAA, -0.15 + edgeAA, lateral) * (1.0 - smoothstep(3.85 - edgeAA, 3.85 + edgeAA, lateral))
+            : 0.0;
+          pavement = mix(pavement, vec3(0.098, 0.094, 0.089) + vec3((aggregate - 0.5) * 0.03), repair);
+
+          // Thermal cracks across the road every dozen metres or so, some sealed with tar, and a
+          // crack that follows the centre joint in places. They fade before they could shimmer.
+          float crackSlot = floor(along / 12.0);
+          vec2 crackKey = vec2(crackSlot + roadSeed, route + 13.0);
+          float crackAt = mix(1.5, 10.5, roadRandom(crackKey));
+          float wobble = (roadGrain.b - 0.55) * 1.4 + across * (roadRandom(crackKey + vec2(4.0, 2.0)) - 0.5) * 0.3;
+          float reach = mix(1.5, 5.0, roadRandom(crackKey + vec2(7.0, 5.0)));
+          float sealed = step(0.55, roadRandom(crackKey + vec2(1.0, 9.0)));
+          float crackWidth = mix(0.028, 0.075, sealed);
+          float transverse = (1.0 - smoothstep(crackWidth, crackWidth + alongAA, abs(mod(along, 12.0) - crackAt - wobble))) *
+            (1.0 - smoothstep(reach - 0.6, reach, abs(across + (stain - 0.5) * 3.0))) *
+            step(0.25, roadRandom(crackKey + vec2(11.0, 3.0)));
+          float joint = (1.0 - smoothstep(0.03, 0.03 + edgeAA, abs(across - 0.2 - (stain - 0.5) * 0.8))) *
+            step(roadRandom(key + vec2(5.0, 9.0)), 0.45);
+          float cracks = max(transverse, joint) * smoothstep(9.0, 12.0, junctionClearance) *
+            (1.0 - smoothstep(45.0, 140.0, terrainDistance));
+          pavement = mix(pavement, mix(vec3(0.075, 0.070, 0.064), vec3(0.040, 0.038, 0.036), sealed), cracks);
           pavement *= 1.0 - 0.26 * fracture * (1.0 - smoothstep(35.0, 130.0, terrainDistance));
 
+          // Worn paint: a dashed centre line and solid edge lines, scuffed by the aggregate.
           float dash = mod(along, 9.0);
           float stripeWidth = max(0.09, edgeAA * 0.65);
+          float scuff = mix(0.45, 1.0, smoothstep(0.30, 0.62, aggregate + (stain - 0.5) * 0.6));
+          float fadeLines = smoothstep(7.0, 11.0, junctionClearance) * (1.0 - smoothstep(95.0, 320.0, terrainDistance));
           float paint = (1.0 - smoothstep(0.04, stripeWidth + 0.08, edgeDistance)) *
-            smoothstep(2.6, 2.8, dash) * (1.0 - smoothstep(6.55, 6.75, dash));
-          paint *= smoothstep(7.0, 11.0, junctionClearance) *
-            mix(0.67, 0.97, roadGrain.r) * (1.0 - smoothstep(95.0, 320.0, terrainDistance));
-          pavement = mix(pavement, vec3(0.63, 0.46, 0.080), paint);
-          vec3 sand = diffuseColor.rgb * (0.94 + roadGrain.r * 0.13);
+            smoothstep(2.6, 2.8, dash) * (1.0 - smoothstep(6.55, 6.75, dash)) * fadeLines * scuff * 0.92;
+          float edgeLine = (1.0 - smoothstep(stripeWidth * 0.6, stripeWidth * 0.6 + edgeAA, abs(abs(across) - 3.62))) *
+            fadeLines * scuff * smoothstep(0.25, 0.45, stain) * 0.75;
+          pavement = mix(pavement, vec3(0.56, 0.41, 0.085), paint * (1.0 - cracks));
+          pavement = mix(pavement, vec3(0.50, 0.48, 0.43), edgeLine * (1.0 - cracks));
+
+          // Sand blows over the ragged edges and settles in shallow tongues.
+          float sandReach = (roadGrain.a - 0.5) * 1.5 + (stain - 0.5) * 1.3;
+          float edgeSand = smoothstep(${H} - 1.0, ${H} - 0.15, edgeDistance + sandReach);
+          vec3 sand = diffuseColor.rgb * (0.95 + roadGrain.g * 0.10);
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.88, shoulder * 0.50);
-          diffuseColor.rgb = mix(diffuseColor.rgb, mix(pavement, sand, washout), asphalt);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(pavement, sand, max(washout, edgeSand * 0.9)), asphalt);
         }
         diffuseColor.rgb = mix(diffuseColor.rgb, horizonTint, terrainLod);
       `, '(TERRAIN_MODEL * vec4(transformed, 1.0)).xyz');

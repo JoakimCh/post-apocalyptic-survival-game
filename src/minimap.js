@@ -1,5 +1,5 @@
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=surroundings-1';
-import { REGION_SIZE, worldAtRegion } from './terrain.js?v=surroundings-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=roads-1';
+import { REGION_SIZE, worldAtRegion } from './terrain.js?v=roads-1';
 
 const RANGE = 675;
 const GOLD = '#ffc96e';

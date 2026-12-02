@@ -1,6 +1,6 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=surroundings-1';
-import { noise, randomAt } from './terrain-noise.js?v=surroundings-1';
-import { citySiteAt } from './world-definition.js?v=surroundings-1';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=roads-1';
+import { noise, randomAt } from './terrain-noise.js?v=roads-1';
+import { citySiteAt } from './world-definition.js?v=roads-1';
 
 export { noise, randomAt };
 
