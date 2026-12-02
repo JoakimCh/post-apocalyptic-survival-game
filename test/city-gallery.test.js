@@ -3,7 +3,7 @@ import { cityLightFixtures, cityLightStrength, createCityLighting } from '../src
 import { createCityLampUniforms } from '../src/city-lamps.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cityGallery, galleryBuildingsForChunk, galleryLink, galleryPavement, galleryPropColliders } from '../src/city-gallery.js';
+import { cityGallery, galleryBuildingsForChunk, galleryLink, galleryPavement, galleryPropColliders, galleryWrecks } from '../src/city-gallery.js';
 import { modularStoreyHeights, STOREY_HEIGHT } from '../src/modular-building.js';
 import { createPhysicsWorld, loadRapier, PHYSICS_STEP } from '../src/physics-world.js';
 import { roadsideBuildingHeight, roadsideColliders, rooftopSign, sitePoint } from '../src/roadside-sites.js';
@@ -214,4 +214,21 @@ test('lit surfaces can be limited to the 4 nearest lamps', () => {
   for (let i = 0; i < 20; i++) update(near, near, -0.3, 'lit-surfaces', 0.05, 4);
   assert.equal(cityLamps.cityLampCount.value, 4);
   assert.ok([...cityLamps.cityLampLevels.value].slice(4).every(level => level === 0));
+});
+
+test('city surroundings keep the streets drivable and park their wrecks on the pavement', () => {
+  const wrecks = galleryWrecks(gallery);
+  assert.equal(wrecks.length, 3);
+  for (const wreck of wrecks) {
+    assert.ok(galleryPavement(gallery, wreck.x, wreck.z), 'wreck on a street');
+    assert.equal(wreck.y, gallery.y + 0.035);
+  }
+  const streets = gallery.streets;
+  const onStreet = prop => streets.some(({ left, right, front, back }) =>
+    prop.x > left + 0.3 && prop.x < right - 0.3 && prop.z > front + 0.3 && prop.z < back - 0.3);
+  assert.ok(gallery.outdoors.props.filter(prop => prop.solid).every(prop => !onStreet(prop)), 'no solid props on streets');
+  // Overhead wires stay above head and car height except where one has snapped.
+  const wires = gallery.outdoors.props.filter(prop => prop.color === 0x2c2a27);
+  assert.ok(wires.length > 90);
+  assert.ok(wires.filter(prop => prop.y < 4.5).length < 8);
 });

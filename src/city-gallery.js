@@ -1,5 +1,5 @@
-import { createCityOutdoors } from './city-outdoors.js?v=buildings-2';
-import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=buildings-2';
+import { createCityOutdoors } from './city-outdoors.js?v=surroundings-1';
+import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=surroundings-1';
 
 const byWorld = new WeakMap();
 const lots = [
@@ -78,8 +78,15 @@ export function galleryPavement(gallery, x, z) {
 export function galleryPropColliders(gallery) {
   return gallery.outdoors.props.filter(prop => prop.solid).map(prop => ({
     x: gallery.x + prop.x, y: gallery.y + prop.y, z: gallery.z + prop.z,
-    width: prop.width, height: prop.height, length: prop.length, yaw: 0,
+    width: prop.width, height: prop.height, length: prop.length, yaw: prop.yaw ?? 0,
   }));
+}
+
+// Wrecked cars on the gallery streets, in world space, resting on the pavement.
+export function galleryWrecks(gallery) {
+  return gallery?.outdoors.wrecks.map(wreck => ({
+    ...wreck, x: gallery.x + wreck.x, y: gallery.y + 0.035, z: gallery.z + wreck.z,
+  })) ?? [];
 }
 
 export function galleryLink(gallery, seed) {

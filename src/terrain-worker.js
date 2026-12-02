@@ -1,9 +1,9 @@
-import { cityGallery, galleryBuildingsForChunk, galleryClearing } from './city-gallery.js?v=buildings-2';
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=buildings-2';
-import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=buildings-2';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=buildings-2';
-import { createHorizonGrid } from './horizon-grid.js?v=buildings-2';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=buildings-2';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=surroundings-1';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=surroundings-1';
+import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=surroundings-1';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=surroundings-1';
+import { createHorizonGrid } from './horizon-grid.js?v=surroundings-1';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=surroundings-1';
 
 let region;
 let horizon;
@@ -41,7 +41,8 @@ function buildTerrainChunk({ x, z, seed, coarse, coarseProps }) {
   for (const { matrices, colors, sizes } of plants) transfer.push(matrices.buffer, colors.buffer, sizes.buffer);
   self.postMessage({ type: 'chunk', x, z, coarse, coarseProps, positions, normals, colors, horizon, roadCoordinates,
     weights: coarse ? null : weights, stops, plants, cityStreet,
-    wrecks: hasProps ? wrecksForChunk(x, z, seed, region).filter(clearOfStops) : [],
+    wrecks: hasProps ? [...wrecksForChunk(x, z, seed, region).filter(clearOfStops),
+      ...(cityStreet ? galleryWrecks(cityStreet) : [])] : [],
     guardrails: hasProps ? guardrailsForChunk(x, z, seed, region).filter(rail => clearOfStops(rail.a) && clearOfStops(rail.b)) : [] },
   transfer);
 }
