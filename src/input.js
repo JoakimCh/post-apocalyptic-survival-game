@@ -1,5 +1,5 @@
-import { createGamepadControls } from './gamepad-controls.js?v=survivor-2';
-import { createTouchStick } from './touch-stick.js?v=survivor-2';
+import { createGamepadControls } from './gamepad-controls.js?v=docs-1';
+import { createTouchStick } from './touch-stick.js?v=docs-1';
 
 const MOVEMENT_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE',

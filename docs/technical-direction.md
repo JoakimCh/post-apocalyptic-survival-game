@@ -13,9 +13,9 @@ Consider Web Workers for CPU-heavy generation, typed arrays for mesh data, insta
 
 ## The survivor
 
-The player is a low-poly wasteland survivor (`survivor-model.js`): one skinned mesh of about 850 triangles with a 17-bone skeleton, built in code with vertex colours. `survivor-animation.js` poses him from code for idle, walk and run (driven by distance travelled), jump, fall, heavy landing, climbing, hovering, and superhero flight, and eases between states.
+The player is a low-poly wasteland survivor (`survivor-model.js`): one skinned mesh of under 1,000 triangles with a 17-bone skeleton, built in code with vertex colours. He wears dark wraparound sunglasses and a leather jacket with the right sleeve torn off at the shoulder (bare arm, leather bracer) and armour on the left shoulder. `survivor-animation.js` poses him from code for idle, walk and run (driven by distance travelled), jump, fall, heavy landing, climbing, hovering, and superhero flight, and eases between states.
 
-`survivor-controller.js` moves him. Flight is free movement above the terrain. On foot he is a Rapier kinematic capsule driven by the built-in character controller, which handles slopes, small steps, and sliding along walls. Jumping and gravity are added on top. Ray casts find ledges between 0.85 and 2.3 m high in front of him, and a timed pull-up carries him onto the top. `plant-colliders.js` gives boulders convex-hull colliders and tree trunks and cactus stems capsules. Shrubs and small pebbles stay walk-through.
+`survivor-controller.js` moves him. Flight is free movement above the terrain; `flightSpeedAt` scales its speed with height above the ground, from about 14% at ground level to full speed from 120 m up. A fresh start places him on foot. On foot he is a Rapier kinematic capsule driven by the built-in character controller, which handles slopes, small steps, and sliding along walls. Jumping and gravity are added on top. Ray casts find ledges between 0.85 and 2.3 m high in front of him, and a timed pull-up carries him onto the top. `plant-colliders.js` gives boulders convex-hull colliders and tree trunks and cactus stems capsules. Shrubs and small pebbles stay walk-through.
 
 `physics-world.js` holds one Rapier world for the survivor and the car. It steps at a fixed 60 Hz, and rendering blends the last two steps. Colliders stream in for the detailed chunks around each focus point, and the origin moves with the player to keep coordinates small. The parked car is simulated only within 90 m of him. Farther away it is frozen until he comes back or calls it. `car-summon.js` picks where a called car appears. `follow-camera.js` is the shared third-person camera for walking, flight and driving.
 
@@ -26,6 +26,16 @@ The default city lighting, **Lit surfaces**, uses no three.js lights. Real point
 - `city-lamps.js` keeps one shared list of the 8 lamps nearest the player, faded in and out as the list changes. `applyCityLamps` adds a small loop over that list to the city building, sign and street-furniture materials. Light falls off within each fitting's range and only reaches faces turned towards it, which keeps it inside rooms. By day one uniform check skips it.
 - The street lights its own pavement from lamp strengths stored on its vertices (`city-street.js`), multiplied by the pavement colour so markings stay visible.
 - Distant lamps show as glow sprites. The real-light modes remain in the Graphics tab for comparison only.
+
+## City buildings and streets
+
+The city site is a fixed gallery of five lots (`city-gallery.js`) around a main street and two side streets. Buildings come from `modular-building.js`: box parts with seeded window dressing (sills, lintels, frames, and a mix of glass, broken glass, boards and empty openings), a plinth, a cornice and parapet, and rooftop clutter. `roadside-models.js` draws all parts of one material as an instanced batch. `building-textures.js` builds small tileable grey textures (brick, cast concrete, timber, roof, flooring) from smooth value noise, with rain streaks on weathered walls. The shader projects them per face and darkens the foot of each wall and the band under the roof, using each part's base and roof height from a per-instance `buildingSpan` attribute.
+
+`city-outdoors.js` places the courtyard, loading apron, bus stop, street lamps, two empty lots with slabs and wall stubs, fences, rubble, utility poles with sagging wires, and three wrecks. `city-street.js` turns streets and outdoor surfaces into one vertex-coloured pavement mesh with patched and cracked asphalt, plus a second, small mesh for sand drifts whose ragged edges come from discarded pixels. Keeping the drifts separate leaves early depth testing on for the large pavement. Props are drawn as one instanced batch per shape.
+
+## Road surface
+
+Roads outside the city are drawn in the terrain shader (`surface.js`) from each vertex's road coordinates. The asphalt is sun-bleached grey with fine aggregate that fades with distance, lighter wheel paths and a dark oil streak in each lane, seeded repair patches, thermal cracks across the road (some sealed with tar) and an occasional crack along the centre joint. Thin lines fade rather than widen once they are narrower than a pixel. The dashed centre line and white edge lines are scuffed, sand blows over the ragged edges, and seeded washouts break the road in places. The road shading only runs within a few metres of a road.
 
 ## Vehicle physics
 

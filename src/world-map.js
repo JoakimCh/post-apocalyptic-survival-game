@@ -1,10 +1,10 @@
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=survivor-2';
-import { createMinimap } from './minimap.js?v=survivor-2';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=survivor-2';
-import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=survivor-2';
-import { roadsideStopAt } from './roadside-sites.js?v=survivor-2';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=survivor-2';
-import { stateAt } from './world-definition.js?v=survivor-2';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=docs-1';
+import { createMinimap } from './minimap.js?v=docs-1';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=docs-1';
+import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=docs-1';
+import { roadsideStopAt } from './roadside-sites.js?v=docs-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=docs-1';
+import { stateAt } from './world-definition.js?v=docs-1';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;

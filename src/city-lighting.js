@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { createCityLampSelector, createCityLampUniforms } from './city-lamps.js?v=survivor-2';
-import { modularStoreyHeights } from './modular-building.js?v=survivor-2';
-import { smoothstep } from './world-time.js?v=survivor-2';
+import { createCityLampSelector, createCityLampUniforms } from './city-lamps.js?v=docs-1';
+import { modularStoreyHeights } from './modular-building.js?v=docs-1';
+import { smoothstep } from './world-time.js?v=docs-1';
+import { CITY_LIGHTING_MODES } from './graphics-settings.js?v=docs-1';
 
 const ACTIVE_LIGHTS = 8;
 const FADE_SECONDS = 0.26;
@@ -118,7 +119,6 @@ function distantGlow(fixtures, power) {
 // Modes: 'lit-surfaces' (default: lamps lit in the pavement and building shaders, no real lights),
 // and three real-light modes kept for comparison. Real lights look richer but cost far too much
 // on tablets: 'balanced' (8 nearby point lights), 'all-night' and 'always-on' (one per fixture).
-export const CITY_LIGHTING_MODES = ['lit-surfaces', 'balanced', 'all-night', 'always-on'];
 
 export function createCityLighting(gallery, scene, pavementLight = { value: 0 }, cityLamps = createCityLampUniforms()) {
   if (!gallery) return () => {};

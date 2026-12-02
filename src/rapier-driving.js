@@ -1,8 +1,8 @@
-import { cityGallery, galleryPavement } from './city-gallery.js?v=survivor-2';
-import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=survivor-2';
-import { ROAD_HALF_WIDTH, terrainAt } from './terrain.js?v=survivor-2';
-import { createDrivetrain } from './drivetrain.js?v=survivor-2';
-import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=survivor-2';
+import { cityGallery, galleryPavement } from './city-gallery.js?v=docs-1';
+import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=docs-1';
+import { ROAD_HALF_WIDTH, terrainAt } from './terrain.js?v=docs-1';
+import { createDrivetrain } from './drivetrain.js?v=docs-1';
+import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=docs-1';
 
 export { loadRapier };
 
