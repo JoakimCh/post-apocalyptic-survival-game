@@ -1,4 +1,4 @@
-import { PRESETS } from './world-time.js?v=city-gallery-2';
+import { PRESETS } from './world-time.js?v=city-gallery-3';
 
 export const MIN_DRAW_RADIUS = 2;
 export const MAX_DRAW_RADIUS = 24;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { randomAt } from './terrain-noise.js?v=city-gallery-2';
+import { randomAt } from './terrain-noise.js?v=city-gallery-3';
 
 export function createCityStreet(gallery, originX, originZ) {
   const positions = [];
@@ -30,8 +30,13 @@ export function createCityStreet(gallery, originX, originZ) {
     patch(left, front, right, back, 0.035, 0x66615a, 0.30);
     if (eastWest) {
       for (const [from, to] of [[left, -66], [-56, 49], [59, right]]) {
-        patch(from, front - 2, to, front, 0.047, 0x999084, 0.18);
-        patch(from, back, to, back + 2, 0.047, 0x999084, 0.18);
+        for (const [side, cutLeft, cutRight] of [[-1, -14, -4], [1, -51, -37]]) {
+          const z0 = side < 0 ? front - 2 : back;
+          const z1 = side < 0 ? front : back + 2;
+          for (const [a, b] of [[from, Math.min(to, cutLeft)], [Math.max(from, cutRight), to]]) {
+            if (a < b) patch(a, z0, b, z1, 0.047, 0x999084, 0.18);
+          }
+        }
         for (let x = from + 1; x + 3 < to; x += 7) {
           patch(x, -0.09, x + 2.8, 0.09, 0.052, 0xcaad67, 0.26);
         }
@@ -59,17 +64,51 @@ export function createCityStreet(gallery, originX, originZ) {
       0.046, 0x8c8476, 0.22);
   }
 
+  for (const { left, front, right, back, lift, color, wear } of gallery.outdoors.surfaces) {
+    patch(left, front, right, back, lift, color, wear);
+  }
+
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geometry.setIndex(triangles);
   geometry.computeVertexNormals();
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(geometry, material));
+
+  const objectMaterial = new THREE.MeshLambertMaterial();
+  const shapes = {
+    box: new THREE.BoxGeometry(),
+    trunk: new THREE.CylinderGeometry(0.32, 0.50, 1, 7),
+    leaf: new THREE.IcosahedronGeometry(0.5, 1),
+    grass: new THREE.ConeGeometry(0.5, 1, 3),
+  };
+  const transform = new THREE.Object3D();
+  const batches = [];
+  for (const [shape, geometry] of Object.entries(shapes)) {
+    const props = gallery.outdoors.props.filter(prop => prop.shape === shape);
+    const instances = new THREE.InstancedMesh(geometry, objectMaterial, props.length);
+    for (const [i, prop] of props.entries()) {
+      transform.position.set(gallery.x - originX + prop.x, gallery.y + prop.y, gallery.z - originZ + prop.z);
+      transform.scale.set(prop.width, prop.height, prop.length);
+      transform.rotation.set(0, 0, prop.tilt);
+      transform.updateMatrix();
+      instances.setMatrixAt(i, transform.matrix);
+      instances.setColorAt(i, color.setHex(prop.color));
+    }
+    instances.computeBoundingSphere();
+    group.add(instances);
+    batches.push(instances);
+  }
   return {
-    mesh: new THREE.Mesh(geometry, material),
+    mesh: group,
     dispose() {
       geometry.dispose();
       material.dispose();
+      objectMaterial.dispose();
+      for (const batch of batches) batch.dispose();
+      for (const shape of Object.values(shapes)) shape.dispose();
     },
   };
 }

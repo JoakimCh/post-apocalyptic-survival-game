@@ -1,4 +1,5 @@
-import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=city-gallery-2';
+import { createCityOutdoors } from './city-outdoors.js?v=city-gallery-3';
+import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=city-gallery-3';
 
 const byWorld = new WeakMap();
 const lots = [
@@ -51,7 +52,9 @@ export function cityGallery(world) {
       }],
     };
   });
-  const gallery = { id: city.id, x, y, z, buildings, streets };
+  const outdoors = createCityOutdoors(seed);
+  const pavement = [...streets, ...outdoors.surfaces.filter(patch => patch.drivable)];
+  const gallery = { id: city.id, x, y, z, buildings, streets, outdoors, pavement };
   byWorld.set(world, gallery);
   return gallery;
 }
@@ -69,7 +72,14 @@ export function galleryPavement(gallery, x, z) {
   if (!galleryClearing(gallery, x, z)) return false;
   const u = x - gallery.x;
   const v = z - gallery.z;
-  return gallery.streets.some(({ left, right, front, back }) => u >= left && u <= right && v >= front && v <= back);
+  return gallery.pavement.some(({ left, right, front, back }) => u >= left && u <= right && v >= front && v <= back);
+}
+
+export function galleryPropColliders(gallery) {
+  return gallery.outdoors.props.filter(prop => prop.solid).map(prop => ({
+    x: gallery.x + prop.x, y: gallery.y + prop.y, z: gallery.z + prop.z,
+    width: prop.width, height: prop.height, length: prop.length, yaw: 0,
+  }));
 }
 
 export function galleryLink(gallery, seed) {

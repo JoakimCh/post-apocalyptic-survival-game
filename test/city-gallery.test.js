@@ -1,6 +1,8 @@
+import * as THREE from 'three';
+import { cityLightFixtures, cityLightStrength, createCityLighting } from '../src/city-lighting.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cityGallery, galleryBuildingsForChunk, galleryLink, galleryPavement } from '../src/city-gallery.js';
+import { cityGallery, galleryBuildingsForChunk, galleryLink, galleryPavement, galleryPropColliders } from '../src/city-gallery.js';
 import { modularStoreyHeights, STOREY_HEIGHT } from '../src/modular-building.js';
 import { createPhysicsWorld, loadRapier, PHYSICS_STEP } from '../src/physics-world.js';
 import { roadsideColliders, sitePoint } from '../src/roadside-sites.js';
@@ -35,6 +37,50 @@ test('the city gallery uses one existing city and keeps the local roads on level
   }
 });
 
+test('planting stays out of the factory drive and the loading bay has a paved approach', () => {
+  const paved = (x, z) => galleryPavement(gallery, gallery.x + x, gallery.z + z);
+  for (let z = -25; z <= 0; z++) assert.ok(paved(-9, z), "factory drive at " + z);
+  for (let x = -9; x <= 4; x++) assert.ok(paved(x, -24.5), "loading bay approach at " + x);
+  assert.ok(paved(-44, 6), 'fuel station driveway reaches the street');
+  const leaves = gallery.outdoors.props.filter(prop => prop.shape === 'leaf');
+  assert.ok(leaves.some(prop => prop.x > 38), 'courtyard trees');
+  assert.ok(leaves.some(prop => prop.x > 4 && prop.x < 9), 'bus-stop tree');
+  assert.ok(leaves.every(prop => !paved(prop.x, prop.z)), 'foliage is away from roads and the loading yard');
+  const localColliders = galleryPropColliders(gallery);
+  assert.ok(localColliders.some(prop => prop.x > gallery.x + 39 && prop.height > 3.0), 'courtyard trunk has collision');
+  assert.ok(localColliders.every(prop => !(prop.x >= gallery.x - 9 && prop.x <= gallery.x + 4.5 &&
+    Math.abs(prop.z - (gallery.z - 24.5)) < 1.35)), 'loading bay clear of props');
+});
+
+test('night uses fixture glows from a distance and a bounded pool of lights nearby', () => {
+  const fixtures = cityLightFixtures(gallery);
+  assert.equal(fixtures.filter(item => item.kind === 'entrance').length, 5);
+  assert.equal(fixtures.filter(item => item.kind === 'ceiling').length, 16);
+  assert.ok(fixtures.some(item => item.kind === 'street'));
+  assert.equal(cityLightStrength(0.6), 0);
+  assert.equal(cityLightStrength(-0.3), 1);
+
+  const scene = new THREE.Scene();
+  const update = createCityLighting(gallery, scene);
+  const near = { x: gallery.x - 10, y: gallery.y + 2, z: gallery.z };
+  const far = { ...near, x: gallery.x + 320 };
+  function visible(kind) {
+    const found = [];
+    scene.traverseVisible(object => { if (object[kind]) found.push(object); });
+    return found;
+  }
+  update(near, near, 0.6);
+  assert.equal(visible('isPointLight').length, 0);
+  assert.equal(visible('isPoints').length, 0);
+  update(far, far, -0.3);
+  assert.equal(visible('isPoints').length, 1);
+  assert.equal(visible('isPointLight').length, 0);
+  update(near, near, -0.3);
+  const nearby = visible('isPointLight');
+  assert.equal(nearby.length, 3);
+  assert.ok(nearby.some(light => light.intensity > 0));
+});
+
 test('all five city buildings can be entered with streamed terrain and collision', async () => {
   await loadRapier();
   const cx = Math.floor(gallery.x / CHUNK_SIZE);
@@ -44,7 +90,10 @@ test('all five city buildings can be entered with streamed terrain and collision
     for (let x = cx - 2; x <= cx + 2; x++) {
       const { positions } = buildChunk(x, z, seed, false, world);
       chunks.set(`${x},${z}`, { positions, x: x * CHUNK_SIZE, z: z * CHUNK_SIZE,
-        roadsideObstacles: galleryBuildingsForChunk(gallery, x, z).flatMap(roadsideColliders) });
+        roadsideObstacles: [
+          ...galleryBuildingsForChunk(gallery, x, z).flatMap(roadsideColliders),
+          ...(x === cx && z === cz ? galleryPropColliders(gallery) : []),
+        ] });
     }
   }
   const groundAt = (x, z) => {

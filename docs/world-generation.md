@@ -50,7 +50,7 @@ Later, a river could be defined by an ordered list of cells with rough entry and
 
 ## Building gallery
 
-Choose **Visit building gallery** in the World tab to jump to the first available city site in the current seed. The site also appears by name on the world map. The pilot block has a paved main street, side streets, sidewalks, and walks to a fuel stop with a pump canopy, a motel, apartments with an upper balcony, a diner with an awning, and a factory with a loading bay. All five buildings have walkable interiors. The local streets support driving and are currently separate from the regional road network.
+Choose **Visit building gallery** in the World tab to jump to the first available city site in the current seed. The site also appears by name on the world map. The pilot block has a paved main street, side streets, sidewalks, and walks to a fuel stop with a pump canopy, a motel, apartments with an upper balcony, a diner with an awning, and a factory with a loading bay. All five buildings have walkable interiors. The apartment courtyard has planted beds and benches, an old bus shelter marks a planted corner, and a separate driving apron reaches the factory loading bay. Streetlights, entrance lamps, and ceiling fixtures fade on at dusk. Distant outdoor lights use small glows and soft pools on the pavement. Three nearby fixtures cast light at a time. The local streets support driving and are currently separate from the regional road network.
 
 ## Roadside stops
 

@@ -1,12 +1,13 @@
-import { createCityStreet } from './city-street.js?v=city-gallery-2';
+import { galleryPropColliders } from './city-gallery.js?v=city-gallery-3';
+import { createCityStreet } from './city-street.js?v=city-gallery-3';
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=city-gallery-2';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=city-gallery-2';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=city-gallery-2';
-import { ChunkStream } from './stream.js?v=city-gallery-2';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=city-gallery-2';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=city-gallery-3';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=city-gallery-3';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=city-gallery-3';
+import { ChunkStream } from './stream.js?v=city-gallery-3';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=city-gallery-3';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=city-gallery-2', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=city-gallery-3', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.
@@ -132,10 +133,11 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     if (cityStreet) {
       chunk.cityStreet = createCityStreet(cityStreet, x, z);
       anchor.add(chunk.cityStreet.mesh);
+      chunk.roadsideObstacles = galleryPropColliders(cityStreet);
     }
     if (stops.length) {
       stopChunks.add(chunk);
-      chunk.roadsideObstacles = stops.flatMap(roadsideColliders);
+      chunk.roadsideObstacles = [...(chunk.roadsideObstacles ?? []), ...stops.flatMap(roadsideColliders)];
       chunk.stopModels = stops.map(site => {
         const model = roadsideModel(site, x, z, (along, depth) => {
           const point = sitePoint(site, along, depth);
