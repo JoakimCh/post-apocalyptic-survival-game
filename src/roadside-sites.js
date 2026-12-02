@@ -1,5 +1,6 @@
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=perf-11';
-import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=perf-11';
+import { createModularBuilding, STOREY_HEIGHT } from './modular-building.js?v=modular-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=modular-1';
+import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=modular-1';
 
 const CACHE_LIMIT = 384;
 const plans = new Map();
@@ -28,10 +29,23 @@ function fitBuilding(plan, height) {
   const { along, depth, width, length } = plan;
   const levels = [-0.5, 0, 0.5].flatMap(x => [-0.5, 0, 0.5].map(z =>
     height(along + x * width, depth + z * length)));
+  if (plan.modular) {
+    for (let x = 0; x <= width; x++) {
+      for (let z = 0; z <= length; z++) {
+        levels.push(height(along - width / 2 + x, depth - length / 2 + z));
+      }
+    }
+  }
   const low = Math.min(...levels);
   const high = Math.max(...levels);
   if (high - low > 2.25) return null;
-  return { ...plan, y: high + 0.08, foundation: high - low + 0.32 };
+  const y = high + 0.08;
+  const foundation = high - low + 0.32;
+  if (!plan.modular) return { ...plan, y, foundation };
+  const entrance = along - width / 2 + plan.modular.door + 0.5;
+  const approachY = Math.min(0, height(entrance, depth - length / 2 - 2) - y);
+  if (approachY < -0.95) return null;
+  return { ...plan, y, foundation, modular: { ...plan.modular, approachY } };
 }
 
 function placeStop(u, v, acrossX, side, seed, region, roll, types) {
@@ -66,12 +80,21 @@ function placeStop(u, v, acrossX, side, seed, region, roll, types) {
   const width = { fuel: 11, motel: 20, diner: 15, works: 24 };
   const length = { fuel: 9, motel: 9, diner: 10, works: 14 };
   const height = (along, depth) => sample(along, depth).height;
-  const buildings = types.map((type, i) => fitBuilding({
-    type, along: (types.length === 1 ? 0 : i === 0 ? -15 : 14) + (roll(12 + i) - 0.5) * 4,
-    depth: 33 + (roll(16 + i) - 0.5) * 3,
-    width: width[type] * (0.9 + 0.25 * roll(20 + i)), length: length[type] * (0.9 + 0.2 * roll(24 + i)),
-    variant: Math.floor(roll(28 + i) * 4), detail: roll(32 + i),
-  }, height)).filter(Boolean);
+  const buildings = types.map((type, i) => {
+    const w = width[type] * (0.9 + 0.25 * roll(20 + i));
+    const l = length[type] * (0.9 + 0.2 * roll(24 + i));
+    const modular = type === 'fuel' ? {
+      door: 3 + Math.floor(roll(148 + i) * (Math.round(w) - 6)),
+      style: roll(154 + i) < 0.5 ? 'brick' : 'concrete',
+      damaged: roll(160 + i) < 0.55,
+    } : null;
+    return fitBuilding({
+      type, along: (types.length === 1 ? 0 : i === 0 ? -15 : 14) + (roll(12 + i) - 0.5) * 4,
+      depth: 33 + (roll(16 + i) - 0.5) * 3,
+      width: modular ? Math.round(w) : w, length: modular ? Math.round(l) : l,
+      variant: Math.floor(roll(28 + i) * 4), detail: roll(32 + i), ...(modular && { modular }),
+    }, height);
+  }).filter(Boolean);
   if (!buildings.length || buildings[0].type !== types[0]) return null;
   if (buildings[0].type === 'fuel') {
     const fuel = buildings[0];
@@ -134,7 +157,15 @@ export function roadsideStopsNearChunk(cx, cz, seed, region) {
   return stops;
 }
 
+export function roadsideModularParts(building) {
+  const { width, length, along, depth, y, foundation, modular } = building;
+  return createModularBuilding({ width, length, foundation, ...modular }).map(part => ({
+    ...part, x: along - width / 2 + part.x, y: y + part.y, z: depth - length / 2 + part.z,
+  }));
+}
+
 export function roadsideBuildingHeight(building) {
+  if (building.modular) return STOREY_HEIGHT * 2;
   return (building.type === 'works' ? 5.5 : building.type === 'motel' && building.variant === 3 ? 5.8 : 3.2)
     + building.detail * 0.85;
 }
@@ -146,7 +177,11 @@ export function roadsideColliders(site) {
       y: building.y + (height - building.foundation) / 2, width: building.width,
       length: building.length, height: height + building.foundation };
     if (building.type !== 'fuel') return [body];
-    return [body, ...[-4, 4].map(dx => ({ ...sitePoint(site, building.along + dx, 19), yaw: site.yaw,
+    const structure = building.modular ? roadsideModularParts(building).filter(part => part.solid).map(part => ({
+      ...sitePoint(site, part.x, part.z), yaw: site.yaw, pitch: part.pitch,
+      y: part.y, width: part.width, length: part.length, height: part.height,
+    })) : [body];
+    return [...structure, ...[-4, 4].map(dx => ({ ...sitePoint(site, building.along + dx, 19), yaw: site.yaw,
       y: building.pumpsY + 0.6, width: 1.05, length: 0.62, height: 1.2 }))];
   });
 }

@@ -1,3 +1,5 @@
+import { Vector3 } from 'three';
+
 // A third-person camera that eases towards its target instead of copying it each frame.
 // Each value follows with exponential damping, so the result is independent of frame rate.
 // The car and the walking or flying character share it with different settings.
@@ -15,6 +17,8 @@ export const CAR_CAMERA = {
 };
 
 export function createFollowCamera(camera, groundAt) {
+  const look = new Vector3();
+  const direction = new Vector3();
   const state = { heading: 0, height: 0, floor: undefined, pitch: 0, ready: false };
 
   return {
@@ -24,7 +28,7 @@ export function createFollowCamera(camera, groundAt) {
     },
     // `target` is the followed point, `heading` the direction it faces (radians, 0 looks down -Z),
     // and `pitch` an optional extra tilt from the player's look input.
-    update(delta, target, heading, settings, pitch = 0) {
+    update(delta, target, heading, settings, pitch = 0, cameraClearance) {
       const { distance, height, lookHeight, lookAhead, headingSeconds, heightSeconds, groundClearance } = settings;
       if (!state.ready) {
         state.floor = undefined;
@@ -49,7 +53,16 @@ export function createFollowCamera(camera, groundAt) {
       state.floor = state.floor !== undefined && Math.abs(state.floor - floor) < 20
         ? damp(state.floor, floor, floor > state.floor ? 0.05 : 0.3, delta) : floor;
       camera.position.set(eyeX, Math.max(desiredY, state.floor, floor - 0.6), eyeZ);
-      camera.lookAt(target.x - sin * lookAhead, state.height + lookHeight, target.z - cos * lookAhead);
+      look.set(target.x - sin * lookAhead, state.height + lookHeight, target.z - cos * lookAhead);
+      if (cameraClearance) {
+        direction.subVectors(camera.position, look);
+        const boom = direction.length();
+        if (boom > 0) {
+          direction.divideScalar(boom);
+          camera.position.copy(look).addScaledVector(direction, cameraClearance(look, direction, boom));
+        }
+      }
+      camera.lookAt(look);
     },
   };
 }

@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CHUNK_SIZE, indices } from './terrain.js?v=perf-11';
-import { RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=perf-11';
+import { CHUNK_SIZE, indices } from './terrain.js?v=modular-1';
+import { RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=modular-1';
 
 export const PHYSICS_STEP = 1 / 60;
 const TRIANGLES = Uint32Array.from(indices);
@@ -16,8 +16,12 @@ export function loadRapier() {
   return initialization;
 }
 
-export function yawRotation(yaw) {
-  return { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) };
+export function yawRotation(yaw, pitch = 0) {
+  const sinYaw = Math.sin(yaw / 2);
+  const cosYaw = Math.cos(yaw / 2);
+  const sinPitch = Math.sin(pitch / 2);
+  const cosPitch = Math.cos(pitch / 2);
+  return { x: cosYaw * sinPitch, y: sinYaw * cosPitch, z: -sinYaw * sinPitch, w: cosYaw * cosPitch };
 }
 
 const chunkKey = (x, z) => `${Math.floor(x / CHUNK_SIZE)},${Math.floor(z / CHUNK_SIZE)}`;
@@ -31,12 +35,17 @@ export function createPhysicsWorld({ origin = { x: 0, z: 0 }, extraColliders = (
   const offset = { x: origin.x, z: origin.z };
   const colliders = new Map();
   const terrainHandles = new Set();
+  const roadsideHandles = new Set();
   const actors = new Set();
   let clock = 0;
 
   function addChunk(key, chunk) {
     const handles = [];
-    const add = desc => handles.push(world.createCollider(desc));
+    const add = desc => {
+      const collider = world.createCollider(desc);
+      handles.push(collider);
+      return collider;
+    };
     const at = (x, y, z) => ({ x: x - offset.x, y, z: z - offset.z });
     const terrain = RAPIER.ColliderDesc.trimesh(chunk.positions, TRIANGLES, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES);
     const corner = at(chunk.x, 0, chunk.z);
@@ -50,18 +59,16 @@ export function createPhysicsWorld({ origin = { x: 0, z: 0 }, extraColliders = (
     }
     for (const obstacle of chunk.roadsideObstacles ?? []) {
       const p = at(obstacle.x, obstacle.y, obstacle.z);
-      add(RAPIER.ColliderDesc.cuboid(obstacle.width / 2, obstacle.height / 2, obstacle.length / 2)
-        .setTranslation(p.x, p.y, p.z).setRotation(yawRotation(obstacle.yaw)).setFriction(0.72));
+      const collider = add(RAPIER.ColliderDesc.cuboid(obstacle.width / 2, obstacle.height / 2, obstacle.length / 2)
+        .setTranslation(p.x, p.y, p.z).setRotation(yawRotation(obstacle.yaw, obstacle.pitch)).setFriction(0.72));
+      roadsideHandles.add(collider.handle);
     }
     for (const rail of chunk.guardrails ?? []) {
       const span = railSpan(rail);
-      const rotation = yawRotation(span.yaw);
-      const sin = Math.sin(span.pitch / 2);
-      const cos = Math.cos(span.pitch / 2);
       const p = at(span.x, span.y - 0.17, span.z);
       add(RAPIER.ColliderDesc.cuboid(RAIL_WIDTH / 2, 0.40, span.length / 2 + 0.03)
         .setTranslation(p.x, p.y, p.z)
-        .setRotation({ x: rotation.w * sin, y: rotation.y * cos, z: -rotation.y * sin, w: rotation.w * cos })
+        .setRotation(yawRotation(span.yaw, span.pitch))
         .setFriction(0.35));
     }
     extraColliders(chunk, (desc, x, y, z) => {
@@ -74,6 +81,7 @@ export function createPhysicsWorld({ origin = { x: 0, z: 0 }, extraColliders = (
   function removeChunk(key) {
     for (const collider of colliders.get(key).handles) {
       terrainHandles.delete(collider.handle);
+      roadsideHandles.delete(collider.handle);
       world.removeCollider(collider, false);
     }
     colliders.delete(key);
@@ -133,6 +141,16 @@ export function createPhysicsWorld({ origin = { x: 0, z: 0 }, extraColliders = (
       const origin = { x: x - offset.x, y, z: z - offset.z };
       const hit = world.castRay(new RAPIER.Ray(origin, { x: 0, y: -1, z: 0 }), maxDistance, true, undefined, undefined, exclude);
       return hit ? { y: y - hit.timeOfImpact, terrain: terrainHandles.has(hit.collider.handle) } : null;
+    },
+
+    // Shorten the walking camera's boom before it crosses a building surface.
+    cameraClearance(origin, direction, distance) {
+      if (!roadsideHandles.size) return distance;
+      const start = { x: origin.x - offset.x, y: origin.y, z: origin.z - offset.z };
+      const hit = world.castRay(new RAPIER.Ray(start, direction), distance, true,
+        undefined, undefined, undefined, undefined, collider => roadsideHandles.has(collider.handle));
+      if (!hit) return distance;
+      return Math.max(0.01, hit.timeOfImpact - 0.24);
     },
 
     addActor(actor) {

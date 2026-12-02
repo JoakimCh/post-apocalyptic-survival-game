@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createModularBuilding, STOREY_HEIGHT } from '../src/modular-building.js';
+import { createPhysicsWorld, loadRapier, PHYSICS_STEP } from '../src/physics-world.js';
+import { roadsideColliders, roadsideStopAt, sitePoint } from '../src/roadside-sites.js';
+import { createSurvivorController } from '../src/survivor-controller.js';
+import { buildChunk, CHUNK_SIZE, meshHeight } from '../src/terrain.js';
+import { createWorldDefinition } from '../src/world-definition.js';
+
+test('the modular roof breach removes collision without changing the floor or stairs', () => {
+  const options = { width: 11, length: 9, door: 5, approachY: -0.4, foundation: 0.4 };
+  const intact = createModularBuilding({ ...options, damaged: false });
+  const ruin = createModularBuilding({ ...options, damaged: true });
+  const supportsRoofPoint = ({ x, z, y, width, length, height, solid }) =>
+    solid && y + height / 2 >= STOREY_HEIGHT * 2 - 0.001
+      && Math.abs(x - 9) < width / 2 && Math.abs(z - 8) < length / 2;
+  assert.ok(intact.some(supportsRoofPoint));
+  assert.ok(!ruin.some(supportsRoofPoint));
+  assert.deepEqual(ruin.filter(part => part.finish === 'floor'), intact.filter(part => part.finish === 'floor'));
+  assert.deepEqual(ruin, createModularBuilding({ ...options, damaged: true }));
+});
+
+for (const seed of [20261201, 20261202, 229987]) {
+  test(`the survivor enters the seeded fuel stop, climbs its stairs and exits (${seed})`, async () => {
+    await loadRapier();
+    const region = createWorldDefinition(seed);
+    const site = roadsideStopAt(0, 0, seed, region);
+    const building = site.buildings[0];
+    const { door } = building.modular;
+    const point = (x, z) => sitePoint(site, building.along - building.width / 2 + x, building.depth - building.length / 2 + z);
+    const start = point(door + 0.5, -3);
+    const cx = Math.floor(site.x / CHUNK_SIZE);
+    const cz = Math.floor(site.z / CHUNK_SIZE);
+    const chunks = new Map();
+    for (let z = cz - 2; z <= cz + 2; z++) {
+      for (let x = cx - 2; x <= cx + 2; x++) {
+        chunks.set(`${x},${z}`, {
+          ...buildChunk(x, z, seed, false, region), x: x * CHUNK_SIZE, z: z * CHUNK_SIZE,
+          roadsideObstacles: x === cx && z === cz ? roadsideColliders(site) : [],
+        });
+      }
+    }
+    const groundAt = (x, z) => {
+      const chunk = chunks.get(`${Math.floor(x / CHUNK_SIZE)},${Math.floor(z / CHUNK_SIZE)}`);
+      return meshHeight(chunk.positions, x - chunk.x, z - chunk.z);
+    };
+    const physics = createPhysicsWorld({ origin: start });
+    const survivor = createSurvivorController({ ...start, y: groundAt(start.x, start.z) + 0.05, flying: false, groundAt });
+    survivor.attachPhysics(physics);
+    const state = survivor.state;
+    const walkTo = (x, z) => {
+      const target = point(x, z);
+      for (let tick = 0; tick < 360; tick++) {
+        const dx = target.x - state.x;
+        const dz = target.z - state.z;
+        if (Math.hypot(dx, dz) < 0.10) return;
+        const magnitude = Math.max(1, Math.hypot(dx, dz));
+        survivor.update(PHYSICS_STEP, { x: dx * 0.65 / magnitude, z: dz * 0.65 / magnitude, analog: true }, 0);
+        physics.sync([state], chunks);
+        physics.step(PHYSICS_STEP);
+      }
+      const from = point(0, 0);
+      const dx = state.x - from.x;
+      const dz = state.z - from.z;
+      assert.fail(`could not reach (${x}, ${z}) from (${dx * site.rightX + dz * site.rightZ}, ${dx * site.backX + dz * site.backZ}) at floor offset ${state.y - building.y}`);
+    };
+    try {
+      walkTo(door + 0.5, 0.53);
+      assert.ok(Math.abs(state.y - building.y) < 0.10);
+      walkTo(2, 0.53);
+      walkTo(2, 6.8);
+      assert.ok(Math.abs(state.y - building.y - STOREY_HEIGHT) < 0.10);
+      walkTo(2, 0.53);
+      walkTo(door + 0.5, 0.53);
+      walkTo(door + 0.5, -3);
+
+      const closedWall = point(building.width - 0.55, -0.5);
+      const wall = physics.world.castRay(new physics.RAPIER.Ray(
+        physics.toPhysics(closedWall.x, building.y + 1, closedWall.z), { x: site.backX, y: 0, z: site.backZ },
+      ), 1, true);
+      assert.ok(wall, 'solid facade still blocks motion');
+      const eye = point(building.width - 0.55, 1);
+      const clipped = physics.cameraClearance({ ...eye, y: building.y + 1.45 },
+        { x: -site.backX, y: 0, z: -site.backZ }, 4);
+      assert.ok(clipped > 0.5 && clipped < 1, 'walking camera stays inside the facade');
+    } finally {
+      physics.dispose();
+    }
+  });
+}

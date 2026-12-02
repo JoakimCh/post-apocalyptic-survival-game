@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=perf-11';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=perf-11';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=perf-11';
-import { ChunkStream } from './stream.js?v=perf-11';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=perf-11';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=modular-1';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=modular-1';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=modular-1';
+import { ChunkStream } from './stream.js?v=modular-1';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=modular-1';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=perf-11', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=modular-1', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.
@@ -61,6 +61,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
   const objectChunks = new Set();
   const detailedChunks = new Set();
   const roadsideChunks = new Set();
+  const stopChunks = new Set();
   const arrivals = [];
   const railBox = new THREE.BoxGeometry();
   const railMaterial = new THREE.MeshLambertMaterial({ color: 0x8b8370 });
@@ -128,6 +129,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     }
     chunk.anchor = anchor;
     if (stops.length) {
+      stopChunks.add(chunk);
       chunk.roadsideObstacles = stops.flatMap(roadsideColliders);
       chunk.stopModels = stops.map(site => {
         const model = roadsideModel(site, x, z, (along, depth) => {
@@ -167,6 +169,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
   function remove(chunk) {
     objectChunks.delete(chunk);
     roadsideChunks.delete(chunk);
+    stopChunks.delete(chunk);
     detailedChunks.delete(chunk);
     chunk.railMesh?.dispose();
     chunk.stopModels?.forEach(model => model.dispose());
@@ -235,6 +238,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     // `detailShader` false keeps every chunk on the middle-distance shader (a benchmark comparison).
     update(camera, wreckDistance, detailShader = true) {
       const { x, z } = camera.position;
+      for (const chunk of stopChunks) for (const model of chunk.stopModels) model.update(camera.position);
       for (const chunk of roadsideChunks) {
         const dx = Math.max(0, chunk.x - x, x - chunk.x - CHUNK_SIZE);
         const dz = Math.max(0, chunk.z - z, z - chunk.z - CHUNK_SIZE);

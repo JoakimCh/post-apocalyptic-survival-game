@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight } from './roadside-sites.js?v=perf-11';
+import { buildingFinishes } from './modular-building.js?v=modular-1';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts } from './roadside-sites.js?v=modular-1';
 
 const finishes = [
   { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },
@@ -48,6 +49,7 @@ export function createRoadsideModels() {
     group.position.set(site.x - chunkX, 0, site.z - chunkZ);
     group.rotation.y = site.yaw;
     const parts = [];
+    const interiors = [];
     const add = (x, y, z, w, h, d, color, pitch = 0) => parts.push({ x, y, z, w, h, d, color, pitch });
 
     for (const building of site.buildings) {
@@ -55,36 +57,46 @@ export function createRoadsideModels() {
       const { wall, roof, trim } = finishes[variant];
       const height = roadsideBuildingHeight(building);
       const face = depth - length / 2;
-      add(along, y - foundation / 2, depth, width + 0.12, foundation, length + 0.12, 0x6c6557);
-      add(along, y + height / 2, depth, width, height, length, wall);
-      if (type === 'motel' && variant % 2 === 0) {
-        const rise = 0.85;
-        const half = (length + 0.8) / 2;
-        const pitch = Math.atan2(rise, half);
-        for (const side of [-1, 1]) {
-          add(along, y + height + rise * 0.5, depth + side * half / 2, width + 0.85, 0.19,
-            Math.hypot(half, rise), roof, side * pitch);
+      if (building.modular) {
+        const palette = buildingFinishes[building.modular.style];
+        for (const part of roadsideModularParts(building)) {
+          if (!part.visible) continue;
+          const list = part.interior ? interiors : parts;
+          list.push({ x: part.x, y: part.y, z: part.z, w: part.width, h: part.height, d: part.length,
+            color: palette[part.finish], pitch: 0 });
         }
-        add(along, y + height - 0.08, depth, width + 0.8, 0.23, length + 0.85, roof);
       } else {
-        add(along, y + height + 0.08, depth, width + 0.58, 0.28 + detail * 0.21, length + 0.65, roof);
-        add(along, y + height + 0.54, depth + length * 0.15, 1.9, 0.7, 1.16, 0x757168);
-      }
-      const doors = type === 'motel' ? Math.floor(width / 3.7) : 1;
-      for (let i = 0; i < doors; i++) {
-        const x = along + (i - (doors - 1) / 2) * 3.45;
-        add(x, y + 1.03, face - 0.045, 0.94, 2.06, 0.1, 0x4d493e);
-        if (doors > 1) add(x + 1.15, y + 1.54, face - 0.05, 0.7, 0.73, 0.12, i % 2 ? 0x695741 : 0x3e4641);
-      }
-      if (type === 'works') {
-        for (const side of [-1, 1]) add(along + side * width * 0.29, y + 1.64, face - 0.08, 3.25, 3.25, 0.14, roof);
-        add(along - width * 0.28, y + height + 1.1, depth + length * 0.26, 0.75, 2.25, 0.82, 0x715b4c);
-      } else if (doors === 1) {
-        for (const side of [-1, 1]) {
-          add(along + side * width * 0.31, y + 1.63, face - 0.05, width * 0.22, 1.05, 0.11,
-            side > 0 && variant !== 1 ? 0x434b45 : 0x695741);
+        add(along, y - foundation / 2, depth, width + 0.12, foundation, length + 0.12, 0x6c6557);
+        add(along, y + height / 2, depth, width, height, length, wall);
+        if (type === 'motel' && variant % 2 === 0) {
+          const rise = 0.85;
+          const half = (length + 0.8) / 2;
+          const pitch = Math.atan2(rise, half);
+          for (const side of [-1, 1]) {
+            add(along, y + height + rise * 0.5, depth + side * half / 2, width + 0.85, 0.19,
+              Math.hypot(half, rise), roof, side * pitch);
+          }
+          add(along, y + height - 0.08, depth, width + 0.8, 0.23, length + 0.85, roof);
+        } else {
+          add(along, y + height + 0.08, depth, width + 0.58, 0.28 + detail * 0.21, length + 0.65, roof);
+          add(along, y + height + 0.54, depth + length * 0.15, 1.9, 0.7, 1.16, 0x757168);
         }
-        if (type === 'diner') add(along, y + 2.48, face - 0.65, width * 0.9, 0.19, 1.36, trim, -0.11);
+        const doors = type === 'motel' ? Math.floor(width / 3.7) : 1;
+        for (let i = 0; i < doors; i++) {
+          const x = along + (i - (doors - 1) / 2) * 3.45;
+          add(x, y + 1.03, face - 0.045, 0.94, 2.06, 0.1, 0x4d493e);
+          if (doors > 1) add(x + 1.15, y + 1.54, face - 0.05, 0.7, 0.73, 0.12, i % 2 ? 0x695741 : 0x3e4641);
+        }
+        if (type === 'works') {
+          for (const side of [-1, 1]) add(along + side * width * 0.29, y + 1.64, face - 0.08, 3.25, 3.25, 0.14, roof);
+          add(along - width * 0.28, y + height + 1.1, depth + length * 0.26, 0.75, 2.25, 0.82, 0x715b4c);
+        } else if (doors === 1) {
+          for (const side of [-1, 1]) {
+            add(along + side * width * 0.31, y + 1.63, face - 0.05, width * 0.22, 1.05, 0.11,
+              side > 0 && variant !== 1 ? 0x434b45 : 0x695741);
+          }
+          if (type === 'diner') add(along, y + 2.48, face - 0.65, width * 0.9, 0.19, 1.36, trim, -0.11);
+        }
       }
 
       const sign = new THREE.Mesh(panel, signMaterial(type, variant));
@@ -123,17 +135,23 @@ export function createRoadsideModels() {
       group.add(marker);
     }
 
-    const boxes = new THREE.InstancedMesh(cube, boxesMaterial, parts.length);
-    parts.forEach(({ x, y, z, w, h, d, color, pitch }, i) => {
-      transform.position.set(x, y, z);
-      transform.scale.set(w, h, d);
-      transform.rotation.set(pitch, 0, 0);
-      transform.updateMatrix();
-      boxes.setMatrixAt(i, transform.matrix);
-      boxes.setColorAt(i, tint.setHex(color));
-    });
-    boxes.computeBoundingSphere();
-    group.add(boxes);
+    function drawBoxes(boxParts) {
+      const mesh = new THREE.InstancedMesh(cube, boxesMaterial, boxParts.length);
+      boxParts.forEach(({ x, y, z, w, h, d, color, pitch }, i) => {
+        transform.position.set(x, y, z);
+        transform.scale.set(w, h, d);
+        transform.rotation.set(pitch, 0, 0);
+        transform.updateMatrix();
+        mesh.setMatrixAt(i, transform.matrix);
+        mesh.setColorAt(i, tint.setHex(color));
+      });
+      mesh.computeBoundingSphere();
+      group.add(mesh);
+      return mesh;
+    }
+    const boxes = drawBoxes(parts);
+    const interior = interiors.length ? drawBoxes(interiors) : null;
+    if (interior) interior.visible = false;
 
     const lotPositions = [];
     const lotIndices = [];
@@ -169,6 +187,17 @@ export function createRoadsideModels() {
     gravelGeometry.setIndex(lotIndices);
     gravelGeometry.computeVertexNormals();
     group.add(new THREE.Mesh(gravelGeometry, lotMaterial));
-    return { group, dispose: () => { boxes.dispose(); gravelGeometry.dispose(); } };
+    return {
+      group,
+      update(camera) {
+        if (!interior) return;
+        interior.visible = (camera.x - site.x) ** 2 + (camera.z - site.z) ** 2 < 100 ** 2;
+      },
+      dispose() {
+        boxes.dispose();
+        interior?.dispose();
+        gravelGeometry.dispose();
+      },
+    };
   };
 }
