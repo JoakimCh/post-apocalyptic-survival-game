@@ -1,5 +1,5 @@
-import { createGamepadControls } from './gamepad-controls.js?v=perf-8';
-import { createTouchStick } from './touch-stick.js?v=perf-8';
+import { createGamepadControls } from './gamepad-controls.js?v=perf-9';
+import { createTouchStick } from './touch-stick.js?v=perf-9';
 
 const MOVEMENT_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE',
@@ -50,8 +50,8 @@ export function createExplorerInput({ canvas, stickElement, gamepadHint, canLook
   return {
     held,
     // Returns true when the key is one the explorer tracks while held.
-    press(code, driving) {
-      if (!MOVEMENT_KEYS.has(code) && !(driving && code === 'Space')) return false;
+    press(code) {
+      if (!MOVEMENT_KEYS.has(code) && code !== 'Space') return false;
       keyboard.add(code);
       return true;
     },
@@ -71,6 +71,22 @@ export function createExplorerInput({ canvas, stickElement, gamepadHint, canLook
       const state = readPad(pads, focused);
       if (gamepadHint.hidden === state.connected) gamepadHint.hidden = !state.connected;
       return state;
+    },
+    // On foot: walk with keys (Shift runs) or the stick. In flight the same keys and stick fly.
+    walk(pad) {
+      const keysX = axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']);
+      const keysZ = axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']);
+      const analog = !keysX && !keysZ;
+      const flight = this.flight(pad);
+      return {
+        x: keysX || stick.axes.x || pad.moveX,
+        z: keysZ || stick.axes.y || pad.moveZ,
+        analog,
+        run: held('ShiftLeft', 'ShiftRight'),
+        fast: flight.fast,
+        boost: flight.boost,
+        rise: flight.y,
+      };
     },
     flight(pad) {
       // The last quarter of stick travel ramps from cruising up to top speed.

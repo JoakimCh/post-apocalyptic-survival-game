@@ -1,7 +1,7 @@
-import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=perf-8';
-import { ROAD_HALF_WIDTH, terrainAt } from './terrain.js?v=perf-8';
-import { createDrivetrain } from './drivetrain.js?v=perf-8';
-import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=perf-8';
+import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=perf-9';
+import { ROAD_HALF_WIDTH, terrainAt } from './terrain.js?v=perf-9';
+import { createDrivetrain } from './drivetrain.js?v=perf-9';
+import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=perf-9';
 
 export { loadRapier };
 
@@ -43,6 +43,9 @@ export function createCarBody(physics, car, groundY, wheelLayout, seed, region) 
     .setLinearDamping(0.047).setAngularDamping(1.45).setCcdEnabled(true).setCanSleep(false));
   const collider = world.createCollider(RAPIER.ColliderDesc.cuboid(CAR_WIDTH / 2 - 0.06, 0.32, CAR_LENGTH / 2 - 0.15)
     .setMass(1120).setFriction(0.65), chassis);
+  // The cabin, so he stands on the roof rather than inside it. It adds no mass, so handling is unchanged.
+  world.createCollider(RAPIER.ColliderDesc.cuboid(0.62, 0.27, 0.86).setTranslation(0, 0.42, 0.42)
+    .setDensity(0).setFriction(0.8), chassis);
   const vehicle = world.createVehicleController(chassis);
   vehicle.setIndexForwardAxis = 2;
   for (const [i, { x, z }] of wheelLayout.entries()) {
@@ -116,6 +119,15 @@ export function createCarBody(physics, car, groundY, wheelLayout, seed, region) 
         vehicle.setWheelBrake(i, parked ? 220 : rearLocked ? Math.max(145, serviceBrake) : serviceBrake);
       }
       vehicle.updateVehicle(step, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC);
+      // A wheel that starts below the ground can produce non-finite forces. Recover before the
+      // world step instead of letting it corrupt the simulation.
+      const velocity = chassis.linvel();
+      if (!Number.isFinite(velocity.x + velocity.y + velocity.z)) {
+        const p = chassis.translation();
+        chassis.setTranslation({ x: Number.isFinite(p.x) ? p.x : 0, y: (Number.isFinite(p.y) ? p.y : pose.y) + 0.5, z: Number.isFinite(p.z) ? p.z : 0 }, true);
+        chassis.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        chassis.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      }
     },
 
     afterStep() {
@@ -177,7 +189,7 @@ export function createCarBody(physics, car, groundY, wheelLayout, seed, region) 
     },
     // Place the car upright at a new spot, at rest.
     teleport(x, ground, z, yaw) {
-      const p = physics.toPhysics(x, ground + WHEEL_RADIUS + SUSPENSION_REST - WHEEL_ANCHOR + 0.05, z);
+      const p = physics.toPhysics(x, ground + WHEEL_RADIUS + SUSPENSION_REST - WHEEL_ANCHOR + 0.15, z);
       chassis.setTranslation(p, true);
       chassis.setRotation(yawRotation(yaw), true);
       chassis.setLinvel({ x: 0, y: 0, z: 0 }, true);

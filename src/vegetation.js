@@ -1,17 +1,17 @@
 import * as THREE from 'three';
-import { CACTUS, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=perf-8';
-import { tubeGeometry } from './plant-mesh.js?v=perf-8';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=perf-8';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=perf-8';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=perf-8';
-import { terrainDistanceFade } from './terrain-fade.js?v=perf-8';
+import { CACTUS, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=perf-9';
+import { tubeGeometry } from './plant-mesh.js?v=perf-9';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=perf-9';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=perf-9';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=perf-9';
+import { terrainDistanceFade } from './terrain-fade.js?v=perf-9';
 
 // Plants switch to the mid shapes (no twigs, fewer sides) and then the far shapes (three-sided,
 // straightened side branches) at these distances from the camera's tile.
 export const MID_PLANT_DISTANCE = 120;
 export const FAR_PLANT_DISTANCE = 300;
 
-function rockShape(seed, variant) {
+export function rockShape(seed, variant) {
   const geometry = new THREE.IcosahedronGeometry(1);
   const positions = geometry.getAttribute('position');
   for (let i = 0; i < positions.count; i++) {

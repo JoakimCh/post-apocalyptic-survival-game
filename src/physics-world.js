@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CHUNK_SIZE, indices } from './terrain.js?v=perf-8';
-import { RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=perf-8';
+import { CHUNK_SIZE, indices } from './terrain.js?v=perf-9';
+import { RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=perf-9';
 
 export const PHYSICS_STEP = 1 / 60;
 const TRIANGLES = Uint32Array.from(indices);
@@ -30,6 +30,7 @@ export function createPhysicsWorld({ origin = { x: 0, z: 0 }, extraColliders = (
   world.timestep = PHYSICS_STEP;
   const offset = { x: origin.x, z: origin.z };
   const colliders = new Map();
+  const terrainHandles = new Set();
   const actors = new Set();
   let clock = 0;
 
@@ -40,6 +41,7 @@ export function createPhysicsWorld({ origin = { x: 0, z: 0 }, extraColliders = (
     const terrain = RAPIER.ColliderDesc.trimesh(chunk.positions, TRIANGLES, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES);
     const corner = at(chunk.x, 0, chunk.z);
     add(terrain.setTranslation(corner.x, 0, corner.z).setFriction(0.75));
+    terrainHandles.add(handles[0].handle);
     for (const wreck of chunk.wrecks ?? []) {
       const { length, width, height } = WRECK_TYPES[wreck.style] ?? WRECK_TYPES[1];
       const p = at(wreck.x, wreck.y + height * 0.38, wreck.z);
@@ -70,7 +72,10 @@ export function createPhysicsWorld({ origin = { x: 0, z: 0 }, extraColliders = (
   }
 
   function removeChunk(key) {
-    for (const handle of colliders.get(key).handles) world.removeCollider(handle, false);
+    for (const collider of colliders.get(key).handles) {
+      terrainHandles.delete(collider.handle);
+      world.removeCollider(collider, false);
+    }
     colliders.delete(key);
   }
 
@@ -109,6 +114,9 @@ export function createPhysicsWorld({ origin = { x: 0, z: 0 }, extraColliders = (
         for (const actor of actors) actor.rebase?.(shiftX, shiftZ);
       }
     },
+
+    // True for the ground itself, as opposed to rocks, wrecks or buildings.
+    isTerrain: collider => terrainHandles.has(collider.handle),
 
     // True when colliders exist under every corner of a footprint around a world position.
     hasSupport(x, z, margin = 3.6) {

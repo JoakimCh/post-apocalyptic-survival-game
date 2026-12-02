@@ -1,5 +1,5 @@
-import { mosaicCellAt } from './mosaic-layout.js?v=perf-8';
-import { randomAt } from './terrain-noise.js?v=perf-8';
+import { mosaicCellAt } from './mosaic-layout.js?v=perf-9';
+import { randomAt } from './terrain-noise.js?v=perf-9';
 
 const names = [
   { regions: ['Copper Basin', 'Redwater', 'Dry Basin'], cities: ['Copperwell', 'Redwater Junction', 'Juniper Wells'] },

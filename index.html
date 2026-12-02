@@ -25,7 +25,7 @@
           <summary>Menu</summary>
           <h1>Wasteland Explorer <span id="build" class="build-tag"></span></h1>
           <output id="stats">Starting explorer…</output>
-          <p id="gamepad-hint" hidden>Pad · D-pad or left stick: move · Right stick or X + D-pad: look · Start: car · Select: map</p>
+          <p id="gamepad-hint" hidden>Pad · Left stick: move · Right stick: look · A: jump or climb · Y: fly or land · B: call car · Start: get in · Select: map</p>
           <div class="sky-controls">
             <label for="world-time">Time <span id="clock">10:00</span></label>
             <div class="time-row">
@@ -57,7 +57,9 @@
       <div class="hud-actions">
         <div id="fps" aria-label="Frames per second">— FPS</div>
         <button type="button" id="open-map" class="photo-button" aria-haspopup="dialog" aria-keyshortcuts="M">Map</button>
-        <button type="button" id="toggle-drive" class="photo-button">Drive car</button>
+        <button type="button" id="toggle-flight" class="photo-button" aria-keyshortcuts="G">Land</button>
+        <button type="button" id="toggle-drive" class="photo-button" aria-keyshortcuts="F C">Call car</button>
+        <output id="action-hint" hidden></output>
       </div>
     </div>
     <aside id="navigation-hud" aria-label="Navigation">
@@ -74,7 +76,7 @@
       </div>
       <button type="button" id="toggle-car-sound" class="photo-button">Mute</button>
     </section>
-    <p class="desktop-controls">WASD or arrows to fly · Drag to look · Q/E to descend/ascend · Shift to fly faster · F to drive · M for map</p>
+    <p class="desktop-controls">WASD to move · Drag to look · Space jump or climb · Shift run or fly faster · Q/E down/up in flight · G fly or land · C call car · F get in · M map</p>
     <div class="touch-controls" aria-label="Flight controls">
       <div id="movement-stick" role="group" aria-label="Analog flight movement">
         <div class="stick-base" aria-hidden="true">
@@ -86,6 +88,7 @@
         <button data-key="KeyQ" aria-label="Descend">−</button>
       </div>
       <button type="button" id="touch-handbrake" data-key="Space" hidden>Handbrake</button>
+      <button type="button" id="touch-jump" hidden>Jump</button>
     </div>
   </div>
   <div id="photo-controls" aria-label="Photo mode controls" role="group" hidden>
@@ -161,6 +164,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=perf-8"></script>
+  <script type="module" src="./src/main.js?v=perf-9"></script>
 </body>
 </html>

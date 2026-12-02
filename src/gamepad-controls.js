@@ -11,7 +11,7 @@ function stick(x, y) {
 }
 
 const idle = Object.freeze({
-  connected: false, toggleDrive: false, toggleMap: false, mapBack: false, mapCenter: false, mapZoom: 0, drive: 0, steer: 0, handbrake: false,
+  connected: false, jump: false, flyToggle: false, summon: false, toggleDrive: false, toggleMap: false, mapBack: false, mapCenter: false, mapZoom: 0, drive: 0, steer: 0, handbrake: false,
   moveX: 0, moveZ: 0, climb: 0, lookX: 0, lookY: 0, fast: false,
 });
 
@@ -21,6 +21,7 @@ export function createGamepadControls() {
   let wasSelect = false;
   let wasA = false;
   let wasB = false;
+  let wasY = false;
   const state = { ...idle };
 
   return (pads, active = true) => {
@@ -37,7 +38,7 @@ export function createGamepadControls() {
     pad ??= first;
     if (!pad || !active) {
       lastPadIndex = undefined;
-      wasStart = wasSelect = wasA = wasB = false;
+      wasStart = wasSelect = wasA = wasB = wasY = false;
       return idle;
     }
 
@@ -56,6 +57,7 @@ export function createGamepadControls() {
     const select = pressed(pad, 8);
     const aDown = pressed(pad, a);
     const bDown = pressed(pad, b);
+    const yDown = pressed(pad, y);
     const samePad = lastPadIndex === pad.index;
     const horizontal = dpadX || leftX;
     const vertical = dpadY || leftY;
@@ -66,6 +68,10 @@ export function createGamepadControls() {
     state.toggleMap = samePad && select && !wasSelect;
     state.mapBack = samePad && bDown && !wasB;
     state.mapCenter = samePad && aDown && !wasA;
+    // On foot: A jumps, Y takes off or lands, B calls the car.
+    state.jump = state.mapCenter;
+    state.flyToggle = samePad && yDown && !wasY;
+    state.summon = state.mapBack;
     state.mapZoom = Number(pressed(pad, 5)) - Number(pressed(pad, 4));
     state.drive = bDown ? -1 : Number(aDown);
     state.steer = horizontal;
@@ -81,6 +87,7 @@ export function createGamepadControls() {
     wasSelect = select;
     wasA = aDown;
     wasB = bDown;
+    wasY = yDown;
     return state;
   };
 }

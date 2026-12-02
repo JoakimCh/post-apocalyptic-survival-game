@@ -1,36 +1,38 @@
-import { Foreground } from './foreground.js?v=perf-8';
-import { createCarHeadlights } from './car-headlights.js?v=perf-8';
-import { createWorldDefinition } from './world-definition.js?v=perf-8';
-import { createWorldMap } from './world-map.js?v=perf-8';
-import { createRoadsideModels } from './roadside-models.js?v=perf-8';
-import { roadsideStopAt } from './roadside-sites.js?v=perf-8';
-import { createMosaicWater } from './mosaic-features.js?v=perf-8';
+import { Foreground } from './foreground.js?v=perf-9';
+import { createCarHeadlights } from './car-headlights.js?v=perf-9';
+import { createWorldDefinition } from './world-definition.js?v=perf-9';
+import { createWorldMap } from './world-map.js?v=perf-9';
+import { createRoadsideModels } from './roadside-models.js?v=perf-9';
+import { roadsideStopAt } from './roadside-sites.js?v=perf-9';
+import { createMosaicWater } from './mosaic-features.js?v=perf-9';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=perf-8';
-import { createTerrainMaterials } from './surface.js?v=perf-8';
-import { createVegetation } from './vegetation.js?v=perf-8';
-import { createAtmosphere } from './sky.js?v=perf-8';
-import { createDistantTerrain } from './distant-terrain.js?v=perf-8';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=perf-8';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=perf-8';
-import { createVehicleModels } from './vehicle-models.js?v=perf-8';
-import { createCarAudio } from './car-audio.js?v=perf-8';
-import { createDrivetrain } from './drivetrain.js?v=perf-8';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=perf-8';
-import { createTerrainScene } from './terrain-scene.js?v=perf-8';
-import { createExplorerInput } from './input.js?v=perf-8';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=perf-8';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=perf-8';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=perf-8';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=perf-9';
+import { createTerrainMaterials } from './surface.js?v=perf-9';
+import { createVegetation } from './vegetation.js?v=perf-9';
+import { createAtmosphere } from './sky.js?v=perf-9';
+import { createDistantTerrain } from './distant-terrain.js?v=perf-9';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=perf-9';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=perf-9';
+import { createVehicleModels } from './vehicle-models.js?v=perf-9';
+import { createCarAudio } from './car-audio.js?v=perf-9';
+import { createDrivetrain } from './drivetrain.js?v=perf-9';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=perf-9';
+import { createTerrainScene } from './terrain-scene.js?v=perf-9';
+import { createExplorerInput } from './input.js?v=perf-9';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=perf-9';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=perf-9';
+import { createSurvivor } from './survivor-model.js?v=perf-9';
+import { createSurvivorAnimator } from './survivor-animation.js?v=perf-9';
+import { createSurvivorController } from './survivor-controller.js?v=perf-9';
+import { findCarSpot } from './car-summon.js?v=perf-9';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=perf-9';
 import {
-  MAX_DRAW_RADIUS, MAX_PITCH, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
+  MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=perf-8';
+} from './explorer-url.js?v=perf-9';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
-const FLIGHT_SPEED = 65;
-const FAST_FLIGHT_SPEED = 240;
 const stats = document.querySelector('#stats');
 // The module cache tag doubles as the build name, so the menu shows which version loaded.
 const BUILD = new URL(import.meta.url).searchParams.get('v') ?? 'dev';
@@ -87,8 +89,12 @@ function start() {
   const home = worldAtRegion(2.55, 3.15, seed);
   const startX = saved.x ?? home.x;
   const startZ = saved.z ?? home.z;
-  camera.position.set(startX, saved.y ?? terrainAt(startX, startZ, seed, region).height + 1020, startZ);
+  const startY = saved.y ?? terrainAt(startX, startZ, seed, region).height + 1020;
+  camera.position.set(startX, startY, startZ);
   camera.rotation.set(saved.pitch ?? -0.78, saved.yaw ?? 0.40, 0);
+  // The player-controlled survivor starts flying where the view starts. The camera orbits him.
+  let cameraYaw = saved.yaw ?? 0.40;
+  let cameraPitch = THREE.MathUtils.clamp(saved.pitch ?? -0.35, -1.2, 0.5);
   const pixelRatio = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO);
   const resolution = createAdaptiveResolution({ max: pixelRatio });
   renderer.setPixelRatio(pixelRatio);
@@ -159,7 +165,7 @@ function start() {
 
   const map = createWorldMap(region, () => driving
     ? { x: car.x, z: car.z, yaw: car.yaw, driving: true }
-    : { x: camera.position.x, z: camera.position.z, yaw: camera.rotation.y });
+    : { x: survivor.state.x, z: survivor.state.z, yaw: cameraYaw });
   // The physics world and car body persist once created, so the parked car keeps its pose.
   let physics;
   let carBody;
@@ -174,16 +180,49 @@ function start() {
   const updateHeadlights = createCarHeadlights(carMesh);
   foreground.add(carMesh);
 
+  const survivorModel = createSurvivor();
+  const survivorRoot = new THREE.Group();
+  survivorRoot.add(survivorModel.root);
+  foreground.add(survivorRoot);
+  const animateSurvivor = createSurvivorAnimator(survivorModel);
+  const savedSurvivor = saved.photo && params.has('px')
+    ? { x: Number(params.get('px')), y: Number(params.get('py')), z: Number(params.get('pz')) } : null;
+  const survivor = createSurvivorController({
+    ...(savedSurvivor ?? { x: startX, y: startY, z: startZ }),
+    yaw: cameraYaw, flying: true, groundAt: (x, z) => groundAt(x, z),
+  });
+  survivorRoot.position.set(survivor.state.x, survivor.state.y, survivor.state.z);
+  survivorRoot.rotation.y = survivor.state.yaw;
+  animateSurvivor.update(0.5, survivor.animation());
+  const WALK_CAMERA = { distance: 4.4, height: 2.0, lookHeight: 1.45, lookAhead: 0, headingSeconds: 0.05, heightSeconds: 0.12, groundClearance: 0.6 };
+  const FLY_CAMERA = { distance: 6.5, height: 2.0, lookHeight: 1.1, lookAhead: 0, headingSeconds: 0.05, heightSeconds: 0.06, groundClearance: 0.8 };
+  // Close enough to reach a door: within about 3.5 m of the car body.
+  const nearCar = () => Math.hypot(survivor.state.x - car.x, survivor.state.z - car.z) < 5.8 &&
+    Math.abs(survivor.state.y - carMesh.position.y) < 3;
+
+  // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
+  const physicsReady = (async () => {
+    vehiclePhysics = await import('./rapier-driving.js?v=perf-9');
+    await vehiclePhysics.loadRapier();
+    const { createPhysicsWorld } = await import('./physics-world.js?v=perf-9');
+    const { plantColliders } = await import('./plant-colliders.js?v=perf-9');
+    const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
+    physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
+    carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
+    carBody.setActive(false);
+    survivor.attachPhysics(physics);
+  })().catch(cause => console.warn('Rapier unavailable. Using basic movement and driving.', cause));
+
   const gamepadHint = $('#gamepad-hint');
   const flightPadHint = gamepadHint.textContent;
   const input = createExplorerInput({
     canvas,
     stickElement: $('#movement-stick'),
     gamepadHint,
-    canLook: () => !driving && !sceneLocked(),
+    canLook: () => !sceneLocked(),
     look(dx, dy) {
-      camera.rotation.y -= dx * 0.004;
-      camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - dy * 0.004, -MAX_PITCH, MAX_PITCH);
+      cameraYaw -= dx * 0.005;
+      cameraPitch = THREE.MathUtils.clamp(cameraPitch - dy * 0.004, -1.2, 0.5);
     },
   });
   let blockPadBack = false;
@@ -210,14 +249,18 @@ function start() {
       return;
     }
     if (inPhoto() || modified || isField(event.target)) return;
-    if (event.code === 'KeyF') {
+    if (event.code === 'KeyF' || event.code === 'KeyG' || event.code === 'KeyC') {
       event.preventDefault();
-      if (!event.repeat) toggleDrive();
+      if (event.repeat) return;
+      if (event.code === 'KeyF') toggleDrive();
+      else if (event.code === 'KeyG') toggleFlight();
+      else summonCar();
       return;
     }
+    if (event.code === 'Space' && !event.repeat && !driving) jumpRequested = true;
     // Leave Space alone on focused buttons so it still activates them.
     if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
-    if (input.press(event.code, driving)) event.preventDefault();
+    if (input.press(event.code)) event.preventDefault();
   });
   addEventListener('keyup', event => input.release(event.code));
   // Tapping or clicking anywhere outside the open menu folds it away.
@@ -292,9 +335,20 @@ function start() {
 
   function viewUrl(now = performance.now()) {
     const url = new URL(location.href);
-    writeExplorerState(url.searchParams, camera.position, camera.rotation, worldHourAt(now),
+    // Normal links store where the survivor is and the camera angle around him. Photo links store
+    // the exact camera, plus where he stood so he appears in the shot.
+    const photo = inPhoto();
+    const position = photo ? camera.position : survivor.state;
+    const rotation = photo ? camera.rotation : { x: cameraPitch, y: cameraYaw };
+    writeExplorerState(url.searchParams, position, rotation, worldHourAt(now),
       weather.value, stream.radius, Number(objectDistance.value), photoAspect, timePaused);
-    if (inPhoto()) url.searchParams.set('seed', seed);
+    for (const key of ['px', 'py', 'pz']) url.searchParams.delete(key);
+    if (photo) {
+      url.searchParams.set('seed', seed);
+      url.searchParams.set('px', survivor.state.x.toFixed(2));
+      url.searchParams.set('py', survivor.state.y.toFixed(2));
+      url.searchParams.set('pz', survivor.state.z.toFixed(2));
+    }
     return url;
   }
 
@@ -366,32 +420,55 @@ function start() {
   $('#minimap-open').addEventListener('click', toggleMap);
   $('#map-dialog').addEventListener('close', () => carAudio.setVisible(!document.hidden));
 
+  // Short messages under the action buttons, such as "Walk to the car or call it".
+  const actionHint = $('#action-hint');
+  let hintTimer;
+  function hint(message) {
+    actionHint.textContent = message;
+    actionHint.hidden = false;
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => { actionHint.hidden = true; }, 2600);
+  }
+
+  // Where he steps out: the driver's door, the passenger door, behind the car, then the roof.
+  function exitSpot() {
+    const sin = Math.sin(car.yaw);
+    const cos = Math.cos(car.yaw);
+    const local = [[-1.45, 0.2], [1.45, 0.2], [0, 3.3], [-1.45, -1.2], [1.45, -1.2]];
+    for (const [lx, lz] of local) {
+      const x = car.x + lx * cos + lz * sin;
+      const z = car.z - lx * sin + lz * cos;
+      const y = groundAt(x, z);
+      if (Math.abs(y - groundAt(car.x, car.z)) < 1.2 && survivor.fits(x, y, z)) return { x, y, z };
+    }
+    return { x: car.x, y: carMesh.position.y + 1.55, z: car.z };
+  }
+
   async function toggleDrive() {
     if (map.open || loadingDrive || sceneLocked()) return;
     if (!driving) {
+      if (!nearCar()) {
+        hint(survivor.state.mode === 'fly' ? 'Land near the car to get in, or land and call it' : 'Walk to the car or call it');
+        return;
+      }
       carAudio.unlock();
-      loadingDrive = true;
-      driveButton.disabled = true;
-      driveButton.textContent = 'Loading car…';
-      try {
-        vehiclePhysics ??= await import('./rapier-driving.js?v=perf-8');
-        await vehiclePhysics.loadRapier();
-        if (!sceneLocked() && !carBody) {
-          const { createPhysicsWorld } = await import('./physics-world.js?v=perf-8');
-          const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
-          physics = createPhysicsWorld({ origin: car });
-          carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
-        }
-      } catch (cause) {
-        console.warn('Rapier unavailable. Using basic driving for this session.', cause);
-      } finally {
+      if (!physics) {
+        loadingDrive = true;
+        driveButton.disabled = true;
+        driveButton.textContent = 'Loading car…';
+        await physicsReady;
         loadingDrive = false;
         driveButton.disabled = false;
-        driveButton.textContent = 'Drive car';
+        if (sceneLocked()) return;
       }
-      if (sceneLocked()) return;
+      survivor.enterCar();
+      survivorRoot.visible = false;
     } else {
       if (carBody) carBody.controls.driving = false;
+      const spot = exitSpot();
+      survivor.exitCar(spot.x, spot.y, spot.z, car.yaw);
+      survivorRoot.visible = true;
+      cameraYaw = car.yaw;
     }
 
     input.clear();
@@ -402,11 +479,10 @@ function start() {
     if (driving && !carBody) basicDrivetrain = createDrivetrain();
     drivingDash.hidden = !driving;
     carAudio.setDriving(driving);
-    car.speed = 0;
-    driveButton.textContent = driving ? 'Exit car' : 'Drive car';
-    touchControls.setAttribute('aria-label', driving ? 'Driving controls' : 'Flight controls');
-    movementStick.setAttribute('aria-label', driving ? 'Analog steering, throttle, and brake' : 'Analog flight movement');
-    altitudeControls.hidden = driving;
+    if (!carBody) car.speed = 0;
+    updateActionButtons();
+    touchControls.setAttribute('aria-label', driving ? 'Driving controls' : 'Movement controls');
+    movementStick.setAttribute('aria-label', driving ? 'Analog steering, throttle, and brake' : 'Analog movement');
     touchHandbrake.hidden = !driving;
     gamepadHint.textContent = driving
       ? 'Pad · A: accelerate · B: brake/reverse · Y: handbrake · Start: exit · Select: map'
@@ -416,22 +492,83 @@ function start() {
     enterPhoto.disabled = driving;
     runBenchmark.disabled = driving;
     compareGpu.disabled = driving;
-    canvas.setAttribute('aria-label', driving ? 'Chase camera' : 'Drag to look around the landscape');
+    canvas.setAttribute('aria-label', driving ? 'Chase camera' : 'Drag to look around');
     if (driving) world.dataset.driving = carBody ? 'rapier' : 'basic';
     else {
       delete world.dataset.driving;
-      carMesh.rotation.set(0, car.yaw, 0);
-      for (const { mount, tire } of wheels) {
-        mount.position.y = 0.35;
-        mount.rotation.y = 0;
-        tire.rotation.x = 0;
+      if (!carBody) {
+        carMesh.rotation.set(0, car.yaw, 0);
+        for (const { mount, tire } of wheels) {
+          mount.position.y = 0.35;
+          mount.rotation.y = 0;
+          tire.rotation.x = 0;
+        }
       }
-      camera.position.set(car.x, groundAt(car.x, car.z) + 12, car.z);
-      camera.rotation.set(-0.24, car.yaw, 0);
       saveView();
     }
   }
-  driveButton.addEventListener('click', toggleDrive);
+
+  function toggleFlight() {
+    if (driving || sceneLocked() || map.open) return;
+    survivor.toggleFlight();
+    updateActionButtons();
+  }
+
+  // Bring the one car to him: the clearest flat spot nearby, on the road if one is close.
+  function summonCar() {
+    if (driving || sceneLocked() || map.open) return;
+    if (survivor.state.mode === 'fly') {
+      hint('Land first, then call the car');
+      return;
+    }
+    const spot = findCarSpot(survivor.state, survivor.state.yaw, {
+      groundAt, terrainAt: (x, z) => terrainAt(x, z, seed, region), physics,
+    });
+    if (!spot) {
+      hint('No clear spot for the car here');
+      return;
+    }
+    car.x = spot.x;
+    car.z = spot.z;
+    car.yaw = spot.yaw;
+    car.speed = 0;
+    if (carBody) carBody.teleport(spot.x, spot.y, spot.z, spot.yaw);
+    carMesh.position.set(spot.x, spot.y, spot.z);
+    carMesh.rotation.set(0, spot.yaw, 0);
+    updateActionButtons();
+  }
+
+  // The drive button reads "Get in" next to the car, "Call car" away from it, and "Exit car" while driving.
+  const flightButton = $('#toggle-flight');
+  const jumpButton = $('#touch-jump');
+  const actionState = {};
+  function updateActionButtons() {
+    const flying = survivor.state.mode === 'fly';
+    const next = {
+      drive: driving ? 'Exit car' : nearCar() ? 'Get in car' : 'Call car',
+      flight: flying ? 'Land' : 'Fly',
+      jump: !driving && !flying,
+      altitude: !driving && flying,
+      flightDisabled: driving,
+    };
+    if (next.drive !== actionState.drive) driveButton.textContent = next.drive;
+    if (next.flight !== actionState.flight) flightButton.textContent = next.flight;
+    if (next.jump !== actionState.jump) jumpButton.hidden = !next.jump;
+    if (next.altitude !== actionState.altitude) altitudeControls.hidden = !next.altitude;
+    if (next.flightDisabled !== actionState.flightDisabled) flightButton.disabled = next.flightDisabled;
+    Object.assign(actionState, next);
+  }
+  driveButton.addEventListener('click', () => {
+    if (!driving && !nearCar()) summonCar();
+    else toggleDrive();
+  });
+  flightButton.addEventListener('click', toggleFlight);
+  let jumpRequested = false;
+  jumpButton.addEventListener('pointerdown', event => {
+    event.preventDefault();
+    jumpRequested = true;
+  });
+
 
   enterPhoto.addEventListener('click', () => {
     startHour = worldHourAt(performance.now());
@@ -647,88 +784,113 @@ function start() {
     startTime = now;
   });
   time.addEventListener('change', () => saveView());
-  const movement = new THREE.Vector3();
   const chassisOffset = new THREE.Vector3();
   const chaseDirection = new THREE.Vector3();
   const nearbyWrecks = [];
   const nearbyObstacles = [];
+  let carControls = { forward: 0, steer: 0, handbrake: false };
 
-  function updateCar(delta, now, pad) {
-    const { forward, steer, handbrake } = input.drive(pad);
-    let y;
-    let telemetry;
-    let slide = 0;
+  // Read the driving controls. With physics the car moves in the shared step; without it, here.
+  function driveCar(delta, pad) {
+    carControls = input.drive(pad);
+    const { forward, steer, handbrake } = carControls;
     if (carBody) {
       Object.assign(carBody.controls, { throttle: forward, steer, handbrake });
-      carBody.setActive(true);
-      physics.sync([carBody.pose], stream.active);
-      // Draw the car between the last two fixed physics steps so it moves evenly at any frame rate.
-      const pose = carBody.render(physics.step(delta));
-      car.x = pose.x;
-      car.z = pose.z;
-      car.speed = pose.speed;
-      telemetry = pose.drivetrain;
-      slide = pose.slide;
-      carMesh.quaternion.copy(pose.rotation);
-      chaseDirection.set(0, 0, 1).applyQuaternion(carMesh.quaternion);
-      if (Math.hypot(chaseDirection.x, chaseDirection.z) > 0.15) {
-        car.yaw = Math.atan2(chaseDirection.x, chaseDirection.z);
-      }
-      chassisOffset.set(0, pose.bodyHeight, 0).applyQuaternion(carMesh.quaternion);
-      carMesh.position.set(pose.x, pose.y, pose.z).sub(chassisOffset);
-      y = carMesh.position.y;
-      for (const [i, { mount, tire }] of wheels.entries()) {
-        mount.position.y = pose.wheels[i].y;
-        mount.rotation.y = pose.wheels[i].steer;
-        tire.rotation.x = pose.wheels[i].rotation;
-      }
-    } else {
-      nearbyWrecks.length = 0;
-      nearbyObstacles.length = 0;
-      if (forward || car.speed) {
-        const cx = Math.floor(car.x / CHUNK_SIZE);
-        const cz = Math.floor(car.z / CHUNK_SIZE);
-        for (let z = cz - 1; z <= cz + 1; z++) {
-          for (let x = cx - 1; x <= cx + 1; x++) {
-            const chunk = stream.active.get(`${x},${z}`);
-            if (chunk?.wrecks.length) nearbyWrecks.push(...chunk.wrecks);
-            if (chunk?.roadsideObstacles) nearbyObstacles.push(...chunk.roadsideObstacles);
-          }
+      return;
+    }
+    nearbyWrecks.length = 0;
+    nearbyObstacles.length = 0;
+    if (forward || car.speed) {
+      const cx = Math.floor(car.x / CHUNK_SIZE);
+      const cz = Math.floor(car.z / CHUNK_SIZE);
+      for (let z = cz - 1; z <= cz + 1; z++) {
+        for (let x = cx - 1; x <= cx + 1; x++) {
+          const chunk = stream.active.get(`${x},${z}`);
+          if (chunk?.wrecks.length) nearbyWrecks.push(...chunk.wrecks);
+          if (chunk?.roadsideObstacles) nearbyObstacles.push(...chunk.roadsideObstacles);
         }
       }
-      if (handbrake) car.speed = Math.sign(car.speed) * Math.max(0, Math.abs(car.speed) - delta * 8);
-      advanceCar(car, delta, handbrake ? 0 : forward, steer, seed, nearbyWrecks, region, nearbyObstacles);
-      telemetry = basicDrivetrain(delta, handbrake ? 0 : forward, car.speed);
-      y = groundAt(car.x, car.z);
-      carMesh.position.set(car.x, y, car.z);
-      carMesh.rotation.y = car.yaw;
-      for (const { tire, mount, front } of wheels) {
-        tire.rotation.x -= car.speed * delta / 0.35;
-        if (front) mount.rotation.y = -steer * 0.43;
-      }
     }
-    followCamera.update(delta, { x: car.x, y, z: car.z }, car.yaw, CAR_CAMERA);
-
-    if (now >= nextDashUpdate) {
-      nextDashUpdate = now + 85;
-      const speed = Math.abs(car.speed);
-      carSpeed.textContent = Math.round(speed * 3.6);
-      carGear.textContent = telemetry.gear;
-      carRPM.textContent = Math.round(telemetry.rpm / 50) * 50;
-      const roadDistance = terrainAt(car.x, car.z, seed, region).roadDistance;
-      const loose = THREE.MathUtils.smoothstep(roadDistance, ROAD_HALF_WIDTH - 0.3, ROAD_HALF_WIDTH + 1);
-      carAudio.update(telemetry, speed, loose, slide);
+    if (handbrake) car.speed = Math.sign(car.speed) * Math.max(0, Math.abs(car.speed) - delta * 8);
+    advanceCar(car, delta, handbrake ? 0 : forward, steer, seed, nearbyWrecks, region, nearbyObstacles);
+    carTelemetry = basicDrivetrain(delta, handbrake ? 0 : forward, car.speed);
+    carMesh.position.set(car.x, groundAt(car.x, car.z), car.z);
+    carMesh.rotation.y = car.yaw;
+    for (const { tire, mount, front } of wheels) {
+      tire.rotation.x -= car.speed * delta / 0.35;
+      if (front) mount.rotation.y = -steer * 0.43;
     }
   }
 
-  function fly(delta, pad) {
-    camera.rotation.y -= pad.lookX * delta * 2.3;
-    camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x - pad.lookY * delta * 1.9, -MAX_PITCH, MAX_PITCH);
-    const axes = input.flight(pad);
-    movement.set(axes.x, axes.y, axes.z).clampLength(0, 1)
-      .applyAxisAngle(THREE.Object3D.DEFAULT_UP, camera.rotation.y);
-    const speed = axes.fast ? FAST_FLIGHT_SPEED : FLIGHT_SPEED + (FAST_FLIGHT_SPEED - FLIGHT_SPEED) * axes.boost;
-    camera.position.addScaledVector(movement, delta * speed);
+  // Place the car mesh from the blended physics pose.
+  let carTelemetry;
+  let carSlide = 0;
+  function showCarPose(alpha) {
+    const pose = carBody.render(alpha);
+    car.x = pose.x;
+    car.z = pose.z;
+    car.speed = pose.speed;
+    carTelemetry = pose.drivetrain;
+    carSlide = pose.slide;
+    carMesh.quaternion.copy(pose.rotation);
+    chaseDirection.set(0, 0, 1).applyQuaternion(carMesh.quaternion);
+    if (Math.hypot(chaseDirection.x, chaseDirection.z) > 0.15) car.yaw = Math.atan2(chaseDirection.x, chaseDirection.z);
+    chassisOffset.set(0, pose.bodyHeight, 0).applyQuaternion(carMesh.quaternion);
+    carMesh.position.set(pose.x, pose.y, pose.z).sub(chassisOffset);
+    for (const [i, { mount, tire }] of wheels.entries()) {
+      mount.position.y = pose.wheels[i].y;
+      mount.rotation.y = pose.wheels[i].steer;
+      tire.rotation.x = pose.wheels[i].rotation;
+    }
+  }
+
+  function updateDashboard(now) {
+    if (now < nextDashUpdate || !carTelemetry) return;
+    nextDashUpdate = now + 85;
+    const speed = Math.abs(car.speed);
+    carSpeed.textContent = Math.round(speed * 3.6);
+    carGear.textContent = carTelemetry.gear;
+    carRPM.textContent = Math.round(carTelemetry.rpm / 50) * 50;
+    const roadDistance = terrainAt(car.x, car.z, seed, region).roadDistance;
+    const loose = THREE.MathUtils.smoothstep(roadDistance, ROAD_HALF_WIDTH - 0.3, ROAD_HALF_WIDTH + 1);
+    carAudio.update(carTelemetry, speed, loose, carSlide);
+  }
+
+  // One frame of play: controls, a shared physics step for the survivor and the car, then poses and camera.
+  function play(delta, now, pad) {
+    cameraYaw -= pad.lookX * delta * 2.3;
+    cameraPitch = THREE.MathUtils.clamp(cameraPitch - pad.lookY * delta * 1.9, -1.2, 0.5);
+    if (driving) driveCar(delta, pad);
+    else {
+      if (pad.flyToggle) toggleFlight();
+      if (pad.summon) summonCar();
+      const intent = input.walk(pad);
+      intent.jump = jumpRequested || pad.jump;
+      jumpRequested = false;
+      survivor.update(delta, intent, cameraYaw);
+    }
+    let alpha = 1;
+    if (physics) {
+      // Simulate the parked car only near the survivor, where its terrain is loaded.
+      const carActive = driving || Math.hypot(car.x - survivor.state.x, car.z - survivor.state.z) < 90;
+      carBody.setActive(carActive);
+      const focuses = driving ? [car] : carActive ? [survivor.state, car] : [survivor.state];
+      physics.sync(focuses, stream.active);
+      alpha = physics.step(delta);
+      if (carBody.active) showCarPose(alpha);
+    }
+    if (driving) {
+      followCamera.update(delta, { x: car.x, y: carMesh.position.y, z: car.z }, car.yaw, CAR_CAMERA);
+      updateDashboard(now);
+      return;
+    }
+    const pose = survivor.render(alpha);
+    survivorRoot.position.set(pose.x, pose.y, pose.z);
+    survivorRoot.rotation.y = survivor.state.yaw;
+    animateSurvivor.update(delta, survivor.animation());
+    const flying = survivor.state.mode === 'fly';
+    followCamera.update(delta, pose, cameraYaw, flying ? FLY_CAMERA : WALK_CAMERA, cameraPitch);
+    updateActionButtons();
   }
 
   let previous = performance.now();
@@ -775,19 +937,15 @@ function start() {
       camera.position.x = THREE.MathUtils.lerp(flight.from.x, flight.to.x, progress);
       camera.position.z = THREE.MathUtils.lerp(flight.from.z, flight.to.z, progress);
       camera.rotation.set(-0.21, flight.yaw, 0);
-    } else if (driving) {
-      updateCar(delta, now, pad);
     } else if (!inPhoto() && !benchmarkOpen()) {
-      fly(delta, pad);
+      play(delta, now, pad);
     }
     const { x, z } = camera.position;
     const ground = terrainAt(x, z, seed, region);
     const wreckDistance = Math.min(effectiveObjectDistance, 350);
     carMesh.visible = driving || Math.hypot(car.x - x, car.z - z) < wreckDistance;
-    if (!driving) {
-      camera.position.y = flight ? ground.height + 48 : Math.max(camera.position.y, ground.height + 5);
-      if (carMesh.visible) carMesh.position.y = groundAt(car.x, car.z);
-    }
+    if (flight) camera.position.y = ground.height + 48;
+    else if (!driving && !carBody?.active && carMesh.visible) carMesh.position.y = groundAt(car.x, car.z);
 
     stream.update(x, z);
     // Spend more of the frame on new chunks while the view is still empty.

@@ -1,0 +1,186 @@
+import * as THREE from 'three';
+import { BONE_NAMES } from './survivor-model.js?v=perf-9';
+
+// Procedural animation for the survivor. Each state builds a target pose from code (bone Euler
+// angles plus a hips offset and body pitch); the animator eases every bone towards it, so
+// switching states blends instead of snapping.
+//
+// Conventions (he faces -Z): positive X rotation swings a hanging limb forward and bends a
+// forearm up; negative X rotation bends a shin back and leans the torso forward.
+// States: idle, walk, run, jump, fall, land, climb, hover, fly.
+
+const TAU = Math.PI * 2;
+const smooth = t => t * t * (3 - 2 * t);
+const clamp01 = t => Math.max(0, Math.min(1, t));
+
+function basePose() {
+  const pose = { hipsY: 0, hipsZ: 0, pitch: 0, roll: 0 };
+  for (const name of BONE_NAMES) pose[name] = [0, 0, 0];
+  // Relaxed arms hang slightly away from the body.
+  pose.upperArmR[2] = 0.09;
+  pose.upperArmL[2] = -0.09;
+  pose.forearmR[0] = 0.12;
+  pose.forearmL[0] = 0.12;
+  return pose;
+}
+
+function idle(pose, time) {
+  const breath = Math.sin(time * 1.6);
+  pose.chest[0] = 0.015 * breath;
+  pose.head[0] = -0.02 * breath;
+  pose.upperArmR[2] += 0.015 * breath;
+  pose.upperArmL[2] -= 0.015 * breath;
+  pose.hipsY = -0.005 + 0.004 * breath;
+  // Weight on one leg.
+  pose.thighR[0] = 0.04;
+  pose.shinR[0] = -0.08;
+  pose.hips[2] = 0.02;
+}
+
+// One gait for walking and running. `phase` advances with distance travelled; `run` is 0-1.
+function gait(pose, phase, run) {
+  const swing = 0.42 + 0.32 * run;
+  for (const [side, offset] of [['R', 0], ['L', Math.PI]]) {
+    const p = phase + offset;
+    const s = Math.sin(p);
+    pose[`thigh${side}`][0] = swing * s - 0.08 * run;
+    // The knee folds most while the leg swings forward, and stays nearly straight on contact.
+    pose[`shin${side}`][0] = -(0.12 + (0.65 + 0.75 * run) * Math.max(0, Math.sin(p - 1.2)) ** 1.2);
+    pose[`foot${side}`][0] = 0.2 * Math.cos(p) - 0.1;
+    const arm = -s * (0.32 + 0.35 * run);
+    pose[`upperArm${side}`][0] = arm;
+    pose[`forearm${side}`][0] = 0.25 + 0.9 * run + Math.max(0, -arm) * 0.6;
+  }
+  pose.hipsY = -0.025 * run - (0.018 + 0.03 * run) * Math.abs(Math.cos(phase));
+  pose.hips[1] = 0.08 * Math.sin(phase);
+  pose.chest[1] = -0.12 * Math.sin(phase);
+  pose.spine[0] = -0.05 - 0.17 * run;
+  pose.head[0] = 0.04 + 0.12 * run;
+}
+
+function airborne(pose, rising, time) {
+  // Knees up on the way up, legs reaching down and arms out while falling.
+  const fall = 1 - rising;
+  pose.thighR[0] = 0.55 * rising + 0.2 * fall;
+  pose.shinR[0] = -0.9 * rising - 0.35 * fall;
+  pose.thighL[0] = 0.25 * rising - 0.1 * fall;
+  pose.shinL[0] = -0.5 * rising - 0.25 * fall;
+  const flail = Math.sin(time * 9) * 0.18 * fall;
+  pose.upperArmR[0] = 0.4 * rising + 0.3 * fall;
+  pose.upperArmR[2] = 0.45 + 0.9 * fall + flail;
+  pose.upperArmL[0] = -0.2 * rising + 0.3 * fall;
+  pose.upperArmL[2] = -0.45 - 0.9 * fall + flail;
+  pose.forearmR[0] = 0.6;
+  pose.forearmL[0] = 0.6;
+  pose.spine[0] = -0.12 * rising + 0.08 * fall;
+  pose.head[0] = 0.1 * fall;
+}
+
+function land(pose, progress) {
+  // A heavy crouch that eases back up.
+  const crouch = Math.sin(Math.min(1, progress) * Math.PI) ** 0.6 * (1 - 0.3 * progress);
+  pose.hipsY = -0.42 * crouch;
+  pose.hipsZ = 0.06 * crouch;
+  for (const side of ['R', 'L']) {
+    pose[`thigh${side}`][0] = 1.05 * crouch;
+    pose[`shin${side}`][0] = -1.75 * crouch;
+    pose[`foot${side}`][0] = 0.7 * crouch;
+    pose[`upperArm${side}`][0] = 0.5 * crouch;
+    pose[`forearm${side}`][0] = 0.4 + 0.5 * crouch;
+  }
+  pose.upperArmR[2] = 0.09 + 0.35 * crouch;
+  pose.upperArmL[2] = -0.09 - 0.35 * crouch;
+  pose.spine[0] = -0.45 * crouch;
+  pose.head[0] = 0.3 * crouch;
+}
+
+// Hanging from a ledge (progress 0), pulling up (0-0.55), knee onto the top (0.55-0.8), standing (1).
+function climb(pose, progress) {
+  const pull = smooth(clamp01(progress / 0.55));
+  const knee = smooth(clamp01((progress - 0.45) / 0.35));
+  const stand = smooth(clamp01((progress - 0.75) / 0.25));
+  const reach = 1 - stand;
+  for (const side of ['R', 'L']) {
+    // Arms overhead on the ledge, folding down as he rises.
+    pose[`upperArm${side}`][0] = (2.9 - 1.6 * pull - 0.9 * knee) * reach;
+    pose[`forearm${side}`][0] = (0.25 + 1.1 * Math.sin(pull * Math.PI)) * reach + 0.12 * stand;
+  }
+  pose.upperArmR[2] = 0.18 * reach + 0.09 * stand;
+  pose.upperArmL[2] = -0.18 * reach - 0.09 * stand;
+  pose.thighR[0] = (0.2 * (1 - knee) + 1.5 * knee) * reach;
+  pose.shinR[0] = (-0.3 - 1.4 * knee) * reach;
+  pose.thighL[0] = (-0.1 + 0.4 * knee) * reach;
+  pose.shinL[0] = (-0.5 * pull - 0.3 * knee) * reach;
+  pose.spine[0] = (-0.25 * pull - 0.3 * knee) * reach;
+  pose.head[0] = (-0.35 * (1 - pull) + 0.2 * knee) * reach;
+}
+
+// Upright hovering with a gentle bob, tilting forward into the superhero pose with speed.
+function flight(pose, time, speed, climbRate) {
+  const forward = smooth(clamp01((speed - 4) / 40));
+  const bob = Math.sin(time * 1.7);
+  pose.hipsY = 0.04 * bob * (1 - forward);
+  pose.pitch = -Math.PI / 2 * forward - 0.08 * (1 - forward) + 0.25 * Math.max(-1, Math.min(1, climbRate / 30)) * forward;
+  // Hovering: one knee bent, arms loose and slightly out.
+  pose.thighR[0] = 0.25 * (1 - forward);
+  pose.shinR[0] = -0.55 * (1 - forward) - 0.05 * forward;
+  pose.thighL[0] = 0.05 * (1 - forward) + 0.02 * bob;
+  pose.shinL[0] = -0.2 * (1 - forward);
+  pose.footR[0] = -0.25 * (1 - forward) - 0.5 * forward;
+  pose.footL[0] = -0.15 * (1 - forward) - 0.5 * forward;
+  pose.upperArmL[2] = -0.35 * (1 - forward) - 0.08 * forward;
+  pose.forearmL[0] = 0.3 * (1 - forward) + 0.05 * forward;
+  // Flying fast: right fist leads, overhead in the direction of travel.
+  pose.upperArmR[0] = Math.PI * 0.97 * forward;
+  pose.upperArmR[2] = 0.35 * (1 - forward) + 0.02 * forward;
+  pose.forearmR[0] = 0.3 * (1 - forward);
+  pose.head[0] = -0.75 * forward;
+  pose.roll = 0.05 * Math.sin(time * 1.1) * (1 - forward);
+}
+
+export function survivorPose(state, pose = basePose()) {
+  const { mode, time = 0, phase = 0, speed = 0, progress = 0, vertical = 0 } = state;
+  if (mode === 'idle') idle(pose, time);
+  else if (mode === 'walk' || mode === 'run') gait(pose, phase, clamp01((speed - 1.8) / 3.5));
+  else if (mode === 'jump' || mode === 'fall') airborne(pose, clamp01(vertical / 4 + 0.5), time);
+  else if (mode === 'land') land(pose, progress);
+  else if (mode === 'climb') climb(pose, progress);
+  else if (mode === 'hover' || mode === 'fly') flight(pose, time, speed, vertical);
+  return pose;
+}
+
+const euler = new THREE.Euler();
+const target = new THREE.Quaternion();
+
+export function createSurvivorAnimator({ root, bones, hipsHeight }) {
+  const rest = Object.fromEntries(BONE_NAMES.map(name => [name, bones[name].position.clone()]));
+  const current = { hipsY: 0, hipsZ: 0, pitch: 0, roll: 0 };
+  let time = 0;
+  let phase = 0;
+
+  return {
+    // `state`: { mode, speed (m/s), distance (m travelled this frame), progress (0-1), vertical (m/s) }
+    update(delta, state) {
+      time += delta;
+      const run = clamp01((state.speed - 1.8) / 3.5);
+      // A stride covers about 1.4 m walking and 2.6 m running.
+      phase = (phase + (state.distance ?? 0) / (1.4 + 1.2 * run) * Math.PI) % TAU;
+      const pose = survivorPose({ ...state, time, phase });
+      // Fast states (gait, landing) follow closely; slow ones blend over a few tenths of a second.
+      const seconds = state.mode === 'walk' || state.mode === 'run' || state.mode === 'land' ? 0.06 : 0.16;
+      const k = 1 - Math.exp(-delta / seconds);
+      for (const name of BONE_NAMES) {
+        euler.set(...pose[name], 'XYZ');
+        target.setFromEuler(euler);
+        bones[name].quaternion.slerp(target, k);
+      }
+      for (const key of ['hipsY', 'hipsZ', 'pitch', 'roll']) current[key] += (pose[key] - current[key]) * k;
+      bones.hips.position.set(rest.hips.x, hipsHeight + current.hipsY, rest.hips.z + current.hipsZ);
+      // Pitch the whole body around his middle for flight.
+      root.rotation.x = current.pitch;
+      root.rotation.z = current.roll;
+      root.position.y = hipsHeight * (1 - Math.cos(current.pitch));
+      root.position.z = -hipsHeight * Math.sin(current.pitch);
+    },
+  };
+}

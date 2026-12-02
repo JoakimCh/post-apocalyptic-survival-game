@@ -26,6 +26,15 @@ body { margin: 0; overflow: hidden; }
   flex: 0 0 auto;
   gap: 6px;
 }
+#action-hint {
+  max-width: 13em;
+  padding: 6px 9px;
+  font-size: 0.87rem;
+  text-align: right;
+  background: #181c18e8;
+  border-radius: 5px;
+}
+#action-hint[hidden] { display: none; }
 header {
   box-sizing: border-box;
   min-width: 0;
@@ -255,7 +264,7 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   }
   #movement-stick[data-active] .stick-thumb { background: #a29371f2; }
   .altitude { display: grid; gap: 5px; }
-  .altitude[hidden], #touch-handbrake[hidden] { display: none; }
+  .altitude[hidden], #touch-handbrake[hidden], #touch-jump[hidden] { display: none; }
   #driving-dash { right: 15px; bottom: calc(max(15px, env(safe-area-inset-bottom)) + 58px); }
   #toggle-car-sound { min-height: 40px; }
   .photo-button { min-height: 44px; }
@@ -272,7 +281,7 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
     user-select: none;
   }
   .touch-controls button:active { background: #565244; }
-  .touch-controls #touch-handbrake { width: auto; padding: 0 10px; font: inherit; }
+  .touch-controls #touch-handbrake, .touch-controls #touch-jump { width: auto; min-width: 64px; padding: 0 10px; font: inherit; }
 }
 
 @media (max-width: 375px) {
@@ -361,7 +370,7 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 }
 .map-route-key::before { border-top: 3px solid #ffc96e; }
 @media (any-pointer: coarse) {
-  #navigation-hud { bottom: auto; left: auto; top: 164px; right: 12px; width: 132px; }
+  #navigation-hud { bottom: auto; left: auto; top: 222px; right: 12px; width: 132px; }
   #minimap-open { width: 110px; }
 }
 @media (any-pointer: coarse) and (max-height: 450px) {

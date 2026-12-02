@@ -11,9 +11,17 @@ Separate world generation, chunk management, rendering, materials, time and ligh
 
 Consider Web Workers for CPU-heavy generation, typed arrays for mesh data, instancing and batching, distance-based LOD, frustum culling, bounded caches, reusable textures and adjustable render resolution. Generate and dispose resources deliberately. Use modest shadow budgets and avoid expensive effects by default. These are proposed approaches to test, not guaranteed optimizations.
 
+## The survivor
+
+The player is a low-poly wasteland survivor (`survivor-model.js`): one skinned mesh of about 850 triangles with a 17-bone skeleton, built in code with vertex colours. `survivor-animation.js` poses him from code for idle, walk and run (driven by distance travelled), jump, fall, heavy landing, climbing, hovering, and superhero flight, and eases between states.
+
+`survivor-controller.js` moves him. Flight is free movement above the terrain. On foot he is a Rapier kinematic capsule driven by the built-in character controller, which handles slopes, small steps, and sliding along walls. Jumping and gravity are added on top. Ray casts find ledges between 0.85 and 2.3 m high in front of him, and a timed pull-up carries him onto the top. `plant-colliders.js` gives boulders convex-hull colliders and tree trunks and cactus stems capsules. Shrubs and small pebbles stay walk-through.
+
+`physics-world.js` holds one Rapier world for the survivor and the car. It steps at a fixed 60 Hz, and rendering blends the last two steps. Colliders stream in for the detailed chunks around each focus point, and the origin moves with the player to keep coordinates small. The parked car is simulated only within 90 m of him. Farther away it is frozen until he comes back or calls it. `car-summon.js` picks where a called car appears. `follow-camera.js` is the shared third-person camera for walking, flight and driving.
+
 ## Vehicle physics
 
-The Explorer now has an initial Rapier 3D driving prototype. Its raycast vehicle controller applies suspension and tire forces to one rigid chassis and exposes wheel state for rendering. The [JavaScript controller](https://rapier.rs/docs/user_guides/javascript/character_controller/#vehicle-controller) and [compatibility package](https://rapier.rs/docs/user_guides/javascript/getting_started_js/#using-rapier-without-a-bundler) fit the current static browser deployment. It loads on first entry to the car. Fly mode runs independently of the physics step.
+The Explorer now has an initial Rapier 3D driving prototype. Its raycast vehicle controller applies suspension and tire forces to one rigid chassis and exposes wheel state for rendering. The [JavaScript controller](https://rapier.rs/docs/user_guides/javascript/character_controller/#vehicle-controller) and [compatibility package](https://rapier.rs/docs/user_guides/javascript/getting_started_js/#using-rapier-without-a-bundler) fit the current static browser deployment. Rapier loads in the background at startup and shares one world with the survivor.
 
 | Option | Fit |
 | --- | --- |
