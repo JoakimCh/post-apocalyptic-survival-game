@@ -28,7 +28,10 @@
           <p id="gamepad-hint" hidden>Pad · D-pad or left stick: move · Right stick or X + D-pad: look · Start: car · Select: map</p>
           <div class="sky-controls">
             <label for="world-time">Time <span id="clock">10:00</span></label>
-            <input id="world-time" type="range" min="0" max="23.75" step="0.25" value="10">
+            <div class="time-row">
+              <input id="world-time" type="range" min="0" max="23.75" step="0.25" value="10">
+              <button type="button" id="pause-time" class="photo-button" aria-pressed="false">Pause</button>
+            </div>
             <label for="weather">Weather</label>
             <select id="weather">
               <option value="auto">Automatic</option>
@@ -158,6 +161,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=perf-4"></script>
+  <script type="module" src="./src/main.js?v=perf-5"></script>
 </body>
 </html>

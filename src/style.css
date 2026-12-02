@@ -85,6 +85,9 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 }
 .sky-controls input { width: 100%; accent-color: #c9aa73; }
 #object-limit { grid-column: 1 / -1; font-size: 0.87rem; }
+.time-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.time-row input { flex: 1; min-width: 0; }
+#pause-time { flex: none; min-width: 5.5em; }
 .sky-controls select {
   color: inherit;
   background: #262c25;

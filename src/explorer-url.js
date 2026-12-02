@@ -1,4 +1,4 @@
-import { PRESETS } from './world-time.js?v=perf-4';
+import { PRESETS } from './world-time.js?v=perf-5';
 
 export const MIN_DRAW_RADIUS = 2;
 export const MAX_DRAW_RADIUS = 24;
@@ -36,12 +36,13 @@ export function readExplorerState(params) {
     drawRadius: Number.isInteger(drawRadius) ? drawRadius : DEFAULT_DRAW_RADIUS,
     objectDistance: objectDistance % OBJECT_DISTANCE_STEP === 0 ? objectDistance : DEFAULT_OBJECT_DISTANCE,
     photo: params.get('photo') === '1',
+    paused: params.get('paused') === '1',
     photoAspect: readNumber(params, 'aspect', MIN_PHOTO_ASPECT, MAX_PHOTO_ASPECT),
   };
 }
 
 export function writeExplorerState(params, position, rotation, time, weather,
-  drawRadius = DEFAULT_DRAW_RADIUS, objectDistance = DEFAULT_OBJECT_DISTANCE, photoAspect = null) {
+  drawRadius = DEFAULT_DRAW_RADIUS, objectDistance = DEFAULT_OBJECT_DISTANCE, photoAspect = null, paused = false) {
   const isPhoto = photoAspect !== null;
   const positionPrecision = isPhoto ? 5 : 2;
   const viewPrecision = isPhoto ? 7 : 4;
@@ -60,6 +61,8 @@ export function writeExplorerState(params, position, rotation, time, weather,
     params.delete('photo');
     params.delete('aspect');
   }
+  if (paused) params.set('paused', '1');
+  else params.delete('paused');
   if (weather === 'auto') params.delete('weather');
   else params.set('weather', weather);
   params.delete('fog');

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FAR_PLANT_GROUP, PLANT_GROUPS, PLANT_VARIANTS, plantFadeRange, plantInstances } from './vegetation-data.js?v=perf-4';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=perf-4';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=perf-4';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=perf-4';
-import { terrainDistanceFade } from './terrain-fade.js?v=perf-4';
+import { FAR_PLANT_GROUP, PLANT_GROUPS, PLANT_VARIANTS, plantFadeRange, plantInstances } from './vegetation-data.js?v=perf-5';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=perf-5';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=perf-5';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=perf-5';
+import { terrainDistanceFade } from './terrain-fade.js?v=perf-5';
 
 // Beyond this distance from the camera's chunk, plants use the simplified far shapes.
 export const FAR_PLANT_DISTANCE = 300;

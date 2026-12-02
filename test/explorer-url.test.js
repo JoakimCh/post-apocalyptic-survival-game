@@ -50,6 +50,7 @@ test('photo links preserve the frozen view and clear framing on resume', () => {
     drawRadius: 24,
     objectDistance: 512,
     photo: true,
+    paused: false,
     photoAspect: aspect,
   });
   assert.equal(params.get('seed'), '42');
@@ -66,4 +67,16 @@ test('invalid photo frame dimensions fall back to the current viewport', () => {
     assert.equal(state.photo, true);
     assert.equal(state.photoAspect, undefined);
   }
+});
+
+test('a paused clock survives the link and resumes when cleared', () => {
+  const params = new URLSearchParams();
+  const position = { x: 1, y: 2, z: 3 };
+  const rotation = { x: 0, y: 0 };
+  writeExplorerState(params, position, rotation, 18.5, 'auto', 4, 160, null, true);
+  assert.equal(params.get('paused'), '1');
+  assert.equal(readExplorerState(params).paused, true);
+  writeExplorerState(params, position, rotation, 18.5, 'auto', 4, 160, null, false);
+  assert.equal(params.has('paused'), false);
+  assert.equal(readExplorerState(params).paused, false);
 });

@@ -1,30 +1,30 @@
-import { Foreground } from './foreground.js?v=perf-4';
-import { createCarHeadlights } from './car-headlights.js?v=perf-4';
-import { createWorldDefinition } from './world-definition.js?v=perf-4';
-import { createWorldMap } from './world-map.js?v=perf-4';
-import { createRoadsideModels } from './roadside-models.js?v=perf-4';
-import { roadsideStopAt } from './roadside-sites.js?v=perf-4';
-import { createMosaicWater } from './mosaic-features.js?v=perf-4';
+import { Foreground } from './foreground.js?v=perf-5';
+import { createCarHeadlights } from './car-headlights.js?v=perf-5';
+import { createWorldDefinition } from './world-definition.js?v=perf-5';
+import { createWorldMap } from './world-map.js?v=perf-5';
+import { createRoadsideModels } from './roadside-models.js?v=perf-5';
+import { roadsideStopAt } from './roadside-sites.js?v=perf-5';
+import { createMosaicWater } from './mosaic-features.js?v=perf-5';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=perf-4';
-import { createTerrainMaterials } from './surface.js?v=perf-4';
-import { createVegetation } from './vegetation.js?v=perf-4';
-import { createAtmosphere } from './sky.js?v=perf-4';
-import { createDistantTerrain } from './distant-terrain.js?v=perf-4';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=perf-4';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=perf-4';
-import { createVehicleModels } from './vehicle-models.js?v=perf-4';
-import { createCarAudio } from './car-audio.js?v=perf-4';
-import { createDrivetrain } from './drivetrain.js?v=perf-4';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=perf-4';
-import { createTerrainScene } from './terrain-scene.js?v=perf-4';
-import { createExplorerInput } from './input.js?v=perf-4';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=perf-4';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=perf-4';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=perf-5';
+import { createTerrainMaterials } from './surface.js?v=perf-5';
+import { createVegetation } from './vegetation.js?v=perf-5';
+import { createAtmosphere } from './sky.js?v=perf-5';
+import { createDistantTerrain } from './distant-terrain.js?v=perf-5';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=perf-5';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=perf-5';
+import { createVehicleModels } from './vehicle-models.js?v=perf-5';
+import { createCarAudio } from './car-audio.js?v=perf-5';
+import { createDrivetrain } from './drivetrain.js?v=perf-5';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=perf-5';
+import { createTerrainScene } from './terrain-scene.js?v=perf-5';
+import { createExplorerInput } from './input.js?v=perf-5';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=perf-5';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=perf-5';
 import {
   MAX_DRAW_RADIUS, MAX_PITCH, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=perf-4';
+} from './explorer-url.js?v=perf-5';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -265,12 +265,29 @@ function start() {
   weather.value = saved.weather;
   let startHour = saved.time ?? Number(time.value);
   let startTime = performance.now();
-  const worldHourAt = now => inPhoto() ? startHour : startHour + Math.max(0, now - startTime) * 24 / REAL_MS_PER_DAY;
+  let timePaused = saved.paused;
+  const worldHourAt = now => inPhoto() || timePaused
+    ? startHour : startHour + Math.max(0, now - startTime) * 24 / REAL_MS_PER_DAY;
+  const pauseTime = $('#pause-time');
+  function showTimeState() {
+    pauseTime.textContent = timePaused ? 'Resume' : 'Pause';
+    pauseTime.setAttribute('aria-pressed', String(timePaused));
+    pauseTime.setAttribute('aria-label', timePaused ? 'Resume the clock' : 'Pause the clock');
+  }
+  showTimeState();
+  pauseTime.addEventListener('click', () => {
+    const now = performance.now();
+    startHour = worldHourAt(now);
+    startTime = now;
+    timePaused = !timePaused;
+    showTimeState();
+    saveView(now);
+  });
 
   function viewUrl(now = performance.now()) {
     const url = new URL(location.href);
     writeExplorerState(url.searchParams, camera.position, camera.rotation, worldHourAt(now),
-      weather.value, stream.radius, Number(objectDistance.value), photoAspect);
+      weather.value, stream.radius, Number(objectDistance.value), photoAspect, timePaused);
     if (inPhoto()) url.searchParams.set('seed', seed);
     return url;
   }
@@ -351,7 +368,7 @@ function start() {
       driveButton.disabled = true;
       driveButton.textContent = 'Loading car…';
       try {
-        vehiclePhysics ??= await import('./rapier-driving.js?v=perf-4');
+        vehiclePhysics ??= await import('./rapier-driving.js?v=perf-5');
         await vehiclePhysics.loadRapier();
         if (!sceneLocked()) {
           const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
