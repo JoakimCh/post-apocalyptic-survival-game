@@ -1,6 +1,6 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=mosaic-1';
-import { noise, randomAt } from './terrain-noise.js?v=mosaic-1';
-import { regionalTerrain } from './regional-layout.js?v=mosaic-1';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=roadside-stops-1';
+import { noise, randomAt } from './terrain-noise.js?v=roadside-stops-1';
+import { regionalTerrain } from './regional-layout.js?v=roadside-stops-1';
 
 export { noise, randomAt };
 

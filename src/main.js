@@ -1,18 +1,20 @@
-import { createMosaicWater } from './mosaic-features.js?v=mosaic-1';
-import { bridgeSurface, createRegionalLayout, mainRoadZ } from './regional-layout.js?v=mosaic-1';
-import { addRegionalFeatures } from './regional-features.js?v=mosaic-1';
+import { createRoadsideModels } from './roadside-models.js?v=roadside-stops-1';
+import { roadsideColliders, roadsideStopAt, sitePoint } from './roadside-sites.js?v=roadside-stops-1';
+import { createMosaicWater } from './mosaic-features.js?v=roadside-stops-1';
+import { bridgeSurface, createRegionalLayout, mainRoadZ } from './regional-layout.js?v=roadside-stops-1';
+import { addRegionalFeatures } from './regional-features.js?v=roadside-stops-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, coarseIndices, heightAt, indices, meshHeight, settlementSiteAt, terrainAt, worldAtRegion } from './terrain.js?v=mosaic-1';
-import { ChunkStream } from './stream.js?v=mosaic-1';
-import { createTerrainMaterials } from './surface.js?v=mosaic-1';
-import { createVegetation } from './vegetation.js?v=mosaic-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, coarseIndices, heightAt, indices, meshHeight, settlementSiteAt, terrainAt, worldAtRegion } from './terrain.js?v=roadside-stops-1';
+import { ChunkStream } from './stream.js?v=roadside-stops-1';
+import { createTerrainMaterials } from './surface.js?v=roadside-stops-1';
+import { createVegetation } from './vegetation.js?v=roadside-stops-1';
 import { createAtmosphere } from './sky.js?v=rock-relief-1';
-import { createDistantTerrain } from './distant-terrain.js?v=mosaic-1';
+import { createDistantTerrain } from './distant-terrain.js?v=roadside-stops-1';
 import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js';
-import { RAIL_HEIGHT, RAIL_WIDTH, advanceCar, parkedCar, railSpan } from './road-vehicles.js?v=mosaic-1';
-import { createVehicleModels } from './vehicle-models.js?v=mosaic-1';
+import { RAIL_HEIGHT, RAIL_WIDTH, advanceCar, parkedCar, railSpan } from './road-vehicles.js?v=roadside-stops-1';
+import { createVehicleModels } from './vehicle-models.js?v=roadside-stops-1';
 import { createCarAudio } from './car-audio.js?v=driving-feel-1';
-import { createDrivetrain } from './drivetrain.js?v=mosaic-1';
+import { createDrivetrain } from './drivetrain.js?v=roadside-stops-1';
 import { createGamepadControls } from './gamepad-controls.js?v=gamepad-1';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js';
 import {
@@ -77,7 +79,8 @@ function start() {
 
   const camera = new THREE.PerspectiveCamera(57, 1, 0.5, 6000);
   camera.rotation.order = 'YXZ';
-  const car = parkedCar(seed, region);
+  const firstStop = mosaic ? roadsideStopAt(0, 0, seed, region) : null;
+  const car = parkedCar(seed, region, firstStop);
   const start = canyon ? { x: car.x - 55, z: car.z + 85 }
     : mosaic ? worldAtRegion(2.55, 3.15, seed) : settlementSiteAt(0, 0, seed);
   const startAltitude = mosaic ? 1020 : canyon ? 125 : 42;
@@ -141,6 +144,7 @@ function start() {
     return rails;
   }
   const vehicleModel = createVehicleModels();
+  const roadsideModel = mosaic ? createRoadsideModels() : null;
   let driving = false;
   let loadingDrive = false;
   let physicsDrive;
@@ -155,7 +159,7 @@ function start() {
   scene.add(carMesh);
   let worker;
   try {
-    worker = new Worker(new URL('./terrain-worker.js?v=mosaic-1', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./terrain-worker.js?v=roadside-stops-1', import.meta.url), { type: 'module' });
     if (region) worker.postMessage({ region });
   } catch {
     showError('The browser could not start the terrain worker. Open the hosted explorer or serve it locally over HTTP.');
@@ -165,7 +169,7 @@ function start() {
     radius: saved.drawRadius,
     detailRadius: 3,
     request: ({ x, z, coarse, coarseProps }) => worker.postMessage({ x, z, seed, coarse, coarseProps }),
-    add: ({ x, z, positions, normals, colors, weights, horizon, roadCoordinates, coarse, coarseProps, scrub, snags, rocks, cacti, wrecks, guardrails }) => {
+    add: ({ x, z, positions, normals, colors, weights, horizon, roadCoordinates, coarse, coarseProps, scrub, snags, rocks, cacti, wrecks, guardrails, stops }) => {
       const geometry = new THREE.BufferGeometry();
       geometry.setIndex(new THREE.BufferAttribute(coarse ? coarseIndices : indices, 1));
       geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -178,6 +182,22 @@ function start() {
       mesh.position.set(x * CHUNK_SIZE, 0, z * CHUNK_SIZE);
       scene.add(mesh);
       const chunk = { mesh, x: mesh.position.x, z: mesh.position.z, coarse, scrub, snags, rocks, cacti, positions, wrecks, guardrails };
+      if (stops.length) {
+        chunk.roadsideObstacles = stops.flatMap(roadsideColliders);
+        chunk.stopModels = stops.map(site => {
+          const model = roadsideModel(site, chunk.x, chunk.z, (along, depth) => {
+            const point = sitePoint(site, along, depth);
+            const px = point.x - chunk.x;
+            const pz = point.z - chunk.z;
+            if (px >= 0 && px <= CHUNK_SIZE && pz >= 0 && pz <= CHUNK_SIZE) {
+              return meshHeight(positions, px, pz, coarse);
+            }
+            return heightAt(point.x, point.z, seed, region);
+          });
+          mesh.add(model.group);
+          return model;
+        });
+      }
       if (wrecks.length || guardrails.length) {
         const group = new THREE.Group();
         group.visible = false;
@@ -205,6 +225,7 @@ function start() {
       objectChunks.delete(chunk);
       roadsideChunks.delete(chunk);
       chunk.railMesh?.dispose();
+      chunk.stopModels?.forEach(model => model.dispose());
       scene.remove(chunk.mesh);
       chunk.mesh.geometry.dispose();
     },
@@ -439,7 +460,7 @@ function start() {
       driveButton.disabled = true;
       driveButton.textContent = 'Loading car…';
       try {
-        vehiclePhysics ??= await import('./rapier-driving.js?v=mosaic-1');
+        vehiclePhysics ??= await import('./rapier-driving.js?v=roadside-stops-1');
         await vehiclePhysics.loadRapier();
         if (photoAspect === null && benchmarkPanel.hidden && error.hidden) {
           const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
@@ -654,6 +675,7 @@ function start() {
       }
     } else {
       const nearbyWrecks = [];
+      const nearbyObstacles = [];
       if (forward || car.speed) {
         const cx = Math.floor(car.x / CHUNK_SIZE);
         const cz = Math.floor(car.z / CHUNK_SIZE);
@@ -661,11 +683,12 @@ function start() {
           for (let x = cx - 1; x <= cx + 1; x++) {
             const chunk = stream.active.get(`${x},${z}`);
             if (chunk?.wrecks.length) nearbyWrecks.push(...chunk.wrecks);
+            if (chunk?.roadsideObstacles) nearbyObstacles.push(...chunk.roadsideObstacles);
           }
         }
       }
       if (pad.handbrake) car.speed = Math.sign(car.speed) * Math.max(0, Math.abs(car.speed) - delta * 8);
-      advanceCar(car, delta, pad.handbrake ? 0 : forward, steer, seed, nearbyWrecks, region);
+      advanceCar(car, delta, pad.handbrake ? 0 : forward, steer, seed, nearbyWrecks, region, nearbyObstacles);
       telemetry = basicDrivetrain(delta, pad.handbrake ? 0 : forward, car.speed);
       y = groundAt(car.x, car.z);
       carMesh.position.set(car.x, y, car.z);

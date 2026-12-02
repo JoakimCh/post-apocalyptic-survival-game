@@ -1,0 +1,170 @@
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=roadside-stops-1';
+import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=roadside-stops-1';
+
+const CACHE_LIMIT = 384;
+const plans = new Map();
+export const HALF_FRONTAGE = 29;
+export const LOT_BACK = 43;
+export const LOT_FRONT = 13;
+
+export function sitePoint(site, along, depth) {
+  return { x: site.x + site.rightX * along + site.backX * depth,
+    z: site.z + site.rightZ * along + site.backZ * depth };
+}
+
+function localPoint(site, x, z) {
+  const dx = x - site.x;
+  const dz = z - site.z;
+  return { along: dx * site.rightX + dz * site.rightZ, depth: dx * site.backX + dz * site.backZ };
+}
+
+export function roadsideClearing(site, x, z) {
+  const { along, depth } = localPoint(site, x, z);
+  return (Math.abs(along) < HALF_FRONTAGE + 2 && depth >= LOT_FRONT - 2 && depth <= LOT_BACK + 2) ||
+    (Math.abs(along - site.entry) < 5 && depth >= 3 && depth < LOT_FRONT);
+}
+
+function fitBuilding(plan, height) {
+  const { along, depth, width, length } = plan;
+  const levels = [-0.5, 0, 0.5].flatMap(x => [-0.5, 0, 0.5].map(z =>
+    height(along + x * width, depth + z * length)));
+  const low = Math.min(...levels);
+  const high = Math.max(...levels);
+  if (high - low > 2.25) return null;
+  return { ...plan, y: high + 0.08, foundation: high - low + 0.32 };
+}
+
+function placeStop(u, v, acrossX, side, seed, region, roll, types) {
+  const road = worldAtRegion(u, v, seed);
+  const step = 6 / REGION_SIZE;
+  const ahead = worldAtRegion(u + (acrossX ? step : 0), v + (acrossX ? 0 : step), seed);
+  const run = Math.hypot(ahead.x - road.x, ahead.z - road.z);
+  const backX = side * (ahead.z - road.z) / run;
+  const backZ = side * (road.x - ahead.x) / run;
+  const site = { ...road, u, v, acrossX, backX, backZ, rightX: backZ, rightZ: -backX, yaw: Math.atan2(backX, backZ),
+    entry: roll(10) < 0.5 ? -15 : 15, detail: roll(11) };
+  const sample = (along, depth) => {
+    const { x, z } = sitePoint(site, along, depth);
+    return terrainAt(x, z, seed, region);
+  };
+  const heights = [];
+  for (const along of [-30, -15, 0, 15, 30]) {
+    for (const depth of [13, 22, 32, 43]) {
+      const ground = sample(along, depth);
+      if (ground.roadDistance < 7.2 || ground.submerged) return null;
+      heights.push(ground.height);
+    }
+  }
+  if (Math.max(...heights) - Math.min(...heights) > 5.5) return null;
+  let previous = sample(site.entry, 4).height;
+  for (const depth of [7, 10, 13, 16]) {
+    const ground = sample(site.entry, depth);
+    if (ground.submerged || Math.abs(ground.height - previous) > 0.54) return null;
+    previous = ground.height;
+  }
+
+  const width = { fuel: 11, motel: 20, diner: 15, works: 24 };
+  const length = { fuel: 9, motel: 9, diner: 10, works: 14 };
+  const height = (along, depth) => sample(along, depth).height;
+  const buildings = types.map((type, i) => fitBuilding({
+    type, along: (types.length === 1 ? 0 : i === 0 ? -15 : 14) + (roll(12 + i) - 0.5) * 4,
+    depth: 33 + (roll(16 + i) - 0.5) * 3,
+    width: width[type] * (0.9 + 0.25 * roll(20 + i)), length: length[type] * (0.9 + 0.2 * roll(24 + i)),
+    variant: Math.floor(roll(28 + i) * 4), detail: roll(32 + i),
+  }, height)).filter(Boolean);
+  if (!buildings.length || buildings[0].type !== types[0]) return null;
+  if (buildings[0].type === 'fuel') {
+    const fuel = buildings[0];
+    fuel.pumpsY = height(fuel.along, 19);
+  }
+  site.buildings = buildings;
+  return site;
+}
+
+export function roadsideStopAt(dx, dz, seed, region) {
+  const key = `${seed},${dx},${dz}`;
+  if (plans.has(key)) return plans.get(key);
+  const roll = salt => randomAt(dx, dz, seed ^ Math.imul(salt + 1, 0x2df61));
+  const start = dx === 0 && dz === 0;
+  let result = null;
+  if (start || roll(0) < 0.77) {
+    const types = start || roll(1) < 0.47 ? ['fuel', roll(2) < 0.58 ? 'motel' : 'diner']
+      : [roll(3) < 0.49 ? 'works' : roll(4) < 0.65 ? 'diner' : 'motel'];
+    const candidates = [];
+    if (start) {
+      const { ridgeU, ridgeV, alongU } = mosaicDistrictAt(0, 0, seed);
+      for (const distance of [0.42, 0.54, 0.66, 0.34, 0.75]) {
+        candidates.push([ridgeU + (alongU ? distance : 0), ridgeV + (alongU ? 0 : distance), alongU]);
+      }
+    }
+    for (let i = 0; i < 18; i++) {
+      const acrossX = roll(45 + i) > 0.5;
+      const lane = 1 + Math.floor(roll(70 + i) * 2);
+      const along = 0.4 + roll(95 + i) * (DISTRICT_SIZE - 0.8);
+      candidates.push([dx * DISTRICT_SIZE + (acrossX ? along : lane),
+        dz * DISTRICT_SIZE + (acrossX ? lane : along), acrossX]);
+    }
+    for (const [index, [u, v, acrossX]] of candidates.entries()) {
+      if (!mosaicRoadOpen(u, v, acrossX, seed)) continue;
+      const side = roll(120 + index) < 0.5 ? -1 : 1;
+      result = placeStop(u, v, acrossX, side, seed, region, roll, types) ??
+        placeStop(u, v, acrossX, -side, seed, region, roll, types);
+      if (result) break;
+    }
+  }
+  if (plans.size >= CACHE_LIMIT) plans.delete(plans.keys().next().value);
+  plans.set(key, result);
+  return result;
+}
+
+export function roadsideStopsNearChunk(cx, cz, seed, region) {
+  if (region?.kind !== 'mosaic') return [];
+  const x = cx * CHUNK_SIZE;
+  const z = cz * CHUNK_SIZE;
+  const { u, v } = regionAtWorld(x + CHUNK_SIZE / 2, z + CHUNK_SIZE / 2, seed);
+  const reach = 310 / REGION_SIZE;
+  const stops = [];
+  for (let dx = Math.floor((u - reach) / DISTRICT_SIZE); dx <= Math.floor((u + reach) / DISTRICT_SIZE); dx++) {
+    for (let dz = Math.floor((v - reach) / DISTRICT_SIZE); dz <= Math.floor((v + reach) / DISTRICT_SIZE); dz++) {
+      const site = roadsideStopAt(dx, dz, seed, region);
+      if (site && site.x >= x - 61 && site.x < x + CHUNK_SIZE + 61 &&
+          site.z >= z - 61 && site.z < z + CHUNK_SIZE + 61) stops.push(site);
+    }
+  }
+  return stops;
+}
+
+export function roadsideBuildingHeight(building) {
+  return (building.type === 'works' ? 5.5 : building.type === 'motel' && building.variant === 3 ? 5.8 : 3.2)
+    + building.detail * 0.85;
+}
+
+export function roadsideColliders(site) {
+  return site.buildings.flatMap(building => {
+    const height = roadsideBuildingHeight(building);
+    const body = { ...sitePoint(site, building.along, building.depth), yaw: site.yaw,
+      y: building.y + (height - building.foundation) / 2, width: building.width,
+      length: building.length, height: height + building.foundation };
+    if (building.type !== 'fuel') return [body];
+    return [body, ...[-4, 4].map(dx => ({ ...sitePoint(site, building.along + dx, 19), yaw: site.yaw,
+      y: building.pumpsY + 0.6, width: 1.05, length: 0.62, height: 1.2 }))];
+  });
+}
+
+export function roadsideAccessClear(site, x, z) {
+  const { along, depth } = localPoint(site, x, z);
+  return Math.abs(along - site.entry) < 12 && Math.abs(depth) < 13;
+}
+
+export function roadsideBlocksMove(obstacle, x, z, carX, carZ) {
+  const sin = Math.sin(obstacle.yaw);
+  const cos = Math.cos(obstacle.yaw);
+  const distance = (px, pz) => {
+    const dx = px - obstacle.x;
+    const dz = pz - obstacle.z;
+    return Math.max(Math.abs(dx * cos - dz * sin) - obstacle.width / 2,
+      Math.abs(dx * sin + dz * cos) - obstacle.length / 2);
+  };
+  const next = distance(x, z);
+  return next < 1.45 && next < distance(carX, carZ);
+}

@@ -1,9 +1,9 @@
-import { bridgeDeck, bridgeSurface } from './regional-layout.js?v=mosaic-1';
+import { bridgeDeck, bridgeSurface } from './regional-layout.js?v=roadside-stops-1';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CAR_LENGTH, CAR_WIDTH, RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=mosaic-1';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, indices, terrainAt } from './terrain.js?v=mosaic-1';
+import { CAR_LENGTH, CAR_WIDTH, RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=roadside-stops-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, indices, terrainAt } from './terrain.js?v=roadside-stops-1';
 
-import { createDrivetrain } from './drivetrain.js?v=mosaic-1';
+import { createDrivetrain } from './drivetrain.js?v=roadside-stops-1';
 
 const STEP = 1 / 60;
 const TRIANGLES = Uint32Array.from(indices);
@@ -90,6 +90,11 @@ export function createRapierDrive(car, groundY, wheelLayout, seed, region) {
           handles.push(world.createCollider(RAPIER.ColliderDesc.cuboid(width / 2, height * 0.43, length / 2)
             .setTranslation(wreck.x - originX, wreck.y + height * 0.38, wreck.z - originZ)
             .setRotation(yawRotation(wreck.yaw)).setFriction(0.7)));
+        }
+        for (const obstacle of chunk.roadsideObstacles ?? []) {
+          handles.push(world.createCollider(RAPIER.ColliderDesc.cuboid(obstacle.width / 2, obstacle.height / 2, obstacle.length / 2)
+            .setTranslation(obstacle.x - originX, obstacle.y, obstacle.z - originZ)
+            .setRotation(yawRotation(obstacle.yaw)).setFriction(0.72)));
         }
         for (const rail of chunk.guardrails ?? []) {
           const span = railSpan(rail);

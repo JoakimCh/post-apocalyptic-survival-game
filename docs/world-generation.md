@@ -59,3 +59,23 @@ Damaged roads and wrecked cars are the first visible remains of civilization. Bu
 Choose **Mosaic landscape** in the explorer menu to try a variation on Classic. The seed assigns landforms to the warped grid. Each district keeps regular mountain cells and open flats, with one pair of cells joined into a longer mountain range. Some districts also have a reservoir with an irregular shoreline. The starting district always includes one so it is easy to find from the opening view. **Drive car** starts on a road alongside the joined range.
 
 The shared edge inside a pair has no road or valley. The surrounding roads still connect, and terrain grading, asphalt, tire grip, and roadside objects all use the same layout. The district and water boundaries are calculated in world coordinates so they stay consistent as chunks load.
+
+### Configurable Mosaic layouts
+
+Mosaic is the preferred mode for the next world-layout experiments. A hand-authored state could use a two-dimensional array of area IDs, with a separate definition for each area's landform and settings:
+
+```text
+ridge  ridge  village
+ridge  ridge  plains
+lake   lake   plains
+```
+
+The four `ridge` cells form one 2×2 mountain area. Generate relief across the entire footprint, with room for broader slopes and higher peaks. The two `lake` cells share a basin and water level. A multi-cell city site can reserve one broad buildable footprint with roads entering at selected points. The seed can vary ridges, shorelines, and local terrain inside each footprint. Cells left unspecified can still use seeded Mosaic generation.
+
+Later, a river could be defined by an ordered list of cells with rough entry and exit points in local cell coordinates. For example, it could enter near the northwest corner of a cell, cut across the interior, and exit halfway down the eastern edge. Neighboring segments would share a crossing point, allowing one continuous channel with a downhill profile. Road crossings can become bridge sites. The layout format and river generation are open design ideas.
+
+### Roadside stops
+
+Mosaic places occasional fuel stops, motels, diners, and small industrial buildings. A fuel stop can share a pull-in with a motel or diner. The generator tests several positions along existing roads and checks the plot, access slope, and building footprints. It skips wet or steep ground and uses low foundations on the accepted plots. Empty districts and the distance between candidates leave long stretches of open road.
+
+The same seed recreates each stop's sites, combinations, sizes, finishes, and exterior details. Buildings have vehicle collision, and the access stays clear of roadside props. **Drive car** starts on the approach to the first stop when the starting district has a suitable site. This pass covers exteriors and vehicle access.

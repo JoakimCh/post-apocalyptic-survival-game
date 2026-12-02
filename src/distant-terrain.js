@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { heightAt, HORIZON_GRID_STEP, horizonVertex } from './terrain.js?v=mosaic-1';
+import { heightAt, HORIZON_GRID_STEP, horizonVertex } from './terrain.js?v=roadside-stops-1';
 import { terrainDistanceFade } from './terrain-fade.js?v=distance-controls-1';
 import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js';
 

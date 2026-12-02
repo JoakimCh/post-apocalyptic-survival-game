@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { createWaterMaterial } from './water-material.js?v=mosaic-1';
-import { BRIDGE_HALF_SPAN, BRIDGE_HALF_WIDTH, WATER_LEVEL, riverPresence, riverWidth, riverX } from './regional-layout.js?v=mosaic-1';
+import { createWaterMaterial } from './water-material.js?v=roadside-stops-1';
+import { BRIDGE_HALF_SPAN, BRIDGE_HALF_WIDTH, WATER_LEVEL, riverPresence, riverWidth, riverX } from './regional-layout.js?v=roadside-stops-1';
 
 export function addRegionalFeatures(scene, region, drawDistance) {
   const { crossingX, crossingZ, bridgeHeight } = region;

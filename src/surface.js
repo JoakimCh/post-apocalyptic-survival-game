@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { BRIDGE_HALF_SPAN } from './regional-layout.js?v=mosaic-1';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, noise } from './terrain.js?v=mosaic-1';
+import { BRIDGE_HALF_SPAN } from './regional-layout.js?v=roadside-stops-1';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, noise } from './terrain.js?v=roadside-stops-1';
 import { terrainDistanceFade } from './terrain-fade.js?v=distance-controls-1';
 import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js';
 

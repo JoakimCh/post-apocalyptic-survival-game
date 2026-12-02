@@ -1,5 +1,5 @@
-import { planRouteSide, routeCenter, routeElevation } from './regional-route.js?v=mosaic-1';
-import { noise, randomAt } from './terrain-noise.js?v=mosaic-1';
+import { planRouteSide, routeCenter, routeElevation } from './regional-route.js?v=roadside-stops-1';
+import { noise, randomAt } from './terrain-noise.js?v=roadside-stops-1';
 
 export const CANYON_REGION = Object.freeze({
   halfExtent: 1600,

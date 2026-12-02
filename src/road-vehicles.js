@@ -1,11 +1,12 @@
-import { mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=mosaic-1';
-import { BRIDGE_HALF_SPAN, BRIDGE_HALF_WIDTH, bridgeSurface, mainRoadZ } from './regional-layout.js?v=mosaic-1';
+import { roadsideBlocksMove } from './roadside-sites.js?v=roadside-stops-1';
+import { mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=roadside-stops-1';
+import { BRIDGE_HALF_SPAN, BRIDGE_HALF_WIDTH, bridgeSurface, mainRoadZ } from './regional-layout.js?v=roadside-stops-1';
 import {
   CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, heightAt,
   raisedRoad, randomAt, regionAtWorld, worldAtRegion,
-} from './terrain.js?v=mosaic-1';
+} from './terrain.js?v=roadside-stops-1';
 
-import { TOP_SPEED } from './drivetrain.js?v=mosaic-1';
+import { TOP_SPEED } from './drivetrain.js?v=roadside-stops-1';
 
 const SLOTS_PER_ROAD = 8;
 export const CAR_WIDTH = 1.8;
@@ -149,11 +150,22 @@ export function railSpan({ a, b }) {
   };
 }
 
-export function parkedCar(seed, region) {
+export function parkedCar(seed, region, firstStop) {
   if (region?.kind === 'canyon') {
     const x = region.crossingX - 410;
     const z = mainRoadZ(x, region) + ROAD_HALF_WIDTH * 0.5;
     return { x, z, yaw: Math.atan2(-2, mainRoadZ(x - 1, region) - mainRoadZ(x + 1, region)), speed: 0 };
+  }
+  if (firstStop) {
+    const { u, v, acrossX } = firstStop;
+    const along = acrossX ? u : v;
+    const lane = acrossX ? v : u;
+    const direction = along - Math.floor(along) > 0.35 ? 1 : -1;
+    const start = along - direction * 220 / REGION_SIZE;
+    const cross = -direction * ROAD_HALF_WIDTH * 0.5 * (acrossX ? -1 : 1);
+    const point = roadPoint(start * REGION_SIZE, lane, acrossX, cross, seed);
+    const ahead = roadPoint(start * REGION_SIZE + direction * 8, lane, acrossX, cross, seed);
+    return { ...point, yaw: Math.atan2(point.x - ahead.x, point.z - ahead.z), speed: 0 };
   }
   if (region?.kind === 'mosaic') {
     const { ridgeU, ridgeV, alongU } = mosaicDistrictAt(0, 0, seed);
@@ -169,7 +181,7 @@ export function parkedCar(seed, region) {
   return { ...point, yaw: Math.atan2(point.x - ahead.x, point.z - ahead.z), speed: 0 };
 }
 
-export function advanceCar(car, delta, throttle, steer, seed, wrecks, region) {
+export function advanceCar(car, delta, throttle, steer, seed, wrecks, region, obstacles = []) {
   const roadSpeed = TOP_SPEED;
   const reverseSpeed = 7;
   const acceleration = throttle === 0 ? 0
@@ -189,7 +201,7 @@ export function advanceCar(car, delta, throttle, steer, seed, wrecks, region) {
     const next = Math.hypot(wreck.x - x, wreck.z - z);
     return next < 2.65 && next < Math.hypot(wreck.x - car.x, wreck.z - car.z);
   });
-  if (climb > 0.48 * distance || hitsWreck) {
+  if (climb > 0.48 * distance || hitsWreck || obstacles.some(obstacle => roadsideBlocksMove(obstacle, x, z, car.x, car.z))) {
     car.speed = 0;
     return;
   }

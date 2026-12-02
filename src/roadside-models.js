@@ -1,0 +1,174 @@
+import * as THREE from 'three';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight } from './roadside-sites.js?v=roadside-stops-1';
+
+const finishes = [
+  { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },
+  { wall: 0x958d73, roof: 0x555957, trim: 0x527674 },
+  { wall: 0xb88569, roof: 0x474743, trim: 0x8a713f },
+  { wall: 0xa4aa9c, roof: 0x665944, trim: 0x625a76 },
+];
+const labels = { fuel: 'FUEL', motel: 'MOTEL', diner: 'DINER', works: 'WORKS' };
+
+export function createRoadsideModels() {
+  const cube = new THREE.BoxGeometry();
+  const panel = new THREE.PlaneGeometry();
+  const boxesMaterial = new THREE.MeshLambertMaterial();
+  const lotMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, alphaHash: true, polygonOffset: true,
+    polygonOffsetFactor: -1.1, polygonOffsetUnits: -1 });
+  const signs = new Map();
+  const transform = new THREE.Object3D();
+  const tint = new THREE.Color();
+
+  function signMaterial(type, variant) {
+    const key = `${type}:${variant}`;
+    if (!signs.has(key)) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 72;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = `#${finishes[variant].trim.toString(16).padStart(6, '0')}`;
+      ctx.fillRect(0, 0, 256, 72);
+      ctx.strokeStyle = '#d4c5a4';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(5, 5, 246, 62);
+      ctx.fillStyle = '#e2d5b3';
+      ctx.font = 'bold 50px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(labels[type], 128, 37);
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      signs.set(key, new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide }));
+    }
+    return signs.get(key);
+  }
+
+  return (site, chunkX, chunkZ, ground) => {
+    const group = new THREE.Group();
+    group.position.set(site.x - chunkX, 0, site.z - chunkZ);
+    group.rotation.y = site.yaw;
+    const parts = [];
+    const add = (x, y, z, w, h, d, color, pitch = 0) => parts.push({ x, y, z, w, h, d, color, pitch });
+
+    for (const building of site.buildings) {
+      const { type, along, depth, y, width, length, foundation, variant, detail } = building;
+      const { wall, roof, trim } = finishes[variant];
+      const height = roadsideBuildingHeight(building);
+      const face = depth - length / 2;
+      add(along, y - foundation / 2, depth, width + 0.12, foundation, length + 0.12, 0x6c6557);
+      add(along, y + height / 2, depth, width, height, length, wall);
+      if (type === 'motel' && variant % 2 === 0) {
+        const rise = 0.85;
+        const half = (length + 0.8) / 2;
+        const pitch = Math.atan2(rise, half);
+        for (const side of [-1, 1]) {
+          add(along, y + height + rise * 0.5, depth + side * half / 2, width + 0.85, 0.19,
+            Math.hypot(half, rise), roof, side * pitch);
+        }
+        add(along, y + height - 0.08, depth, width + 0.8, 0.23, length + 0.85, roof);
+      } else {
+        add(along, y + height + 0.08, depth, width + 0.58, 0.28 + detail * 0.21, length + 0.65, roof);
+        add(along, y + height + 0.54, depth + length * 0.15, 1.9, 0.7, 1.16, 0x757168);
+      }
+      const doors = type === 'motel' ? Math.floor(width / 3.7) : 1;
+      for (let i = 0; i < doors; i++) {
+        const x = along + (i - (doors - 1) / 2) * 3.45;
+        add(x, y + 1.03, face - 0.045, 0.94, 2.06, 0.1, 0x4d493e);
+        if (doors > 1) add(x + 1.15, y + 1.54, face - 0.05, 0.7, 0.73, 0.12, i % 2 ? 0x695741 : 0x3e4641);
+      }
+      if (type === 'works') {
+        for (const side of [-1, 1]) add(along + side * width * 0.29, y + 1.64, face - 0.08, 3.25, 3.25, 0.14, roof);
+        add(along - width * 0.28, y + height + 1.1, depth + length * 0.26, 0.75, 2.25, 0.82, 0x715b4c);
+      } else if (doors === 1) {
+        for (const side of [-1, 1]) {
+          add(along + side * width * 0.31, y + 1.63, face - 0.05, width * 0.22, 1.05, 0.11,
+            side > 0 && variant !== 1 ? 0x434b45 : 0x695741);
+        }
+        if (type === 'diner') add(along, y + 2.48, face - 0.65, width * 0.9, 0.19, 1.36, trim, -0.11);
+      }
+
+      const sign = new THREE.Mesh(panel, signMaterial(type, variant));
+      sign.position.set(along, y + height - 0.5, face - 0.075);
+      sign.rotation.y = Math.PI;
+      sign.scale.set(type === 'works' ? 4.5 : 3.4, 0.96, 1);
+      group.add(sign);
+
+      if (type === 'fuel') {
+        const canopyY = building.pumpsY + 3.65;
+        const pz = 19;
+        for (const side of [-1, 1]) {
+          const x = along + side * 4;
+          add(x, building.pumpsY + 0.13, pz, 1.75, 0.26, 1.19, 0x8b8270);
+          add(x, building.pumpsY + 0.72, pz, 0.68, 1.3, 0.52, trim);
+          add(x, building.pumpsY + 1.1, pz - 0.27, 0.54, 0.26, 0.06, 0xc5bb9d);
+          const postX = along + side * 5.25;
+          const postY = ground(postX, 21);
+          add(postX, (postY + canopyY) / 2, 21, 0.28, canopyY - postY, 0.29, 0x72695a);
+        }
+        add(along, canopyY, pz, 12, 0.35, 6.4, trim);
+        add(along, canopyY + 0.23, pz, 11.85, 0.13, 6.29, roof);
+      }
+    }
+    const first = site.buildings[0];
+    const markerX = -site.entry + (site.entry > 0 ? -5 : 5);
+    const markerZ = 12.5;
+    const pole = ground(markerX, markerZ);
+    add(markerX, pole + 2.25, markerZ, 0.24, 4.5, 0.28, 0x655d51);
+    add(markerX, pole + 4.6, markerZ, 0.18, 0.92, 2.55, 0x6d6352);
+    for (const side of [-1, 1]) {
+      const marker = new THREE.Mesh(panel, signMaterial(first.type, first.variant));
+      marker.rotation.y = side * Math.PI / 2;
+      marker.position.set(markerX + side * 0.1, pole + 4.6, markerZ);
+      marker.scale.set(2.52, 0.89, 1);
+      group.add(marker);
+    }
+
+    const boxes = new THREE.InstancedMesh(cube, boxesMaterial, parts.length);
+    parts.forEach(({ x, y, z, w, h, d, color, pitch }, i) => {
+      transform.position.set(x, y, z);
+      transform.scale.set(w, h, d);
+      transform.rotation.set(pitch, 0, 0);
+      transform.updateMatrix();
+      boxes.setMatrixAt(i, transform.matrix);
+      boxes.setColorAt(i, tint.setHex(color));
+    });
+    boxes.computeBoundingSphere();
+    group.add(boxes);
+
+    const lotPositions = [];
+    const lotIndices = [];
+    const lotColors = [];
+    const dirt = new THREE.Color(0x80735e);
+    function gravel(left, right, front, back, columns, rows, driveway = false) {
+      const start = lotPositions.length / 3;
+      for (let z = 0; z <= rows; z++) {
+        for (let x = 0; x <= columns; x++) {
+          const along = left + (right - left) * x / columns;
+          const depth = front + (back - front) * z / rows;
+          const fade = Math.sin(along * 1.84 + depth * 2.66 + site.detail * 16);
+          const broad = Math.sin(along * 0.38 - depth * 0.29);
+          tint.copy(dirt).multiplyScalar(0.85 + 0.075 * fade + 0.12 * broad);
+          const edge = Math.min(along - left, right - along,
+            driveway ? (depth - front) + 1.5 : back - depth,
+            driveway || Math.abs(along - site.entry) < 3.6 ? 5 : depth - front);
+          const opacity = THREE.MathUtils.smoothstep(edge + fade * 0.65, 0, driveway ? 1.6 : 4.1);
+          lotColors.push(tint.r, tint.g, tint.b, opacity);
+          lotPositions.push(along, ground(along, depth) + 0.085, depth);
+          if (x < columns && z < rows) {
+            const a = start + z * (columns + 1) + x;
+            lotIndices.push(a, a + columns + 1, a + 1, a + 1, a + columns + 1, a + columns + 2);
+          }
+        }
+      }
+    }
+    gravel(-HALF_FRONTAGE, HALF_FRONTAGE, LOT_FRONT, LOT_BACK, 16, 9);
+    gravel(site.entry - 4.1, site.entry + 4.1, 4.8, LOT_FRONT, 4, 4, true);
+    const gravelGeometry = new THREE.BufferGeometry();
+    gravelGeometry.setAttribute('position', new THREE.Float32BufferAttribute(lotPositions, 3));
+    gravelGeometry.setAttribute('color', new THREE.Float32BufferAttribute(lotColors, 4));
+    gravelGeometry.setIndex(lotIndices);
+    gravelGeometry.computeVertexNormals();
+    group.add(new THREE.Mesh(gravelGeometry, lotMaterial));
+    return { group, dispose: () => { boxes.dispose(); gravelGeometry.dispose(); } };
+  };
+}
