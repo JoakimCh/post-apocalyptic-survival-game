@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { buildingFinishes } from './modular-building.js?v=modular-1';
-import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts } from './roadside-sites.js?v=modular-1';
+import { buildingSurfaceMaterial } from './building-textures.js?v=modular-2';
+import { randomAt } from './terrain-noise.js?v=modular-2';
+import { buildingFinishes } from './modular-building.js?v=modular-2';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts } from './roadside-sites.js?v=modular-2';
 
 const finishes = [
   { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },
@@ -8,6 +10,21 @@ const finishes = [
   { wall: 0xb88569, roof: 0x474743, trim: 0x8a713f },
   { wall: 0xa4aa9c, roof: 0x665944, trim: 0x625a76 },
 ];
+// A building keeps its own masonry colors while sharing the same texture and material.
+const masonryTints = {
+  brick: [
+    { wall: 0xa26650, accent: 0xb77d61 },
+    { wall: 0xc2a27a, accent: 0xd0b488 },
+    { wall: 0x815948, accent: 0xa17258 },
+    { wall: 0xb3856e, accent: 0xc49779 },
+  ],
+  concrete: [
+    { wall: 0xa49a88, accent: 0xb7ab97 },
+    { wall: 0x9c9e95, accent: 0xb3b4a8 },
+    { wall: 0xb6ac96, accent: 0xc8bea6 },
+    { wall: 0x8a918d, accent: 0xa0a5a0 },
+  ],
+};
 const labels = { fuel: 'FUEL', motel: 'MOTEL', diner: 'DINER', works: 'WORKS' };
 
 export function createRoadsideModels() {
@@ -17,6 +34,7 @@ export function createRoadsideModels() {
   const lotMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, alphaHash: true, polygonOffset: true,
     polygonOffsetFactor: -1.1, polygonOffsetUnits: -1 });
   const signs = new Map();
+  const surfaceMaterials = new Map();
   const transform = new THREE.Object3D();
   const tint = new THREE.Color();
 
@@ -50,6 +68,7 @@ export function createRoadsideModels() {
     group.rotation.y = site.yaw;
     const parts = [];
     const interiors = [];
+    const surfaces = new Map();
     const add = (x, y, z, w, h, d, color, pitch = 0) => parts.push({ x, y, z, w, h, d, color, pitch });
 
     for (const building of site.buildings) {
@@ -58,12 +77,27 @@ export function createRoadsideModels() {
       const height = roadsideBuildingHeight(building);
       const face = depth - length / 2;
       if (building.modular) {
-        const palette = buildingFinishes[building.modular.style];
+        const style = building.modular.style;
+        const palette = { ...buildingFinishes[style], ...masonryTints[style][variant] };
         for (const part of roadsideModularParts(building)) {
           if (!part.visible) continue;
-          const list = part.interior ? interiors : parts;
-          list.push({ x: part.x, y: part.y, z: part.z, w: part.width, h: part.height, d: part.length,
-            color: palette[part.finish], pitch: 0 });
+          const box = { x: part.x, y: part.y, z: part.z, w: part.width, h: part.height, d: part.length,
+            color: palette[part.finish], pitch: part.pitch };
+          const wall = part.finish === 'wall' || part.finish === 'accent';
+          const kind = wall ? style : {
+            floor: 'flooring', roof: 'roof', foundation: 'concrete', door: 'timber', damage: 'broken',
+          }[part.finish];
+          if (!kind || part.interior) {
+            (part.interior ? interiors : parts).push(box);
+            continue;
+          }
+          const variantSeed = Math.floor(building.detail * 0x7fffffff);
+          const wear = randomAt(Math.round(part.x * 10 + part.y * 23), Math.round(part.z * 10), variantSeed);
+          const weathered = wall && wear < (building.modular.damaged ? 0.64 : 0.32);
+          const key = kind + (weathered ? '-worn' : '');
+          if (!surfaces.has(key)) surfaces.set(key, []);
+          surfaces.get(key).push(box);
+          if (!surfaceMaterials.has(key)) surfaceMaterials.set(key, buildingSurfaceMaterial(kind, weathered));
         }
       } else {
         add(along, y - foundation / 2, depth, width + 0.12, foundation, length + 0.12, 0x6c6557);
@@ -135,8 +169,8 @@ export function createRoadsideModels() {
       group.add(marker);
     }
 
-    function drawBoxes(boxParts) {
-      const mesh = new THREE.InstancedMesh(cube, boxesMaterial, boxParts.length);
+    function drawBoxes(boxParts, material = boxesMaterial) {
+      const mesh = new THREE.InstancedMesh(cube, material, boxParts.length);
       boxParts.forEach(({ x, y, z, w, h, d, color, pitch }, i) => {
         transform.position.set(x, y, z);
         transform.scale.set(w, h, d);
@@ -149,7 +183,8 @@ export function createRoadsideModels() {
       group.add(mesh);
       return mesh;
     }
-    const boxes = drawBoxes(parts);
+    const meshes = [drawBoxes(parts)];
+    for (const [key, batch] of surfaces) meshes.push(drawBoxes(batch, surfaceMaterials.get(key)));
     const interior = interiors.length ? drawBoxes(interiors) : null;
     if (interior) interior.visible = false;
 
@@ -194,7 +229,7 @@ export function createRoadsideModels() {
         interior.visible = (camera.x - site.x) ** 2 + (camera.z - site.z) ** 2 < 100 ** 2;
       },
       dispose() {
-        boxes.dispose();
+        for (const mesh of meshes) mesh.dispose();
         interior?.dispose();
         gravelGeometry.dispose();
       },

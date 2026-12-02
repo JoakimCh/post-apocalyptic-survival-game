@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CHUNK_SIZE, indices } from './terrain.js?v=modular-1';
-import { RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=modular-1';
+import { CHUNK_SIZE, indices } from './terrain.js?v=modular-2';
+import { RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=modular-2';
 
 export const PHYSICS_STEP = 1 / 60;
 const TRIANGLES = Uint32Array.from(indices);
@@ -36,6 +36,9 @@ export function createPhysicsWorld({ origin = { x: 0, z: 0 }, extraColliders = (
   const colliders = new Map();
   const terrainHandles = new Set();
   const roadsideHandles = new Set();
+  const cameraProbe = new RAPIER.Ball(0.26);
+  const cameraRotation = yawRotation(0);
+  const isRoadside = collider => roadsideHandles.has(collider.handle);
   const actors = new Set();
   let clock = 0;
 
@@ -147,10 +150,9 @@ export function createPhysicsWorld({ origin = { x: 0, z: 0 }, extraColliders = (
     cameraClearance(origin, direction, distance) {
       if (!roadsideHandles.size) return distance;
       const start = { x: origin.x - offset.x, y: origin.y, z: origin.z - offset.z };
-      const hit = world.castRay(new RAPIER.Ray(start, direction), distance, true,
-        undefined, undefined, undefined, undefined, collider => roadsideHandles.has(collider.handle));
-      if (!hit) return distance;
-      return Math.max(0.01, hit.timeOfImpact - 0.24);
+      const hit = world.castShape(start, cameraRotation, direction, cameraProbe, 0, distance, false,
+        undefined, undefined, undefined, undefined, isRoadside);
+      return hit ? Math.max(0.01, hit.time_of_impact - 0.03) : distance;
     },
 
     addActor(actor) {

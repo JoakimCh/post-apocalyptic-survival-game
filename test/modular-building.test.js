@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { buildingTexturePixels } from '../src/building-textures.js';
 import { createModularBuilding, STOREY_HEIGHT } from '../src/modular-building.js';
 import { createPhysicsWorld, loadRapier, PHYSICS_STEP } from '../src/physics-world.js';
 import { roadsideColliders, roadsideStopAt, sitePoint } from '../src/roadside-sites.js';
@@ -20,6 +21,15 @@ test('the modular roof breach removes collision without changing the floor or st
   assert.deepEqual(ruin, createModularBuilding({ ...options, damaged: true }));
 });
 
+test('clean and worn brick share the grid but have distinct opaque surfaces', () => {
+  const clean = buildingTexturePixels('brick');
+  const worn = buildingTexturePixels('brick', true);
+  assert.deepEqual(clean, buildingTexturePixels('brick'));
+  assert.notDeepEqual(clean, worn);
+  assert.notDeepEqual(clean, buildingTexturePixels('concrete'));
+  for (let i = 3; i < worn.length; i += 4) assert.equal(worn[i], 255);
+});
+
 for (const seed of [20261201, 20261202, 229987]) {
   test(`the survivor enters the seeded fuel stop, climbs its stairs and exits (${seed})`, async () => {
     await loadRapier();
@@ -28,7 +38,7 @@ for (const seed of [20261201, 20261202, 229987]) {
     const building = site.buildings[0];
     const { door } = building.modular;
     const point = (x, z) => sitePoint(site, building.along - building.width / 2 + x, building.depth - building.length / 2 + z);
-    const start = point(door + 0.5, -3);
+    const start = point(door + 1, -3);
     const cx = Math.floor(site.x / CHUNK_SIZE);
     const cz = Math.floor(site.z / CHUNK_SIZE);
     const chunks = new Map();
@@ -65,14 +75,14 @@ for (const seed of [20261201, 20261202, 229987]) {
       assert.fail(`could not reach (${x}, ${z}) from (${dx * site.rightX + dz * site.rightZ}, ${dx * site.backX + dz * site.backZ}) at floor offset ${state.y - building.y}`);
     };
     try {
-      walkTo(door + 0.5, 0.53);
+      walkTo(door + 1, 0.53);
       assert.ok(Math.abs(state.y - building.y) < 0.10);
       walkTo(2, 0.53);
       walkTo(2, 6.8);
       assert.ok(Math.abs(state.y - building.y - STOREY_HEIGHT) < 0.10);
       walkTo(2, 0.53);
-      walkTo(door + 0.5, 0.53);
-      walkTo(door + 0.5, -3);
+      walkTo(door + 1, 0.53);
+      walkTo(door + 1, -3);
 
       const closedWall = point(building.width - 0.55, -0.5);
       const wall = physics.world.castRay(new physics.RAPIER.Ray(
@@ -83,6 +93,14 @@ for (const seed of [20261201, 20261202, 229987]) {
       const clipped = physics.cameraClearance({ ...eye, y: building.y + 1.45 },
         { x: -site.backX, y: 0, z: -site.backZ }, 4);
       assert.ok(clipped > 0.5 && clipped < 1, 'walking camera stays inside the facade');
+      const stairEdge = { ...point(2.32, 3.4), y: building.y + STOREY_HEIGHT - 0.33 };
+      const across = { x: site.rightX, y: 0, z: site.rightZ };
+      const centerRay = physics.world.castRay(new physics.RAPIER.Ray(
+        physics.toPhysics(stairEdge.x, stairEdge.y, stairEdge.z), across,
+      ), 1.3, true);
+      assert.equal(centerRay, null, 'the center line clears the underside of the stairwell edge');
+      const edgeClearance = physics.cameraClearance(stairEdge, across, 1.3);
+      assert.ok(edgeClearance > 0.1 && edgeClearance < 0.65, 'the camera volume catches the edge');
     } finally {
       physics.dispose();
     }

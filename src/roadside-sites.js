@@ -1,6 +1,6 @@
-import { createModularBuilding, STOREY_HEIGHT } from './modular-building.js?v=modular-1';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=modular-1';
-import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=modular-1';
+import { createModularBuilding, STOREY_HEIGHT } from './modular-building.js?v=modular-2';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=modular-2';
+import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=modular-2';
 
 const CACHE_LIMIT = 384;
 const plans = new Map();
@@ -42,7 +42,7 @@ function fitBuilding(plan, height) {
   const y = high + 0.08;
   const foundation = high - low + 0.32;
   if (!plan.modular) return { ...plan, y, foundation };
-  const entrance = along - width / 2 + plan.modular.door + 0.5;
+  const entrance = along - width / 2 + plan.modular.door + 1;
   const approachY = Math.min(0, height(entrance, depth - length / 2 - 2) - y);
   if (approachY < -0.95) return null;
   return { ...plan, y, foundation, modular: { ...plan.modular, approachY } };
@@ -84,7 +84,7 @@ function placeStop(u, v, acrossX, side, seed, region, roll, types) {
     const w = width[type] * (0.9 + 0.25 * roll(20 + i));
     const l = length[type] * (0.9 + 0.2 * roll(24 + i));
     const modular = type === 'fuel' ? {
-      door: 3 + Math.floor(roll(148 + i) * (Math.round(w) - 6)),
+      door: Math.min(3 + Math.floor(roll(148 + i) * (Math.round(w) - 6)), Math.round(w) - 5),
       style: roll(154 + i) < 0.5 ? 'brick' : 'concrete',
       damaged: roll(160 + i) < 0.55,
     } : null;
