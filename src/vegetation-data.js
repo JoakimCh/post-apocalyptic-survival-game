@@ -1,5 +1,5 @@
-import { roadsideClearing } from './roadside-sites.js?v=perf-5';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=perf-5';
+import { roadsideClearing } from './roadside-sites.js?v=perf-6';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=perf-6';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
@@ -69,9 +69,26 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
   };
 }
 
-// Groups: 0 scrub, 1 snags, 2 rocks, 3 cacti, then simplified far versions of scrub (4), snags (5) and cacti (6).
-export const PLANT_GROUPS = 7;
-export const FAR_PLANT_GROUP = [4, 5, 2, 6];
+// Plant kinds. Rocks have one shape; the others have near, mid and far levels of detail.
+export const SCRUB = 0;
+export const SNAG = 1;
+export const ROCK = 2;
+export const CACTUS = 3;
+export const PLANT_GROUPS = 10;
+const LOD_OFFSET = [0, 1, null, 2];
+
+// Instance batch group for a kind at a level of detail: 0-3 near, 4-6 mid, 7-9 far.
+export function plantGroup(kind, lod) {
+  if (kind === ROCK || lod === 0) return kind;
+  return 4 + (lod - 1) * 3 + LOD_OFFSET[kind];
+}
+
+export function plantGroupInfo(group) {
+  if (group < 4) return { kind: group, lod: 0 };
+  const lod = group < 7 ? 1 : 2;
+  return { kind: [SCRUB, SNAG, CACTUS][(group - 4) % 3], lod };
+}
+
 const EMPTY = new Float32Array();
 const tints = [
   tone => [0.15 + tone * 0.10, 0.16 + tone * 0.10, 0.055 + tone * 0.07],
@@ -85,20 +102,22 @@ const tints = [
 // Each batch is sorted largest first, so distance culling keeps a prefix.
 export function plantInstances({ scrub, snags, rocks = EMPTY, cacti = EMPTY }, coarse = false) {
   const groups = [scrub, snags, rocks, cacti];
+  // Coarse tiles are always distant, so their plants start at the far level of detail.
+  const lod = coarse ? 2 : 0;
   const byBatch = new Map();
-  groups.forEach((data, group) => {
-    const batchGroup = coarse ? FAR_PLANT_GROUP[group] : group;
+  groups.forEach((data, kind) => {
     for (let i = 0; i < data.length; i += PLANT_STRIDE) {
-      const batch = batchGroup * PLANT_VARIANTS + data[i + 6];
+      const batch = plantGroup(kind, lod) * PLANT_VARIANTS + data[i + 6];
       if (!byBatch.has(batch)) byBatch.set(batch, []);
-      byBatch.get(batch).push({ data, i, group });
+      byBatch.get(batch).push({ data, i, group: kind });
     }
   });
   return [...byBatch.keys()].sort((a, b) => a - b).map(batch => {
     const plants = byBatch.get(batch).sort((a, b) => b.data[b.i + 4] - a.data[a.i + 4]);
     const count = plants.length;
-    const entry = { batch, count, matrices: new Float32Array(count * 16), colors: new Float32Array(count * 3),
-      sizes: new Float32Array(count) };
+    const { kind } = plantGroupInfo(Math.floor(batch / PLANT_VARIANTS));
+    const entry = { batch, kind, lod, variant: batch % PLANT_VARIANTS, count,
+      matrices: new Float32Array(count * 16), colors: new Float32Array(count * 3), sizes: new Float32Array(count) };
     plants.forEach(({ data, i, group }, k) => {
       const size = data[i + 4];
       const tone = data[i + 5];

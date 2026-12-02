@@ -1,35 +1,15 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FAR_PLANT_GROUP, PLANT_GROUPS, PLANT_VARIANTS, plantFadeRange, plantInstances } from './vegetation-data.js?v=perf-5';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=perf-5';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=perf-5';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=perf-5';
-import { terrainDistanceFade } from './terrain-fade.js?v=perf-5';
+import { CACTUS, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=perf-6';
+import { tubeGeometry } from './plant-mesh.js?v=perf-6';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=perf-6';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=perf-6';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=perf-6';
+import { terrainDistanceFade } from './terrain-fade.js?v=perf-6';
 
-// Beyond this distance from the camera's chunk, plants use the simplified far shapes.
+// Plants switch to the mid shapes (no twigs, fewer sides) and then the far shapes (three-sided,
+// straightened side branches) at these distances from the camera's tile.
+export const MID_PLANT_DISTANCE = 120;
 export const FAR_PLANT_DISTANCE = 300;
-
-function branches(segments, sides = 5, openEnded = false) {
-  const up = new THREE.Vector3(0, 1, 0);
-  const pieces = segments.map(([start, end, base, tip]) => {
-    const bottom = new THREE.Vector3(...start);
-    const top = new THREE.Vector3(...end);
-    const direction = top.clone().sub(bottom);
-    const geometry = new THREE.CylinderGeometry(tip, base, direction.length(), sides, 1, openEnded);
-    geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, direction.normalize()));
-    geometry.translate(...bottom.lerp(top, 0.5));
-    return geometry;
-  });
-  const merged = mergeGeometries(pieces);
-  for (const piece of pieces) piece.dispose();
-  return merged;
-}
-
-// Far plants keep their main stems and limbs as open three-sided tubes. Twigs under a few
-// centimetres are below a pixel at that distance.
-function farBranches(segments, minRadius) {
-  return branches(segments.filter(([, , base]) => base >= minRadius), 3, true);
-}
 
 function rockShape(seed, variant) {
   const geometry = new THREE.IcosahedronGeometry(1);
@@ -64,12 +44,9 @@ export function createVegetation(seed, scene) {
   const batches = Array.from({ length: PLANT_GROUPS * PLANT_VARIANTS }, (_, index) => {
     const group = Math.floor(index / PLANT_VARIANTS);
     const variant = index % PLANT_VARIANTS;
-    const geometry = group === 2 ? rockShape(seed, variant)
-      : group === 3 ? branches(cactusShape(variant), 6)
-      : group === 6 ? farBranches(cactusShape(variant), 0)
-      : group === 4 ? farBranches(plantShape(seed, variant, false), 0.02)
-      : group === 5 ? farBranches(plantShape(seed, variant, true), 0.04)
-      : branches(plantShape(seed, variant, group === 1), 5);
+    const { kind, lod } = plantGroupInfo(group);
+    const geometry = kind === ROCK ? rockShape(seed, variant)
+      : tubeGeometry(kind === CACTUS ? cactusShape(variant) : plantShape(seed, variant, kind === SNAG), lod);
     return { geometry, mesh: null, capacity: 0, needed: 0 };
   });
   let selected = [];
@@ -106,16 +83,15 @@ export function createVegetation(seed, scene) {
       const gapX = Math.max(0, Math.abs(chunk.x - anchorX) - CHUNK_SIZE);
       const gapZ = Math.max(0, Math.abs(chunk.z - anchorZ) - CHUNK_SIZE);
       const near = Math.hypot(gapX, gapZ);
-      const far = near >= FAR_PLANT_DISTANCE;
+      const distanceLod = near >= FAR_PLANT_DISTANCE ? 2 : near >= MID_PLANT_DISTANCE ? 1 : 0;
       for (const entry of plantsOf(chunk)) {
         // Plants are sorted largest first. The shader discards every plant past its fade range,
         // so leave those out instead of transforming their triangles.
         let count = 0;
         while (count < entry.count && plantFadeRange(entry.sizes[count], distance, DEFAULT_OBJECT_DISTANCE) > near) count++;
         if (!count) continue;
-        const group = Math.floor(entry.batch / PLANT_VARIANTS);
-        const batch = far && group < 4
-          ? FAR_PLANT_GROUP[group] * PLANT_VARIANTS + entry.batch % PLANT_VARIANTS : entry.batch;
+        const lod = Math.max(entry.lod ?? 0, distanceLod);
+        const batch = plantGroup(entry.kind, lod) * PLANT_VARIANTS + entry.variant;
         batches[batch].needed += count;
         plan.push(chunk, entry, batch, count);
       }

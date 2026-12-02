@@ -1,5 +1,5 @@
-import { mosaicRoadOpen } from './mosaic-layout.js?v=perf-5';
-import { REGION_SIZE } from './terrain.js?v=perf-5';
+import { mosaicRoadOpen } from './mosaic-layout.js?v=perf-6';
+import { REGION_SIZE } from './terrain.js?v=perf-6';
 
 const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const samePoint = (a, b) => a.u === b.u && a.v === b.v;

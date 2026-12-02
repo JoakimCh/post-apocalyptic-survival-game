@@ -85,7 +85,7 @@ test('worker-built plant matrices match three.js object transforms', () => {
     }
   }
   // Coarse tiles move scrub and snags into their simplified batches.
-  assert.ok(plantInstances({ scrub, snags: new Float32Array() }, true).every(entry => entry.batch >= 16));
+  assert.ok(plantInstances({ scrub, snags: new Float32Array() }, true).every(entry => entry.lod === 2 && entry.batch >= 28));
 });
 
 test('vegetation uses worker-built plant blocks without changing placement', () => {
@@ -237,4 +237,37 @@ test('the stream preloads a ring beyond the draw range without counting it as mi
   // Moving one tile east only needs tiles that were already preloaded.
   stream.update(CHUNK_SIZE, 0);
   assert.equal(stream.missing, 0);
+});
+
+test('plant meshes are continuous tubes that get lighter with each level of detail', async () => {
+  const { tubeGeometry } = await import('../src/plant-mesh.js');
+  const { cactusShape, plantShape } = await import('../src/vegetation-shapes.js');
+  const triangles = geometry => geometry.index.count / 3;
+  for (const [name, shape, nearBudget] of [
+    ['dense scrub', plantShape(20261201, 3, false), 240],
+    ['tree', plantShape(20261201, 1, true), 220],
+    ['cactus', cactusShape(2), 190],
+  ]) {
+    const [near, mid, far] = [0, 1, 2].map(lod => tubeGeometry(shape, lod));
+    assert.ok(triangles(near) <= nearBudget, `${name}: ${triangles(near)} triangles`);
+    assert.ok(triangles(mid) < triangles(near) && triangles(far) < triangles(mid), name);
+    // Every normal is unit length and the mesh has no stray vertices outside the plant.
+    const normals = near.getAttribute('normal');
+    for (let i = 0; i < normals.count; i++) {
+      assert.ok(Math.abs(Math.hypot(normals.getX(i), normals.getY(i), normals.getZ(i)) - 1) < 1e-5);
+    }
+    near.computeBoundingBox();
+    assert.ok(near.boundingBox.max.y < 7 && near.boundingBox.min.y > -0.5, name);
+  }
+});
+
+test('tube faces point outwards', async () => {
+  const { tubeGeometry } = await import('../src/plant-mesh.js');
+  const geometry = tubeGeometry([{ points: [[0, 0, 0], [0, 1, 0]], radii: [0.2, 0.1], end: 'dome' }]);
+  const position = geometry.getAttribute('position');
+  const index = geometry.index.array;
+  const [a, b, c] = [0, 1, 2].map(k => new THREE.Vector3().fromBufferAttribute(position, index[k]));
+  const faceNormal = b.clone().sub(a).cross(c.clone().sub(a));
+  const outward = a.clone().add(b).add(c).divideScalar(3).setY(0);
+  assert.ok(faceNormal.dot(outward) > 0);
 });

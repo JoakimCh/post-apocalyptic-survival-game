@@ -292,12 +292,14 @@ test('object distance expands and shrinks the selected chunks without moving', (
   const snags = new Float32Array();
   const chunks = [{ x: 0, z: 0, scrub, snags }, { x: 384, z: 0, scrub, snags }];
 
+  // Distant plants can move to a lighter level-of-detail batch, so count across batches.
+  const shown = () => scene.children.reduce((sum, mesh) => sum + mesh.count, 0);
   update(0, 0, chunks, 160);
-  assert.equal(scene.children[0].count, 1);
+  assert.equal(shown(), 1);
   update(0, 0, chunks, 512);
-  assert.equal(scene.children[0].count, 2);
+  assert.equal(shown(), 2);
   update(0, 0, chunks, 64);
-  assert.equal(scene.children[0].count, 1);
+  assert.equal(shown(), 1);
 });
 
 test('coarse tiles can generate grounded larger objects without promoting terrain', () => {
