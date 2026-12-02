@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { modularStoreyHeights } from './modular-building.js?v=city-lighting-lab-2';
-import { roadsideModularParts } from './roadside-sites.js?v=city-lighting-lab-2';
+import { modularStoreyHeights } from './modular-building.js?v=city-lighting-lab-3';
+import { roadsideModularParts } from './roadside-sites.js?v=city-lighting-lab-3';
 
 // Lamp-only lighting. The normal materials still render the day/night sky and headlights.
 export function createRoomLighting(gallery, power) {
   const projected = new THREE.Group();
   const baked = new THREE.Group();
+  let diner;
   for (const site of gallery.buildings) {
     const building = site.buildings[0];
     const { width, length } = building;
@@ -16,6 +17,7 @@ export function createRoomLighting(gallery, power) {
       room.rotation.y = site.yaw;
     }
     projected.add(projectedRoom);
+    if (building.type === 'diner') diner = projectedRoom;
     baked.add(bakedRoom);
 
     const parts = roadsideModularParts(building);
@@ -81,7 +83,7 @@ export function createRoomLighting(gallery, power) {
       floor += height;
     }
   }
-  return { projected, baked };
+  return { projected, baked, diner };
 }
 
 function bakeDeck(deck, floor, lamps, furniture) {

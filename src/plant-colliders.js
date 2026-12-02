@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CACTUS, ROCK, SNAG } from './vegetation-data.js?v=city-lighting-lab-2';
-import { rockShape } from './vegetation.js?v=city-lighting-lab-2';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=city-lighting-lab-2';
+import { CACTUS, ROCK, SNAG } from './vegetation-data.js?v=city-lighting-lab-3';
+import { rockShape } from './vegetation.js?v=city-lighting-lab-3';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=city-lighting-lab-3';
 
 // Solid plants for the physics world: boulders as convex hulls he can climb, and upright
 // capsules for tree trunks and cactus stems. Shrubs and small pebbles stay walk-through.

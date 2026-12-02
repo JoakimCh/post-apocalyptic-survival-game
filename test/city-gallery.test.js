@@ -79,7 +79,8 @@ test('night uses fixture glows from a distance and a bounded pool of lights near
 
   const scene = new THREE.Scene();
   const pavementLight = { value: 0 };
-  const update = createCityLighting(gallery, scene, pavementLight);
+  const dinerLighting = { power: { value: 0 } };
+  const update = createCityLighting(gallery, scene, pavementLight, dinerLighting);
   const near = { x: gallery.x - 10, y: gallery.y + 2, z: gallery.z };
   const far = { ...near, x: gallery.x + 320 };
   function visible(kind) {
@@ -135,6 +136,13 @@ test('night uses fixture glows from a distance and a bounded pool of lights near
   assert.equal(pavementLight.value, 0);
   assert.equal(roomLights().length, 0);
 
+  update(near, near, -0.3, 'diner-surfaces');
+  assert.equal(dinerLighting.power.value, 1);
+  assert.equal(dinerLighting.uniforms.dinerCeilingLamps.value.length, 2);
+  assert.equal(visible('isPointLight').length, 0);
+  assert.ok(roomLights().length > 0, 'other buildings keep their projected pools');
+  update(near, near, -0.3, 'projected');
+  assert.equal(dinerLighting.power.value, 0);
 });
 
 test('all five city buildings can be entered with streamed terrain and collision', async () => {

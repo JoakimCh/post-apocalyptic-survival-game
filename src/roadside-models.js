@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=city-lighting-lab-2';
-import { randomAt } from './terrain-noise.js?v=city-lighting-lab-2';
-import { buildingFinishes } from './modular-building.js?v=city-lighting-lab-2';
-import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=city-lighting-lab-2';
+import { buildingSurfaceMaterial } from './building-textures.js?v=city-lighting-lab-3';
+import { applyDinerLighting } from './diner-lighting.js?v=city-lighting-lab-3';
+import { randomAt } from './terrain-noise.js?v=city-lighting-lab-3';
+import { buildingFinishes } from './modular-building.js?v=city-lighting-lab-3';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=city-lighting-lab-3';
 
 const finishes = [
   { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },
@@ -27,7 +28,7 @@ const masonryTints = {
 };
 const labels = { fuel: 'FUEL', motel: 'MOTEL', diner: 'DINER', works: 'FACTORY', apartments: 'APARTMENTS' };
 
-export function createRoadsideModels() {
+export function createRoadsideModels(dinerLighting) {
   const cube = new THREE.BoxGeometry();
   const panel = new THREE.PlaneGeometry();
   const boxesMaterial = new THREE.MeshLambertMaterial();
@@ -35,6 +36,7 @@ export function createRoadsideModels() {
     polygonOffsetFactor: -1.1, polygonOffsetUnits: -1 });
   const signs = new Map();
   const surfaceMaterials = new Map();
+  const dinerMaterials = new Map();
   const transform = new THREE.Object3D();
   const tint = new THREE.Color();
 
@@ -66,6 +68,8 @@ export function createRoadsideModels() {
     const group = new THREE.Group();
     group.position.set(site.x - chunkX, 0, site.z - chunkZ);
     group.rotation.y = site.yaw;
+    const diner = site.gallery && site.buildings[0].type === 'diner' && dinerLighting?.uniforms;
+    const materials = diner ? dinerMaterials : surfaceMaterials;
     const parts = [];
     const interiors = [];
     const surfaces = new Map();
@@ -97,7 +101,10 @@ export function createRoadsideModels() {
           const key = kind + (weathered ? '-worn' : '');
           if (!surfaces.has(key)) surfaces.set(key, []);
           surfaces.get(key).push(box);
-          if (!surfaceMaterials.has(key)) surfaceMaterials.set(key, buildingSurfaceMaterial(kind, weathered));
+          if (!materials.has(key)) {
+            const material = buildingSurfaceMaterial(kind, weathered);
+            materials.set(key, diner ? applyDinerLighting(material, diner) : material);
+          }
         }
       } else {
         add(along, y - foundation / 2, depth, width + 0.12, foundation, length + 0.12, 0x6c6557);
@@ -199,9 +206,13 @@ export function createRoadsideModels() {
       group.add(mesh);
       return mesh;
     }
-    const meshes = [drawBoxes(parts)];
-    for (const [key, batch] of surfaces) meshes.push(drawBoxes(batch, surfaceMaterials.get(key)));
-    const interior = interiors.length ? drawBoxes(interiors) : null;
+    if (diner && !materials.has('boxes')) {
+      materials.set('boxes', applyDinerLighting(boxesMaterial.clone(), diner));
+    }
+    const boxMaterial = diner ? materials.get('boxes') : boxesMaterial;
+    const meshes = [drawBoxes(parts, boxMaterial)];
+    for (const [key, batch] of surfaces) meshes.push(drawBoxes(batch, materials.get(key)));
+    const interior = interiors.length ? drawBoxes(interiors, boxMaterial) : null;
     if (interior) interior.visible = false;
 
     const lotPositions = [];

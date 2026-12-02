@@ -1,6 +1,6 @@
-import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=city-lighting-lab-2';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=city-lighting-lab-2';
-import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=city-lighting-lab-2';
+import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=city-lighting-lab-3';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=city-lighting-lab-3';
+import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=city-lighting-lab-3';
 
 const CACHE_LIMIT = 384;
 const plans = new Map();

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { createRoomLighting } from './city-surface-lighting.js?v=city-lighting-lab-2';
-import { modularStoreyHeights } from './modular-building.js?v=city-lighting-lab-2';
-import { smoothstep } from './world-time.js?v=city-lighting-lab-2';
+import { configureDinerLighting } from './diner-lighting.js?v=city-lighting-lab-3';
+import { createRoomLighting } from './city-surface-lighting.js?v=city-lighting-lab-3';
+import { modularStoreyHeights } from './modular-building.js?v=city-lighting-lab-3';
+import { smoothstep } from './world-time.js?v=city-lighting-lab-3';
 
 const ACTIVE_LIGHTS = 8;
 const FADE_SECONDS = 0.26;
@@ -23,7 +24,7 @@ export function cityLightFixtures(gallery) {
     fixtures.push({
       x: site.x - gallery.x + (entrance - 0.89) * site.rightX,
       y: floor + 2.12, z: site.z - gallery.z - 0.23 * site.backZ,
-      range: 6, intensity: 26, size: [0.19, 0.20, 0.20], kind: 'entrance',
+      range: 6, intensity: 26, size: [0.19, 0.20, 0.20], kind: 'entrance', site,
     });
     let ceilingY = floor;
     for (const height of modularStoreyHeights(building.type)) {
@@ -34,7 +35,7 @@ export function cityLightFixtures(gallery) {
           x: site.x - gallery.x + side * building.width * site.rightX,
           y: ceilingY - 0.22,
           z: site.z - gallery.z + depth * building.length * site.backZ,
-          range: 8, intensity: height > 3 ? 64 : 36, size: [0.62, 0.075, 0.28], kind: 'ceiling',
+          range: 8, intensity: height > 3 ? 64 : 36, size: [0.62, 0.075, 0.28], kind: 'ceiling', site,
         });
       }
     }
@@ -115,12 +116,13 @@ function distantGlow(fixtures, power) {
   };
 }
 
-export function createCityLighting(gallery, scene, pavementLight = { value: 0 }) {
+export function createCityLighting(gallery, scene, pavementLight = { value: 0 }, dinerLighting = { power: { value: 0 } }) {
   if (!gallery) return () => {};
   const group = new THREE.Group();
   group.position.set(gallery.x, gallery.y, gallery.z);
   scene.add(group);
   const fixtures = cityLightFixtures(gallery);
+  configureDinerLighting(dinerLighting, gallery, fixtures);
   const bodyMaterial = new THREE.MeshLambertMaterial({ color: 0x544b3b });
   const lensMaterial = new THREE.MeshBasicMaterial();
   const box = new THREE.BoxGeometry();
@@ -171,16 +173,19 @@ export function createCityLighting(gallery, scene, pavementLight = { value: 0 })
     const z = focus.z - gallery.z;
     const viewDistance = Math.hypot(camera.x - gallery.x, camera.y - gallery.y, camera.z - gallery.z);
     pavementLight.value = 0;
+    dinerLighting.power.value = 0;
     group.visible = viewDistance < 900;
     if (!group.visible) return;
     const power = mode === 'always-on' ? 1 : cityLightStrength(sunY);
     detailed.visible = viewDistance < 220;
     glow.group.visible = power > 0.012;
     glowPower.value = power * (1 - smoothstep(650, 900, viewDistance));
-    rooms.projected.visible = power > 0.012 && (mode === 'projected' || mode === 'vertex');
+    rooms.projected.visible = power > 0.012 && (mode === 'projected' || mode === 'vertex' || mode === 'diner-surfaces');
+    if (rooms.diner) rooms.diner.visible = mode !== 'diner-surfaces';
     rooms.baked.visible = power > 0.012 && mode === 'baked';
     glow.pools.visible = mode !== 'vertex';
     if (mode === 'vertex') pavementLight.value = glowPower.value;
+    if (mode === 'diner-surfaces') dinerLighting.power.value = glowPower.value;
     lensMaterial.color.copy(off).lerp(on, power);
     const realPower = power * (1 - smoothstep(145, 205, Math.hypot(x, z))) *
       (1 - smoothstep(20, 45, Math.abs(y)));
