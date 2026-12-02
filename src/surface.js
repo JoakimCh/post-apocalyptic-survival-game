@@ -90,7 +90,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region)
           // (The pattern's R channel is sand ripples, so it stays off the asphalt.)
           float near = 1.0 - smoothstep(25.0, 90.0, terrainDistance);
           float aggregate = mix(0.5, texture2D(roadPattern, terrainRoad.xy * 0.47).g, near);
-          vec3 pavement = vec3(0.158, 0.151, 0.140) * (0.86 + 0.30 * stain + 0.10 * roadGrain.a) +
+          vec3 pavement = vec3(0.142, 0.136, 0.126) * (0.86 + 0.30 * stain + 0.10 * roadGrain.a) +
             vec3((aggregate - 0.5) * 0.050);
 
           // Traffic polished the wheel paths lighter; drips left a dark streak down each lane.
@@ -127,8 +127,11 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region)
           float transverse = (1.0 - smoothstep(crackWidth, crackWidth + alongAA, abs(mod(along, 12.0) - crackAt - wobble))) *
             (1.0 - smoothstep(reach - 0.6, reach, abs(across + (stain - 0.5) * 3.0))) *
             step(0.25, roadRandom(crackKey + vec2(11.0, 3.0)));
-          float joint = (1.0 - smoothstep(0.03, 0.03 + edgeAA, abs(across - 0.2 - (stain - 0.5) * 0.8))) *
-            step(roadRandom(key + vec2(5.0, 9.0)), 0.45);
+          // Thin lines fade rather than widen once they are narrower than a pixel.
+          float joint = (1.0 - smoothstep(0.015, 0.015 + edgeAA, abs(across - 0.2 - (stain - 0.5) * 0.8))) *
+            step(roadRandom(key + vec2(5.0, 9.0)), 0.22) * smoothstep(0.42, 0.5, roadGrain.b) *
+            min(1.0, 0.03 / edgeAA) * 0.75;
+          transverse *= min(1.0, 0.08 / alongAA);
           float cracks = max(transverse, joint) * smoothstep(9.0, 12.0, junctionClearance) *
             (1.0 - smoothstep(45.0, 140.0, terrainDistance));
           pavement = mix(pavement, mix(vec3(0.075, 0.070, 0.064), vec3(0.040, 0.038, 0.036), sealed), cracks);
@@ -148,7 +151,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region)
 
           // Sand blows over the ragged edges and settles in shallow tongues.
           float sandReach = (roadGrain.a - 0.5) * 1.5 + (stain - 0.5) * 1.3;
-          float edgeSand = smoothstep(${H} - 1.0, ${H} - 0.15, edgeDistance + sandReach);
+          float edgeSand = smoothstep(${ROAD_HALF_WIDTH} - 1.0, ${ROAD_HALF_WIDTH} - 0.15, edgeDistance + sandReach);
           vec3 sand = diffuseColor.rgb * (0.95 + roadGrain.g * 0.10);
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.88, shoulder * 0.50);
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(pavement, sand, max(washout, edgeSand * 0.9)), asphalt);
