@@ -43,6 +43,13 @@ header {
   border: 1px solid #99917b8c;
   border-radius: 5px;
 }
+#flight-menu-panel {
+  position: relative;
+  z-index: 1;
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
+  pointer-events: auto;
+}
 #flight-menu summary {
   display: flex;
   min-height: 32px;
@@ -241,6 +248,7 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 
 @media (any-pointer: coarse) {
   .hud-top { margin: 12px; }
+  #flight-menu-panel { max-height: calc(100dvh - 24px); }
   #flight-menu summary { min-height: 44px; }
   .sky-controls input, .sky-controls select { min-height: 40px; }
   .desktop-controls { display: none; }
