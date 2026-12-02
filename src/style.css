@@ -55,6 +55,7 @@ header {
 }
 #flight-menu[open] summary::before { transform: rotate(45deg); }
 h1 { margin: 0; font: 600 1.4rem Georgia, serif; }
+.build-tag { margin-left: 6px; font: 0.78rem system-ui, sans-serif; color: #b9ad94; vertical-align: middle; }
 output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 #fps {
   padding: 6px 10px;
