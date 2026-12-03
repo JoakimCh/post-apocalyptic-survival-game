@@ -11,10 +11,13 @@ This plan covers what grows in the wasteland, how the object system places and d
   - cacti;
   - rocks and boulders;
   - leafy bushes and living trees, on green ground;
+  - succulents (agave, yucca, ocotillo, prickly pear) and dead wood (logs and stumps);
+  - grass tufts and dry stubble, near the camera only;
   - soft contact shadows under all of them.
   Each kind has four seeded shape variants.
+- **Worker rule:** `vegetation-data.js` and `ground-cover.js` run in the terrain worker, which has no import map, so they must not import three.js. A test checks this. Plant meshes live in the main-thread modules (`vegetation.js`, `leafy-plants.js`, `desert-plants.js`).
 - **Drawing** (`vegetation.js`) uses one instanced mesh per kind, level of detail and variant, rebuilt only when the camera crosses into a new chunk. Plants switch to simpler shapes at 120 m and 300 m. Each instance list is sorted largest first, so distance culling keeps a prefix, and the shader fades small plants out sooner than large ones.
-- **Physics** (`plant-colliders.js`): boulders are climbable convex hulls, and tree trunks and cacti are capsules. Shrubs and bushes are walk-through.
+- **Physics** (`plant-colliders.js`): boulders are climbable convex hulls, and tree trunks and cacti are capsules. Shrubs, bushes, grass, succulents and dead wood are walk-through.
 
 ## Living plants on green ground (done)
 
@@ -26,17 +29,28 @@ The terrain's green patches (its `scrub` weight, about a tenth of the land) now 
 
 The shapes live in `leafy-plants.js`. Bark and leaf colours are vertex colours with baked shading: lighter on top and outside, darker underneath and inside the crown. Each plant has its own tint, from fresh green to dusty olive. Leafy plants sway in the wind like the shrubs. The replacement keeps the number of plants the same, so the cost is a few hundred extra triangles per nearby tree.
 
-## Next steps
+## Second pass (done)
 
-These are ordered by how much they add for what they cost. Anything heavier gets a fast default and an opt-in richer version in **Graphics**, as AGENTS.md describes.
+1. **Green where the water is.** `moistureAt` in `terrain.js` rates how damp the ground is from wash banks, reservoir shores (`terrainAt` now returns `shore`) and the foot of slopes. The green surface weight leans on it, so about 70% of green ground now lies where water collects, and dry flats rarely turn green. Reservoir shores get a belt of living trees.
+2. **Ground cover** (`ground-cover.js`). Green ground grows tufts of bunchgrass and open ground a little dry stubble: about 900 tufts per tile on average, scattered in the worker at about 2.5 ms per detailed tile. They are drawn only in the tiles around the camera and fade out by 60 m. The list is shuffled, so **Graphics → Ground cover** can thin it: Off, Sparse (half, the default) or Dense. Each tuft is a fan of two-sided blades, built from paired triangles rather than a double-sided material, so the backs are not darkened.
+3. **More desert plants** (`desert-plants.js`):
+   - **Succulents:** agave, yucca, ocotillo and prickly pear. Agave and ocotillo favour rocky slopes, and prickly pear and yucca the flats.
+   - **Dead wood:** fallen logs, a branch pile and stumps, on wash banks and hillsides.
+   Both kinds carry their own vertex colours and have three levels of detail. They have no colliders yet.
+4. **Wind across the land.** The plant shader rolls gust fronts along one wind direction: plants lean as a front passes and sway back between fronts. Leafy crowns and grass also flutter. This is shader-only.
+5. **Detailed foliage** (**Graphics → Foliage**). Detailed adds alpha-tested leaf cards around the clumps of nearby trees and bushes, as a second geometry group with its own material. The lumpy clumps stay the default.
+6. **Tumbleweeds** (`tumbleweeds.js`). Six roll and bounce downwind near the camera, faster in the same gust fronts, and start again upwind once out of view. They avoid water, settlements and green ground. They share the **Birds, bones and tumbleweeds** toggle.
+7. **Distant trees** (`tree-impostors.js`, **Graphics → Distant trees to the horizon**, off by default). Each tree variant is rendered once into a small atlas and drawn as a card that faces the camera beyond the object distance:
+   - The cards cross-fade with the real trees through the same dither, and take the terrain's haze.
+   - With the option on, coarse tiles beyond the props range load their trees only, as a fourth stream detail level. This adds about 0.7 ms to a 1.9 ms coarse tile build in the worker.
 
-1. **Green where the water is.** The scrub weight is plain noise today. It would read more naturally if green followed moisture: wash banks, reservoir shores, the foot of slopes and shaded north faces. Reservoir edges could get a band of taller trees and reeds. This only changes placement, so it costs nothing at runtime.
-2. **Ground cover.** Small grass tufts and dry stubble on green ground, drawn as cheap crossed cards with a short fade range (about 40 m). The default could be sparse, with a denser **Ground cover** option.
-3. **More desert plants.** Yucca and agave rosettes, ocotillo, prickly pear, fallen logs and stumps beside the dead trees. Each one is a new variant set in the existing batches.
-4. **Wind that moves across the land.** Gusts that travel as a wave over a field, so plants sway in sequence instead of each on its own phase. Leafy crowns could rustle more than dry scrub. This is a shader-only change.
-5. **Richer foliage, as an option.** Alpha-tested leaf cards in the crowns for a softer outline up close, kept behind a **Foliage: Simple / Detailed** setting. The current lumpy clumps stay the default.
-6. **Tumbleweeds.** A few rolling tumbleweeds on open, windy ground near the camera. Cheap, and a strong sense of place.
-7. **Distant trees.** Beyond about 600 m, billboard impostors could replace the far shapes and let trees reach the full terrain distance.
+## Ideas for later
+
+- Colliders for logs and stumps, so he steps over them instead of through them.
+- Seasons or a dryness setting per world that shifts the greens towards straw.
+- Tumbleweeds that bump off rocks and tree trunks.
+- Leaf litter and fallen needles darkening the ground under living trees.
+- Lit stand-ins: a normal map in the distant-tree atlas so the cards shade with the sun.
 
 ## Checking a change
 
