@@ -58,6 +58,17 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* Full screen: a small square in the lower right corner, or beside the FPS counter on touch screens. */
+.hud-status { display: flex; align-items: center; gap: 6px; }
+.icon-button { display: grid; place-items: center; width: 38px; padding: 0; }
+.icon-button[hidden] { display: none; }
+.icon-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: square; }
+#fullscreen .exit, #fullscreen[aria-pressed="true"] .enter { display: none; }
+#fullscreen[aria-pressed="true"] .exit { display: inline; }
+@media (any-pointer: fine) {
+  #fullscreen { position: fixed; right: 18px; bottom: max(18px, env(safe-area-inset-bottom)); }
+  body:has(#fullscreen:not([hidden])) #driving-dash { right: 66px; }
+}
 #gamepad-hint { margin: 5px 0 0; font-size: 0.82rem; color: #d7c7a9; }
 .sky-controls {
   display: grid;
@@ -117,7 +128,8 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
-  max-width: calc(100% - 60px);
+  /* Clear of the full-screen button in the corner. */
+  max-width: calc(100% - 140px);
   margin: 0;
   padding: 7px 14px;
   text-align: center;

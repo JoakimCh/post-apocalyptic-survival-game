@@ -219,7 +219,9 @@ export function createDogController({ x, y, z, yaw = 0, groundAt, seed = 1 }) {
         return;
       }
       const desired = { x: state.vx * step, y: state.vy * step, z: state.vz * step };
-      controller.computeColliderMovement(collider, desired);
+      // He is the only kinematic body: the dog passes through his legs, as if he stepped over it,
+      // instead of being shoved aside when he walks into it.
+      controller.computeColliderMovement(collider, desired, physics.RAPIER.QueryFilterFlags.EXCLUDE_KINEMATIC);
       const moved = controller.computedMovement();
       const p = body.translation();
       const next = { x: p.x + moved.x, y: p.y + moved.y, z: p.z + moved.z };

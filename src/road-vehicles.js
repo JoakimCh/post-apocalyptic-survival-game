@@ -1,11 +1,11 @@
-import { roadsideBlocksMove } from './roadside-sites.js?v=tyre-marks-1';
-import { mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=tyre-marks-1';
+import { roadsideBlocksMove } from './roadside-sites.js?v=boots-1';
+import { mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=boots-1';
 import {
   CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, heightAt,
   raisedRoad, randomAt, regionAtWorld, worldAtRegion,
-} from './terrain.js?v=tyre-marks-1';
+} from './terrain.js?v=boots-1';
 
-import { TOP_SPEED } from './drivetrain.js?v=tyre-marks-1';
+import { TOP_SPEED } from './drivetrain.js?v=boots-1';
 
 const SLOTS_PER_ROAD = 8;
 export const CAR_WIDTH = 1.8;

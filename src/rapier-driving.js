@@ -1,8 +1,8 @@
-import { cityGallery, galleryPavement } from './city-gallery.js?v=tyre-marks-1';
-import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=tyre-marks-1';
-import { ROAD_HALF_WIDTH, terrainAt } from './terrain.js?v=tyre-marks-1';
-import { createDrivetrain } from './drivetrain.js?v=tyre-marks-1';
-import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=tyre-marks-1';
+import { cityGallery, galleryPavement } from './city-gallery.js?v=boots-1';
+import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=boots-1';
+import { ROAD_HALF_WIDTH, surfaceAt, terrainAt } from './terrain.js?v=boots-1';
+import { createDrivetrain } from './drivetrain.js?v=boots-1';
+import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=boots-1';
 
 export { loadRapier };
 
@@ -13,6 +13,9 @@ const WHEEL_RADIUS = 0.35;
 // Shares of the drivetrain's brake force that each surface can take.
 const PAVED_BRAKE = 0.4;
 const LOOSE_BRAKE = 0.29;
+// Rolling drag of each wheel in loose sand (newtons): about 0.09 g for the car on open sand, less
+// on gravel and grass, little on bare rock, none on the road.
+const SAND_DRAG = 250;
 
 function slerp(a, b, t, out) {
   let { x, y, z, w } = b;
@@ -90,6 +93,17 @@ export function createCarBody(physics, car, groundY, wheelLayout, seed, region) 
     to.wheels = from.wheels.map(wheel => ({ ...wheel }));
   }
 
+  // A wheel's rolling drag on loose ground, read again once it has moved a metre.
+  const drags = wheelLayout.map(() => ({ x: Infinity, z: Infinity, drag: 0 }));
+  function groundDrag(i, x, z, terrain) {
+    const cached = drags[i];
+    if (Math.abs(x - cached.x) + Math.abs(z - cached.z) < 1) return cached.drag;
+    const { rock, gravel, scrub } = surfaceAt(x, z, seed, terrain, 0.97);
+    const sand = Math.max(0, 1 - rock - gravel - scrub);
+    Object.assign(cached, { x, z, drag: SAND_DRAG * (sand + 0.45 * gravel + 0.35 * scrub + 0.1 * rock) * (1 - terrain.site * 0.6) });
+    return cached.drag;
+  }
+
   // How each tyre moves over the ground at its contact point.
   function measureTyres(step, velocity) {
     const spin = chassis.angvel();
@@ -160,12 +174,14 @@ export function createCarBody(physics, car, groundY, wheelLayout, seed, region) 
       const steerTarget = -steer * steerLimit;
       steering += (steerTarget - steering) * (1 - Math.exp(-step / (steer === 0 ? 0.14 : 0.20)));
       pose.slide = Math.min(1, Math.abs(x * forwardZ - z * forwardX) / 5);
+      let totalDrag = 0;
       for (const [i, wheel] of wheelLayout.entries()) {
         const hit = vehicle.wheelIsInContact(i) ? vehicle.wheelContactPoint(i, contact) : null;
         const worldX = hit && hit.x + physics.offset.x;
         const worldZ = hit && hit.z + physics.offset.z;
-        const paved = hit && (galleryPavement(cityGallery(region), worldX, worldZ) ||
-          terrainAt(worldX, worldZ, seed, region).roadDistance <= ROAD_HALF_WIDTH);
+        const terrain = hit && terrainAt(worldX, worldZ, seed, region);
+        const paved = hit && (galleryPavement(cityGallery(region), worldX, worldZ) || terrain.roadDistance <= ROAD_HALF_WIDTH);
+        const drag = hit && !paved ? groundDrag(i, worldX, worldZ, terrain) : 0;
         const rearLocked = handbrake && !wheel.front;
         // A parked car holds all four wheels.
         const parked = !controls.driving;
@@ -177,10 +193,17 @@ export function createCarBody(physics, car, groundY, wheelLayout, seed, region) 
         vehicle.setWheelSideFrictionStiffness(i, parked ? 1.12 : sideGrip);
         vehicle.setWheelSteering(i, wheel.front ? steering : 0);
         vehicle.setWheelEngineForce(i, handbrake ? 0 : drivetrain.force * (wheel.front ? 0.20 : 0.30));
-        // Full braking stops at about 0.9 g on asphalt and 0.65 g on sand and gravel.
+        // Full braking stops at about 1 g on asphalt and 0.75 g on sand and gravel.
         const surfaceBrake = drivetrain.braking ? (paved ? PAVED_BRAKE : LOOSE_BRAKE) : 1;
         const serviceBrake = drivetrain.brake * surfaceBrake * (wheel.front ? 1.14 : 0.86);
         vehicle.setWheelBrake(i, parked ? 220 : rearLocked ? Math.max(145, serviceBrake) : serviceBrake);
+        totalDrag += drag;
+      }
+      // Sand drags at the wheels whether or not the engine pulls. Rapier ignores a wheel's brake
+      // under power, so push back on the chassis instead, never past a standstill.
+      if (totalDrag > 0 && speed > 0.05) {
+        const impulse = Math.min(totalDrag * step, speed * collider.mass() * 0.5) / speed;
+        chassis.applyImpulse({ x: -x * impulse, y: 0, z: -z * impulse }, true);
       }
       vehicle.updateVehicle(step, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC);
       // A wheel that starts below the ground can produce non-finite forces. Recover before the

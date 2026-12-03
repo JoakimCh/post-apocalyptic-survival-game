@@ -1,51 +1,51 @@
-import { createCityLighting } from './city-lighting.js?v=tyre-marks-1';
-import { createCityLampUniforms } from './city-lamps.js?v=tyre-marks-1';
-import { cityGallery, galleryLink } from './city-gallery.js?v=tyre-marks-1';
-import { Foreground } from './foreground.js?v=tyre-marks-1';
-import { createCarHeadlights } from './car-headlights.js?v=tyre-marks-1';
-import { createWorldDefinition } from './world-definition.js?v=tyre-marks-1';
-import { createWorldMap } from './world-map.js?v=tyre-marks-1';
-import { createRoadsideModels } from './roadside-models.js?v=tyre-marks-1';
-import { roadsideStopAt } from './roadside-sites.js?v=tyre-marks-1';
-import { createMosaicWater } from './mosaic-features.js?v=tyre-marks-1';
+import { createCityLighting } from './city-lighting.js?v=boots-1';
+import { createCityLampUniforms } from './city-lamps.js?v=boots-1';
+import { cityGallery, galleryLink } from './city-gallery.js?v=boots-1';
+import { Foreground } from './foreground.js?v=boots-1';
+import { createCarHeadlights } from './car-headlights.js?v=boots-1';
+import { createWorldDefinition } from './world-definition.js?v=boots-1';
+import { createWorldMap } from './world-map.js?v=boots-1';
+import { createRoadsideModels } from './roadside-models.js?v=boots-1';
+import { roadsideStopAt } from './roadside-sites.js?v=boots-1';
+import { createMosaicWater } from './mosaic-features.js?v=boots-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=tyre-marks-1';
-import { createTerrainMaterials } from './surface.js?v=tyre-marks-1';
-import { createVegetation } from './vegetation.js?v=tyre-marks-1';
-import { createAtmosphere } from './sky.js?v=tyre-marks-1';
-import { createDistantTerrain } from './distant-terrain.js?v=tyre-marks-1';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=tyre-marks-1';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=tyre-marks-1';
-import { createVehicleModels } from './vehicle-models.js?v=tyre-marks-1';
-import { createCarAudio } from './car-audio.js?v=tyre-marks-1';
-import { createDrivetrain } from './drivetrain.js?v=tyre-marks-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=tyre-marks-1';
-import { createTerrainScene } from './terrain-scene.js?v=tyre-marks-1';
-import { createExplorerInput } from './input.js?v=tyre-marks-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=tyre-marks-1';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=tyre-marks-1';
-import { createBlobShadow } from './blob-shadows.js?v=tyre-marks-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=tyre-marks-1';
-import { createSurvivor } from './survivor-model.js?v=tyre-marks-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=tyre-marks-1';
-import { createSurvivorController } from './survivor-controller.js?v=tyre-marks-1';
-import { createDog } from './dog-model.js?v=tyre-marks-1';
-import { createDogAnimator } from './dog-animation.js?v=tyre-marks-1';
-import { createDogController } from './dog-controller.js?v=tyre-marks-1';
-import { createSkeletons } from './skeletons.js?v=tyre-marks-1';
-import { createScavengerBirds } from './scavenger-birds.js?v=tyre-marks-1';
-import { createTumbleweeds } from './tumbleweeds.js?v=tyre-marks-1';
-import { createTyreMarks } from './tyre-marks.js?v=tyre-marks-1';
-import { createCarDust } from './car-dust.js?v=tyre-marks-1';
-import { createTreeImpostors } from './tree-impostors.js?v=tyre-marks-1';
-import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=tyre-marks-1';
-import { findCarSpot } from './car-summon.js?v=tyre-marks-1';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=tyre-marks-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=tyre-marks-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=boots-1';
+import { createTerrainMaterials } from './surface.js?v=boots-1';
+import { createVegetation } from './vegetation.js?v=boots-1';
+import { createAtmosphere } from './sky.js?v=boots-1';
+import { createDistantTerrain } from './distant-terrain.js?v=boots-1';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=boots-1';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=boots-1';
+import { createVehicleModels } from './vehicle-models.js?v=boots-1';
+import { createCarAudio } from './car-audio.js?v=boots-1';
+import { createDrivetrain } from './drivetrain.js?v=boots-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=boots-1';
+import { createTerrainScene } from './terrain-scene.js?v=boots-1';
+import { createExplorerInput } from './input.js?v=boots-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=boots-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=boots-1';
+import { createBlobShadow } from './blob-shadows.js?v=boots-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=boots-1';
+import { createSurvivor } from './survivor-model.js?v=boots-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=boots-1';
+import { createSurvivorController } from './survivor-controller.js?v=boots-1';
+import { createDog } from './dog-model.js?v=boots-1';
+import { createDogAnimator } from './dog-animation.js?v=boots-1';
+import { createDogController } from './dog-controller.js?v=boots-1';
+import { createSkeletons } from './skeletons.js?v=boots-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=boots-1';
+import { createTumbleweeds } from './tumbleweeds.js?v=boots-1';
+import { createTyreMarks } from './tyre-marks.js?v=boots-1';
+import { createCarDust } from './car-dust.js?v=boots-1';
+import { createTreeImpostors } from './tree-impostors.js?v=boots-1';
+import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=boots-1';
+import { findCarSpot } from './car-summon.js?v=boots-1';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=boots-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=boots-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=tyre-marks-1';
+} from './explorer-url.js?v=boots-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -231,10 +231,23 @@ function start() {
   survivorRoot.add(survivorModel.root);
   foreground.add(survivorRoot);
   const animateSurvivor = createSurvivorAnimator(survivorModel);
-  // He carries a lantern in his right hand; it lights up at dusk like the car's headlights.
+  // He carries a lantern: hung on his belt by day, in his right hand from dusk, when it lights up
+  // like the car's headlights.
   const lantern = createLanternModel();
-  lantern.group.position.set(0.012, -0.045, 0);
-  survivorModel.bones.handR.add(lantern.group);
+  let lanternInHand = null;
+  function holdLantern(inHand) {
+    if (inHand === lanternInHand) return;
+    lanternInHand = inHand;
+    if (inHand) {
+      lantern.group.position.set(0.012, -0.045, 0);
+      survivorModel.bones.handR.add(lantern.group);
+    } else {
+      // On the back of his left hip, behind the swing of his arm and clear of the holster.
+      lantern.group.position.set(-0.14, 0.03, 0.135);
+      survivorModel.bones.hips.add(lantern.group);
+    }
+  }
+  holdLantern(false);
   applyLantern(survivorModel.mesh.material);
   const savedSurvivor = saved.photo && params.has('px')
     ? { x: Number(params.get('px')), y: Number(params.get('py')), z: Number(params.get('pz')) } : null;
@@ -267,10 +280,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=tyre-marks-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=boots-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=tyre-marks-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=tyre-marks-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=boots-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=boots-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -645,6 +658,30 @@ function start() {
     dropFocus();
   });
   menuButton.addEventListener('click', openMenu);
+
+  // Full screen, where the browser allows a page to fill it (not on iPhones, for one).
+  const fullscreenButton = $('#fullscreen');
+  const root = document.documentElement;
+  const fullscreenElement = () => document.fullscreenElement ?? document.webkitFullscreenElement ?? null;
+  const requestFullscreen = root.requestFullscreen?.bind(root) ?? root.webkitRequestFullscreen?.bind(root);
+  const leaveFullscreen = document.exitFullscreen?.bind(document) ?? document.webkitExitFullscreen?.bind(document);
+  fullscreenButton.hidden = !(requestFullscreen && (document.fullscreenEnabled ?? document.webkitFullscreenEnabled));
+  function showFullscreenState() {
+    const on = Boolean(fullscreenElement());
+    fullscreenButton.setAttribute('aria-pressed', String(on));
+    fullscreenButton.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen');
+  }
+  fullscreenButton.addEventListener('click', async () => {
+    try {
+      if (fullscreenElement()) await leaveFullscreen();
+      else await requestFullscreen({ navigationUI: 'hide' });
+    } catch {
+      // Refused (no user gesture, or not allowed in this frame): stay as we are.
+    }
+    showFullscreenState();
+  });
+  for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(type, showFullscreenState);
+  showFullscreenState();
   $('#menu-close').addEventListener('click', closeMenu);
   closeOnBackdrop(menuDialog);
 
@@ -1354,7 +1391,13 @@ function start() {
     updateCarEffects(inPhoto() || paused ? 0 : delta, now, sunY);
     updateHeadlights(sunY, driving);
     if (flight || !survivorRoot.visible) lantern.hide();
-    else lantern.update(lanternStrength(sunY, true), now / 1000, survivor.state.yaw);
+    else {
+      const strength = lanternStrength(sunY, true);
+      // A margin between taking it out and putting it away, so it does not flick between the two.
+      if (strength > 0.02) holdLantern(true);
+      else if (strength < 0.005) holdLantern(false);
+      lantern.update(strength, now / 1000, survivor.state.yaw);
+    }
     const lightFocus = driving ? carMesh.position : survivor.state;
     updateCityLighting(camera.position, (flight?.cityLighting || inPhoto()) ? camera.position : lightFocus,
       sunY, flight?.cityLighting ?? graphics.cityLighting, frameMs / 1000, flight?.lampLimit ?? graphics.cityLamps);

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=tyre-marks-1">
+  <link rel="stylesheet" href="./src/style.css?v=boots-1">
   <script type="importmap">
     {
       "imports": {
@@ -22,7 +22,12 @@
     <div class="hud-top">
       <button type="button" id="open-menu" class="photo-button menu-button" aria-haspopup="dialog" aria-keyshortcuts="Escape">Menu</button>
       <div class="hud-actions">
-        <div id="fps" aria-label="Frames per second">— FPS</div>
+        <div class="hud-status">
+          <button type="button" id="fullscreen" class="photo-button icon-button" aria-label="Full screen" hidden>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path class="enter" d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/><path class="exit" d="M8 3v5H3M17 8h-5V3M12 17v-5h5M3 12h5v5"/></svg>
+          </button>
+          <div id="fps" aria-label="Frames per second">— FPS</div>
+        </div>
         <button type="button" id="open-map" class="photo-button" aria-haspopup="dialog" aria-keyshortcuts="M">Map</button>
         <button type="button" id="toggle-flight" class="photo-button" aria-keyshortcuts="G">Land</button>
         <button type="button" id="toggle-drive" class="photo-button" aria-keyshortcuts="F C">Call car</button>
@@ -245,6 +250,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=tyre-marks-1"></script>
+  <script type="module" src="./src/main.js?v=boots-1"></script>
 </body>
 </html>

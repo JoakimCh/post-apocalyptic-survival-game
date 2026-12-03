@@ -118,11 +118,17 @@ test('the dog leaps into the car with him and hops out after him', async () => {
 test('the dog never blocks the survivor and catches up when it loses him', async () => {
   const { survivor, dog, run, gap } = await setup();
   run(1);
-  // Walking straight through where the dog stands.
+  // Walking straight through where the dog stands: he steps over it rather than shoving it.
   survivor.state.yaw = 0;
   const startX = survivor.state.x;
-  run(2, { x: 1 });
+  const dogStart = { x: dog.state.x, z: dog.state.z };
+  let shoved = 0;
+  for (let t = 0; t < 2; t += 0.1) {
+    run(0.1, { x: 1 });
+    if (!dog.state.following) shoved = Math.max(shoved, Math.hypot(dog.state.x - dogStart.x, dog.state.z - dogStart.z));
+  }
   assert.ok(survivor.state.x - startX > 3.5, 'he walks through the dog');
+  assert.ok(shoved < 0.1, `the dog was pushed ${shoved.toFixed(2)} m`);
   // He turns up far away (a long flight or a map jump): the dog finds him.
   survivor.exitCar(survivor.state.x + 30, 0, survivor.state.z + 50, 0);
   run(1);

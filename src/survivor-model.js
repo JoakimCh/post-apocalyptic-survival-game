@@ -11,6 +11,7 @@ const COLORS = {
   belt: [0.06, 0.05, 0.04],
   buckle: [0.45, 0.42, 0.36],
   boots: [0.065, 0.055, 0.045],
+  sole: [0.032, 0.029, 0.026],
   skin: [0.55, 0.38, 0.28],
   stubble: [0.36, 0.26, 0.20],
   hair: [0.09, 0.07, 0.055],
@@ -246,7 +247,12 @@ function buildBody() {
       ring(0.34, 0.062, 0.066, C.boots, { [`shin${R}`]: 1 }, 0.10 * side),
       ring(0.10, 0.056, 0.064, C.boots, { [`shin${R}`]: 0.5, [`foot${R}`]: 0.5 }, 0.10 * side),
     ], 8);
-    b.box([0.10 * side, 0.05, -0.045], [0.105, 0.10, 0.27], C.boots, { [`foot${R}`]: 1 });
+    // The foot of the boot: a thin sole, a rounded toe lower than the instep, and a heel that
+    // meets the shaft.
+    const foot = { [`foot${R}`]: 1 };
+    b.box([0.10 * side, 0.012, -0.055], [0.094, 0.024, 0.25], C.sole, foot);
+    b.ellipsoid([0.10 * side, 0.026, -0.095], [0.05, 0.058, 0.1], () => C.boots, foot, 8, 6);
+    b.ellipsoid([0.10 * side, 0.05, -0.005], [0.054, 0.085, 0.074], () => C.boots, { [`foot${R}`]: 0.7, [`shin${R}`]: 0.3 }, 8, 6);
   }
   // A scuffed armour plate on the left shoulder, strapped across the chest, and a thigh holster.
   b.ellipsoid([-0.235, 1.475, 0], [0.105, 0.06, 0.11], (x, y) => y > 0.2 ? C.metal : C.belt, { upperArmL: 0.7, chest: 0.3 }, 8, 4);

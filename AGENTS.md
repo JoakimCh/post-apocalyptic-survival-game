@@ -2,6 +2,10 @@
 
 When the user mentions the **self-improvement loop** or sends a game screenshot or explorer link for graphics feedback, follow [Graphics self-improvement loop](docs/graphics-self-improvement.md). Capture your own views when needed. You may make visual improvements on your own judgment and report them afterwards. Ask first only when a change would make the graphics worse somewhere or cost performance through heavy or unnecessary work.
 
+# Test pages
+
+To check one part of the game without loading the world, write a small HTML page at the repository root (such as `.marks-harness.html`) that imports the `src/` modules it needs with the current cache tag and renders a simple scene: a plane of road beside sand for tyre marks, the survivor model alone for clothing, a flat strip for car physics. List it in `.git/info/exclude`, open it with Playwright through the local server, and delete it when done. Car physics can also be measured in Node alone with `createRapierDrive` on a flattened chunk, as the driving tests do.
+
 # The menu is a developer console for now
 
 The game is an unreleased development build, so the menu works as a developer console. The **Graphics** tab may hold many settings: quality options, benchmarks and diagnostics. Keep it organised, with related settings grouped under clear headings, and short labels that say what each option costs. A simpler menu for players comes later and is not needed yet. When that work starts, the idea is presets such as Fast / Balanced / Rich, with the individual options moved to an advanced section.
