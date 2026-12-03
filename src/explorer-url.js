@@ -1,4 +1,4 @@
-import { PRESETS } from './world-time.js?v=ridge-switchbacks-1';
+import { PRESETS } from './world-time.js?v=map-names-1';
 
 export const MIN_DRAW_RADIUS = 2;
 export const MAX_DRAW_RADIUS = 24;

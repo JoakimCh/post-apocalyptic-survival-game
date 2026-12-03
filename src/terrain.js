@@ -1,9 +1,9 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=ridge-switchbacks-1';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=ridge-switchbacks-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=ridge-switchbacks-1';
-import { projectRidgeRoad, ridgeRoadPlan, ridgeRoadSection } from './ridge-road.js?v=ridge-switchbacks-1';
-import { pointToStreet } from './city-plan.js?v=ridge-switchbacks-1';
-import { cityAtWorld, cityInCell } from './world-definition.js?v=ridge-switchbacks-1';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=map-names-1';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=map-names-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=map-names-1';
+import { projectRidgeRoad, ridgeRoadPlan, ridgeRoadSection } from './ridge-road.js?v=map-names-1';
+import { pointToStreet } from './city-plan.js?v=map-names-1';
+import { cityAtWorld, cityInCell } from './world-definition.js?v=map-names-1';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
