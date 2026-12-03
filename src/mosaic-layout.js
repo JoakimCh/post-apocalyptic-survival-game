@@ -1,4 +1,4 @@
-import { noise, randomAt } from './terrain-noise.js?v=mountain-pass-map-1';
+import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=ridge-road-1';
 
 export const DISTRICT_SIZE = 3;
 const MERGED = 1;
@@ -37,8 +37,15 @@ export function mosaicDistrictAt(dx, dz, seed) {
     bend: 0.068 + 0.038 * pick(0x5129d),
     rise: 65 + 12 * pick(0x622b9),
   } : null;
+  const traverse = !pass && saltedRandom(dx, dz, seed, 0xb6408) < 0.32 ? {
+    acrossX: alongU,
+    start: (alongU ? ridgeU : ridgeV) + 0.21 + 0.11 * pick(0x791f1),
+    end: (alongU ? ridgeU : ridgeV) + 1.68 + 0.11 * pick(0x12837),
+    flank: alongU ? ridgeV : ridgeU,
+    phase: pick(0xa7bd6) * 2 * Math.PI,
+  } : null;
   const district = {
-    types, alongU, pass, ridgeU, ridgeV,
+    types, alongU, pass, traverse, ridgeU, ridgeV,
     lakeU: hasWater ? dx * DISTRICT_SIZE + lake % DISTRICT_SIZE : null,
     lakeV: hasWater ? dz * DISTRICT_SIZE + Math.floor(lake / DISTRICT_SIZE) : null,
   };
@@ -60,6 +67,7 @@ export function mosaicCellAt(u, v, seed) {
   const closesV = merged && !district.alongU;
   return {
     pass: merged ? district.pass : null,
+    traverse: merged ? district.traverse : null,
     plain: kind === PLAIN,
     reservoir: kind === RESERVOIR,
     missingU: closesU ? district.ridgeU + 1 : null,

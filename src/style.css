@@ -342,7 +342,9 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 .map-legend span::before { display: inline-block; content: ''; width: 12px; height: 8px; }
 .map-state-key::before { border-top: 2px dashed #d7ad62; }
 .map-road-key::before { border-top: 2px solid #b7a47c; }
-.map-pass-key::before { background: #8de5ea; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.map-pass-key::before, .map-ridge-key::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.map-pass-key::before { background: #8de5ea; }
+.map-ridge-key::before { background: #e3b2ff; }
 .map-water-key::before { background: #528f92; }
 .map-city-key::before { background: #e5b474; }
 .map-player-key::before { background: #f9efc9; clip-path: polygon(50% 0, 100% 100%, 50% 78%, 0 100%); }

@@ -1,22 +1,23 @@
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=mountain-pass-map-1';
-import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=mountain-pass-map-1';
-import { createMinimap } from './minimap.js?v=mountain-pass-map-1';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=mountain-pass-map-1';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=mountain-pass-map-1';
-import { roadsideStopAt } from './roadside-sites.js?v=mountain-pass-map-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=mountain-pass-map-1';
-import { stateAt, worldCities } from './world-definition.js?v=mountain-pass-map-1';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=ridge-road-1';
+import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=ridge-road-1';
+import { createMinimap } from './minimap.js?v=ridge-road-1';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=ridge-road-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=ridge-road-1';
+import { ridgeRoadPlan } from './ridge-road.js?v=ridge-road-1';
+import { roadsideStopAt } from './roadside-sites.js?v=ridge-road-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=ridge-road-1';
+import { stateAt, worldCities } from './world-definition.js?v=ridge-road-1';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
-const RELIEF_WORKER = new URL('./map-worker.js?v=mountain-pass-map-1', import.meta.url);
+const RELIEF_WORKER = new URL('./map-worker.js?v=ridge-road-1', import.meta.url);
 // Relief tiles are built in a worker and kept, so panning back is instant.
 const MIN_LEVEL = -2;
 const MAX_LEVEL = 4;
 const KEPT_TILES = 600;
 const formatDistance = metres => metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${Math.round(metres / 5) * 5} m`;
 const label = { fuel: 'Fuel stop', motel: 'Motel', diner: 'Diner', works: 'Industrial site' };
-const colors = { grid: '#e8dcc017', road: '#b7a47c', city: '#e5b474', stop: '#cdd0b3', pass: '#8de5ea' };
+const colors = { grid: '#e8dcc017', road: '#b7a47c', city: '#e5b474', stop: '#cdd0b3', pass: '#8de5ea', ridge: '#e3b2ff' };
 
 export function createWorldMap(definition, playerPosition, { teleport } = {}) {
   const { seed, states } = definition;
@@ -92,7 +93,7 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
     marker = { ...point, ...player };
     if (waypoint) {
       const start = nearestRoad(point, seed);
-      if (!lastStart || lastStart.edge !== start.edge || Math.abs(lastStart.along - start.along) > 0.055) {
+      if (!lastStart || lastStart.edge !== start.edge || Math.abs(lastStart.along - start.along) > (start.plan ? 0.004 : 0.055)) {
         planned = planRoadRoute(start, approaches, seed);
         lastStart = start;
       }
@@ -184,25 +185,27 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
     context.stroke();
   }
 
-  function drawMountainPass(pass, ridgeU, ridgeV, px, py) {
-    const { acrossX, start, lane } = pass;
+  function drawMountainRoad(points, type, alongU, ridgeU, ridgeV, px, py) {
     const x = px(ridgeU);
     const y = py(ridgeV);
-    const width = (acrossX ? 1 : 2) * zoom;
-    const height = (acrossX ? 2 : 1) * zoom;
-    context.fillStyle = '#8de5ea20';
+    const width = (alongU ? 2 : 1) * zoom;
+    const height = (alongU ? 1 : 2) * zoom;
+    const color = colors[type];
+    context.fillStyle = color + '20';
     context.fillRect(x, y, width, height);
-    context.strokeStyle = '#8de5ea70';
+    context.strokeStyle = color + '70';
     context.lineWidth = 1;
     context.strokeRect(x, y, width, height);
 
     context.beginPath();
-    context.moveTo(px(acrossX ? start : lane), py(acrossX ? lane : start));
-    context.lineTo(px(acrossX ? start + 1 : lane), py(acrossX ? lane : start + 1));
+    for (const [i, { u, v }] of points.entries()) {
+      if (i) context.lineTo(px(u), py(v));
+      else context.moveTo(px(u), py(v));
+    }
     context.strokeStyle = '#1c3335';
     context.lineWidth = zoom >= 45 ? 5 : 4;
     context.stroke();
-    context.strokeStyle = colors.pass;
+    context.strokeStyle = color;
     context.lineWidth = zoom >= 45 ? 3 : 2;
     context.stroke();
   }
@@ -280,12 +283,20 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
 
     for (let dz = Math.floor(top / DISTRICT_SIZE); dz <= Math.floor(bottom / DISTRICT_SIZE); dz++) {
       for (let dx = Math.floor(left / DISTRICT_SIZE); dx <= Math.floor(right / DISTRICT_SIZE); dx++) {
-        const { lakeU, lakeV, ridgeU, ridgeV, pass } = mosaicDistrictAt(dx, dz, seed);
+        const { lakeU, lakeV, ridgeU, ridgeV, pass, traverse, alongU } = mosaicDistrictAt(dx, dz, seed);
         if (pass) {
           const { acrossX, start, lane } = pass;
           const point = { u: acrossX ? start + 0.5 : lane, v: acrossX ? lane : start + 0.5 };
-          drawMountainPass(pass, ridgeU, ridgeV, px, py);
+          const points = acrossX ? [{ u: start, v: lane }, { u: start + 1, v: lane }]
+            : [{ u: lane, v: start }, { u: lane, v: start + 1 }];
+          drawMountainRoad(points, 'pass', alongU, ridgeU, ridgeV, px, py);
           if (inside(point)) hits.push({ ...point, name: 'Mountain pass', type: 'pass' });
+        }
+        if (traverse) {
+          const { points } = ridgeRoadPlan(traverse, seed);
+          drawMountainRoad(points, 'ridge', alongU, ridgeU, ridgeV, px, py);
+          const { u, v } = points[Math.floor(points.length / 2)];
+          if (inside({ u, v })) hits.push({ u, v, name: 'Ridge road', type: 'ridge' });
         }
         if (lakeU !== null) {
           const lake = reservoirAt(lakeU, lakeV, seed);
@@ -346,7 +357,7 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
       const x = px(target.u);
       const y = py(target.v);
       context.fillStyle = colors[target.type];
-      if (target.type === 'pass') {
+      if (target.type === 'pass' || target.type === 'ridge') {
         context.beginPath();
         context.moveTo(x, y - 5);
         context.lineTo(x + 5, y + 3);

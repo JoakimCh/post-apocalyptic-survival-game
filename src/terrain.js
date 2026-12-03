@@ -1,8 +1,9 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=mountain-pass-map-1';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=mountain-pass-map-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=mountain-pass-map-1';
-import { pointToStreet } from './city-plan.js?v=mountain-pass-map-1';
-import { cityAtWorld, cityInCell } from './world-definition.js?v=mountain-pass-map-1';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=ridge-road-1';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=ridge-road-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=ridge-road-1';
+import { projectRidgeRoad, ridgeRoadPlan, ridgeRoadSection } from './ridge-road.js?v=ridge-road-1';
+import { pointToStreet } from './city-plan.js?v=ridge-road-1';
+import { cityAtWorld, cityInCell } from './world-definition.js?v=ridge-road-1';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
@@ -41,6 +42,10 @@ export function settlementSiteAt(regionX, regionZ, seed) {
 }
 
 export function terrainAt(x, z, seed, region) {
+  return sampleTerrain(x, z, seed, region, true);
+}
+
+function sampleTerrain(x, z, seed, region, includeTraverse) {
   // Sample a continuous warped regional grid so corridors remain connected across chunks.
   const { u, v } = regionAtWorld(x, z, seed);
   const ix = Math.round(u);
@@ -63,7 +68,10 @@ export function terrainAt(x, z, seed, region) {
   // and keep the ground flat across them. `street` is the nearest one, for the road shader.
   const street = region?.kind === 'mosaic' ? nearestStreet(cityInCell(region, Math.floor(u), Math.floor(v)), x, z) : null;
   const valley = street ? Math.min(valleyDistance, street.distance) : valleyDistance;
-  const roadDistance = Math.min(valley, passCross);
+  const traverse = includeTraverse && cell?.traverse;
+  const plan = traverse ? ridgeRoadPlan(traverse, seed) : null;
+  const ridgeRoad = plan ? projectRidgeRoad(plan, x, z, u, v, 11) : null;
+  const roadDistance = Math.min(valley, passCross, ridgeRoad?.distance ?? Infinity);
   const upland = (1 - cityBlend) * blend(35, 415, valley) * (1 - site) *
     (cell?.plain ? 0.075 : cell?.reservoir ? 0.32 : 1);
   const floor = 17 + 35 * mix(noise(u / 3, v / 3, seed ^ 0x2fc14),
@@ -143,6 +151,40 @@ export function terrainAt(x, z, seed, region) {
   if (cityBlend > 0) {
     height = mix(height, cityGrade(city, seed), cityBlend);
   }
+  if (plan) {
+    const section = ridgeRoadSection(plan, plan.acrossX ? u : v);
+    if (section) {
+      const progress = section.along / plan.length;
+      const crest = traverseClimb(progress);
+      const outerLane = plan.acrossX ? plan.points[0].v : plan.points[0].u;
+      const depth = ((plan.acrossX ? v : u) - outerLane) * plan.side;
+      const roadDepth = (section.cross - outerLane) * plan.side;
+      if (crest > 0 && depth >= 0 && depth < roadDepth) {
+        // Keep the outer face below the bench near the crest. The exposed side can
+        // see down to the valley even where the original ridge had a lower spur.
+        const downslope = (roadDepth - depth) * REGION_SIZE;
+        const rim = blend(13, 54, downslope) * blend(28, 100, depth * REGION_SIZE) * blend(0.1, 0.55, crest);
+        const limit = floor + (plan.rise * crest) * (depth / roadDepth) ** 0.8 + 8 * detail;
+        height = mix(height, Math.min(height, limit), rim);
+      }
+    }
+    if (ridgeRoad && ridgeRoad.distance < 180) {
+      const [entry, exit] = ridgeRoadGrades(plan, seed, region);
+      const progress = ridgeRoad.along / plan.length;
+      const crest = traverseClimb(progress);
+      const grade = mix(entry, exit, blend(0, 1, progress)) +
+        crest * (plan.rise + 6 * Math.sin(TAU * 2.3 * progress + traverse.phase));
+      const uphill = ridgeRoad.across * plan.side * (plan.acrossX ? 1 : -1) > 0;
+      const rockCut = uphill ? blend(10, 55, height - grade) : 0;
+      const width = mix(165, 54, rockCut);
+      const crossSlope = uphill ? 0 : 0.27 * crest * Math.max(0, ridgeRoad.distance - ROAD_BED_HALF_WIDTH);
+      const bed = 1 - blend(ROAD_BED_HALF_WIDTH + 2, ROAD_BED_HALF_WIDTH + 9, ridgeRoad.distance);
+      const cut = (1 - blend(ROAD_BED_HALF_WIDTH, width, ridgeRoad.distance)) *
+        blend(12, 210, ridgeRoad.clearance);
+      const junction = blend(ROAD_HALF_WIDTH, ROAD_BED_HALF_WIDTH + 2, valleyDistance);
+      height = mix(height, grade - crossSlope, Math.max(bed, cut) * junction);
+    }
+  }
   let submerged = false;
   // Damp ground along a reservoir's edge, fading out about 100 m from the water.
   let shore = 0;
@@ -155,12 +197,37 @@ export function terrainAt(x, z, seed, region) {
     shore = 1 - blend(0.98, 1.38, distance);
   }
   return { height, site: Math.max(site, cityBlend), city, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance,
-    openU: valleyU || pass?.acrossX === false, openV: valleyV || pass?.acrossX === true, submerged, shore, street };
+    openU: valleyU || pass?.acrossX === false, openV: valleyV || pass?.acrossX === true, submerged, shore,
+    street: ridgeRoad && (!street || ridgeRoad.distance < street.distance)
+      ? { ...ridgeRoad, half: ROAD_HALF_WIDTH, lined: true } : street };
+}
+
+const traverseClimb = progress => climbRamp((Math.min(progress, 1 - progress) - 0.018) / 0.39);
+
+const ridgeGrades = new WeakMap();
+function ridgeRoadGrades(plan, seed, region) {
+  let byPlan = ridgeGrades.get(region);
+  if (!byPlan) {
+    byPlan = new WeakMap();
+    ridgeGrades.set(region, byPlan);
+  }
+  let heights = byPlan.get(plan);
+  if (!heights) {
+    heights = [plan.points[0], plan.points.at(-1)].map(({ x, z }) =>
+      sampleTerrain(x, z, seed, region, false).height);
+    byPlan.set(plan, heights);
+  }
+  return heights;
 }
 
 // Ease into a steady climb and ease out again near the saddle.
 function passClimb(t) {
-  const progress = 2 * Math.min(t, 1 - t);
+  return climbRamp(2 * Math.min(t, 1 - t));
+}
+
+function climbRamp(progress) {
+  if (progress <= 0) return 0;
+  if (progress >= 1) return 1;
   if (progress < 0.25) return 2 * progress ** 2 / 0.75;
   if (progress > 0.75) return 1 - 2 * (1 - progress) ** 2 / 0.75;
   return (progress - 0.125) / 0.75;

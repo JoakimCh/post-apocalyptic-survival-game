@@ -1,5 +1,6 @@
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=mountain-pass-map-1';
-import { REGION_SIZE, worldAtRegion } from './terrain.js?v=mountain-pass-map-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=ridge-road-1';
+import { ridgeRoadPlan } from './ridge-road.js?v=ridge-road-1';
+import { REGION_SIZE, worldAtRegion } from './terrain.js?v=ridge-road-1';
 
 const RANGE = 675;
 const GOLD = '#ffc96e';
@@ -57,9 +58,11 @@ export function createMinimap(canvas, seed, gallery) {
     const right = Math.ceil(player.u + reach);
     const top = Math.floor(player.v - reach);
     const bottom = Math.ceil(player.v + reach);
+    const ridgeRoads = [];
     for (let v = Math.floor(top / DISTRICT_SIZE); v <= Math.floor(bottom / DISTRICT_SIZE); v++) {
       for (let u = Math.floor(left / DISTRICT_SIZE); u <= Math.floor(right / DISTRICT_SIZE); u++) {
-        const { lakeU, lakeV } = mosaicDistrictAt(u, v, seed);
+        const { lakeU, lakeV, traverse } = mosaicDistrictAt(u, v, seed);
+        if (traverse) ridgeRoads.push(ridgeRoadPlan(traverse, seed).points);
         if (lakeU === null) continue;
         const outline = cached(`lake:${lakeU},${lakeV}`, () =>
           reservoirOutline(reservoirAt(lakeU, lakeV, seed), seed, 28).map(world));
@@ -89,6 +92,17 @@ export function createMinimap(canvas, seed, gallery) {
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#aba68d';
     ctx.stroke();
+
+    if (ridgeRoads.length) {
+      ctx.beginPath();
+      ridgeRoads.forEach(trace);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#121814';
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#e3b2ff';
+      ctx.stroke();
+    }
 
     if (cityDistance < range + 100) {
       ctx.fillStyle = '#827b6b';

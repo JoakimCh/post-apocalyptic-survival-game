@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=mountain-pass-map-1">
+  <link rel="stylesheet" href="./src/style.css?v=ridge-road-1">
   <script type="importmap">
     {
       "imports": {
@@ -184,7 +184,7 @@
         <output id="map-status"></output>
         <button type="button" id="map-close" class="photo-button" autofocus>Close</button>
       </header>
-      <canvas id="map-canvas" tabindex="0" aria-label="World grid showing state borders, roads, mountain passes, water, and city sites"></canvas>
+      <canvas id="map-canvas" tabindex="0" aria-label="World grid showing state borders, roads, mountain passes, ridge roads, water, and city sites"></canvas>
       <div class="map-controls">
         <button type="button" id="map-minus" class="photo-button" aria-label="Zoom out">−</button>
         <button type="button" id="map-plus" class="photo-button" aria-label="Zoom in">+</button>
@@ -200,6 +200,7 @@
         <span class="map-state-key">State border</span>
         <span class="map-road-key">Road</span>
         <span class="map-pass-key">Mountain pass</span>
+        <span class="map-ridge-key">Ridge road</span>
         <span class="map-route-key">Route</span>
         <span class="map-water-key">Water</span>
         <span class="map-city-key">City site</span>
@@ -246,6 +247,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=mountain-pass-map-1"></script>
+  <script type="module" src="./src/main.js?v=ridge-road-1"></script>
 </body>
 </html>
