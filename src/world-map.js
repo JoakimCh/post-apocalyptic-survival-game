@@ -1,10 +1,10 @@
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=distant-trees-1';
-import { createMinimap } from './minimap.js?v=distant-trees-1';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=distant-trees-1';
-import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=distant-trees-1';
-import { roadsideStopAt } from './roadside-sites.js?v=distant-trees-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=distant-trees-1';
-import { stateAt } from './world-definition.js?v=distant-trees-1';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=leaf-cards-3';
+import { createMinimap } from './minimap.js?v=leaf-cards-3';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=leaf-cards-3';
+import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=leaf-cards-3';
+import { roadsideStopAt } from './roadside-sites.js?v=leaf-cards-3';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=leaf-cards-3';
+import { stateAt } from './world-definition.js?v=leaf-cards-3';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;

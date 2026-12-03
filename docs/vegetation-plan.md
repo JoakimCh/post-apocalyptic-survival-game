@@ -38,7 +38,7 @@ The shapes live in `leafy-plants.js`. Bark and leaf colours are vertex colours w
    - **Dead wood:** fallen logs, a branch pile and stumps, on wash banks and hillsides.
    Both kinds carry their own vertex colours and have three levels of detail. They have no colliders yet.
 4. **Wind across the land.** The plant shader rolls gust fronts along one wind direction: plants lean as a front passes and sway back between fronts. Leafy crowns and grass also flutter. This is shader-only.
-5. **Detailed foliage** (**Graphics → Foliage**). Detailed adds alpha-tested leaf cards around the clumps of nearby trees and bushes, as a second geometry group with its own material. The lumpy clumps stay the default.
+5. **Detailed foliage** (**Graphics → Foliage**). Detailed replaces the solid clumps of nearby trees and bushes with alpha-tested leaf cards (five per clump), as a second geometry group with its own material. Leaves and grass have no specular reflection, which would otherwise wash them out against a low sun. The lumpy clumps stay the default.
 6. **Tumbleweeds** (`tumbleweeds.js`). Six roll and bounce downwind near the camera, faster in the same gust fronts, and start again upwind once out of view. They avoid water, settlements and green ground. They share the **Birds, bones and tumbleweeds** toggle.
 7. **Distant trees** (`tree-impostors.js`, **Graphics → Distant trees to the horizon**, off by default). Each tree variant is rendered once into a small atlas and drawn as a card that faces the camera beyond the object distance:
    - The cards cross-fade with the real trees through the same dither, and take the terrain's haze.

@@ -1,13 +1,13 @@
-import { galleryPropColliders } from './city-gallery.js?v=distant-trees-1';
-import { createCityStreet } from './city-street.js?v=distant-trees-1';
+import { galleryPropColliders } from './city-gallery.js?v=leaf-cards-3';
+import { createCityStreet } from './city-street.js?v=leaf-cards-3';
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=distant-trees-1';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=distant-trees-1';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=distant-trees-1';
-import { ChunkStream } from './stream.js?v=distant-trees-1';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=distant-trees-1';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=leaf-cards-3';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=leaf-cards-3';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=leaf-cards-3';
+import { ChunkStream } from './stream.js?v=leaf-cards-3';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=leaf-cards-3';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=distant-trees-1', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=leaf-cards-3', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.

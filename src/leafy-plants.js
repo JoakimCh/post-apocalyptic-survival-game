@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { tubeGeometry } from './plant-mesh.js?v=distant-trees-1';
-import { randomAt } from './terrain.js?v=distant-trees-1';
+import { tubeGeometry } from './plant-mesh.js?v=leaf-cards-3';
+import { randomAt } from './terrain.js?v=leaf-cards-3';
 
 // Living plants for the green patches: leafy bushes and small trees with rounded crowns, like
 // the mesquite and desert willow that grow where there is a little more water. Each shape is
@@ -76,8 +76,8 @@ function crownCenter(clumps) {
 }
 
 // A mesh for a leafy plant at a level of detail (0 near, 1 mid, 2 far). With `cards`, the
-// clumps shrink a little and gain leaf cards in a second geometry group, drawn with an
-// alpha-tested leaf texture (the Detailed foliage setting, nearby plants only).
+// solid clumps give way to leaf cards in a second geometry group, drawn with an alpha-tested
+// leaf texture (the Detailed foliage setting, nearby plants only).
 export function leafyGeometry(seed, variant, isTree, lod = 0, cards = false) {
   const { paths, clumps } = leafyShape(seed, variant, isTree);
   const positions = [];
@@ -97,8 +97,9 @@ export function leafyGeometry(seed, variant, isTree, lod = 0, cards = false) {
   const middle = crownCenter(clumps);
   const span = Math.max(...clumps.map(({ center }) => Math.hypot(center[0] - middle[0], center[2] - middle[2]))) + 1;
   const kept = lod === 2 && clumps.length > 4 ? clumps.filter((_, i) => i % 2 === 0 || i === clumps.length - 1) : clumps;
-  const grow = kept === clumps ? (cards ? 0.8 : 1) : 1.2;
-  kept.forEach(({ center, radius, squash }, c) => {
+  const grow = kept === clumps ? 1 : 1.2;
+  // With leaf cards the crown is the cards alone: solid clumps would only hide them.
+  if (!cards) kept.forEach(({ center, radius, squash }, c) => {
     const blob = new THREE.IcosahedronGeometry(1, lod === 0 ? 1 : 0);
     // Each clump a slightly different green.
     const clumpTone = 0.88 + 0.24 * randomAt(c, variant, seed ^ 0x7c1e);
@@ -131,14 +132,14 @@ export function leafyGeometry(seed, variant, isTree, lod = 0, cards = false) {
     kept.forEach(({ center, radius, squash }, c) => {
       const random = k => randomAt(c * 7 + k, variant, seed ^ 0xca7d);
       const clumpTone = 0.88 + 0.24 * randomAt(c, variant, seed ^ 0x7c1e);
-      for (let q = 0; q < 3; q++) {
-        // Three cards through the clump, each turned and tipped differently.
-        const yaw = q * Math.PI / 3 + random(q) * 0.8;
-        const tip = (random(q + 3) - 0.5) * 0.9;
-        const half = radius * 1.15;
+      for (let q = 0; q < 5; q++) {
+        // Five cards through the clump, each turned and tipped differently.
+        const yaw = q * Math.PI / 5 + random(q) * 0.6;
+        const tip = (random(q + 3) - 0.5) * 1.1;
+        const half = radius * (0.95 + 0.3 * random(q + 15));
         const across = [Math.cos(yaw) * half, 0, Math.sin(yaw) * half];
         const up = [-Math.sin(yaw) * Math.sin(tip) * half, Math.cos(tip) * half * squash, Math.cos(yaw) * Math.sin(tip) * half];
-        const offset = [(random(q + 6) - 0.5) * radius * 0.4, (random(q + 9) - 0.3) * radius * 0.3, (random(q + 12) - 0.5) * radius * 0.4];
+        const offset = [(random(q + 6) - 0.5) * radius * 0.6, (random(q + 9) - 0.3) * radius * 0.4, (random(q + 12) - 0.5) * radius * 0.6];
         const corner = (a, b) => [0, 1, 2].map(k => center[k] + offset[k] + across[k] * a + up[k] * b);
         const quad = [[corner(-1, -1), 0, 0], [corner(1, -1), 1, 0], [corner(1, 1), 1, 1], [corner(-1, 1), 0, 1]];
         // Both faces, sharing the crown's outward normals (see tuftGeometry for why).
@@ -147,9 +148,13 @@ export function leafyGeometry(seed, variant, isTree, lod = 0, cards = false) {
             const [point, u, v] = quad[index];
             positions.push(...point);
             uvs.push(u, v);
-            const out = [point[0] - middle[0], (point[1] - middle[1]) * 1.4 + 0.3, point[2] - middle[2]];
-            const length = Math.hypot(...out) || 1;
-            normals.push(...out.map(value => value / length));
+            // Mostly upward, a little outward. Both faces share this normal, so a card facing a low
+            // sun is also seen from the shaded side; an outward normal would light it up there.
+            const out = [point[0] - middle[0], (point[1] - middle[1]) * 1.4, point[2] - middle[2]];
+            const outLength = Math.hypot(...out) || 1;
+            const normal = [out[0] / outLength * 0.35, out[1] / outLength * 0.35 + 0.9, out[2] / outLength * 0.35];
+            const length = Math.hypot(...normal);
+            normals.push(...normal.map(value => value / length));
             const light = Math.max(0, Math.min(1, 0.45 + 0.5 * (point[1] - center[1]) / radius));
             const shade = (0.5 + 0.42 * light) * clumpTone;
             colors.push(...LEAF.map((value, k) => (value + (LEAF_LIGHT[k] - value) * light) * shade));
@@ -176,35 +181,34 @@ export function leafyGeometry(seed, variant, isTree, lod = 0, cards = false) {
 let leafTexture;
 export function leafCardTexture() {
   if (leafTexture) return leafTexture;
-  const size = 128;
+  const size = 256;
   const data = new Uint8Array(size * size * 4);
   const leaves = [];
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 540; i++) {
     const r = 0.47 * Math.sqrt(randomAt(i, 1, 0x1ea7));
     const a = randomAt(i, 2, 0x1ea7) * Math.PI * 2;
     leaves.push({ x: 0.5 + Math.cos(a) * r, y: 0.5 + Math.sin(a) * r, angle: randomAt(i, 3, 0x1ea7) * Math.PI,
-      length: 0.05 + 0.035 * randomAt(i, 4, 0x1ea7), tone: 0.75 + 0.35 * randomAt(i, 5, 0x1ea7) });
+      length: 0.022 + 0.016 * randomAt(i, 4, 0x1ea7), tone: 0.75 + 0.35 * randomAt(i, 5, 0x1ea7) });
   }
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const u = (x + 0.5) / size;
-      const v = (y + 0.5) / size;
-      let alpha = 0;
-      let tone = 1;
-      for (const leaf of leaves) {
-        const dx = u - leaf.x;
-        const dy = v - leaf.y;
-        const along = dx * Math.cos(leaf.angle) + dy * Math.sin(leaf.angle);
-        const across = -dx * Math.sin(leaf.angle) + dy * Math.cos(leaf.angle);
+  // Paint each leaf over the pixels around it; later leaves lie on top.
+  for (const leaf of leaves) {
+    const cos = Math.cos(leaf.angle);
+    const sin = Math.sin(leaf.angle);
+    const reach = Math.ceil(leaf.length * size) + 1;
+    const cx = Math.round(leaf.x * size);
+    const cy = Math.round(leaf.y * size);
+    for (let y = Math.max(0, cy - reach); y < Math.min(size, cy + reach); y++) {
+      for (let x = Math.max(0, cx - reach); x < Math.min(size, cx + reach); x++) {
+        const dx = (x + 0.5) / size - leaf.x;
+        const dy = (y + 0.5) / size - leaf.y;
+        const along = dx * cos + dy * sin;
+        const across = -dx * sin + dy * cos;
         // A pointed oval leaf.
         const d = (along / leaf.length) ** 2 + (across / (leaf.length * 0.42)) ** 2;
-        if (d < 1) {
-          alpha = 255;
-          tone = leaf.tone * (0.85 + 0.15 * (1 - d));
-        }
+        if (d >= 1) continue;
+        const value = Math.round(255 * Math.min(1, leaf.tone * (0.85 + 0.15 * (1 - d))));
+        data.set([value, value, value, 255], (y * size + x) * 4);
       }
-      const value = Math.round(255 * Math.min(1, tone));
-      data.set([value, value, value, alpha], (y * size + x) * 4);
     }
   }
   leafTexture = new THREE.DataTexture(data, size, size);

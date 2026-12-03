@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { BUSH, CACTUS, DEADWOOD, GRASS, LEAFY_TREE, SUCCULENT, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=distant-trees-1';
-import { tubeGeometry } from './plant-mesh.js?v=distant-trees-1';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=distant-trees-1';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=distant-trees-1';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=distant-trees-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=distant-trees-1';
-import { applyLantern } from './lantern.js?v=distant-trees-1';
-import { leafCardTexture, leafyGeometry, tuftGeometry } from './leafy-plants.js?v=distant-trees-1';
-import { deadwoodGeometry, succulentGeometry } from './desert-plants.js?v=distant-trees-1';
-import { GROUND_COVER_DISTANCE, GROUND_COVER_SHARE } from './ground-cover.js?v=distant-trees-1';
+import { BUSH, CACTUS, DEADWOOD, GRASS, LEAFY_TREE, SUCCULENT, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=leaf-cards-3';
+import { tubeGeometry } from './plant-mesh.js?v=leaf-cards-3';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=leaf-cards-3';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=leaf-cards-3';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=leaf-cards-3';
+import { terrainDistanceFade } from './terrain-fade.js?v=leaf-cards-3';
+import { applyLantern } from './lantern.js?v=leaf-cards-3';
+import { leafCardTexture, leafyGeometry, tuftGeometry } from './leafy-plants.js?v=leaf-cards-3';
+import { deadwoodGeometry, succulentGeometry } from './desert-plants.js?v=leaf-cards-3';
+import { GROUND_COVER_DISTANCE, GROUND_COVER_SHARE } from './ground-cover.js?v=leaf-cards-3';
 
 // Plants switch to the mid shapes (no twigs, fewer sides) and then the far shapes (three-sided,
 // straightened side branches) at these distances from the camera's tile.
@@ -169,6 +169,14 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
         diffuseColor.rgb *= 0.6 + 0.8 * detail;
         // Sun-bleached tops.
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.22 + 0.012, smoothstep(0.5, 0.95, rockNormal.y) * 0.65);` : ''}`);
+      if (leafy || grass) {
+        // Leaves and blades are matte. Their soft, mostly upward normals would otherwise catch a
+        // bright grazing reflection when looking towards a low sun.
+        shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+          material.specularColor = vec3(0.0);
+          material.specularColorBlended = vec3(0.0);
+          material.specularF90 = 0.0;`);
+      }
     };
     return applyLantern(material);
   }

@@ -1,5 +1,5 @@
-import { mosaicRoadOpen } from './mosaic-layout.js?v=distant-trees-1';
-import { REGION_SIZE } from './terrain.js?v=distant-trees-1';
+import { mosaicRoadOpen } from './mosaic-layout.js?v=leaf-cards-3';
+import { REGION_SIZE } from './terrain.js?v=leaf-cards-3';
 
 const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const samePoint = (a, b) => a.u === b.u && a.v === b.v;
