@@ -1,16 +1,16 @@
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=city-plan-2';
-import { CELL } from './city-plan.js?v=city-plan-2';
-import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=city-plan-2';
-import { createMinimap } from './minimap.js?v=city-plan-2';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=city-plan-2';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=city-plan-2';
-import { roadsideStopAt } from './roadside-sites.js?v=city-plan-2';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=city-plan-2';
-import { stateAt } from './world-definition.js?v=city-plan-2';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=states-5-1';
+import { CELL } from './city-plan.js?v=states-5-1';
+import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=states-5-1';
+import { createMinimap } from './minimap.js?v=states-5-1';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=states-5-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=states-5-1';
+import { roadsideStopAt } from './roadside-sites.js?v=states-5-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=states-5-1';
+import { stateAt, worldCities } from './world-definition.js?v=states-5-1';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
-const RELIEF_WORKER = new URL('./map-worker.js?v=city-plan-2', import.meta.url);
+const RELIEF_WORKER = new URL('./map-worker.js?v=states-5-1', import.meta.url);
 // Relief tiles are built in a worker and kept, so panning back is instant.
 const MIN_LEVEL = -2;
 const MAX_LEVEL = 4;
@@ -70,7 +70,7 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
   function updateDestinations() {
     destinations.length = 1;
     for (const state of states) {
-      if (state.city) destinations.add(new Option(`${state.name} · ${cityName(state.city)}`, state.city.id));
+      for (const city of state.cities) destinations.add(new Option(`${state.name} · ${cityName(city)}`, city.id));
     }
     destinations.value = waypoint?.id ?? '';
   }
@@ -97,7 +97,7 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
         lastStart = start;
       }
       route = planned ? [start.snap, ...planned.slice(planned.length === 1 ? 0 : 1)] : null;
-      const city = waypoint.id && states.find(state => state.city?.id === waypoint.id)?.city;
+      const city = waypoint.id && worldCities(definition).find(site => site.id === waypoint.id);
       const name = city ? cityName(city) : waypoint.name;
       const metres = Math.hypot(waypoint.x - player.x, waypoint.z - player.z);
       const { turn, distance } = routeInstructions(route ?? []);
@@ -219,8 +219,8 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
     if (zoom >= 20) {
       context.strokeStyle = colors.road;
       context.lineCap = 'square';
-      for (const { city } of states) {
-        if (!city?.streets || city.cellU > right || city.cellU + 1 < left || city.cellV > bottom || city.cellV + 1 < top) continue;
+      for (const city of worldCities(definition)) {
+        if ( city.cellU > right || city.cellU + 1 < left || city.cellV > bottom || city.cellV + 1 < top) continue;
         for (const street of city.streets) {
           context.beginPath();
           context.moveTo(px(city.cellU + street.a0 / CELL), py(city.cellV + street.b0 / CELL));
@@ -262,8 +262,9 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
         context.fillStyle = '#f0ca88';
         context.fillText(state.name, px(state.left) + 6, py(state.top) + 17);
       }
-      const city = state.city;
-      if (city && inside(city)) hits.push({ ...city, name: `${cityName(city)} · ${city.profile.size}`, type: 'city' });
+      for (const city of state.cities) {
+        if (inside(city)) hits.push({ ...city, name: `${cityName(city)} · ${city.profile.size}`, type: 'city' });
+      }
     }
     if (route?.length) {
       context.beginPath();
@@ -414,7 +415,7 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
   document.querySelector('#map-center').addEventListener('click', centerOnPlayer);
   document.querySelector('#map-states').addEventListener('click', showStates);
   destinations.addEventListener('change', () => {
-    const city = states.find(state => state.city?.id === destinations.value)?.city;
+    const city = worldCities(definition).find(site => site.id === destinations.value);
     if (city) {
       center = { u: city.u, v: city.v };
       setWaypoint({ ...city, name: cityName(city) });

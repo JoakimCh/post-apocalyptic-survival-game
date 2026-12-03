@@ -1,4 +1,4 @@
-import { noise, randomAt } from './terrain-noise.js?v=city-plan-2';
+import { noise, randomAt } from './terrain-noise.js?v=states-5-1';
 
 export const DISTRICT_SIZE = 3;
 const MERGED = 1;

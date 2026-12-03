@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mosaicCellAt, mosaicRoadOpen } from '../src/mosaic-layout.js';
 import { terrainAt, worldAtRegion } from '../src/terrain.js';
-import { citySiteAt, createWorldDefinition, stateAt } from '../src/world-definition.js';
+import { citySiteAt, createWorldDefinition, stateAt, worldCities } from '../src/world-definition.js';
 
 const seeds = [20261201, 20261202, -71, 0];
 
@@ -10,16 +10,20 @@ test('test states and reserved cities reproduce from the seed and leave open cou
   for (const seed of seeds) {
     const world = createWorldDefinition(seed);
     assert.deepEqual(world, createWorldDefinition(seed));
-    assert.equal(world.states.length, 3);
+    assert.equal(world.states.length, 5);
+    assert.ok(worldCities(world).length >= 6);
+    assert.equal(new Set(worldCities(world).map(city => city.name)).size, worldCities(world).length);
     for (const [i, state] of world.states.entries()) {
-      assert.ok(state.city);
-      const { u, v } = state.city;
-      assert.equal(stateAt(world, u, v), state);
-      assert.equal(citySiteAt(world, u, v), state.city);
-      const cell = mosaicCellAt(u, v, seed);
-      assert.equal(cell.reservoir, false);
-      assert.equal(cell.missingU, null);
-      assert.equal(cell.missingV, null);
+      assert.ok(state.cities.length >= 1);
+      for (const city of state.cities) {
+        const { u, v } = city;
+        assert.equal(stateAt(world, u, v), state);
+        assert.equal(citySiteAt(world, u, v), city);
+        const cell = mosaicCellAt(u, v, seed);
+        assert.equal(cell.reservoir, false);
+        assert.equal(cell.missingU, null);
+        assert.equal(cell.missingV, null);
+      }
       for (const other of world.states.slice(i + 1)) {
         assert.ok(state.right <= other.left || state.left >= other.right ||
           state.bottom <= other.top || state.top >= other.bottom);
@@ -34,7 +38,7 @@ test('test states and reserved cities reproduce from the seed and leave open cou
 test('city sites reserve level ground and leave the surrounding roads intact', () => {
   for (const seed of seeds) {
     const world = createWorldDefinition(seed);
-    for (const { city } of world.states) {
+    for (const city of worldCities(world)) {
       const sample = (u, v, definition) => {
         const { x, z } = worldAtRegion(u, v, seed);
         return terrainAt(x, z, seed, definition);
@@ -85,7 +89,7 @@ test('mapped roads connect the test states across unassigned cells', () => {
         }
       }
     }
-    for (const { city } of states) {
+    for (const city of worldCities({ states })) {
       assert.ok(visited.has(`${Math.floor(city.u)},${Math.floor(city.v)}`));
     }
   }

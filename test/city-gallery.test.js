@@ -16,7 +16,7 @@ const world = createWorldDefinition(seed);
 const gallery = cityGallery(world);
 
 test('the city gallery uses one existing city and keeps the local roads on level ground', () => {
-  assert.equal(gallery.id, world.states[0].city.id);
+  assert.equal(gallery.id, world.states[0].cities[0].id);
   assert.deepEqual(gallery, cityGallery(createWorldDefinition(seed)));
   assert.notDeepEqual(gallery, cityGallery(createWorldDefinition(seed + 1)));
   assert.equal(new Set(gallery.buildings.map(site => site.buildings[0].type)).size, 5);
