@@ -1,8 +1,8 @@
-import { cityGallery, galleryPavement } from './city-gallery.js?v=dogs-2';
-import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=dogs-2';
-import { ROAD_HALF_WIDTH, surfaceAt, terrainAt } from './terrain.js?v=dogs-2';
-import { createDrivetrain } from './drivetrain.js?v=dogs-2';
-import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=dogs-2';
+import { cityGallery, galleryPavement } from './city-gallery.js?v=dogs-3';
+import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=dogs-3';
+import { ROAD_HALF_WIDTH, surfaceAt, terrainAt } from './terrain.js?v=dogs-3';
+import { createDrivetrain } from './drivetrain.js?v=dogs-3';
+import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=dogs-3';
 
 export { loadRapier };
 

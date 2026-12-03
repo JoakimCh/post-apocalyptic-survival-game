@@ -447,18 +447,25 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   text-align: center;
 }
 .map-route-key::before { border-top: 3px solid #ffc96e; }
+/* Touch screens held sideways: bottom right, above Jump, clear of however many action buttons
+   the right column has. */
 @media (any-pointer: coarse) {
-  #navigation-hud { bottom: auto; left: auto; top: 222px; right: 12px; width: 132px; }
+  #navigation-hud { left: auto; top: auto; right: 12px; bottom: calc(max(15px, env(safe-area-inset-bottom)) + 70px); width: 132px; }
   #minimap-open { width: 110px; }
 }
+/* Phones held sideways: low down, left of Jump. */
 @media (any-pointer: coarse) and (max-height: 450px) {
   #navigation-hud { top: auto; bottom: 12px; right: 160px; width: 100px; }
   #minimap-open { width: 90px; }
 }
-/* Phones held upright: the minimap sits at the top, between the menu and the action buttons. */
-@media (any-pointer: coarse) and (orientation: portrait) and (max-width: 600px) {
+/* Any touch screen held upright: at the top, between the menu and the action buttons. */
+@media (any-pointer: coarse) and (orientation: portrait) {
   #navigation-hud { top: max(12px, env(safe-area-inset-top)); bottom: auto; left: 50%; right: auto; transform: translateX(-50%); width: 104px; }
   #minimap-open { width: 88px; }
+}
+@media (any-pointer: coarse) and (orientation: portrait) and (min-width: 601px) {
+  #navigation-hud { width: 124px; }
+  #minimap-open { width: 108px; }
 }
 @media (max-width: 680px) {
   #map-dialog, #menu-dialog, #inventory-dialog { width: calc(100vw - 12px); height: calc(100dvh - 12px); }
