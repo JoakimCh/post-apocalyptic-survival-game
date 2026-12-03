@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=towns-7';
-import { buildingFinishes, createModularBuilding } from './modular-building.js?v=towns-7';
-import { masonryTints, shade } from './roadside-models.js?v=towns-7';
-import { roadsideBuildingHeight, sitePoint } from './roadside-sites.js?v=towns-7';
-import { randomAt } from './terrain-noise.js?v=towns-7';
+import { buildingSurfaceMaterial } from './building-textures.js?v=towns-8';
+import { buildingFinishes, createModularBuilding } from './modular-building.js?v=towns-8';
+import { masonryTints, shade } from './roadside-models.js?v=towns-8';
+import { roadsideBuildingHeight, sitePoint } from './roadside-sites.js?v=towns-8';
+import { randomAt } from './terrain-noise.js?v=towns-8';
 
 // The buildings of each settlement, drawn as one BatchedMesh per surface material. Each design
 // (a shared pool design, or a one-off building) is stored once and drawn as a copy per lot, with
@@ -19,7 +19,7 @@ const materials = new Map();
 // Textured materials take colours per vertex (baked into the design) times per instance (the tint).
 function materialFor(key) {
   if (!materials.has(key)) {
-    const material = key === 'boxes' ? new THREE.MeshLambertMaterial()
+    const material = key === 'boxes' || key === 'far' ? new THREE.MeshLambertMaterial()
       : buildingSurfaceMaterial(key.replace('-worn', ''), key.endsWith('-worn'));
     material.vertexColors = key !== 'far';
     materials.set(key, material);
