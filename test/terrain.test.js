@@ -409,3 +409,37 @@ test('green ground grows leafy bushes and living trees instead of dead ones', as
   const trunk = leafyTrunk(seed, 0);
   assert.ok(trunk.b[1] > trunk.a[1] + 0.5 && trunk.radius > 0.05);
 });
+
+test('modules the terrain worker loads never import three.js, which needs the page import map', async () => {
+  const { readFileSync } = await import('node:fs');
+  const seen = new Set();
+  const visit = file => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const source = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
+    assert.ok(!/from 'three'/.test(source), `${file} imports three`);
+    for (const [, next] of source.matchAll(/from '\.\/([\w-]+\.js)/g)) visit(next);
+  };
+  visit('terrain-worker.js');
+  assert.ok(seen.has('ground-cover.js'));
+});
+
+test('grass grows on green ground near the camera only, in a shuffled order for thinning', async () => {
+  const { createWorldDefinition } = await import('../src/world-definition.js');
+  const { GRASS, plantInstances } = await import('../src/vegetation-data.js');
+  const seed = 20261201;
+  const region = createWorldDefinition(seed);
+  const { positions } = buildChunk(-2, 2, seed, false, region);
+  const plants = scatterVegetation(-2, 2, seed, positions, false, region);
+  assert.ok(plants.grass.length > 200 * PLANT_STRIDE, `${plants.grass.length / PLANT_STRIDE} tufts`);
+  const greenTufts = plants.grass.filter((value, i) => i % PLANT_STRIDE === 6 && value < 2).length;
+  assert.ok(greenTufts > plants.grass.length / PLANT_STRIDE / 2, 'mostly green grass on a green patch');
+  const coarse = buildChunk(-2, 2, seed, true, region);
+  assert.equal(scatterVegetation(-2, 2, seed, coarse.positions, true, region).grass.length, 0);
+  const grassBatches = plantInstances(plants, false, positions).filter(entry => entry.kind === GRASS);
+  assert.ok(grassBatches.length > 0);
+  // Shuffled, not sorted by size: the first half holds both small and large tufts.
+  const sizes = grassBatches[0].sizes;
+  const half = Array.from(sizes.subarray(0, sizes.length >> 1));
+  assert.ok(Math.max(...half) - Math.min(...half) > 0.3);
+});

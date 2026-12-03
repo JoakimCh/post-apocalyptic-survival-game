@@ -1,6 +1,6 @@
 // Per-device graphics settings, kept in this browser's storage. Distances stay in the page link.
 const KEY = 'wasteland-graphics';
-export const DEFAULT_GRAPHICS = Object.freeze({ resolution: 'auto', antialias: true, detail: true, shadows: true, sway: true, cityLighting: 'lit-surfaces', cityLamps: 8, roads: 'detailed', frameLimit: 'off', wildlife: true, lantern: 'lit-surfaces' });
+export const DEFAULT_GRAPHICS = Object.freeze({ resolution: 'auto', antialias: true, detail: true, shadows: true, sway: true, cityLighting: 'lit-surfaces', cityLamps: 8, roads: 'detailed', frameLimit: 'off', wildlife: true, lantern: 'lit-surfaces', groundCover: 'sparse' });
 export const ROAD_STYLES = ['detailed', 'simple'];
 // Frames per second to draw at most: a steady 30 judders less than a GPU that misses every other 60 Hz frame.
 export const FRAME_LIMITS = ['off', '60', '30'];
@@ -8,6 +8,7 @@ export const FRAME_LIMITS = ['off', '60', '30'];
 export const CITY_LIGHTING_MODES = ['lit-surfaces', 'balanced', 'all-night', 'always-on'];
 // The lantern's light: the shader-only pool (fast) or a real point light.
 export const LANTERN_MODES = ['lit-surfaces', 'real'];
+export const GROUND_COVER_MODES = ['off', 'sparse', 'dense'];
 const RESOLUTIONS = ['auto', '1', '0.85', '0.7', '0.55'];
 
 export function loadGraphics(storage = globalThis.localStorage) {
@@ -20,6 +21,7 @@ export function loadGraphics(storage = globalThis.localStorage) {
       if (ROAD_STYLES.includes(saved.roads)) settings.roads = saved.roads;
       if (FRAME_LIMITS.includes(saved.frameLimit)) settings.frameLimit = saved.frameLimit;
       if (LANTERN_MODES.includes(saved.lantern)) settings.lantern = saved.lantern;
+      if (GROUND_COVER_MODES.includes(saved.groundCover)) settings.groundCover = saved.groundCover;
       if (RESOLUTIONS.includes(saved.resolution)) settings.resolution = saved.resolution;
       for (const key of ['antialias', 'detail', 'shadows', 'sway', 'wildlife']) {
         if (typeof saved[key] === 'boolean') settings[key] = saved[key];

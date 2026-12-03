@@ -1,12 +1,13 @@
 import * as THREE from 'three';
-import { BUSH, CACTUS, LEAFY_TREE, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=green-water-1';
-import { tubeGeometry } from './plant-mesh.js?v=green-water-1';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=green-water-1';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=green-water-1';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=green-water-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=green-water-1';
-import { applyLantern } from './lantern.js?v=green-water-1';
-import { leafyGeometry } from './leafy-plants.js?v=green-water-1';
+import { BUSH, CACTUS, GRASS, LEAFY_TREE, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=grass-1';
+import { tubeGeometry } from './plant-mesh.js?v=grass-1';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=grass-1';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=grass-1';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=grass-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=grass-1';
+import { applyLantern } from './lantern.js?v=grass-1';
+import { leafyGeometry, tuftGeometry } from './leafy-plants.js?v=grass-1';
+import { GROUND_COVER_DISTANCE, GROUND_COVER_SHARE } from './ground-cover.js?v=grass-1';
 
 // Plants switch to the mid shapes (no twigs, fewer sides) and then the far shapes (three-sided,
 // straightened side branches) at these distances from the camera's tile.
@@ -99,8 +100,9 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
 
   function plantMaterial(kind) {
     // Leafy plants hold bark and leaf colours per vertex, tinted per plant.
-    const material = new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: kind === 'leafy' });
-    const sway = kind === 'plant' || kind === 'leafy';
+    const grass = kind === 'grass';
+    const material = new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: kind === 'leafy' || grass });
+    const sway = kind === 'plant' || kind === 'leafy' || grass;
     const rock = kind === 'rock' && patterns;
     material.customProgramCacheKey = () => `vegetation-${kind}-${rock ? 'textured' : 'plain'}`;
     material.onBeforeCompile = shader => {
@@ -108,7 +110,10 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
       shader.uniforms.windTime = wind.time;
       shader.uniforms.windStrength = wind.strength;
       if (rock) shader.uniforms.rockPatterns = { value: patterns };
-      terrainDistanceFade(shader, `uniform float objectDistance;\nvarying float plantHeight;\n${rock ? ROCK_GLSL : ''}`, `
+      terrainDistanceFade(shader, `uniform float objectDistance;\nvarying float plantHeight;\n${rock ? ROCK_GLSL : ''}`, grass ? `
+        // Grass thins out over the last third of its short range.
+        if (smoothstep(${GROUND_COVER_DISTANCE * 0.6}.0, ${GROUND_COVER_DISTANCE}.0, terrainDistance) > terrainNoise) discard;
+      ` : `
         float sizeFactor = smoothstep(0.8, 1.45, fadePosition.y);
         float smallRange = min(objectDistance, max(${DEFAULT_OBJECT_DISTANCE}.0, min(370.0, objectDistance * 0.60)));
         float range = mix(smallRange, objectDistance, sizeFactor);
@@ -130,7 +135,7 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
           float phase = dot(rootXZ, vec2(0.13, 0.071));
           float height = clamp(position.y, 0.0, 1.6);
           float gust = sin(windTime * 1.6 + phase) + 0.45 * sin(windTime * 3.3 + phase * 1.7);
-          transformed.xz += vec2(0.034, 0.02) * windStrength * height * height * gust;` : ''}
+          transformed.xz += vec2(0.034, 0.02) * windStrength * height * height * gust${grass ? ' * 6.0' : ''};` : ''}
           ${rock ? `
           rockWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
           rockNormal = normalize(mat3(modelMatrix * instanceMatrix) * objectNormal);
@@ -141,7 +146,7 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
       }
       shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         // Darker where it meets the ground, as if shaded by the soil and its own mass.
-        diffuseColor.rgb *= mix(0.58, 1.0, smoothstep(-0.2, ${kind === 'rock' ? '0.3' : '0.7'}, plantHeight));
+        ${grass ? '' : `diffuseColor.rgb *= mix(0.58, 1.0, smoothstep(-0.2, ${kind === 'rock' ? '0.3' : '0.7'}, plantHeight));`}
         ${rock ? `
         vec3 projection = pow(abs(normalize(rockNormal)), vec3(4.0));
         projection /= dot(projection, vec3(1.0));
@@ -154,16 +159,19 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
   }
   // Shrubs and leafy plants sway. Dead trees and cacti are stiff, so they share the rigid material.
   const materials = { plant: plantMaterial('plant'), rigid: plantMaterial('rigid'), rock: plantMaterial('rock'),
-    leafy: plantMaterial('leafy'), shadow: contactShadowMaterial() };
+    leafy: plantMaterial('leafy'), grass: plantMaterial('grass'), shadow: contactShadowMaterial() };
   const materialFor = kind => kind === SHADOW ? materials.shadow : kind === ROCK ? materials.rock
+    : kind === GRASS ? materials.grass
     : kind === BUSH || kind === LEAFY_TREE ? materials.leafy
     : kind === CACTUS || kind === SNAG ? materials.rigid : materials.plant;
   let shadowsEnabled = true;
+  let groundCover = 'sparse';
   const batches = Array.from({ length: PLANT_GROUPS * PLANT_VARIANTS }, (_, index) => {
     const group = Math.floor(index / PLANT_VARIANTS);
     const variant = index % PLANT_VARIANTS;
     const { kind, lod } = plantGroupInfo(group);
     const geometry = kind === SHADOW ? contactShadowGeometry()
+      : kind === GRASS ? tuftGeometry(variant)
       : kind === ROCK ? rockShape(seed, variant, lod === 0 ? 1 : 0)
       : kind === BUSH || kind === LEAFY_TREE ? leafyGeometry(seed, variant, kind === LEAFY_TREE, lod)
       : tubeGeometry(kind === CACTUS ? cactusShape(variant) : plantShape(seed, variant, kind === SNAG), lod);
@@ -208,6 +216,16 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
         // Plants are sorted largest first. The shader discards every plant past its fade range,
         // so leave those out instead of transforming their triangles.
         let count = 0;
+        if (entry.kind === GRASS) {
+          // Only in the tiles around the camera; the setting thins the shuffled list.
+          if (near > GROUND_COVER_DISTANCE) continue;
+          count = Math.round(entry.count * GROUND_COVER_SHARE[groundCover]);
+          if (!count) continue;
+          const batch = plantGroup(GRASS, 0) * PLANT_VARIANTS + entry.variant;
+          batches[batch].needed += count;
+          plan.push(chunk, entry, batch, count);
+          continue;
+        }
         while (count < entry.count && plantFadeRange(entry.sizes[count], distance, DEFAULT_OBJECT_DISTANCE) > near) count++;
         if (!count) continue;
         // Contact shadows only matter nearby, and can be switched off.
@@ -272,6 +290,12 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
     if (enabled === shadowsEnabled) return;
     shadowsEnabled = enabled;
     // Rebuild the batches on the next update.
+    previousDistance = undefined;
+  };
+  // 'off', 'sparse' or 'dense'.
+  update.setGroundCover = mode => {
+    if (mode === groundCover || !(mode in GROUND_COVER_SHARE)) return;
+    groundCover = mode;
     previousDistance = undefined;
   };
   // Wind for the swaying plants: call every frame with the time in seconds; strength 0 turns sway off.

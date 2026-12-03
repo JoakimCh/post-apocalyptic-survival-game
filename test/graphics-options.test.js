@@ -43,3 +43,13 @@ test('the lantern light mode is remembered and unknown modes fall back to lit su
   saveGraphics({ ...loadGraphics(storage), lantern: 'bogus' }, storage);
   assert.equal(loadGraphics(storage).lantern, 'lit-surfaces');
 });
+
+test('ground cover defaults to sparse and remembers the choice', () => {
+  const store = new Map();
+  const storage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  assert.equal(loadGraphics(storage).groundCover, 'sparse');
+  saveGraphics({ ...loadGraphics(storage), groundCover: 'dense' }, storage);
+  assert.equal(loadGraphics(storage).groundCover, 'dense');
+  saveGraphics({ ...loadGraphics(storage), groundCover: 'lush' }, storage);
+  assert.equal(loadGraphics(storage).groundCover, 'sparse');
+});

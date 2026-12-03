@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { tubeGeometry } from './plant-mesh.js?v=green-water-1';
-import { randomAt } from './terrain.js?v=green-water-1';
+import { tubeGeometry } from './plant-mesh.js?v=grass-1';
+import { randomAt } from './terrain.js?v=grass-1';
 
 // Living plants for the green patches: leafy bushes and small trees with rounded crowns, like
 // the mesquite and desert willow that grow where there is a little more water. Each shape is
@@ -135,4 +135,38 @@ export function leafyGeometry(seed, variant, isTree, lod = 0) {
 export function leafyTrunk(seed, variant) {
   const trunk = leafyShape(seed, variant, true).paths[0];
   return { a: trunk.points[0], b: trunk.points.at(-1), radius: trunk.radii[1] };
+}
+
+// A tuft: blades fanning out from a point, about 0.45 m tall at size 1.
+export function tuftGeometry(variant) {
+  const positions = [];
+  const normals = [];
+  const colors = [];
+  const blades = [16, 13, 10, 12][variant];
+  const height = [0.38, 0.46, 0.26, 0.32][variant];
+  for (let b = 0; b < blades; b++) {
+    const angle = b * 2.3999632297 + randomAt(b, variant, 0x7a5) * 0.7;
+    const lean = 0.2 + 0.45 * randomAt(b, variant, 0x7a6);
+    const h = height * (0.65 + 0.5 * randomAt(b, variant, 0x7a7));
+    const dx = Math.cos(angle);
+    const dz = Math.sin(angle);
+    const width = 0.04;
+    // Blades start a little apart, so the tuft has a base rather than a single point.
+    const root = [dx * 0.03, 0, dz * 0.03];
+    // A blade: two base corners and a tip leaning outwards.
+    const base = [[root[0] - dz * width, 0, root[2] + dx * width], [root[0] + dz * width, 0, root[2] - dx * width]];
+    const tip = [root[0] + dx * h * lean, h, root[2] + dz * h * lean];
+    // Both faces, with the same mostly upward normals, so a tuft shades like one soft mass
+    // whichever side it is seen from (a double-sided material would darken the back faces).
+    for (const triangle of [[base[0], base[1], tip], [base[1], base[0], tip]]) {
+      for (const point of triangle) positions.push(...point);
+      for (let i = 0; i < 3; i++) normals.push(dx * 0.3, 0.95, dz * 0.3);
+      colors.push(0.62, 0.62, 0.62, 0.62, 0.62, 0.62, 1.05, 1.05, 1.05);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  return geometry;
 }

@@ -1,5 +1,6 @@
-import { roadsideClearing } from './roadside-sites.js?v=green-water-1';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=green-water-1';
+import { roadsideClearing } from './roadside-sites.js?v=grass-1';
+import { scatterGroundCover } from './ground-cover.js?v=grass-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=grass-1';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
@@ -100,6 +101,9 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
     scrub: clearOfRocks(scrub, rocks), snags: clearOfRocks(snags, rocks),
     rocks: Float32Array.from(rocks), cacti: clearOfRocks(cacti, rocks),
     bushes: clearOfRocks(bushes, rocks), leafyTrees: clearOfRocks(leafyTrees, rocks),
+    // Grass and stubble only matter close up, so distant tiles have none.
+    grass: coarse ? EMPTY : clearOfRocks(scatterGroundCover(cx, cz, seed, positions, region, allowed,
+      (x, z) => stops.some(site => roadsideClearing(site, x, z))), rocks),
   };
 }
 
@@ -133,13 +137,16 @@ export const SHADOW = 4;
 // Living plants on green ground.
 export const BUSH = 5;
 export const LEAFY_TREE = 6;
-export const PLANT_GROUPS = 18;
+// Grass tufts and dry stubble (ground-cover.js): one level of detail, drawn only nearby.
+export const GRASS = 7;
+export const PLANT_GROUPS = 19;
 const LOD_OFFSET = [0, 1, null, 2];
 
 // Instance batch group for a kind at a level of detail: 0-3 near, 4-6 mid, 7-9 far, 10 distant
-// rocks, 11 shadows, 12-14 bushes (near, mid, far) and 15-17 leafy trees.
+// rocks, 11 shadows, 12-14 bushes (near, mid, far), 15-17 leafy trees and 18 grass.
 export function plantGroup(kind, lod) {
   if (kind === SHADOW) return 11;
+  if (kind === GRASS) return 18;
   if (kind === ROCK) return lod === 0 ? ROCK : 10;
   if (kind === BUSH) return 12 + lod;
   if (kind === LEAFY_TREE) return 15 + lod;
@@ -151,6 +158,7 @@ export function plantGroupInfo(group) {
   if (group < 4) return { kind: group, lod: 0 };
   if (group === 10) return { kind: ROCK, lod: 1 };
   if (group === 11) return { kind: SHADOW, lod: 0 };
+  if (group === 18) return { kind: GRASS, lod: 0 };
   if (group >= 12) return { kind: group < 15 ? BUSH : LEAFY_TREE, lod: (group - 12) % 3 };
   const lod = group < 7 ? 1 : 2;
   return { kind: [SCRUB, SNAG, CACTUS][(group - 4) % 3], lod };
@@ -166,15 +174,19 @@ const tints = [
   // Leafy plants carry their own colours; this tint runs from fresh green to dusty olive.
   tone => [0.78 + tone * 0.45, 0.92 + tone * 0.16, 0.8 + tone * 0.1],
   tone => [0.78 + tone * 0.45, 0.92 + tone * 0.16, 0.8 + tone * 0.1],
+  // Grass: green for variants 0-1, straw for the stubble (2-3).
+  (tone, variant) => variant < 2
+    ? [0.115 + tone * 0.06, 0.155 + tone * 0.055, 0.045 + tone * 0.025]
+    : [0.3 + tone * 0.1, 0.23 + tone * 0.08, 0.13 + tone * 0.05],
 ];
 
 // Convert scattered plants into per-batch instance matrices (column-major), linear colours and sizes.
 // The worker does this once per chunk so the main thread only copies blocks when it rebatches.
 // Each batch is sorted largest first, so distance culling keeps a prefix.
-export function plantInstances({ scrub, snags, rocks = EMPTY, cacti = EMPTY, bushes = EMPTY, leafyTrees = EMPTY },
+export function plantInstances({ scrub, snags, rocks = EMPTY, cacti = EMPTY, bushes = EMPTY, leafyTrees = EMPTY, grass = EMPTY },
   coarse = false, positions = null) {
   // Indexed by kind; SHADOW has no plants of its own.
-  const groups = [scrub, snags, rocks, cacti, EMPTY, bushes, leafyTrees];
+  const groups = [scrub, snags, rocks, cacti, EMPTY, bushes, leafyTrees, grass];
   // Coarse tiles are always distant, so their plants start at the far level of detail.
   const lod = coarse ? 2 : 0;
   const byBatch = new Map();
@@ -186,9 +198,11 @@ export function plantInstances({ scrub, snags, rocks = EMPTY, cacti = EMPTY, bus
     }
   });
   const batches = [...byBatch.keys()].sort((a, b) => a - b).map(batch => {
-    const plants = byBatch.get(batch).sort((a, b) => b.data[b.i + 4] - a.data[a.i + 4]);
-    const count = plants.length;
     const { kind } = plantGroupInfo(Math.floor(batch / PLANT_VARIANTS));
+    // Grass is shuffled instead, so a prefix is an even thinning for the sparse setting.
+    const order = kind === GRASS ? ({ data, i }) => -scatterRank(data[i], data[i + 2]) : ({ data, i }) => data[i + 4];
+    const plants = byBatch.get(batch).sort((a, b) => order(b) - order(a));
+    const count = plants.length;
     const entry = { batch, kind, lod, variant: batch % PLANT_VARIANTS, count,
       matrices: new Float32Array(count * 16), colors: new Float32Array(count * 3), sizes: new Float32Array(count) };
     plants.forEach(({ data, i, group }, k) => {
@@ -206,7 +220,7 @@ export function plantInstances({ scrub, snags, rocks = EMPTY, cacti = EMPTY, bus
       const tilt = group === ROCK && positions ? groundTilt(positions, data[i], data[i + 2], coarse) : null;
       const [c0, c1, c2] = tilt ? columns.map(tilt) : columns;
       entry.matrices.set([...c0, 0, ...c1, 0, ...c2, 0, data[i], data[i + 1], data[i + 2], 1], k * 16);
-      entry.colors.set(tints[group](tone), k * 3);
+      entry.colors.set(tints[group](tone, data[i + 6]), k * 3);
       entry.sizes[k] = size;
     });
     return entry;
@@ -217,7 +231,7 @@ export function plantInstances({ scrub, snags, rocks = EMPTY, cacti = EMPTY, bus
     groups.forEach((data, kind) => {
       for (let i = 0; i < data.length; i += PLANT_STRIDE) {
         const size = data[i + 4];
-        if ((kind === SCRUB || kind === BUSH) && size < 0.7) continue;
+        if (kind === GRASS || ((kind === SCRUB || kind === BUSH) && size < 0.7)) continue;
         shadows.push({ x: data[i], y: data[i + 1], z: data[i + 2], size, radius: SHADOW_RADIUS[kind] * size, kind });
       }
     });
@@ -239,7 +253,11 @@ export function plantInstances({ scrub, snags, rocks = EMPTY, cacti = EMPTY, bus
   }
   return batches;
 }
-const SHADOW_RADIUS = [0.75, 1.35, 1.05, 0.55, 0, 0.8, 2.3];
+const SHADOW_RADIUS = [0.75, 1.35, 1.05, 0.55, 0, 0.8, 2.3, 0];
+const scatterRank = (x, z) => {
+  const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+};
 
 // A rotation that tips +Y most of the way towards the ground normal under (x, z) in a chunk.
 function groundTilt(positions, x, z, coarse, lean = 0.7) {
