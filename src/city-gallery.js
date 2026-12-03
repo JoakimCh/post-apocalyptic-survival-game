@@ -1,6 +1,6 @@
-import { createCityOutdoors } from './city-outdoors.js?v=ridge-road-1';
-import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=ridge-road-1';
-import { worldCities } from './world-definition.js?v=ridge-road-1';
+import { createCityOutdoors } from './city-outdoors.js?v=ridge-crossing-1';
+import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=ridge-crossing-1';
+import { worldCities } from './world-definition.js?v=ridge-crossing-1';
 
 const byWorld = new WeakMap();
 const lots = [

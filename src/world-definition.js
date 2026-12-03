@@ -1,7 +1,7 @@
-import { planCity } from './city-plan.js?v=ridge-road-1';
-import { mosaicCellAt } from './mosaic-layout.js?v=ridge-road-1';
-import { REGION_SIZE } from './region-warp.js?v=ridge-road-1';
-import { randomAt } from './terrain-noise.js?v=ridge-road-1';
+import { planCity } from './city-plan.js?v=ridge-crossing-1';
+import { mosaicCellAt } from './mosaic-layout.js?v=ridge-crossing-1';
+import { REGION_SIZE } from './region-warp.js?v=ridge-crossing-1';
+import { randomAt } from './terrain-noise.js?v=ridge-crossing-1';
 
 // Each state rolls one of its region names; its cities take names from the list in turn.
 const names = [

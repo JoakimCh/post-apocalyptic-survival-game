@@ -1,5 +1,5 @@
-import { mountainRelief } from './terrain-noise.js?v=ridge-road-1';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=ridge-road-1';
+import { mountainRelief } from './terrain-noise.js?v=ridge-crossing-1';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=ridge-crossing-1';
 
 const SEGMENTS = 96;
 const TAU = 2 * Math.PI;
@@ -13,14 +13,16 @@ export function ridgeRoadPlan(traverse, seed) {
   function point(t, side, bend) {
     const along = lerp(start, end, t);
     const envelope = t === 1 ? 0 : Math.sin(Math.PI * t);
-    const curves = 0.072 * Math.sin(3 * TAU * t + bend) + 0.037 * Math.sin(5 * TAU * t + phase);
-    const depth = envelope * (0.47 + envelope * curves);
+    // Move from one valley to the other, spending more of the route near the ridge.
+    const sweep = t + 0.35 * Math.sin(TAU * t) / TAU;
+    const curves = 0.069 * Math.sin(3 * TAU * t + bend) + 0.036 * Math.sin(5 * TAU * t + phase);
+    const depth = sweep + envelope * curves;
     const cross = flank + (side > 0 ? depth : 1 - depth);
     const u = acrossX ? along : cross;
     const v = acrossX ? cross : along;
     return { u, v, ...worldAtRegion(u, v, seed) };
   }
-  // Compare routes on each face of the ridge. Prefer slopes that support a high bench
+  // Compare crossing both ways along the ridge. Prefer slopes that support a high bench
   // with modest cuts/fill, and avoid routes that cross an especially high spur.
   let best;
   for (const side of [1, -1]) {
@@ -47,7 +49,7 @@ export function ridgeRoadPlan(traverse, seed) {
   }
   const { x, z } = points[SEGMENTS / 2];
   const rise = Math.max(85, Math.min(123, 0.75 * mountainRelief(x, z, seed)));
-  const plan = { acrossX, start, end, points, length, mapLength, rise, side: best.side };
+  const plan = { acrossX, start, end, points, length, mapLength, rise, flank };
   plans.set(traverse, plan);
   return plan;
 }

@@ -9,7 +9,7 @@ import { createWorldDefinition } from '../src/world-definition.js';
 const seed = 20261201;
 const districts = [[1, 0], [1, 1]];
 
-test('ridge roads climb across two cells and keep the driving mesh continuous at both junctions', () => {
+test('ridge roads cross two cells between opposite valleys and meet both highways smoothly', () => {
   const world = createWorldDefinition(seed);
   for (const [dx, dz] of districts) {
     const { traverse, pass } = mosaicDistrictAt(dx, dz, seed);
@@ -20,9 +20,15 @@ test('ridge roads climb across two cells and keep the driving mesh continuous at
     const entry = points[0];
     const exit = points.at(-1);
     assert.ok(plan.length > 1.85 * REGION_SIZE);
+    const cross = point => plan.acrossX ? point.v : point.u;
+    assert.deepEqual([cross(entry), cross(exit)].sort((a, b) => a - b), [traverse.flank, traverse.flank + 1]);
     assert.ok(Math.abs((plan.acrossX ? exit.u - entry.u : exit.v - entry.v) - 1.5) < 0.16);
     const height = point => terrainAt(point.x, point.z, seed, world).height;
-    assert.ok(height(center) > Math.max(height(entry), height(exit)) + 72);
+    const valley = Math.max(height(entry), height(exit));
+    assert.ok(height(center) > valley + 72);
+    const crossed = points.findIndex(point => Math.sign(cross(point) - traverse.flank - 0.5) !==
+      Math.sign(cross(entry) - traverse.flank - 0.5));
+    assert.ok(crossed > 0 && height(points[crossed]) > valley + 70);
     const meshes = new Map();
     let previous;
     for (let i = 1; i < points.length; i++) {
