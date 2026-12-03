@@ -1,5 +1,5 @@
-import { mountainRelief } from './terrain-noise.js?v=towns-1';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=towns-1';
+import { mountainRelief } from './terrain-noise.js?v=ridge-peaks-1';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=ridge-peaks-1';
 
 const SEGMENTS = 192;
 const TURN_POINTS = [
