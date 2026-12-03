@@ -1,4 +1,4 @@
-import { CHUNK_SIZE } from './terrain.js?v=hill-cam-1';
+import { CHUNK_SIZE } from './terrain.js?v=relief-map-1';
 
 export const TERRAIN_DETAIL_END = 380;
 

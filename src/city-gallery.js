@@ -1,5 +1,5 @@
-import { createCityOutdoors } from './city-outdoors.js?v=hill-cam-1';
-import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=hill-cam-1';
+import { createCityOutdoors } from './city-outdoors.js?v=relief-map-1';
+import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=relief-map-1';
 
 const byWorld = new WeakMap();
 const lots = [

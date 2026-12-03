@@ -1,6 +1,6 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=hill-cam-1';
-import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=hill-cam-1';
-import { citySiteAt } from './world-definition.js?v=hill-cam-1';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=relief-map-1';
+import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=relief-map-1';
+import { citySiteAt } from './world-definition.js?v=relief-map-1';
 
 export { noise, randomAt, saltedRandom };
 
@@ -200,6 +200,22 @@ const palette = {
   scrub: [0.17, 0.19, 0.071],
 };
 
+// The ground's linear colour at a point, written to `out` at `offset`. Returns the surface mix.
+export function groundColor(x, z, seed, terrain, normalY, out, offset = 0) {
+  const surface = surfaceAt(x, z, seed, terrain, normalY);
+  const { rock, gravel, scrub } = surface;
+  const tone = 0.82 + 0.27 * noise(x / 112, z / 112, seed ^ 0x7282b);
+  const openGround = 1 - rock - gravel - scrub;
+  const looseSand = Math.max(terrain.wash, 0.15 + 0.56 * noise(x / 93, z / 93, seed ^ 0x76b04));
+  const bedTone = 0.79 + 0.27 * terrain.bedEdge;
+  for (let channel = 0; channel < 3; channel++) {
+    out[offset + channel] = tone * (openGround * mix(palette.hardpan[channel], palette.sand[channel], looseSand) +
+      gravel * palette.gravel[channel] +
+      rock * bedTone * palette.rock[channel] + scrub * palette.scrub[channel]);
+  }
+  return surface;
+}
+
 function makeGrid(stride) {
   const points = [];
   const triangles = [];
@@ -288,11 +304,7 @@ export function buildChunk(cx, cz, seed, coarse = false, region) {
     const nz = sampleHeight(col, row - 1) - sampleHeight(col, row + 1);
     const ny = 2 * STEP;
     const length = Math.hypot(nx, ny, nz);
-    const { rock, gravel, scrub } = surfaceAt(worldX, worldZ, seed, terrain, ny / length);
-    const tone = 0.82 + 0.27 * noise(worldX / 112, worldZ / 112, seed ^ 0x7282b);
-    const openGround = 1 - rock - gravel - scrub;
-    const looseSand = Math.max(terrain.wash, 0.15 + 0.56 * noise(worldX / 93, worldZ / 93, seed ^ 0x76b04));
-    const bedTone = 0.79 + 0.27 * terrain.bedEdge;
+    const { rock, gravel, scrub } = groundColor(worldX, worldZ, seed, terrain, ny / length, colors, index);
     positions.set([x, terrain.height, z], index);
     if (region?.kind === 'mosaic') {
       roadCoordinates.set([terrain.u * REGION_SIZE, terrain.v * REGION_SIZE, Number(terrain.openU), Number(terrain.openV)], i * 2);
@@ -302,11 +314,6 @@ export function buildChunk(cx, cz, seed, coarse = false, region) {
     sampleHorizon(worldX, worldZ, horizon, i * 2);
     normals.set([nx / length, ny / length, nz / length], index);
     weights.set([rock, gravel, scrub], index);
-    for (let channel = 0; channel < 3; channel++) {
-      colors[index + channel] = tone * (openGround * mix(palette.hardpan[channel], palette.sand[channel], looseSand) +
-        gravel * palette.gravel[channel] +
-        rock * bedTone * palette.rock[channel] + scrub * palette.scrub[channel]);
-    }
   }
   return { positions, normals, colors, weights, horizon, roadCoordinates };
 }

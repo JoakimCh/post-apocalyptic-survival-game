@@ -1,16 +1,22 @@
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=hill-cam-1';
-import { createMinimap } from './minimap.js?v=hill-cam-1';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=hill-cam-1';
-import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=hill-cam-1';
-import { roadsideStopAt } from './roadside-sites.js?v=hill-cam-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=hill-cam-1';
-import { stateAt } from './world-definition.js?v=hill-cam-1';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=relief-map-1';
+import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=relief-map-1';
+import { createMinimap } from './minimap.js?v=relief-map-1';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=relief-map-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=relief-map-1';
+import { roadsideStopAt } from './roadside-sites.js?v=relief-map-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=relief-map-1';
+import { stateAt } from './world-definition.js?v=relief-map-1';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
+const RELIEF_WORKER = new URL('./map-worker.js?v=relief-map-1', import.meta.url);
+// Relief tiles are built in a worker and kept, so panning back is instant.
+const MIN_LEVEL = -2;
+const MAX_LEVEL = 4;
+const KEPT_TILES = 600;
 const formatDistance = metres => metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${Math.round(metres / 5) * 5} m`;
 const label = { fuel: 'Fuel stop', motel: 'Motel', diner: 'Diner', works: 'Industrial site' };
-const colors = { grid: '#424c43', road: '#b7a47c', city: '#e5b474', stop: '#cdd0b3' };
+const colors = { grid: '#e8dcc017', road: '#b7a47c', city: '#e5b474', stop: '#cdd0b3' };
 
 export function createWorldMap(definition, playerPosition) {
   const { seed, states } = definition;
@@ -43,6 +49,7 @@ export function createWorldMap(definition, playerPosition) {
   let queued = false;
   const pointers = new Map();
   let dragged = false;
+  const relief = createReliefTiles(seed, () => schedule());
   const cellKey = (u, v) => `${Math.floor(u)},${Math.floor(v)}`;
   const known = point => visited.has(cellKey(point.u, point.v));
   const galleryCity = cityGallerySite(definition);
@@ -181,20 +188,8 @@ export function createWorldMap(definition, playerPosition) {
     const bottom = Math.ceil(center.v + height / (2 * zoom));
     hits = [];
     const inside = p => p.u >= left && p.u <= right && p.v >= top && p.v <= bottom;
-    if (zoom >= 23) {
-      for (let v = top; v < bottom; v++) {
-        for (let u = left; u < right; u++) {
-          const cell = mosaicCellAt(u + 0.5, v + 0.5, seed);
-          context.fillStyle = cell.plain ? '#3b4332' : cell.reservoir ? '#343c34'
-            : cell.missingU !== null || cell.missingV !== null ? '#39342e' : '#2d342b';
-          context.fillRect(px(u), py(v), zoom + 0.5, zoom + 0.5);
-        }
-      }
-    }
-    for (const state of states) {
-      context.fillStyle = '#c49c5420';
-      context.fillRect(px(state.left), py(state.top), (state.right - state.left) * zoom, (state.bottom - state.top) * zoom);
-    }
+    relief.draw(context, zoom, px, py, center.u - width / (2 * zoom), center.v - height / (2 * zoom),
+      center.u + width / (2 * zoom), center.v + height / (2 * zoom));
     if (zoom >= 18) {
       context.beginPath();
       for (let u = left; u <= right; u++) { context.moveTo(px(u), 0); context.lineTo(px(u), height); }
@@ -434,6 +429,95 @@ export function createWorldMap(definition, playerPosition) {
         if (!center) showStates();
         schedule();
       }
+    },
+  };
+}
+
+// Requests the relief tiles a view needs and draws what is ready, filling gaps from coarser tiles.
+function createReliefTiles(seed, ready) {
+  const tiles = new Map();
+  const wanted = [];
+  const waiting = new Set();
+  let worker;
+  let busy = 0;
+  let failed = typeof Worker !== 'function';
+
+  function start() {
+    if (worker || failed) return;
+    try {
+      worker = new Worker(RELIEF_WORKER, { type: 'module' });
+    } catch {
+      failed = true;
+      return;
+    }
+    worker.onerror = () => { failed = true; };
+    worker.onmessage = ({ data: { key, pixels } }) => {
+      busy--;
+      waiting.delete(key);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = TILE_SAMPLES;
+      canvas.getContext('2d').putImageData(new ImageData(pixels, TILE_SAMPLES, TILE_SAMPLES), 0, 0);
+      tiles.set(key, canvas);
+      if (tiles.size > KEPT_TILES) tiles.delete(tiles.keys().next().value);
+      send();
+      ready();
+    };
+  }
+
+  function send() {
+    // Two in flight keeps the worker busy while new views can still jump the queue.
+    while (worker && busy < 2 && wanted.length) {
+      const job = wanted.shift();
+      if (tiles.has(job.key) || waiting.has(job.key)) continue;
+      waiting.add(job.key);
+      busy++;
+      worker.postMessage({ ...job, seed });
+    }
+  }
+
+  function tile(level, tileU, tileV) {
+    const key = `${level}:${tileU}:${tileV}`;
+    const found = tiles.get(key);
+    if (found) {
+      // Keep recently drawn tiles at the end, so the oldest are dropped first.
+      tiles.delete(key);
+      tiles.set(key, found);
+    }
+    return { key, found };
+  }
+
+  return {
+    draw(context, zoom, px, py, left, top, right, bottom) {
+      start();
+      const target = Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, Math.round(Math.log2(TILE_SAMPLES * 2 / zoom))));
+      const backdrop = Math.min(MAX_LEVEL, target + 2);
+      const middleU = (left + right) / 2;
+      const middleV = (top + bottom) / 2;
+      const missing = [];
+      // Coarser levels first, as a backdrop for tiles still being built.
+      for (let level = Math.min(MAX_LEVEL, target + 3); level >= target; level--) {
+        const span = tileSpan(level);
+        for (let tileV = Math.floor(top / span); tileV * span < bottom; tileV++) {
+          for (let tileU = Math.floor(left / span); tileU * span < right; tileU++) {
+            const { key, found } = tile(level, tileU, tileV);
+            if (found) {
+              const x0 = Math.floor(px(tileU * span));
+              const y0 = Math.floor(py(tileV * span));
+              context.drawImage(found, x0, y0, Math.ceil(px((tileU + 1) * span)) - x0, Math.ceil(py((tileV + 1) * span)) - y0);
+            } else if (level === target || level === backdrop) {
+              // A few coarse tiles go first, so the whole view fills quickly.
+              const distance = Math.hypot((tileU + 0.5) * span - middleU, (tileV + 0.5) * span - middleV) -
+                (level === backdrop && level !== target ? 1e6 : 0);
+              missing.push({ key, level, tileU, tileV, distance });
+            }
+          }
+        }
+      }
+      // Build the tiles nearest the middle of the view first; forget requests for earlier views.
+      missing.sort((a, b) => a.distance - b.distance);
+      wanted.length = 0;
+      for (const { key, level, tileU, tileV } of missing) wanted.push({ key, level, tileU, tileV });
+      send();
     },
   };
 }
