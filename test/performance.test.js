@@ -89,7 +89,7 @@ test('worker-built plant matrices match three.js object transforms', () => {
   assert.ok(plantInstances({ scrub, snags: new Float32Array() }, true).every(entry => entry.lod === 2 && entry.batch >= 28));
 });
 
-test('vegetation uses worker-built plant blocks without changing placement', () => {
+test('chunks share a plant batch at their own offsets and the source blocks stay untouched', () => {
   const scene = new THREE.Scene();
   const update = createVegetation(42, scene);
   update.setShadows(false);

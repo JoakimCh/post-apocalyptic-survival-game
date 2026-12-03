@@ -470,16 +470,6 @@ test('succulents and dead wood are scattered, finite, and simpler far away', asy
   }
 });
 
-test('detailed foliage adds leaf cards as a second, textured group', async () => {
-  const { leafyGeometry } = await import('../src/leafy-plants.js');
-  const simple = leafyGeometry(1, 0, true, 0);
-  const detailed = leafyGeometry(1, 0, true, 0, true);
-  assert.equal(simple.groups.length, 0);
-  assert.equal(detailed.groups.length, 2);
-  assert.equal(detailed.groups[1].materialIndex, 1);
-  assert.equal(detailed.getAttribute('uv').count, detailed.getAttribute('position').count);
-});
-
 test('tumbleweeds roll downwind over open ground and start again upwind', async () => {
   const { createTumbleweeds, WIND_DIRECTION, gustAt } = await import('../src/tumbleweeds.js');
   const { createWorldDefinition } = await import('../src/world-definition.js');
@@ -540,10 +530,17 @@ test('a trees-only coarse tile holds just dead and living trees', async () => {
   assert.ok(entries.length > 0 && entries.every(entry => entry.kind === SNAG || entry.kind === LEAFY_TREE));
 });
 
-test('large leaves draw three cards per clump, detailed leaves five', async () => {
+test('leaf cards are a second, textured group: three per clump for large leaves, five for detailed', async () => {
   const { leafyGeometry, leafCardTexture } = await import('../src/leafy-plants.js');
-  const cardTriangles = style => leafyGeometry(1, 0, true, 0, style).groups[1].count / 3;
-  assert.equal(cardTriangles('large') * 5, cardTriangles('fine') * 3);
+  assert.equal(leafyGeometry(1, 0, true, 0).groups.length, 0);
+  const cards = style => leafyGeometry(1, 0, true, 0, style);
+  for (const style of ['large', 'fine']) {
+    const geometry = cards(style);
+    assert.equal(geometry.groups.length, 2);
+    assert.equal(geometry.groups[1].materialIndex, 1);
+    assert.equal(geometry.getAttribute('uv').count, geometry.getAttribute('position').count);
+  }
+  assert.equal(cards('large').groups[1].count * 5, cards('fine').groups[1].count * 3);
   assert.equal(leafCardTexture('large').image.width, 128);
   assert.equal(leafCardTexture('fine').image.width, 256);
 });
