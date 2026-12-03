@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CHUNK_SIZE, indices } from './terrain.js?v=rivers-2';
-import { RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=rivers-2';
+import { CHUNK_SIZE, indices } from './terrain.js?v=rivers-3';
+import { RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=rivers-3';
 
 export const PHYSICS_STEP = 1 / 60;
 const TRIANGLES = Uint32Array.from(indices);
@@ -66,7 +66,13 @@ export function createPhysicsWorld({ origin = { x: 0, z: 0 }, extraColliders = (
         .setTranslation(p.x, p.y, p.z).setRotation(yawRotation(obstacle.yaw, obstacle.pitch)).setFriction(0.72));
       roadsideHandles.add(collider.handle);
     }
-    for (const rail of chunk.guardrails ?? []) {
+    for (const bridge of chunk.bridgeDecks ?? []) {
+      const p = at(bridge.center.x, 0, bridge.center.z);
+      const deck = RAPIER.ColliderDesc.trimesh(bridge.positions, bridge.indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES);
+      add(deck.setTranslation(p.x, p.y, p.z).setFriction(0.8));
+    }
+    const bridgeRails = chunk.bridgeDecks?.flatMap(bridge => bridge.rails) ?? [];
+    for (const rail of [...(chunk.guardrails ?? []), ...bridgeRails]) {
       const span = railSpan(rail);
       const p = at(span.x, span.y - 0.17, span.z);
       add(RAPIER.ColliderDesc.cuboid(RAIL_WIDTH / 2, 0.40, span.length / 2 + 0.03)

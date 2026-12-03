@@ -1,11 +1,12 @@
-import { riverRoadClosed } from './river-road-layout.js?v=rivers-2';
-import { riverAt } from './river-plan.js?v=rivers-2';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=rivers-2';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=rivers-2';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=rivers-2';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=rivers-2';
-import { pointToStreet } from './city-plan.js?v=rivers-2';
-import { citiesNear } from './world-definition.js?v=rivers-2';
+import { bridgeAtRegion } from './river-bridge.js?v=rivers-3';
+import { riverRoadClosed } from './river-road-layout.js?v=rivers-3';
+import { riverAt } from './river-plan.js?v=rivers-3';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=rivers-3';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=rivers-3';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=rivers-3';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=rivers-3';
+import { pointToStreet } from './city-plan.js?v=rivers-3';
+import { citiesNear } from './world-definition.js?v=rivers-3';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
@@ -231,8 +232,17 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     submerged ||= cross < 1;
     shore = Math.max(shore, 1 - blend(0.98, 2.2, cross));
   }
+  const bridgeHit = cell && bridgeAtRegion(u, v, seed);
+  if (bridgeHit) {
+    const { bridge, along, cross } = bridgeHit;
+    const end = along - bridge.halfSpan;
+    const road = 1 - blend(ROAD_BED_HALF_WIDTH, 25, cross);
+    // Grade the dry approaches, leaving the channel below the central deck intact.
+    const approach = blend(-8, 0, end) * (1 - blend(0, bridge.approach, end));
+    height = mix(height, bridge.level, approach * road);
+  }
   return { height, site: Math.max(site, cityBlend), city, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance,
-    openU, openV, submerged, shore,
+    openU, openV: openV && !(bridgeHit && bridgeHit.along < bridgeHit.bridge.halfSpan), submerged, shore,
     street: ridgeRoad && (!street || ridgeRoad.distance < street.distance)
       ? { ...ridgeRoad, half: ROAD_HALF_WIDTH, lined: true } : street };
 }

@@ -1,8 +1,8 @@
-import { useEmptyPixels } from './foreground.js?v=rivers-2';
+import { useEmptyPixels } from './foreground.js?v=rivers-3';
 import * as THREE from 'three';
-import { HORIZON_GRID_STEP } from './terrain.js?v=rivers-2';
-import { terrainDistanceFade } from './terrain-fade.js?v=rivers-2';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=rivers-2';
+import { HORIZON_GRID_STEP } from './terrain.js?v=rivers-3';
+import { terrainDistanceFade } from './terrain-fade.js?v=rivers-3';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=rivers-3';
 
 const GRID_STEP = HORIZON_GRID_STEP;
 const HALF_WIDTH = 4096;

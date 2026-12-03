@@ -1,13 +1,14 @@
-import { galleryPropColliders } from './city-gallery.js?v=rivers-2';
-import { createCityStreet } from './city-street.js?v=rivers-2';
+import { bridgeDeckHeight, bridgeDecksForChunk, riverBridges } from './river-bridge.js?v=rivers-3';
+import { galleryPropColliders } from './city-gallery.js?v=rivers-3';
+import { createCityStreet } from './city-street.js?v=rivers-3';
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=rivers-2';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=rivers-2';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=rivers-2';
-import { ChunkStream } from './stream.js?v=rivers-2';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=rivers-2';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=rivers-3';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=rivers-3';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight, regionAtWorld } from './terrain.js?v=rivers-3';
+import { ChunkStream } from './stream.js?v=rivers-3';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=rivers-3';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=rivers-2', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=rivers-3', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.
@@ -60,6 +61,7 @@ function createCoarseBatch(material, foreground) {
 }
 
 export function createTerrainScene({ seed, region, foreground, materials, vehicleModel, roadsideModel, radius, pavementLight, cityLamps, onFailure }) {
+  const bridges = riverBridges(seed);
   const objectChunks = new Set();
   const detailedChunks = new Set();
   const roadsideChunks = new Set();
@@ -115,6 +117,9 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     const z = cz * CHUNK_SIZE;
     const geometry = terrainGeometry(data);
     const chunk = { x, z, coarse, coarseProps, coarseTrees, plants, positions, wrecks, guardrails };
+    if (!coarse && bridges.length) {
+      chunk.bridgeDecks = bridgeDecksForChunk(bridges, x, z, CHUNK_SIZE);
+    }
     // Children such as buildings and wrecks hang off an anchor at the chunk origin.
     let anchor;
     if (coarse) {
@@ -247,6 +252,14 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     },
 
     groundAt(x, z) {
+      if (bridges.length) {
+        const near = bridges.some(({ center }) => Math.abs(x - center.x) < 100 && Math.abs(z - center.z) < 100);
+        if (near) {
+          const { u, v } = regionAtWorld(x, z, seed);
+          const deck = bridgeDeckHeight(u, v, seed);
+          if (deck !== undefined) return deck;
+        }
+      }
       const chunk = stream.active.get(`${Math.floor(x / CHUNK_SIZE)},${Math.floor(z / CHUNK_SIZE)}`);
       return chunk ? meshHeight(chunk.positions, x - chunk.x, z - chunk.z, chunk.coarse) : heightAt(x, z, seed, region);
     },

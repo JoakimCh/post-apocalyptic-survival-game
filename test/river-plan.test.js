@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { bridgeDeckHeight, bridgeDecksForChunk, riverBridges } from '../src/river-bridge.js';
+import { createPhysicsWorld, loadRapier, PHYSICS_STEP } from '../src/physics-world.js';
 import { riverAt, riverPlan } from '../src/river-plan.js';
 import { mosaicRoadOpen } from '../src/mosaic-layout.js';
 import { nearestRoad, planRoadRoute, waypointRoads } from '../src/road-navigation.js';
-import { terrainAt, worldAtRegion } from '../src/terrain.js';
+import { CHUNK_SIZE, REGION_SIZE, buildChunk, terrainAt, worldAtRegion } from '../src/terrain.js';
 import { createWorldDefinition } from '../src/world-definition.js';
 
 const seed = 20261201;
@@ -41,4 +43,46 @@ test('the river replaces a valley highway and leaves the neighboring riverside r
   assert.equal(mosaicRoadOpen(12, -10.5, false, seed), true);
   assert.ok(!sample(12, -10.5).submerged && sample(12, -10.5).roadDistance < 0.02);
   assert.ok(sample(12.10, -10.5).submerged);
+});
+
+test('both bridge decks carry road traffic above the riverbed and join their approaches', async () => {
+  await loadRapier();
+  const world = createWorldDefinition(seed);
+  const bridges = riverBridges(seed);
+  assert.equal(bridges.length, 2);
+  for (const bridge of bridges) {
+    const { center, lane, u, level, halfSpan } = bridge;
+    const river = riverAt(center.x, center.z, seed);
+    assert.ok(level - river.level > 6);
+    assert.ok(terrainAt(center.x, center.z, seed, world).submerged);
+    assert.ok(mosaicRoadOpen(u, lane, true, seed));
+    const start = { u: Math.floor(u), v: lane };
+    const finish = { u: start.u + 1, v: lane };
+    const route = planRoadRoute(nearestRoad(start, seed), waypointRoads(finish, seed), seed);
+    assert.ok(route.every(p => p.v === lane));
+    assert.deepEqual(route.at(-1), finish);
+    for (const side of [-1, 1]) {
+      const junction = u + side * (halfSpan + 2) / REGION_SIZE;
+      const approach = worldAtRegion(junction + side / REGION_SIZE, lane, seed);
+      const grade = terrainAt(approach.x, approach.z, seed, world).height;
+      assert.equal(bridgeDeckHeight(junction - side * 0.5 / REGION_SIZE, lane, seed), level);
+      assert.ok(Math.abs(grade - level) < 0.2);
+    }
+    const cx = Math.floor(center.x / CHUNK_SIZE);
+    const cz = Math.floor(center.z / CHUNK_SIZE);
+    const x = cx * CHUNK_SIZE;
+    const z = cz * CHUNK_SIZE;
+    const { positions } = buildChunk(cx, cz, seed, false, world);
+    const bridgeDecks = bridgeDecksForChunk(bridges, x, z, CHUNK_SIZE);
+    const chunks = new Map([[`${cx},${cz}`, { x, z, positions, bridgeDecks }]]);
+    const physics = createPhysicsWorld({ origin: center });
+    try {
+      physics.sync([center], chunks);
+      physics.step(PHYSICS_STEP);
+      const hit = physics.castDown(center.x, level + 2, center.z, 15);
+      assert.ok(hit && Math.abs(hit.y - level) < 0.02);
+    } finally {
+      physics.dispose();
+    }
+  }
 });

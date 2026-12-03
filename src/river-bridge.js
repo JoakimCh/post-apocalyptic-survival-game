@@ -1,0 +1,66 @@
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=rivers-3';
+import { riverPlan } from './river-plan.js?v=rivers-3';
+import { PILOT_BRIDGE_CROSSINGS, PILOT_RIVER_SEED } from './river-road-layout.js?v=rivers-3';
+
+export const BRIDGE_HALF_WIDTH = 5.8;
+const mix = (a, b, t) => a + (b - a) * t;
+const NO_BRIDGES = [];
+let pilotBridges;
+
+export function riverBridges(seed) {
+  if (seed !== PILOT_RIVER_SEED) return NO_BRIDGES;
+  const river = riverPlan(seed);
+  pilotBridges ??= PILOT_BRIDGE_CROSSINGS.map(({ lane, start, halfSpan, approach }) => {
+    const i = river.points.findIndex((b, i, points) => {
+      const a = points[i - 1];
+      return a && a.v < lane && b.v >= lane && b.u >= start && b.u < start + 1;
+    });
+    const a = river.points[i - 1];
+    const b = river.points[i];
+    const fraction = (lane - a.v) / (b.v - a.v);
+    const u = mix(a.u, b.u, fraction);
+    const level = mix(a.level, b.level, fraction) + 6.5;
+    const center = worldAtRegion(u, lane, seed);
+    const sections = Math.ceil((halfSpan * 2 + 4) / 4);
+    const rows = [];
+    const rails = [];
+    const positions = [];
+    const indices = [];
+    for (let row = 0; row <= sections; row++) {
+      // Overlap the graded approaches by two metres at each end.
+      const along = u + mix(-halfSpan - 2, halfSpan + 2, row / sections) / REGION_SIZE;
+      const edges = [1, -1].map(side => ({
+        ...worldAtRegion(along, lane + side * BRIDGE_HALF_WIDTH / REGION_SIZE, seed), y: level,
+      }));
+      rows.push(edges);
+      positions.push(...edges.flatMap(({ x, y, z }) => [x - center.x, y, z - center.z]));
+      if (!row) continue;
+      const k = 2 * (row - 1);
+      indices.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
+      for (let side = 0; side < 2; side++) rails.push({ a: rows[row - 1][side], b: edges[side] });
+    }
+    return { u, lane, halfSpan, approach, level, center, rails, rows,
+      positions: Float32Array.from(positions), indices: Uint32Array.from(indices) };
+  });
+  return pilotBridges;
+}
+
+export function bridgeAtRegion(u, v, seed) {
+  for (const bridge of riverBridges(seed)) {
+    const cross = Math.abs(v - bridge.lane) * REGION_SIZE;
+    if (cross >= 25) continue;
+    const along = Math.abs(u - bridge.u) * REGION_SIZE;
+    if (along <= bridge.halfSpan + bridge.approach) return { bridge, along, cross };
+  }
+  return null;
+}
+
+export function bridgeDeckHeight(u, v, seed) {
+  const hit = bridgeAtRegion(u, v, seed);
+  if (hit && hit.along <= hit.bridge.halfSpan + 2 && hit.cross <= BRIDGE_HALF_WIDTH) return hit.bridge.level;
+}
+
+export function bridgeDecksForChunk(bridges, x, z, size) {
+  return bridges.filter(({ center }) =>
+    center.x >= x && center.x < x + size && center.z >= z && center.z < z + size);
+}

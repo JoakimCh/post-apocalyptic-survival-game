@@ -1,8 +1,8 @@
-import { mosaicDistrictAt, reservoirDistance } from './mosaic-layout.js?v=rivers-2';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=rivers-2';
-import { noise } from './terrain-noise.js?v=rivers-2';
+import { mosaicDistrictAt, reservoirDistance } from './mosaic-layout.js?v=rivers-3';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=rivers-3';
+import { noise } from './terrain-noise.js?v=rivers-3';
 
-import { PILOT_RIVER_SEED } from './river-road-layout.js?v=rivers-2';
+import { PILOT_RIVER_SEED } from './river-road-layout.js?v=rivers-3';
 const INDEX_SIZE = 256;
 const CHANNEL_REACH = 72;
 export const RIVER_HALF_WIDTH = 17;
