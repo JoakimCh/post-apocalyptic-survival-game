@@ -1,4 +1,4 @@
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, randomAt, surfaceAt, terrainAt } from './terrain.js?v=desert-plants-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, randomAt, surfaceAt, terrainAt } from './terrain.js?v=wind-1';
 
 // Runs in the terrain worker, so no three.js here; the tuft mesh is in leafy-plants.js.
 // Grass tufts on green ground and a little dry stubble on open ground. Each tuft is a fan of

@@ -1,4 +1,4 @@
-import { CHUNK_SIZE } from './terrain.js?v=desert-plants-1';
+import { CHUNK_SIZE } from './terrain.js?v=wind-1';
 
 const chunkKey = (x, z) => `${x},${z}`;
 const chunkDetail = chunk => chunk.coarseProps ? 2 : chunk.coarse ? 1 : 0;

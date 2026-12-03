@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { BUSH, CACTUS, DEADWOOD, GRASS, LEAFY_TREE, SUCCULENT, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=desert-plants-1';
-import { tubeGeometry } from './plant-mesh.js?v=desert-plants-1';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=desert-plants-1';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=desert-plants-1';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=desert-plants-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=desert-plants-1';
-import { applyLantern } from './lantern.js?v=desert-plants-1';
-import { leafyGeometry, tuftGeometry } from './leafy-plants.js?v=desert-plants-1';
-import { deadwoodGeometry, succulentGeometry } from './desert-plants.js?v=desert-plants-1';
-import { GROUND_COVER_DISTANCE, GROUND_COVER_SHARE } from './ground-cover.js?v=desert-plants-1';
+import { BUSH, CACTUS, DEADWOOD, GRASS, LEAFY_TREE, SUCCULENT, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=wind-1';
+import { tubeGeometry } from './plant-mesh.js?v=wind-1';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=wind-1';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=wind-1';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=wind-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=wind-1';
+import { applyLantern } from './lantern.js?v=wind-1';
+import { leafyGeometry, tuftGeometry } from './leafy-plants.js?v=wind-1';
+import { deadwoodGeometry, succulentGeometry } from './desert-plants.js?v=wind-1';
+import { GROUND_COVER_DISTANCE, GROUND_COVER_SHARE } from './ground-cover.js?v=wind-1';
 
 // Plants switch to the mid shapes (no twigs, fewer sides) and then the far shapes (three-sided,
 // straightened side branches) at these distances from the camera's tile.
@@ -132,12 +132,21 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           plantHeight = position.y;
           ${sway ? `
-          // Bend more towards the tips; each plant has its own phase.
+          // Gust fronts roll across the land along the wind: plants lean as one passes and sway
+          // back between them, so a field moves in waves. Bend more towards the tips.
           vec2 rootXZ = (modelMatrix * instanceMatrix[3]).xz;
-          float phase = dot(rootXZ, vec2(0.13, 0.071));
+          vec2 windDir = vec2(0.86, 0.5);
+          float along = dot(rootXZ, windDir);
+          float front = 0.5 + 0.5 * sin(along * 0.045 - windTime * 0.55);
+          front *= 0.65 + 0.35 * sin(dot(rootXZ, vec2(-0.5, 0.86)) * 0.021 + windTime * 0.13);
+          float sway = sin(windTime * 1.6 + along * 0.15) + 0.45 * sin(windTime * 3.3 + along * 0.26 + rootXZ.y * 0.05);
           float height = clamp(position.y, 0.0, 1.6);
-          float gust = sin(windTime * 1.6 + phase) + 0.45 * sin(windTime * 3.3 + phase * 1.7);
-          transformed.xz += vec2(0.034, 0.02) * windStrength * height * height * gust${grass ? ' * 6.0' : ''};` : ''}
+          float bend = windStrength * height * height * (0.04 * (0.35 + front * front) * sway + 0.05 * front * front);
+          transformed.xz += windDir * bend${grass ? ' * 6.0' : ''};
+          ${kind === 'leafy' || grass ? `
+          // Leaves and blades flutter quickly, more in a gust.
+          float flutter = sin(windTime * 11.0 + dot(position.xz, vec2(9.0, 7.0)) + along) * windStrength * (0.3 + front);
+          transformed += vec3(0.6, 1.0, 0.4) * flutter * ${grass ? '0.012 * height' : '0.014 * smoothstep(0.3, 1.5, position.y)'};` : ''}` : ''}
           ${rock ? `
           rockWorld = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
           rockNormal = normalize(mat3(modelMatrix * instanceMatrix) * objectNormal);
