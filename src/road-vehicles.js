@@ -1,11 +1,11 @@
-import { roadsideBlocksMove } from './roadside-sites.js?v=dog-2';
-import { mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=dog-2';
+import { roadsideBlocksMove } from './roadside-sites.js?v=simple-roads-1';
+import { mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=simple-roads-1';
 import {
   CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, heightAt,
   raisedRoad, randomAt, regionAtWorld, worldAtRegion,
-} from './terrain.js?v=dog-2';
+} from './terrain.js?v=simple-roads-1';
 
-import { TOP_SPEED } from './drivetrain.js?v=dog-2';
+import { TOP_SPEED } from './drivetrain.js?v=simple-roads-1';
 
 const SLOTS_PER_ROAD = 8;
 export const CAR_WIDTH = 1.8;

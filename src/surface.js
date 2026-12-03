@@ -1,9 +1,9 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=dog-2';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=simple-roads-1';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=dog-2';
-import { terrainDistanceFade } from './terrain-fade.js?v=dog-2';
-import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=dog-2';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=dog-2';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=simple-roads-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=simple-roads-1';
+import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=simple-roads-1';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=simple-roads-1';
 
 function createSurfacePattern(seed, variant) {
   const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);
@@ -15,7 +15,9 @@ function createSurfacePattern(seed, variant) {
   return texture;
 }
 
-export function createTerrainMaterials(seed, drawDistance, horizonColor, region) {
+// roads: 'detailed' draws worn asphalt with cracks, repairs and edge lines; 'simple' keeps the
+// older, cheaper road (flat asphalt, centre dashes, washouts). setRoads swaps it at runtime.
+export function createTerrainMaterials(seed, drawDistance, horizonColor, region, roads = 'detailed') {
   const pattern = createSurfacePattern(seed, 0);
   const variantPattern = createSurfacePattern(seed, 1);
   const mosaic = region?.kind === 'mosaic';
@@ -23,7 +25,8 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region)
 
   function create(detailed) {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-    material.customProgramCacheKey = () => `terrain-${detailed ? 'close' : 'middle'}-${region?.kind ?? 'classic'}`;
+    material.customProgramCacheKey = () => `terrain-${detailed ? 'close' : 'middle'}-${region?.kind ?? 'classic'}-${roads}`;
+    if (roads === 'simple') material.defines = { SIMPLE_ROADS: '' };
     const roadType = region ? 'vec4' : 'vec2';
     material.onBeforeCompile = shader => {
       shader.uniforms.drawDistance = drawDistance;
@@ -65,7 +68,11 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region)
           vec4 roadGrain = texture2D(roadPattern, wearUV);
           float stain = texture2D(roadPattern, wearUV * 0.26).b;
           float shoulder = 1.0 - smoothstep(${ROAD_HALF_WIDTH}, ${ROAD_HALF_WIDTH + ROAD_SHOULDER} + edgeAA, edgeDistance);
+          #ifdef SIMPLE_ROADS
+          float asphaltEdge = ${ROAD_HALF_WIDTH} + (stain - 0.58) * 0.34;
+          #else
           float asphaltEdge = ${ROAD_HALF_WIDTH} + (stain - 0.58) * 0.34 + (roadGrain.g - 0.5) * 0.22;
+          #endif
           float asphalt = 1.0 - smoothstep(asphaltEdge - edgeAA, asphaltEdge + edgeAA, edgeDistance);
 
           // A single seeded event per occupied interval keeps damage off most of the road.
@@ -86,6 +93,22 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region)
             washout = 1.0 - smoothstep(0.90 - washoutAA, 1.00 + washoutAA, shape);
             fracture = (1.0 - smoothstep(0.02, 0.12, abs(shape - 1.12))) * (1.0 - washout);
           }
+          #ifdef SIMPLE_ROADS
+          // Simple road: flat worn asphalt and a dashed centre line.
+          vec3 pavement = vec3(0.123, 0.117, 0.109) +
+            vec3((stain - 0.53) * 0.052 + (roadGrain.r - 0.5) * 0.038);
+          pavement *= 1.0 - 0.26 * fracture * (1.0 - smoothstep(35.0, 130.0, terrainDistance));
+          float dash = mod(along, 9.0);
+          float stripeWidth = max(0.09, edgeAA * 0.65);
+          float paint = (1.0 - smoothstep(0.04, stripeWidth + 0.08, edgeDistance)) *
+            smoothstep(2.6, 2.8, dash) * (1.0 - smoothstep(6.55, 6.75, dash));
+          paint *= smoothstep(7.0, 11.0, junctionClearance) *
+            mix(0.67, 0.97, roadGrain.r) * (1.0 - smoothstep(95.0, 320.0, terrainDistance));
+          pavement = mix(pavement, vec3(0.63, 0.46, 0.080), paint);
+          vec3 sand = diffuseColor.rgb * (0.94 + roadGrain.r * 0.13);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.88, shoulder * 0.50);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(pavement, sand, washout), asphalt);
+          #else
           // Sun-bleached asphalt: broad blotches, and fine aggregate that fades out with distance.
           // (The pattern's R channel is sand ripples, so it stays off the asphalt.)
           float near = 1.0 - smoothstep(25.0, 90.0, terrainDistance);
@@ -155,6 +178,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region)
           vec3 sand = diffuseColor.rgb * (0.95 + roadGrain.g * 0.10);
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.88, shoulder * 0.50);
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(pavement, sand, max(washout, edgeSand * 0.9)), asphalt);
+          #endif
         }
         diffuseColor.rgb = mix(diffuseColor.rgb, horizonTint, terrainLod);
       `, '(TERRAIN_MODEL * vec4(transformed, 1.0)).xyz');
@@ -280,5 +304,14 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region)
     return material;
   }
 
-  return { detailed: create(true), coarse: create(false), patterns: [pattern, variantPattern] };
+  const materials = { detailed: create(true), coarse: create(false), patterns: [pattern, variantPattern] };
+  materials.setRoads = next => {
+    if (next === roads) return;
+    roads = next;
+    for (const material of [materials.detailed, materials.coarse]) {
+      material.defines = roads === 'simple' ? { SIMPLE_ROADS: '' } : {};
+      material.needsUpdate = true;
+    }
+  };
+  return materials;
 }

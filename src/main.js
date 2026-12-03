@@ -1,43 +1,43 @@
-import { createCityLighting } from './city-lighting.js?v=dog-2';
-import { createCityLampUniforms } from './city-lamps.js?v=dog-2';
-import { cityGallery, galleryLink } from './city-gallery.js?v=dog-2';
-import { Foreground } from './foreground.js?v=dog-2';
-import { createCarHeadlights } from './car-headlights.js?v=dog-2';
-import { createWorldDefinition } from './world-definition.js?v=dog-2';
-import { createWorldMap } from './world-map.js?v=dog-2';
-import { createRoadsideModels } from './roadside-models.js?v=dog-2';
-import { roadsideStopAt } from './roadside-sites.js?v=dog-2';
-import { createMosaicWater } from './mosaic-features.js?v=dog-2';
+import { createCityLighting } from './city-lighting.js?v=simple-roads-1';
+import { createCityLampUniforms } from './city-lamps.js?v=simple-roads-1';
+import { cityGallery, galleryLink } from './city-gallery.js?v=simple-roads-1';
+import { Foreground } from './foreground.js?v=simple-roads-1';
+import { createCarHeadlights } from './car-headlights.js?v=simple-roads-1';
+import { createWorldDefinition } from './world-definition.js?v=simple-roads-1';
+import { createWorldMap } from './world-map.js?v=simple-roads-1';
+import { createRoadsideModels } from './roadside-models.js?v=simple-roads-1';
+import { roadsideStopAt } from './roadside-sites.js?v=simple-roads-1';
+import { createMosaicWater } from './mosaic-features.js?v=simple-roads-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=dog-2';
-import { createTerrainMaterials } from './surface.js?v=dog-2';
-import { createVegetation } from './vegetation.js?v=dog-2';
-import { createAtmosphere } from './sky.js?v=dog-2';
-import { createDistantTerrain } from './distant-terrain.js?v=dog-2';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=dog-2';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=dog-2';
-import { createVehicleModels } from './vehicle-models.js?v=dog-2';
-import { createCarAudio } from './car-audio.js?v=dog-2';
-import { createDrivetrain } from './drivetrain.js?v=dog-2';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=dog-2';
-import { createTerrainScene } from './terrain-scene.js?v=dog-2';
-import { createExplorerInput } from './input.js?v=dog-2';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=dog-2';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=dog-2';
-import { createBlobShadow } from './blob-shadows.js?v=dog-2';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=dog-2';
-import { createSurvivor } from './survivor-model.js?v=dog-2';
-import { createSurvivorAnimator } from './survivor-animation.js?v=dog-2';
-import { createSurvivorController } from './survivor-controller.js?v=dog-2';
-import { createDog } from './dog-model.js?v=dog-2';
-import { createDogAnimator } from './dog-animation.js?v=dog-2';
-import { createDogController } from './dog-controller.js?v=dog-2';
-import { findCarSpot } from './car-summon.js?v=dog-2';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=dog-2';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=simple-roads-1';
+import { createTerrainMaterials } from './surface.js?v=simple-roads-1';
+import { createVegetation } from './vegetation.js?v=simple-roads-1';
+import { createAtmosphere } from './sky.js?v=simple-roads-1';
+import { createDistantTerrain } from './distant-terrain.js?v=simple-roads-1';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=simple-roads-1';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=simple-roads-1';
+import { createVehicleModels } from './vehicle-models.js?v=simple-roads-1';
+import { createCarAudio } from './car-audio.js?v=simple-roads-1';
+import { createDrivetrain } from './drivetrain.js?v=simple-roads-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=simple-roads-1';
+import { createTerrainScene } from './terrain-scene.js?v=simple-roads-1';
+import { createExplorerInput } from './input.js?v=simple-roads-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=simple-roads-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=simple-roads-1';
+import { createBlobShadow } from './blob-shadows.js?v=simple-roads-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=simple-roads-1';
+import { createSurvivor } from './survivor-model.js?v=simple-roads-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=simple-roads-1';
+import { createSurvivorController } from './survivor-controller.js?v=simple-roads-1';
+import { createDog } from './dog-model.js?v=simple-roads-1';
+import { createDogAnimator } from './dog-animation.js?v=simple-roads-1';
+import { createDogController } from './dog-controller.js?v=simple-roads-1';
+import { findCarSpot } from './car-summon.js?v=simple-roads-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=simple-roads-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=dog-2';
+} from './explorer-url.js?v=simple-roads-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -168,7 +168,7 @@ function start() {
     resize();
   }
 
-  const materials = createTerrainMaterials(seed, drawDistance, horizonColor, region);
+  const materials = createTerrainMaterials(seed, drawDistance, horizonColor, region, graphics.roads);
   foreground.prepare(materials.coarse);
   foreground.prepare(materials.detailed);
   const updateVegetation = createVegetation(seed, foreground, { patterns: materials.patterns });
@@ -241,10 +241,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=dog-2');
+    vehiclePhysics = await import('./rapier-driving.js?v=simple-roads-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=dog-2');
-    const { plantColliders } = await import('./plant-colliders.js?v=dog-2');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=simple-roads-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=simple-roads-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -465,6 +465,13 @@ function start() {
   cityLampsSelect.addEventListener('change', () => {
     graphics.cityLamps = Number(cityLampsSelect.value);
     saveGraphics(graphics);
+  });
+  const roadsSelect = $('#roads-setting');
+  roadsSelect.value = graphics.roads;
+  roadsSelect.addEventListener('change', () => {
+    graphics.roads = roadsSelect.value;
+    saveGraphics(graphics);
+    materials.setRoads(graphics.roads);
   });
   for (const [key, id] of [['shadows', '#setting-shadows'], ['sway', '#setting-sway'], ['detail', '#setting-detail'], ['antialias', '#setting-antialias']]) {
     const box = $(id);

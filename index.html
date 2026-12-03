@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=dog-2">
+  <link rel="stylesheet" href="./src/style.css?v=simple-roads-1">
   <script type="importmap">
     {
       "imports": {
@@ -78,6 +78,11 @@
               <select id="city-lamps-setting">
                 <option value="8">8 nearest</option>
                 <option value="4">4 nearest (faster)</option>
+              </select>
+              <label for="roads-setting">Road surface</label>
+              <select id="roads-setting">
+                <option value="detailed">Detailed</option>
+                <option value="simple">Simple (faster)</option>
               </select>
             </div>
             <fieldset class="graphics-toggles">
@@ -204,6 +209,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=dog-2"></script>
+  <script type="module" src="./src/main.js?v=simple-roads-1"></script>
 </body>
 </html>

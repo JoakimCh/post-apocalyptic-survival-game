@@ -1,10 +1,10 @@
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=dog-2';
-import { createMinimap } from './minimap.js?v=dog-2';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=dog-2';
-import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=dog-2';
-import { roadsideStopAt } from './roadside-sites.js?v=dog-2';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=dog-2';
-import { stateAt } from './world-definition.js?v=dog-2';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=simple-roads-1';
+import { createMinimap } from './minimap.js?v=simple-roads-1';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=simple-roads-1';
+import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=simple-roads-1';
+import { roadsideStopAt } from './roadside-sites.js?v=simple-roads-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=simple-roads-1';
+import { stateAt } from './world-definition.js?v=simple-roads-1';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;

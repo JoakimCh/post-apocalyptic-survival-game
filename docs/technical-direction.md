@@ -37,7 +37,7 @@ The city site is a fixed gallery of five lots (`city-gallery.js`) around a main 
 
 ## Road surface
 
-Roads outside the city are drawn in the terrain shader (`surface.js`) from each vertex's road coordinates. The asphalt is sun-bleached grey with fine aggregate that fades with distance, lighter wheel paths and a dark oil streak in each lane, seeded repair patches, thermal cracks across the road (some sealed with tar) and an occasional crack along the centre joint. Thin lines fade rather than widen once they are narrower than a pixel. The dashed centre line and white edge lines are scuffed, sand blows over the ragged edges, and seeded washouts break the road in places. The road shading only runs within a few metres of a road.
+Roads outside the city are drawn in the terrain shader (`surface.js`) from each vertex's road coordinates. The asphalt is sun-bleached grey with fine aggregate that fades with distance, lighter wheel paths and a dark oil streak in each lane, seeded repair patches, thermal cracks across the road (some sealed with tar) and an occasional crack along the centre joint. Thin lines fade rather than widen once they are narrower than a pixel. The dashed centre line and white edge lines are scuffed, sand blows over the ragged edges, and seeded washouts break the road in places. The road shading only runs within a few metres of a road. The Graphics tab's **Road surface: Simple** compiles the shader with `SIMPLE_ROADS`, which keeps only the flat asphalt, centre dashes and washouts for slower GPUs.
 
 ## Vehicle physics
 
