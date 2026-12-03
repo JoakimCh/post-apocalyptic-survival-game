@@ -1,4 +1,4 @@
-import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=ridge-crossing-1';
+import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=ridge-switchbacks-1';
 
 export const DISTRICT_SIZE = 3;
 const MERGED = 1;
@@ -39,8 +39,8 @@ export function mosaicDistrictAt(dx, dz, seed) {
   } : null;
   const traverse = !pass && saltedRandom(dx, dz, seed, 0xb6408) < 0.32 ? {
     acrossX: alongU,
-    start: (alongU ? ridgeU : ridgeV) + 0.21 + 0.11 * pick(0x791f1),
-    end: (alongU ? ridgeU : ridgeV) + 1.68 + 0.11 * pick(0x12837),
+    start: alongU ? ridgeU : ridgeV,
+    end: (alongU ? ridgeU : ridgeV) + 2,
     flank: alongU ? ridgeV : ridgeU,
     phase: pick(0xa7bd6) * 2 * Math.PI,
   } : null;

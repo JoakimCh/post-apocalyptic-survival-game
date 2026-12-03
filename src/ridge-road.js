@@ -1,8 +1,12 @@
-import { mountainRelief } from './terrain-noise.js?v=ridge-crossing-1';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=ridge-crossing-1';
+import { mountainRelief } from './terrain-noise.js?v=ridge-switchbacks-1';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=ridge-switchbacks-1';
 
-const SEGMENTS = 96;
-const TAU = 2 * Math.PI;
+const SEGMENTS = 192;
+const TURN_POINTS = [
+  [0, 0], [0.105, -0.22], [0.19, 0.27], [0.28, -0.23],
+  [0.38, 0.11], [0.52, -0.10], [0.64, 0.12],
+  [0.72, -0.23], [0.81, 0.28], [0.90, -0.21], [1, 0],
+];
 const plans = new WeakMap();
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -10,36 +14,38 @@ export function ridgeRoadPlan(traverse, seed) {
   const existing = plans.get(traverse);
   if (existing) return existing;
   const { acrossX, start, end, flank, phase } = traverse;
-  function point(t, side, bend) {
+  function point(t, side, scale) {
     const along = lerp(start, end, t);
-    const envelope = t === 1 ? 0 : Math.sin(Math.PI * t);
-    // Move from one valley to the other, spending more of the route near the ridge.
-    const sweep = t + 0.35 * Math.sin(TAU * t) / TAU;
-    const curves = 0.069 * Math.sin(3 * TAU * t + bend) + 0.036 * Math.sin(5 * TAU * t + phase);
-    const depth = sweep + envelope * curves;
-    const cross = flank + (side > 0 ? depth : 1 - depth);
+    const next = TURN_POINTS.findIndex(([progress]) => progress >= t && progress > 0);
+    const [from, a] = TURN_POINTS[next - 1];
+    const [to, b] = TURN_POINTS[next];
+    const fraction = (t - from) / (to - from);
+    const eased = fraction * fraction * (3 - 2 * fraction);
+    const cross = flank + 0.5 + side * scale * lerp(a, b, eased);
     const u = acrossX ? along : cross;
     const v = acrossX ? cross : along;
     return { u, v, ...worldAtRegion(u, v, seed) };
   }
-  // Compare crossing both ways along the ridge. Prefer slopes that support a high bench
-  // with modest cuts/fill, and avoid routes that cross an especially high spur.
+  // Try mirrored and slightly wider alignments. Penalize high rock along the
+  // approaches where the road is still low and a cut would need to be deeper.
   let best;
   for (const side of [1, -1]) {
-    for (const bend of [phase, phase + Math.PI]) {
-      const heights = [0.2, 0.32, 0.43, 0.56, 0.68, 0.8].map(t => {
-        const { x, z } = point(t, side, bend);
-        return mountainRelief(x, z, seed);
-      });
-      const score = heights.reduce((sum, height) => sum + (height - 125) ** 2, 0);
-      if (!best || score < best.score) best = { side, bend, score };
+    for (const scale of [0.88, 1.10]) {
+      let score = 0;
+      for (const t of [0.105, 0.19, 0.28, 0.40, 0.50, 0.60, 0.72, 0.81, 0.90]) {
+        const { x, z } = point(t, side, scale);
+        const target = 100 + 46 * Math.sin(Math.PI * t);
+        score += (mountainRelief(x, z, seed) - target) ** 2;
+      }
+      score *= 1 + 0.06 * Math.cos(phase) * side;
+      if (!best || score < best.score) best = { side, scale, score };
     }
   }
   const points = [];
   let length = 0;
   let mapLength = 0;
   for (let i = 0; i <= SEGMENTS; i++) {
-    const p = point(i / SEGMENTS, best.side, best.bend);
+    const p = point(i / SEGMENTS, best.side, best.scale);
     const last = points.at(-1);
     if (last) {
       length += Math.hypot(p.x - last.x, p.z - last.z);

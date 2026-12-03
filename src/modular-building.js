@@ -1,4 +1,4 @@
-import { randomAt } from './terrain-noise.js?v=ridge-crossing-1';
+import { randomAt } from './terrain-noise.js?v=ridge-switchbacks-1';
 // Structural positions are in metres, relative to the front-left grid intersection.
 export const STOREY_HEIGHT = 2.8;
 export const WALL = 0.22;

@@ -19,16 +19,25 @@ test('ridge roads cross two cells between opposite valleys and meet both highway
     const center = points[Math.floor(points.length / 2)];
     const entry = points[0];
     const exit = points.at(-1);
-    assert.ok(plan.length > 1.85 * REGION_SIZE);
+    assert.ok(plan.length > 3 * REGION_SIZE);
     const cross = point => plan.acrossX ? point.v : point.u;
-    assert.deepEqual([cross(entry), cross(exit)].sort((a, b) => a - b), [traverse.flank, traverse.flank + 1]);
-    assert.ok(Math.abs((plan.acrossX ? exit.u - entry.u : exit.v - entry.v) - 1.5) < 0.16);
+    assert.equal(cross(entry), traverse.flank + 0.5);
+    assert.equal(cross(exit), traverse.flank + 0.5);
+    const along = point => plan.acrossX ? point.u : point.v;
+    assert.equal(along(entry), traverse.start);
+    assert.equal(along(exit), traverse.start + 2);
+
+    // Both approaches fold back across the slope in opposite directions.
+    for (const [from, to] of [[0, 0.35], [0.65, 1]]) {
+      const start = Math.round(from * (points.length - 1));
+      const stop = Math.round(to * (points.length - 1));
+      const runs = points.slice(start + 1, stop + 1).map((point, i) =>
+        (cross(point) - cross(points[start + i])) / (along(point) - along(points[start + i])));
+      assert.ok(Math.max(...runs) > 2.8 && Math.min(...runs) < -2.8);
+    }
     const height = point => terrainAt(point.x, point.z, seed, world).height;
     const valley = Math.max(height(entry), height(exit));
     assert.ok(height(center) > valley + 72);
-    const crossed = points.findIndex(point => Math.sign(cross(point) - traverse.flank - 0.5) !==
-      Math.sign(cross(entry) - traverse.flank - 0.5));
-    assert.ok(crossed > 0 && height(points[crossed]) > valley + 70);
     const meshes = new Map();
     let previous;
     for (let i = 1; i < points.length; i++) {
@@ -55,11 +64,11 @@ test('GPS enters and leaves ridge roads through either junction and follows the 
   for (const [dx, dz] of districts) {
     const { traverse } = mosaicDistrictAt(dx, dz, seed);
     const plan = ridgeRoadPlan(traverse, seed);
-    const halfway = plan.points[48];
+    const halfway = plan.points[Math.floor(plan.points.length / 2)];
     assert.equal(nearestRoad(halfway, seed).plan?.length, plan.length);
     for (const [junction, sign] of [[plan.points[0], -1], [plan.points.at(-1), 1]]) {
-      const approach = { u: junction.u + (plan.acrossX ? sign * 0.1 : 0),
-        v: junction.v + (plan.acrossX ? 0 : sign * 0.1) };
+      const approach = { u: junction.u + (plan.acrossX ? 0 : sign * 0.1),
+        v: junction.v + (plan.acrossX ? sign * 0.1 : 0) };
       const atJunction = p => p.u === junction.u && p.v === junction.v;
       for (const [from, to] of [[approach, halfway], [halfway, approach]]) {
         const route = planRoadRoute(nearestRoad(from, seed), waypointRoads(to, seed), seed);
@@ -67,7 +76,7 @@ test('GPS enters and leaves ridge roads through either junction and follows the 
         assert.ok(route.filter(point => point.bend).length > 30);
       }
     }
-    const highRoute = planRoadRoute(nearestRoad(plan.points[33], seed), waypointRoads(plan.points[64], seed), seed);
+    const highRoute = planRoadRoute(nearestRoad(plan.points[68], seed), waypointRoads(plan.points[124], seed), seed);
     assert.ok(highRoute.some(point => point.bend));
     assert.equal(routeInstructions(highRoute).turn, undefined);
   }

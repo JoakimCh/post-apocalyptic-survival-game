@@ -1,10 +1,10 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=ridge-crossing-1';
-import { applyLantern } from './lantern.js?v=ridge-crossing-1';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=ridge-switchbacks-1';
+import { applyLantern } from './lantern.js?v=ridge-switchbacks-1';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=ridge-crossing-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=ridge-crossing-1';
-import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=ridge-crossing-1';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=ridge-crossing-1';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=ridge-switchbacks-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=ridge-switchbacks-1';
+import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=ridge-switchbacks-1';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=ridge-switchbacks-1';
 
 function createSurfacePattern(seed, variant) {
   const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);

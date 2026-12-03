@@ -1,9 +1,9 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=ridge-crossing-1';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=ridge-crossing-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=ridge-crossing-1';
-import { projectRidgeRoad, ridgeRoadPlan, ridgeRoadSection } from './ridge-road.js?v=ridge-crossing-1';
-import { pointToStreet } from './city-plan.js?v=ridge-crossing-1';
-import { cityAtWorld, cityInCell } from './world-definition.js?v=ridge-crossing-1';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=ridge-switchbacks-1';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=ridge-switchbacks-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=ridge-switchbacks-1';
+import { projectRidgeRoad, ridgeRoadPlan, ridgeRoadSection } from './ridge-road.js?v=ridge-switchbacks-1';
+import { pointToStreet } from './city-plan.js?v=ridge-switchbacks-1';
+import { cityAtWorld, cityInCell } from './world-definition.js?v=ridge-switchbacks-1';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
@@ -70,7 +70,7 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   const valley = street ? Math.min(valleyDistance, street.distance) : valleyDistance;
   const traverse = includeTraverse && cell?.traverse;
   const plan = traverse ? ridgeRoadPlan(traverse, seed) : null;
-  const ridgeRoad = plan ? projectRidgeRoad(plan, x, z, u, v, 11) : null;
+  const ridgeRoad = plan ? projectRidgeRoad(plan, x, z, u, v, 15) : null;
   const roadDistance = Math.min(valley, passCross, ridgeRoad?.distance ?? Infinity);
   const upland = (1 - cityBlend) * blend(35, 415, valley) * (1 - site) *
     (cell?.plain ? 0.075 : cell?.reservoir ? 0.32 : 1);
@@ -171,7 +171,7 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
         height = mix(height, Math.min(height, limit), rim);
       }
     }
-    if (ridgeRoad && ridgeRoad.distance < 180) {
+    if (ridgeRoad && ridgeRoad.distance < 95) {
       const [entry, exit] = ridgeRoadGrades(plan, seed, region);
       const progress = ridgeRoad.along / plan.length;
       const crest = traverseClimb(progress);
@@ -181,7 +181,7 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
       const eastFace = blend(plan.flank + 0.40, plan.flank + 0.60, cross);
       const outer = ridgeRoad.across * (plan.acrossX ? 1 : -1) > 0 ? eastFace : 1 - eastFace;
       const rockCut = (1 - outer) * blend(10, 55, height - grade);
-      const width = mix(165, 54, rockCut);
+      const width = mix(94, 47, rockCut);
       const crossSlope = outer * 0.27 * crest * Math.max(0, ridgeRoad.distance - ROAD_BED_HALF_WIDTH);
       const bed = 1 - blend(ROAD_BED_HALF_WIDTH + 2, ROAD_BED_HALF_WIDTH + 9, ridgeRoad.distance);
       const cut = (1 - blend(ROAD_BED_HALF_WIDTH, width, ridgeRoad.distance)) *

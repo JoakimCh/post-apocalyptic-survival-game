@@ -1,6 +1,6 @@
-import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=ridge-crossing-1';
-import { projectRidgeRoad, ridgeRoadPlan } from './ridge-road.js?v=ridge-crossing-1';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=ridge-crossing-1';
+import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=ridge-switchbacks-1';
+import { projectRidgeRoad, ridgeRoadPlan } from './ridge-road.js?v=ridge-switchbacks-1';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=ridge-switchbacks-1';
 
 const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const samePoint = (a, b) => a.u === b.u && a.v === b.v;
@@ -27,12 +27,11 @@ function highwayEdges(u, v, acrossX, seed) {
   const stops = [{ u, v }];
   for (const side of [-0.1, 0.1]) {
     const { traverse } = mosaicCellAt(midU + side * dv, midV + side * du, seed);
-    if (traverse?.acrossX !== acrossX) continue;
-    const atStart = Math.floor(traverse.start) === start;
-    if (!atStart && Math.floor(traverse.end) !== start) continue;
+    if (!traverse || traverse.acrossX === acrossX || Math.floor(traverse.flank + 0.5) !== start) continue;
+    const lane = acrossX ? v : u;
+    if (lane !== traverse.start && lane !== traverse.end) continue;
     const plan = ridgeRoadPlan(traverse, seed);
-    const junction = atStart ? plan.points[0] : plan.points.at(-1);
-    if ((acrossX ? junction.v : junction.u) !== (acrossX ? v : u)) continue;
+    const junction = lane === traverse.start ? plan.points[0] : plan.points.at(-1);
     const existing = stops.find(stop => samePoint(stop, junction));
     if (existing) existing.plans.push(plan);
     else stops.push({ u: junction.u, v: junction.v, plans: [plan] });
@@ -69,7 +68,7 @@ function roadsNear(point, seed) {
       if (!traverse) continue;
       world ??= worldAtRegion(point.u, point.v, seed);
       const plan = ridgeRoadPlan(traverse, seed);
-      const hit = projectRidgeRoad(plan, world.x, world.z, point.u, point.v, 24);
+      const hit = projectRidgeRoad(plan, world.x, world.z, point.u, point.v, 35);
       if (hit) roads.push({ ...ridgeEdge(plan), snap: { u: hit.u, v: hit.v }, offset: hit.distance / REGION_SIZE,
         along: hit.mapAlong / plan.mapLength });
     }
