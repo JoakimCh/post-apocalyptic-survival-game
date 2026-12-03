@@ -24,6 +24,8 @@ body {
 #world[data-photo] canvas:focus { outline: none; }
 .overlay { pointer-events: none; }
 .hud-top {
+  /* Positioned, so it paints above the hurt vignette. */
+  position: relative;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -140,6 +142,19 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 }
 #crosshair::before { content: ''; position: absolute; inset: 0; border: 1.5px solid #f2ecd9b0; border-radius: 50%; }
 #crosshair[hidden], #weapon-status[hidden] { display: none; }
+/* Badly hurt (src/health.js): the screen's edges lose their colour and darken, pulsing with his
+   heart. Shown only when it is needed, as the filter has a cost. Passing out fades to black. */
+#hurt-vignette, #blackout { position: absolute; inset: 0; pointer-events: none; }
+#hurt-vignette {
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 50%, #1a0f0ccc 110%);
+  backdrop-filter: grayscale(1) brightness(0.7);
+  -webkit-backdrop-filter: grayscale(1) brightness(0.7);
+  mask-image: radial-gradient(ellipse at center, transparent 50%, #000 95%);
+  -webkit-mask-image: radial-gradient(ellipse at center, transparent 50%, #000 95%);
+}
+#blackout { background: #000; opacity: 0; transition: opacity 0.6s ease; }
+#hurt-vignette[hidden], #blackout[hidden] { display: none; }
 #weapon-status { margin: 0 0 6px; font: 600 0.95rem system-ui, sans-serif; text-shadow: 0 1px 2px #000c; }
 .photo-button {
   pointer-events: auto;
@@ -295,6 +310,7 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   }
   .touch-controls .weapon-controls button { width: auto; min-width: 58px; padding: 0 8px; font: inherit; }
   .touch-controls #touch-fire { min-height: 58px; background: #3d2a22e8; }
+  .touch-controls #touch-heal { background: #3a3a2ce8; }
   .touch-controls #touch-aim[aria-pressed="true"] { background: #565244; border-color: #dbc28b; }
   #bottom-centre { bottom: max(22px, env(safe-area-inset-bottom)); max-width: calc(100% - 200px); }
   .photo-button { min-height: 44px; }

@@ -1,4 +1,4 @@
-# Inventory, guns and sounds
+# Inventory, guns, health and sounds
 
 What the survivor carries, what the dog carries, and what stays in the car's trunk. Code:
 `src/inventory.js` (rules and saving, tested in `test/inventory.test.js`), `src/gear-models.js`
@@ -37,8 +37,8 @@ says why, such as "Go to the trunk of the car".
 Saved per world seed in the browser's local storage (`wasteland-inventory-v3:<seed>`), never in the
 URL. Missing, blocked or corrupt storage starts a fresh survivor: a loaded pistol and rifle, two
 spare magazines for each in the pouches, a small backpack with water, food and bandages, and the
-lantern. The trunk starts with one more magazine for each gun, a large backpack, the dog's
-saddlebags and supplies.
+lantern. The trunk starts with one more magazine for each gun, a medkit, a large backpack, the
+dog's saddlebags and supplies. His health is saved with it (`condition`).
 
 ## Guns and magazines
 
@@ -55,6 +55,7 @@ rounds: ammunition comes only as loaded magazines, found in wrecks.
 | Aim over the shoulder | Hold the right button; move the mouse to aim | Aim (toggle); drag to aim | Hold LT |
 | Fire | Left click while aiming | Fire (shown while aiming) | RT |
 | Reload | R, or fire when empty | When empty, Aim (or Fire while aiming) turns into Reload | LB, or RT when empty |
+| Heal | H | Heal (shown while hurt with a bandage or medkit to hand) | Left stick press |
 
 With an empty gun the touch Aim button (or Fire, while aiming) reads Reload. With no loaded
 magazine left in his pouches, pressing it says so (fresh ones may be in the trunk).
@@ -108,12 +109,41 @@ The first search rolls the wreck's loot from a weighted table:
 
 - About a third of wrecks were picked clean long ago.
 - The rest hold one to four finds: mostly canned food, water and bandages, then pistol and
-  rifle magazines (rarely full), now and then dog food, a fuel can or a tool roll.
+  rifle magazines (rarely full), now and then dog food, a medkit, a fuel can or a tool roll.
 - Pickups carry more tools and fuel, and vans one find more.
 
 The roll is seeded by the world seed and the wreck's place, so a wreck always holds the same loot
 and reloading never rerolls it. What is left in searched wrecks is saved with the inventory
 (`wrecks`, by wreck id; the oldest are forgotten after 600).
+
+## Health (src/health.js)
+
+There is no health bar: how hurt he is shows on him.
+
+| Health | Level | What shows |
+| --- | --- | --- |
+| above 70 | fine | nothing, or old bandages until he heals past 95 |
+| 41–70 | hurt | a limp on the left leg; he cannot run |
+| 16–40 | badly hurt | a stoop and a heavier limp; he only walks slowly |
+| 0–15 | critical | the screen's edges grey and darken, pulsing with a heartbeat |
+
+- **Damage.** Only falls for now: landing faster than 15 m/s (a drop of about 4.5 m or more)
+  hurts, more the harder he lands. A jump never does, and dropping out of flight always lands
+  softly. A hit of 20 or more opens a wound: a blood stain on his shin, thigh, forearm or side
+  (src/injury-models.js) that bleeds until treated. He presses his free left hand to it.
+- **Bleeding** takes about half a point a second, but never below 5 on its own.
+- **Natural healing.** Eight seconds after the last hurt, and not bleeding, he heals slowly by
+  himself, but only up to 55. Above that takes treatment.
+- **Treatment** (H, the Heal button on a touch screen, or pressing the left stick in): he
+  crouches and winds a bandage on.
+  - A bandage takes 2.4 s and heals 15.
+  - A medkit takes 4.5 s and heals 60. It is used when he is at 40 or below, or has no bandages.
+  - Either one stops the bleeding and leaves white bandages over the wounds.
+  - Supplies come from the backpack, from the saddlebags when the dog is beside him, or from
+    the trunk when he stands at it.
+  - Not while aiming or running. Moving, jumping or drawing a gun stops it, and nothing is used up.
+- **Passing out.** At 0 the screen goes black for a few seconds. He comes to at 25 with the
+  wounds tied off.
 
 ## Practice ranges
 
@@ -128,7 +158,8 @@ up again.
 All made in code with the Web Audio API, so there are no recordings or licences: pistol and rifle
 shots with a rolling echo, a dry click when empty, reload clacks, tin can pings, dirt hits, now and then a ricochet whining off a stone or a can, a hawk's
 scream in the movie style from the nearest scavenger bird every half minute or so, a rattlesnake's
-rattle close by now and then out in the open (not in towns). The dog is quiet for now: the
+rattle close by now and then out in the open (not in towns), a rusty hinge when a wreck is forced
+open, a thud when he lands hard, cloth tearing for a bandage, and a heartbeat when critical. The dog is quiet for now: the
 synthesised bark did not sound right. Sounds placed in the world fade,
 lose their highs and arrive later with distance, and pan with the view. Audio starts on the first
 click or key press, as browsers require, and goes quiet while a menu or the map is open.

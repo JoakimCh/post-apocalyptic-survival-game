@@ -24,6 +24,7 @@ export const ITEMS = {
   'canned-food': { name: 'Canned food', weight: 0.4, stack: 4 },
   water: { name: 'Water bottle', weight: 1.0, stack: 2 },
   bandage: { name: 'Bandages', weight: 0.05, stack: 6 },
+  medkit: { name: 'Medkit', weight: 0.6, stack: 2 },
   'dog-food': { name: 'Dog food', weight: 0.5, stack: 4 },
   'fuel-can': { name: 'Fuel can', weight: 5.0, bulky: true },
   tools: { name: 'Tool roll', weight: 1.6 },
@@ -50,7 +51,7 @@ export function createItem(type, extra = {}) {
 
 // A new survivor: a loaded pistol and rifle, two spare magazines for each in the pouches, a small
 // backpack with water, food and bandages, and the lantern. The trunk holds one more magazine for
-// each gun, a larger backpack, the dog's saddlebags and supplies. There are no loose rounds:
+// each gun, a medkit, a larger backpack, the dog's saddlebags and supplies. There are no loose rounds:
 // ammunition comes as loaded magazines, found in wrecks, and an empty one is used up.
 export function startingInventory() {
   return {
@@ -67,7 +68,7 @@ export function startingInventory() {
     dog: { saddlebags: null },
     wrecks: {},
     trunk: [
-      createItem('pistol-mag'), createItem('rifle-mag'),
+      createItem('pistol-mag'), createItem('rifle-mag'), createItem('medkit'),
       createItem('large-backpack'), createItem('saddlebags', { contents: [createItem('dog-food', { count: 2 })] }),
       createItem('canned-food', { count: 4 }), createItem('water', { count: 2 }), createItem('fuel-can'), createItem('tools'),
     ],
@@ -248,6 +249,31 @@ export function reloadWeapon(state, weapon) {
   state.body.mags[best] = dropped ? null : gun.mag;
   gun.mag = fresh;
   return { ok: true, rounds: fresh.rounds, dropped };
+}
+
+// Supplies he can use where he stands: the backpack, the saddlebags with the dog beside him,
+// and the trunk when he is at it. Returns where one `type` is, or null.
+function findSupply(state, type, { atTrunk = false, dogNear = false } = {}) {
+  const lists = [state.body.backpack?.contents];
+  if (dogNear || atTrunk) lists.push(state.dog.saddlebags?.contents);
+  if (atTrunk) lists.push(state.trunk);
+  for (const items of lists) {
+    const index = items?.findIndex(item => item.type === type) ?? -1;
+    if (index >= 0) return { items, index };
+  }
+  return null;
+}
+export function hasSupply(state, type, context) {
+  return !!findSupply(state, type, context);
+}
+// Uses up one `type` (a bandage, a medkit). Returns whether there was one.
+export function useSupply(state, type, context) {
+  const found = findSupply(state, type, context);
+  if (!found) return false;
+  const item = found.items[found.index];
+  if (item.count > 1) item.count -= 1;
+  else found.items.splice(found.index, 1);
+  return true;
 }
 
 // ---- Saving -------------------------------------------------------------------------------

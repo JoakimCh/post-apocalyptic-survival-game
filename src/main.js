@@ -1,60 +1,62 @@
-import { createCityLighting } from './city-lighting.js?v=loot-1';
-import { createCityLampUniforms } from './city-lamps.js?v=loot-1';
-import { cityGallery } from './city-gallery.js?v=loot-1';
-import { Foreground } from './foreground.js?v=loot-1';
-import { createCarHeadlights } from './car-headlights.js?v=loot-1';
-import { createWorldDefinition } from './world-definition.js?v=loot-1';
-import { createWorldMap } from './world-map.js?v=loot-1';
-import { createRoadsideModels } from './roadside-models.js?v=loot-1';
-import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=loot-1';
-import { createMosaicWater } from './mosaic-features.js?v=loot-1';
+import { createCityLighting } from './city-lighting.js?v=health-1';
+import { createCityLampUniforms } from './city-lamps.js?v=health-1';
+import { cityGallery } from './city-gallery.js?v=health-1';
+import { Foreground } from './foreground.js?v=health-1';
+import { createCarHeadlights } from './car-headlights.js?v=health-1';
+import { createWorldDefinition } from './world-definition.js?v=health-1';
+import { createWorldMap } from './world-map.js?v=health-1';
+import { createRoadsideModels } from './roadside-models.js?v=health-1';
+import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=health-1';
+import { createMosaicWater } from './mosaic-features.js?v=health-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=loot-1';
-import { createTerrainMaterials } from './surface.js?v=loot-1';
-import { createVegetation } from './vegetation.js?v=loot-1';
-import { createAtmosphere } from './sky.js?v=loot-1';
-import { createDistantTerrain } from './distant-terrain.js?v=loot-1';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=loot-1';
-import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=loot-1';
-import { createVehicleModels } from './vehicle-models.js?v=loot-1';
-import { createCarAudio } from './car-audio.js?v=loot-1';
-import { createDrivetrain } from './drivetrain.js?v=loot-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=loot-1';
-import { createTerrainScene } from './terrain-scene.js?v=loot-1';
-import { createExplorerInput } from './input.js?v=loot-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=loot-1';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=loot-1';
-import { createBlobShadow } from './blob-shadows.js?v=loot-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=loot-1';
-import { createSurvivor } from './survivor-model.js?v=loot-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=loot-1';
-import { createSurvivorController } from './survivor-controller.js?v=loot-1';
-import { createDog } from './dog-model.js?v=loot-1';
-import { createDogAnimator } from './dog-animation.js?v=loot-1';
-import { createDogController } from './dog-controller.js?v=loot-1';
-import { createSkeletons } from './skeletons.js?v=loot-1';
-import { createScavengerBirds } from './scavenger-birds.js?v=loot-1';
-import { createTumbleweeds } from './tumbleweeds.js?v=loot-1';
-import { createTyreMarks } from './tyre-marks.js?v=loot-1';
-import { createCarDust } from './car-dust.js?v=loot-1';
-import { createTreeImpostors } from './tree-impostors.js?v=loot-1';
-import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=loot-1';
-import { loadInventory, saveInventory, searchWreck, visibleGear, wreckSearched } from './inventory.js?v=loot-1';
-import { createDogGear, createSurvivorGear } from './gear-models.js?v=loot-1';
-import { createInventoryPanel } from './inventory-panel.js?v=loot-1';
-import { createWeapons, WEAPONS } from './weapons.js?v=loot-1';
-import { createWeaponRig } from './weapon-rig.js?v=loot-1';
-import { rollLoot, wreckId } from './wreck-loot.js?v=loot-1';
-import { createSoundEffects } from './sound-effects.js?v=loot-1';
-import { createShootingRanges } from './shooting-range.js?v=loot-1';
-import { createShotEffects } from './shot-effects.js?v=loot-1';
-import { findCarSpot } from './car-summon.js?v=loot-1';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=loot-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=loot-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=health-1';
+import { createTerrainMaterials } from './surface.js?v=health-1';
+import { createVegetation } from './vegetation.js?v=health-1';
+import { createAtmosphere } from './sky.js?v=health-1';
+import { createDistantTerrain } from './distant-terrain.js?v=health-1';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=health-1';
+import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=health-1';
+import { createVehicleModels } from './vehicle-models.js?v=health-1';
+import { createCarAudio } from './car-audio.js?v=health-1';
+import { createDrivetrain } from './drivetrain.js?v=health-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=health-1';
+import { createTerrainScene } from './terrain-scene.js?v=health-1';
+import { createExplorerInput } from './input.js?v=health-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=health-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=health-1';
+import { createBlobShadow } from './blob-shadows.js?v=health-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=health-1';
+import { createSurvivor } from './survivor-model.js?v=health-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=health-1';
+import { createSurvivorController } from './survivor-controller.js?v=health-1';
+import { createDog } from './dog-model.js?v=health-1';
+import { createDogAnimator } from './dog-animation.js?v=health-1';
+import { createDogController } from './dog-controller.js?v=health-1';
+import { createSkeletons } from './skeletons.js?v=health-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=health-1';
+import { createTumbleweeds } from './tumbleweeds.js?v=health-1';
+import { createTyreMarks } from './tyre-marks.js?v=health-1';
+import { createCarDust } from './car-dust.js?v=health-1';
+import { createTreeImpostors } from './tree-impostors.js?v=health-1';
+import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=health-1';
+import { hasSupply, loadInventory, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=health-1';
+import { createHealth, fallDamage, TREATMENTS } from './health.js?v=health-1';
+import { createInjuries } from './injury-models.js?v=health-1';
+import { createDogGear, createSurvivorGear } from './gear-models.js?v=health-1';
+import { createInventoryPanel } from './inventory-panel.js?v=health-1';
+import { createWeapons, WEAPONS } from './weapons.js?v=health-1';
+import { createWeaponRig } from './weapon-rig.js?v=health-1';
+import { rollLoot, wreckId } from './wreck-loot.js?v=health-1';
+import { createSoundEffects } from './sound-effects.js?v=health-1';
+import { createShootingRanges } from './shooting-range.js?v=health-1';
+import { createShotEffects } from './shot-effects.js?v=health-1';
+import { findCarSpot } from './car-summon.js?v=health-1';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=health-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=health-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=loot-1';
+} from './explorer-url.js?v=health-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -293,6 +295,11 @@ function start() {
     foreground.prepare(material);
   };
   const survivorGear = createSurvivorGear(survivorModel.bones, prepareGear);
+  // His health (src/health.js), saved with what he carries. It shows on him, not in a bar:
+  // blood and bandages (src/injury-models.js), and how he moves.
+  const health = createHealth(inventory.condition);
+  inventory.condition = health;
+  const injuries = createInjuries(survivorModel.bones, prepareGear);
   // An empty magazine falls at his feet when he reloads (shotEffects is made just below).
   const weaponRig = createWeaponRig(survivorModel, survivorGear, {
     onDrop: magazine => shotEffects.dropMagazine(magazine, survivor.state.y),
@@ -328,10 +335,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=loot-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=health-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=loot-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=loot-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=health-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=health-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -428,6 +435,11 @@ function start() {
     if (event.code === 'KeyR' && !event.repeat) {
       event.preventDefault();
       reloadGun();
+      return;
+    }
+    if (event.code === 'KeyH' && !event.repeat) {
+      event.preventDefault();
+      startTreatment();
       return;
     }
     if (event.code === 'Space' && !event.repeat && !driving) jumpRequested = true;
@@ -829,9 +841,11 @@ function start() {
   let aimHeld = false;
   let aimToggled = false;
   let fireRequested = false;
-  const canUseWeapons = () => !driving && survivorRoot.visible && !sceneLocked() &&
+  const canUseWeapons = () => !driving && survivorRoot.visible && !sceneLocked() && !knockedOut &&
     survivor.state.mode !== 'fly' && survivor.state.mode !== 'climb';
   function drawWeapon(kind) {
+    // Drawing a gun puts the bandage down.
+    if (treatment) stopTreatment();
     if (!canUseWeapons()) {
       hint(driving ? 'Get out of the car first' : 'Land first');
       return;
@@ -1003,6 +1017,139 @@ function start() {
     const aimed = weapons.state.aim > 0.6;
     if (crosshair.hidden === aimed) crosshair.hidden = !aimed;
   }
+  // ---- Health -------------------------------------------------------------------------------
+  // Falls hurt him (src/health.js). H (Heal, or pressing the left stick in) bandages a wound or,
+  // badly hurt, uses a medkit: he crouches for a few seconds, and moving, jumping or drawing a
+  // gun stops him. Not while aiming or running. Hurt to nothing, he passes out for a moment.
+  const touchHeal = $('#touch-heal');
+  const hurtVignette = $('#hurt-vignette');
+  const blackout = $('#blackout');
+  let treatment = null;
+  let knockedOut = null;
+  let lastBeat = -Infinity;
+  let healCheck = 0;
+  let conditionSaved = 0;
+  let conditionKey = '';
+  const supplyContext = () => {
+    const { atTrunk, dogNear } = gearContext();
+    return { atTrunk, dogNear };
+  };
+  // A medkit when badly hurt (or when it is all he has), otherwise a bandage.
+  function chooseTreatment() {
+    const context = supplyContext();
+    const medkit = hasSupply(inventory, 'medkit', context);
+    const bandage = hasSupply(inventory, 'bandage', context);
+    if (medkit && (health.state.health <= 40 || !bandage)) return 'medkit';
+    return bandage ? 'bandage' : null;
+  }
+  function startTreatment() {
+    if (treatment || knockedOut || driving || !survivorRoot.visible || sceneLocked()) return;
+    if (survivor.state.mode !== 'ground') return;
+    if (!health.needs('bandage')) {
+      hint('Not hurt');
+      return;
+    }
+    if (weapons.state.aim > 0.3) {
+      hint('Lower the gun first');
+      return;
+    }
+    if (Math.hypot(survivor.state.vx, survivor.state.vz) > 3.6) {
+      hint('Stop running first');
+      return;
+    }
+    const kind = chooseTreatment();
+    if (!kind) {
+      hint('No bandages or medkit. Search wrecks, or check the trunk');
+      return;
+    }
+    if (weapons.drawn) {
+      weapons.holster(true);
+      showGear();
+    }
+    setAimToggle(false);
+    treatment = { kind, time: 0 };
+    sounds.play('tear');
+    sounds.play('tear', null, { delay: TREATMENTS[kind].seconds * 0.45 });
+  }
+  function stopTreatment() {
+    treatment = null;
+    hint('Stopped. The wound still needs seeing to');
+  }
+  function finishTreatment() {
+    const { kind } = treatment;
+    treatment = null;
+    if (!useSupply(inventory, TREATMENTS[kind].item, supplyContext())) return;
+    const bleeding = health.state.bleeding;
+    health.treat(kind);
+    saveCondition();
+    hint(kind === 'medkit' ? 'Medkit used: patched up' : bleeding ? 'Bandaged. The bleeding has stopped' : 'Bandaged');
+  }
+  function saveCondition() {
+    saveInventory(seed, inventory);
+    conditionSaved = performance.now();
+  }
+  function hurt(damage) {
+    const bleeding = health.state.bleeding;
+    const result = health.hurt(damage);
+    sounds.play('thud', null, { level: Math.min(1.3, 0.6 + damage / 60) });
+    if (treatment) treatment = null;
+    if (result === 'out') passOut();
+    else if (health.state.bleeding && !bleeding) hint('Bleeding. Bandage it: H, or Heal');
+    saveCondition();
+  }
+  function passOut() {
+    knockedOut = { time: 0 };
+    weapons.holster(true);
+    setAimToggle(false);
+    showGear();
+    blackout.hidden = false;
+    requestAnimationFrame(() => { blackout.style.opacity = '1'; });
+  }
+  function updateHealth(delta, now) {
+    if (treatment) {
+      treatment.time += delta;
+      if (driving || survivor.state.mode !== 'ground') treatment = null;
+      else if (treatment.time >= TREATMENTS[treatment.kind].seconds) finishTreatment();
+    }
+    if (knockedOut) {
+      knockedOut.time += delta;
+      if (knockedOut.time > 3.2) {
+        knockedOut = null;
+        health.wake();
+        saveCondition();
+        blackout.style.opacity = '0';
+        setTimeout(() => { if (blackout.style.opacity === '0') blackout.hidden = true; }, 700);
+        hint('You came to, badly hurt. You tied off the wounds');
+      }
+    }
+    health.update(delta);
+    injuries.update(health.state.wounds);
+    // Close to passing out: the edges of sight fade, and his heart pounds.
+    const { vignette } = health.look;
+    if (vignette > 0 && health.state.health <= 20 && !knockedOut && now - lastBeat > 1150 - 450 * vignette) {
+      lastBeat = now;
+      sounds.play('heartbeat', null, { level: 0.6 + 0.5 * vignette });
+    }
+    const pulse = Math.exp(-(now - lastBeat) / 180);
+    const shade = vignette > 0 ? Math.min(1, vignette * (0.8 + 0.2 * pulse)) : 0;
+    if (hurtVignette.hidden !== !shade) hurtVignette.hidden = !shade;
+    if (shade) hurtVignette.style.opacity = shade.toFixed(2);
+    // The Heal button, while he is hurt and has something to treat it with.
+    if (now >= healCheck) {
+      healCheck = now + 300;
+      const show = !driving && survivorRoot.visible && !treatment && !knockedOut && survivor.state.mode !== 'fly' && weapons.state.aim < 0.3 &&
+        health.needs('bandage') && !!chooseTreatment();
+      if (touchHeal.hidden === show) touchHeal.hidden = !show;
+      // Saved now and then while it changes (healing, bleeding), and at once on hits and treatment.
+      const key = `${Math.round(health.state.health)}${health.state.bleeding}${health.state.wounds.length}`;
+      if (key !== conditionKey && now - conditionSaved > 10000) {
+        conditionKey = key;
+        saveCondition();
+      }
+    }
+  }
+  touchHeal.addEventListener('click', startTreatment);
+
   // Aiming tightens the walking camera to over his right shoulder.
   const AIM_CAMERA = { distance: 1.5, height: 1.8, lookHeight: 1.64, lookAhead: 0, headingSeconds: 0.02, heightSeconds: 0.05, groundClearance: 0.5, side: 0.68 };
   const aimCamera = { ...WALK_CAMERA, side: 0 };
@@ -1146,7 +1293,7 @@ function start() {
   }
 
   async function toggleDrive() {
-    if (map.open || loadingDrive || sceneLocked()) return;
+    if (map.open || loadingDrive || sceneLocked() || knockedOut) return;
     if (!driving) {
       if (!nearCar()) {
         hint(survivor.state.mode === 'fly' ? 'Land near the car to get in, or land and call it' : 'Walk to the car or call it');
@@ -1215,7 +1362,7 @@ function start() {
   }
 
   function toggleFlight() {
-    if (driving || sceneLocked() || map.open) return;
+    if (driving || sceneLocked() || map.open || knockedOut) return;
     survivor.toggleFlight();
     updateActionButtons();
   }
@@ -1689,7 +1836,17 @@ function start() {
       jumpRequested = false;
       if (pad.cycleWeapon) drawWeapon(null);
       if (pad.reload) reloadGun();
-      weapons.update(delta, (aimHeld || aimToggled || pad.aim) && canUseWeapons());
+      if (pad.heal) startTreatment();
+      if (treatment && (Math.hypot(intent.x, intent.z) > 0.3 || intent.jump)) stopTreatment();
+      if (treatment || knockedOut) {
+        // Out cold, or busy with a bandage: he stays put.
+        intent.x = intent.z = 0;
+        intent.jump = intent.run = false;
+      }
+      // Hurt, he cannot run; badly hurt, he can only limp along.
+      const { health: hp } = health.state;
+      if (hp < 70) intent.maxSpeed = hp <= 15 ? 1.5 : hp <= 40 ? 2.2 : 4.2;
+      weapons.update(delta, (aimHeld || aimToggled || pad.aim) && canUseWeapons() && !treatment);
       if (weapons.state.aim > 0.3) {
         // Aiming: face the view and step carefully.
         intent.face = cameraYaw;
@@ -1700,8 +1857,14 @@ function start() {
       }
       if (fireRequested || pad.fire) shoot();
       survivor.update(delta, intent, cameraYaw);
+      if (survivor.state.landed) {
+        const damage = fallDamage(survivor.state.landed);
+        survivor.state.landed = 0;
+        if (damage > 0) hurt(damage);
+      }
       if (weapons.state.aim <= 0.3) followMovement(delta, now);
     }
+    updateHealth(delta, now);
     fireRequested = false;
     if (weapons.drawn && !canUseWeapons()) {
       // Into the car or off into the air: put away at once. Climbing: stowed as he goes.
@@ -1728,7 +1891,10 @@ function start() {
     const pose = survivor.render(alpha);
     survivorRoot.position.set(pose.x, pose.y, pose.z);
     survivorRoot.rotation.y = survivor.state.yaw;
-    animateSurvivor.update(delta, { ...survivor.animation(), weapon: weapons.pose(aimPitch) });
+    animateSurvivor.update(delta, {
+      ...survivor.animation(), weapon: weapons.pose(aimPitch), injury: health.look,
+      treat: treatment ? treatment.time / TREATMENTS[treatment.kind].seconds : 0,
+    });
     showGear();
     // The aimed gun points at what the crosshair is on, about 30 m out.
     weaponRig.update(weapons.pose(aimPitch), aimPoint.copy(camera.position).addScaledVector(shotDirection, 30));

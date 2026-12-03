@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BONE_NAMES } from './survivor-model.js?v=loot-1';
+import { BONE_NAMES } from './survivor-model.js?v=health-1';
 
 // Procedural animation for the survivor. Each state builds a target pose from code (bone Euler
 // angles plus a hips offset and body pitch); the animator eases every bone towards it, so
@@ -206,8 +206,74 @@ function holdWeapon(pose, { kind, aim = 0, pitch = 0, recoil = 0, reload = 0, dr
   }
 }
 
+// Hurt (src/health.js), 0-1 each: he favours his left leg, stoops, and presses his left hand
+// to his side when it is free.
+function injured(pose, { limp = 0, stoop = 0, clutch = 0 }, mode, phase, time, weapon) {
+  if (limp > 0) {
+    if (mode === 'walk' || mode === 'run') {
+      // The left leg swings short and stiff; he dips and leans over the right as he steps.
+      pose.thighL[0] *= 1 - 0.4 * limp;
+      pose.shinL[0] *= 1 - 0.55 * limp;
+      const onLeft = Math.max(0, Math.sin(phase + Math.PI / 2));
+      pose.hipsY -= 0.03 * limp * onLeft;
+      pose.hips[2] += 0.07 * limp * (onLeft - 0.4);
+      pose.spine[2] -= 0.08 * limp * onLeft;
+      pose.head[2] += 0.04 * limp * onLeft;
+    } else if (mode === 'idle') {
+      // Weight off the left leg.
+      pose.thighL[0] += 0.1 * limp;
+      pose.shinL[0] -= 0.2 * limp;
+      pose.footL[0] += 0.12 * limp;
+      pose.hips[2] += 0.04 * limp;
+    }
+  }
+  if (stoop > 0 && mode !== 'climb' && mode !== 'jump' && mode !== 'fall') {
+    pose.spine[0] -= 0.16 * stoop;
+    pose.chest[0] -= 0.1 * stoop;
+    pose.head[0] += 0.18 * stoop;
+    pose.neck[0] += 0.06 * stoop;
+    pose.hipsY -= 0.02 * stoop;
+  }
+  // The left hand pressed to his side, unless it is busy with a gun.
+  const free = clutch * (weapon ? 1 - smooth(clamp01((weapon.draw ?? 1) * 1.5)) : 1);
+  if (free > 0 && (mode === 'idle' || mode === 'walk' || mode === 'run' || mode === 'land')) {
+    const press = 0.02 * Math.sin(time * 2.3);
+    pose.upperArmL[0] = mix(pose.upperArmL[0], 0.22 + press, free);
+    pose.upperArmL[1] = mix(pose.upperArmL[1], 0.25, free);
+    pose.upperArmL[2] = mix(pose.upperArmL[2], 0.32, free);
+    pose.forearmL[0] = mix(pose.forearmL[0], 1.45, free);
+    pose.forearmL[1] = mix(pose.forearmL[1], -0.4, free);
+    pose.handL[0] = mix(pose.handL[0], -0.2, free);
+    pose.handL[2] = mix(pose.handL[2], 0.35, free);
+  }
+}
+
+// Treating a wound, `progress` 0-1: he crouches, winds a bandage round his leg with both
+// hands, and gets back up.
+function treating(pose, progress, time) {
+  const down = smooth(clamp01(progress / 0.15)) * (1 - smooth(clamp01((progress - 0.88) / 0.12)));
+  const wind = Math.sin(time * 7) * down;
+  pose.hipsY = mix(pose.hipsY, -0.3, down);
+  pose.hipsZ = mix(pose.hipsZ, 0.05, down);
+  pose.thighR[0] = mix(pose.thighR[0], 1.2, down);
+  pose.shinR[0] = mix(pose.shinR[0], -1.9, down);
+  pose.footR[0] = mix(pose.footR[0], 0.6, down);
+  pose.thighL[0] = mix(pose.thighL[0], 0.25, down);
+  pose.shinL[0] = mix(pose.shinL[0], -1.55, down);
+  pose.footL[0] = mix(pose.footL[0], 0.5, down);
+  pose.spine[0] = mix(pose.spine[0], -0.5, down);
+  pose.chest[0] = mix(pose.chest[0], -0.2, down);
+  pose.head[0] = mix(pose.head[0], 0.45, down);
+  for (const [side, sign] of [['R', 1], ['L', -1]]) {
+    pose[`upperArm${side}`][0] = mix(pose[`upperArm${side}`][0], 0.75 + 0.12 * wind * sign, down);
+    pose[`upperArm${side}`][2] = mix(pose[`upperArm${side}`][2], sign * 0.08, down);
+    pose[`forearm${side}`][0] = mix(pose[`forearm${side}`][0], 0.75 - 0.15 * wind * sign, down);
+    pose[`forearm${side}`][1] = mix(pose[`forearm${side}`][1], -sign * 0.3, down);
+  }
+}
+
 export function survivorPose(state, pose = basePose()) {
-  const { mode, time = 0, phase = 0, speed = 0, progress = 0, vertical = 0, weapon } = state;
+  const { mode, time = 0, phase = 0, speed = 0, progress = 0, vertical = 0, weapon, injury, treat } = state;
   if (mode === 'idle') idle(pose, time);
   else if (mode === 'walk' || mode === 'run') gait(pose, phase, clamp01((speed - 1.8) / 3.5));
   else if (mode === 'jump' || mode === 'fall') airborne(pose, clamp01(vertical / 4 + 0.5), time);
@@ -215,6 +281,8 @@ export function survivorPose(state, pose = basePose()) {
   else if (mode === 'climb') climb(pose, progress);
   else if (mode === 'hover' || mode === 'fly') flight(pose, time, speed, vertical);
   if (weapon && mode !== 'climb' && mode !== 'hover' && mode !== 'fly') holdWeapon(pose, weapon);
+  if (injury && mode !== 'hover' && mode !== 'fly') injured(pose, injury, mode, phase, time, weapon);
+  if (treat > 0) treating(pose, treat, time);
   return pose;
 }
 
@@ -236,7 +304,7 @@ export function createSurvivorAnimator({ root, bones, hipsHeight }) {
       phase = (phase + (state.distance ?? 0) / (1.4 + 1.2 * run) * Math.PI) % TAU;
       const pose = survivorPose({ ...state, time, phase });
       // Fast states (gait, landing) follow closely; slow ones blend over a few tenths of a second.
-      const seconds = state.weapon?.aim > 0.5 || state.weapon?.recoil > 0.05 ? 0.035
+      const seconds = state.treat > 0 ? 0.1 : state.weapon?.aim > 0.5 || state.weapon?.recoil > 0.05 ? 0.035
         : state.mode === 'walk' || state.mode === 'run' || state.mode === 'land' ? 0.06 : 0.16;
       const k = 1 - Math.exp(-delta / seconds);
       for (const name of BONE_NAMES) {

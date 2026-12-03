@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=loot-1">
+  <link rel="stylesheet" href="./src/style.css?v=health-1">
   <script type="importmap">
     {
       "imports": {
@@ -19,6 +19,8 @@
 <body>
   <main id="world" aria-label="Interactive 3D landscape"></main>
   <div id="flight-hud" class="overlay">
+    <div id="hurt-vignette" aria-hidden="true" hidden></div>
+    <div id="blackout" aria-hidden="true" hidden></div>
     <div class="hud-top">
       <button type="button" id="open-menu" class="photo-button menu-button" aria-haspopup="dialog" aria-keyshortcuts="Escape">Menu</button>
       <div class="hud-actions">
@@ -45,7 +47,7 @@
     <div id="bottom-centre">
       <p id="driving-dash" aria-live="off" hidden><span id="car-speed">0</span> <span class="dash-unit">km/h</span></p>
       <p id="weapon-status" aria-live="off" hidden></p>
-      <p class="desktop-controls">WASD to move · Drag to look · Space jump or climb · Shift run or fly faster · Q/E down/up in flight · G fly or land · C call car · F action (search, get in) · M map · I gear · 1 pistol · 2 rifle · Right mouse aim · Click fire (reloads when empty) · R reload</p>
+      <p class="desktop-controls">WASD to move · Drag to look · Space jump or climb · Shift run or fly faster · Q/E down/up in flight · G fly or land · C call car · F action (search, get in) · M map · I gear · 1 pistol · 2 rifle · Right mouse aim · Click fire (reloads when empty) · R reload · H heal (bandage or medkit)</p>
     </div>
     <div class="touch-controls" aria-label="Flight controls">
       <div id="movement-stick" role="group" aria-label="Analog flight movement">
@@ -62,6 +64,7 @@
         <button type="button" id="touch-fire" hidden>Fire</button>
         <button type="button" id="touch-aim" aria-pressed="false" hidden>Aim</button>
         <button type="button" id="touch-weapon">Gun</button>
+        <button type="button" id="touch-heal" hidden>Heal</button>
       </div>
       <button type="button" id="touch-jump" hidden>Jump</button>
     </div>
@@ -263,6 +266,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=loot-1"></script>
+  <script type="module" src="./src/main.js?v=health-1"></script>
 </body>
 </html>

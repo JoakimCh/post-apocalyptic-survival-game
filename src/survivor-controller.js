@@ -144,6 +144,9 @@ export function createSurvivorController({ x, y, z, yaw = 0, flying = true, grou
       if (grounded && state.vy <= 0) {
         if (!state.grounded) {
           state.impact = -state.vy;
+          // For fall damage (src/health.js); dropping out of flight always lands softly.
+          state.landed = state.softLanding ? 0 : state.impact;
+          state.softLanding = false;
           if (state.impact > SURVIVOR.heavyLanding) {
             state.mode = 'land';
             state.landTime = 0;
@@ -248,8 +251,10 @@ export function createSurvivorController({ x, y, z, yaw = 0, flying = true, grou
         : !intent.analog ? SURVIVOR.walkSpeed
           : amount <= 0.65 ? SURVIVOR.walkSpeed * amount / 0.65
             : SURVIVOR.walkSpeed + (SURVIVOR.runSpeed - SURVIVOR.walkSpeed) * (amount - 0.65) / 0.35;
-      wish.x = amount > 0.05 ? ix / amount * speed : 0;
-      wish.z = amount > 0.05 ? iz / amount * speed : 0;
+      // Hurt badly, he cannot run (src/health.js).
+      const limited = intent.maxSpeed ? Math.min(speed, intent.maxSpeed) : speed;
+      wish.x = amount > 0.05 ? ix / amount * limited : 0;
+      wish.z = amount > 0.05 ? iz / amount * limited : 0;
       if (intent.jump) {
         const ledge = findLedge();
         if (ledge) {
@@ -294,6 +299,7 @@ export function createSurvivorController({ x, y, z, yaw = 0, flying = true, grou
         state.mode = 'air';
         state.grounded = false;
         state.vy = Math.min(0, state.vy);
+        state.softLanding = true;
         wish.x = wish.z = 0;
         setColliderEnabled(true);
         placeBody();

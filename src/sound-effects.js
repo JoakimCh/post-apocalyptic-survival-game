@@ -2,7 +2,8 @@
 //
 // Gunshots (a crack, a thump and a rolling echo), a dry click, reload clacks, tin cans pinging,
 // bullets kicking up dirt, now and then a ricochet whining away, a hawk's scream in the movie
-// style for the scavenger birds, and a rattlesnake's rattle.
+// style for the scavenger birds, a rattlesnake's rattle, a rusty hinge, his body hitting the
+// ground, a heartbeat when he is close to passing out, and cloth tearing for a bandage.
 //
 // Sounds placed in the world fade and lose their highs with distance and pan left or right from
 // the listener's heading. The context starts on the first click or key press (browsers require one).
@@ -273,6 +274,50 @@ export function createSoundEffects() {
     }
   }
 
+  // His body hitting the ground from a fall: a heavy low thump with grit, and a sharp breath out.
+  function thud(out, start, { level = 1 } = {}) {
+    const body = context.createOscillator();
+    body.frequency.setValueAtTime(95, start);
+    body.frequency.exponentialRampToValueAtTime(42, start + 0.16);
+    body.connect(envelope(start, 0.9 * level, 0.004, 0.07, 0.35)).connect(out);
+    body.start(start);
+    body.stop(start + 0.35);
+    noiseSource(start, 0.3).connect(filter('lowpass', 700)).connect(envelope(start, 0.5 * level, 0.003, 0.06, 0.3)).connect(out);
+    const breath = start + 0.07;
+    noiseSource(breath, 0.35).connect(filter('bandpass', 1100, 1.2)).connect(envelope(breath, 0.12 * level, 0.02, 0.09, 0.35)).connect(out);
+  }
+
+  // A heartbeat, heard from inside: lub-dub, low and muffled.
+  function heartbeat(out, start, { level = 1 } = {}) {
+    for (const [at, pitch, peak] of [[0, 62, 0.7], [0.16, 52, 0.45]]) {
+      const beat = context.createOscillator();
+      beat.frequency.setValueAtTime(pitch, start + at);
+      beat.frequency.exponentialRampToValueAtTime(pitch * 0.6, start + at + 0.12);
+      beat.connect(filter('lowpass', 160)).connect(envelope(start + at, peak * level, 0.012, 0.045, 0.22)).connect(out);
+      beat.start(start + at);
+      beat.stop(start + at + 0.22);
+    }
+  }
+
+  // A strip of cloth torn off the roll.
+  function tear(out, start) {
+    const length = 0.28 + Math.random() * 0.1;
+    const rip = filter('bandpass', 2200, 1.5);
+    rip.frequency.setValueAtTime(2200, start);
+    rip.frequency.linearRampToValueAtTime(3400, start + length);
+    const gate = context.createGain();
+    gate.gain.value = 0.6;
+    const flutter = context.createOscillator();
+    flutter.type = 'square';
+    flutter.frequency.value = 55;
+    const depth = context.createGain();
+    depth.gain.value = 0.4;
+    flutter.connect(depth).connect(gate.gain);
+    flutter.start(start);
+    flutter.stop(start + length);
+    noiseSource(start, length).connect(rip).connect(gate).connect(envelope(start, 0.3, 0.01, length * 0.6, length)).connect(out);
+  }
+
   const SOUNDS = {
     pistol: (out, start) => gunshot(out, start, false),
     rifle: (out, start) => gunshot(out, start, true),
@@ -285,6 +330,9 @@ export function createSoundEffects() {
     rattle: rattle,
     ricochet: ricochet,
     hinge: hinge,
+    thud: thud,
+    heartbeat: heartbeat,
+    tear: tear,
   };
   const PLACEMENT = {
     pistol: { reference: 25, echoSend: 0.35 }, rifle: { reference: 35, echoSend: 0.45 },

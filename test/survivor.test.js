@@ -88,6 +88,43 @@ test('dropping out of flight falls under gravity and lands heavily', async () =>
   assert.equal(survivor.state.mode, 'fly');
 });
 
+test('a long fall reports a hard landing for fall damage; dropping out of flight never does', async () => {
+  const { fallDamage } = await import('../src/health.js');
+  const soft = await setup({ flying: true });
+  soft.survivor.toggleFlight();
+  let landed = null;
+  for (let i = 0; i < 300 && landed === null; i++) {
+    soft.run(STEP);
+    if (soft.survivor.state.landed !== undefined) landed = soft.survivor.state.landed;
+  }
+  assert.equal(landed, 0, 'a drop out of flight lands softly');
+  // Walk off a 9 m tower.
+  const { survivor, run, box } = await setup({ x: 64, z: 64 });
+  box(64, 64, 3, 3, 9);
+  survivor.enterCar();
+  survivor.exitCar(64, 9.05, 64, 0);
+  run(0.3);
+  assert.ok(survivor.state.y > 8.9, 'standing on the tower');
+  survivor.state.landed = 0;
+  let hit = 0;
+  for (let i = 0; i < 400 && !hit; i++) {
+    run(STEP, { z: -1 });
+    hit = survivor.state.landed;
+  }
+  assert.ok(hit > 15, `landed at ${hit} m/s`);
+  assert.ok(fallDamage(hit) > 10, 'a 9 m fall hurts');
+  assert.equal(fallDamage(7.5), 0, 'an ordinary jump does not');
+});
+
+test('hurt, he walks slower', async () => {
+  const { survivor, run } = await setup();
+  run(0.3);
+  const start = survivor.state.z;
+  run(1, { z: -1, run: true, maxSpeed: 2.2 });
+  const moved = start - survivor.state.z;
+  assert.ok(moved < 2.3, `moved ${moved} m in a second`);
+});
+
 test('he pulls himself up onto a tall boulder but not onto a high wall', async () => {
   const { survivor, run, box } = await setup();
   box(64, 59, 6, 4, 1.7);

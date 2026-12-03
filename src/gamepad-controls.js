@@ -12,7 +12,7 @@ function stick(x, y) {
 
 const idle = Object.freeze({
   connected: false, jump: false, flyToggle: false, summon: false, toggleDrive: false, toggleMap: false, mapBack: false, mapCenter: false, mapZoom: 0, drive: 0, steer: 0, handbrake: false,
-  moveX: 0, moveZ: 0, climb: 0, lookX: 0, lookY: 0, fast: false, aim: false, fire: false, cycleWeapon: false, reload: false,
+  moveX: 0, moveZ: 0, climb: 0, lookX: 0, lookY: 0, fast: false, aim: false, fire: false, cycleWeapon: false, reload: false, heal: false,
 });
 
 export function createGamepadControls() {
@@ -25,6 +25,7 @@ export function createGamepadControls() {
   let wasLB = false;
   let wasRB = false;
   let wasRT = false;
+  let wasL3 = false;
   const state = { ...idle };
 
   return (pads, active = true) => {
@@ -41,7 +42,7 @@ export function createGamepadControls() {
     pad ??= first;
     if (!pad || !active) {
       lastPadIndex = undefined;
-      wasStart = wasSelect = wasA = wasB = wasY = wasLB = wasRB = wasRT = false;
+      wasStart = wasSelect = wasA = wasB = wasY = wasLB = wasRB = wasRT = wasL3 = false;
       return idle;
     }
 
@@ -94,6 +95,10 @@ export function createGamepadControls() {
     state.fire = samePad && rt && !wasRT;
     state.cycleWeapon = samePad && rb && !wasRB;
     state.reload = samePad && lb && !wasLB;
+    // Pressing the left stick in bandages a wound or uses a medkit.
+    const l3 = standard && pressed(pad, 10);
+    state.heal = samePad && l3 && !wasL3;
+    wasL3 = l3;
     wasLB = lb;
     wasRB = rb;
     wasRT = rt;

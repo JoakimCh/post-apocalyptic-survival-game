@@ -43,4 +43,4 @@ All relative module imports, `main.js`, and `style.css` share one `?v=` cache ta
 - [Underground locations](docs/underground-locations.md)
 - [World persistence and internal testing](docs/world-persistence.md)
 - [Ruins, scavenging and weapons](docs/ruins-and-resources.md)
-- [Inventory, guns and sounds](docs/inventory.md)
+- [Inventory, guns, health and sounds](docs/inventory.md)

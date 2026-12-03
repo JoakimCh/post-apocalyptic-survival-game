@@ -1,4 +1,4 @@
-import { ITEMS, createItem } from './inventory.js?v=loot-1';
+import { ITEMS, createItem } from './inventory.js?v=health-1';
 
 // What a wreck holds when he first searches it: a roll of the dice on a loot table, the same
 // roll every time for the same wreck in the same world (seeded by the world seed and the wreck's
@@ -14,6 +14,7 @@ const TABLE = [
   ['canned-food', 24, random => ({ count: 1 + Math.floor(random() * 2) })],
   ['water', 18, random => ({ count: 1 + Math.floor(random() * 2) })],
   ['bandage', 16, random => ({ count: 1 + Math.floor(random() * 3) })],
+  ['medkit', 4, () => ({ count: 1 })],
   ['pistol-mag', 13, random => ({ rounds: 3 + Math.floor(random() * 13) })],
   ['rifle-mag', 8, random => ({ rounds: 5 + Math.floor(random() * 26) })],
   ['dog-food', 6, () => ({ count: 1 })],
