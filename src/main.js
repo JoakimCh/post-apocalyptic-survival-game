@@ -1,63 +1,65 @@
-import { createCityLighting } from './city-lighting.js?v=health-2';
-import { createCityLampUniforms } from './city-lamps.js?v=health-2';
-import { cityGallery } from './city-gallery.js?v=health-2';
-import { Foreground } from './foreground.js?v=health-2';
-import { createCarHeadlights } from './car-headlights.js?v=health-2';
-import { createWorldDefinition } from './world-definition.js?v=health-2';
-import { createWorldMap } from './world-map.js?v=health-2';
-import { createRoadsideModels } from './roadside-models.js?v=health-2';
-import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=health-2';
-import { createMosaicWater } from './mosaic-features.js?v=health-2';
+import { createCityLighting } from './city-lighting.js?v=dogs-1';
+import { createCityLampUniforms } from './city-lamps.js?v=dogs-1';
+import { cityGallery } from './city-gallery.js?v=dogs-1';
+import { Foreground } from './foreground.js?v=dogs-1';
+import { createCarHeadlights } from './car-headlights.js?v=dogs-1';
+import { createWorldDefinition } from './world-definition.js?v=dogs-1';
+import { createWorldMap } from './world-map.js?v=dogs-1';
+import { createRoadsideModels } from './roadside-models.js?v=dogs-1';
+import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=dogs-1';
+import { createMosaicWater } from './mosaic-features.js?v=dogs-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=health-2';
-import { createTerrainMaterials } from './surface.js?v=health-2';
-import { createVegetation } from './vegetation.js?v=health-2';
-import { createAtmosphere } from './sky.js?v=health-2';
-import { createDistantTerrain } from './distant-terrain.js?v=health-2';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=health-2';
-import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=health-2';
-import { createVehicleModels } from './vehicle-models.js?v=health-2';
-import { createCarAudio } from './car-audio.js?v=health-2';
-import { createDrivetrain } from './drivetrain.js?v=health-2';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=health-2';
-import { createTerrainScene } from './terrain-scene.js?v=health-2';
-import { createExplorerInput } from './input.js?v=health-2';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=health-2';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=health-2';
-import { createBlobShadow } from './blob-shadows.js?v=health-2';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=health-2';
-import { createSurvivor } from './survivor-model.js?v=health-2';
-import { createSurvivorAnimator } from './survivor-animation.js?v=health-2';
-import { createSurvivorController } from './survivor-controller.js?v=health-2';
-import { createDog } from './dog-model.js?v=health-2';
-import { createDogAnimator } from './dog-animation.js?v=health-2';
-import { createDogController } from './dog-controller.js?v=health-2';
-import { createSkeletons } from './skeletons.js?v=health-2';
-import { createScavengerBirds } from './scavenger-birds.js?v=health-2';
-import { createTumbleweeds } from './tumbleweeds.js?v=health-2';
-import { createTyreMarks } from './tyre-marks.js?v=health-2';
-import { createCarDust } from './car-dust.js?v=health-2';
-import { createTreeImpostors } from './tree-impostors.js?v=health-2';
-import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=health-2';
-import { hasSupply, loadInventory, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=health-2';
-import { createHealth, fallDamage, TREATMENTS } from './health.js?v=health-2';
-import { createInjuries } from './injury-models.js?v=health-2';
-import { createBloodDrops } from './blood-drops.js?v=health-2';
-import { createDogGear, createSurvivorGear } from './gear-models.js?v=health-2';
-import { createInventoryPanel } from './inventory-panel.js?v=health-2';
-import { createWeapons, WEAPONS } from './weapons.js?v=health-2';
-import { createWeaponRig } from './weapon-rig.js?v=health-2';
-import { rollLoot, wreckId } from './wreck-loot.js?v=health-2';
-import { createSoundEffects } from './sound-effects.js?v=health-2';
-import { createShootingRanges } from './shooting-range.js?v=health-2';
-import { createShotEffects } from './shot-effects.js?v=health-2';
-import { findCarSpot } from './car-summon.js?v=health-2';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=health-2';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=health-2';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=dogs-1';
+import { createTerrainMaterials } from './surface.js?v=dogs-1';
+import { createVegetation } from './vegetation.js?v=dogs-1';
+import { createAtmosphere } from './sky.js?v=dogs-1';
+import { createDistantTerrain } from './distant-terrain.js?v=dogs-1';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=dogs-1';
+import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=dogs-1';
+import { createVehicleModels } from './vehicle-models.js?v=dogs-1';
+import { createCarAudio } from './car-audio.js?v=dogs-1';
+import { createDrivetrain } from './drivetrain.js?v=dogs-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=dogs-1';
+import { createTerrainScene } from './terrain-scene.js?v=dogs-1';
+import { createExplorerInput } from './input.js?v=dogs-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=dogs-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=dogs-1';
+import { createBlobShadow } from './blob-shadows.js?v=dogs-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=dogs-1';
+import { createSurvivor } from './survivor-model.js?v=dogs-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=dogs-1';
+import { createSurvivorController } from './survivor-controller.js?v=dogs-1';
+import { createDog } from './dog-model.js?v=dogs-1';
+import { createDogAnimator } from './dog-animation.js?v=dogs-1';
+import { createDogController } from './dog-controller.js?v=dogs-1';
+import { createSkeletons } from './skeletons.js?v=dogs-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=dogs-1';
+import { createTumbleweeds } from './tumbleweeds.js?v=dogs-1';
+import { createTyreMarks } from './tyre-marks.js?v=dogs-1';
+import { createCarDust } from './car-dust.js?v=dogs-1';
+import { createTreeImpostors } from './tree-impostors.js?v=dogs-1';
+import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=dogs-1';
+import { hasSupply, loadInventory, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=dogs-1';
+import { createHealth, fallDamage, TREATMENTS } from './health.js?v=dogs-1';
+import { createInjuries } from './injury-models.js?v=dogs-1';
+import { createBloodDrops } from './blood-drops.js?v=dogs-1';
+import { createFeralDogs } from './feral-dogs.js?v=dogs-1';
+import { createFeralDogView } from './feral-dog-view.js?v=dogs-1';
+import { createDogGear, createSurvivorGear } from './gear-models.js?v=dogs-1';
+import { createInventoryPanel } from './inventory-panel.js?v=dogs-1';
+import { createWeapons, WEAPONS } from './weapons.js?v=dogs-1';
+import { createWeaponRig } from './weapon-rig.js?v=dogs-1';
+import { rollLoot, wreckId } from './wreck-loot.js?v=dogs-1';
+import { createSoundEffects } from './sound-effects.js?v=dogs-1';
+import { createShootingRanges } from './shooting-range.js?v=dogs-1';
+import { createShotEffects } from './shot-effects.js?v=dogs-1';
+import { findCarSpot } from './car-summon.js?v=dogs-1';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=dogs-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=dogs-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=health-2';
+} from './explorer-url.js?v=dogs-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -320,6 +322,21 @@ function start() {
   const sounds = createSoundEffects();
   const shotEffects = createShotEffects(foreground);
   const bloodDrops = createBloodDrops(foreground, prepareGear);
+  // Feral dogs (src/feral-dogs.js): packs living out in the open desert, the first enemies.
+  const probeFrom = new THREE.Vector3();
+  const probeWay = new THREE.Vector3();
+  const ferals = createFeralDogs({
+    seed, groundAt, site: (x, z) => terrainAt(x, z, seed, region),
+    // Rocks, wrecks and walls, where physics is loaded near him.
+    probe(x, y, z, dx, dz, distance) {
+      const hit = physics?.castRay(probeFrom.set(x, y, z), probeWay.set(dx, 0, dz), distance, survivor.collider);
+      return !!hit && !hit.terrain;
+    },
+  });
+  const feralView = createFeralDogView(foreground, applyLantern);
+  // For the developer console and test scripts.
+  globalThis.wastelandDebug ??= {};
+  Object.assign(globalThis.wastelandDebug, { ferals, health });
   const ranges = createShootingRanges({
     scene: foreground,
     prepare: prepareGear,
@@ -337,10 +354,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=health-2');
+    vehiclePhysics = await import('./rapier-driving.js?v=dogs-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=health-2');
-    const { plantColliders } = await import('./plant-colliders.js?v=health-2');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=dogs-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=dogs-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -970,6 +987,17 @@ function start() {
     const skip = Math.max(0, camera.position.distanceTo(lookTarget.set(survivor.state.x, survivor.state.y + 1.5, survivor.state.z)) - 0.4);
     shotOrigin.copy(camera.position).addScaledVector(shotDirection, skip);
     const hit = physics?.castRay(shotOrigin, shotDirection, spec.range, survivor.collider);
+    // A feral dog in the way, nearer than whatever else the shot meets.
+    ferals.shotFired(survivor.state.x, survivor.state.z);
+    const dogHit = ferals.raycast(shotOrigin.toArray(), shotDirection.toArray(), hit ? hit.distance : spec.range);
+    if (dogHit) {
+      ferals.shoot(dogHit, kind, shotDirection.toArray());
+      const at = lookTarget.copy(shotOrigin).addScaledVector(shotDirection, dogHit.distance);
+      shotEffects.impact(at, 'blood');
+      bloodDrops.splash(dogHit.dog.x, dogHit.dog.y - dogHit.dog.hop, dogHit.dog.z);
+      saveInventory(seed, inventory);
+      return;
+    }
     // For the developer console and test scripts.
     globalThis.wastelandDebug ??= {};
     globalThis.wastelandDebug.lastShot = { origin: shotOrigin.toArray(), direction: shotDirection.toArray(),
@@ -1091,18 +1119,28 @@ function start() {
     saveInventory(seed, inventory);
     conditionSaved = performance.now();
   }
-  function hurt(damage) {
+  // `wound`: open a bleeding wound whatever the damage; `bite`: a dog's bite (no thud).
+  function hurt(damage, { wound = false, bite = false } = {}) {
     const bleeding = health.state.bleeding;
-    const result = health.hurt(damage);
-    // A fresh wound leaves blood where he landed.
+    const result = health.hurt(damage, { wound });
+    // A fresh wound leaves blood where he stands.
     if (health.state.sinceWound === 0) bloodDrops.splash(survivor.state.x, survivor.state.y, survivor.state.z);
-    sounds.play('thud', null, { level: Math.min(1.3, 0.6 + damage / 60) });
+    if (!bite) sounds.play('thud', null, { level: Math.min(1.3, 0.6 + damage / 60) });
+    flashHurt(Math.min(1, 0.35 + damage / 25));
     if (treatment) treatment = null;
     if (result === 'out') passOut();
     else if (health.state.bleeding && !bleeding) hint('Bleeding. Bandage it: H, or Heal');
     saveCondition();
   }
+  // A red flush at the screen's edges as he is hurt.
+  const hitFlash = $('#hit-flash');
+  let flashLevel = 0;
+  function flashHurt(level) {
+    flashLevel = Math.max(flashLevel, level);
+    hitFlash.hidden = false;
+  }
   function passOut() {
+    ferals.scatter(survivor.state);
     knockedOut = { time: 0 };
     weapons.holster(true);
     setAimToggle(false);
@@ -1129,6 +1167,11 @@ function start() {
     }
     health.update(delta);
     injuries.update(health.state.wounds);
+    if (flashLevel > 0) {
+      flashLevel = Math.max(0, flashLevel - delta * 2.2);
+      hitFlash.style.opacity = flashLevel.toFixed(2);
+      if (!flashLevel) hitFlash.hidden = true;
+    }
     // A fresh wound drips onto the ground under him for a while (not in the car or the air).
     const drip = health.drip;
     if (drip > 0 && !driving && survivor.state.grounded && survivorRoot.visible) {
@@ -1163,6 +1206,70 @@ function start() {
     }
   }
   touchHeal.addEventListener('click', startTreatment);
+
+  // ---- Feral dogs ----------------------------------------------------------------------------
+  // They see him on foot (not in the car, in the air, or up on a roof or a tall rock), bite, and
+  // can be shot or run over. His own dog turns to face them and growls.
+  const feralPlayer = { x: 0, y: 0, z: 0, vx: 0, vz: 0, running: false, exposed: false, onGround: false, health: 100 };
+  let feralsWarned = false;
+  let companionGrowlAt = 0;
+  let nextHowl = performance.now() + 40000 + Math.random() * 60000;
+  let dripClock = 0;
+  function updateFerals(delta, now) {
+    const s = survivor.state;
+    const onFoot = !driving && survivorRoot.visible && s.mode !== 'fly' && s.mode !== 'car' && !knockedOut;
+    const raised = s.y - groundAt(s.x, s.z);
+    Object.assign(feralPlayer, {
+      x: driving ? car.x : s.x, y: s.y, z: driving ? car.z : s.z, vx: s.vx, vz: s.vz,
+      running: Math.hypot(s.vx, s.vz) > 3.6, exposed: onFoot && raised < 1.4, onGround: onFoot && raised < 3,
+      health: health.state.health,
+    });
+    const hour = ((worldHourAt(now) % 24) + 24) % 24;
+    const night = hour < 6 || hour >= 19.5;
+    if (driving) ferals.car({ x: car.x, z: car.z, yaw: car.yaw, speed: car.speed });
+    for (const event of ferals.update(delta, feralPlayer, night)) {
+      if (event.type === 'bite') {
+        sounds.play('bite');
+        hurt(event.damage, { wound: event.wound, bite: true });
+      } else if (event.type === 'miss') {
+        sounds.play('bite', event, { level: 0.6 });
+      } else if (event.type === 'death') {
+        sounds.play('yelp', event, { count: 3 + Math.floor(Math.random() * 2) });
+        bloodDrops.splash(event.x, event.dog.y, event.z);
+      } else if (event.type === 'lunge') {
+        // (the snarl already warned him)
+      } else {
+        sounds.play(event.type, event);
+      }
+      if (event.type === 'growl' && !feralsWarned && !driving) {
+        feralsWarned = true;
+        if (!weapons.drawn) hint('Feral dogs! Draw a gun');
+      }
+    }
+    // A hurt dog leaves a trail.
+    dripClock += delta;
+    if (dripClock > 0.4) {
+      dripClock = 0;
+      for (const dog of ferals.dogs) if (dog.limp > 0 && dog.state !== 'dead' && Math.random() < 0.6) bloodDrops.drip(dog.x, dog.y - dog.hop, dog.z);
+    }
+    // At night, now and then, a pack howls somewhere out there.
+    if (night && now > nextHowl) {
+      nextHowl = now + 50000 + Math.random() * 80000;
+      const pack = ferals.packs.find(p => p.mode !== 'stalk' && p.alive > 0);
+      if (pack && !driving) sounds.play('howl', { x: pack.den.x, y: groundAt(pack.den.x, pack.den.z) + 1, z: pack.den.z });
+    }
+  }
+  // His dog bristles and faces the nearest hostile dog, growling now and then.
+  function companionThreat(now) {
+    const threat = driving ? null : ferals.threat(dog.state.x, dog.state.z, 22);
+    if (!threat) return null;
+    if (now > companionGrowlAt) {
+      companionGrowlAt = now + 2500 + Math.random() * 3000;
+      sounds.play('growl', { x: dog.state.x, y: dog.state.y + 0.5, z: dog.state.z }, { level: 0.8 });
+    }
+    const toward = Math.atan2(-(threat.x - dog.state.x), -(threat.z - dog.state.z));
+    return { yaw: Math.atan2(Math.sin(toward - dog.state.yaw), Math.cos(toward - dog.state.yaw)), pitch: 0 };
+  }
 
   // Aiming tightens the walking camera to over his right shoulder.
   const AIM_CAMERA = { distance: 1.5, height: 1.8, lookHeight: 1.64, lookAhead: 0, headingSeconds: 0.02, heightSeconds: 0.05, groundClearance: 0.5, side: 0.68 };
@@ -1820,7 +1927,11 @@ function start() {
     const pose = dog.render(alpha);
     dogRoot.position.set(pose.x, pose.y, pose.z);
     dogRoot.rotation.y = dog.state.yaw;
-    animateDog.update(delta, dog.animation());
+    const threatLook = companionThreat(performance.now());
+    const calm = dog.animation();
+    // Facing a threat he gets up from sitting or lying.
+    const braced = threatLook && ['sit', 'lie', 'lick', 'scratch'].includes(calm.mode) ? { ...calm, mode: 'stand' } : calm;
+    animateDog.update(delta, threatLook ? { ...braced, look: threatLook, hostile: 1 } : calm);
     const below = physics?.castDown(pose.x, pose.y + 0.4, pose.z, 10, survivor.collider);
     dogShadow.place({ x: pose.x, y: pose.y, z: pose.z, yaw: dog.state.yaw, ground: groundAt,
       surfaceY: below && !below.terrain ? below.y : null, enabled: graphics.shadows });
@@ -1879,6 +1990,7 @@ function start() {
       if (weapons.state.aim <= 0.3) followMovement(delta, now);
     }
     updateHealth(delta, now);
+    updateFerals(delta, now);
     fireRequested = false;
     if (weapons.drawn && !canUseWeapons()) {
       // Into the car or off into the air: put away at once. Climbing: stowed as he goes.
@@ -1897,6 +2009,7 @@ function start() {
       if (carBody.active) showCarPose(alpha);
     }
     showDog(delta, alpha);
+    feralView.update(delta, ferals, { ground: groundAt, camera, shadows: graphics.shadows });
     if (driving) {
       followCamera.update(delta, { x: car.x, y: carMesh.position.y, z: car.z }, car.yaw + carLook.yaw, CAR_CAMERA, carLook.pitch);
       updateDashboard(now);

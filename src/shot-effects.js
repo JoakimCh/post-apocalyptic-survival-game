@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // What a shot looks like: a muzzle flash (a glow and a star of flame along the barrel, shown for
 // at least two frames so it is never missed), a wisp of smoke, a brass case flicked out to the
 // right, and where the bullet lands a puff of dust (on the ground or a wall) or a few sparks (on
-// metal). Small pools of sprites and meshes, reused.
+// metal, a red spray on a dog). Small pools of sprites and meshes, reused.
 
 function softDot() {
   const size = 64;
@@ -148,7 +148,10 @@ export function createShotEffects(scene) {
     },
     // `surface`: 'dirt' (ground and walls) or 'metal'.
     impact(position, surface) {
-      if (surface === 'metal') {
+      if (surface === 'blood') {
+        emit(position, { color: 0x5a1610, size: 0.12, grow: 0.7, life: 0.35, rise: -0.3, opacity: 0.85 });
+        emit(position, { color: 0x7a2a1c, size: 0.08, grow: 1.2, life: 0.5, rise: 0.1, opacity: 0.5 });
+      } else if (surface === 'metal') {
         emit(position, { color: 0xffd9a0, additive: true, size: 0.12, grow: 0.3, life: 0.08 });
         emit(position, { color: 0x9a9384, size: 0.1, grow: 0.6, life: 0.35, rise: 0.2, opacity: 0.5 });
       } else {

@@ -1,10 +1,10 @@
-import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=health-2';
-import { cityLotClearing, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=health-2';
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=health-2';
-import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=health-2';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=health-2';
-import { createHorizonGrid } from './horizon-grid.js?v=health-2';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=health-2';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=dogs-1';
+import { cityLotClearing, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=dogs-1';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=dogs-1';
+import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=dogs-1';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=dogs-1';
+import { createHorizonGrid } from './horizon-grid.js?v=dogs-1';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=dogs-1';
 
 let region;
 let horizon;

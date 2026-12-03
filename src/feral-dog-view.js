@@ -1,0 +1,51 @@
+import * as THREE from 'three';
+import { FERAL_COATS, createDog } from './dog-model.js?v=dogs-1';
+import { createDogAnimator } from './dog-animation.js?v=dogs-1';
+import { createBlobShadow } from './blob-shadows.js?v=dogs-1';
+
+// Draws the feral dogs (src/feral-dogs.js): the same skinned body as his dog in a mangier coat
+// and no collar, a little leaner, each with its own animator and a soft shadow. Bodies are made
+// as dogs come near and thrown away when their pack is left behind.
+
+export function createFeralDogView(scene, prepare = () => {}) {
+  const shown = new Map();
+
+  function add(dog) {
+    const model = createDog(FERAL_COATS[dog.coat % FERAL_COATS.length]);
+    prepare(model.mesh.material);
+    const root = new THREE.Group();
+    root.add(model.root);
+    // Leaner and a touch longer in the leg than his dog.
+    root.scale.set(dog.scale * 0.88, dog.scale * 1.02, dog.scale * 1.04);
+    scene.add(root);
+    const shadow = createBlobShadow(scene, { radiusX: 0.2 * dog.scale, radiusZ: 0.45 * dog.scale, opacity: 0.45, fadeHeight: 3 });
+    const entry = { root, model, animate: createDogAnimator(model), shadow };
+    shown.set(dog.id, entry);
+    return entry;
+  }
+  function remove(id, entry) {
+    scene.remove(entry.root, entry.shadow.mesh);
+    entry.model.mesh.geometry.dispose();
+    entry.model.mesh.material.dispose();
+    entry.shadow.mesh.material.dispose();
+    shown.delete(id);
+  }
+
+  return {
+    // `ground(x, z)` for the shadows; `camera` to skip animating far dogs.
+    update(delta, ferals, { ground, camera, shadows = true }) {
+      const present = new Set();
+      for (const dog of ferals.dogs) {
+        present.add(dog.id);
+        const entry = shown.get(dog.id) ?? add(dog);
+        entry.root.position.set(dog.x, dog.y, dog.z);
+        entry.root.rotation.y = dog.yaw;
+        const far = camera.position.distanceToSquared(entry.root.position) > 180 * 180;
+        entry.root.visible = camera.position.distanceToSquared(entry.root.position) < 320 * 320;
+        if (!far) entry.animate.update(delta, ferals.animation(dog));
+        entry.shadow.place({ x: dog.x, y: dog.y, z: dog.z, yaw: dog.yaw, ground, enabled: shadows && !far && dog.state !== 'dead' });
+      }
+      for (const [id, entry] of shown) if (!present.has(id)) remove(id, entry);
+    },
+  };
+}

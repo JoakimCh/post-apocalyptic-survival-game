@@ -60,13 +60,14 @@ export function createHealth(saved = null) {
         vignette: Math.max(0, Math.min(1, (30 - h) / 25)),
       };
     },
-    // Takes `amount` damage. Returns 'out' when it knocks him out.
-    hurt(amount) {
+    // Takes `amount` damage. Returns 'out' when it knocks him out. `wound` opens a bleeding
+    // wound whatever the damage (a bite); otherwise only a hit of 20 or more does.
+    hurt(amount, { wound = false } = {}) {
       if (amount <= 0) return null;
       state.health = Math.max(0, state.health - amount);
       state.sinceHurt = 0;
       // A hard hit opens a wound (and bleeds); small knocks only bruise.
-      if (amount >= 20) {
+      if (amount >= 20 || wound) {
         const fresh = WOUND_SPOTS.find(spot => !state.wounds.some(wound => wound.spot === spot));
         const spot = fresh ?? WOUND_SPOTS[0];
         state.wounds = state.wounds.filter(wound => wound.spot !== spot).concat({ spot, bandaged: false });

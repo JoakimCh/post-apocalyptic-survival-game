@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DOG_BONES } from './dog-model.js?v=health-2';
+import { DOG_BONES } from './dog-model.js?v=dogs-1';
 
 // Procedural animation for the dog, built like the survivor's: each state makes a target pose
 // (bone Euler angles plus a pelvis offset, body pitch and how far the tongue hangs out, `tongueOut`) and the
@@ -15,7 +15,7 @@ const clamp01 = t => clamp(t, 0, 1);
 const smooth = t => t * t * (3 - 2 * t);
 
 function basePose() {
-  const pose = { pelvisY: 0, pelvisZ: 0, pitch: 0, roll: 0, tongueOut: 0 };
+  const pose = { pelvisY: 0, pelvisZ: 0, pitch: 0, roll: 0, sink: 0, tongueOut: 0 };
   for (const name of DOG_BONES) pose[name] = [0, 0, 0];
   return pose;
 }
@@ -220,14 +220,119 @@ function flight(pose, time, state) {
   if (hover > 0.5) look(pose, state.look, 0.7);
 }
 
-const POSES = { stand, sit, lie, lick, scratch, air, hover: flight, fly: flight };
+// ---- Feral dogs (src/feral-dogs.js) ---------------------------------------------------------
 
+const mix = (a, b, t) => a + (b - a) * t;
+
+// Hostile, 0-1: head low and forward, ears pinned back, crouched, tail low and still.
+function hostile(pose, amount, time) {
+  // The head drops below the shoulders, eyes still on him.
+  pose.neck[0] -= 0.75 * amount;
+  pose.head[0] += 0.55 * amount;
+  pose.earR[0] = mix(pose.earR[0], 1.0, amount);
+  pose.earL[0] = mix(pose.earL[0], 1.0, amount);
+  pose.tail1[0] = mix(pose.tail1[0], 0.35, amount);
+  pose.tail1[1] *= 1 - amount;
+  pose.tail2[1] *= 1 - amount;
+  pose.tail2[0] = mix(pose.tail2[0], 0.3, amount);
+  pose.pelvisY -= 0.05 * amount;
+  pose.chest[0] -= 0.1 * amount;
+  for (const side of ['R', 'L']) {
+    pose[`frontUpper${side}`][0] += 0.12 * amount;
+    pose[`frontLower${side}`][0] -= 0.18 * amount;
+    pose[`rearUpper${side}`][0] += 0.18 * amount;
+    pose[`rearLower${side}`][0] -= 0.22 * amount;
+  }
+  // A growl shivers through the head.
+  pose.head[0] += 0.015 * amount * Math.sin(time * 41);
+}
+
+// A wounded dog holds up its right foreleg.
+function limping(pose, amount) {
+  pose.frontUpperR[0] = mix(pose.frontUpperR[0], 0.55, amount);
+  pose.frontLowerR[0] = mix(pose.frontLowerR[0], -1.3, amount);
+  pose.frontPawR[0] = mix(pose.frontPawR[0], -0.5, amount);
+  pose.chest[2] = mix(pose.chest[2], -0.08, amount);
+}
+
+// The leap at him, `progress` 0-1: legs stretched fore and aft, head up and jaws first.
+function lunge(pose, time, state) {
+  const p = clamp01(state.progress);
+  const stretch = Math.sin(Math.min(1, p * 1.4) * Math.PI / 2);
+  for (const side of ['R', 'L']) {
+    pose[`frontUpper${side}`][0] = 1.25 * stretch;
+    pose[`frontLower${side}`][0] = -0.3 * stretch;
+    pose[`frontPaw${side}`][0] = -0.5 * stretch;
+    pose[`rearUpper${side}`][0] = -0.95 * stretch;
+    pose[`rearLower${side}`][0] = 0.25 * stretch;
+    pose[`rearFoot${side}`][0] = 0.6 * stretch;
+  }
+  pose.neck[0] = -0.15;
+  pose.head[0] = 0.25 - 0.4 * Math.max(0, p - 0.6);
+  pose.earR[0] = pose.earL[0] = 1.1;
+  pose.tail1[0] = -0.2;
+  pose.pitch = 0.18 * Math.sin(p * Math.PI) - 0.1 * stretch;
+}
+
+// Jaws locked on: the head shakes side to side.
+function bite(pose, time, state) {
+  stand(pose, time, { ...state, look: null });
+  hostile(pose, 1, time);
+  pose.neck[0] -= 0.2;
+  pose.neck[1] = 0.25 * Math.sin(time * 28);
+  pose.head[1] = 0.35 * Math.sin(time * 28 - 0.5);
+  pose.head[2] = 0.2 * Math.sin(time * 28);
+  pose.pelvisY -= 0.04;
+  pose.rearUpperR[0] += 0.25;
+  pose.rearUpperL[0] += 0.25;
+}
+
+// Hit by a bullet: it twists away, head up, a hind leg buckling.
+function flinch(pose, time, state) {
+  stand(pose, time, { ...state, look: null });
+  const k = Math.sin(clamp01(state.progress) * Math.PI);
+  pose.pelvis[2] = 0.25 * k;
+  pose.chest[2] = -0.2 * k;
+  pose.neck[1] = 0.5 * k;
+  pose.head[0] = 0.4 * k;
+  pose.earR[0] = pose.earL[0] = 1.0;
+  pose.rearUpperL[0] = 0.5 * k;
+  pose.rearLowerL[0] = -0.9 * k;
+  pose.pelvisY = -0.08 * k;
+  pose.tail1[0] = 0.6;
+}
+
+// Dead: on its side, legs loose, head down. `progress` 0-1 is the fall.
+function dead(pose, time, state) {
+  const fall = smooth(clamp01(state.progress));
+  pose.roll = Math.PI / 2 * 0.94 * fall;
+  pose.sink = 0.37 * fall;
+  for (const [side, k] of [['R', 1], ['L', 0.7]]) {
+    pose[`frontUpper${side}`][0] = 0.35 * k * fall;
+    pose[`frontLower${side}`][0] = -0.35 * fall;
+    pose[`rearUpper${side}`][0] = -0.25 * k * fall;
+    pose[`rearLower${side}`][0] = -0.35 * fall;
+  }
+  pose.neck[0] = 0.2 * fall;
+  pose.neck[2] = -0.25 * fall;
+  pose.head[0] = 0.15 * fall;
+  pose.earR[0] = pose.earL[0] = 0.6 * fall;
+  pose.tail1[0] = 0.25 * fall;
+  pose.tongueOut = 0.6 * fall;
+}
+
+const POSES = { stand, sit, lie, lick, scratch, air, hover: flight, fly: flight, lunge, bite, flinch, dead };
+
+// `state.hostile` (0-1) and `state.limp` (0-1) are for feral dogs.
 export function dogPose(state, pose = basePose()) {
   const mode = state.mode ?? 'stand';
   const time = state.time ?? 0;
   const full = { phase: 0, speed: 0, vertical: 0, ...state, time };
   if (GAITS[mode]) gait(pose, time, full, mode);
   else (POSES[mode] ?? stand)(pose, time, full);
+  const calm = mode === 'dead' || mode === 'lunge' || mode === 'flinch' || mode === 'bite';
+  if (state.hostile > 0 && !calm) hostile(pose, state.hostile * (mode === 'gallop' ? 0.4 : 1), time);
+  if (state.limp > 0 && mode !== 'dead' && mode !== 'lunge') limping(pose, state.limp);
   return pose;
 }
 
@@ -238,7 +343,7 @@ const SLOW = new Set(['sit', 'lie', 'lick', 'scratch', 'stand']);
 
 export function createDogAnimator({ root, bones, pelvis }) {
   const rest = bones.pelvis.position.clone();
-  const current = { pelvisY: 0, pelvisZ: 0, pitch: 0, roll: 0, tongueOut: 0 };
+  const current = { pelvisY: 0, pelvisZ: 0, pitch: 0, roll: 0, sink: 0, tongueOut: 0 };
   let time = 0;
   let phase = 0;
   // Seconds of panting left after a run.
@@ -254,7 +359,8 @@ export function createDogAnimator({ root, bones, pelvis }) {
       else panting = Math.max(0, panting - delta);
       const pose = dogPose({ ...state, time, phase, panting: panting > 0.5 });
       // Lying down and sitting settle slowly; gaits follow closely.
-      const seconds = stride ? 0.05 : SLOW.has(state.mode) ? 0.18 : 0.1;
+      const seconds = stride ? 0.05 : state.mode === 'lunge' || state.mode === 'flinch' || state.mode === 'bite' ? 0.04
+        : SLOW.has(state.mode) ? 0.18 : 0.1;
       const k = 1 - Math.exp(-delta / seconds);
       for (const name of DOG_BONES) {
         euler.set(...pose[name], 'XYZ');
@@ -271,8 +377,9 @@ export function createDogAnimator({ root, bones, pelvis }) {
       const h = pelvis.y;
       root.rotation.x = current.pitch;
       root.rotation.z = current.roll;
-      root.position.y = h * (1 - Math.cos(current.pitch));
+      root.position.y = h * (1 - Math.cos(current.pitch)) + h * (1 - Math.cos(current.roll)) - current.sink;
       root.position.z = -h * Math.sin(current.pitch);
+      root.position.x = h * Math.sin(current.roll);
     },
   };
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createBuilder } from './survivor-model.js?v=health-2';
+import { createBuilder } from './survivor-model.js?v=dogs-1';
 
 // A scruffy wasteland mutt, built in code as one skinned mesh like the survivor.
 // It faces -Z with its right side at +X. Units are metres; it stands about 0.55 m at the shoulder.
@@ -16,6 +16,18 @@ const COLORS = {
   collar: [0.30, 0.09, 0.06],
   tag: [0.50, 0.46, 0.38],
 };
+
+// Feral dogs (src/feral-dogs.js): leaner, mangier coats with no collar, in a few colourings.
+export const FERAL_COATS = [
+  // Coyote grey-tan with a dark back.
+  { coat: [0.29, 0.23, 0.155], saddle: [0.11, 0.09, 0.07], pale: [0.45, 0.39, 0.30], muzzle: [0.10, 0.075, 0.06] },
+  // Dusty red-brown.
+  { coat: [0.33, 0.165, 0.08], saddle: [0.12, 0.065, 0.04], pale: [0.43, 0.30, 0.19], muzzle: [0.08, 0.05, 0.035] },
+  // Ash grey, nearly black on the back.
+  { coat: [0.19, 0.18, 0.17], saddle: [0.05, 0.05, 0.048], pale: [0.34, 0.32, 0.29], muzzle: [0.05, 0.045, 0.04] },
+  // Sandy with a brindled back.
+  { coat: [0.38, 0.29, 0.18], saddle: [0.18, 0.13, 0.075], pale: [0.50, 0.43, 0.32], muzzle: [0.12, 0.09, 0.06] },
+];
 
 // Joint positions in the standing bind pose.
 const JOINTS = {
@@ -105,12 +117,17 @@ function tube(b, rings, paint, sides = 8) {
   }
 }
 
-function buildBody() {
+function buildBody(feral = null) {
   const b = createBuilder(boneIndex);
-  const C = COLORS;
+  const C = feral ? { ...COLORS, ...feral } : COLORS;
+  // A feral dog's coat is patchy: a little noise per vertex, darker in places.
+  const mange = feral ? colour => {
+    const k = 0.72 + Math.random() * 0.36;
+    return colour.map(v => v * k);
+  } : colour => colour;
   const ring = (p, rx, ry, bones, extra = {}) => ({ p, rx, ry, bones, ...extra });
   // A dark saddle along the back, a pale belly and chest, plain coat on the flanks.
-  const coat = (ring, c, s) => (s > 0.55 && !ring.noSaddle ? C.saddle : s < -0.45 ? C.pale : C.coat);
+  const coat = (ring, c, s) => mange(s > 0.55 && !ring.noSaddle ? C.saddle : s < -0.45 ? C.pale : C.coat);
 
   // Body from the rump to the chest, tucked up at the waist.
   tube(b, [
@@ -129,12 +146,12 @@ function buildBody() {
     ring([0, 0.71, -0.37], 0.06, 0.066, { neck: 0.4, head: 0.6 }),
     ring([0, 0.75, -0.39], 0.05, 0.05, { head: 1 }),
   ], coat, 8);
-  // A worn leather collar with a tag.
-  tube(b, [
+  // A worn leather collar with a tag (only on his dog).
+  if (!feral) tube(b, [
     ring([0, 0.595, -0.285], 0.076, 0.082, { neck: 0.8, chest: 0.2 }),
     ring([0, 0.625, -0.31], 0.074, 0.08, { neck: 1 }),
   ], () => C.collar, 10);
-  b.box([0, 0.555, -0.335], [0.022, 0.03, 0.006], C.tag, { neck: 1 });
+  if (!feral) b.box([0, 0.555, -0.335], [0.022, 0.03, 0.006], C.tag, { neck: 1 });
 
   // Skull, muzzle, nose, eyes and pricked ears.
   b.ellipsoid([0, 0.775, -0.40], [0.078, 0.072, 0.085], (x, y) => (y > 0.45 ? C.saddle : C.coat), { head: 1 }, 10, 7);
@@ -195,7 +212,8 @@ function buildBody() {
   return b.geometry();
 }
 
-export function createDog() {
+// `feral`: one of FERAL_COATS for a feral dog (no collar, a patchy coat), or null for his dog.
+export function createDog(feral = null) {
   const bones = {};
   for (const [name, [parent, position]] of Object.entries(JOINTS)) {
     const bone = new THREE.Bone();
@@ -207,7 +225,7 @@ export function createDog() {
   }
   const skeleton = new THREE.Skeleton(DOG_BONES.map(name => bones[name]));
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
-  const mesh = new THREE.SkinnedMesh(buildBody(), material);
+  const mesh = new THREE.SkinnedMesh(buildBody(feral), material);
   mesh.add(bones.pelvis);
   mesh.bind(skeleton);
   mesh.frustumCulled = false;

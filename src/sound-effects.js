@@ -3,7 +3,8 @@
 // Gunshots (a crack, a thump and a rolling echo), a dry click, reload clacks, tin cans pinging,
 // bullets kicking up dirt, now and then a ricochet whining away, a hawk's scream in the movie
 // style for the scavenger birds, a rattlesnake's rattle, a rusty hinge, his body hitting the
-// ground, a heartbeat when he is close to passing out, and cloth tearing for a bandage.
+// ground, a heartbeat when he is close to passing out, cloth tearing for a bandage, and the feral
+// dogs: growls, snarls, yelps, whimpers, a bite, and howls far off at night.
 //
 // Sounds placed in the world fade and lose their highs with distance and pan left or right from
 // the listener's heading. The context starts on the first click or key press (browsers require one).
@@ -318,6 +319,154 @@ export function createSoundEffects() {
     noiseSource(start, length).connect(rip).connect(gate).connect(envelope(start, 0.3, 0.01, length * 0.6, length)).connect(out);
   }
 
+  // ---- Feral dogs ----------------------------------------------------------------------------
+  // A throat: a buzzing source (sawtooth plus breath noise) through two vocal-tract resonances.
+  function throat(start, length, pitch, formants, breath = 0.3) {
+    const mix = context.createGain();
+    const voice = context.createOscillator();
+    voice.type = 'sawtooth';
+    voice.frequency.setValueAtTime(pitch, start);
+    const air = noiseSource(start, length);
+    const airLevel = context.createGain();
+    airLevel.gain.value = breath;
+    voice.connect(mix);
+    air.connect(airLevel).connect(mix);
+    voice.start(start);
+    voice.stop(start + length);
+    const out = context.createGain();
+    for (const [frequency, q, level] of formants) {
+      const band = filter('bandpass', frequency, q);
+      const gain = context.createGain();
+      gain.gain.value = level;
+      mix.connect(band).connect(gain).connect(out);
+    }
+    return { out, voice };
+  }
+
+  // A low growl: a rumbling throat, pulsing unevenly like a dog's, swelling and fading.
+  function growl(out, start, { level = 1 } = {}) {
+    const length = 1.1 + Math.random() * 0.9;
+    const pitch = 78 + Math.random() * 30;
+    const { out: sound, voice } = throat(start, length, pitch, [[320, 2.5, 1.2], [700, 3, 0.6], [1500, 4, 0.15]], 0.5);
+    voice.frequency.linearRampToValueAtTime(pitch * (1.1 + Math.random() * 0.15), start + length * 0.4);
+    voice.frequency.linearRampToValueAtTime(pitch * 0.92, start + length);
+    // The rattle in the throat: loudness pulsing 18-26 times a second.
+    const pulse = context.createGain();
+    pulse.gain.value = 0.55;
+    const flutter = context.createOscillator();
+    flutter.type = 'triangle';
+    flutter.frequency.setValueAtTime(18 + Math.random() * 8, start);
+    flutter.frequency.linearRampToValueAtTime(22 + Math.random() * 6, start + length);
+    const depth = context.createGain();
+    depth.gain.value = 0.45;
+    flutter.connect(depth).connect(pulse.gain);
+    flutter.start(start);
+    flutter.stop(start + length);
+    sound.connect(filter('lowpass', 1400)).connect(pulse)
+      .connect(envelope(start, 0.55 * level, length * 0.25, length * 0.35, length)).connect(out);
+  }
+
+  // A snarl as it charges: higher, harsher and short.
+  function snarl(out, start) {
+    const length = 0.45 + Math.random() * 0.2;
+    const pitch = 150 + Math.random() * 40;
+    const { out: sound, voice } = throat(start, length, pitch, [[600, 2, 1], [1300, 3, 0.7], [2600, 4, 0.25]], 0.9);
+    voice.frequency.linearRampToValueAtTime(pitch * 1.4, start + length * 0.3);
+    voice.frequency.linearRampToValueAtTime(pitch * 0.8, start + length);
+    const pulse = context.createGain();
+    pulse.gain.value = 0.5;
+    const flutter = context.createOscillator();
+    flutter.type = 'square';
+    flutter.frequency.value = 30 + Math.random() * 8;
+    const depth = context.createGain();
+    depth.gain.value = 0.5;
+    flutter.connect(depth).connect(pulse.gain);
+    flutter.start(start);
+    flutter.stop(start + length);
+    sound.connect(pulse).connect(envelope(start, 0.7, 0.03, length * 0.4, length)).connect(out);
+  }
+
+  // A yelp: a sharp "kai" that leaps up and falls. `count` yelps, each lower (a dying dog cries
+  // three or four times).
+  function yelp(out, start, { count = 1 + Math.floor(Math.random() * 2) } = {}) {
+    let at = start;
+    for (let i = 0; i < count; i++) {
+      const length = 0.16 + Math.random() * 0.08 + i * 0.03;
+      const top = (1250 + Math.random() * 250) * (1 - i * 0.12);
+      const { out: sound, voice } = throat(at, length, top * 0.55, [[top * 1.1, 3, 1], [top * 2.2, 4, 0.4]], 0.08);
+      voice.type = 'triangle';
+      voice.frequency.exponentialRampToValueAtTime(top, at + 0.035);
+      voice.frequency.exponentialRampToValueAtTime(top * 0.5, at + length);
+      sound.connect(envelope(at, 0.7 - i * 0.1, 0.008, length * 0.45, length)).connect(out);
+      at += length + 0.07 + Math.random() * 0.06;
+    }
+  }
+
+  // A hurt dog's whine: a thin rising and falling tone.
+  function whimper(out, start) {
+    const length = 0.5 + Math.random() * 0.4;
+    const pitch = 750 + Math.random() * 200;
+    const tone = context.createOscillator();
+    tone.frequency.setValueAtTime(pitch * 0.85, start);
+    tone.frequency.linearRampToValueAtTime(pitch * 1.25, start + length * 0.35);
+    tone.frequency.linearRampToValueAtTime(pitch * 0.7, start + length);
+    const wobble = context.createOscillator();
+    wobble.frequency.value = 9;
+    const depth = context.createGain();
+    depth.gain.value = pitch * 0.03;
+    wobble.connect(depth).connect(tone.frequency);
+    tone.connect(filter('bandpass', pitch * 1.2, 1.5)).connect(envelope(start, 0.3, 0.06, length * 0.4, length)).connect(out);
+    for (const oscillator of [tone, wobble]) {
+      oscillator.start(start);
+      oscillator.stop(start + length);
+    }
+  }
+
+  // Jaws snapping shut on him: a clack of teeth and a tearing of cloth.
+  function bite(out, start) {
+    click(out, start, 1700, 0.6);
+    click(out, start + 0.012, 3200, 0.35);
+    noiseSource(start + 0.01, 0.18).connect(filter('bandpass', 2400, 1)).connect(envelope(start + 0.01, 0.25, 0.005, 0.05, 0.18)).connect(out);
+    const thump = context.createOscillator();
+    thump.frequency.setValueAtTime(140, start);
+    thump.frequency.exponentialRampToValueAtTime(60, start + 0.1);
+    thump.connect(envelope(start, 0.4, 0.003, 0.04, 0.2)).connect(out);
+    thump.start(start);
+    thump.stop(start + 0.2);
+  }
+
+  // A howl far off in the night: a voice rising, holding with a waver, and falling away. Others
+  // in the pack join in.
+  function howl(out, start, { voices = 1 + Math.floor(Math.random() * 3) } = {}) {
+    for (let i = 0; i < voices; i++) {
+      const at = start + i * (0.5 + Math.random() * 0.9);
+      const length = 2.2 + Math.random() * 1.4;
+      const low = 380 + Math.random() * 120;
+      const high = low * (1.45 + Math.random() * 0.25);
+      const tone = context.createOscillator();
+      tone.type = 'triangle';
+      tone.frequency.setValueAtTime(low, at);
+      tone.frequency.exponentialRampToValueAtTime(high, at + 0.5);
+      tone.frequency.setValueAtTime(high, at + length * 0.6);
+      tone.frequency.exponentialRampToValueAtTime(low * 0.8, at + length);
+      const wobble = context.createOscillator();
+      wobble.frequency.value = 4.5 + Math.random() * 1.5;
+      const depth = context.createGain();
+      depth.gain.value = high * 0.018;
+      wobble.connect(depth).connect(tone.frequency);
+      const shape = context.createGain();
+      shape.gain.setValueAtTime(0.0001, at);
+      shape.gain.exponentialRampToValueAtTime(0.35, at + 0.35);
+      shape.gain.setValueAtTime(0.35, at + length * 0.7);
+      shape.gain.exponentialRampToValueAtTime(0.0001, at + length);
+      tone.connect(filter('lowpass', 1800)).connect(shape).connect(out);
+      for (const oscillator of [tone, wobble]) {
+        oscillator.start(at);
+        oscillator.stop(at + length);
+      }
+    }
+  }
+
   const SOUNDS = {
     pistol: (out, start) => gunshot(out, start, false),
     rifle: (out, start) => gunshot(out, start, true),
@@ -333,11 +482,19 @@ export function createSoundEffects() {
     thud: thud,
     heartbeat: heartbeat,
     tear: tear,
+    growl: growl,
+    snarl: snarl,
+    yelp: yelp,
+    whimper: whimper,
+    bite: bite,
+    howl: howl,
   };
   const PLACEMENT = {
     pistol: { reference: 25, echoSend: 0.35 }, rifle: { reference: 35, echoSend: 0.45 },
     hawk: { reference: 60, echoSend: 0.25 }, rattle: { reference: 3 }, ricochet: { reference: 15, echoSend: 0.2 }, hinge: { reference: 4 },
     can: { reference: 10 }, dirt: { reference: 6 },
+    growl: { reference: 7 }, snarl: { reference: 12 }, yelp: { reference: 30, echoSend: 0.15 }, whimper: { reference: 10 },
+    bite: { reference: 3 }, howl: { reference: 150, echoSend: 0.6 },
   };
 
   return {

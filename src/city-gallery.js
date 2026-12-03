@@ -1,6 +1,6 @@
-import { createCityOutdoors } from './city-outdoors.js?v=health-2';
-import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=health-2';
-import { worldCities } from './world-definition.js?v=health-2';
+import { createCityOutdoors } from './city-outdoors.js?v=dogs-1';
+import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=dogs-1';
+import { worldCities } from './world-definition.js?v=dogs-1';
 
 const byWorld = new WeakMap();
 const lots = [
