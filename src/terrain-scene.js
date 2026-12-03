@@ -1,13 +1,13 @@
-import { galleryPropColliders } from './city-gallery.js?v=states-5-1';
-import { createCityStreet } from './city-street.js?v=states-5-1';
+import { galleryPropColliders } from './city-gallery.js?v=city-roads-3';
+import { createCityStreet } from './city-street.js?v=city-roads-3';
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=states-5-1';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=states-5-1';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=states-5-1';
-import { ChunkStream } from './stream.js?v=states-5-1';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=states-5-1';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=city-roads-3';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=city-roads-3';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=city-roads-3';
+import { ChunkStream } from './stream.js?v=city-roads-3';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=city-roads-3';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=states-5-1', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=city-roads-3', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.
@@ -91,7 +91,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     return rails;
   }
 
-  function terrainGeometry({ positions, normals, colors, weights, horizon, roadCoordinates, coarse }) {
+  function terrainGeometry({ positions, normals, colors, weights, horizon, roadCoordinates, cityRoads, coarse }) {
     const geometry = new THREE.BufferGeometry();
     geometry.setIndex(new THREE.BufferAttribute(coarse ? coarseIndices : indices, 1));
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -99,6 +99,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geometry.setAttribute('horizon', new THREE.BufferAttribute(horizon, 4));
     geometry.setAttribute('roadCoordinates', new THREE.BufferAttribute(roadCoordinates, 4));
+    if (cityRoads) geometry.setAttribute('cityRoad', new THREE.BufferAttribute(cityRoads, 4));
     if (!coarse) geometry.setAttribute('surfaceWeights', new THREE.BufferAttribute(weights, 3));
     // The shader can pull vertices toward the horizon heights, so cull against both surfaces.
     const bounds = terrainDetailBounds(0, 0, positions, horizon);

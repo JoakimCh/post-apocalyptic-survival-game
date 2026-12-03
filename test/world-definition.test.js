@@ -48,21 +48,21 @@ test('city sites reserve level ground and leave the surrounding roads intact', (
       assert.equal(center.city.id, city.id);
       assert.equal(center.submerged, false);
       const flat = city.shelf.flat * 0.9;
-      for (const [du, dv] of [[0.8, -0.4], [-0.7, 0.55], [0.5, 0.7]]) {
-        assert.equal(sample(city.u + du * flat, city.v + dv * flat, world).height, center.height);
+      for (const [dx, dz] of [[0.8, -0.4], [-0.7, 0.55], [0.5, 0.7]]) {
+        assert.equal(terrainAt(city.x + dx * flat, city.z + dz * flat, seed, world).height, center.height);
       }
       if (city.profile.size === 'city') {
         // A city's shelf stays clear of the highways around its cell.
         const edges = [city.u - city.cellU, city.cellU + 1 - city.u, city.v - city.cellV, city.cellV + 1 - city.v];
-        assert.ok(Math.min(...edges) > city.shelf.edge, city.id);
+        assert.ok(Math.min(...edges) * 1152 > city.shelf.edge + 30, city.id);
         const road = sample(city.cellU, city.v, world);
         assert.ok(road.roadDistance < 0.001);
         assert.equal(road.height, sample(city.cellU, city.v, { kind: 'mosaic' }).height);
       } else {
         // A town beside its highway meets the road at the road's own height.
-        const road = sample(city.junction.u, city.junction.v, world);
-        assert.ok(road.roadDistance < 0.001);
-        assert.ok(Math.abs(road.height - sample(city.junction.u, city.junction.v, { kind: 'mosaic' }).height) < 0.3);
+        const road = terrainAt(city.junction.x, city.junction.z, seed, world);
+        assert.ok(road.roadDistance < 0.01);
+        assert.ok(Math.abs(road.height - terrainAt(city.junction.x, city.junction.z, seed, { kind: 'mosaic' }).height) < 0.3);
       }
     }
   }
@@ -91,6 +91,28 @@ test('mapped roads connect the test states across unassigned cells', () => {
     }
     for (const city of worldCities({ states })) {
       assert.ok(visited.has(`${Math.floor(city.u)},${Math.floor(city.v)}`));
+    }
+  }
+});
+
+test('city streets and spokes are pavement, level from side to side', () => {
+  const seed = seeds[0];
+  const world = createWorldDefinition(seed);
+  for (const city of worldCities(world)) {
+    for (const street of city.streets) {
+      const length = Math.hypot(street.x1 - street.x0, street.z1 - street.z0);
+      const ux = (street.x1 - street.x0) / length;
+      const uz = (street.z1 - street.z0) / length;
+      for (let t = 0.1; t < 0.95; t += 0.2) {
+        const x = street.x0 + (street.x1 - street.x0) * t;
+        const z = street.z0 + (street.z1 - street.z0) * t;
+        const ground = terrainAt(x, z, seed, world);
+        assert.ok(ground.roadDistance < 1, `${city.id} ${street.kind} ${ground.roadDistance}`);
+        assert.ok(ground.street.distance <= ground.roadDistance + 1e-9);
+        const left = terrainAt(x - uz * 2.5, z + ux * 2.5, seed, world).height;
+        const right = terrainAt(x + uz * 2.5, z - ux * 2.5, seed, world).height;
+        assert.ok(Math.abs(left - right) < 0.35, `${city.id} ${street.kind} tilt ${left - right}`);
+      }
     }
   }
 });

@@ -1,8 +1,11 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=states-5-1';
-import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=states-5-1';
-import { citySiteAt } from './world-definition.js?v=states-5-1';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=city-roads-3';
+import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=city-roads-3';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=city-roads-3';
+import { pointToStreet } from './city-plan.js?v=city-roads-3';
+import { cityAtWorld, cityInCell } from './world-definition.js?v=city-roads-3';
 
 export { noise, randomAt, saltedRandom };
+export { REGION_SIZE, regionAtWorld, worldAtRegion };
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;
@@ -12,7 +15,6 @@ const STEP = CHUNK_SIZE / SEGMENTS;
 
 const mix = (a, b, t) => a + (b - a) * t;
 
-export const REGION_SIZE = 1152;
 export const ROAD_HALF_WIDTH = 4.2;
 export const ROAD_SHOULDER = 1;
 const ROAD_BED_HALF_WIDTH = ROAD_HALF_WIDTH + ROAD_SHOULDER + STEP;
@@ -21,22 +23,6 @@ const blend = (from, to, value) => {
   return t * t * (3 - 2 * t);
 };
 const TAU = 2 * Math.PI;
-const regionOffset = (x, z, seed) => 300 * (noise(x / 1536, z / 1536, seed) - 0.5);
-const bendSeed = (seed, salt) => ((seed ^ salt) >>> 0) % 4093 / 4093 * TAU;
-function corridorBend(along, seed) {
-  const phase = bendSeed(seed, 0x50721);
-  return 23 * Math.sin(along * TAU / 425 + phase) +
-    8 * Math.sin(along * TAU / 238 + phase * 0.73);
-}
-
-function offsetU(x, z, seed) {
-  return regionOffset(x, z, seed ^ 0x41a99) + corridorBend(z, seed ^ 0x1af57);
-}
-
-function offsetV(x, z, seed) {
-  return regionOffset(x, z, seed ^ 0x934b5) + corridorBend(x, seed ^ 0x9bea1);
-}
-
 export function raisedRoad(along, lane, acrossX, seed) {
   const phase = randomAt(lane, Number(acrossX), seed ^ 0x4ea113) * TAU;
   const hill = 0.5 + 0.5 * Math.cos(along * TAU / 635 + phase);
@@ -44,26 +30,6 @@ export function raisedRoad(along, lane, acrossX, seed) {
   const bank = Math.cos(along * TAU / 1230 + phase * 0.72);
   const side = Math.sign(bank);
   return { height, side, bank };
-}
-
-export function regionAtWorld(x, z, seed) {
-  return {
-    u: (x + offsetU(x, z, seed)) / REGION_SIZE,
-    v: (z + offsetV(x, z, seed)) / REGION_SIZE,
-  };
-}
-
-export function worldAtRegion(u, v, seed) {
-  const targetX = u * REGION_SIZE;
-  const targetZ = v * REGION_SIZE;
-  let x = targetX;
-  let z = targetZ;
-  // Invert the warp to locate a valley or settlement shelf in world coordinates.
-  for (let t = 0; t < 24; t++) {
-    [x, z] = [targetX - offsetU(x, z, seed),
-      targetZ - offsetV(x, z, seed)];
-  }
-  return { x, z };
 }
 
 export function settlementSiteAt(regionX, regionZ, seed) {
@@ -87,9 +53,13 @@ export function terrainAt(x, z, seed, region) {
   const openU = !cell || cell.missingU !== ix;
   const openV = !cell || cell.missingV !== iz;
   const valleyDistance = Math.min(openU ? dx : Infinity, openV ? dz : Infinity);
-  const city = citySiteAt(region, u, v);
-  const cityBlend = city ? 1 - blend(city.shelf.flat, city.shelf.edge, Math.hypot(u - city.u, v - city.v)) : 0;
-  const upland = (1 - cityBlend) * blend(35, 415, valleyDistance) * (1 - site) *
+  const city = region?.kind === 'mosaic' ? cityAtWorld(region, x, z) : undefined;
+  const cityBlend = city ? 1 - blend(city.shelf.flat, city.shelf.edge, Math.hypot(x - city.x, z - city.z)) : 0;
+  // City streets and the spokes out to the highways count as roads: they carve their own valleys
+  // and keep the ground flat across them. `street` is the nearest one, for the road shader.
+  const street = region?.kind === 'mosaic' ? nearestStreet(cityInCell(region, Math.floor(u), Math.floor(v)), x, z) : null;
+  const valley = street ? Math.min(valleyDistance, street.distance) : valleyDistance;
+  const upland = (1 - cityBlend) * blend(35, 415, valley) * (1 - site) *
     (cell?.plain ? 0.075 : cell?.reservoir ? 0.32 : 1);
   const floor = 17 + 35 * mix(noise(u / 3, v / 3, seed ^ 0x2fc14),
     noise(ix / 3, iz / 3, seed ^ 0x2fc14), site);
@@ -98,15 +68,17 @@ export function terrainAt(x, z, seed, region) {
   const detail = noise(x / 67, z / 67, seed ^ 0x70291) +
     0.25 * noise(x / 23, z / 23, seed ^ 0x6a527);
   const washOffset = 24 * (noise(x / 260, z / 260, seed ^ 0x1673f) - 0.5);
-  const washDistance = Math.abs(valleyDistance - 19 - washOffset);
-  const roadBlend = 1 - blend(ROAD_BED_HALF_WIDTH, ROAD_BED_HALF_WIDTH + 8, valleyDistance);
-  const wash = (1 - site) * (1 - blend(4, 24, washDistance)) * (1 - roadBlend);
-  const shoulder = (1 - site) * blend(7, 16, washDistance) * (1 - blend(22, 43, washDistance));
+  const washDistance = Math.abs(valley - 19 - washOffset);
+  const roadBlend = 1 - blend(ROAD_BED_HALF_WIDTH, ROAD_BED_HALF_WIDTH + 8, valley);
+  // No washes run through town.
+  const open = (1 - site) * (1 - cityBlend);
+  const wash = open * (1 - blend(4, 24, washDistance)) * (1 - roadBlend);
+  const shoulder = open * blend(7, 16, washDistance) * (1 - blend(22, 43, washDistance));
   const gravelBar = shoulder > 0
     ? shoulder * blend(0.46, 0.72, noise((x + 0.7 * z) / 85, (z - 0.7 * x) / 68, seed ^ 0x31f24))
     : 0;
-  const fan = (1 - site) * blend(22, 75, valleyDistance) *
-    (1 - blend(94, 172, valleyDistance)) *
+  const fan = open * blend(22, 75, valley) *
+    (1 - blend(94, 172, valley)) *
     blend(0.40, 0.66, noise(x / 325, z / 325, seed ^ 0x9872c));
   const base = floor + upland * relief;
   // Fold the beds gradually and break the ledges where the rock weathers faster.
@@ -159,7 +131,25 @@ export function terrainAt(x, z, seed, region) {
     submerged = height < lake.level + 0.18 && distance < 1;
     shore = 1 - blend(0.98, 1.38, distance);
   }
-  return { height, site: Math.max(site, cityBlend), city, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance: valleyDistance, openU, openV, submerged, shore };
+  return { height, site: Math.max(site, cityBlend), city, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance: valley, openU, openV, submerged, shore, street };
+}
+
+// The nearest city street or spoke to a point, measured like a highway: `distance` is how far
+// beyond a highway-wide road the point lies, so wider and narrower streets share the road tests
+// (`roadDistance < ROAD_HALF_WIDTH` is on the pavement). `clearance` is the distance along the
+// street to the nearest junction, and `lined` whether it has a centre line.
+function nearestStreet(city, x, z) {
+  if (!city) return null;
+  let best = null;
+  for (const street of city.streets) {
+    const hit = pointToStreet(x, z, street);
+    const distance = hit.distance - (street.width / 2 - ROAD_HALF_WIDTH);
+    if (best && distance >= best.distance) continue;
+    let clearance = 1e3;
+    for (const crossing of street.crossings) clearance = Math.min(clearance, Math.abs(hit.along - crossing.along) - crossing.half);
+    best = { distance, along: hit.along, across: hit.across, half: street.width / 2, clearance, lined: street.lined };
+  }
+  return best;
 }
 
 // The city's level. A town beside its highway takes the road's height at the junction, so the
@@ -169,8 +159,7 @@ function cityGrade(city, seed) {
   let grade = grades.get(city);
   if (grade === undefined) {
     if (city.profile.size !== 'city' && city.junction) {
-      const { x, z } = worldAtRegion(city.junction.u, city.junction.v, seed);
-      grade = terrainAt(x, z, seed, { kind: 'mosaic' }).height;
+      grade = terrainAt(city.junction.x, city.junction.z, seed, { kind: 'mosaic' }).height;
     } else grade = 18.5 + 35 * noise(city.u / 3, city.v / 3, seed ^ 0x2fc14);
     grades.set(city, grade);
   }
@@ -292,6 +281,11 @@ export function buildChunk(cx, cz, seed, coarse = false, region) {
   const weights = new Float32Array(positions.length);
   const horizon = new Float32Array(points.length * 2);
   const roadCoordinates = new Float32Array(points.length * (region ? 2 : 1));
+  // The nearest city street, for the road shader: along, across, half width, and the distance to
+  // the nearest junction (negative for streets without a centre line). Far from any street,
+  // `across` is large. Only kept close to a street, so neighbouring streets never blend.
+  const cityRoads = region?.kind === 'mosaic' ? new Float32Array(points.length * 2) : null;
+  const streetBand = coarse ? 16 : 9;
   const sampleHorizon = horizonSampler(seed, region);
   // Cache adjacent height samples. Both grids use the same central difference at shared vertices.
   const sampleStride = STRIDE + 2;
@@ -322,6 +316,11 @@ export function buildChunk(cx, cz, seed, coarse = false, region) {
     positions.set([x, terrain.height, z], index);
     if (region?.kind === 'mosaic') {
       roadCoordinates.set([terrain.u * REGION_SIZE, terrain.v * REGION_SIZE, Number(terrain.openU), Number(terrain.openV)], i * 2);
+      const { street } = terrain;
+      if (street && street.distance < streetBand) {
+        const clearance = Math.max(0.5, street.clearance);
+        cityRoads.set([street.along, street.across, street.half, street.lined ? clearance : -clearance], i * 2);
+      } else cityRoads.set([0, 1e4, 0, 0], i * 2);
     } else {
       roadCoordinates.set([terrain.u * REGION_SIZE, terrain.v * REGION_SIZE], i);
     }
@@ -329,7 +328,7 @@ export function buildChunk(cx, cz, seed, coarse = false, region) {
     normals.set([nx / length, ny / length, nz / length], index);
     weights.set([rock, gravel, scrub], index);
   }
-  return { positions, normals, colors, weights, horizon, roadCoordinates };
+  return { positions, normals, colors, weights, horizon, roadCoordinates, cityRoads };
 }
 
 export function meshHeight(positions, x, z, coarse = false) {

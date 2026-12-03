@@ -1,16 +1,15 @@
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=states-5-1';
-import { CELL } from './city-plan.js?v=states-5-1';
-import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=states-5-1';
-import { createMinimap } from './minimap.js?v=states-5-1';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=states-5-1';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=states-5-1';
-import { roadsideStopAt } from './roadside-sites.js?v=states-5-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=states-5-1';
-import { stateAt, worldCities } from './world-definition.js?v=states-5-1';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=city-roads-3';
+import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=city-roads-3';
+import { createMinimap } from './minimap.js?v=city-roads-3';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=city-roads-3';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=city-roads-3';
+import { roadsideStopAt } from './roadside-sites.js?v=city-roads-3';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=city-roads-3';
+import { stateAt, worldCities } from './world-definition.js?v=city-roads-3';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
-const RELIEF_WORKER = new URL('./map-worker.js?v=states-5-1', import.meta.url);
+const RELIEF_WORKER = new URL('./map-worker.js?v=city-roads-3', import.meta.url);
 // Relief tiles are built in a worker and kept, so panning back is instant.
 const MIN_LEVEL = -2;
 const MAX_LEVEL = 4;
@@ -52,6 +51,7 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
   const pointers = new Map();
   let dragged = false;
   const relief = createReliefTiles(seed, () => schedule());
+  const mapLines = new WeakMap();
   const cellKey = (u, v) => `${Math.floor(u)},${Math.floor(v)}`;
   const known = point => visited.has(cellKey(point.u, point.v));
   const galleryCity = cityGallerySite(definition);
@@ -97,6 +97,9 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
         lastStart = start;
       }
       route = planned ? [start.snap, ...planned.slice(planned.length === 1 ? 0 : 1)] : null;
+      // Into town along the spoke the route arrived by.
+      const entry = route && approaches.find(road => road.inTown && road.snap.u === route.at(-1).u && road.snap.v === route.at(-1).v);
+      if (entry) route.push(...entry.inTown);
       const city = waypoint.id && worldCities(definition).find(site => site.id === waypoint.id);
       const name = city ? cityName(city) : waypoint.name;
       const metres = Math.hypot(waypoint.x - player.x, waypoint.z - player.z);
@@ -131,9 +134,21 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
     drawMinimap(marker, route, waypoint);
   }
 
+  // A city is reached by the highway junctions where its spokes begin, then along a spoke into town.
+  function cityApproaches(point) {
+    const city = point.id && worldCities(definition).find(site => site.id === point.id);
+    if (!city) return null;
+    const roads = city.streets.filter(street => street.kind === 'spoke').map(spoke => {
+      const junction = regionAtWorld(spoke.x1, spoke.z1, seed);
+      const road = nearestRoad(junction, seed);
+      return { ...road, offset: 0, inTown: [regionAtWorld(spoke.x0, spoke.z0, seed), { u: city.u, v: city.v }] };
+    });
+    return roads.length ? roads : null;
+  }
+
   function setWaypoint(point) {
     waypoint = point ? { ...point, ...worldAtRegion(point.u, point.v, seed) } : null;
-    approaches = waypoint ? waypointRoads(waypoint, seed) : null;
+    approaches = waypoint ? cityApproaches(waypoint) ?? waypointRoads(waypoint, seed) : null;
     lastStart = null;
     planned = null;
     route = null;
@@ -221,11 +236,19 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
       context.lineCap = 'square';
       for (const city of worldCities(definition)) {
         if ( city.cellU > right || city.cellU + 1 < left || city.cellV > bottom || city.cellV + 1 < top) continue;
-        for (const street of city.streets) {
+        // Streets are straight in the world, so they bend slightly on the map: draw them in pieces.
+        if (!mapLines.has(city)) mapLines.set(city, city.streets.map(street => {
+          const pieces = Math.max(1, Math.ceil(Math.hypot(street.x1 - street.x0, street.z1 - street.z0) / 40));
+          return {
+            width: street.width, minor: street.kind === 'street',
+            points: Array.from({ length: pieces + 1 }, (_, i) => regionAtWorld(
+              street.x0 + (street.x1 - street.x0) * i / pieces, street.z0 + (street.z1 - street.z0) * i / pieces, seed)),
+          };
+        }));
+        for (const { width, minor, points } of mapLines.get(city)) {
           context.beginPath();
-          context.moveTo(px(city.cellU + street.a0 / CELL), py(city.cellV + street.b0 / CELL));
-          context.lineTo(px(city.cellU + street.a1 / CELL), py(city.cellV + street.b1 / CELL));
-          context.lineWidth = Math.max(street.kind === 'street' ? 0.7 : 1.1, street.width / CELL * zoom);
+          points.forEach(({ u, v }, i) => (i ? context.lineTo(px(u), py(v)) : context.moveTo(px(u), py(v))));
+          context.lineWidth = Math.max(minor ? 0.7 : 1.1, width / REGION_SIZE * zoom);
           context.stroke();
         }
       }

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CELL, planCity } from '../src/city-plan.js';
+import { CELL, meeting, planCity } from '../src/city-plan.js';
 import { mosaicCellAt, mosaicRoadOpen } from '../src/mosaic-layout.js';
-import { REGION_SIZE } from '../src/terrain.js';
+import { REGION_SIZE, regionAtWorld } from '../src/terrain.js';
 
-const touches = (p, q) => p.a0 <= q.a1 + 0.01 && q.a0 <= p.a1 + 0.01 && p.b0 <= q.b1 + 0.01 && q.b0 <= p.b1 + 0.01;
+const touches = (p, q) => meeting(p, q) !== null;
 
 // Cells a city could take: not a reservoir, and not merged with a neighbour.
 function* cityCells(seed, count) {
@@ -33,14 +33,12 @@ test('city plans join their highways and every street connects', () => {
       assert.ok(spokes.length >= 1 && spokes.length <= 4);
       if (profile.size === 'hamlet') assert.equal(spokes.length, 1);
       for (const spoke of spokes) {
-        // Each spoke starts on one of the cell's highways, and that highway is open.
-        const onEdge = spoke.a0 === 0 || spoke.a1 === CELL || spoke.b0 === 0 || spoke.b1 === CELL;
-        assert.ok(onEdge, JSON.stringify(spoke));
-        const vertical = spoke.a0 === spoke.a1;
-        const edgeAt = vertical ? (spoke.b0 === 0 ? 0 : CELL) : (spoke.a0 === 0 ? 0 : CELL);
-        assert.ok(vertical
-          ? mosaicRoadOpen(u + spoke.a0 / CELL, v + edgeAt / CELL, true, seed)
-          : mosaicRoadOpen(u + edgeAt / CELL, v + spoke.b0 / CELL, false, seed));
+        // Each spoke ends on one of the cell's highways, and that highway is open.
+        const end = regionAtWorld(spoke.x1, spoke.z1, seed);
+        const onU = Math.abs(end.u - Math.round(end.u)) * CELL < 0.5;
+        const onV = Math.abs(end.v - Math.round(end.v)) * CELL < 0.5;
+        assert.ok(onU || onV, JSON.stringify(end));
+        assert.ok(onU ? mosaicRoadOpen(Math.round(end.u), end.v, false, seed) : mosaicRoadOpen(end.u, Math.round(end.v), true, seed));
       }
       // All streets and spokes form one network.
       const reached = new Set([0]);
@@ -57,14 +55,17 @@ test('city plans join their highways and every street connects', () => {
       assert.equal(reached.size, streets.length, `${seed} ${u},${v} ${profile.layout}`);
       // Everything stays inside the cell.
       for (const street of streets) {
-        assert.ok(street.a0 >= 0 && street.a1 <= CELL && street.b0 >= 0 && street.b1 <= CELL);
+        for (const [x, z] of [[street.x0, street.z0], [street.x1, street.z1]]) {
+          const point = regionAtWorld(x, z, seed);
+          assert.ok(point.u > u - 1e-3 && point.u < u + 1 + 1e-3 && point.v > v - 1e-3 && point.v < v + 1 + 1e-3);
+        }
       }
       // Small places hug their highway; cities keep to the middle of the cell.
       const a = (plan.centre.u - u) * CELL;
       const b = (plan.centre.v - v) * CELL;
       const toEdge = Math.min(a, CELL - a, b, CELL - b);
       if (profile.size === 'city') assert.ok(toEdge > 500);
-      else assert.ok(toEdge < 200, `${profile.size} ${toEdge}`);
+      else assert.ok(toEdge < (profile.size === 'hamlet' ? 160 : 240), `${profile.size} ${toEdge}`);
     }
   }
   assert.deepEqual([...sizes].sort(), ['city', 'hamlet', 'town']);

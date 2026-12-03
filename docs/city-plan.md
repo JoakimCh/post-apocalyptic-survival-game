@@ -49,10 +49,18 @@ A town that is being rebuilt cannot afford a building for every service, so serv
 
 In abandoned cities, `law` can instead give a pre-collapse police station: a larger concrete building with a sally port, cell block and a looted armoury. It's a natural place to search for supplies.
 
+## How the streets are built
+
+- **Straight in the world, turned to fit.** Region space is warped, so highways wind in the world. Streets are laid out straight in world metres in the city's own frame. A town beside a highway is turned to follow it, so its main street meets the road square or runs beside it. Spokes run straight out until they reach the highway; one that would leave the cell through another side first is dropped.
+- **Roads like the highways.** `terrainAt` measures the distance to the nearest street in the city's cell, scaled so that every road shares one test: `roadDistance < ROAD_HALF_WIDTH` means on the pavement. Spokes carve valleys through the hills like highways, while washes stay out of town. Driving, tyre marks, dust, plants, grass and car summoning all read `roadDistance`, so they treat streets as roads with no changes of their own.
+- **Shader.** Each terrain vertex near a street carries its position along and across that street, its half width and the distance to the next junction (`cityRoad`). The road shader takes the nearer of the highway and the street and draws both the same way. Minor streets have no centre line, and paint and repairs keep out of junctions.
+- **Route planning.** A city waypoint is reached by the highway junctions of its spokes, then along a spoke into town.
+- **Cost.** Sampling the terrain in a city cell takes about 3.3 µs against 1.3 µs elsewhere.
+
 ## Steps
 
 1. **Profile and street plan** (done). A worker-safe `city-plan.js` rolls the profile and builds the street network as data: segments in world space, with spokes running from the city to each connected highway. The world map draws the city streets, and a test checks that every spoke meets an open highway. The gallery's menu link goes away.
-2. **Streets in the terrain.** The terrain grades the spokes and streets into the land like the highways (flat across, smooth along), the road shader draws their asphalt, and they count as pavement for driving, tyre marks and dust. Plants and grass stay off them. Route planning on the map can use them.
+2. **Streets in the terrain** (done). The terrain grades the spokes and streets into the land like the highways (flat across, smooth along), the road shader draws their asphalt, and they count as pavement for driving, tyre marks and dust. Plants and grass stay off them. Route planning on the map can use them.
 3. **Lots and buildings.** Blocks are split into lots, each lot gets a type from the district weights, and the modular buildings take the storey count, style and condition from the profile. Buildings stream in by chunk like the roadside stops, rather than as one gallery chunk. The gallery's five building types (fuel stop, diner, apartments, motel and works) become the first lot types.
 4. **Street dressing.** Lamps, sidewalks, wrecks, fences, rubble, drifts and trees, scaled by the profile's `condition`, `sand`, `greenery` and `power`. The city lighting already keeps only the nearest 8 lamps lit, so many cities cost no more than one.
 5. **New building types and landmarks.** Houses, shops with awnings, warehouses, a church, a school, and the landmarks in the table.

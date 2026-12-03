@@ -1,13 +1,16 @@
-import { mosaicRoadOpen } from './mosaic-layout.js?v=states-5-1';
-import { randomAt } from './terrain-noise.js?v=states-5-1';
+import { mosaicRoadOpen } from './mosaic-layout.js?v=city-roads-3';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=city-roads-3';
+import { randomAt } from './terrain-noise.js?v=city-roads-3';
 
 // Each city's profile (the variables in docs/city-plan.md) and its street plan, rolled from the seed.
 // Worker-safe: no three.js, and no terrain import (terrain.js reads the city sites).
 //
-// Streets are in metres in the city's Mosaic cell: `a` runs east along u and `b` south along v,
-// from the cell's north-west corner. The highways run along the cell edges (a or b = 0 or CELL).
+// The city is placed in region space, where its Mosaic cell is CELL wide and the highways run
+// along the cell edges. Its streets are straight in world metres, laid out in the city's own frame:
+// `a` and `b` axes turned by `rotation` from world x and z, so a town lines up with its highway.
+// Spokes run straight from the town to each connected highway, which winds in the world.
 
-export const CELL = 1152; // REGION_SIZE in terrain.js; a test keeps the two equal.
+export const CELL = REGION_SIZE;
 const SIZES = {
   hamlet: { extent: 60, blocks: [40, 60], height: [1, 2], density: [0.3, 0.6] },
   town: { extent: 120, blocks: [60, 90], height: [2, 3], density: [0.45, 0.8] },
@@ -70,14 +73,28 @@ export function planCity(seed, cellU, cellV, overrides = {}) {
   const extent = shape.extent;
   const blockSize = Math.round(between(5, layout === 'organic' ? [50, 80] : shape.blocks));
 
-  // Small places hug their highway; cities keep the middle of the cell, with room on every side.
-  const centre = { a: CELL / 2 + (roll(6) - 0.5) * 60, b: CELL / 2 + (roll(7) - 0.5) * 60 };
+  // Small places hug their highway, turned to follow it; cities keep the middle of the cell.
+  let centre;
+  let rotation;
   if (size !== 'city' && main) {
-    const lateral = 300 + roll(8) * (CELL - 600);
-    const offset = alongHighway ? 45 + roll(9) * 30 : extent + 15 + roll(9) * (size === 'hamlet' ? 45 : 35);
-    const depth = main.at + main.inward * offset;
-    if (main.axis === 'a') Object.assign(centre, { a: depth, b: lateral });
-    else Object.assign(centre, { a: lateral, b: depth });
+    const lateral = (300 + roll(8) * (CELL - 600)) / CELL;
+    const offset = alongHighway ? 45 + roll(9) * 30 : extent + 28 + roll(9) * (size === 'hamlet' ? 40 : 30);
+    const on = (t) => main.axis === 'a'
+      ? worldAtRegion(cellU + main.at / CELL, cellV + t, seed)
+      : worldAtRegion(cellU + t, cellV + main.at / CELL, seed);
+    const before = on(lateral - 0.01);
+    const after = on(lateral + 0.01);
+    const dx = after.x - before.x;
+    const dz = after.z - before.z;
+    // The highway runs along the town's b axis (west or east edge) or its a axis (north or south).
+    rotation = main.axis === 'a' ? Math.atan2(-dx, dz) : Math.atan2(dz, dx);
+    const highway = on(lateral);
+    const frame = axes(rotation);
+    const normal = main.axis === 'a' ? frame.a : frame.b;
+    centre = { x: highway.x + normal.x * main.inward * offset, z: highway.z + normal.z * main.inward * offset };
+  } else {
+    centre = worldAtRegion(cellU + 0.5 + (roll(6) - 0.5) * 0.05, cellV + 0.5 + (roll(7) - 0.5) * 0.05, seed);
+    rotation = overrides.rotation ?? (roll(23) - 0.5) * 0.3;
   }
 
   const lanes = size === 'city' && roll(20) < 0.5 ? 4 : 2;
@@ -126,20 +143,40 @@ export function planCity(seed, cellU, cellV, overrides = {}) {
     law, services,
     ...overrides,
   };
-  const streets = layoutStreets({ layout, centre, extent, blockSize, alongHighway, main, mainStreet, roll });
-  for (const name of connections) streets.push(spoke(EDGES.find(edge => edge.name === name), centre, streets));
-  // The flattened shelf: level out to `flat` metres from the centre, back to the land by `edge`.
-  const reach = Math.max(...streets.filter(street => street.kind !== 'spoke')
-    .flatMap(({ a0, b0, a1, b1 }) => [Math.hypot(a0 - centre.a, b0 - centre.b), Math.hypot(a1 - centre.a, b1 - centre.b)]));
+  const local = overrides.layout === 'gallery'
+    ? [line('a', 0, -75, 75, 'main', 10)]
+    : layoutStreets({ layout, extent, blockSize, alongHighway, main, mainStreet, roll });
+  const frame = axes(rotation);
+  const toWorld = (a, b) => ({ x: centre.x + frame.a.x * a + frame.b.x * b, z: centre.z + frame.a.z * a + frame.b.z * b });
+  const streets = local.map(({ kind, a0, b0, a1, b1, width }) => {
+    const start = toWorld(a0, b0);
+    const end = toWorld(a1, b1);
+    return { kind, width, lined: kind !== 'street', x0: start.x, z0: start.z, x1: end.x, z1: end.z };
+  });
+  // A spoke that would leave the cell through another side before reaching its highway is dropped.
+  for (const name of [...connections]) {
+    const road = spoke(EDGES.find(edge => edge.name === name), local, toWorld, frame, seed, cellU, cellV);
+    if (road) streets.push(road);
+    else connections.splice(connections.indexOf(name), 1);
+  }
+  markCrossings(streets);
+  // The flattened shelf, in metres: level out to `flat` from the centre, back to the land by `edge`.
+  const reach = Math.max(...local.flatMap(({ a0, b0, a1, b1 }) => [Math.hypot(a0, b0), Math.hypot(a1, b1)]));
   const entry = streets.find(street => street.kind === 'spoke');
-  const junction = entry && (entry.a0 === 0 || entry.b0 === 0 ? { a: entry.a0, b: entry.b0 } : { a: entry.a1, b: entry.b1 });
+  const region = regionAtWorld(centre.x, centre.z, seed);
   return {
-    profile, streets,
-    // Where the main road meets its highway, in region units.
-    junction: junction && { u: cellU + junction.a / CELL, v: cellV + junction.b / CELL },
-    centre: { u: cellU + centre.a / CELL, v: cellV + centre.b / CELL },
-    shelf: { flat: (reach + 30) / CELL, edge: (reach + 190) / CELL },
+    profile, streets, x: centre.x, z: centre.z, rotation,
+    // Where the main road meets its highway, in world metres.
+    junction: entry && { x: entry.x1, z: entry.z1 },
+    centre: { u: region.u, v: region.v },
+    shelf: { flat: reach + 30, edge: reach + 190 },
   };
+}
+
+function axes(rotation) {
+  const cos = Math.cos(rotation);
+  const sin = Math.sin(rotation);
+  return { a: { x: cos, z: sin }, b: { x: -sin, z: cos } };
 }
 
 function street(kind, a0, b0, a1, b1, width = STREET_WIDTH[kind]) {
@@ -151,11 +188,11 @@ function line(axis, at, from, to, kind, width) {
   return axis === 'a' ? street(kind, from, at, to, at, width) : street(kind, at, from, at, to, width);
 }
 
-function layoutStreets({ layout, centre, extent, blockSize, alongHighway, main, mainStreet, roll }) {
+function layoutStreets({ layout, extent, blockSize, alongHighway, main, mainStreet, roll }) {
   const streets = [];
   const across = main?.axis ?? 'a';
   const other = across === 'a' ? 'b' : 'a';
-  const own = axis => centre[axis];
+  const own = () => 0;
   if (layout === 'main street') {
     // The main street runs straight in from the main highway, or beside it for some hamlets.
     const axis = alongHighway ? other : across;
@@ -205,27 +242,110 @@ function layoutStreets({ layout, centre, extent, blockSize, alongHighway, main, 
   return streets;
 }
 
-// The road from a highway into town: straight in from the edge, at the street nearest the centre
-// that runs the same way, until it meets the first street.
-function spoke(edge, centre, streets) {
+// The road from a highway into town. It leaves the town along the street nearest the centre that
+// runs towards that highway, from the first street it meets on that side, and heads straight out
+// until it reaches the highway.
+function spoke(edge, local, toWorld, frame, seed, cellU, cellV) {
   const axis = edge.axis;
   const side = axis === 'a' ? 'b' : 'a';
-  const parallel = streets.filter(s => (axis === 'a' ? s.b0 === s.b1 : s.a0 === s.a1));
+  const isParallel = s => (axis === 'a' ? s.b0 === s.b1 : s.a0 === s.a1);
   const lineAt = s => (axis === 'a' ? s.b0 : s.a0);
+  const parallel = local.filter(isParallel);
   const at = parallel.length
-    ? lineAt(parallel.reduce((best, s) => Math.abs(lineAt(s) - centre[side]) < Math.abs(lineAt(best) - centre[side]) ? s : best))
-    : centre[side];
-  // Distance inward from the edge to each street this line meets.
-  let meet = Infinity;
-  for (const s of streets) {
-    const from = axis === 'a' ? s.a0 : s.b0;
-    const to = axis === 'a' ? s.a1 : s.b1;
+    ? lineAt(parallel.reduce((best, s) => Math.abs(lineAt(s)) < Math.abs(lineAt(best)) ? s : best))
+    : 0;
+  // The town's nearest street on the highway's side, along this line.
+  let inner = edge.inward > 0 ? Infinity : -Infinity;
+  for (const s of local) {
     const lo = axis === 'a' ? s.b0 : s.a0;
     const hi = axis === 'a' ? s.b1 : s.a1;
     if (at < lo - 0.01 || at > hi + 0.01) continue;
-    const near = edge.inward > 0 ? from : to;
-    meet = Math.min(meet, Math.abs(near - edge.at));
+    const near = axis === 'a' ? (edge.inward > 0 ? s.a0 : s.a1) : (edge.inward > 0 ? s.b0 : s.b1);
+    inner = edge.inward > 0 ? Math.min(inner, near) : Math.max(inner, near);
   }
-  if (!Number.isFinite(meet)) meet = Math.abs(centre[axis] - edge.at);
-  return line(axis, at, edge.at, edge.at + edge.inward * meet, 'spoke');
+  if (!Number.isFinite(inner)) inner = 0;
+  const start = axis === 'a' ? toWorld(inner, at) : toWorld(at, inner);
+  // Head out towards the highway until the region coordinate crosses the cell edge.
+  const direction = axis === 'a' ? frame.a : frame.b;
+  const sign = -edge.inward;
+  const target = (axis === 'a' ? cellU : cellV) + edge.at / CELL;
+  const past = distance => {
+    const { u, v } = regionAtWorld(start.x + direction.x * sign * distance, start.z + direction.z * sign * distance, seed);
+    return ((axis === 'a' ? u : v) - target) * -edge.inward >= 0;
+  };
+  let low = 0;
+  let high = 4;
+  while (!past(high) && high < 2 * CELL) high += 4;
+  for (let i = 0; i < 14; i++) {
+    const middle = (low + high) / 2;
+    if (past(middle)) high = middle;
+    else low = middle;
+  }
+  for (let distance = 0; distance < high - 12; distance += 8) {
+    const { u, v } = regionAtWorld(start.x + direction.x * sign * distance, start.z + direction.z * sign * distance, seed);
+    if (u < cellU || u > cellU + 1 || v < cellV || v > cellV + 1) return null;
+  }
+  return {
+    kind: 'spoke', width: STREET_WIDTH.spoke, lined: true,
+    x0: start.x, z0: start.z, x1: start.x + direction.x * sign * high, z1: start.z + direction.z * sign * high,
+  };
+}
+
+// For each street, where other streets meet or cross it: `along` from its start, and the other
+// street's half width. The road shader keeps paint and damage out of these junctions.
+function markCrossings(streets) {
+  for (const s of streets) s.crossings = [];
+  for (const [i, p] of streets.entries()) {
+    for (const q of streets.slice(i + 1)) {
+      const hit = meeting(p, q);
+      if (!hit) continue;
+      p.crossings.push({ along: hit.alongP, half: q.width / 2 });
+      q.crossings.push({ along: hit.alongQ, half: p.width / 2 });
+    }
+  }
+}
+
+// Where two street centre lines cross or one ends on the other (within half a metre).
+export function meeting(p, q, tolerance = 0.5) {
+  const px = p.x1 - p.x0;
+  const pz = p.z1 - p.z0;
+  const qx = q.x1 - q.x0;
+  const qz = q.z1 - q.z0;
+  const lp = Math.hypot(px, pz);
+  const lq = Math.hypot(qx, qz);
+  const denominator = px * qz - pz * qx;
+  if (Math.abs(denominator) < 1e-9 * lp * lq) {
+    // Parallel: they meet only where one ends on the other, along the same line.
+    for (const [x, z, along] of [[p.x0, p.z0, 0], [p.x1, p.z1, lp]]) {
+      const hit = pointToStreet(x, z, q);
+      if (hit.distance < tolerance) return { alongP: along, alongQ: Math.min(lq, Math.max(0, hit.along)) };
+    }
+    for (const [x, z, along] of [[q.x0, q.z0, 0], [q.x1, q.z1, lq]]) {
+      const hit = pointToStreet(x, z, p);
+      if (hit.distance < tolerance) return { alongP: Math.min(lp, Math.max(0, hit.along)), alongQ: along };
+    }
+    return null;
+  }
+  const t = ((q.x0 - p.x0) * qz - (q.z0 - p.z0) * qx) / denominator;
+  const w = ((q.x0 - p.x0) * pz - (q.z0 - p.z0) * px) / denominator;
+  const slackP = tolerance / lp;
+  const slackQ = tolerance / lq;
+  if (t < -slackP || t > 1 + slackP || w < -slackQ || w > 1 + slackQ) return null;
+  return { alongP: Math.min(lp, Math.max(0, t * lp)), alongQ: Math.min(lq, Math.max(0, w * lq)) };
+}
+
+// Distance from a point to a street's centre line, the point's position along it from its start,
+// and its signed offset across it (positive to the street's right, looking from start to end).
+export function pointToStreet(x, z, street) {
+  const dx = street.x1 - street.x0;
+  const dz = street.z1 - street.z0;
+  const length = Math.hypot(dx, dz) || 1;
+  const ux = dx / length;
+  const uz = dz / length;
+  const rx = x - street.x0;
+  const rz = z - street.z0;
+  const along = rx * ux + rz * uz;
+  const across = rx * -uz + rz * ux;
+  const beyond = along < 0 ? -along : along > length ? along - length : 0;
+  return { distance: Math.hypot(beyond, across), along, across, length };
 }

@@ -1,6 +1,7 @@
-import { planCity } from './city-plan.js?v=states-5-1';
-import { mosaicCellAt } from './mosaic-layout.js?v=states-5-1';
-import { randomAt } from './terrain-noise.js?v=states-5-1';
+import { planCity } from './city-plan.js?v=city-roads-3';
+import { mosaicCellAt } from './mosaic-layout.js?v=city-roads-3';
+import { REGION_SIZE } from './region-warp.js?v=city-roads-3';
+import { randomAt } from './terrain-noise.js?v=city-roads-3';
 
 // Each state rolls one of its region names; its cities take names from the list in turn.
 const names = [
@@ -45,7 +46,8 @@ export function createWorldDefinition(seed) {
     const cities = cells.map(({ u, v }, n) => {
       // The building gallery still stands on the first site and needs a city's broad shelf
       // until generated lots replace it (step 3 of docs/city-plan.md).
-      const { centre, ...plan } = planCity(seed, u, v, index === 0 && n === 0 ? { size: 'city' } : {});
+      const gallery = { size: 'city', layout: 'gallery', connections: ['west', 'east'], rotation: 0 };
+      const { centre, ...plan } = planCity(seed, u, v, index === 0 && n === 0 ? gallery : {});
       const cityNames = names[index].cities;
       return {
         id: n === 0 ? `${id}-city` : `${id}-city-${n + 1}`, name: cityNames[(name + n) % cityNames.length],
@@ -66,15 +68,30 @@ export function worldCities(world) {
   return world?.states?.flatMap(state => state.cities) ?? [];
 }
 
-// The city whose shelf reaches this point. A town beside a highway can reach across the road
-// into the next cell.
-export function citySiteAt(world, u, v) {
+// The city whose shelf reaches this world point. A town beside a highway can reach across the
+// road into the next cell.
+export function cityAtWorld(world, x, z) {
   if (!world?.states) return undefined;
   for (const state of world.states) {
     for (const city of state.cities) {
       const reach = city.shelf.edge;
-      if (Math.abs(u - city.u) < reach && Math.abs(v - city.v) < reach) return city;
+      if (Math.abs(x - city.x) < reach && Math.abs(z - city.z) < reach) return city;
     }
+  }
+  return undefined;
+}
+
+// The city near a region point, by its shelf. (The terrain uses cityAtWorld.)
+export function citySiteAt(world, u, v) {
+  return worldCities(world).find(city =>
+    Math.hypot(u - city.u, v - city.v) * REGION_SIZE < city.shelf.edge);
+}
+
+// The city whose Mosaic cell holds this region point: its streets and spokes all lie in that cell.
+export function cityInCell(world, cellU, cellV) {
+  if (!world?.states) return undefined;
+  for (const state of world.states) {
+    for (const city of state.cities) if (city.cellU === cellU && city.cellV === cellV) return city;
   }
   return undefined;
 }

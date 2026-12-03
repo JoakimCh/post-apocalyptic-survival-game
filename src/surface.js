@@ -1,10 +1,10 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=states-5-1';
-import { applyLantern } from './lantern.js?v=states-5-1';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=city-roads-3';
+import { applyLantern } from './lantern.js?v=city-roads-3';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=states-5-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=states-5-1';
-import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=states-5-1';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=states-5-1';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=city-roads-3';
+import { terrainDistanceFade } from './terrain-fade.js?v=city-roads-3';
+import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=city-roads-3';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=city-roads-3';
 
 function createSurfacePattern(seed, variant) {
   const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);
@@ -42,6 +42,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
         uniform sampler2D roadPattern;
         uniform float roadSeed;
         varying ${roadType} terrainRoad;
+        ${mosaic ? 'varying vec4 terrainCity;' : ''}
         float roadRandom(vec2 key) {
           vec3 hash = fract(vec3(key.xyx) * vec3(0.1031, 0.11369, 0.13787));
           hash += dot(hash, hash.yzx + 19.19);
@@ -63,6 +64,23 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
         float along = northSouth ? terrainRoad.y : terrainRoad.x;
         float route = (northSouth ? center.x : center.y) / ${REGION_SIZE}.0 + (northSouth ? 27.0 : -41.0);
         float junctionClearance = max(axes.x, axes.y);
+        // Highways are ROAD_HALF_WIDTH wide; city streets bring their own half width, and some have
+        // no centre line. edgeDistance stays measured as if every road were highway-wide.
+        float roadHalf = ${ROAD_HALF_WIDTH};
+        float centreLine = 1.0;
+        ${mosaic ? `
+        if (terrainCity.y < 1e3) {
+          float cityEdge = abs(terrainCity.y) - (terrainCity.z - ${ROAD_HALF_WIDTH});
+          if (cityEdge < edgeDistance) {
+            edgeDistance = cityEdge;
+            across = terrainCity.y;
+            along = terrainCity.x;
+            roadHalf = terrainCity.z;
+            junctionClearance = abs(terrainCity.w);
+            centreLine = step(0.0, terrainCity.w);
+            route = 211.0 + floor(terrainRoad.x / 97.0) * 0.37 + floor(terrainRoad.y / 89.0) * 0.61;
+          }
+        }` : ''}
         vec2 wearUV = terrainRoad.xy * vec2(0.071, 0.064);
         float edgeAA = clamp(fwidth(across), 0.06, 1.4);
         if (edgeDistance < ${(ROAD_HALF_WIDTH + ROAD_SHOULDER + 2).toFixed(1)}) {
@@ -101,8 +119,8 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
           pavement *= 1.0 - 0.26 * fracture * (1.0 - smoothstep(35.0, 130.0, terrainDistance));
           float dash = mod(along, 9.0);
           float stripeWidth = max(0.09, edgeAA * 0.65);
-          float paint = (1.0 - smoothstep(0.04, stripeWidth + 0.08, edgeDistance)) *
-            smoothstep(2.6, 2.8, dash) * (1.0 - smoothstep(6.55, 6.75, dash));
+          float paint = (1.0 - smoothstep(0.04, stripeWidth + 0.08, abs(across))) *
+            smoothstep(2.6, 2.8, dash) * (1.0 - smoothstep(6.55, 6.75, dash)) * centreLine;
           paint *= smoothstep(7.0, 11.0, junctionClearance) *
             mix(0.67, 0.97, roadGrain.r) * (1.0 - smoothstep(95.0, 320.0, terrainDistance));
           pavement = mix(pavement, vec3(0.63, 0.46, 0.080), paint);
@@ -166,9 +184,9 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
           float stripeWidth = max(0.09, edgeAA * 0.65);
           float scuff = mix(0.45, 1.0, smoothstep(0.30, 0.62, aggregate + (stain - 0.5) * 0.6));
           float fadeLines = smoothstep(7.0, 11.0, junctionClearance) * (1.0 - smoothstep(95.0, 320.0, terrainDistance));
-          float paint = (1.0 - smoothstep(0.04, stripeWidth + 0.08, edgeDistance)) *
-            smoothstep(2.6, 2.8, dash) * (1.0 - smoothstep(6.55, 6.75, dash)) * fadeLines * scuff * 0.92;
-          float edgeLine = (1.0 - smoothstep(stripeWidth * 0.6, stripeWidth * 0.6 + edgeAA, abs(abs(across) - 3.62))) *
+          float paint = (1.0 - smoothstep(0.04, stripeWidth + 0.08, abs(across))) *
+            smoothstep(2.6, 2.8, dash) * (1.0 - smoothstep(6.55, 6.75, dash)) * fadeLines * scuff * 0.92 * centreLine;
+          float edgeLine = (1.0 - smoothstep(stripeWidth * 0.6, stripeWidth * 0.6 + edgeAA, abs(abs(across) - (roadHalf - 0.58)))) *
             fadeLines * scuff * smoothstep(0.25, 0.45, stain) * 0.75;
           pavement = mix(pavement, vec3(0.56, 0.41, 0.085), paint * (1.0 - cracks));
           pavement = mix(pavement, vec3(0.50, 0.48, 0.43), edgeLine * (1.0 - cracks));
@@ -196,6 +214,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
           #endif
           attribute ${roadType} roadCoordinates;
           varying ${roadType} terrainRoad;
+          ${mosaic ? 'attribute vec4 cityRoad;\n          varying vec4 terrainCity;' : ''}
           ${HORIZON_TRANSITION_GLSL}
         `)
         .replace('#include <beginnormal_vertex>', `
@@ -208,6 +227,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
           #include <begin_vertex>
           transformed.y = mix(transformed.y, horizon.x, terrainLod);
           terrainRoad = roadCoordinates;
+          ${mosaic ? 'terrainCity = cityRoad;' : ''}
         `);
       shader.fragmentShader = shader.fragmentShader.replace('#include <tonemapping_fragment>', `
         float terrainHaze = smoothstep(1500.0, 3400.0, terrainDistance) * 0.88;

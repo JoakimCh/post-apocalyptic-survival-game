@@ -1,6 +1,6 @@
-import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=states-5-1';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=states-5-1';
-import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=states-5-1';
+import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=city-roads-3';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=city-roads-3';
+import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=city-roads-3';
 
 const CACHE_LIMIT = 384;
 const plans = new Map();
@@ -66,6 +66,8 @@ function placeStop(u, v, acrossX, side, seed, region, roll, types) {
     for (const depth of [13, 22, 32, 43]) {
       const ground = sample(along, depth);
       if (ground.roadDistance < 7.2 || ground.submerged) return null;
+      // Towns have their own buildings: no roadside stop on a city's shelf.
+      if (ground.city && ground.site > 0.01) return null;
       heights.push(ground.height);
     }
   }
