@@ -1,6 +1,6 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=relief-map-1';
-import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=relief-map-1';
-import { citySiteAt } from './world-definition.js?v=relief-map-1';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=teleport-1';
+import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=teleport-1';
+import { citySiteAt } from './world-definition.js?v=teleport-1';
 
 export { noise, randomAt, saltedRandom };
 

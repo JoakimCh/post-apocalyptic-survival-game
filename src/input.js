@@ -1,5 +1,5 @@
-import { createGamepadControls } from './gamepad-controls.js?v=relief-map-1';
-import { createTouchStick } from './touch-stick.js?v=relief-map-1';
+import { createGamepadControls } from './gamepad-controls.js?v=teleport-1';
+import { createTouchStick } from './touch-stick.js?v=teleport-1';
 
 const MOVEMENT_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE',

@@ -1,5 +1,5 @@
-import { mosaicCellAt } from './mosaic-layout.js?v=relief-map-1';
-import { randomAt } from './terrain-noise.js?v=relief-map-1';
+import { mosaicCellAt } from './mosaic-layout.js?v=teleport-1';
+import { randomAt } from './terrain-noise.js?v=teleport-1';
 
 const names = [
   { regions: ['Copper Basin', 'Redwater', 'Dry Basin'], cities: ['Copperwell', 'Redwater Junction', 'Juniper Wells'] },

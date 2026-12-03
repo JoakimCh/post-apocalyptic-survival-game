@@ -1,15 +1,15 @@
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=relief-map-1';
-import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=relief-map-1';
-import { createMinimap } from './minimap.js?v=relief-map-1';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=relief-map-1';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=relief-map-1';
-import { roadsideStopAt } from './roadside-sites.js?v=relief-map-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=relief-map-1';
-import { stateAt } from './world-definition.js?v=relief-map-1';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=teleport-1';
+import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=teleport-1';
+import { createMinimap } from './minimap.js?v=teleport-1';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=teleport-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=teleport-1';
+import { roadsideStopAt } from './roadside-sites.js?v=teleport-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=teleport-1';
+import { stateAt } from './world-definition.js?v=teleport-1';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
-const RELIEF_WORKER = new URL('./map-worker.js?v=relief-map-1', import.meta.url);
+const RELIEF_WORKER = new URL('./map-worker.js?v=teleport-1', import.meta.url);
 // Relief tiles are built in a worker and kept, so panning back is instant.
 const MIN_LEVEL = -2;
 const MAX_LEVEL = 4;
@@ -18,7 +18,7 @@ const formatDistance = metres => metres >= 1000 ? `${(metres / 1000).toFixed(1)}
 const label = { fuel: 'Fuel stop', motel: 'Motel', diner: 'Diner', works: 'Industrial site' };
 const colors = { grid: '#e8dcc017', road: '#b7a47c', city: '#e5b474', stop: '#cdd0b3' };
 
-export function createWorldMap(definition, playerPosition) {
+export function createWorldMap(definition, playerPosition, { teleport } = {}) {
   const { seed, states } = definition;
   const dialog = document.querySelector('#map-dialog');
   const canvas = document.querySelector('#map-canvas');
@@ -27,6 +27,7 @@ export function createWorldMap(definition, playerPosition) {
   const mapStatus = document.querySelector('#map-status');
   const waypointStatus = document.querySelector('#map-waypoint');
   const clearButton = document.querySelector('#map-clear');
+  const teleportButton = document.querySelector('#map-teleport');
   const destinations = document.querySelector('#map-destinations');
   const visited = new Set();
   const progressKey = `mosaic-map-visited-v1:${seed}`;
@@ -137,6 +138,7 @@ export function createWorldMap(definition, playerPosition) {
     route = null;
     destinations.value = waypoint?.id ?? '';
     clearButton.disabled = !waypoint;
+    teleportButton.disabled = !waypoint || !teleport;
     waypointStatus.hidden = !waypoint;
     if (!waypoint) waypointStatus.textContent = '';
     updatePlayer();
@@ -402,6 +404,8 @@ export function createWorldMap(definition, playerPosition) {
     } else setWaypoint(null);
   });
   clearButton.addEventListener('click', () => setWaypoint(null));
+  // Developer fast travel to the waypoint.
+  teleportButton.addEventListener('click', () => { if (waypoint) teleport?.(waypoint); });
   document.querySelector('#map-close').addEventListener('click', () => dialog.close());
   window.addEventListener('resize', schedule);
   dialog.addEventListener('close', () => pointers.clear());

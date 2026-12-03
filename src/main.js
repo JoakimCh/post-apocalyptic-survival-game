@@ -1,51 +1,51 @@
-import { createCityLighting } from './city-lighting.js?v=relief-map-1';
-import { createCityLampUniforms } from './city-lamps.js?v=relief-map-1';
-import { cityGallery, galleryLink } from './city-gallery.js?v=relief-map-1';
-import { Foreground } from './foreground.js?v=relief-map-1';
-import { createCarHeadlights } from './car-headlights.js?v=relief-map-1';
-import { createWorldDefinition } from './world-definition.js?v=relief-map-1';
-import { createWorldMap } from './world-map.js?v=relief-map-1';
-import { createRoadsideModels } from './roadside-models.js?v=relief-map-1';
-import { roadsideStopAt } from './roadside-sites.js?v=relief-map-1';
-import { createMosaicWater } from './mosaic-features.js?v=relief-map-1';
+import { createCityLighting } from './city-lighting.js?v=teleport-1';
+import { createCityLampUniforms } from './city-lamps.js?v=teleport-1';
+import { cityGallery, galleryLink } from './city-gallery.js?v=teleport-1';
+import { Foreground } from './foreground.js?v=teleport-1';
+import { createCarHeadlights } from './car-headlights.js?v=teleport-1';
+import { createWorldDefinition } from './world-definition.js?v=teleport-1';
+import { createWorldMap } from './world-map.js?v=teleport-1';
+import { createRoadsideModels } from './roadside-models.js?v=teleport-1';
+import { roadsideStopAt } from './roadside-sites.js?v=teleport-1';
+import { createMosaicWater } from './mosaic-features.js?v=teleport-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=relief-map-1';
-import { createTerrainMaterials } from './surface.js?v=relief-map-1';
-import { createVegetation } from './vegetation.js?v=relief-map-1';
-import { createAtmosphere } from './sky.js?v=relief-map-1';
-import { createDistantTerrain } from './distant-terrain.js?v=relief-map-1';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=relief-map-1';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=relief-map-1';
-import { createVehicleModels } from './vehicle-models.js?v=relief-map-1';
-import { createCarAudio } from './car-audio.js?v=relief-map-1';
-import { createDrivetrain } from './drivetrain.js?v=relief-map-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=relief-map-1';
-import { createTerrainScene } from './terrain-scene.js?v=relief-map-1';
-import { createExplorerInput } from './input.js?v=relief-map-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=relief-map-1';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=relief-map-1';
-import { createBlobShadow } from './blob-shadows.js?v=relief-map-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=relief-map-1';
-import { createSurvivor } from './survivor-model.js?v=relief-map-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=relief-map-1';
-import { createSurvivorController } from './survivor-controller.js?v=relief-map-1';
-import { createDog } from './dog-model.js?v=relief-map-1';
-import { createDogAnimator } from './dog-animation.js?v=relief-map-1';
-import { createDogController } from './dog-controller.js?v=relief-map-1';
-import { createSkeletons } from './skeletons.js?v=relief-map-1';
-import { createScavengerBirds } from './scavenger-birds.js?v=relief-map-1';
-import { createTumbleweeds } from './tumbleweeds.js?v=relief-map-1';
-import { createTyreMarks } from './tyre-marks.js?v=relief-map-1';
-import { createCarDust } from './car-dust.js?v=relief-map-1';
-import { createTreeImpostors } from './tree-impostors.js?v=relief-map-1';
-import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=relief-map-1';
-import { findCarSpot } from './car-summon.js?v=relief-map-1';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=relief-map-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=relief-map-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=teleport-1';
+import { createTerrainMaterials } from './surface.js?v=teleport-1';
+import { createVegetation } from './vegetation.js?v=teleport-1';
+import { createAtmosphere } from './sky.js?v=teleport-1';
+import { createDistantTerrain } from './distant-terrain.js?v=teleport-1';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=teleport-1';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=teleport-1';
+import { createVehicleModels } from './vehicle-models.js?v=teleport-1';
+import { createCarAudio } from './car-audio.js?v=teleport-1';
+import { createDrivetrain } from './drivetrain.js?v=teleport-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=teleport-1';
+import { createTerrainScene } from './terrain-scene.js?v=teleport-1';
+import { createExplorerInput } from './input.js?v=teleport-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=teleport-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=teleport-1';
+import { createBlobShadow } from './blob-shadows.js?v=teleport-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=teleport-1';
+import { createSurvivor } from './survivor-model.js?v=teleport-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=teleport-1';
+import { createSurvivorController } from './survivor-controller.js?v=teleport-1';
+import { createDog } from './dog-model.js?v=teleport-1';
+import { createDogAnimator } from './dog-animation.js?v=teleport-1';
+import { createDogController } from './dog-controller.js?v=teleport-1';
+import { createSkeletons } from './skeletons.js?v=teleport-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=teleport-1';
+import { createTumbleweeds } from './tumbleweeds.js?v=teleport-1';
+import { createTyreMarks } from './tyre-marks.js?v=teleport-1';
+import { createCarDust } from './car-dust.js?v=teleport-1';
+import { createTreeImpostors } from './tree-impostors.js?v=teleport-1';
+import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=teleport-1';
+import { findCarSpot } from './car-summon.js?v=teleport-1';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=teleport-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=teleport-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=relief-map-1';
+} from './explorer-url.js?v=teleport-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -211,7 +211,17 @@ function start() {
 
   const map = createWorldMap(region, () => driving
     ? { x: car.x, z: car.z, yaw: car.yaw, driving: true }
-    : { x: survivor.state.x, z: survivor.state.z, yaw: cameraYaw });
+    : { x: survivor.state.x, z: survivor.state.z, yaw: cameraYaw }, { teleport });
+  // Fast travel for development: reload the world on foot at the waypoint, or flying over water.
+  function teleport({ x, z }) {
+    const url = viewUrl();
+    url.searchParams.set('x', x.toFixed(2));
+    url.searchParams.set('z', z.toFixed(2));
+    url.searchParams.delete('y');
+    const ground = terrainAt(x, z, seed, region);
+    if (ground.submerged) url.searchParams.set('y', (ground.height + 40).toFixed(2));
+    location.assign(url);
+  }
   // The physics world and car body persist once created, so the parked car keeps its pose.
   let physics;
   let carBody;
@@ -280,10 +290,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=relief-map-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=teleport-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=relief-map-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=relief-map-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=teleport-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=teleport-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
