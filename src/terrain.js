@@ -1,9 +1,9 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=switchback-mountain-1';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=switchback-mountain-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=switchback-mountain-1';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=switchback-mountain-1';
-import { pointToStreet } from './city-plan.js?v=switchback-mountain-1';
-import { cityAtWorld, cityInCell } from './world-definition.js?v=switchback-mountain-1';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=ridge-peaks-1';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=ridge-peaks-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=ridge-peaks-1';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=ridge-peaks-1';
+import { pointToStreet } from './city-plan.js?v=ridge-peaks-1';
+import { cityAtWorld, cityInCell } from './world-definition.js?v=ridge-peaks-1';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
@@ -158,17 +158,23 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     const progress = ridgeRoadAlongAt(plan, along) / plan.length;
     const lift = switchbackLift(plan, progress);
 
-    // The whole massif rises with the switchbacks. A broad crown ties neighbouring
-    // runs into the same hillside and steep flanks fall away to the perimeter roads.
-    const side = Math.min(cross, 1 - cross);
+    // Taper the shoulders unevenly into the valleys. Larger outcrops sit beyond
+    // the road's bench so the switchbacks retain their smooth grade.
+    const rightFlank = cross >= 0.5;
+    const side = rightFlank ? 1 - cross : cross;
     const edge = blend(13, 90, valleyDistance) * (1 - cityBlend);
-    const flankWidth = 0.18 + 0.035 * noise(x / 300, z / 300, seed ^ 0x574c7);
-    const flank = blend(0, flankWidth, side);
-    const crown = 1 - 0.026 * (2 * cross - 1) ** 2;
-    const texture = 18 * (noise(x / 185, z / 185, seed ^ 0x2b174) - 0.5) + 8 * (detail - 0.625);
+    const spur = noise((along - plan.start) * 3.4, rightFlank ? 2.7 : 0.4, seed ^ 0x574c7);
+    const flankWidth = 0.142 + 0.126 * spur;
+    const roadClearance = ridgeRoad?.distance ?? Infinity;
+    const awayFromBench = blend(30, 119, roadClearance);
+    const flank = mix(blend(0, Math.min(flankWidth, 0.179), side), blend(0, flankWidth, side), awayFromBench);
+    const tilt = 0.062 * (2 * cross - 1) * (2 * spur - 1);
+    const shoulder = 0.11 * (1 - 2 * side) ** 2;
+    const texture = 31 * (noise(x / 205, z / 205, seed ^ 0x2b174) - 0.5) + 10 * (detail - 0.625);
     const roughness = blend(15, 104, lift) * texture;
+    const peaks = switchbackPeaks(plan, u, v, x, z, seed) * awayFromBench;
     const valleyFloor = mix(entry, exit, blend(0, 1, progress));
-    const massif = mix(floor, valleyFloor + crown * lift + roughness, flank);
+    const massif = mix(floor, valleyFloor + (1 + (tilt - shoulder) * awayFromBench) * lift + roughness + peaks, flank);
     height = mix(height, massif, edge);
 
     if (ridgeRoad && ridgeRoad.distance < 40) {
@@ -194,6 +200,20 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     openU: valleyU || pass?.acrossX === false, openV: valleyV || pass?.acrossX === true, submerged, shore,
     street: ridgeRoad && (!street || ridgeRoad.distance < street.distance)
       ? { ...ridgeRoad, half: ROAD_HALF_WIDTH, lined: true } : street };
+}
+
+function switchbackPeaks(plan, u, v, x, z, seed) {
+  let height = 0;
+  for (const peak of plan.peaks) {
+    const along = (plan.acrossX ? u - peak.u : v - peak.v) / peak.radiusAlong;
+    const cross = (plan.acrossX ? v - peak.v : u - peak.u) / peak.radiusCross;
+    const distance = along * along + cross * cross;
+    if (distance > 1.28) continue;
+    const rock = noise(x / 55, z / 55, seed ^ 0x136bf);
+    const shape = Math.max(0, 1 - distance * (0.85 + 0.29 * rock));
+    height += peak.rise * shape ** 1.55 * (0.91 + 0.17 * rock);
+  }
+  return height;
 }
 
 function switchbackLift(plan, progress) {

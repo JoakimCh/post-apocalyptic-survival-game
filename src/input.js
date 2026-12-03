@@ -1,5 +1,5 @@
-import { createGamepadControls } from './gamepad-controls.js?v=switchback-mountain-1';
-import { createTouchStick } from './touch-stick.js?v=switchback-mountain-1';
+import { createGamepadControls } from './gamepad-controls.js?v=ridge-peaks-1';
+import { createTouchStick } from './touch-stick.js?v=ridge-peaks-1';
 
 const MOVEMENT_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE',

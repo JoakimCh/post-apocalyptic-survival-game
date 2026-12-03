@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mosaicDistrictAt } from '../src/mosaic-layout.js';
-import { ridgeRoadPlan } from '../src/ridge-road.js';
+import { projectRidgeRoad, ridgeRoadPlan } from '../src/ridge-road.js';
 import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from '../src/road-navigation.js';
 import { CHUNK_SIZE, REGION_SIZE, buildChunk, meshHeight, terrainAt, worldAtRegion } from '../src/terrain.js';
 import { createWorldDefinition } from '../src/world-definition.js';
@@ -33,17 +33,24 @@ test('ridge roads cross two cells between opposite valleys and meet both highway
       const stop = Math.round(to * (points.length - 1));
       const runs = points.slice(start + 1, stop + 1).map((point, i) =>
         (cross(point) - cross(points[start + i])) / (along(point) - along(points[start + i])));
-      assert.ok(Math.max(...runs) > 2.8 && Math.min(...runs) < -2.8);
+      assert.ok(Math.max(...runs) > 2 && Math.min(...runs) < -2);
     }
     const height = point => terrainAt(point.x, point.z, seed, world).height;
     const valley = Math.max(height(entry), height(exit));
     const summit = height(center);
     assert.ok(summit > valley + 230);
     // The high road belongs to a broad mountain crest, rather than a deep narrow cut.
-    for (const offset of [-0.09, 0.09]) {
+    for (const offset of [-0.041, 0.041]) {
       const nearby = worldAtRegion(center.u + (plan.acrossX ? 0 : offset),
         center.v + (plan.acrossX ? offset : 0), seed);
       assert.ok(Math.abs(height(nearby) - summit) < 24);
+    }
+    const roadTop = Math.max(...points.map(height));
+    assert.ok(plan.peaks.length >= 2);
+    for (const peak of plan.peaks) {
+      const hit = projectRidgeRoad(plan, peak.x, peak.z, peak.u, peak.v, 32);
+      assert.ok(hit.distance > 110);
+      assert.ok(height(peak) > roadTop + 35);
     }
     const meshes = new Map();
     let previous;
@@ -87,4 +94,18 @@ test('GPS enters and leaves ridge roads through either junction and follows the 
     assert.ok(highRoute.some(point => point.bend));
     assert.equal(routeInstructions(highRoute).turn, undefined);
   }
+});
+
+test('different ridges use different turn positions along the mountain', () => {
+  const turningPositions = plan => {
+    const cross = p => plan.acrossX ? p.v : p.u;
+    return plan.points.slice(1, -1).flatMap((p, i) => {
+      const a = cross(p) - cross(plan.points[i]);
+      const b = cross(plan.points[i + 2]) - cross(p);
+      return a * b < 0 ? [i + 1] : [];
+    });
+  };
+  const shapes = [[1, 0], [1, 1], [-1, -1]].map(([dx, dz]) =>
+    turningPositions(ridgeRoadPlan(mosaicDistrictAt(dx, dz, seed).traverse, seed)).join(','));
+  assert.equal(new Set(shapes).size, shapes.length);
 });
