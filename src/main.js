@@ -1,40 +1,43 @@
-import { createCityLighting } from './city-lighting.js?v=docs-1';
-import { createCityLampUniforms } from './city-lamps.js?v=docs-1';
-import { cityGallery, galleryLink } from './city-gallery.js?v=docs-1';
-import { Foreground } from './foreground.js?v=docs-1';
-import { createCarHeadlights } from './car-headlights.js?v=docs-1';
-import { createWorldDefinition } from './world-definition.js?v=docs-1';
-import { createWorldMap } from './world-map.js?v=docs-1';
-import { createRoadsideModels } from './roadside-models.js?v=docs-1';
-import { roadsideStopAt } from './roadside-sites.js?v=docs-1';
-import { createMosaicWater } from './mosaic-features.js?v=docs-1';
+import { createCityLighting } from './city-lighting.js?v=dog-1';
+import { createCityLampUniforms } from './city-lamps.js?v=dog-1';
+import { cityGallery, galleryLink } from './city-gallery.js?v=dog-1';
+import { Foreground } from './foreground.js?v=dog-1';
+import { createCarHeadlights } from './car-headlights.js?v=dog-1';
+import { createWorldDefinition } from './world-definition.js?v=dog-1';
+import { createWorldMap } from './world-map.js?v=dog-1';
+import { createRoadsideModels } from './roadside-models.js?v=dog-1';
+import { roadsideStopAt } from './roadside-sites.js?v=dog-1';
+import { createMosaicWater } from './mosaic-features.js?v=dog-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=docs-1';
-import { createTerrainMaterials } from './surface.js?v=docs-1';
-import { createVegetation } from './vegetation.js?v=docs-1';
-import { createAtmosphere } from './sky.js?v=docs-1';
-import { createDistantTerrain } from './distant-terrain.js?v=docs-1';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=docs-1';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=docs-1';
-import { createVehicleModels } from './vehicle-models.js?v=docs-1';
-import { createCarAudio } from './car-audio.js?v=docs-1';
-import { createDrivetrain } from './drivetrain.js?v=docs-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=docs-1';
-import { createTerrainScene } from './terrain-scene.js?v=docs-1';
-import { createExplorerInput } from './input.js?v=docs-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=docs-1';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=docs-1';
-import { createBlobShadow } from './blob-shadows.js?v=docs-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=docs-1';
-import { createSurvivor } from './survivor-model.js?v=docs-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=docs-1';
-import { createSurvivorController } from './survivor-controller.js?v=docs-1';
-import { findCarSpot } from './car-summon.js?v=docs-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=docs-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=dog-1';
+import { createTerrainMaterials } from './surface.js?v=dog-1';
+import { createVegetation } from './vegetation.js?v=dog-1';
+import { createAtmosphere } from './sky.js?v=dog-1';
+import { createDistantTerrain } from './distant-terrain.js?v=dog-1';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=dog-1';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=dog-1';
+import { createVehicleModels } from './vehicle-models.js?v=dog-1';
+import { createCarAudio } from './car-audio.js?v=dog-1';
+import { createDrivetrain } from './drivetrain.js?v=dog-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=dog-1';
+import { createTerrainScene } from './terrain-scene.js?v=dog-1';
+import { createExplorerInput } from './input.js?v=dog-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=dog-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=dog-1';
+import { createBlobShadow } from './blob-shadows.js?v=dog-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=dog-1';
+import { createSurvivor } from './survivor-model.js?v=dog-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=dog-1';
+import { createSurvivorController } from './survivor-controller.js?v=dog-1';
+import { createDog } from './dog-model.js?v=dog-1';
+import { createDogAnimator } from './dog-animation.js?v=dog-1';
+import { createDogController } from './dog-controller.js?v=dog-1';
+import { findCarSpot } from './car-summon.js?v=dog-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=dog-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=docs-1';
+} from './explorer-url.js?v=dog-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -218,6 +221,17 @@ function start() {
   survivorRoot.rotation.y = survivor.state.yaw;
   animateSurvivor.update(0.5, survivor.animation());
   const survivorShadow = createBlobShadow(foreground, { radiusX: 0.42, radiusZ: 0.36, opacity: 0.55 });
+  // His dog starts at his right side and follows him on foot, into the car and through the air.
+  const dogModel = createDog();
+  const dogRoot = new THREE.Group();
+  dogRoot.add(dogModel.root);
+  foreground.add(dogRoot);
+  const animateDog = createDogAnimator(dogModel);
+  const dog = createDogController({
+    x: survivor.state.x + Math.cos(cameraYaw) * 1.2, y: survivor.state.y, z: survivor.state.z - Math.sin(cameraYaw) * 1.2,
+    yaw: cameraYaw, groundAt: (x, z) => groundAt(x, z), seed,
+  });
+  const dogShadow = createBlobShadow(foreground, { radiusX: 0.2, radiusZ: 0.42, opacity: 0.5, fadeHeight: 6 });
   const carShadow = createBlobShadow(foreground, { radiusX: 1.25, radiusZ: 2.7, opacity: 0.6, fadeHeight: 4 });
   const WALK_CAMERA = { distance: 4.4, height: 2.0, lookHeight: 1.45, lookAhead: 0, headingSeconds: 0.05, heightSeconds: 0.08, groundClearance: 0.6 };
   const FLY_CAMERA = { distance: 6.5, height: 2.0, lookHeight: 1.1, lookAhead: 0, headingSeconds: 0.05, heightSeconds: 0.012, groundClearance: 0.8 };
@@ -227,15 +241,16 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=docs-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=dog-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=docs-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=docs-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=dog-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=dog-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
     carBody.setActive(false);
     survivor.attachPhysics(physics);
+    dog.attachPhysics(physics);
   })().catch(cause => console.warn('Rapier unavailable. Using basic movement and driving.', cause));
 
   const gamepadHint = $('#gamepad-hint');
@@ -528,6 +543,25 @@ function start() {
     return { x: car.x, y: carMesh.position.y + 1.55, z: car.z };
   }
 
+  // A point beside the car in its own frame (+x towards the passenger side), `up` above its base.
+  function carPoint(lx, lz, up) {
+    const sin = Math.sin(car.yaw);
+    const cos = Math.cos(car.yaw);
+    return { x: car.x + lx * cos + lz * sin, y: carMesh.position.y + up, z: car.z - lx * sin + lz * cos };
+  }
+
+  // The dog hops out on the passenger side, or wherever there is level ground clear of him.
+  function dogExit(survivorSpot) {
+    for (const [lx, lz] of [[1.95, -0.4], [-1.95, -0.9], [0.8, 3.7], [1.95, 1.4]]) {
+      const to = carPoint(lx, lz, 0);
+      to.y = groundAt(to.x, to.z);
+      if (Math.abs(to.y - groundAt(car.x, car.z)) > 1.2) continue;
+      if (Math.hypot(to.x - survivorSpot.x, to.z - survivorSpot.z) < 0.9) continue;
+      return { from: carPoint(THREE.MathUtils.clamp(lx, -1.15, 1.15), THREE.MathUtils.clamp(lz, -1.4, 2.4), 0.55), to };
+    }
+    return { from: carPoint(0, 0, 1.6), to: { ...survivorSpot } };
+  }
+
   async function toggleDrive() {
     if (map.open || loadingDrive || sceneLocked()) return;
     if (!driving) {
@@ -547,11 +581,14 @@ function start() {
       }
       survivor.enterCar();
       survivorRoot.visible = false;
+      dog.enterCar(() => carPoint(0.7, 0.1, 0.8));
     } else {
       if (carBody) carBody.controls.driving = false;
       const spot = exitSpot();
       survivor.exitCar(spot.x, spot.y, spot.z, car.yaw);
       survivorRoot.visible = true;
+      const dogHop = dogExit(spot);
+      dog.exitCar(dogHop.from, dogHop.to);
       cameraYaw = car.yaw;
     }
 
@@ -997,6 +1034,21 @@ function start() {
     cameraYaw += behind * (1 - Math.exp(-delta * rate));
   }
 
+  function showDog(delta, alpha) {
+    dogRoot.visible = dog.state.mode !== 'car';
+    if (!dogRoot.visible) {
+      dogShadow.mesh.visible = false;
+      return;
+    }
+    const pose = dog.render(alpha);
+    dogRoot.position.set(pose.x, pose.y, pose.z);
+    dogRoot.rotation.y = dog.state.yaw;
+    animateDog.update(delta, dog.animation());
+    const below = physics?.castDown(pose.x, pose.y + 0.4, pose.z, 10, survivor.collider);
+    dogShadow.place({ x: pose.x, y: pose.y, z: pose.z, yaw: dog.state.yaw, ground: groundAt,
+      surfaceY: below && !below.terrain ? below.y : null, enabled: graphics.shadows });
+  }
+
   // One frame of play: controls, a shared physics step for the survivor and the car, then poses and camera.
   function play(delta, now, pad) {
     if (pad.lookX || pad.lookY) manualLookUntil = now + 1500;
@@ -1012,6 +1064,7 @@ function start() {
       survivor.update(delta, intent, cameraYaw);
       followMovement(delta, now);
     }
+    dog.update(delta, survivor.state);
     let alpha = 1;
     if (physics) {
       // Simulate the parked car only near the survivor, where its terrain is loaded.
@@ -1022,6 +1075,7 @@ function start() {
       alpha = physics.step(delta);
       if (carBody.active) showCarPose(alpha);
     }
+    showDog(delta, alpha);
     if (driving) {
       followCamera.update(delta, { x: car.x, y: carMesh.position.y, z: car.z }, car.yaw, CAR_CAMERA);
       updateDashboard(now);

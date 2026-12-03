@@ -44,7 +44,8 @@ const JOINTS = {
 export const BONE_NAMES = Object.keys(JOINTS);
 const boneIndex = Object.fromEntries(BONE_NAMES.map((name, i) => [name, i]));
 
-function createBuilder() {
+// Shared with the dog, which lofts its body along its length with `vertex` and `face`.
+export function createBuilder(boneIndex) {
   const positions = [];
   const colors = [];
   const skinIndex = [];
@@ -160,11 +161,12 @@ function createBuilder() {
     return result;
   }
 
-  return { loft, ellipsoid, box, geometry };
+  const face = (a, b, c) => indices.push(a, b, c);
+  return { vertex, face, loft, ellipsoid, box, geometry };
 }
 
 function buildBody() {
-  const b = createBuilder();
+  const b = createBuilder(boneIndex);
   const C = COLORS;
   const ring = (y, rx, rz, color, bones, x = 0, z = 0) => ({ y, rx, rz, color, bones, x, z });
 

@@ -1,13 +1,13 @@
-import { galleryPropColliders } from './city-gallery.js?v=docs-1';
-import { createCityStreet } from './city-street.js?v=docs-1';
+import { galleryPropColliders } from './city-gallery.js?v=dog-1';
+import { createCityStreet } from './city-street.js?v=dog-1';
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=docs-1';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=docs-1';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=docs-1';
-import { ChunkStream } from './stream.js?v=docs-1';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=docs-1';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=dog-1';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=dog-1';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=dog-1';
+import { ChunkStream } from './stream.js?v=dog-1';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=dog-1';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=docs-1', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=dog-1', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.
