@@ -1,4 +1,4 @@
-import { ITEMS, MAG_POUCHES, TRUNK_SLOTS, carriedWeight, itemAt, moveItem } from './inventory.js?v=adobe-3';
+import { ITEMS, MAG_POUCHES, TRUNK_SLOTS, carriedWeight, itemAt, moveItem } from './inventory.js?v=guns-2';
 
 // The gear panel: his body slots, the backpack, the dog's saddlebags and, at the car, the trunk.
 // Tap an item, then tap where it should go (a slot, an empty space, or a stack to add to). Works
@@ -17,6 +17,7 @@ const describe = item => {
   const spec = ITEMS[item.type];
   if (spec.stack) return `${spec.name} ×${item.count}`;
   if (spec.rounds) return `${spec.name} (${item.rounds}/${spec.rounds})`;
+  if (spec.magazine) return item.mag ? `${spec.name} (${item.mag.rounds}/${ITEMS[item.mag.type].rounds})` : `${spec.name} (empty)`;
   if (spec.capacity) return `${spec.name} (${item.contents.length}/${spec.capacity})`;
   return spec.name;
 };

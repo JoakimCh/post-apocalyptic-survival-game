@@ -35,9 +35,10 @@ export function createFollowCamera(camera, groundAt) {
       state.ready = false;
     },
     // `target` is the followed point, `heading` the direction it faces (radians, 0 looks down -Z),
-    // and `pitch` an optional extra tilt from the player's look input.
+    // and `pitch` an optional extra tilt from the player's look input. `settings.side` shifts the
+    // view sideways for an over-the-shoulder aim.
     update(delta, target, heading, settings, pitch = 0, cameraClearance) {
-      const { distance, height, lookHeight, lookAhead, headingSeconds, heightSeconds, groundClearance, slopeTilt = 0 } = settings;
+      const { distance, height, lookHeight, lookAhead, headingSeconds, heightSeconds, groundClearance, slopeTilt = 0, side = 0 } = settings;
       if (!state.ready) {
         state.floor = undefined;
         state.heading = heading;
@@ -76,6 +77,13 @@ export function createFollowCamera(camera, groundAt) {
       camera.position.set(eyeX, Math.max(desiredY, state.floor, floor - 0.6), eyeZ);
       const ahead = lookAhead * tiltCos - lookHeight * tiltSin;
       look.set(target.x - sin * ahead, state.height + lookAhead * tiltSin + lookHeight * tiltCos, target.z - cos * ahead);
+      // Over the shoulder: the whole view slides to his right (`side` metres).
+      if (side) {
+        camera.position.x += cos * side;
+        camera.position.z -= sin * side;
+        look.x += cos * side;
+        look.z -= sin * side;
+      }
       let near = normalNear;
       if (cameraClearance) {
         direction.subVectors(camera.position, look);

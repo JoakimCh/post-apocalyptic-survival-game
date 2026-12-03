@@ -186,7 +186,8 @@ export function createSurvivorController({ x, y, z, yaw = 0, flying = true, grou
     },
     get collider() { return collider; },
 
-    // `intent`: { x, z } stick or keys in camera space (-z forward), run, fast, boost, rise, jump.
+    // `intent`: { x, z } stick or keys in camera space (-z forward), run, fast, boost, rise, jump,
+    // and `face`: a heading to hold while aiming.
     update(delta, intent, cameraYaw) {
       state.distance = 0;
       const sin = Math.sin(cameraYaw);
@@ -194,7 +195,9 @@ export function createSurvivorController({ x, y, z, yaw = 0, flying = true, grou
       const ix = intent.x * cos + intent.z * sin;
       const iz = -intent.x * sin + intent.z * cos;
       const amount = Math.min(1, Math.hypot(ix, iz));
-      if (amount > 0.05) state.yaw = dampAngle(state.yaw, Math.atan2(-ix, -iz), state.mode === 'fly' ? 0.3 : 0.1, delta);
+      // Aiming, he faces where the camera looks and steps sideways or back instead of turning.
+      if (intent.face !== undefined && state.mode !== 'fly') state.yaw = dampAngle(state.yaw, intent.face, 0.035, delta);
+      else if (amount > 0.05) state.yaw = dampAngle(state.yaw, Math.atan2(-ix, -iz), state.mode === 'fly' ? 0.3 : 0.1, delta);
 
       if (state.mode === 'fly') {
         Object.assign(previous, { x: state.x, y: state.y, z: state.z });

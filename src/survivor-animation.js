@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BONE_NAMES } from './survivor-model.js?v=adobe-3';
+import { BONE_NAMES } from './survivor-model.js?v=guns-2';
 
 // Procedural animation for the survivor. Each state builds a target pose from code (bone Euler
 // angles plus a hips offset and body pitch); the animator eases every bone towards it, so
@@ -138,14 +138,57 @@ function flight(pose, time, speed, climbRate) {
   pose.roll = 0.05 * Math.sin(time * 1.1) * (1 - forward);
 }
 
+// A gun in his hands replaces the arm swing. `weapon`: { kind: 'pistol' | 'rifle', aim (0-1),
+// pitch (radians, up is positive), recoil (0-1, decaying), reload (0-1 through a reload, or 0) }.
+// The torso leans with the aim pitch, so the arms and a rifle held at the chest follow it.
+const mix = (a, b, t) => a + (b - a) * t;
+const ARMS = {
+  // [ready, aimed] Euler angles for each arm bone.
+  pistol: {
+    upperArmR: [[0.35, 0, 0.06], [Math.PI / 2, 0, -0.12]], forearmR: [[0.6, 0, 0], [0.04, 0, 0]],
+    upperArmL: [[0.1, 0, -0.08], [Math.PI / 2 - 0.22, 0, 0.52]], forearmL: [[0.25, 0, 0], [0.45, 0, 0]],
+  },
+  rifle: {
+    upperArmR: [[0.45, 0, 0.32], [0.5, 0, 0.8]], forearmR: [[1.15, 0, 0], [1.55, 0, 0]],
+    upperArmL: [[0.75, 0, 0.42], [1.02, 0, 0.95]], forearmL: [[0.95, 0, 0], [0.42, 0, 0]],
+  },
+};
+function holdWeapon(pose, { kind, aim = 0, pitch = 0, recoil = 0, reload = 0 }) {
+  const arms = ARMS[kind];
+  if (!arms) return;
+  for (const [bone, [ready, aimed]] of Object.entries(arms)) {
+    for (let k = 0; k < 3; k++) pose[bone][k] = mix(ready[k], aimed[k], aim);
+  }
+  const lean = pitch * aim;
+  pose.spine[0] += lean * 0.45;
+  pose.chest[0] += lean * 0.45;
+  pose.spine[1] = mix(pose.spine[1], kind === 'rifle' ? -0.12 : 0, aim);
+  pose.chest[1] = mix(pose.chest[1], 0, aim);
+  pose.head[0] -= lean * 0.5;
+  // The shot kicks the gun up; the support arm follows.
+  pose.upperArmR[0] += recoil * (kind === 'rifle' ? 0.12 : 0.3);
+  pose.upperArmL[0] += recoil * (kind === 'rifle' ? 0.12 : 0.25);
+  pose.chest[0] += recoil * (kind === 'rifle' ? 0.06 : 0.02);
+  if (reload > 0) {
+    // The gun dips while the left hand fetches a magazine from the belt and pushes it in.
+    const reach = Math.sin(reload * Math.PI);
+    pose.upperArmR[0] -= 0.35 * reach;
+    pose.upperArmL[0] = mix(pose.upperArmL[0], 0.1, reach);
+    pose.upperArmL[2] = mix(pose.upperArmL[2], 0.25, reach);
+    pose.forearmL[0] = mix(pose.forearmL[0], 1.2, reach);
+    pose.head[0] += 0.25 * reach;
+  }
+}
+
 export function survivorPose(state, pose = basePose()) {
-  const { mode, time = 0, phase = 0, speed = 0, progress = 0, vertical = 0 } = state;
+  const { mode, time = 0, phase = 0, speed = 0, progress = 0, vertical = 0, weapon } = state;
   if (mode === 'idle') idle(pose, time);
   else if (mode === 'walk' || mode === 'run') gait(pose, phase, clamp01((speed - 1.8) / 3.5));
   else if (mode === 'jump' || mode === 'fall') airborne(pose, clamp01(vertical / 4 + 0.5), time);
   else if (mode === 'land') land(pose, progress);
   else if (mode === 'climb') climb(pose, progress);
   else if (mode === 'hover' || mode === 'fly') flight(pose, time, speed, vertical);
+  if (weapon && mode !== 'climb' && mode !== 'hover' && mode !== 'fly') holdWeapon(pose, weapon);
   return pose;
 }
 
@@ -167,7 +210,8 @@ export function createSurvivorAnimator({ root, bones, hipsHeight }) {
       phase = (phase + (state.distance ?? 0) / (1.4 + 1.2 * run) * Math.PI) % TAU;
       const pose = survivorPose({ ...state, time, phase });
       // Fast states (gait, landing) follow closely; slow ones blend over a few tenths of a second.
-      const seconds = state.mode === 'walk' || state.mode === 'run' || state.mode === 'land' ? 0.06 : 0.16;
+      const seconds = state.weapon?.aim > 0.5 || state.weapon?.recoil > 0.05 ? 0.035
+        : state.mode === 'walk' || state.mode === 'run' || state.mode === 'land' ? 0.06 : 0.16;
       const k = 1 - Math.exp(-delta / seconds);
       for (const name of BONE_NAMES) {
         euler.set(...pose[name], 'XYZ');

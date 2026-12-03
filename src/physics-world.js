@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CHUNK_SIZE, indices } from './terrain.js?v=adobe-3';
-import { RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=adobe-3';
+import { CHUNK_SIZE, indices } from './terrain.js?v=guns-2';
+import { RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=guns-2';
 
 export const PHYSICS_STEP = 1 / 60;
 const TRIANGLES = Uint32Array.from(indices);
@@ -144,6 +144,17 @@ export function createPhysicsWorld({ origin = { x: 0, z: 0 }, extraColliders = (
       const origin = { x: x - offset.x, y, z: z - offset.z };
       const hit = world.castRay(new RAPIER.Ray(origin, { x: 0, y: -1, z: 0 }), maxDistance, true, undefined, undefined, exclude);
       return hit ? { y: y - hit.timeOfImpact, terrain: terrainHandles.has(hit.collider.handle) } : null;
+    },
+
+    // The first thing a straight line from a world position hits: where, its surface normal, the
+    // collider, and whether it is the ground. For shots.
+    castRay(origin, direction, maxDistance, exclude) {
+      const start = { x: origin.x - offset.x, y: origin.y, z: origin.z - offset.z };
+      const hit = world.castRayAndGetNormal(new RAPIER.Ray(start, direction), maxDistance, true, undefined, undefined, exclude);
+      if (!hit) return null;
+      const t = hit.timeOfImpact;
+      return { x: origin.x + direction.x * t, y: origin.y + direction.y * t, z: origin.z + direction.z * t, distance: t,
+        normal: hit.normal, collider: hit.collider, terrain: terrainHandles.has(hit.collider.handle) };
     },
 
     // Shorten the walking camera's boom before it crosses a building surface.

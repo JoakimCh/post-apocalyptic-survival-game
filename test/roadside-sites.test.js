@@ -80,3 +80,33 @@ test('a car can enter a roadside lot and the motel wall stops it', async () => {
     drive.dispose();
   }
 });
+
+test('every roadside fuel station has a practice range clear of its buildings', async () => {
+  const { createWorldDefinition } = await import('../src/world-definition.js');
+  const { rangeCanSpots, rangeParts, roadsideStopAt } = await import('../src/roadside-sites.js');
+  let stations = 0;
+  for (const seed of [20261201, 7, 99]) {
+    const region = createWorldDefinition(seed);
+    for (let dx = -2; dx <= 2; dx++) {
+      for (let dz = -2; dz <= 2; dz++) {
+        const site = roadsideStopAt(dx, dz, seed, region);
+        if (!site) continue;
+        const fuel = site.buildings.find(building => building.type === 'fuel');
+        assert.equal(!!site.range, !!fuel);
+        if (!fuel) continue;
+        stations++;
+        assert.equal(rangeCanSpots(site).length, 5);
+        // Every part of the range stays inside the lot and off every building's footprint.
+        for (const part of rangeParts(site)) {
+          assert.ok(Math.abs(part.x) + part.w / 2 <= 31, `range part at ${part.x} leaves the lot`);
+          for (const building of site.buildings) {
+            const apart = Math.abs(part.x - building.along) - (part.w + building.width) / 2;
+            const behind = Math.abs(part.z - building.depth) - (part.d + building.length) / 2;
+            assert.ok(apart > 0.5 || behind > 0.5, `range part overlaps the ${building.type}`);
+          }
+        }
+      }
+    }
+  }
+  assert.ok(stations >= 3);
+});

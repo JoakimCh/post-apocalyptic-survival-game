@@ -12,7 +12,7 @@ function stick(x, y) {
 
 const idle = Object.freeze({
   connected: false, jump: false, flyToggle: false, summon: false, toggleDrive: false, toggleMap: false, mapBack: false, mapCenter: false, mapZoom: 0, drive: 0, steer: 0, handbrake: false,
-  moveX: 0, moveZ: 0, climb: 0, lookX: 0, lookY: 0, fast: false,
+  moveX: 0, moveZ: 0, climb: 0, lookX: 0, lookY: 0, fast: false, aim: false, fire: false, cycleWeapon: false, reload: false,
 });
 
 export function createGamepadControls() {
@@ -22,6 +22,9 @@ export function createGamepadControls() {
   let wasA = false;
   let wasB = false;
   let wasY = false;
+  let wasLB = false;
+  let wasRB = false;
+  let wasRT = false;
   const state = { ...idle };
 
   return (pads, active = true) => {
@@ -38,7 +41,7 @@ export function createGamepadControls() {
     pad ??= first;
     if (!pad || !active) {
       lastPadIndex = undefined;
-      wasStart = wasSelect = wasA = wasB = wasY = false;
+      wasStart = wasSelect = wasA = wasB = wasY = wasLB = wasRB = wasRT = false;
       return idle;
     }
 
@@ -82,6 +85,18 @@ export function createGamepadControls() {
     state.lookX = rightX || (lookModifier ? horizontal : 0);
     state.lookY = rightY || (lookModifier ? vertical : 0);
     state.fast = standard && pressed(pad, 7);
+    // On foot (the shoulder buttons climb and speed up only in flight): LT aims, RT fires,
+    // RB draws the next gun or holsters, LB reloads.
+    const lb = standard && pressed(pad, 4);
+    const rb = standard && pressed(pad, 5);
+    const rt = standard && pressed(pad, 7);
+    state.aim = standard && (pad.buttons[6]?.value > 0.35 || pressed(pad, 6));
+    state.fire = samePad && rt && !wasRT;
+    state.cycleWeapon = samePad && rb && !wasRB;
+    state.reload = samePad && lb && !wasLB;
+    wasLB = lb;
+    wasRB = rb;
+    wasRT = rt;
     lastPadIndex = pad.index;
     wasStart = start;
     wasSelect = select;

@@ -129,6 +129,18 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   border-radius: 5px;
 }
 .touch-controls { display: none; }
+/* Aiming: a small cross in the middle of the screen, and the rounds left under it. */
+#crosshair {
+  position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%);
+  pointer-events: none;
+  background:
+    linear-gradient(#f2ecd9e0, #f2ecd9e0) center / 2px 7px no-repeat,
+    linear-gradient(#f2ecd9e0, #f2ecd9e0) center / 7px 2px no-repeat;
+  filter: drop-shadow(0 0 1px #000a);
+}
+#crosshair::before { content: ''; position: absolute; inset: 0; border: 1.5px solid #f2ecd9b0; border-radius: 50%; }
+#crosshair[hidden], #weapon-status[hidden] { display: none; }
+#weapon-status { margin: 0 0 6px; font: 600 0.95rem system-ui, sans-serif; text-shadow: 0 1px 2px #000c; }
 .photo-button {
   pointer-events: auto;
   touch-action: manipulation;
@@ -275,7 +287,15 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   }
   #movement-stick[data-active] .stick-thumb { background: #a29371f2; }
   .altitude { display: grid; gap: 5px; }
-  .altitude[hidden], #touch-handbrake[hidden], #touch-jump[hidden] { display: none; }
+  .altitude[hidden], #touch-handbrake[hidden], #touch-jump[hidden], .weapon-controls [hidden], .weapon-controls[hidden] { display: none; }
+  /* Above the movement stick: the left thumb fires and reloads while the right thumb drags to aim. */
+  .weapon-controls {
+    position: absolute; left: 0; bottom: calc(max(104px, min(31dvh, 170px)) + 8px);
+    display: grid; grid-template-columns: repeat(2, auto); gap: 6px;
+  }
+  .touch-controls .weapon-controls button { width: auto; min-width: 58px; padding: 0 8px; font: inherit; }
+  .touch-controls #touch-fire { min-height: 58px; background: #3d2a22e8; }
+  .touch-controls #touch-aim[aria-pressed="true"] { background: #565244; border-color: #dbc28b; }
   #bottom-centre { bottom: max(22px, env(safe-area-inset-bottom)); max-width: calc(100% - 200px); }
   .photo-button { min-height: 44px; }
   .touch-controls button {

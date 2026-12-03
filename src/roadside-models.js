@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=adobe-3';
-import { applyCityLamps } from './city-lamps.js?v=adobe-3';
-import { randomAt } from './terrain-noise.js?v=adobe-3';
-import { buildingFinishes } from './modular-building.js?v=adobe-3';
-import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=adobe-3';
+import { buildingSurfaceMaterial } from './building-textures.js?v=guns-2';
+import { applyCityLamps } from './city-lamps.js?v=guns-2';
+import { randomAt } from './terrain-noise.js?v=guns-2';
+import { buildingFinishes } from './modular-building.js?v=guns-2';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, rangeParts, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=guns-2';
 
 const finishes = [
   { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },
@@ -95,6 +95,7 @@ export function createRoadsideModels(cityLamps) {
     const signs = [];
     const add = (x, y, z, w, h, d, color, pitch = 0) => parts.push({ x, y, z, w, h, d, color, pitch });
 
+    for (const part of rangeParts(site)) add(part.x, part.y, part.z, part.w, part.h, part.d, part.color, part.pitch);
     for (const building of site.buildings) {
       const { type, along, depth, y, width, length, foundation, variant, detail } = building;
       const { wall, roof, trim } = finishes[variant];

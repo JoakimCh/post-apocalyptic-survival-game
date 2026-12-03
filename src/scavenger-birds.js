@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { randomAt, terrainAt } from './terrain.js?v=adobe-3';
+import { randomAt, terrainAt } from './terrain.js?v=guns-2';
 
 // Vultures circling over the wasteland. Thermals sit at seeded spots on a coarse grid. A few
 // birds ride each one in slow, banked circles and mostly glide, with a burst of wingbeats now
@@ -201,24 +201,33 @@ export function createScavengerBirds(scene, seed, region) {
   let thermals = [];
   let lastX = Infinity;
   let lastZ = Infinity;
+  // The bird nearest the camera in the last update, for its cry.
+  const nearest = { x: 0, y: 0, z: 0, distance: Infinity };
 
   return {
     mesh,
+    nearest,
     // `time` in seconds; `x`, `z` the camera position.
     update(x, z, time, enabled = true) {
       mesh.visible = enabled;
-      if (!enabled) return;
+      if (!enabled) {
+        nearest.distance = Infinity;
+        return;
+      }
       if (Math.hypot(x - lastX, z - lastZ) > 100) {
         thermals = thermalsNear(x, z, seed, region);
         lastX = x;
         lastZ = z;
       }
       let count = 0;
+      nearest.distance = Infinity;
       for (const thermal of thermals) {
         for (const bird of thermal.birds) {
           if (count >= MAX_BIRDS) break;
           const pose = birdPose(thermal, bird, time);
-          if (Math.hypot(pose.x - x, pose.z - z) > VIEW_DISTANCE) continue;
+          const away = Math.hypot(pose.x - x, pose.z - z);
+          if (away > VIEW_DISTANCE) continue;
+          if (away < nearest.distance) Object.assign(nearest, { x: pose.x, y: pose.y, z: pose.z, distance: away });
           position.set(pose.x, pose.y, pose.z);
           rotation.setFromEuler(euler.set(pose.pitch, pose.yaw, pose.roll));
           scale.setScalar(bird.size);

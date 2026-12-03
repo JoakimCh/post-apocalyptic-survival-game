@@ -1,6 +1,6 @@
-import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=adobe-3';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=adobe-3';
-import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=adobe-3';
+import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=guns-2';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=guns-2';
+import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=guns-2';
 
 const CACHE_LIMIT = 384;
 const plans = new Map();
@@ -102,6 +102,9 @@ function placeStop(u, v, acrossX, side, seed, region, roll, types) {
   if (buildings[0].type === 'fuel') {
     const fuel = buildings[0];
     fuel.pumpsY = height(fuel.along, 19);
+    // A practice range beside the station: cans on a plank, shot at from a line nearer the road.
+    const along = Math.max(-HALF_FRONTAGE + 2.5, fuel.along - fuel.width / 2 - 6.5);
+    site.range = { along, depth: 40.5, y: height(along, 40.5), lineDepth: 25.5, lineY: height(along, 25.5) };
   }
   site.buildings = buildings;
   return site;
@@ -191,7 +194,52 @@ export function rooftopSign(building) {
   return { panel, posts };
 }
 
+// The range's lean-to shack, barrels and plank, in site coordinates (x along, z depth, y up),
+// with colours. `solid` parts also block movement. The cans themselves are physics bodies
+// (src/shooting-range.js), standing on `RANGE_PLANK` above the range's ground.
+export const RANGE_PLANK = 0.93;
+export const RANGE_CANS = 5;
+export function rangeParts(site) {
+  const range = site.range;
+  if (!range) return [];
+  const { along: x, depth: z, y, lineDepth, lineY } = range;
+  const wood = 0x6a5641;
+  const dark = 0x4b3d2f;
+  const rust = 0x734630;
+  const parts = [];
+  const part = (px, py, pz, w, h, d, color, solid = true, pitch = 0) => parts.push({ x: px, y: py, z: pz, w, h, d, color, solid, pitch });
+  // Two rusty barrels with a plank across them.
+  for (const side of [-1, 1]) {
+    part(x + side * 1.05, y + 0.43, z, 0.56, 0.86, 0.56, rust);
+    part(x + side * 1.05, y + 0.87, z, 0.6, 0.03, 0.6, dark, false);
+  }
+  part(x, y + RANGE_PLANK - 0.03, z, 3.0, 0.06, 0.34, wood);
+  // A lean-to behind it: back wall, side walls, and a roof sloping down to the back.
+  const back = z + 2.6;
+  part(x, y + 1.05, back, 3.6, 2.1, 0.1, dark);
+  for (const side of [-1, 1]) part(x + side * 1.75, y + 1.15, back - 0.75, 0.1, 2.3, 1.5, wood);
+  part(x, y + 2.42, back - 0.7, 3.9, 0.07, 1.9, dark, false, 0.2);
+  // Spare cans and a crate in the shack.
+  part(x - 0.9, y + 0.25, back - 0.5, 0.6, 0.5, 0.5, wood);
+  // The firing line: a weathered board on the ground and a short post.
+  part(x, lineY + 0.04, lineDepth, 2.4, 0.08, 0.22, wood, false);
+  part(x - 1.35, lineY + 0.45, lineDepth, 0.1, 0.9, 0.1, dark);
+  return parts;
+}
+// Where each can stands on the plank, in site coordinates.
+export function rangeCanSpots(site) {
+  const { along, depth, y } = site.range;
+  return Array.from({ length: RANGE_CANS }, (_, i) => ({ along: along + (i - (RANGE_CANS - 1) / 2) * 0.55, depth, y: y + RANGE_PLANK }));
+}
+
 export function roadsideColliders(site) {
+  const range = rangeParts(site).filter(part => part.solid).map(part => ({
+    ...sitePoint(site, part.x, part.z), yaw: site.yaw, pitch: part.pitch,
+    y: part.y, width: part.w, length: part.d, height: part.h,
+  }));
+  return [...range, ...roadsideCollidersOf(site)];
+}
+function roadsideCollidersOf(site) {
   return site.buildings.flatMap(building => {
     const height = roadsideBuildingHeight(building);
     const body = { ...sitePoint(site, building.along, building.depth), yaw: site.yaw,

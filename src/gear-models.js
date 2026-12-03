@@ -44,6 +44,31 @@ export function createSurvivorGear(bones, prepare = () => {}) {
   box(rifle, m.strap, [0, -0.06, 0.04], [0.012, 0.62, 0.008]);
   bones.chest.add(rifle);
 
+  // In his hands. The pistol sits in the right hand, its barrel along the arm (the hand bone's
+  // -y) and the grip in the palm. The rifle hangs from the chest bone, butt in the right
+  // shoulder, so it follows the torso's lean when he aims up or down.
+  const heldPistol = new THREE.Group();
+  box(heldPistol, m.grip, [0, -0.055, 0.03], [0.03, 0.04, 0.1], [-0.25, 0, 0]);
+  box(heldPistol, m.gunMetal, [0, -0.1, -0.025], [0.028, 0.19, 0.036]);
+  heldPistol.visible = false;
+  bones.handR.add(heldPistol);
+  const heldRifle = new THREE.Group();
+  box(heldRifle, m.stock, [0, -0.36, -0.01], [0.04, 0.24, 0.07]);
+  box(heldRifle, m.gunMetal, [0, -0.1, 0], [0.045, 0.3, 0.06]);
+  box(heldRifle, m.magazine, [0, -0.06, 0.06], [0.03, 0.1, 0.05], [-0.25, 0, 0]);
+  box(heldRifle, m.stock, [0, 0.12, 0.005], [0.05, 0.2, 0.055]);
+  box(heldRifle, m.gunMetal, [0, 0.36, 0], [0.022, 0.42, 0.022]);
+  box(heldRifle, m.gunMetal, [0, -0.08, -0.045], [0.016, 0.12, 0.03]);
+  heldRifle.visible = false;
+  bones.chest.add(heldRifle);
+  // The muzzle, for the flash and the start of a shot's tracer.
+  const pistolMuzzle = new THREE.Object3D();
+  pistolMuzzle.position.set(0, -0.2, -0.025);
+  heldPistol.add(pistolMuzzle);
+  const rifleMuzzle = new THREE.Object3D();
+  rifleMuzzle.position.set(0, 0.58, 0);
+  heldRifle.add(rifleMuzzle);
+
   // Backpacks on the back of the chest, with straps over the shoulders. The large one carries
   // a bedroll on top.
   const packs = {};
@@ -85,8 +110,22 @@ export function createSurvivorGear(bones, prepare = () => {}) {
 
   return {
     materials: Object.values(materials),
-    // Shows what `visibleGear(state)` (src/inventory.js) says he carries.
-    update(gear) {
+    // The muzzle of the gun in his hands, or null.
+    muzzle(kind) {
+      return kind === 'pistol' ? pistolMuzzle : kind === 'rifle' ? rifleMuzzle : null;
+    },
+    // Shows what `visibleGear(state, drawn)` (src/inventory.js) says he carries, and the gun in
+    // his hands: `held` is { kind, aim (0-1), reload (0-1) } or null.
+    update(gear, held = null) {
+      heldPistol.visible = held?.kind === 'pistol';
+      heldRifle.visible = held?.kind === 'rifle';
+      if (held?.kind === 'rifle') {
+        // Shouldered when aimed (pointing straight ahead), angled down across the body at the ready.
+        const aim = held.aim ?? 0;
+        const dip = Math.sin((held.reload ?? 0) * Math.PI) * 0.35;
+        heldRifle.rotation.set(-Math.PI / 2 - (1 - aim) * 0.62 - dip, 0, (1 - aim) * 0.5);
+        heldRifle.position.set(0.13 - (1 - aim) * 0.1, 0.11 - (1 - aim) * 0.2, -0.53 + (1 - aim) * 0.25);
+      }
       pistol.visible = gear.pistol;
       for (const [type, pack] of Object.entries(packs)) pack.group.visible = gear.backpack === type;
       // Across his back from the right shoulder to the left hip, outside the backpack if he wears one.

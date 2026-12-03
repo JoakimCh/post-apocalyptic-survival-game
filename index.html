@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=adobe-3">
+  <link rel="stylesheet" href="./src/style.css?v=guns-2">
   <script type="importmap">
     {
       "imports": {
@@ -41,9 +41,11 @@
       </button>
       <output id="map-waypoint" hidden></output>
     </aside>
+    <div id="crosshair" aria-hidden="true" hidden></div>
     <div id="bottom-centre">
       <p id="driving-dash" aria-live="off" hidden><span id="car-speed">0</span> <span class="dash-unit">km/h</span></p>
-      <p class="desktop-controls">WASD to move · Drag to look · Space jump or climb · Shift run or fly faster · Q/E down/up in flight · G fly or land · C call car · F get in · M map · I gear</p>
+      <p id="weapon-status" aria-live="off" hidden></p>
+      <p class="desktop-controls">WASD to move · Drag to look · Space jump or climb · Shift run or fly faster · Q/E down/up in flight · G fly or land · C call car · F get in · M map · I gear · 1 pistol · 2 rifle · Right mouse aim · Click fire · R reload</p>
     </div>
     <div class="touch-controls" aria-label="Flight controls">
       <div id="movement-stick" role="group" aria-label="Analog flight movement">
@@ -56,6 +58,12 @@
         <button data-key="KeyQ" aria-label="Descend">−</button>
       </div>
       <button type="button" id="touch-handbrake" data-key="Space" hidden>Handbrake</button>
+      <div class="weapon-controls" role="group" aria-label="Weapon controls">
+        <button type="button" id="touch-reload" hidden>Reload</button>
+        <button type="button" id="touch-fire" hidden>Fire</button>
+        <button type="button" id="touch-aim" aria-pressed="false" hidden>Aim</button>
+        <button type="button" id="touch-weapon">Gun</button>
+      </div>
       <button type="button" id="touch-jump" hidden>Jump</button>
     </div>
   </div>
@@ -256,6 +264,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=adobe-3"></script>
+  <script type="module" src="./src/main.js?v=guns-2"></script>
 </body>
 </html>

@@ -1,42 +1,43 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { carriedWeight, createItem, itemAt, loadInventory, moveItem, saveInventory, startingInventory, TRUNK_SLOTS, visibleGear } from '../src/inventory.js';
+import {
+  carriedWeight, createItem, fireRound, itemAt, loadInventory, moveItem, reloadWeapon, roundsIn, saveInventory,
+  startingInventory, TRUNK_SLOTS, visibleGear,
+} from '../src/inventory.js';
 
 const memory = () => {
   const data = new Map();
   return { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)) };
 };
 const trunkIndex = (state, type) => state.trunk.findIndex(item => item.type === type);
+const packIndex = (state, type) => state.body.backpack.contents.findIndex(item => item.type === type);
 
-test('a new survivor carries a pistol, two magazines, a small backpack and the lantern', () => {
+test('a new survivor carries both guns loaded, two spare magazines for each, a small backpack and the lantern', () => {
   const state = startingInventory();
   assert.deepEqual(visibleGear(state), {
-    pistol: true, rifle: false, mags: ['pistol-mag', 'pistol-mag', null, null], backpack: 'small-backpack', lantern: true, saddlebags: false,
+    pistol: true, rifle: true, mags: ['pistol-mag', 'pistol-mag', 'rifle-mag', 'rifle-mag'], backpack: 'small-backpack', lantern: true, saddlebags: false,
   });
-  assert.ok(carriedWeight(state) > 3 && carriedWeight(state) < 8);
+  assert.equal(roundsIn(state, 'pistol'), 15);
+  assert.equal(roundsIn(state, 'rifle'), 30);
+  // A drawn gun leaves its holster or his back.
+  assert.equal(visibleGear(state, 'rifle').rifle, false);
+  assert.equal(visibleGear(state, 'rifle').pistol, true);
+  assert.ok(carriedWeight(state) > 8 && carriedWeight(state) < 16);
 });
 
 test('empty body slots fill anywhere; swaps, bags and the trunk need the trunk', () => {
   const state = startingInventory();
-  // The rifle is in the trunk: out of reach away from the car.
-  const rifle = { area: 'trunk', index: trunkIndex(state, 'rifle') };
-  assert.equal(moveItem(state, rifle, { area: 'body', slot: 'rifle' }).ok, false);
-  assert.equal(moveItem(state, rifle, { area: 'body', slot: 'rifle' }, { atTrunk: true }).ok, true);
-  assert.equal(state.body.rifle.type, 'rifle');
-  // A rifle magazine into an empty pouch, then a swap with a pistol magazine at the trunk only.
-  const mag = () => ({ area: 'trunk', index: trunkIndex(state, 'rifle-mag') });
-  assert.ok(moveItem(state, mag(), { area: 'body', slot: 'mag', index: 2 }, { atTrunk: true }).ok);
-  assert.equal(moveItem(state, { area: 'pack', index: 0 }, { area: 'body', slot: 'mag', index: 0 }).ok, false);
-  const swap = moveItem(state, mag(), { area: 'body', slot: 'mag', index: 0 }, { atTrunk: true });
-  assert.ok(swap.ok);
-  assert.deepEqual(visibleGear(state).mags, ['rifle-mag', 'pistol-mag', 'rifle-mag', null]);
-  assert.ok(state.trunk.some(item => item.type === 'pistol-mag'));
-  // Stowing the pistol is fine anywhere, but it is bulky: not in the backpack.
-  assert.equal(moveItem(state, { area: 'body', slot: 'pistol' }, { area: 'pack', index: 99 }).ok, false);
-  // Magazines go into the backpack anywhere, and back into an empty pouch anywhere.
-  assert.ok(moveItem(state, { area: 'body', slot: 'mag', index: 1 }, { area: 'pack', index: 99 }).ok);
-  const packed = state.body.backpack.contents.length - 1;
-  assert.ok(moveItem(state, { area: 'pack', index: packed }, { area: 'body', slot: 'mag', index: 3 }).ok);
+  // Stowing the rifle needs the trunk; it is bulky, so not in the backpack.
+  assert.equal(moveItem(state, { area: 'body', slot: 'rifle' }, { area: 'pack', index: 99 }).ok, false);
+  assert.equal(moveItem(state, { area: 'body', slot: 'rifle' }, { area: 'trunk', index: 99 }).ok, false);
+  assert.ok(moveItem(state, { area: 'body', slot: 'rifle' }, { area: 'trunk', index: 99 }, { atTrunk: true }).ok);
+  assert.equal(visibleGear(state).rifle, false);
+  // Swapping a full pouch needs the trunk; emptying one into the backpack works anywhere.
+  const spare = () => ({ area: 'trunk', index: trunkIndex(state, 'pistol-mag') });
+  assert.equal(moveItem(state, { area: 'body', slot: 'mag', index: 2 }, { area: 'body', slot: 'mag', index: 0 }).ok, false);
+  assert.ok(moveItem(state, { area: 'body', slot: 'mag', index: 3 }, { area: 'pack', index: 99 }).ok);
+  assert.ok(moveItem(state, spare(), { area: 'body', slot: 'mag', index: 3 }, { atTrunk: true }).ok);
+  assert.deepEqual(visibleGear(state).mags, ['pistol-mag', 'pistol-mag', 'rifle-mag', 'pistol-mag']);
   // The backpack changes at the trunk, and its contents go with it.
   const large = { area: 'trunk', index: trunkIndex(state, 'large-backpack') };
   assert.equal(moveItem(state, large, { area: 'body', slot: 'backpack' }).ok, false);
@@ -44,6 +45,27 @@ test('empty body slots fill anywhere; swaps, bags and the trunk need the trunk',
   assert.ok(moveItem(state, large, { area: 'body', slot: 'backpack' }, { atTrunk: true }).ok);
   assert.equal(state.body.backpack.type, 'large-backpack');
   assert.equal(state.trunk.find(item => item.type === 'small-backpack').contents.length, contents);
+});
+
+test('firing empties the magazine, reloading takes the fullest pouch, loose rounds refill', () => {
+  const state = startingInventory();
+  for (let i = 0; i < 15; i++) assert.ok(fireRound(state, 'pistol'));
+  assert.equal(fireRound(state, 'pistol'), false);
+  assert.deepEqual(reloadWeapon(state, 'pistol'), { ok: true, rounds: 15 });
+  // The empty magazine went into the pouch the full one came from.
+  assert.equal(state.body.mags.filter(mag => mag.type === 'pistol-mag' && mag.rounds === 0).length, 1);
+  assert.equal(reloadWeapon(state, 'pistol').reason, 'Already full');
+  // Rounds from the backpack load the empty magazine in a pouch, anywhere.
+  const empty = state.body.mags.findIndex(mag => mag.rounds === 0);
+  assert.ok(moveItem(state, { area: 'pack', index: packIndex(state, 'pistol-ammo') }, { area: 'body', slot: 'mag', index: empty }).ok);
+  assert.equal(state.body.mags[empty].rounds, 15);
+  assert.equal(itemAt(state, { area: 'pack', index: packIndex(state, 'pistol-ammo') }).count, 15);
+  // Pistol rounds do not fit a rifle magazine.
+  assert.equal(moveItem(state, { area: 'pack', index: packIndex(state, 'pistol-ammo') }, { area: 'body', slot: 'mag', index: 2 }).ok, false);
+  // Dropped on the gun itself, they top up the magazine inside it.
+  fireRound(state, 'pistol');
+  assert.ok(moveItem(state, { area: 'pack', index: packIndex(state, 'pistol-ammo') }, { area: 'body', slot: 'pistol' }).ok);
+  assert.equal(roundsIn(state, 'pistol'), 15);
 });
 
 test('stacks merge, bags fill up, and the dog carries saddlebags', () => {
@@ -67,12 +89,17 @@ test('stacks merge, bags fill up, and the dog carries saddlebags', () => {
 test('the inventory is saved per world and survives bad data', () => {
   const storage = memory();
   const state = startingInventory();
-  moveItem(state, { area: 'trunk', index: trunkIndex(state, 'rifle') }, { area: 'body', slot: 'rifle' }, { atTrunk: true });
+  fireRound(state, 'rifle');
   assert.ok(saveInventory(7, state, storage));
   assert.deepEqual(loadInventory(7, storage), state);
-  assert.equal(loadInventory(8, storage).body.rifle, null);
-  storage.setItem('wasteland-inventory-v1:9', '{"version":1,"body":{}}');
+  assert.equal(roundsIn(loadInventory(8, storage), 'rifle'), 30);
+  storage.setItem('wasteland-inventory-v2:9', '{"version":2,"body":{}}');
   assert.equal(loadInventory(9, storage).body.pistol.type, 'pistol');
+  // A gun loaded with the wrong kind of magazine is rejected.
+  const wrong = startingInventory();
+  wrong.body.pistol.mag = createItem('rifle-mag');
+  saveInventory(10, wrong, storage);
+  assert.equal(loadInventory(10, storage).body.pistol.mag.type, 'pistol-mag');
   const broken = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
   assert.equal(loadInventory(1, broken).body.pistol.type, 'pistol');
   assert.equal(saveInventory(1, state, broken), false);
