@@ -279,6 +279,8 @@ export function createDogController({ x, y, z, yaw = 0, groundAt, seed = 1 }) {
     // `owner` is the survivor's state.
     update(delta, owner) {
       state.distance = 0;
+      // The first frame can take no time at all; velocities below divide by it.
+      if (!(delta > 0)) return;
       if (state.mode === 'car') return;
       if (state.mode === 'board') {
         boarding.time = Math.min(1, boarding.time + delta / DOG.boardSeconds);

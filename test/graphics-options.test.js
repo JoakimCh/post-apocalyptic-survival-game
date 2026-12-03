@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createAdaptiveResolution } from '../src/adaptive-resolution.js';
+import { DEFAULT_GRAPHICS, loadGraphics, saveGraphics } from '../src/graphics-settings.js';
+
+function memoryStorage() {
+  const items = new Map();
+  return { getItem: key => items.get(key) ?? null, setItem: (key, value) => items.set(key, value) };
+}
+
+test('the frame rate limit and the wildlife toggle are remembered and validated', () => {
+  const storage = memoryStorage();
+  assert.equal(loadGraphics(storage).frameLimit, 'off');
+  assert.equal(loadGraphics(storage).wildlife, true);
+  saveGraphics({ ...DEFAULT_GRAPHICS, frameLimit: '30', wildlife: false }, storage);
+  assert.equal(loadGraphics(storage).frameLimit, '30');
+  assert.equal(loadGraphics(storage).wildlife, false);
+  storage.setItem('wasteland-graphics', JSON.stringify({ frameLimit: '45', wildlife: 'no' }));
+  assert.equal(loadGraphics(storage).frameLimit, 'off');
+  assert.equal(loadGraphics(storage).wildlife, true);
+});
+
+test('automatic resolution aims at the frame rate limit instead of fighting it', () => {
+  const feed = (resolution, frameMs, seconds) => {
+    let changed = null;
+    for (let now = 0; now < seconds * 1000; now += frameMs) changed = resolution.frame(now, frameMs) ?? changed;
+    return changed;
+  };
+  // Steady 30 FPS frames: too slow for 60, fine when limited to 30.
+  const unlimited = createAdaptiveResolution({ max: 1.5 });
+  assert.ok(feed(unlimited, 33.3, 4) < 1.5, 'lowers the scale when 60 is the target');
+  const limited = createAdaptiveResolution({ max: 1.5, targetFps: 30 });
+  assert.equal(feed(limited, 33.3, 4), null, 'keeps the full scale at a 30 FPS limit');
+  assert.ok(feed(limited, 50, 4) < 1.5, 'still lowers it when frames fall well below 30');
+});

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { randomAt, ROAD_HALF_WIDTH, terrainAt } from './terrain.js?v=wildlife-1';
-import { thermalsNear } from './scavenger-birds.js?v=wildlife-1';
+import { randomAt, ROAD_HALF_WIDTH, terrainAt } from './terrain.js?v=perf-options-1';
+import { thermalsNear } from './scavenger-birds.js?v=perf-options-1';
 
 // Bleached animal skeletons lying out in the open: cattle, horses, coyotes, a lone horned skull
 // and half-buried ribcages. They are seeded on a grid like the plants, kept off roads, water and
@@ -257,6 +257,8 @@ export function createSkeletons(scene, seed, region) {
       }
       for (const kind of SKELETON_KINDS) {
         meshes[kind].count = counts[kind];
+        // Skip the draw call entirely for kinds with none in range.
+        meshes[kind].visible = counts[kind] > 0;
         meshes[kind].instanceMatrix.needsUpdate = true;
       }
     },

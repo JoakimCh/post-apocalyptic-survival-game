@@ -2,12 +2,19 @@
 // Photo mode and the benchmark pin the full scale so captures and measurements stay comparable.
 export const RESOLUTION_STEP = 0.1;
 const WINDOW_MS = 1500;
-const SLOW_FRAME_MS = 1000 / 50;
-const FAST_FRAME_MS = 1000 / 58;
 const RAISE_HOLD_MS = 6000;
 const RAISE_BACKOFF_MS = 30000;
 
-export function createAdaptiveResolution({ max, min = Math.min(1, max) }) {
+// It aims at `targetFps` (60, or the frame rate limit): slower than 5/6 of it lowers the scale,
+// faster than 29/30 of it allows raising it again.
+export function createAdaptiveResolution({ max, min = Math.min(1, max), targetFps = 60 }) {
+  let slowFrameMs;
+  let fastFrameMs;
+  const setTarget = fps => {
+    slowFrameMs = 1000 / (fps * 5 / 6);
+    fastFrameMs = 1000 / (fps * 29 / 30);
+  };
+  setTarget(targetFps);
   let scale = max;
   let windowStart = null;
   let frames = 0;
@@ -18,6 +25,7 @@ export function createAdaptiveResolution({ max, min = Math.min(1, max) }) {
 
   return {
     get scale() { return scale; },
+    setTarget,
     reset(now = null) {
       scale = max;
       windowStart = now;
@@ -35,14 +43,14 @@ export function createAdaptiveResolution({ max, min = Math.min(1, max) }) {
       windowStart = now;
       frames = 0;
       total = 0;
-      if (average > SLOW_FRAME_MS && scale > min) {
+      if (average > slowFrameMs && scale > min) {
         // A drop right after a raise means the higher scale cannot be sustained yet.
         if (now - lastRaise < WINDOW_MS * 2) blockedUntil = now + RAISE_BACKOFF_MS;
         goodSince = null;
         scale = Math.max(min, Math.round((scale - RESOLUTION_STEP) * 100) / 100);
         return scale;
       }
-      if (average < FAST_FRAME_MS && scale < max && now >= blockedUntil) {
+      if (average < fastFrameMs && scale < max && now >= blockedUntil) {
         goodSince ??= now;
         if (now - goodSince >= RAISE_HOLD_MS) {
           goodSince = null;

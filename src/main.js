@@ -1,45 +1,45 @@
-import { createCityLighting } from './city-lighting.js?v=wildlife-1';
-import { createCityLampUniforms } from './city-lamps.js?v=wildlife-1';
-import { cityGallery, galleryLink } from './city-gallery.js?v=wildlife-1';
-import { Foreground } from './foreground.js?v=wildlife-1';
-import { createCarHeadlights } from './car-headlights.js?v=wildlife-1';
-import { createWorldDefinition } from './world-definition.js?v=wildlife-1';
-import { createWorldMap } from './world-map.js?v=wildlife-1';
-import { createRoadsideModels } from './roadside-models.js?v=wildlife-1';
-import { roadsideStopAt } from './roadside-sites.js?v=wildlife-1';
-import { createMosaicWater } from './mosaic-features.js?v=wildlife-1';
+import { createCityLighting } from './city-lighting.js?v=perf-options-1';
+import { createCityLampUniforms } from './city-lamps.js?v=perf-options-1';
+import { cityGallery, galleryLink } from './city-gallery.js?v=perf-options-1';
+import { Foreground } from './foreground.js?v=perf-options-1';
+import { createCarHeadlights } from './car-headlights.js?v=perf-options-1';
+import { createWorldDefinition } from './world-definition.js?v=perf-options-1';
+import { createWorldMap } from './world-map.js?v=perf-options-1';
+import { createRoadsideModels } from './roadside-models.js?v=perf-options-1';
+import { roadsideStopAt } from './roadside-sites.js?v=perf-options-1';
+import { createMosaicWater } from './mosaic-features.js?v=perf-options-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=wildlife-1';
-import { createTerrainMaterials } from './surface.js?v=wildlife-1';
-import { createVegetation } from './vegetation.js?v=wildlife-1';
-import { createAtmosphere } from './sky.js?v=wildlife-1';
-import { createDistantTerrain } from './distant-terrain.js?v=wildlife-1';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=wildlife-1';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=wildlife-1';
-import { createVehicleModels } from './vehicle-models.js?v=wildlife-1';
-import { createCarAudio } from './car-audio.js?v=wildlife-1';
-import { createDrivetrain } from './drivetrain.js?v=wildlife-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=wildlife-1';
-import { createTerrainScene } from './terrain-scene.js?v=wildlife-1';
-import { createExplorerInput } from './input.js?v=wildlife-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=wildlife-1';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=wildlife-1';
-import { createBlobShadow } from './blob-shadows.js?v=wildlife-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=wildlife-1';
-import { createSurvivor } from './survivor-model.js?v=wildlife-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=wildlife-1';
-import { createSurvivorController } from './survivor-controller.js?v=wildlife-1';
-import { createDog } from './dog-model.js?v=wildlife-1';
-import { createDogAnimator } from './dog-animation.js?v=wildlife-1';
-import { createDogController } from './dog-controller.js?v=wildlife-1';
-import { createSkeletons } from './skeletons.js?v=wildlife-1';
-import { createScavengerBirds } from './scavenger-birds.js?v=wildlife-1';
-import { findCarSpot } from './car-summon.js?v=wildlife-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=wildlife-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=perf-options-1';
+import { createTerrainMaterials } from './surface.js?v=perf-options-1';
+import { createVegetation } from './vegetation.js?v=perf-options-1';
+import { createAtmosphere } from './sky.js?v=perf-options-1';
+import { createDistantTerrain } from './distant-terrain.js?v=perf-options-1';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=perf-options-1';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=perf-options-1';
+import { createVehicleModels } from './vehicle-models.js?v=perf-options-1';
+import { createCarAudio } from './car-audio.js?v=perf-options-1';
+import { createDrivetrain } from './drivetrain.js?v=perf-options-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=perf-options-1';
+import { createTerrainScene } from './terrain-scene.js?v=perf-options-1';
+import { createExplorerInput } from './input.js?v=perf-options-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=perf-options-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=perf-options-1';
+import { createBlobShadow } from './blob-shadows.js?v=perf-options-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=perf-options-1';
+import { createSurvivor } from './survivor-model.js?v=perf-options-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=perf-options-1';
+import { createSurvivorController } from './survivor-controller.js?v=perf-options-1';
+import { createDog } from './dog-model.js?v=perf-options-1';
+import { createDogAnimator } from './dog-animation.js?v=perf-options-1';
+import { createDogController } from './dog-controller.js?v=perf-options-1';
+import { createSkeletons } from './skeletons.js?v=perf-options-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=perf-options-1';
+import { findCarSpot } from './car-summon.js?v=perf-options-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=perf-options-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=wildlife-1';
+} from './explorer-url.js?v=perf-options-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -109,9 +109,10 @@ function start() {
   const home = worldAtRegion(2.55, 3.15, seed);
   const startX = saved.x ?? home.x;
   const startZ = saved.z ?? home.z;
-  // He and his dog start on their feet at the saved spot. Only a photo link keeps its height in the air.
-  const startOnGround = !saved.photo || saved.y === undefined;
-  const startY = startOnGround ? terrainAt(startX, startZ, seed, region).height : saved.y ?? 0;
+  // He and his dog start on their feet. Only a link with a height (a shared view, the building
+  // gallery or a photo) starts him flying there; the address the game keeps updated leaves it out.
+  const startOnGround = saved.y === undefined;
+  const startY = saved.y ?? terrainAt(startX, startZ, seed, region).height;
   camera.position.set(startX, startY + (startOnGround ? 2 : 0), startZ);
   camera.rotation.set(saved.pitch ?? (startOnGround ? -0.2 : -0.78), saved.yaw ?? 0.40, 0);
   // The survivor starts where the view starts, on foot unless the link gave a height. The camera orbits him.
@@ -247,10 +248,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=wildlife-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=perf-options-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=wildlife-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=wildlife-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=perf-options-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=perf-options-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -391,6 +392,8 @@ function start() {
     writeExplorerState(url.searchParams, position, rotation, worldHourAt(now),
       weather.value, stream.radius, Number(objectDistance.value), photoAspect, timePaused);
     for (const key of ['px', 'py', 'pz']) url.searchParams.delete(key);
+    // Without a height, reopening the page starts him on the ground.
+    if (!photo) url.searchParams.delete('y');
     if (photo) {
       url.searchParams.set('seed', seed);
       url.searchParams.set('px', survivor.state.x.toFixed(2));
@@ -472,6 +475,17 @@ function start() {
     graphics.cityLamps = Number(cityLampsSelect.value);
     saveGraphics(graphics);
   });
+  const frameLimitSelect = $('#frame-limit-setting');
+  frameLimitSelect.value = graphics.frameLimit;
+  const aimResolution = () => resolution.setTarget(graphics.frameLimit === 'off' ? 60 : Math.min(60, Number(graphics.frameLimit)));
+  aimResolution();
+  frameLimitSelect.addEventListener('change', () => {
+    graphics.frameLimit = frameLimitSelect.value;
+    saveGraphics(graphics);
+    aimResolution();
+    resolution.reset();
+    setRenderScale(baseScale());
+  });
   const roadsSelect = $('#roads-setting');
   roadsSelect.value = graphics.roads;
   roadsSelect.addEventListener('change', () => {
@@ -479,7 +493,7 @@ function start() {
     saveGraphics(graphics);
     materials.setRoads(graphics.roads);
   });
-  for (const [key, id] of [['shadows', '#setting-shadows'], ['sway', '#setting-sway'], ['detail', '#setting-detail'], ['antialias', '#setting-antialias']]) {
+  for (const [key, id] of [['shadows', '#setting-shadows'], ['sway', '#setting-sway'], ['detail', '#setting-detail'], ['antialias', '#setting-antialias'], ['wildlife', '#setting-wildlife']]) {
     const box = $(id);
     box.checked = graphics[key];
     box.addEventListener('change', () => {
@@ -1121,7 +1135,14 @@ function start() {
     resolution.reset(fpsStart);
     setRenderScale(baseScale());
   });
+  // The frame rate limit skips display refreshes; the benchmark always runs unlimited.
+  let lastDrawn = -Infinity;
+  const frameInterval = () => graphics.frameLimit === 'off' ? 0 : 1000 / Number(graphics.frameLimit);
   renderer.setAnimationLoop(now => {
+    const interval = benchmark ? 0 : frameInterval();
+    // A few milliseconds of slack absorb jitter in when the display refresh arrives.
+    if (interval && now - lastDrawn < interval - 4) return;
+    lastDrawn = now;
     const frameMs = now - previous;
     const delta = Math.min(Math.max(0, frameMs) / 1000, 0.05);
     previous = now;
@@ -1180,9 +1201,9 @@ function start() {
     updateVegetation(x, z, terrain.objectChunks, effectiveObjectDistance);
     const windTime = flight?.cityLighting ? flight.run.progress(now) * flight.run.durationMs : now;
     updateVegetation.setWind(windTime / 1000, graphics.sway ? 1 : 0);
-    skeletons.update(x, z, effectiveObjectDistance, groundAt, now);
+    skeletons.update(x, z, graphics.wildlife ? effectiveObjectDistance : 0, groundAt, now);
     if (!inPhoto()) birdTime += frameMs / 1000;
-    birds.update(x, z, birdTime);
+    birds.update(x, z, birdTime, graphics.wildlife);
     carShadow.place({ x: car.x, y: carMesh.position.y + 0.3, z: car.z, yaw: car.yaw, ground: groundAt,
       enabled: graphics.shadows && carMesh.visible });
     distantTerrain.update(x, z);

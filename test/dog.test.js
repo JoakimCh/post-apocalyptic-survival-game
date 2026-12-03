@@ -151,6 +151,19 @@ test('the dog waits below when he climbs out of reach, and follows once he moves
   assert.ok(Math.hypot(survivor.state.x - dog.state.x, survivor.state.z - dog.state.z) < 3.5);
 });
 
+test('a dog that starts in flight with a zero-length first frame stays finite', () => {
+  const owner = { mode: 'fly', x: 0, y: 200, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0 };
+  const dog = createDogController({ x: 1, y: 200, z: 0, groundAt: () => 0 });
+  const model = createDog();
+  const animate = createDogAnimator(model);
+  for (const delta of [0, 1 / 60, 1 / 60]) {
+    dog.update(delta, owner);
+    animate.update(delta, dog.animation());
+  }
+  assert.ok([dog.state.vx, dog.state.vy, dog.state.vz].every(Number.isFinite));
+  assert.ok(Number.isFinite(model.root.rotation.x));
+});
+
 test('every dog pose is finite and the animator runs through them all', () => {
   const model = createDog();
   const animate = createDogAnimator(model);

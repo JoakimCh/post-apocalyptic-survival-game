@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=wildlife-1">
+  <link rel="stylesheet" href="./src/style.css?v=perf-options-1">
   <script type="importmap">
     {
       "imports": {
@@ -67,6 +67,12 @@
                 <option value="0.7">70%</option>
                 <option value="0.55">55%</option>
               </select>
+              <label for="frame-limit-setting">Frame rate limit</label>
+              <select id="frame-limit-setting">
+                <option value="off">Off</option>
+                <option value="60">60 FPS</option>
+                <option value="30">30 FPS (steady, cooler)</option>
+              </select>
               <label for="city-lighting-setting">City lighting</label>
               <select id="city-lighting-setting">
                 <option value="lit-surfaces">Lit surfaces (fast)</option>
@@ -90,6 +96,7 @@
               <label><input type="checkbox" id="setting-shadows"> Contact shadows</label>
               <label><input type="checkbox" id="setting-sway"> Plant sway</label>
               <label><input type="checkbox" id="setting-detail"> Close terrain detail</label>
+              <label><input type="checkbox" id="setting-wildlife"> Birds and bones</label>
               <label><input type="checkbox" id="setting-antialias"> Antialiasing <small>(reloads)</small></label>
             </fieldset>
             <button type="button" id="run-benchmark" class="photo-button">Run benchmark</button>
@@ -209,6 +216,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=wildlife-1"></script>
+  <script type="module" src="./src/main.js?v=perf-options-1"></script>
 </body>
 </html>

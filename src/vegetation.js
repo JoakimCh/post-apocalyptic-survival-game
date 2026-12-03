@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { CACTUS, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=wildlife-1';
-import { tubeGeometry } from './plant-mesh.js?v=wildlife-1';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=wildlife-1';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=wildlife-1';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=wildlife-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=wildlife-1';
+import { CACTUS, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=perf-options-1';
+import { tubeGeometry } from './plant-mesh.js?v=perf-options-1';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=perf-options-1';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=perf-options-1';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=perf-options-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=perf-options-1';
 
 // Plants switch to the mid shapes (no twigs, fewer sides) and then the far shapes (three-sided,
 // straightened side branches) at these distances from the camera's tile.

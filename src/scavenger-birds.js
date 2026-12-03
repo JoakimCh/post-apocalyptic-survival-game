@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { randomAt, terrainAt } from './terrain.js?v=wildlife-1';
+import { randomAt, terrainAt } from './terrain.js?v=perf-options-1';
 
 // Vultures circling over the wasteland. Thermals sit at seeded spots on a coarse grid. A few
 // birds ride each one in slow, banked circles and mostly glide, with a burst of wingbeats now
@@ -205,7 +205,9 @@ export function createScavengerBirds(scene, seed, region) {
   return {
     mesh,
     // `time` in seconds; `x`, `z` the camera position.
-    update(x, z, time) {
+    update(x, z, time, enabled = true) {
+      mesh.visible = enabled;
+      if (!enabled) return;
       if (Math.hypot(x - lastX, z - lastZ) > 100) {
         thermals = thermalsNear(x, z, seed, region);
         lastX = x;
@@ -226,6 +228,7 @@ export function createScavengerBirds(scene, seed, region) {
         }
       }
       mesh.count = count;
+      mesh.visible = count > 0;
       mesh.instanceMatrix.needsUpdate = true;
       flaps.needsUpdate = true;
     },

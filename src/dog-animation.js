@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DOG_BONES } from './dog-model.js?v=wildlife-1';
+import { DOG_BONES } from './dog-model.js?v=perf-options-1';
 
 // Procedural animation for the dog, built like the survivor's: each state makes a target pose
 // (bone Euler angles plus a pelvis offset, body pitch and how far the tongue hangs out, `tongueOut`) and the
@@ -261,7 +261,10 @@ export function createDogAnimator({ root, bones, pelvis }) {
         target.setFromEuler(euler);
         bones[name].quaternion.slerp(target, k);
       }
-      for (const key of Object.keys(current)) current[key] += (pose[key] - current[key]) * k;
+      for (const key of Object.keys(current)) {
+        // One bad input frame must not leave the body stuck at NaN.
+        if (Number.isFinite(pose[key])) current[key] += (pose[key] - current[key]) * k;
+      }
       bones.pelvis.position.set(rest.x, rest.y + current.pelvisY, rest.z + current.pelvisZ);
       bones.tongue.scale.setScalar(Math.max(0.001, current.tongueOut));
       // Pitch the whole dog about the middle of its body for flight.
