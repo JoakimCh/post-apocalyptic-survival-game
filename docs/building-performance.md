@@ -25,6 +25,12 @@ Towns and cities hold hundreds of modular buildings, each made of 100 to 700 box
 | `batched-templates` | As `batched`, but the town uses 16 shared designs, so each design's geometry is stored once. |
 | `batched-templates-lod` | As `batched-templates`, with each building switching to its far boxes on its own. |
 | `instanced-templates` | One `InstancedMesh` per shared design and material. |
+| `batched-pool-lod` | As `batched-templates-lod` with 48 designs, each copy taking its own wall colour (one of four per style) as a per-instance colour. |
+| `batched-modules-lod` | Each building stacked from storey modules: a ground floor, `storeys − 2` middle storeys and a top storey with its roof, each picked from three variants per type, size and wall style, so the combinations run into the thousands. Wall colour per copy, far boxes per building. |
+
+The benchmark town uses roughly a town's mix of the ten types (houses, shops, apartments, diners, motels, fuel stops, works, warehouses, churches, schools). The results below were measured before the five new types were added, with the old mix of five, so new runs are not directly comparable with them.
+
+Modules are cut from whole buildings by storey, so a module's walls carry no grime under the roof line (the geometry does not know the height of the building it ends up in).
 
 ## Results (400 buildings, December 2026)
 
@@ -60,7 +66,7 @@ Sharing means many buildings use the same geometry. In the benchmark, 400 buildi
 2. **Shared modules**: a ground floor, repeated middle storeys and a roof, each from a small set, in fixed widths. Thousands of combinations, but the generator must be restructured so modules fit together, and damage becomes a few variants per module.
 3. **A mix**: standard types (fuel stations, motels, apartment blocks) share designs; landmarks stay unique.
 
-Not decided yet. Next for the benchmark: modes for a large pool with tints, and for storey modules, so the look and speed can be compared on the phone.
+Not decided yet. The benchmark now has `batched-pool-lod` (option 1) and `batched-modules-lod` (option 2), so the look and speed can be compared on the phone.
 
 ## Other ways to save, not yet measured
 

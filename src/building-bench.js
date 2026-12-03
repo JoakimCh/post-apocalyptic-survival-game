@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=towns-4';
-import { buildingFinishes, createModularBuilding } from './modular-building.js?v=towns-4';
-import { randomAt } from './terrain-noise.js?v=towns-4';
+import { buildingSurfaceMaterial } from './building-textures.js?v=towns-5';
+import { buildingFinishes, createModularBuilding, modularStoreyHeights, STOREY_HEIGHT } from './modular-building.js?v=towns-5';
+import { randomAt } from './terrain-noise.js?v=towns-5';
 
 // A standalone benchmark for drawing a town of modular buildings on flat ground, with no world.
 // The same buildings are drawn in several ways and the camera flies one fixed route for each:
@@ -11,7 +11,10 @@ const params = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
 const CHUNK = 128;
 const LOD_DISTANCE = 240;
-const TEMPLATES = 16;
+// A city's buildings: unique, from a pool of shared designs, or assembled from storey modules.
+const POOL_SMALL = 16;
+const POOL_LARGE = 48;
+const WALL_KEYS = new Set(['brick', 'concrete', 'timber'].flatMap(kind => [kind, kind + '-worn']));
 
 // Roughly a town's mix (src/city-lots.js).
 const TYPES = {
@@ -34,17 +37,21 @@ const TINTS = {
 };
 const KIND = { floor: 'flooring', roof: 'roof', foundation: 'concrete', door: 'timber', board: 'timber', damage: 'broken' };
 
-// Each way of drawing the town. `templates` draws from a pool of 16 designs instead of
-// unique buildings, so whole buildings can be instanced.
+// Each way of drawing the town. `city` picks how its buildings are made: `unique` (the default),
+// `pool16` (16 shared designs), `pool48` (48 shared designs, each copy with its own wall colour)
+// or `modules` (each building stacked from a ground floor, middle storeys and a top, chosen
+// separately from a few variants per type and size, with its own wall colour).
 const MODES = {
   sites: { label: 'Sites (game today, no far batch)', build: buildSites },
   'sites-lod': { label: 'Sites + far boxes (game today)', build: (city, ctx) => buildSites(city, ctx, true) },
   area: { label: 'One instanced batch per material', build: buildArea },
   merged: { label: 'Merged geometry per chunk', build: buildMerged },
   batched: { label: 'BatchedMesh, one geometry per building', build: buildBatched },
-  'batched-templates': { label: 'BatchedMesh, 16 shared building designs', build: buildBatched, templates: true },
-  'batched-templates-lod': { label: 'BatchedMesh, 16 designs + far boxes', build: (city, ctx) => buildBatched(city, ctx, true), templates: true },
-  'instanced-templates': { label: 'InstancedMesh per shared design', build: buildInstancedTemplates, templates: true },
+  'batched-templates': { label: 'BatchedMesh, 16 shared building designs', build: buildBatched, city: 'pool16' },
+  'batched-templates-lod': { label: 'BatchedMesh, 16 designs + far boxes', build: (city, ctx) => buildBatched(city, ctx, true), city: 'pool16' },
+  'instanced-templates': { label: 'InstancedMesh per shared design', build: buildInstancedTemplates, city: 'pool16' },
+  'batched-pool-lod': { label: 'BatchedMesh, 48 designs, tinted + far boxes', build: (city, ctx) => buildBatched(city, ctx, true), city: 'pool48' },
+  'batched-modules-lod': { label: 'BatchedMesh, storey modules, tinted + far boxes', build: (city, ctx) => buildBatched(city, ctx, true), city: 'modules' },
 };
 
 // ---- The town ----------------------------------------------------------------------------
@@ -71,34 +78,108 @@ function spec(seed, i) {
   };
 }
 
-// The boxes of one building in its own frame: centred, front wall facing -z, floor at y = 0.
-function design(s) {
-  const parts = createModularBuilding({ type: s.type, width: s.width, length: s.length, door: Math.floor(s.width / 2) - 1,
-    damaged: s.damaged, approachY: 0, foundation: 0.4, storeys: s.storeys, seed: s.seed });
+// A building's parts from the generator.
+const partsOf = s => createModularBuilding({ type: s.type, width: s.width, length: s.length, door: Math.floor(s.width / 2) - 1,
+  damaged: s.damaged, approachY: 0, foundation: 0.4, storeys: s.storeys, seed: s.seed });
+
+// Parts as boxes in the building's own frame: centred, front wall facing -z, raised by `dy`.
+// With `neutral`, walls are white (accents keep their contrast) so each copy takes its own wall
+// colour per instance.
+function boxesOf(parts, s, { neutral = false, dy = 0 } = {}) {
   const palette = { ...buildingFinishes[s.style], ...TINTS[s.style][s.variant] };
-  const boxes = [];
-  let top = 0;
-  for (const part of parts) {
-    if (!part.visible || part.interior) continue;
+  if (neutral) {
+    const wall = new THREE.Color(palette.wall);
+    const accent = new THREE.Color(palette.accent);
+    palette.wall = 0xffffff;
+    palette.accent = new THREE.Color(Math.min(1, accent.r / wall.r), Math.min(1, accent.g / wall.g), Math.min(1, accent.b / wall.b)).getHex();
+  }
+  return parts.filter(part => part.visible && !part.interior).map(part => {
     const wall = part.finish === 'wall' || part.finish === 'accent';
     const kind = wall ? s.style : KIND[part.finish];
     const worn = wall && randomAt(Math.round(part.x * 10 + part.y * 23), Math.round(part.z * 10), s.seed) < (s.damaged ? 0.64 : 0.32);
-    boxes.push({ x: part.x - s.width / 2, y: part.y, z: part.z - s.length / 2, w: part.width, h: part.height, d: part.length,
-      pitch: part.pitch ?? 0, color: palette[part.finish] ?? 0x8a8478, key: kind ? kind + (worn ? '-worn' : '') : 'plain' });
-    top = Math.max(top, part.y + part.height / 2);
-  }
+    return { x: part.x - s.width / 2, y: part.y + dy, z: part.z - s.length / 2, w: part.width, h: part.height, d: part.length,
+      pitch: part.pitch ?? 0, color: palette[part.finish] ?? 0x8a8478, key: kind ? kind + (worn ? '-worn' : '') : 'plain' };
+  });
+}
+
+// The far boxes: the body and a roof slab.
+function shellsOf(width, length, top, style, variant) {
+  const palette = { ...buildingFinishes[style], ...TINTS[style][variant] };
   const wallColor = new THREE.Color(palette.wall).multiplyScalar(0.74).getHex();
-  const shells = [
-    { x: 0, y: top / 2 - 0.2, z: 0, w: s.width, h: top + 0.4, d: s.length, pitch: 0, color: wallColor, key: 'plain' },
-    { x: 0, y: top + 0.1, z: 0, w: s.width + 0.2, h: 0.2, d: s.length + 0.2, pitch: 0, color: palette.roof, key: 'plain' },
+  return [
+    { x: 0, y: top / 2 - 0.2, z: 0, w: width, h: top + 0.4, d: length, pitch: 0, color: wallColor, key: 'plain' },
+    { x: 0, y: top + 0.1, z: 0, w: width + 0.2, h: 0.2, d: length + 0.2, pitch: 0, color: palette.roof, key: 'plain' },
   ];
-  return { ...s, boxes, shells, top };
+}
+
+// One whole building as a design.
+function design(s, neutral = false) {
+  const boxes = boxesOf(partsOf(s), s, { neutral });
+  const top = Math.max(...boxes.map(box => box.y + box.h / 2));
+  return { ...s, boxes, shells: shellsOf(s.width, s.length, top, s.style, s.variant), top };
+}
+
+// Storey modules. Each type comes in two sizes; for each, a few variants of a ground floor, a
+// middle storey and a top (the top storey with its roof) are cut from three-storey buildings, and
+// of a ground floor and a roof from one-storey ones. A building takes each module from any variant.
+const MODULE_VARIANTS = 3;
+function moduleLibrary(seed) {
+  const library = new Map();
+  for (const [type, { width, length }] of Object.entries(TYPES)) {
+    for (const [size, w] of [[0, width[0]], [1, width[1]]]) {
+      const l = Math.round((length[0] + length[1]) / 2);
+      for (const storeys of [1, 3]) {
+        const heights = modularStoreyHeights(type, storeys);
+        if (heights.length !== storeys) continue;
+        const ground = heights[0];
+        const topFloor = storeys === 1 ? ground : ground + STOREY_HEIGHT;
+        // Modules of one building share a wall style, so each style has its own variants.
+        for (const style of TIMBER_TYPES.has(type) ? ['brick', 'concrete', 'timber'] : ['brick', 'concrete']) {
+          const set = { ground: [], middle: [], top: [], width: w, length: l, groundHeight: ground };
+          for (let v = 0; v < MODULE_VARIANTS; v++) {
+            const r = k => randomAt(v * 31 + size, k, seed ^ (type.length * 977 + style.length * 131));
+            const s = { type, storeys, style, variant: 0, damaged: r(2) < 0.5, width: w, length: l, seed: Math.floor(r(3) * 1e6) };
+            const parts = partsOf(s);
+            // No roof grime: a module's geometry does not know the height of its building.
+            const slice = (low, high, dy) => {
+              const boxes = boxesOf(parts.filter(part => part.y >= low && part.y < high), s, { neutral: true, dy });
+              return { boxes, top: 1000, style };
+            };
+            set.ground.push(slice(-Infinity, ground, 0));
+            if (storeys > 1) set.middle.push(slice(ground, topFloor, -ground));
+            set.top.push(slice(topFloor, Infinity, -topFloor));
+          }
+          library.set(`${type}:${size}:${storeys > 1}:${style}`, set);
+        }
+      }
+    }
+  }
+  return library;
+}
+
+// A building stacked from modules: the ground floor, `storeys - 2` middle storeys, then the top.
+function modularDesign(library, s, r) {
+  const multi = s.storeys > 1 && library.has(`${s.type}:0:true:brick`);
+  const set = library.get(`${s.type}:${r(20) < 0.5 ? 0 : 1}:${multi}:${s.style}`);
+  const pick = (list, k) => list[Math.floor(r(k) * list.length)];
+  const pieces = [{ shape: pick(set.ground, 21), y: 0 }];
+  let y = set.groundHeight;
+  for (let k = 0; k < (multi ? s.storeys - 2 : 0); k++, y += STOREY_HEIGHT) pieces.push({ shape: pick(set.middle, 22 + k), y });
+  const topShape = pick(set.top, 29);
+  pieces.push({ shape: topShape, y });
+  const top = y + Math.max(...topShape.boxes.map(box => box.y + box.h / 2));
+  const style = s.style;
+  return { width: set.width, length: set.length, pieces, style, top,
+    far: { shells: shellsOf(set.width, set.length, top, style, s.variant), top } };
 }
 
 // Blocks of 80 m with streets between. Each block holds two back-to-back rows of buildings facing
 // its streets; alternate blocks turn a quarter, so buildings face all four ways.
-function createCity(count, seed, templates) {
-  const pool = templates ? Array.from({ length: TEMPLATES }, (_, i) => design(spec(seed ^ 0x51, i))) : null;
+function createCity(count, seed, kind = 'unique') {
+  const size = { pool16: POOL_SMALL, pool48: POOL_LARGE }[kind];
+  const tinted = kind === 'pool48' || kind === 'modules';
+  const pool = size ? Array.from({ length: size }, (_, i) => design(spec(seed ^ 0x51, i), tinted)) : null;
+  const library = kind === 'modules' ? moduleLibrary(seed) : null;
   const buildings = [];
   const side = Math.ceil(Math.sqrt(count / 7));
   for (let ring = 0; buildings.length < count; ring++) {
@@ -110,14 +191,20 @@ function createCity(count, seed, templates) {
           let along = -34;
           while (buildings.length < count) {
             const i = buildings.length;
-            const shape = pool ? pool[Math.floor(randomAt(i, 9, seed) * TEMPLATES)] : design(spec(seed, i));
+            const r = k => randomAt(i, k, seed);
+            const shape = pool ? pool[Math.floor(r(9) * pool.length)]
+              : library ? modularDesign(library, spec(seed, i), r) : design(spec(seed, i));
             if (along + shape.width > 34) break;
             const a = along + shape.width / 2;
             const b = row * (35 - 4 - shape.length / 2);
             const yaw = row > 0 ? Math.PI : 0;
             const cx = bi * 80;
             const cz = bj * 80;
-            buildings.push({ shape, template: pool ? pool.indexOf(shape) : -1,
+            // A tinted copy takes a wall colour from its style's four.
+            const style = shape.style;
+            const tint = tinted ? TINTS[style][Math.floor(r(10) * 4)].wall : null;
+            buildings.push({ shape, template: pool ? pool.indexOf(shape) : -1, tint,
+              pieces: shape.pieces ?? [{ shape, y: 0 }], far: shape.far ?? shape,
               x: cx + (turned ? b : a), z: cz + (turned ? -a : b), yaw: yaw + (turned ? -Math.PI / 2 : 0) });
             along += shape.width + 2;
           }
@@ -258,31 +345,38 @@ function buildMerged(city, { materials }) {
 // two are swapped per building by distance.
 function buildBatched(city, { materials }, lod = false) {
   const group = new THREE.Group();
-  const shapes = city.pool ?? city.buildings.map(b => b.shape);
+  // Each building is one or more pieces (a whole design, or stacked modules), each a shape.
+  const shapes = [...new Set(city.buildings.flatMap(b => b.pieces.map(piece => piece.shape)))];
+  const fars = [...new Set(city.buildings.map(b => b.far))];
   const keys = new Set(shapes.flatMap(shape => shape.boxes.map(box => box.key)));
   if (lod) keys.add('plain');
   const near = new Map(city.buildings.map(b => [b, []]));
   const far = new Map();
+  const tint = new THREE.Color();
+  const lift = new THREE.Matrix4();
   for (const key of keys) {
     const geometries = new Map();
     for (const shape of shapes) {
       const boxes = shape.boxes.filter(box => box.key === key);
       if (boxes.length) geometries.set(shape, bake(boxes, box => boxMatrix(box), shape.top));
-      if (lod && key === 'plain') geometries.set(shape.shells, bake(shape.shells, box => boxMatrix(box), shape.top));
     }
+    if (lod && key === 'plain') for (const f of fars) geometries.set(f.shells, bake(f.shells, box => boxMatrix(box), f.top));
     const vertices = [...geometries.values()].reduce((sum, g) => sum + g.attributes.position.count, 0);
     const indices = [...geometries.values()].reduce((sum, g) => sum + g.index.count, 0);
-    const users = city.buildings.filter(b => geometries.has(b.shape));
+    const users = city.buildings.flatMap(b => b.pieces.filter(piece => geometries.has(piece.shape)).map(piece => [b, piece]));
     const shells = lod && key === 'plain' ? city.buildings : [];
     const mesh = new THREE.BatchedMesh(users.length + shells.length, vertices, indices, materials.baked(key));
     const ids = new Map([...geometries].map(([shape, geometry]) => [shape, mesh.addGeometry(geometry)]));
-    for (const b of users) {
-      const id = mesh.addInstance(ids.get(b.shape));
-      mesh.setMatrixAt(id, buildingMatrix(b));
+    // Walls take each copy's own colour; everything else keeps its baked colours.
+    const tinted = WALL_KEYS.has(key) && city.buildings.some(b => b.tint !== null);
+    for (const [b, piece] of users) {
+      const id = mesh.addInstance(ids.get(piece.shape));
+      mesh.setMatrixAt(id, buildingMatrix(b).multiply(lift.makeTranslation(0, piece.y, 0)));
+      if (tinted) mesh.setColorAt(id, tint.setHex(b.tint ?? 0xffffff));
       near.get(b).push([mesh, id]);
     }
     for (const b of shells) {
-      const id = mesh.addInstance(ids.get(b.shape.shells));
+      const id = mesh.addInstance(ids.get(b.far.shells));
       mesh.setMatrixAt(id, buildingMatrix(b));
       mesh.setVisibleAt(id, false);
       far.set(b, [mesh, id]);
@@ -414,9 +508,9 @@ async function main() {
 
   const materials = createMaterials();
   const cities = new Map();
-  const cityFor = (count, templates) => {
-    const id = `${count}:${templates}`;
-    if (!cities.has(id)) cities.set(id, createCity(count, 20261201, templates));
+  const cityFor = (count, kind = 'unique') => {
+    const id = `${count}:${kind}`;
+    if (!cities.has(id)) cities.set(id, createCity(count, 20261201, kind));
     return cities.get(id);
   };
   const info = $('info');
@@ -433,7 +527,7 @@ async function main() {
       current.group.traverse(object => object.dispose?.() ?? object.geometry?.dispose());
     }
     const mode = MODES[id];
-    const city = cityFor(count, !!mode.templates);
+    const city = cityFor(count, mode.city);
     const start = performance.now();
     current = mode.build(city, { materials });
     current.buildMs = performance.now() - start;
