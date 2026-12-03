@@ -1,4 +1,4 @@
-import { fireRound, reloadWeapon, roundsIn } from './inventory.js?v=guns-3';
+import { fireRound, reloadWeapon, roundsIn } from './inventory.js?v=guns-4';
 
 // The gun in his hands: which one is drawn, how far it is raised to aim, recoil, and reloading.
 // Plain logic over the inventory (src/inventory.js), so it runs in Node tests. The game turns its
@@ -17,7 +17,7 @@ const RECOIL_SECONDS = 0.09;
 export function createWeapons(inventory) {
   // `ready`: seconds left drawing the gun; `stowing`/`stowLeft`: a gun on its way back to the
   // holster or his back.
-  const state = { drawn: null, aim: 0, recoil: 0, ready: 0, cooldown: 0, reload: 0, reloadTotal: 0, stowing: null, stowLeft: 0 };
+  const state = { drawn: null, aim: 0, recoil: 0, ready: 0, cooldown: 0, reload: 0, reloadTotal: 0, dropped: false, stowing: null, stowLeft: 0 };
 
   // Puts the gun away: animated, or at once (getting into the car, taking off).
   function holster(immediate = false) {
@@ -94,6 +94,7 @@ export function createWeapons(inventory) {
       if (result.ok) {
         state.reloadTotal = WEAPONS[state.drawn].reload;
         state.reload = state.reloadTotal;
+        state.dropped = result.dropped;
       }
       return result;
     },
@@ -114,6 +115,8 @@ export function createWeapons(inventory) {
         reload: state.reload > 0 ? 1 - state.reload / state.reloadTotal : 0,
         draw: state.drawn ? 1 - state.ready / time : Math.max(0, state.stowLeft / (time * 0.8)),
         empty: roundsIn(inventory(), kind) === 0,
+        // The magazine pulled in this reload was empty: he lets it fall.
+        dropped: state.reload > 0 && state.dropped,
       };
     },
   };

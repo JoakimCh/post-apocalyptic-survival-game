@@ -232,9 +232,11 @@ export function reloadWeapon(state, weapon) {
   });
   if (best < 0) return { ok: false, reason: current >= ITEMS[kind].rounds ? 'Already full' : 'No loaded magazine' };
   const fresh = state.body.mags[best];
-  state.body.mags[best] = gun.mag;
+  // A magazine with rounds left goes back in the pouch; an empty one is used up and dropped.
+  const dropped = !!gun.mag && gun.mag.rounds === 0;
+  state.body.mags[best] = dropped ? null : gun.mag;
   gun.mag = fresh;
-  return { ok: true, rounds: fresh.rounds };
+  return { ok: true, rounds: fresh.rounds, dropped };
 }
 
 // ---- Saving -------------------------------------------------------------------------------

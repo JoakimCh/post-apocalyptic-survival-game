@@ -49,23 +49,30 @@ test('empty body slots fill anywhere; swaps, bags and the trunk need the trunk',
 
 test('firing empties the magazine, reloading takes the fullest pouch, loose rounds refill', () => {
   const state = startingInventory();
+  for (let i = 0; i < 5; i++) assert.ok(fireRound(state, 'pistol'));
+  assert.deepEqual(reloadWeapon(state, 'pistol'), { ok: true, rounds: 15, dropped: false });
+  // The part-used magazine went into the pouch the full one came from.
+  const part = state.body.mags.findIndex(mag => mag?.type === 'pistol-mag' && mag.rounds === 10);
+  assert.ok(part >= 0);
+  assert.equal(reloadWeapon(state, 'pistol').reason, 'Already full');
+  // Rounds from the backpack top up a magazine in a pouch, anywhere.
+  assert.ok(moveItem(state, { area: 'pack', index: packIndex(state, 'pistol-ammo') }, { area: 'body', slot: 'mag', index: part }).ok);
+  assert.equal(state.body.mags[part].rounds, 15);
+  assert.equal(itemAt(state, { area: 'pack', index: packIndex(state, 'pistol-ammo') }).count, 25);
+  // An empty magazine is used up: dropped, leaving its pouch empty.
   for (let i = 0; i < 15; i++) assert.ok(fireRound(state, 'pistol'));
   assert.equal(fireRound(state, 'pistol'), false);
-  assert.deepEqual(reloadWeapon(state, 'pistol'), { ok: true, rounds: 15 });
-  // The empty magazine went into the pouch the full one came from.
-  assert.equal(state.body.mags.filter(mag => mag.type === 'pistol-mag' && mag.rounds === 0).length, 1);
-  assert.equal(reloadWeapon(state, 'pistol').reason, 'Already full');
-  // Rounds from the backpack load the empty magazine in a pouch, anywhere.
-  const empty = state.body.mags.findIndex(mag => mag.rounds === 0);
-  assert.ok(moveItem(state, { area: 'pack', index: packIndex(state, 'pistol-ammo') }, { area: 'body', slot: 'mag', index: empty }).ok);
-  assert.equal(state.body.mags[empty].rounds, 15);
-  assert.equal(itemAt(state, { area: 'pack', index: packIndex(state, 'pistol-ammo') }).count, 15);
+  const pistolMags = () => state.body.mags.filter(mag => mag?.type === 'pistol-mag').length;
+  assert.equal(pistolMags(), 2);
+  assert.deepEqual(reloadWeapon(state, 'pistol'), { ok: true, rounds: 15, dropped: true });
+  assert.equal(pistolMags(), 1);
   // Pistol rounds do not fit a rifle magazine.
   assert.equal(moveItem(state, { area: 'pack', index: packIndex(state, 'pistol-ammo') }, { area: 'body', slot: 'mag', index: 2 }).ok, false);
   // Dropped on the gun itself, they top up the magazine inside it.
   fireRound(state, 'pistol');
   assert.ok(moveItem(state, { area: 'pack', index: packIndex(state, 'pistol-ammo') }, { area: 'body', slot: 'pistol' }).ok);
   assert.equal(roundsIn(state, 'pistol'), 15);
+  assert.equal(itemAt(state, { area: 'pack', index: packIndex(state, 'pistol-ammo') }).count, 24);
 });
 
 test('stacks merge, bags fill up, and the dog carries saddlebags', () => {

@@ -43,8 +43,8 @@ dog's saddlebags, rounds and supplies.
 ## Guns and magazines
 
 Each gun holds the magazine it is loaded with (`mag`), so rounds are counted. Reloading swaps in
-the fullest matching magazine from the pouches and puts the one taken out in its place, so empty
-magazines stay with him. Dropping loose rounds on a magazine, or on a gun, in the Gear panel fills
+the fullest matching magazine from the pouches and puts the one taken out in its place. An empty
+magazine is used up: he lets it fall to the ground, and its pouch is left empty. Dropping loose rounds on a magazine, or on a gun, in the Gear panel fills
 it up, anywhere.
 
 ## Shooting (src/weapons.js)
@@ -54,7 +54,7 @@ it up, anywhere.
 | Draw the pistol / rifle, or holster | 1 / 2 (same key again holsters) | Gun (cycles) | RB (cycles) |
 | Aim over the shoulder | Hold the right button; move the mouse to aim | Aim (toggle); drag to aim | Hold LT |
 | Fire | Left click while aiming | Fire | RT |
-| Reload | R | Reload | LB |
+| Reload | R, or fire when empty | Fire turns into Reload when empty | LB, or RT when empty |
 
 He fires only while aiming, one shot per press. Aiming turns him to face the view, slows him to a
 careful step, and tightens the camera over his right shoulder with a crosshair. A shot is a ray
@@ -88,7 +88,8 @@ It also animates the gun handling:
 - **Recoil:** the gun kicks back and up about the grip. The pistol's slide cycles, and locks back
   on an empty magazine until the reload.
 - **Reloading:** the gun dips and rolls. The left hand pulls the magazine, swaps it at the left belt
-  pouch, then pushes the fresh one home.
+  pouch, then pushes the fresh one home. An empty magazine instead drops out and falls to his feet,
+  where it lies for a while; the hand fetches the fresh one from the pouch.
 
 A shot shows a muzzle glow and a star of flame along the barrel for at least two frames. A brass
 case flicks out of the port and bounces once at his feet (src/shot-effects.js).
@@ -104,9 +105,9 @@ up again.
 ## Sounds (src/sound-effects.js)
 
 All made in code with the Web Audio API, so there are no recordings or licences: pistol and rifle
-shots with a rolling echo, a dry click when empty, reload clacks, tin can pings, dirt hits, a hawk's
+shots with a rolling echo, a dry click when empty, reload clacks, tin can pings, dirt hits, now and then a ricochet whining off a stone or a can, a hawk's
 scream in the movie style from the nearest scavenger bird every half minute or so, a rattlesnake's
-rattle close by now and then out in the open (not in towns), and the dog barking at the rattle, at
-the first shots after a quiet spell, and sometimes at the hawk. Sounds placed in the world fade,
+rattle close by now and then out in the open (not in towns). The dog is quiet for now: the
+synthesised bark did not sound right. Sounds placed in the world fade,
 lose their highs and arrive later with distance, and pan with the view. Audio starts on the first
 click or key press, as browsers require, and goes quiet while a menu or the map is open.

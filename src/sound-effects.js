@@ -1,8 +1,8 @@
 // Sound effects made in the browser with the Web Audio API: no recordings, no licences.
 //
 // Gunshots (a crack, a thump and a rolling echo), a dry click, reload clacks, tin cans pinging,
-// bullets kicking up dirt, a hawk's scream in the movie style for the scavenger birds, a
-// rattlesnake's rattle, and the dog barking.
+// bullets kicking up dirt, now and then a ricochet whining away, a hawk's scream in the movie
+// style for the scavenger birds, and a rattlesnake's rattle.
 //
 // Sounds placed in the world fade and lose their highs with distance and pan left or right from
 // the listener's heading. The context starts on the first click or key press (browsers require one).
@@ -215,29 +215,34 @@ export function createSoundEffects() {
     source.start(start);
   }
 
-  // One "woof": a falling voiced tone through two mouth resonances, with a breathy start.
-  function woof(out, start, pitch) {
-    const length = 0.22;
+  // A ricochet: the bullet skipping off a stone and whining away. A falling, slightly wobbling
+  // tone (the bullet tumbles) through a few resonances, after a short tick of impact.
+  function ricochet(out, start) {
+    const length = 0.35 + Math.random() * 0.3;
+    const pitch = 1700 + Math.random() * 1300;
     const voice = context.createOscillator();
     voice.type = 'sawtooth';
-    voice.frequency.setValueAtTime(pitch * 1.25, start);
-    voice.frequency.exponentialRampToValueAtTime(pitch, start + 0.04);
-    voice.frequency.exponentialRampToValueAtTime(pitch * 0.62, start + length);
-    const shape = envelope(start, 0.5, 0.012, 0.06, length + 0.05);
-    for (const [frequency, q, level] of [[750, 3, 1], [1650, 4, 0.55], [2900, 5, 0.25]]) {
-      const formant = filter('bandpass', frequency * (pitch / 420), q);
+    voice.frequency.setValueAtTime(pitch, start);
+    voice.frequency.exponentialRampToValueAtTime(pitch * (0.35 + Math.random() * 0.15), start + length);
+    const wobble = context.createOscillator();
+    wobble.frequency.value = 18 + Math.random() * 14;
+    const depth = context.createGain();
+    depth.gain.value = pitch * 0.025;
+    wobble.connect(depth).connect(voice.frequency);
+    const shape = envelope(start, 0.32, 0.008, length * 0.45, length + 0.05);
+    for (const [frequency, q, level] of [[1, 6, 1], [2, 8, 0.4]]) {
+      const resonance = filter('bandpass', pitch * frequency * 0.8, q);
+      resonance.frequency.exponentialRampToValueAtTime(pitch * frequency * 0.3, start + length);
       const amount = context.createGain();
       amount.gain.value = level;
-      voice.connect(formant).connect(amount).connect(shape);
+      voice.connect(resonance).connect(amount).connect(shape);
     }
     shape.connect(out);
-    noiseSource(start, 0.08).connect(filter('bandpass', 1200, 1)).connect(envelope(start, 0.25, 0.004, 0.025, 0.08)).connect(out);
-    voice.start(start);
-    voice.stop(start + length + 0.05);
-  }
-  function bark(out, start, times) {
-    const pitch = 360 + Math.random() * 120;
-    for (let i = 0; i < times; i++) woof(out, start + i * (0.24 + Math.random() * 0.12), pitch * (1 - i * 0.04));
+    noiseSource(start, 0.05).connect(filter('bandpass', 3500, 1.5)).connect(envelope(start, 0.3, 0.002, 0.015, 0.05)).connect(out);
+    for (const oscillator of [voice, wobble]) {
+      oscillator.start(start);
+      oscillator.stop(start + length + 0.06);
+    }
   }
 
   const SOUNDS = {
@@ -250,11 +255,11 @@ export function createSoundEffects() {
     dirt: dirt,
     hawk: hawk,
     rattle: rattle,
-    bark: (out, start, options) => bark(out, start, options.times ?? 2),
+    ricochet: ricochet,
   };
   const PLACEMENT = {
     pistol: { reference: 25, echoSend: 0.35 }, rifle: { reference: 35, echoSend: 0.45 },
-    hawk: { reference: 60, echoSend: 0.25 }, rattle: { reference: 3 }, bark: { reference: 10, echoSend: 0.08 },
+    hawk: { reference: 60, echoSend: 0.25 }, rattle: { reference: 3 }, ricochet: { reference: 15, echoSend: 0.2 },
     can: { reference: 10 }, dirt: { reference: 6 },
   };
 

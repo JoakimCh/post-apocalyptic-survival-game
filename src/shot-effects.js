@@ -74,6 +74,8 @@ export function createShotEffects(scene) {
     return { mesh, velocity: new THREE.Vector3(), spin: new THREE.Vector3(), age: 0, ground: 0, bounced: false };
   });
   let nextCase = 0;
+  // Dropped magazines: copies that fall, bounce once and lie in the dust for a while.
+  const magazines = [];
   const pool = [];
   for (let i = 0; i < 12; i++) {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
@@ -111,6 +113,25 @@ export function createShotEffects(scene) {
         Object.assign(flash, { age: 0, frames: 0 });
       }
     },
+    // An empty magazine let fall from the gun: `magazine` is the gun's own, posed in the world.
+    dropMagazine(magazine, ground) {
+      if (magazines.length >= 4) scene.remove(magazines.shift().mesh);
+      // A copy turning about its own middle: an outer group at the magazine's centre, holding
+      // the copy where the gun's magazine is.
+      magazine.updateWorldMatrix(true, true);
+      const centre = new THREE.Box3().setFromObject(magazine).getCenter(new THREE.Vector3());
+      const mesh = new THREE.Group();
+      const inner = magazine.clone();
+      inner.visible = true;
+      magazine.matrixWorld.decompose(inner.position, mesh.quaternion, inner.scale);
+      mesh.position.copy(centre);
+      inner.position.sub(centre).applyQuaternion(mesh.quaternion.clone().invert());
+      mesh.add(inner);
+      scene.add(mesh);
+      const drop = { mesh, velocity: new THREE.Vector3((Math.random() - 0.5) * 0.3, -0.4, (Math.random() - 0.5) * 0.3),
+        spin: new THREE.Vector3(Math.random() * 6 - 3, 0, Math.random() * 6 - 3), age: 0, ground: ground + 0.014, bounced: false };
+      magazines.push(drop);
+    },
     // A spent case from `port`, flicked out along `right` and a little up and back.
     eject(port, right, back, ground, rifle) {
       const shell = cases[nextCase];
@@ -141,6 +162,32 @@ export function createShotEffects(scene) {
         flash.frames++;
         if (flash.frames > 2 && flash.age > 0.04) flame.visible = false;
         else flameMaterial.opacity = flash.frames > 1 ? 0.55 : 1;
+      }
+      for (let i = magazines.length - 1; i >= 0; i--) {
+        const drop = magazines[i];
+        drop.age += delta;
+        if (drop.age > 40) {
+          scene.remove(drop.mesh);
+          magazines.splice(i, 1);
+          continue;
+        }
+        const { mesh, velocity, spin } = drop;
+        if (velocity.lengthSq() === 0) continue;
+        velocity.y -= GRAVITY * delta;
+        mesh.position.addScaledVector(velocity, delta);
+        mesh.rotation.x += spin.x * delta;
+        mesh.rotation.z += spin.z * delta;
+        if (mesh.position.y < drop.ground) {
+          mesh.position.y = drop.ground;
+          if (drop.bounced) {
+            // Flat on its side in the dust.
+            velocity.set(0, 0, 0);
+            mesh.rotation.set(0, mesh.rotation.y, Math.PI / 2);
+          } else {
+            velocity.set(velocity.x * 0.4, -velocity.y * 0.25, velocity.z * 0.4);
+            drop.bounced = true;
+          }
+        }
       }
       for (const shell of cases) {
         if (!shell.mesh.visible) continue;

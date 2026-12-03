@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { pistolModel, rifleModel } from './gun-models.js?v=guns-3';
+import { pistolModel, rifleModel } from './gun-models.js?v=guns-4';
 
 // The gun in his hands, and his hands on it. Runs each frame after the animator
 // (src/survivor-animation.js), which sets the torso, head and legs: the rig places the gun from
@@ -72,7 +72,9 @@ function handQuaternion(side, palm, fingers, out) {
   return out.setFromRotationMatrix(basis.makeBasis(handX, handY, handZ));
 }
 
-export function createWeaponRig({ root, bones }, gear) {
+// `onDrop(magazine)`: an empty magazine falls out of the gun; `magazine` is posed in the world
+// and can be cloned for a falling copy.
+export function createWeaponRig({ root, bones }, gear, { onDrop = () => {} } = {}) {
   const guns = { pistol: pistolModel(gear.byName), rifle: rifleModel(gear.byName) };
   // The magazine in his left hand while he swaps it: a copy of the gun's own.
   const loose = {};
@@ -212,6 +214,7 @@ export function createWeaponRig({ root, bones }, gear) {
 
   let lockedSlide = false;
   let lastReload = 0;
+  let droppedThisReload = false;
   const magazineOffset = new THREE.Matrix4();
   const handMatrix = new THREE.Matrix4();
   const seatDrop = new THREE.Matrix4().makeTranslation(0, -0.045, 0);
@@ -292,7 +295,10 @@ export function createWeaponRig({ root, bones }, gear) {
       // The pistol's slide cycles back on each shot and locks back on an empty magazine, until
       // the reload is done.
       if (reload > 0 && lastReload === 0) lockedSlide = !!state.empty || lockedSlide;
-      if (reload === 0) lockedSlide = !!state.empty;
+      if (reload === 0) {
+        lockedSlide = !!state.empty;
+        droppedThisReload = false;
+      }
       if (reload > 0.86) lockedSlide = false;
       lastReload = reload;
       if (gun.slide) gun.slide.position.z = lockedSlide ? 0.034 : 0.034 * clamp01((recoil - 0.4) / 0.35);
@@ -326,9 +332,14 @@ export function createWeaponRig({ root, bones }, gear) {
         else if (r < 0.86) { hand.L.centre.copy(wellHand.centre); hand.L.q.copy(wellHand.q); blendHand(hand.L, gunHand, phase(r, 0.78, 0.84)); }
         else blendHand(hand.L, gunHand, 1 - phase(r, 0.86, 1));
         leftPole.lerp(POLES.reloadL, lowered);
-        // The magazine leaves the gun at 0.12 and the fresh one is home at 0.84.
-        const inHand = r > 0.12 && r < 0.84;
-        gun.magazine.visible = !inHand;
+        // The magazine leaves the gun at 0.12 and the fresh one is home at 0.84. An empty one
+        // is let fall, and the hand comes back from the pouch with the fresh one.
+        if (state.dropped && r > 0.12 && !droppedThisReload) {
+          droppedThisReload = true;
+          onDrop(gun.magazine);
+        }
+        const inHand = r > (state.dropped ? 0.42 : 0.12) && r < 0.84;
+        gun.magazine.visible = r <= 0.12 || r >= 0.84;
         if (inHand) {
           // Held in the fingers as it will sit in the well: the offset from the hand under the
           // well to the seated magazine, 4.5 cm lower.
