@@ -1,4 +1,4 @@
-import { PRESETS } from './world-time.js?v=bench-1';
+import { PRESETS } from './world-time.js?v=bench-2';
 
 export const MIN_DRAW_RADIUS = 2;
 export const MAX_DRAW_RADIUS = 24;

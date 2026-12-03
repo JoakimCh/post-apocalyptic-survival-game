@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=bench-1';
-import { buildingFinishes, createModularBuilding } from './modular-building.js?v=bench-1';
-import { randomAt } from './terrain-noise.js?v=bench-1';
+import { buildingSurfaceMaterial } from './building-textures.js?v=bench-2';
+import { buildingFinishes, createModularBuilding } from './modular-building.js?v=bench-2';
+import { randomAt } from './terrain-noise.js?v=bench-2';
 
 // A standalone benchmark for drawing a town of modular buildings on flat ground, with no world.
 // The same buildings are drawn in several ways and the camera flies one fixed route for each:
@@ -35,6 +35,7 @@ const MODES = {
   merged: { label: 'Merged geometry per chunk', build: buildMerged },
   batched: { label: 'BatchedMesh, one geometry per building', build: buildBatched },
   'batched-templates': { label: 'BatchedMesh, 16 shared building designs', build: buildBatched, templates: true },
+  'batched-templates-lod': { label: 'BatchedMesh, 16 designs + far boxes', build: (city, ctx) => buildBatched(city, ctx, true), templates: true },
   'instanced-templates': { label: 'InstancedMesh per shared design', build: buildInstancedTemplates, templates: true },
 };
 
@@ -182,7 +183,15 @@ function instanced(boxes, material, place) {
   return mesh;
 }
 
-const groupBy = (items, key) => items.reduce((map, item) => map.set(key(item), [...(map.get(key(item)) ?? []), item]), new Map());
+function groupBy(items, key) {
+  const map = new Map();
+  for (const item of items) {
+    const id = key(item);
+    if (!map.has(id)) map.set(id, []);
+    map.get(id).push(item);
+  }
+  return map;
+}
 // Every box of the given buildings, with its building, keyed by material.
 const boxesByKey = (buildings, field = 'boxes') => groupBy(buildings.flatMap(b =>
   b.shape[field].map(box => ({ ...box, building: b, top: b.shape.top }))), box => box.key);
@@ -235,26 +244,57 @@ function buildMerged(city, { materials }) {
 
 // One BatchedMesh per material. Each building (or each shared design) is one geometry in it,
 // and each building one instance, culled on its own.
-function buildBatched(city, { materials }) {
+// With `lod`, each building also has a far instance (plain boxes) in the plain mesh, and the
+// two are swapped per building by distance.
+function buildBatched(city, { materials }, lod = false) {
   const group = new THREE.Group();
   const shapes = city.pool ?? city.buildings.map(b => b.shape);
   const keys = new Set(shapes.flatMap(shape => shape.boxes.map(box => box.key)));
+  if (lod) keys.add('plain');
+  const near = new Map(city.buildings.map(b => [b, []]));
+  const far = new Map();
   for (const key of keys) {
     const geometries = new Map();
     for (const shape of shapes) {
       const boxes = shape.boxes.filter(box => box.key === key);
       if (boxes.length) geometries.set(shape, bake(boxes, box => boxMatrix(box), shape.top));
+      if (lod && key === 'plain') geometries.set(shape.shells, bake(shape.shells, box => boxMatrix(box), shape.top));
     }
     const vertices = [...geometries.values()].reduce((sum, g) => sum + g.attributes.position.count, 0);
     const indices = [...geometries.values()].reduce((sum, g) => sum + g.index.count, 0);
     const users = city.buildings.filter(b => geometries.has(b.shape));
-    const mesh = new THREE.BatchedMesh(users.length, vertices, indices, materials.baked(key));
+    const shells = lod && key === 'plain' ? city.buildings : [];
+    const mesh = new THREE.BatchedMesh(users.length + shells.length, vertices, indices, materials.baked(key));
     const ids = new Map([...geometries].map(([shape, geometry]) => [shape, mesh.addGeometry(geometry)]));
-    for (const b of users) mesh.setMatrixAt(mesh.addInstance(ids.get(b.shape)), buildingMatrix(b));
+    for (const b of users) {
+      const id = mesh.addInstance(ids.get(b.shape));
+      mesh.setMatrixAt(id, buildingMatrix(b));
+      near.get(b).push([mesh, id]);
+    }
+    for (const b of shells) {
+      const id = mesh.addInstance(ids.get(b.shape.shells));
+      mesh.setMatrixAt(id, buildingMatrix(b));
+      mesh.setVisibleAt(id, false);
+      far.set(b, [mesh, id]);
+    }
     geometries.forEach(geometry => geometry.dispose());
     group.add(mesh);
   }
-  return { group };
+  if (!lod) return { group };
+  const close = new Map(city.buildings.map(b => [b, true]));
+  return {
+    group,
+    update(camera) {
+      for (const b of city.buildings) {
+        const now = Math.hypot(camera.position.x - b.x, camera.position.z - b.z) < LOD_DISTANCE;
+        if (now === close.get(b)) continue;
+        close.set(b, now);
+        for (const [mesh, id] of near.get(b)) mesh.setVisibleAt(id, now);
+        const [mesh, id] = far.get(b);
+        mesh.setVisibleAt(id, !now);
+      }
+    },
+  };
 }
 
 // Classic instancing of whole buildings: one InstancedMesh per shared design and material.
