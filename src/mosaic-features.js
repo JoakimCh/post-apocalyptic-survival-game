@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { DISTRICT_SIZE, mosaicDistrictAt, reservoirAt } from './mosaic-layout.js?v=lots-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=lots-1';
-import { createWaterMaterial } from './water-material.js?v=lots-1';
+import { DISTRICT_SIZE, mosaicDistrictAt } from './mosaic-layout.js?v=massifs-lakes-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=massifs-lakes-1';
+import { createWaterMaterial } from './water-material.js?v=massifs-lakes-1';
 
 function reservoirMesh(lake, seed, material) {
   const segments = 72;
@@ -42,12 +42,12 @@ export function createMosaicWater(scene, seed, drawDistance) {
     const wanted = new Set();
     for (let dz = top; dz <= bottom; dz++) {
       for (let dx = left; dx <= right; dx++) {
-        const { lakeU, lakeV } = mosaicDistrictAt(dx, dz, seed);
-        if (lakeU === null) continue;
+        const { lake } = mosaicDistrictAt(dx, dz, seed);
+        if (!lake) continue;
         const id = `${dx},${dz}`;
         wanted.add(id);
         if (lakes.has(id)) continue;
-        const mesh = reservoirMesh(reservoirAt(lakeU, lakeV, seed), seed, material);
+        const mesh = reservoirMesh(lake, seed, material);
         scene.add(mesh);
         lakes.set(id, mesh);
       }

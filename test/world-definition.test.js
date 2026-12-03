@@ -26,13 +26,13 @@ test('test states and reserved cities reproduce from the seed and leave open cou
         assert.equal(stateAt(world, u, v), state);
         assert.equal(citySiteAt(world, u, v), city);
         if (city.kind) {
-          // A town lies on its highways, clear of water, passes and ridge roads in the cells it touches.
+          // A town lies on its highways, clear of water, massifs, passes and ridge roads in the cells it touches.
           const us = Number.isInteger(u) ? [u - 1, u] : [Math.floor(u)];
           const vs = Number.isInteger(v) ? [v - 1, v] : [Math.floor(v)];
           assert.ok(Number.isInteger(u) || Number.isInteger(v));
           for (const cu of us) for (const cv of vs) {
             const cell = mosaicCellAt(cu + 0.5, cv + 0.5, seed);
-            assert.ok(!cell.reservoir && !cell.pass && !cell.traverse, `${city.id} ${cu},${cv}`);
+            assert.ok(!cell.reservoir && !cell.massif && !cell.pass && !cell.traverse, `${city.id} ${cu},${cv}`);
           }
           continue;
         }

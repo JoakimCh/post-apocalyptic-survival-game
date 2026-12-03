@@ -1,4 +1,4 @@
-import { noise, randomAt } from './terrain-noise.js?v=lots-1';
+import { noise, randomAt } from './terrain-noise.js?v=massifs-lakes-1';
 
 // Tileable 128 x 128 detail patterns for the terrain shader. Channels: R sand, G gravel, B rock,
 // A scrub. Variant 0 and 1 differ in character (layered or fractured rock, straight or diagonal

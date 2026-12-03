@@ -1,9 +1,9 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=lots-1';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=lots-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=lots-1';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=lots-1';
-import { pointToStreet } from './city-plan.js?v=lots-1';
-import { citiesNear } from './world-definition.js?v=lots-1';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=massifs-lakes-1';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=massifs-lakes-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=massifs-lakes-1';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=massifs-lakes-1';
+import { pointToStreet } from './city-plan.js?v=massifs-lakes-1';
+import { citiesNear } from './world-definition.js?v=massifs-lakes-1';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
@@ -53,12 +53,16 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   const iz = Math.round(v);
   const dx = Math.abs(u - ix) * REGION_SIZE;
   const dz = Math.abs(v - iz) * REGION_SIZE;
-  const siteRadius = mix(52, 139, randomAt(ix, iz, seed ^ 0x9dc71));
-  const site = 1 - blend(siteRadius, siteRadius + 75, Math.hypot(dx, dz));
   const cell = region?.kind === 'mosaic' ? mosaicCellAt(u, v, seed) : null;
   const valleyU = !cell || cell.missingU !== ix;
   const valleyV = !cell || cell.missingV !== iz;
-  const valleyDistance = Math.min(valleyU ? dx : Infinity, valleyV ? dz : Infinity);
+  const footprint = cell?.massif ?? cell?.lake;
+  const valleyDistance = footprint ? Math.min(
+    u - footprint.cellU, footprint.cellU + footprint.spanU - u,
+    v - footprint.cellV, footprint.cellV + footprint.spanV - v,
+  ) * REGION_SIZE : Math.min(valleyU ? dx : Infinity, valleyV ? dz : Infinity);
+  const siteRadius = mix(52, 139, randomAt(ix, iz, seed ^ 0x9dc71));
+  const site = valleyU || valleyV ? 1 - blend(siteRadius, siteRadius + 75, Math.hypot(dx, dz)) : 0;
   const pass = cell?.pass;
   const passOffset = pass ? ((pass.acrossX ? v : u) - pass.lane) * REGION_SIZE : Infinity;
   const passCross = Math.abs(passOffset);
@@ -84,7 +88,10 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     (cell?.plain ? 0.075 : cell?.reservoir ? 0.32 : 1);
   const floor = 17 + 35 * mix(noise(u / 3, v / 3, seed ^ 0x2fc14),
     noise(ix / 3, iz / 3, seed ^ 0x2fc14), site);
-  const relief = mountainRelief(x, z, seed) * (pass ? 1 - 0.28 * blend(65, 420, valleyDistance) : 1);
+  const ordinaryRelief = mountainRelief(x, z, seed);
+  const relief = cell?.massif
+    ? mix(ordinaryRelief, massifRelief(u, v, cell.massif, seed), blend(45, 450, valleyDistance))
+    : ordinaryRelief * (pass ? 1 - 0.28 * blend(65, 420, valleyDistance) : 1);
   const detail = noise(x / 67, z / 67, seed ^ 0x70291) +
     0.25 * noise(x / 23, z / 23, seed ^ 0x6a527);
   const washOffset = 24 * (noise(x / 260, z / 260, seed ^ 0x1673f) - 0.5);
@@ -198,8 +205,8 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   let submerged = false;
   // Damp ground along a reservoir's edge, fading out about 100 m from the water.
   let shore = 0;
-  if (cell?.reservoir) {
-    const lake = reservoirAt(Math.floor(u), Math.floor(v), seed);
+  const lake = cell?.lake;
+  if (lake) {
     const distance = reservoirDistance(u, v, lake, seed);
     const bed = lake.level - 22 + 22 * blend(0.15, 0.91, distance) + 16 * blend(0.88, 1.25, distance);
     height = mix(bed, height, blend(0.93, 1.37, distance));
@@ -210,6 +217,19 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     openU: valleyU || pass?.acrossX === false, openV: valleyV || pass?.acrossX === true, submerged, shore,
     street: ridgeRoad && (!street || ridgeRoad.distance < street.distance)
       ? { ...ridgeRoad, half: ROAD_HALF_WIDTH, lined: true } : street };
+}
+
+function massifRelief(u, v, massif, seed) {
+  // Build a continuous ridge across the four cells, with a dominant summit,
+  // an offset shoulder and steep gullies where runoff cuts the flanks.
+  const x = u - massif.cellU - 1 + 0.26 * (noise(u * 2.7, v * 2.7, seed ^ 0x6f4b1) - 0.5);
+  const z = v - massif.cellV - 1 + 0.24 * (noise(u * 2.2, v * 2.2, seed ^ 0x2c07e) - 0.5);
+  const along = x * massif.cos - z * massif.sin;
+  const across = x * massif.sin + z * massif.cos;
+  const summit = Math.exp(-(((along - 0.13) * 1.65) ** 2 + ((across + 0.05) * 3.45) ** 2));
+  const shoulder = Math.exp(-(((along + 0.43) * 2.35) ** 2 + ((across - 0.16) * 2.5) ** 2));
+  const folds = noise(u * 6.4, v * 7.1, seed ^ 0x3cf95);
+  return massif.relief * (175 + 383 * summit + 141 * shoulder + 80 * (folds - 0.5));
 }
 
 function switchbackPeaks(plan, u, v, x, z, seed) {

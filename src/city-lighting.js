@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { createCityLampSelector, createCityLampUniforms } from './city-lamps.js?v=lots-1';
-import { modularStoreyHeights } from './modular-building.js?v=lots-1';
-import { smoothstep } from './world-time.js?v=lots-1';
-import { CITY_LIGHTING_MODES } from './graphics-settings.js?v=lots-1';
+import { createCityLampSelector, createCityLampUniforms } from './city-lamps.js?v=massifs-lakes-1';
+import { modularStoreyHeights } from './modular-building.js?v=massifs-lakes-1';
+import { smoothstep } from './world-time.js?v=massifs-lakes-1';
+import { CITY_LIGHTING_MODES } from './graphics-settings.js?v=massifs-lakes-1';
 
 const ACTIVE_LIGHTS = 8;
 const FADE_SECONDS = 0.26;
