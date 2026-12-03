@@ -1,4 +1,5 @@
-import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=rivers-1';
+import { riverRoadClosed } from './river-road-layout.js?v=rivers-2';
+import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=rivers-2';
 
 export const DISTRICT_SIZE = 3;
 const MERGED = 1;
@@ -128,6 +129,7 @@ export function mosaicCellAt(u, v, seed) {
 }
 
 export function mosaicRoadOpen(u, v, acrossX, seed) {
+  if (riverRoadClosed(u, v, acrossX, seed)) return false;
   const cell = mosaicCellAt(u, v, seed);
   return cell.pass?.acrossX === acrossX ||
     (acrossX ? Math.round(v) !== cell.missingV : Math.round(u) !== cell.missingU);

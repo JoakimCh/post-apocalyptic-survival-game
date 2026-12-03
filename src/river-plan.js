@@ -1,8 +1,8 @@
-import { mosaicDistrictAt, reservoirDistance } from './mosaic-layout.js?v=rivers-1';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=rivers-1';
-import { noise } from './terrain-noise.js?v=rivers-1';
+import { mosaicDistrictAt, reservoirDistance } from './mosaic-layout.js?v=rivers-2';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=rivers-2';
+import { noise } from './terrain-noise.js?v=rivers-2';
 
-const PILOT_SEED = 20261201;
+import { PILOT_RIVER_SEED } from './river-road-layout.js?v=rivers-2';
 const INDEX_SIZE = 256;
 const CHANNEL_REACH = 72;
 export const RIVER_HALF_WIDTH = 17;
@@ -20,7 +20,7 @@ const course = [
 
 let pilot;
 export function riverPlan(seed) {
-  if (seed !== PILOT_SEED) return null;
+  if (seed !== PILOT_RIVER_SEED) return null;
   if (pilot) return pilot;
 
   const source = mosaicDistrictAt(4, -4, seed).lake;

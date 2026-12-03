@@ -1,10 +1,11 @@
-import { riverAt } from './river-plan.js?v=rivers-1';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=rivers-1';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=rivers-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=rivers-1';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=rivers-1';
-import { pointToStreet } from './city-plan.js?v=rivers-1';
-import { citiesNear } from './world-definition.js?v=rivers-1';
+import { riverRoadClosed } from './river-road-layout.js?v=rivers-2';
+import { riverAt } from './river-plan.js?v=rivers-2';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=rivers-2';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=rivers-2';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=rivers-2';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=rivers-2';
+import { pointToStreet } from './city-plan.js?v=rivers-2';
+import { citiesNear } from './world-definition.js?v=rivers-2';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
@@ -57,6 +58,10 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   const cell = region?.kind === 'mosaic' ? mosaicCellAt(u, v, seed) : null;
   const valleyU = !cell || cell.missingU !== ix;
   const valleyV = !cell || cell.missingV !== iz;
+  const closedU = cell && riverRoadClosed(ix, v, false, seed);
+  const closedV = cell && riverRoadClosed(u, iz, true, seed);
+  const openU = !closedU && (valleyU || cell?.pass?.acrossX === false);
+  const openV = !closedV && (valleyV || cell?.pass?.acrossX === true);
   const footprint = cell?.massif ?? cell?.lake;
   const valleyDistance = footprint ? Math.min(
     u - footprint.cellU, footprint.cellU + footprint.spanU - u,
@@ -84,7 +89,9 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   const traverse = includeTraverse && cell?.traverse;
   const plan = traverse ? ridgeRoadPlan(traverse, seed) : null;
   const ridgeRoad = plan ? projectRidgeRoad(plan, x, z, u, v, 15) : null;
-  const roadDistance = Math.min(valley, passCross, ridgeRoad?.distance ?? Infinity);
+  const highwayDistance = closedU || closedV
+    ? Math.min(openU ? dx : Infinity, openV ? dz : Infinity) : valleyDistance;
+  const roadDistance = Math.min(highwayDistance, street?.distance ?? Infinity, passCross, ridgeRoad?.distance ?? Infinity);
   const upland = (1 - cityBlend * (levelled ? 1 : 0.4)) * blend(35, 415, valley) * (1 - site) *
     (cell?.plain ? 0.075 : cell?.reservoir ? 0.32 : 1);
   const floor = 17 + 35 * mix(noise(u / 3, v / 3, seed ^ 0x2fc14),
@@ -141,8 +148,8 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
       const width = mix(80, 25, blend(-0.28, 0.65, hill.bank * Math.sign(cross)));
       return hill.height * (1 - blend(ROAD_BED_HALF_WIDTH, width, Math.abs(cross)));
     };
-    roadLift = (valleyV ? lift(alongU, alongV - iz * REGION_SIZE, iz, true) * blend(142, 326, dx) : 0) +
-      (valleyU ? lift(alongV, alongU - ix * REGION_SIZE, ix, false) * blend(142, 326, dz) : 0);
+    roadLift = (valleyV && !closedV ? lift(alongU, alongV - iz * REGION_SIZE, iz, true) * blend(142, 326, dx) : 0) +
+      (valleyU && !closedU ? lift(alongV, alongU - ix * REGION_SIZE, ix, false) * blend(142, 326, dz) : 0);
   }
   // The highway's rolling hills settle down to the land through town.
   roadLift *= 1 - cityBlend;
@@ -225,7 +232,7 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     shore = Math.max(shore, 1 - blend(0.98, 2.2, cross));
   }
   return { height, site: Math.max(site, cityBlend), city, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance,
-    openU: valleyU || pass?.acrossX === false, openV: valleyV || pass?.acrossX === true, submerged, shore,
+    openU, openV, submerged, shore,
     street: ridgeRoad && (!street || ridgeRoad.distance < street.distance)
       ? { ...ridgeRoad, half: ROAD_HALF_WIDTH, lined: true } : street };
 }
