@@ -2,17 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirAt } from '../src/mosaic-layout.js';
 import { guardrailsForChunk, parkedCar, wrecksForChunk } from '../src/road-vehicles.js';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, buildChunk, regionAtWorld, terrainAt, worldAtRegion } from '../src/terrain.js';
+import { CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, buildChunk, meshHeight, regionAtWorld, terrainAt, worldAtRegion } from '../src/terrain.js';
 
 const mosaic = { kind: 'mosaic' };
 const seed = 20261201;
 
-function sample(u, v) {
-  const { x, z } = worldAtRegion(u, v, seed);
-  return terrainAt(x, z, seed, mosaic);
+function sampleTerrain(u, v, testSeed = seed) {
+  const { x, z } = worldAtRegion(u, v, testSeed);
+  return terrainAt(x, z, testSeed, mosaic);
 }
 
-test('each district merges one pair while keeping a connected perimeter of roads', () => {
+test('each district merges one pair, with an optional pass and a connected perimeter', () => {
   for (const testSeed of [seed, 37, -211]) {
     for (const [dx, dz] of [[0, 0], [-1, 0], [1, -2]]) {
       const district = mosaicDistrictAt(dx, dz, testSeed);
@@ -25,7 +25,7 @@ test('each district merges one pair while keeping a connected perimeter of roads
           if (v < top + DISTRICT_SIZE && !mosaicRoadOpen(u, v + 0.5, false, testSeed)) openings++;
         }
       }
-      assert.equal(openings, 1);
+      assert.equal(openings, district.pass ? 0 : 1);
       const { ridgeU: u, ridgeV: v, alongU } = district;
       for (const side of [0, alongU ? 2 : 1]) {
         assert.ok(mosaicRoadOpen(u + side, v + 0.5, false, testSeed));
@@ -38,7 +38,9 @@ test('each district merges one pair while keeping a connected perimeter of roads
 });
 
 test('the joined ridge fills the shared valley, the plains stay low, and the reservoir stays off the roads', () => {
+  const seed = 37;
   const { ridgeU, ridgeV, alongU, lakeU, lakeV } = mosaicDistrictAt(0, 0, seed);
+  const sample = (u, v) => sampleTerrain(u, v, seed);
   const u = ridgeU + (alongU ? 1 : 0.5);
   const v = ridgeV + (alongU ? 0.5 : 1);
   const ridge = sample(u, v);
@@ -88,8 +90,50 @@ test('chunks share the road mask and road props stay on paved sides of the ridge
       for (const point of [...wrecksForChunk(col, row, seed, mosaic),
         ...guardrailsForChunk(col, row, seed, mosaic).map(rail => rail.a)]) {
         const uv = regionAtWorld(point.x, point.z, seed);
-        assert.ok(sample(uv.u, uv.v).roadDistance < 12);
+        assert.ok(sampleTerrain(uv.u, uv.v).roadDistance < 12);
       }
+    }
+  }
+});
+
+test('mountain passes climb above both valleys and keep a continuous paved grade in both orientations', () => {
+  for (const [dx, dz, acrossX] of [[0, 0, true], [-1, 0, false]]) {
+    const { pass } = mosaicDistrictAt(dx, dz, seed);
+    assert.equal(pass.acrossX, acrossX);
+    const samplePass = (t, offset = 0) => {
+      const along = pass.start + t;
+      const cross = pass.lane + offset;
+      const [u, v] = acrossX ? [along, cross] : [cross, along];
+      const { x, z } = worldAtRegion(u, v, seed);
+      return { x, z, ...terrainAt(x, z, seed, mosaic) };
+    };
+    const entry = samplePass(0);
+    const crest = samplePass(0.5);
+    const exit = samplePass(1);
+    assert.ok(crest.height - Math.max(entry.height, exit.height) > 55);
+    assert.ok(samplePass(0.445).height > crest.height + 1);
+    assert.ok(samplePass(0.555).height > crest.height + 1);
+    const shoulder = samplePass(0.5, pass.bank * 50 / REGION_SIZE);
+    assert.ok(shoulder.height < crest.height - 3);
+
+    let last = entry;
+    const meshes = new Map();
+    let lastGround;
+    for (let i = 0; i <= 240; i++) {
+      const t = i / 240;
+      const current = samplePass(t);
+      assert.ok(current.roadDistance < 0.02);
+      assert.ok(Math.abs(current.height - samplePass(t, ROAD_HALF_WIDTH / REGION_SIZE).height) < 0.3);
+      const distance = Math.hypot(current.x - last.x, current.z - last.z);
+      if (i > 0) assert.ok(Math.abs(current.height - last.height) < 0.28 * distance);
+      const cx = Math.floor(current.x / CHUNK_SIZE);
+      const cz = Math.floor(current.z / CHUNK_SIZE);
+      const key = `${cx},${cz}`;
+      if (!meshes.has(key)) meshes.set(key, buildChunk(cx, cz, seed, false, mosaic).positions);
+      const ground = meshHeight(meshes.get(key), current.x - cx * CHUNK_SIZE, current.z - cz * CHUNK_SIZE);
+      if (i > 0) assert.ok(Math.abs(ground - lastGround) < 0.28 * distance);
+      last = current;
+      lastGround = ground;
     }
   }
 });

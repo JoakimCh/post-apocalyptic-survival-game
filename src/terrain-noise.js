@@ -20,6 +20,11 @@ export function noise(x, z, seed, period = 0) {
     mix(randomAt(x0, z1, seed), randomAt(x1, z1, seed), tx), tz);
 }
 
+export function mountainRelief(x, z, seed) {
+  const ridge = (1 - Math.abs(2 * noise(x / 395, z / 395, seed ^ 0x25d11) - 1)) ** 4;
+  return 50 + 200 * ridge + 85 * noise(x / 610, z / 610, seed);
+}
+
 // randomAt with a scrambled salt. randomAt mixes too little for salts that differ in only a few
 // bits (say 0x6a56 and 0x6a57): their values move almost in step, and points placed with them line
 // up in diagonal rows. Scrambling the salt first makes such samples independent.

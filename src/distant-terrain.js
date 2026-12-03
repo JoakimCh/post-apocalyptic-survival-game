@@ -1,8 +1,8 @@
-import { useEmptyPixels } from './foreground.js?v=city-roads-3';
+import { useEmptyPixels } from './foreground.js?v=mountain-pass-1';
 import * as THREE from 'three';
-import { HORIZON_GRID_STEP } from './terrain.js?v=city-roads-3';
-import { terrainDistanceFade } from './terrain-fade.js?v=city-roads-3';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=city-roads-3';
+import { HORIZON_GRID_STEP } from './terrain.js?v=mountain-pass-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=mountain-pass-1';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=mountain-pass-1';
 
 const GRID_STEP = HORIZON_GRID_STEP;
 const HALF_WIDTH = 4096;

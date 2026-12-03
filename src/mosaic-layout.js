@@ -1,4 +1,4 @@
-import { noise, randomAt } from './terrain-noise.js?v=city-roads-3';
+import { noise, randomAt } from './terrain-noise.js?v=mountain-pass-1';
 
 export const DISTRICT_SIZE = 3;
 const MERGED = 1;
@@ -27,9 +27,18 @@ export function mosaicDistrictAt(dx, dz, seed) {
   const hasWater = (dx === 0 && dz === 0) || pick(0x12e5a) < 0.38;
   const lake = hasWater ? free[Math.floor(pick(0x2b51a) * free.length)] : -1;
   if (hasWater) types[lake] = RESERVOIR;
+  const ridgeU = dx * DISTRICT_SIZE + x;
+  const ridgeV = dz * DISTRICT_SIZE + z;
+  const pass = pick(0x5a32b) < 0.34 ? {
+    acrossX: !alongU,
+    start: alongU ? ridgeV : ridgeU,
+    lane: (alongU ? ridgeU : ridgeV) + 1,
+    bank: pick(0x861a3) < 0.5 ? -1 : 1,
+    bend: 0.068 + 0.038 * pick(0x5129d),
+    rise: 65 + 12 * pick(0x622b9),
+  } : null;
   const district = {
-    types, alongU,
-    ridgeU: dx * DISTRICT_SIZE + x, ridgeV: dz * DISTRICT_SIZE + z,
+    types, alongU, pass, ridgeU, ridgeV,
     lakeU: hasWater ? dx * DISTRICT_SIZE + lake % DISTRICT_SIZE : null,
     lakeV: hasWater ? dz * DISTRICT_SIZE + Math.floor(lake / DISTRICT_SIZE) : null,
   };
@@ -50,6 +59,7 @@ export function mosaicCellAt(u, v, seed) {
   const closesU = merged && district.alongU;
   const closesV = merged && !district.alongU;
   return {
+    pass: merged ? district.pass : null,
     plain: kind === PLAIN,
     reservoir: kind === RESERVOIR,
     missingU: closesU ? district.ridgeU + 1 : null,
@@ -59,7 +69,18 @@ export function mosaicCellAt(u, v, seed) {
 
 export function mosaicRoadOpen(u, v, acrossX, seed) {
   const cell = mosaicCellAt(u, v, seed);
-  return acrossX ? Math.round(v) !== cell.missingV : Math.round(u) !== cell.missingU;
+  return cell.pass?.acrossX === acrossX ||
+    (acrossX ? Math.round(v) !== cell.missingV : Math.round(u) !== cell.missingU);
+}
+
+// Sample in unwarped district topology. The pass only bends the grid inside its own ridge.
+export function mountainPassAt(u, v, seed) {
+  const district = mosaicDistrictAt(Math.floor(u / DISTRICT_SIZE), Math.floor(v / DISTRICT_SIZE), seed);
+  const pass = district.pass;
+  if (!pass) return null;
+  const t = (pass.acrossX ? u : v) - pass.start;
+  const cross = (pass.acrossX ? v : u) - pass.lane;
+  return t > 0 && t < 1 && Math.abs(cross) < 0.38 ? pass : null;
 }
 
 export function reservoirAt(cellU, cellV, seed) {

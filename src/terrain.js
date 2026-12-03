@@ -1,8 +1,8 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=city-roads-3';
-import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=city-roads-3';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=city-roads-3';
-import { pointToStreet } from './city-plan.js?v=city-roads-3';
-import { cityAtWorld, cityInCell } from './world-definition.js?v=city-roads-3';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=mountain-pass-1';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=mountain-pass-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=mountain-pass-1';
+import { pointToStreet } from './city-plan.js?v=mountain-pass-1';
+import { cityAtWorld, cityInCell } from './world-definition.js?v=mountain-pass-1';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
@@ -50,26 +50,30 @@ export function terrainAt(x, z, seed, region) {
   const siteRadius = mix(52, 139, randomAt(ix, iz, seed ^ 0x9dc71));
   const site = 1 - blend(siteRadius, siteRadius + 75, Math.hypot(dx, dz));
   const cell = region?.kind === 'mosaic' ? mosaicCellAt(u, v, seed) : null;
-  const openU = !cell || cell.missingU !== ix;
-  const openV = !cell || cell.missingV !== iz;
-  const valleyDistance = Math.min(openU ? dx : Infinity, openV ? dz : Infinity);
+  const valleyU = !cell || cell.missingU !== ix;
+  const valleyV = !cell || cell.missingV !== iz;
+  const valleyDistance = Math.min(valleyU ? dx : Infinity, valleyV ? dz : Infinity);
+  const pass = cell?.pass;
+  const passOffset = pass ? ((pass.acrossX ? v : u) - pass.lane) * REGION_SIZE : Infinity;
+  const passCross = Math.abs(passOffset);
+  const passT = pass ? (pass.acrossX ? u : v) - pass.start : 0;
   const city = region?.kind === 'mosaic' ? cityAtWorld(region, x, z) : undefined;
   const cityBlend = city ? 1 - blend(city.shelf.flat, city.shelf.edge, Math.hypot(x - city.x, z - city.z)) : 0;
   // City streets and the spokes out to the highways count as roads: they carve their own valleys
   // and keep the ground flat across them. `street` is the nearest one, for the road shader.
   const street = region?.kind === 'mosaic' ? nearestStreet(cityInCell(region, Math.floor(u), Math.floor(v)), x, z) : null;
   const valley = street ? Math.min(valleyDistance, street.distance) : valleyDistance;
+  const roadDistance = Math.min(valley, passCross);
   const upland = (1 - cityBlend) * blend(35, 415, valley) * (1 - site) *
     (cell?.plain ? 0.075 : cell?.reservoir ? 0.32 : 1);
   const floor = 17 + 35 * mix(noise(u / 3, v / 3, seed ^ 0x2fc14),
     noise(ix / 3, iz / 3, seed ^ 0x2fc14), site);
-  const ridge = (1 - Math.abs(2 * noise(x / 395, z / 395, seed ^ 0x25d11) - 1)) ** 4;
-  const relief = 50 + 200 * ridge + 85 * noise(x / 610, z / 610, seed);
+  const relief = mountainRelief(x, z, seed) * (pass ? 1 - 0.28 * blend(65, 420, valleyDistance) : 1);
   const detail = noise(x / 67, z / 67, seed ^ 0x70291) +
     0.25 * noise(x / 23, z / 23, seed ^ 0x6a527);
   const washOffset = 24 * (noise(x / 260, z / 260, seed ^ 0x1673f) - 0.5);
   const washDistance = Math.abs(valley - 19 - washOffset);
-  const roadBlend = 1 - blend(ROAD_BED_HALF_WIDTH, ROAD_BED_HALF_WIDTH + 8, valley);
+  const roadBlend = 1 - blend(ROAD_BED_HALF_WIDTH, ROAD_BED_HALF_WIDTH + 8, roadDistance);
   // No washes run through town.
   const open = (1 - site) * (1 - cityBlend);
   const wash = open * (1 - blend(4, 24, washDistance)) * (1 - roadBlend);
@@ -113,10 +117,29 @@ export function terrainAt(x, z, seed, region) {
       const width = mix(80, 25, blend(-0.28, 0.65, hill.bank * Math.sign(cross)));
       return hill.height * (1 - blend(ROAD_BED_HALF_WIDTH, width, Math.abs(cross)));
     };
-    roadLift = (openV ? lift(alongU, alongV - iz * REGION_SIZE, iz, true) * blend(142, 326, dx) : 0) +
-      (openU ? lift(alongV, alongU - ix * REGION_SIZE, ix, false) * blend(142, 326, dz) : 0);
+    roadLift = (valleyV ? lift(alongU, alongV - iz * REGION_SIZE, iz, true) * blend(142, 326, dx) : 0) +
+      (valleyU ? lift(alongV, alongU - ix * REGION_SIZE, ix, false) * blend(142, 326, dz) : 0);
   }
   let height = base + roadLift + detail * (0.65 + 11 * upland) * (1 - site) * (1 - roadBlend) + outcrop - 2.3 * wash;
+  if (passCross < 300) {
+    // Keep the ridge outside the pass. Blend a level roadbed into the slopes, with a
+    // broader cut where the road crosses the saddle, and taper it into the valley floors.
+    const crest = passClimb(passT);
+    const dip = 7 * (1 - blend(0, 0.11, Math.abs(passT - 0.5)));
+    const grade = floor + pass.rise * crest - dip;
+    const openSide = passOffset * pass.bank > 0;
+    const irregularity = noise(x / 140, z / 140, seed ^ 0x23275);
+    const hillsideWidth = 145 + (openSide ? 125 : 95) * crest + 30 * irregularity;
+    // Leave a sharper exposed face where the uphill shoulder meets a high spur.
+    const rockCut = openSide ? 0 : blend(0.25, 0.66, crest) *
+      blend(7, 31, height - grade) * blend(0.30, 0.62, irregularity);
+    const cutWidth = mix(hillsideWidth, 38 + 25 * irregularity, rockCut);
+    const slope = openSide ? 0.34 * crest * Math.max(0, passCross - ROAD_BED_HALF_WIDTH) : 0;
+    const approach = Math.min(passT, 1 - passT) * REGION_SIZE;
+    const bed = 1 - blend(ROAD_BED_HALF_WIDTH, ROAD_BED_HALF_WIDTH + 7, passCross);
+    const cut = (1 - blend(ROAD_BED_HALF_WIDTH, cutWidth, passCross)) * blend(0, 95, approach);
+    height = mix(height, grade - slope, Math.max(bed, cut));
+  }
   if (cityBlend > 0) {
     height = mix(height, cityGrade(city, seed), cityBlend);
   }
@@ -131,7 +154,16 @@ export function terrainAt(x, z, seed, region) {
     submerged = height < lake.level + 0.18 && distance < 1;
     shore = 1 - blend(0.98, 1.38, distance);
   }
-  return { height, site: Math.max(site, cityBlend), city, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance: valley, openU, openV, submerged, shore, street };
+  return { height, site: Math.max(site, cityBlend), city, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance,
+    openU: valleyU || pass?.acrossX === false, openV: valleyV || pass?.acrossX === true, submerged, shore, street };
+}
+
+// Ease into a steady climb and ease out again near the saddle.
+function passClimb(t) {
+  const progress = 2 * Math.min(t, 1 - t);
+  if (progress < 0.25) return 2 * progress ** 2 / 0.75;
+  if (progress > 0.75) return 1 - 2 * (1 - progress) ** 2 / 0.75;
+  return (progress - 0.125) / 0.75;
 }
 
 // The nearest city street or spoke to a point, measured like a highway: `distance` is how far

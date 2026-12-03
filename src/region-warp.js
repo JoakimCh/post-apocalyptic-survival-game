@@ -1,4 +1,5 @@
-import { noise } from './terrain-noise.js?v=city-roads-3';
+import { mountainPassAt } from './mosaic-layout.js?v=mountain-pass-1';
+import { mountainRelief, noise } from './terrain-noise.js?v=mountain-pass-1';
 
 // The warp between world space and the Mosaic's region space. In region space the highways run
 // along whole numbers of REGION_SIZE; in the world they wind, and regions drift and bend.
@@ -22,13 +23,79 @@ function offsetV(x, z, seed) {
 }
 
 export function regionAtWorld(x, z, seed) {
-  return {
-    u: (x + offsetU(x, z, seed)) / REGION_SIZE,
-    v: (z + offsetV(x, z, seed)) / REGION_SIZE,
-  };
+  const u = (x + offsetU(x, z, seed)) / REGION_SIZE;
+  const v = (z + offsetV(x, z, seed)) / REGION_SIZE;
+  const pass = mountainPassAt(u, v, seed);
+  if (!pass) return { u, v };
+  if (pass.acrossX) return { u, v: v - passBend(u, pass, seed) * bendWeight(v - pass.lane) };
+  return { u: u - passBend(v, pass, seed) * bendWeight(u - pass.lane), v };
+}
+
+// Approach bends and the high traverse can each follow a different side of the hillside.
+const bendSections = [[0, 0.44, 1], [0.29, 0.71, 0.7], [0.56, 1, 1]];
+const bendPlans = new WeakMap();
+
+function bendProfile(t) {
+  if (t < 0 || t > 1) return 0;
+  return (4 * t * (1 - t)) ** 2;
+}
+
+function passBend(along, pass, seed) {
+  let plan = bendPlans.get(pass);
+  if (!plan) {
+    plan = bendSections.map(([start, end, scale]) => {
+      const sample = (fraction, offset) => {
+        const a = pass.start + start + (end - start) * fraction;
+        const b = pass.lane + offset;
+        const { x, z } = unwarp(pass.acrossX ? a : b, pass.acrossX ? b : a, seed);
+        return mountainRelief(x, z, seed);
+      };
+      // Let the road sweep wider on rougher terrain. Score both sides using the rock
+      // heights along the candidate bend, giving high spurs the strongest penalty.
+      const relief = sample(0.5, 0);
+      const width = pass.bend * scale * (0.62 + 0.38 * Math.min(1, relief / 200));
+      const score = sign => {
+        let total = 0;
+        for (const t of [0.3, 0.5, 0.7]) total += sample(t, sign * width * bendProfile(t)) ** 2;
+        return total;
+      };
+      return score(-1) < score(1) ? -width : width;
+    });
+    bendPlans.set(pass, plan);
+  }
+  const t = along - pass.start;
+  let offset = 0;
+  for (let i = 0; i < bendSections.length; i++) {
+    const [start, end] = bendSections[i];
+    offset += plan[i] * bendProfile((t - start) / (end - start));
+  }
+  return offset;
+}
+
+function bendWeight(cross) {
+  const t = Math.max(0, Math.min(1, (0.38 - Math.abs(cross)) / 0.28));
+  return t * t * (3 - 2 * t);
+}
+
+function invertBend(along, cross, pass, seed) {
+  const bend = passBend(along, pass, seed);
+  let original = cross;
+  for (let i = 0; i < 20; i++) {
+    const next = cross + bend * bendWeight(original - pass.lane);
+    if (Math.abs(next - original) < 1e-8) return next;
+    original = next;
+  }
+  return original;
 }
 
 export function worldAtRegion(u, v, seed) {
+  const pass = mountainPassAt(u, v, seed);
+  if (pass?.acrossX) v = invertBend(u, v, pass, seed);
+  else if (pass) u = invertBend(v, u, pass, seed);
+  return unwarp(u, v, seed);
+}
+
+function unwarp(u, v, seed) {
   const targetX = u * REGION_SIZE;
   const targetZ = v * REGION_SIZE;
   let x = targetX;

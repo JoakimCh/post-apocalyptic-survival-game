@@ -17,9 +17,9 @@ test('a route takes the direct stretch between two points on the same road', () 
   assert.equal(instruction.turn, undefined);
 });
 
-test('routes bypass the removed road inside a merged ridge in every orientation', () => {
-  for (const testSeed of [seed, -25, 2, 81]) {
-    const { alongU, ridgeU, ridgeV } = mosaicDistrictAt(0, 0, testSeed);
+test('routes take mountain passes and bypass ridges without one in both orientations', () => {
+  for (const [testSeed, dx] of [[seed, 0], [seed, -1], [-25, 0], [2, 0], [81, 0]]) {
+    const { alongU, ridgeU, ridgeV, pass } = mosaicDistrictAt(dx, 0, testSeed);
     const u = ridgeU + Number(alongU);
     const v = ridgeV + Number(!alongU);
     const start = { u, v };
@@ -27,7 +27,7 @@ test('routes bypass the removed road inside a merged ridge in every orientation'
     const route = planRoadRoute(nearestRoad(start, testSeed), waypointRoads(end, testSeed), testSeed);
     assert.deepEqual(route[0], start);
     assert.deepEqual(route.at(-1), end);
-    assert.equal(routeInstructions(route).distance, 3 * REGION_SIZE);
+    assert.equal(routeInstructions(route).distance, (pass ? 1 : 3) * REGION_SIZE);
     for (let i = 1; i < route.length; i++) {
       const a = route[i - 1];
       const b = route[i];
