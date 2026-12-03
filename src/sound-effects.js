@@ -148,6 +148,34 @@ export function createSoundEffects() {
     noiseSource(start, 0.05).connect(filter('highpass', 3000)).connect(envelope(start, 0.4, 0.001, 0.01, 0.05)).connect(out);
   }
 
+  // A rusty hinge forced open: a few stuttering creaks, then the lid or door knocking to a stop.
+  function hinge(out, start) {
+    const length = 0.45 + Math.random() * 0.2;
+    const voice = context.createOscillator();
+    voice.type = 'sawtooth';
+    const pitch = 260 + Math.random() * 120;
+    voice.frequency.setValueAtTime(pitch, start);
+    voice.frequency.linearRampToValueAtTime(pitch * 1.6, start + length * 0.6);
+    voice.frequency.linearRampToValueAtTime(pitch * 1.2, start + length);
+    // Stick-slip: the creak stutters at about 30 per second.
+    const stutter = context.createOscillator();
+    stutter.type = 'square';
+    stutter.frequency.value = 26 + Math.random() * 10;
+    const gate = context.createGain();
+    gate.gain.value = 0.5;
+    const depth = context.createGain();
+    depth.gain.value = 0.5;
+    stutter.connect(depth).connect(gate.gain);
+    voice.connect(filter('bandpass', 1400, 4)).connect(gate).connect(envelope(start, 0.22, 0.03, length * 0.5, length)).connect(out);
+    for (const oscillator of [voice, stutter]) {
+      oscillator.start(start);
+      oscillator.stop(start + length);
+    }
+    const knock = start + length - 0.03;
+    noiseSource(knock, 0.2).connect(filter('lowpass', 500)).connect(envelope(knock, 0.4, 0.002, 0.06, 0.2)).connect(out);
+    click(out, knock, 900, 0.25);
+  }
+
   function dirt(out, start) {
     noiseSource(start, 0.25).connect(filter('lowpass', 900)).connect(envelope(start, 0.35, 0.002, 0.05, 0.25)).connect(out);
     noiseSource(start + 0.02, 0.3).connect(filter('bandpass', 2500, 0.8)).connect(envelope(start + 0.02, 0.08, 0.01, 0.08, 0.3)).connect(out);
@@ -256,10 +284,11 @@ export function createSoundEffects() {
     hawk: hawk,
     rattle: rattle,
     ricochet: ricochet,
+    hinge: hinge,
   };
   const PLACEMENT = {
     pistol: { reference: 25, echoSend: 0.35 }, rifle: { reference: 35, echoSend: 0.45 },
-    hawk: { reference: 60, echoSend: 0.25 }, rattle: { reference: 3 }, ricochet: { reference: 15, echoSend: 0.2 },
+    hawk: { reference: 60, echoSend: 0.25 }, rattle: { reference: 3 }, ricochet: { reference: 15, echoSend: 0.2 }, hinge: { reference: 4 },
     can: { reference: 10 }, dirt: { reference: 6 },
   };
 

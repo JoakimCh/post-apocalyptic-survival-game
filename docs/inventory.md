@@ -37,15 +37,15 @@ says why, such as "Go to the trunk of the car".
 Saved per world seed in the browser's local storage (`wasteland-inventory-v3:<seed>`), never in the
 URL. Missing, blocked or corrupt storage starts a fresh survivor: a loaded pistol and rifle, two
 spare magazines for each in the pouches, a small backpack with water, food and bandages, and the
-lantern. The trunk starts with three more pistol and two more rifle magazines, a large backpack,
-the dog's saddlebags and supplies.
+lantern. The trunk starts with one more magazine for each gun, a large backpack, the dog's
+saddlebags and supplies.
 
 ## Guns and magazines
 
 Each gun holds the magazine it is loaded with (`mag`), so rounds are counted. Reloading swaps in
 the fullest matching magazine from the pouches and puts the one taken out in its place. An empty
 magazine is used up: he lets it fall to the ground, and its pouch is left empty. There are no loose
-rounds: ammunition comes only as loaded magazines, which he will have to find.
+rounds: ammunition comes only as loaded magazines, found in wrecks.
 
 ## Shooting (src/weapons.js)
 
@@ -96,6 +96,24 @@ It also animates the gun handling:
 
 A shot shows a muzzle glow and a star of flame along the barrel for at least two frames. A brass
 case flicks out of the port and bounces once at his feet (src/shot-effects.js).
+
+## Searching wrecks (src/wreck-loot.js)
+
+Walk up to a wreck and the action button (F, or the button that otherwise reads Get in or Call
+car) reads **Search wreck**: whichever is nearer, the wreck or the car, wins. Searching forces the
+boot, tailgate or cargo doors open with a creak, and they stay open. The Gear panel then shows a
+**Wreck** section: take what you want into empty slots or the backpack, or leave things in it.
+
+The first search rolls the wreck's loot from a weighted table:
+
+- About a third of wrecks were picked clean long ago.
+- The rest hold one to four finds: mostly canned food, water and bandages, then pistol and
+  rifle magazines (rarely full), now and then dog food, a fuel can or a tool roll.
+- Pickups carry more tools and fuel, and vans one find more.
+
+The roll is seeded by the world seed and the wreck's place, so a wreck always holds the same loot
+and reloading never rerolls it. What is left in searched wrecks is saved with the inventory
+(`wrecks`, by wreck id; the oldest are forgotten after 600).
 
 ## Practice ranges
 

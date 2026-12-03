@@ -1,6 +1,7 @@
-import { ITEMS, MAG_POUCHES, TRUNK_SLOTS, carriedWeight, itemAt, moveItem } from './inventory.js?v=guns-9';
+import { ITEMS, MAG_POUCHES, TRUNK_SLOTS, WRECK_SLOTS, carriedWeight, itemAt, moveItem } from './inventory.js?v=loot-1';
 
-// The gear panel: his body slots, the backpack, the dog's saddlebags and, at the car, the trunk.
+// The gear panel: his body slots, the backpack, the dog's saddlebags and, at the car, the trunk;
+// at a wreck he has searched, what is in it.
 // Tap an item, then tap where it should go (a slot, an empty space, or a stack to add to). Works
 // the same with a mouse, a finger or the keyboard (each item and space is a button).
 
@@ -21,7 +22,7 @@ const describe = item => {
   if (spec.capacity) return `${spec.name} (${item.contents.length}/${spec.capacity})`;
   return spec.name;
 };
-const samePlace = (a, b) => a && b && a.area === b.area && a.slot === b.slot && a.index === b.index;
+const samePlace = (a, b) => a && b && a.area === b.area && a.slot === b.slot && a.index === b.index && a.id === b.id;
 
 export function createInventoryPanel({ dialog, getState, getContext, onChange }) {
   const body = dialog.querySelector('#inventory-body');
@@ -68,9 +69,9 @@ export function createInventoryPanel({ dialog, getState, getContext, onChange })
   }
 
   // A bag's or the trunk's items, then one free space to drop into while there is room.
-  function listCells(area, items, capacity) {
-    const cells = items.map((item, index) => cell({ area, index }, item));
-    if (items.length < capacity) cells.push(cell({ area, index: items.length }, null));
+  function listCells(area, items, capacity, id) {
+    const cells = items.map((item, index) => cell({ area, index, id }, item));
+    if (items.length < capacity) cells.push(cell({ area, index: items.length, id }, null));
     return cells;
   }
 
@@ -89,9 +90,12 @@ export function createInventoryPanel({ dialog, getState, getContext, onChange })
       if (bags) cells.push(...listCells('saddle', bags.contents, ITEMS[bags.type].capacity));
       sections.push(section('Dog', null, cells));
     }
+    const wreck = context.wreck && state.wrecks?.[context.wreck];
+    if (wreck) sections.push(section('Wreck', wreck.length ? `${wreck.length} found` : 'picked clean', listCells('wreck', wreck, WRECK_SLOTS, context.wreck)));
     if (context.atTrunk) sections.push(section('Trunk', `${state.trunk.length}/${TRUNK_SLOTS}`, listCells('trunk', state.trunk, TRUNK_SLOTS)));
     body.replaceChildren(...sections);
     status.textContent = message || (context.atTrunk ? 'At the trunk: swap anything.'
+      : wreck ? 'At the wreck: take what you need into empty slots or the backpack.'
       : 'Away from the car: fill empty slots and use the backpack. Swap gear at the trunk.');
   }
 

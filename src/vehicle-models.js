@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAR_LENGTH, CAR_WIDTH, WRECK_TYPES } from './road-vehicles.js?v=guns-9';
+import { CAR_LENGTH, CAR_WIDTH, WRECK_TYPES } from './road-vehicles.js?v=loot-1';
 
 const AXLE_Z = 1.33;
 const WHEEL_RADIUS = 0.35;
@@ -202,6 +202,69 @@ export function createVehicleModels() {
       wreckCache.set(wreckStyle, geometry);
     }
     return new THREE.Mesh(wreckCache.get(wreckStyle), vertexPaint);
+  };
+  // A searched wreck: its boot lid up (cars), tailgate down (pickup) or cargo doors open (van),
+  // over a dark opening. Built in the same frame as the wreck's shell (its tilt and scale), so it
+  // sits on the wreck when placed at the wreck's position and yaw. One mesh per style.
+  const openCache = new Map();
+  const panel = new THREE.BoxGeometry(1, 1, 1);
+  const hollow = material(0x141312);
+  model.opened = wreckStyle => {
+    if (!openCache.has(wreckStyle)) {
+      const parts = new THREE.Group();
+      const color = wreckColor[wreckStyle];
+      const box = (surface, [w, h, d], [x, y, z], rotation = [0, 0, 0], pivot = null) => {
+        const mesh = new THREE.Mesh(panel, surface);
+        mesh.scale.set(w, h, d);
+        mesh.position.set(x, y, z);
+        mesh.rotation.set(...rotation);
+        if (pivot) {
+          // Hinged: `pivot` is the hinge; the panel hangs off it by its own offset.
+          const hinge = new THREE.Group();
+          hinge.position.set(...pivot.at);
+          hinge.rotation.set(...pivot.turn);
+          hinge.add(mesh);
+          parts.add(hinge);
+        } else parts.add(mesh);
+      };
+      if (wreckStyle <= 1) {
+        // The boot's dark hole over the rear deck, and the lid raised on its hinge.
+        box(hollow, [1.42, 0.03, 0.56], [0, 0.915, 1.74], [0.2, 0, 0]);
+        box(color, [1.5, 0.045, 0.62], [0, 0, 0.31], [0, 0, 0], { at: [0, 0.955, 1.42], turn: [-1.2, 0, 0] });
+      } else if (wreckStyle === 2) {
+        // The tailgate dropped flat behind the bed.
+        box(color, [1.5, 0.05, 0.4], [0, 0, 0.2], [0, 0, 0], { at: [0, 0.86, 2.08], turn: [0.08, 0, 0] });
+      } else {
+        // Both cargo doors swung wide, and the dark inside of the van.
+        box(hollow, [1.36, 0.6, 0.02], [0, 1.2, 2.0]);
+        for (const side of [-1, 1]) {
+          box(bareMetal, [0.68, 0.62, 0.03], [-side * 0.34, 0, 0], [0, 0, 0], { at: [side * 0.8, 1.2, 1.99], turn: [0, side * 1.85, 0] });
+        }
+      }
+      // The shell's own tilt and drop, then the wreck's scale.
+      const tilt = new THREE.Group();
+      tilt.rotation.set(wreckStyle === 0 ? -0.10 : 0.06, 0, wreckStyle === 2 ? -0.18 : 0.08);
+      tilt.position.y = -0.14;
+      tilt.add(parts);
+      const outer = new THREE.Group();
+      const { length, width, height } = WRECK_TYPES[wreckStyle];
+      outer.scale.set(width / CAR_WIDTH, height / (wreckStyle === 3 ? 1.50 : 1.40), length / CAR_LENGTH);
+      outer.add(tilt);
+      outer.updateMatrixWorld(true);
+      const pieces = [];
+      outer.traverse(mesh => {
+        if (!mesh.isMesh) return;
+        const geometry = mesh.geometry.toNonIndexed().applyMatrix4(mesh.matrixWorld);
+        const colors = new THREE.Float32BufferAttribute(geometry.attributes.position.count * 3, 3);
+        const { r, g, b } = mesh.material.color;
+        for (let i = 0; i < colors.count; i++) colors.setXYZ(i, r, g, b);
+        geometry.setAttribute('color', colors);
+        pieces.push(geometry);
+      });
+      openCache.set(wreckStyle, mergeGeometries(pieces));
+      for (const piece of pieces) piece.dispose();
+    }
+    return new THREE.Mesh(openCache.get(wreckStyle), vertexPaint);
   };
   return model;
 }

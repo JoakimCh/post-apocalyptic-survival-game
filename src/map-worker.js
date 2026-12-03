@@ -1,4 +1,4 @@
-import { reliefTile } from './map-relief.js?v=guns-9';
+import { reliefTile } from './map-relief.js?v=loot-1';
 
 // Builds world-map relief tiles away from the game's frame loop.
 self.onmessage = ({ data: { key, seed, level, tileU, tileV } }) => {

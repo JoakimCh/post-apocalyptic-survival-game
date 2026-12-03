@@ -1,59 +1,60 @@
-import { createCityLighting } from './city-lighting.js?v=guns-9';
-import { createCityLampUniforms } from './city-lamps.js?v=guns-9';
-import { cityGallery } from './city-gallery.js?v=guns-9';
-import { Foreground } from './foreground.js?v=guns-9';
-import { createCarHeadlights } from './car-headlights.js?v=guns-9';
-import { createWorldDefinition } from './world-definition.js?v=guns-9';
-import { createWorldMap } from './world-map.js?v=guns-9';
-import { createRoadsideModels } from './roadside-models.js?v=guns-9';
-import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=guns-9';
-import { createMosaicWater } from './mosaic-features.js?v=guns-9';
+import { createCityLighting } from './city-lighting.js?v=loot-1';
+import { createCityLampUniforms } from './city-lamps.js?v=loot-1';
+import { cityGallery } from './city-gallery.js?v=loot-1';
+import { Foreground } from './foreground.js?v=loot-1';
+import { createCarHeadlights } from './car-headlights.js?v=loot-1';
+import { createWorldDefinition } from './world-definition.js?v=loot-1';
+import { createWorldMap } from './world-map.js?v=loot-1';
+import { createRoadsideModels } from './roadside-models.js?v=loot-1';
+import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=loot-1';
+import { createMosaicWater } from './mosaic-features.js?v=loot-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=guns-9';
-import { createTerrainMaterials } from './surface.js?v=guns-9';
-import { createVegetation } from './vegetation.js?v=guns-9';
-import { createAtmosphere } from './sky.js?v=guns-9';
-import { createDistantTerrain } from './distant-terrain.js?v=guns-9';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=guns-9';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=guns-9';
-import { createVehicleModels } from './vehicle-models.js?v=guns-9';
-import { createCarAudio } from './car-audio.js?v=guns-9';
-import { createDrivetrain } from './drivetrain.js?v=guns-9';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=guns-9';
-import { createTerrainScene } from './terrain-scene.js?v=guns-9';
-import { createExplorerInput } from './input.js?v=guns-9';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=guns-9';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=guns-9';
-import { createBlobShadow } from './blob-shadows.js?v=guns-9';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=guns-9';
-import { createSurvivor } from './survivor-model.js?v=guns-9';
-import { createSurvivorAnimator } from './survivor-animation.js?v=guns-9';
-import { createSurvivorController } from './survivor-controller.js?v=guns-9';
-import { createDog } from './dog-model.js?v=guns-9';
-import { createDogAnimator } from './dog-animation.js?v=guns-9';
-import { createDogController } from './dog-controller.js?v=guns-9';
-import { createSkeletons } from './skeletons.js?v=guns-9';
-import { createScavengerBirds } from './scavenger-birds.js?v=guns-9';
-import { createTumbleweeds } from './tumbleweeds.js?v=guns-9';
-import { createTyreMarks } from './tyre-marks.js?v=guns-9';
-import { createCarDust } from './car-dust.js?v=guns-9';
-import { createTreeImpostors } from './tree-impostors.js?v=guns-9';
-import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=guns-9';
-import { loadInventory, saveInventory, visibleGear } from './inventory.js?v=guns-9';
-import { createDogGear, createSurvivorGear } from './gear-models.js?v=guns-9';
-import { createInventoryPanel } from './inventory-panel.js?v=guns-9';
-import { createWeapons, WEAPONS } from './weapons.js?v=guns-9';
-import { createWeaponRig } from './weapon-rig.js?v=guns-9';
-import { createSoundEffects } from './sound-effects.js?v=guns-9';
-import { createShootingRanges } from './shooting-range.js?v=guns-9';
-import { createShotEffects } from './shot-effects.js?v=guns-9';
-import { findCarSpot } from './car-summon.js?v=guns-9';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=guns-9';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=guns-9';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=loot-1';
+import { createTerrainMaterials } from './surface.js?v=loot-1';
+import { createVegetation } from './vegetation.js?v=loot-1';
+import { createAtmosphere } from './sky.js?v=loot-1';
+import { createDistantTerrain } from './distant-terrain.js?v=loot-1';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=loot-1';
+import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=loot-1';
+import { createVehicleModels } from './vehicle-models.js?v=loot-1';
+import { createCarAudio } from './car-audio.js?v=loot-1';
+import { createDrivetrain } from './drivetrain.js?v=loot-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=loot-1';
+import { createTerrainScene } from './terrain-scene.js?v=loot-1';
+import { createExplorerInput } from './input.js?v=loot-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=loot-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=loot-1';
+import { createBlobShadow } from './blob-shadows.js?v=loot-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=loot-1';
+import { createSurvivor } from './survivor-model.js?v=loot-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=loot-1';
+import { createSurvivorController } from './survivor-controller.js?v=loot-1';
+import { createDog } from './dog-model.js?v=loot-1';
+import { createDogAnimator } from './dog-animation.js?v=loot-1';
+import { createDogController } from './dog-controller.js?v=loot-1';
+import { createSkeletons } from './skeletons.js?v=loot-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=loot-1';
+import { createTumbleweeds } from './tumbleweeds.js?v=loot-1';
+import { createTyreMarks } from './tyre-marks.js?v=loot-1';
+import { createCarDust } from './car-dust.js?v=loot-1';
+import { createTreeImpostors } from './tree-impostors.js?v=loot-1';
+import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=loot-1';
+import { loadInventory, saveInventory, searchWreck, visibleGear, wreckSearched } from './inventory.js?v=loot-1';
+import { createDogGear, createSurvivorGear } from './gear-models.js?v=loot-1';
+import { createInventoryPanel } from './inventory-panel.js?v=loot-1';
+import { createWeapons, WEAPONS } from './weapons.js?v=loot-1';
+import { createWeaponRig } from './weapon-rig.js?v=loot-1';
+import { rollLoot, wreckId } from './wreck-loot.js?v=loot-1';
+import { createSoundEffects } from './sound-effects.js?v=loot-1';
+import { createShootingRanges } from './shooting-range.js?v=loot-1';
+import { createShotEffects } from './shot-effects.js?v=loot-1';
+import { findCarSpot } from './car-summon.js?v=loot-1';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=loot-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=loot-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=guns-9';
+} from './explorer-url.js?v=loot-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -327,10 +328,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=guns-9');
+    vehiclePhysics = await import('./rapier-driving.js?v=loot-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=guns-9');
-    const { plantColliders } = await import('./plant-colliders.js?v=guns-9');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=loot-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=loot-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -411,7 +412,10 @@ function start() {
     if (event.code === 'KeyF' || event.code === 'KeyG' || event.code === 'KeyC') {
       event.preventDefault();
       if (event.repeat) return;
-      if (event.code === 'KeyF') toggleDrive();
+      if (event.code === 'KeyF') {
+        if (wreckFirst()) searchNearWreck();
+        else toggleDrive();
+      }
       else if (event.code === 'KeyG') toggleFlight();
       else summonCar();
       return;
@@ -768,7 +772,9 @@ function start() {
     const atTrunk = onFoot && carMesh.visible && Math.hypot(survivor.state.x - trunk.x, survivor.state.z - trunk.z) < TRUNK_REACH &&
       Math.abs(survivor.state.y - carMesh.position.y) < 2.5;
     const dogNear = onFoot && dogRoot.visible && Math.hypot(dogRoot.position.x - survivor.state.x, dogRoot.position.z - survivor.state.z) < 4;
-    return { atTrunk, dogNear };
+    // At a wreck he has searched, its contents show too.
+    const wreck = onFoot && nearWreck && wreckSearched(inventory, nearWreck.id) ? nearWreck.id : null;
+    return { atTrunk, dogNear, wreck };
   }
   const inventoryPanel = createInventoryPanel({
     dialog: inventoryDialog,
@@ -1030,6 +1036,82 @@ function start() {
   let rangeSites = [];
   let rangeCheckAt = 0;
 
+  // Wrecks to search (src/wreck-loot.js). `nearWreck`: the wreck within reach, if any. Searched
+  // wrecks nearby show their boot, tailgate or doors open.
+  const WRECK_REACH = 1.4;
+  let nearWreck = null;
+  let wreckCheckAt = 0;
+  const openWrecks = new Map();
+  function wrecksAround(x, z, reach) {
+    const cx = Math.floor(x / CHUNK_SIZE);
+    const cz = Math.floor(z / CHUNK_SIZE);
+    const found = [];
+    for (let j = cz - reach; j <= cz + reach; j++) {
+      for (let i = cx - reach; i <= cx + reach; i++) found.push(...stream.active.get(`${i},${j}`)?.wrecks ?? []);
+    }
+    return found;
+  }
+  function updateWrecks(now) {
+    if (now < wreckCheckAt) return;
+    wreckCheckAt = now + 200;
+    const { x, y, z, mode } = survivor.state;
+    nearWreck = null;
+    if (!driving && mode !== 'fly' && survivorRoot.visible) {
+      let best = WRECK_REACH;
+      for (const wreck of wrecksAround(x, z, 1)) {
+        if (wreck.y !== undefined && Math.abs(wreck.y - y) > 2.5) continue;
+        // Distance from the wreck's outline, in its own frame.
+        const { length, width } = WRECK_TYPES[wreck.style] ?? WRECK_TYPES[1];
+        const dx = x - wreck.x;
+        const dz = z - wreck.z;
+        const cos = Math.cos(wreck.yaw);
+        const sin = Math.sin(wreck.yaw);
+        const across = Math.abs(dx * cos - dz * sin) - width / 2;
+        const along = Math.abs(dx * sin + dz * cos) - length / 2;
+        const distance = Math.hypot(Math.max(across, 0), Math.max(along, 0));
+        if (distance < best) {
+          best = distance;
+          nearWreck = { wreck, id: wreckId(wreck), centre: Math.hypot(dx, dz) };
+        }
+      }
+    }
+    // Open boots on searched wrecks in the chunks around him.
+    const keep = new Set();
+    for (const wreck of wrecksAround(x, z, 2)) {
+      const id = wreckId(wreck);
+      if (wreck.y === undefined || !wreckSearched(inventory, id)) continue;
+      keep.add(id);
+      if (!openWrecks.has(id)) {
+        const mesh = vehicleModel.opened(wreck.style);
+        mesh.position.set(wreck.x, wreck.y, wreck.z);
+        mesh.rotation.y = wreck.yaw;
+        foreground.add(mesh);
+        openWrecks.set(id, mesh);
+      }
+    }
+    for (const [id, mesh] of openWrecks) {
+      if (keep.has(id)) continue;
+      foreground.remove(mesh);
+      openWrecks.delete(id);
+    }
+  }
+  // Whether the action button searches a wreck: one is within reach and nearer than the car.
+  const wreckFirst = () => !driving && !!nearWreck &&
+    (!nearCar() || nearWreck.centre < Math.hypot(survivor.state.x - car.x, survivor.state.z - car.z));
+  function searchNearWreck() {
+    if (!nearWreck || sceneLocked() || map.open) return;
+    const { wreck, id } = nearWreck;
+    if (!wreckSearched(inventory, id)) {
+      const items = searchWreck(inventory, id, rollLoot(seed, wreck));
+      saveInventory(seed, inventory);
+      sounds.play('hinge', { x: wreck.x, y: (wreck.y ?? survivor.state.y) + 0.9, z: wreck.z });
+      wreckCheckAt = 0;
+      updateWrecks(performance.now());
+      if (!items.length) hint('Picked clean long ago');
+    }
+    openInventory();
+  }
+
   // Where he steps out: the driver's door, the passenger door, behind the car, then the roof.
   function exitSpot() {
     const sin = Math.sin(car.yaw);
@@ -1170,7 +1252,7 @@ function start() {
   function updateActionButtons() {
     const flying = survivor.state.mode === 'fly';
     const next = {
-      drive: driving ? 'Exit car' : nearCar() ? 'Get in car' : 'Call car',
+      drive: driving ? 'Exit car' : wreckFirst() ? 'Search wreck' : nearCar() ? 'Get in car' : 'Call car',
       flight: flying ? 'Land' : 'Fly',
       jump: !driving && !flying,
       altitude: !driving && flying,
@@ -1185,10 +1267,14 @@ function start() {
     if (next.flightDisabled !== actionState.flightDisabled) flightButton.disabled = next.flightDisabled;
     Object.assign(actionState, next);
   }
-  driveButton.addEventListener('click', () => {
-    if (!driving && !nearCar()) summonCar();
+  // One action button (and F): the nearest thing to do. Search a wreck, get in or out of the car,
+  // or call it.
+  function act() {
+    if (wreckFirst()) searchNearWreck();
+    else if (!driving && !nearCar()) summonCar();
     else toggleDrive();
-  });
+  }
+  driveButton.addEventListener('click', act);
   flightButton.addEventListener('click', toggleFlight);
   let jumpRequested = false;
   jumpButton.addEventListener('pointerdown', event => {
@@ -1763,6 +1849,7 @@ function start() {
         rangeSites = roadsideStopsNearChunk(Math.floor(survivor.state.x / CHUNK_SIZE), Math.floor(survivor.state.z / CHUNK_SIZE), seed, region);
       }
       ranges.update(rangeSites, { x: survivor.state.x, z: survivor.state.z, onFoot: !driving && survivor.state.mode !== 'fly' });
+      updateWrecks(now);
     }
     tumbleweeds.update(x, z, inPhoto() || paused ? 0 : delta, windTime / 1000, groundAt, graphics.wildlife);
     carShadow.place({ x: car.x, y: carMesh.position.y + 0.3, z: car.z, yaw: car.yaw, ground: groundAt,

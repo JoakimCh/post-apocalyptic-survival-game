@@ -2,7 +2,8 @@
 //
 // The body has fixed slots, all visible on him: a pistol, a rifle, four magazine pouches (each
 // takes a pistol or a rifle magazine), a backpack and the lantern. The dog can wear saddlebags.
-// The backpack and saddlebags hold loose items in a few slots each; the trunk holds more.
+// The backpack and saddlebags hold loose items in a few slots each; the trunk holds more. Wrecks
+// he has searched keep what he left in them (`wrecks`, by wreck id; see src/wreck-loot.js).
 //
 // Rules: an item can go into an empty body slot anywhere; changing what fills a body slot (a
 // swap), taking the backpack off, or reaching into the trunk needs him at the trunk. The
@@ -29,6 +30,9 @@ export const ITEMS = {
 };
 export const MAG_POUCHES = 4;
 export const TRUNK_SLOTS = 24;
+export const WRECK_SLOTS = 8;
+// Searched wrecks remembered per world; the oldest are forgotten past this many.
+const WRECKS_REMEMBERED = 600;
 const VERSION = 3;
 
 let nextId = 1;
@@ -45,9 +49,9 @@ export function createItem(type, extra = {}) {
 }
 
 // A new survivor: a loaded pistol and rifle, two spare magazines for each in the pouches, a small
-// backpack with water, food and bandages, and the lantern. The trunk holds three more pistol and
-// two more rifle magazines, a larger backpack, the dog's saddlebags and supplies. There are no
-// loose rounds: ammunition comes as loaded magazines, and an empty one is used up.
+// backpack with water, food and bandages, and the lantern. The trunk holds one more magazine for
+// each gun, a larger backpack, the dog's saddlebags and supplies. There are no loose rounds:
+// ammunition comes as loaded magazines, found in wrecks, and an empty one is used up.
 export function startingInventory() {
   return {
     version: VERSION,
@@ -61,8 +65,9 @@ export function startingInventory() {
       lantern: createItem('lantern'),
     },
     dog: { saddlebags: null },
+    wrecks: {},
     trunk: [
-      createItem('pistol-mag'), createItem('pistol-mag'), createItem('pistol-mag'), createItem('rifle-mag'), createItem('rifle-mag'),
+      createItem('pistol-mag'), createItem('rifle-mag'),
       createItem('large-backpack'), createItem('saddlebags', { contents: [createItem('dog-food', { count: 2 })] }),
       createItem('canned-food', { count: 4 }), createItem('water', { count: 2 }), createItem('fuel-can'), createItem('tools'),
     ],
@@ -71,30 +76,46 @@ export function startingInventory() {
 
 // A place an item can be: { area: 'body', slot: 'pistol' | 'rifle' | 'backpack' | 'lantern' },
 // { area: 'body', slot: 'mag', index }, { area: 'dog', slot: 'saddlebags' }, or a list position
-// { area: 'pack' | 'saddle' | 'trunk', index } (an index past the end means a free slot).
-function list(state, area) {
+// { area: 'pack' | 'saddle' | 'trunk', index } (an index past the end means a free slot), or
+// { area: 'wreck', id, index } in a searched wreck.
+function list(state, { area, id }) {
   if (area === 'pack') return state.body.backpack?.contents ?? null;
   if (area === 'saddle') return state.dog.saddlebags?.contents ?? null;
   if (area === 'trunk') return state.trunk;
+  if (area === 'wreck') return state.wrecks?.[id] ?? null;
   return null;
 }
 function capacity(state, area) {
   if (area === 'pack') return ITEMS[state.body.backpack?.type]?.capacity ?? 0;
   if (area === 'saddle') return ITEMS[state.dog.saddlebags?.type]?.capacity ?? 0;
   if (area === 'trunk') return TRUNK_SLOTS;
+  if (area === 'wreck') return WRECK_SLOTS;
   return 0;
+}
+
+// Whether he has searched wreck `id`, and searching it: `loot` (a fresh roll) becomes what it
+// holds, the first time only.
+export const wreckSearched = (state, id) => !!state.wrecks?.[id];
+export function searchWreck(state, id, loot) {
+  state.wrecks ??= {};
+  if (!state.wrecks[id]) {
+    state.wrecks[id] = loot;
+    const ids = Object.keys(state.wrecks);
+    for (const old of ids.slice(0, Math.max(0, ids.length - WRECKS_REMEMBERED))) delete state.wrecks[old];
+  }
+  return state.wrecks[id];
 }
 export function itemAt(state, place) {
   if (place.area === 'body') return place.slot === 'mag' ? state.body.mags[place.index] ?? null : state.body[place.slot] ?? null;
   if (place.area === 'dog') return state.dog[place.slot] ?? null;
-  return list(state, place.area)?.[place.index] ?? null;
+  return list(state, place)?.[place.index] ?? null;
 }
 function put(state, place, item) {
   if (place.area === 'body' && place.slot === 'mag') state.body.mags[place.index] = item;
   else if (place.area === 'body') state.body[place.slot] = item;
   else if (place.area === 'dog') state.dog[place.slot] = item;
   else {
-    const items = list(state, place.area);
+    const items = list(state, place);
     if (item) {
       if (place.index < items.length) items[place.index] = item;
       else items.push(item);
@@ -103,22 +124,24 @@ function put(state, place, item) {
 }
 
 const slotOf = place => place.area === 'body' ? place.slot : place.area === 'dog' ? place.slot : null;
-const isList = place => place.area === 'pack' || place.area === 'saddle' || place.area === 'trunk';
+const isList = place => place.area === 'pack' || place.area === 'saddle' || place.area === 'trunk' || place.area === 'wreck';
 
 // Whether `item` may sit at `place`.
 function fits(state, item, place) {
   const spec = ITEMS[item.type];
   const slot = slotOf(place);
   if (slot) return spec.slot === slot;
-  if (!list(state, place.area)) return false;
-  // A bag never goes inside itself or another bag; bulky things only fit in the trunk.
-  if (place.area !== 'trunk' && spec.bulky) return false;
+  if (!list(state, place)) return false;
+  // A bag never goes inside itself or another bag; bulky things only fit in the trunk (or are
+  // left in a wreck).
+  if (place.area !== 'trunk' && place.area !== 'wreck' && spec.bulky) return false;
   return true;
 }
 
 // Whether the survivor can reach a place, given where he is.
-function reachable(state, place, { atTrunk = false, dogNear = false } = {}) {
+function reachable(state, place, { atTrunk = false, dogNear = false, wreck = null } = {}) {
   if (place.area === 'trunk') return atTrunk;
+  if (place.area === 'wreck') return place.id === wreck;
   if (place.area === 'saddle' || place.area === 'dog') return dogNear || atTrunk;
   return true;
 }
@@ -128,9 +151,10 @@ function reachable(state, place, { atTrunk = false, dogNear = false } = {}) {
 export function moveItem(state, from, to, context = {}) {
   const item = itemAt(state, from);
   if (!item) return { ok: false, reason: 'Nothing there' };
-  if (from.area === to.area && from.slot === to.slot && from.index === to.index) return { ok: false, reason: 'Already there' };
+  if (from.area === to.area && from.slot === to.slot && from.index === to.index && from.id === to.id) return { ok: false, reason: 'Already there' };
   if (!reachable(state, from, context) || !reachable(state, to, context)) {
-    return { ok: false, reason: from.area === 'trunk' || to.area === 'trunk' ? 'Go to the trunk of the car' : 'The dog must be beside you' };
+    const where = [from.area, to.area];
+    return { ok: false, reason: where.includes('trunk') ? 'Go to the trunk of the car' : where.includes('wreck') ? 'Go back to the wreck' : 'The dog must be beside you' };
   }
   const target = itemAt(state, to);
   if (!fits(state, item, to)) return { ok: false, reason: `The ${ITEMS[item.type].name.toLowerCase()} does not fit there` };
@@ -160,7 +184,7 @@ export function moveItem(state, from, to, context = {}) {
     return { ok: true };
   }
   if (isList(to)) {
-    const items = list(state, to.area);
+    const items = list(state, to);
     if (items.length >= capacity(state, to.area)) return { ok: false, reason: 'No room' };
     // Remove before adding, so an item moved within the same list keeps the right index.
     put(state, from, null);
@@ -244,6 +268,11 @@ function validState(state) {
   return [pistol, rifle, ...mags, backpack, lantern, state.dog.saddlebags ?? null].every(item => valid(item)) &&
     state.trunk.every(item => item && valid(item));
 }
+// Searched wrecks are a side record: bad data there forgets them rather than his gear.
+function validWrecks(wrecks) {
+  return !!wrecks && typeof wrecks === 'object' && !Array.isArray(wrecks) &&
+    Object.values(wrecks).every(items => Array.isArray(items) && items.length <= WRECK_SLOTS && items.every(item => item && valid(item)));
+}
 
 // The saved inventory for this world, or a new one. Storage can be missing or blocked.
 export function loadInventory(seed, storage = globalThis.localStorage) {
@@ -251,7 +280,10 @@ export function loadInventory(seed, storage = globalThis.localStorage) {
     const raw = storage?.getItem(storageKey(seed));
     if (raw) {
       const state = JSON.parse(raw);
-      if (validState(state)) return state;
+      if (validState(state)) {
+        if (!validWrecks(state.wrecks)) state.wrecks = {};
+        return state;
+      }
     }
   } catch { /* private mode or corrupt data: start fresh */ }
   return startingInventory();

@@ -1,14 +1,14 @@
-import { galleryPropColliders } from './city-gallery.js?v=guns-9';
-import { createCityStreet } from './city-street.js?v=guns-9';
+import { galleryPropColliders } from './city-gallery.js?v=loot-1';
+import { createCityStreet } from './city-street.js?v=loot-1';
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=guns-9';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=guns-9';
-import { createTownBatches } from './town-batches.js?v=guns-9';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=guns-9';
-import { ChunkStream } from './stream.js?v=guns-9';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=guns-9';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=loot-1';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=loot-1';
+import { createTownBatches } from './town-batches.js?v=loot-1';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=loot-1';
+import { ChunkStream } from './stream.js?v=loot-1';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=loot-1';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=guns-9', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=loot-1', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.
