@@ -1,0 +1,231 @@
+// What the survivor carries, what the dog carries, and what waits in the car's trunk.
+//
+// The body has fixed slots, all visible on him: a pistol, a rifle, four magazine pouches (each
+// takes a pistol or a rifle magazine), a backpack and the lantern. The dog can wear saddlebags.
+// The backpack and saddlebags hold loose items in a few slots each; the trunk holds more.
+//
+// Rules: an item can go into an empty body slot anywhere; changing what fills a body slot (a
+// swap), taking the backpack off, or reaching into the trunk needs him at the trunk. The
+// saddlebags need the dog beside him. Bulky things (guns, bags, fuel cans) never fit in a bag.
+//
+// Saved per world in the browser's local storage. Plain data only: no three.js, so it can be
+// tested in Node.
+
+export const ITEMS = {
+  pistol: { name: 'Pistol', slot: 'pistol', weight: 1.0, bulky: true },
+  rifle: { name: 'Rifle', slot: 'rifle', weight: 3.6, bulky: true },
+  'pistol-mag': { name: 'Pistol magazine', slot: 'mag', weight: 0.25, rounds: 15 },
+  'rifle-mag': { name: 'Rifle magazine', slot: 'mag', weight: 0.45, rounds: 30 },
+  'small-backpack': { name: 'Small backpack', slot: 'backpack', weight: 1.0, capacity: 6, bulky: true },
+  'large-backpack': { name: 'Large backpack', slot: 'backpack', weight: 1.8, capacity: 10, bulky: true },
+  saddlebags: { name: 'Saddlebags', slot: 'saddlebags', weight: 0.8, capacity: 4, bulky: true },
+  lantern: { name: 'Lantern', slot: 'lantern', weight: 0.8 },
+  'pistol-ammo': { name: 'Pistol rounds', weight: 0.012, stack: 50 },
+  'rifle-ammo': { name: 'Rifle rounds', weight: 0.024, stack: 40 },
+  'canned-food': { name: 'Canned food', weight: 0.4, stack: 4 },
+  water: { name: 'Water bottle', weight: 1.0, stack: 2 },
+  bandage: { name: 'Bandages', weight: 0.05, stack: 6 },
+  'dog-food': { name: 'Dog food', weight: 0.5, stack: 4 },
+  'fuel-can': { name: 'Fuel can', weight: 5.0, bulky: true },
+  tools: { name: 'Tool roll', weight: 1.6 },
+};
+export const MAG_POUCHES = 4;
+export const TRUNK_SLOTS = 24;
+const VERSION = 1;
+
+let nextId = 1;
+export function createItem(type, extra = {}) {
+  const spec = ITEMS[type];
+  if (!spec) throw new Error(`Unknown item ${type}`);
+  const item = { id: `i${Date.now().toString(36)}${(nextId++).toString(36)}`, type };
+  if (spec.stack) item.count = extra.count ?? 1;
+  if (spec.rounds) item.rounds = extra.rounds ?? spec.rounds;
+  if (spec.capacity) item.contents = extra.contents ?? [];
+  return item;
+}
+
+// A new survivor: a pistol with two magazines, a small backpack with water, food and bandages,
+// and the lantern. The trunk holds a rifle, its magazines, a larger backpack, the dog's
+// saddlebags, ammunition and supplies.
+export function startingInventory() {
+  return {
+    version: VERSION,
+    body: {
+      pistol: createItem('pistol'),
+      rifle: null,
+      mags: [createItem('pistol-mag'), createItem('pistol-mag'), null, null],
+      backpack: createItem('small-backpack', { contents: [
+        createItem('water', { count: 2 }), createItem('canned-food', { count: 2 }), createItem('bandage', { count: 3 }),
+      ] }),
+      lantern: createItem('lantern'),
+    },
+    dog: { saddlebags: null },
+    trunk: [
+      createItem('rifle'), createItem('rifle-mag'), createItem('rifle-mag'), createItem('rifle-mag'),
+      createItem('large-backpack'), createItem('saddlebags', { contents: [createItem('dog-food', { count: 2 })] }),
+      createItem('pistol-ammo', { count: 50 }), createItem('rifle-ammo', { count: 40 }),
+      createItem('canned-food', { count: 4 }), createItem('water', { count: 2 }), createItem('fuel-can'), createItem('tools'),
+    ],
+  };
+}
+
+// A place an item can be: { area: 'body', slot: 'pistol' | 'rifle' | 'backpack' | 'lantern' },
+// { area: 'body', slot: 'mag', index }, { area: 'dog', slot: 'saddlebags' }, or a list position
+// { area: 'pack' | 'saddle' | 'trunk', index } (an index past the end means a free slot).
+function list(state, area) {
+  if (area === 'pack') return state.body.backpack?.contents ?? null;
+  if (area === 'saddle') return state.dog.saddlebags?.contents ?? null;
+  if (area === 'trunk') return state.trunk;
+  return null;
+}
+function capacity(state, area) {
+  if (area === 'pack') return ITEMS[state.body.backpack?.type]?.capacity ?? 0;
+  if (area === 'saddle') return ITEMS[state.dog.saddlebags?.type]?.capacity ?? 0;
+  if (area === 'trunk') return TRUNK_SLOTS;
+  return 0;
+}
+export function itemAt(state, place) {
+  if (place.area === 'body') return place.slot === 'mag' ? state.body.mags[place.index] ?? null : state.body[place.slot] ?? null;
+  if (place.area === 'dog') return state.dog[place.slot] ?? null;
+  return list(state, place.area)?.[place.index] ?? null;
+}
+function put(state, place, item) {
+  if (place.area === 'body' && place.slot === 'mag') state.body.mags[place.index] = item;
+  else if (place.area === 'body') state.body[place.slot] = item;
+  else if (place.area === 'dog') state.dog[place.slot] = item;
+  else {
+    const items = list(state, place.area);
+    if (item) {
+      if (place.index < items.length) items[place.index] = item;
+      else items.push(item);
+    } else items.splice(place.index, 1);
+  }
+}
+
+const slotOf = place => place.area === 'body' ? place.slot : place.area === 'dog' ? place.slot : null;
+const isList = place => place.area === 'pack' || place.area === 'saddle' || place.area === 'trunk';
+
+// Whether `item` may sit at `place`.
+function fits(state, item, place) {
+  const spec = ITEMS[item.type];
+  const slot = slotOf(place);
+  if (slot) return spec.slot === slot;
+  if (!list(state, place.area)) return false;
+  // A bag never goes inside itself or another bag; bulky things only fit in the trunk.
+  if (place.area !== 'trunk' && spec.bulky) return false;
+  return true;
+}
+
+// Whether the survivor can reach a place, given where he is.
+function reachable(state, place, { atTrunk = false, dogNear = false } = {}) {
+  if (place.area === 'trunk') return atTrunk;
+  if (place.area === 'saddle' || place.area === 'dog') return dogNear || atTrunk;
+  return true;
+}
+
+// Moves the item at `from` to `to`. Returns { ok, reason }. On success the state has changed
+// in place. Stacks of the same kind merge; an occupied body slot swaps, at the trunk only.
+export function moveItem(state, from, to, context = {}) {
+  const item = itemAt(state, from);
+  if (!item) return { ok: false, reason: 'Nothing there' };
+  if (from.area === to.area && from.slot === to.slot && from.index === to.index) return { ok: false, reason: 'Already there' };
+  if (!reachable(state, from, context) || !reachable(state, to, context)) {
+    return { ok: false, reason: from.area === 'trunk' || to.area === 'trunk' ? 'Go to the trunk of the car' : 'The dog must be beside you' };
+  }
+  if (!fits(state, item, to)) return { ok: false, reason: `The ${ITEMS[item.type].name.toLowerCase()} does not fit there` };
+  // Taking off the backpack or saddlebags (rather than swapping them) happens at the trunk too.
+  if ((from.slot === 'backpack' || from.slot === 'saddlebags') && !context.atTrunk) {
+    return { ok: false, reason: 'Change bags at the trunk of the car' };
+  }
+  // A bag cannot be moved into its own contents.
+  if (to.area === 'pack' && item === state.body.backpack) return { ok: false, reason: 'A bag cannot go inside itself' };
+  if (to.area === 'saddle' && item === state.dog.saddlebags) return { ok: false, reason: 'A bag cannot go inside itself' };
+  const target = itemAt(state, to);
+  const spec = ITEMS[item.type];
+  if (target && target.type === item.type && spec.stack) {
+    const room = spec.stack - target.count;
+    if (room <= 0) return { ok: false, reason: 'That stack is full' };
+    const moved = Math.min(room, item.count);
+    target.count += moved;
+    item.count -= moved;
+    if (!item.count) put(state, from, null);
+    return { ok: true };
+  }
+  if (target) {
+    // Swapping what fills a body slot is done at the trunk; in a list, items trade places.
+    if (!isList(to) && !context.atTrunk) return { ok: false, reason: 'Swap gear at the trunk of the car' };
+    if (!fits(state, target, from)) return { ok: false, reason: `The ${ITEMS[target.type].name.toLowerCase()} has nowhere to go` };
+    put(state, to, item);
+    put(state, from, target);
+    return { ok: true };
+  }
+  if (isList(to)) {
+    const items = list(state, to.area);
+    if (items.length >= capacity(state, to.area)) return { ok: false, reason: 'No room' };
+    // Remove before adding, so an item moved within the same list keeps the right index.
+    put(state, from, null);
+    items.push(item);
+    return { ok: true };
+  }
+  put(state, from, null);
+  put(state, to, item);
+  return { ok: true };
+}
+
+// The weight he carries, in kilograms, for running and stamina later.
+export function carriedWeight(state) {
+  const weigh = item => item ? ITEMS[item.type].weight * (item.count ?? 1) + (item.contents ?? []).reduce((sum, inner) => sum + weigh(inner), 0) : 0;
+  const { pistol, rifle, mags, backpack, lantern } = state.body;
+  return [pistol, rifle, ...mags, backpack, lantern].reduce((sum, item) => sum + weigh(item), 0);
+}
+
+// What the body shows, for the gear models: which slots are filled, and with what.
+export function visibleGear(state) {
+  return {
+    pistol: !!state.body.pistol,
+    rifle: !!state.body.rifle,
+    mags: state.body.mags.map(mag => mag?.type ?? null),
+    backpack: state.body.backpack?.type ?? null,
+    lantern: !!state.body.lantern,
+    saddlebags: !!state.dog.saddlebags,
+  };
+}
+
+// ---- Saving -------------------------------------------------------------------------------
+
+const storageKey = seed => `wasteland-inventory-v${VERSION}:${seed}`;
+
+function valid(item, depth = 0) {
+  if (item === null) return true;
+  if (!item || typeof item !== 'object' || !ITEMS[item.type] || typeof item.id !== 'string') return false;
+  if (item.contents && (depth > 0 || !Array.isArray(item.contents) || !item.contents.every(inner => valid(inner, 1) && inner))) return false;
+  return true;
+}
+function validState(state) {
+  if (!state || state.version !== VERSION || !state.body || !state.dog || !Array.isArray(state.trunk)) return false;
+  const { pistol, rifle, mags, backpack, lantern } = state.body;
+  if (!Array.isArray(mags) || mags.length !== MAG_POUCHES) return false;
+  return [pistol, rifle, ...mags, backpack, lantern, state.dog.saddlebags ?? null].every(item => valid(item)) &&
+    state.trunk.every(item => item && valid(item));
+}
+
+// The saved inventory for this world, or a new one. Storage can be missing or blocked.
+export function loadInventory(seed, storage = globalThis.localStorage) {
+  try {
+    const raw = storage?.getItem(storageKey(seed));
+    if (raw) {
+      const state = JSON.parse(raw);
+      if (validState(state)) return state;
+    }
+  } catch { /* private mode or corrupt data: start fresh */ }
+  return startingInventory();
+}
+
+export function saveInventory(seed, state, storage = globalThis.localStorage) {
+  try {
+    storage?.setItem(storageKey(seed), JSON.stringify(state));
+    return true;
+  } catch {
+    return false;
+  }
+}
