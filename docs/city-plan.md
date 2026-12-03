@@ -73,7 +73,7 @@ In abandoned cities, `law` can instead give a pre-collapse police station: a lar
    - **Cost.** About 1,800 buildings per seed; laying out every settlement's lots takes about 0.3 s in total, spread over the chunks that load them. Beyond 240 m a town site draws one batch of plain boxes and roofs instead of its textured walls, details and signs. Over the middle of the largest city a frame takes about 230 draw calls (380 without the far batches), about 100 seen from 500 m out, and about 75 in open country.
 4. **Street dressing.** Lamps, sidewalks, wrecks, fences, rubble, drifts and trees, scaled by the profile's `condition`, `sand`, `greenery` and `power`. The city lighting already keeps only the nearest 8 lamps lit, so many cities cost no more than one.
 5. **New building types and landmarks.** Houses, shops with awnings, warehouses, a church, a school, and the landmarks in the table.
-6. **Distance and performance.** The plain far batches are in place (step 3). Still to do: windows on the far boxes, fewer materials per site up close, and a check of frame time on the tablet.
+6. **Distance and performance.** The plain far batches are in place (step 3). [Building performance](building-performance.md) has the benchmark, its results on a desktop and a phone, and the open choices: shared designs or modules in `BatchedMesh`, hidden faces, a middle level of detail.
 
 ## Open questions
 
