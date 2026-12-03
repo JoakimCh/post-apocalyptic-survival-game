@@ -49,6 +49,27 @@ A weak desktop (Brave on Linux, 1920×978) and an Android phone (Brave, 768×138
 
 Both devices support `WEBGL_multi_draw`, which `BatchedMesh` needs for its fast path.
 
+### With ten types, a large pool and storey modules (Android tablet, Brave, 1920×967)
+
+The town of ten types, 400 buildings, Wait for GPU on:
+
+| Mode | Frame ms | p95 ms | CPU ms | Draws | k triangles | Build ms | MB |
+|---|---|---|---|---|---|---|---|
+| `sites` | 53.7 | 111.8 | 12.9 | 422 | 606 | 587 | 10.3 |
+| `sites-lod` (game today) | 20.0 | 43.0 | 6.9 | 119 | 58 | 724 | 10.4 |
+| `area` | 61.3 | 116.0 | 2.5 | 9 | 1151 | 595 | 9.5 |
+| `merged` | 44.0 | 92.9 | 8.5 | 161 | 660 | 1221 | 156.7 |
+| `batched` | 47.9 | 109.4 | 7.9 | 8 | 564 | 1593 | 156.5 |
+| `batched-templates` | 47.4 | 104.6 | 7.7 | 8 | 647 | 124 | 6.8 |
+| `batched-templates-lod` (16 designs) | **16.2** | **28.7** | 4.2 | 7 | 70 | 118 | 6.9 |
+| `instanced-templates` | 85.5 | 166.0 | 5.1 | 73 | 1008 | 58 | 7.2 |
+| `batched-pool-lod` (48 designs, tinted) | 17.0 | 29.7 | 4.3 | 7 | 67 | 236 | 20.0 |
+| `batched-modules-lod` (storey modules, tinted) | 18.1 | 34.8 | 4.7 | 7 | 56 | 670 | 59.4 |
+
+- **A larger pool costs almost nothing in speed**: 48 tinted designs run within 1 ms of 16 designs, at 20 MB instead of 7.
+- **Storey modules are a little slower** (about 2 ms more per frame, a higher p95) because each building is three or more instances to cull and sort, and they take the most memory (59 MB) and build time of the three. Their variety is the largest.
+- **All three beat the game today** (20.0 ms, p95 43 ms): the stutter (p95) drops by a quarter to a third.
+
 ## What it shows
 
 - **Far boxes are the biggest gain.** Every mode without them runs at roughly half the frame rate. They cut triangles about ten times.
@@ -66,7 +87,7 @@ Sharing means many buildings use the same geometry. In the benchmark, 400 buildi
 2. **Shared modules**: a ground floor, repeated middle storeys and a roof, each from a small set, in fixed widths. Thousands of combinations, but the generator must be restructured so modules fit together, and damage becomes a few variants per module.
 3. **A mix**: standard types (fuel stations, motels, apartment blocks) share designs; landmarks stay unique.
 
-Not decided yet. The benchmark now has `batched-pool-lod` (option 1) and `batched-modules-lod` (option 2), so the look and speed can be compared on the phone.
+Not decided yet. On the tablet, a pool of 48 tinted designs (option 1) is nearly as fast as 16 designs; storey modules (option 2) cost about 2 ms more per frame and three times the memory, for the most variety. Both beat the game today.
 
 ## Other ways to save, not yet measured
 
