@@ -11,14 +11,31 @@ test('test states and reserved cities reproduce from the seed and leave open cou
     const world = createWorldDefinition(seed);
     assert.deepEqual(world, createWorldDefinition(seed));
     assert.equal(world.states.length, 5);
-    assert.ok(worldCities(world).length >= 6);
-    assert.equal(new Set(worldCities(world).map(city => city.name)).size, worldCities(world).length);
+    const all = worldCities(world);
+    assert.ok(all.length >= 30 && all.length <= 70, `${all.length} settlements`);
+    assert.equal(new Set(all.map(city => city.name)).size, all.length);
+    assert.equal(new Set(all.map(city => city.id)).size, all.length);
+    // Big cities are few; most settlements are towns and hamlets on the highways.
+    assert.ok(all.filter(city => city.profile.size === 'city').length <= 10);
+    assert.ok(world.towns.length > 0);
     for (const [i, state] of world.states.entries()) {
-      assert.ok(state.cities.length >= 1);
+      assert.ok(state.cities.length >= 2);
+      assert.equal(state.cities[0].profile.size, 'city');
       for (const city of state.cities) {
         const { u, v } = city;
         assert.equal(stateAt(world, u, v), state);
         assert.equal(citySiteAt(world, u, v), city);
+        if (city.kind) {
+          // A town lies on its highways, clear of water, passes and ridge roads in the cells it touches.
+          const us = Number.isInteger(u) ? [u - 1, u] : [Math.floor(u)];
+          const vs = Number.isInteger(v) ? [v - 1, v] : [Math.floor(v)];
+          assert.ok(Number.isInteger(u) || Number.isInteger(v));
+          for (const cu of us) for (const cv of vs) {
+            const cell = mosaicCellAt(cu + 0.5, cv + 0.5, seed);
+            assert.ok(!cell.reservoir && !cell.pass && !cell.traverse, `${city.id} ${cu},${cv}`);
+          }
+          continue;
+        }
         const cell = mosaicCellAt(u, v, seed);
         assert.equal(cell.reservoir, false);
         assert.equal(cell.missingU, null);
@@ -35,9 +52,11 @@ test('test states and reserved cities reproduce from the seed and leave open cou
   assert.notDeepEqual(createWorldDefinition(seeds[0]).states, createWorldDefinition(seeds[1]).states);
 });
 
-test('city sites reserve level ground and leave the surrounding roads intact', () => {
+test('settlements keep the land natural unless levelled, and meet their highways at road height', () => {
   for (const seed of seeds) {
     const world = createWorldDefinition(seed);
+    let levelled = 0;
+    let natural = 0;
     for (const city of worldCities(world)) {
       const sample = (u, v, definition) => {
         const { x, z } = worldAtRegion(u, v, seed);
@@ -48,23 +67,40 @@ test('city sites reserve level ground and leave the surrounding roads intact', (
       assert.equal(center.city.id, city.id);
       assert.equal(center.submerged, false);
       const flat = city.shelf.flat * 0.9;
-      for (const [dx, dz] of [[0.8, -0.4], [-0.7, 0.55], [0.5, 0.7]]) {
-        assert.equal(terrainAt(city.x + dx * flat, city.z + dz * flat, seed, world).height, center.height);
+      const heights = [[0.8, -0.4], [-0.7, 0.55], [0.5, 0.7]]
+        .map(([dx, dz]) => terrainAt(city.x + dx * flat, city.z + dz * flat, seed, world).height);
+      if (city.profile.ground === 'levelled') {
+        levelled++;
+        for (const height of heights) assert.equal(height, center.height);
+      } else {
+        natural++;
+        assert.equal(city.kind ? city.profile.ground : 'natural', 'natural');
       }
-      if (city.profile.size === 'city') {
-        // A city's shelf stays clear of the highways around its cell.
+      if (!city.kind) {
+        // A levelled shelf stays clear of the highways around its cell; a natural city only needs
+        // its streets clear of them.
         const edges = [city.u - city.cellU, city.cellU + 1 - city.u, city.v - city.cellV, city.cellV + 1 - city.v];
-        assert.ok(Math.min(...edges) * 1152 > city.shelf.edge + 30, city.id);
+        const room = city.profile.ground === 'levelled' ? city.shelf.edge + 30 : city.shelf.flat;
+        assert.ok(Math.min(...edges) * 1152 > room, city.id);
         const road = sample(city.cellU, city.v, world);
         assert.ok(road.roadDistance < 0.001);
-        assert.equal(road.height, sample(city.cellU, city.v, { kind: 'mosaic' }).height);
+        assert.ok(Math.abs(road.height - sample(city.cellU, city.v, { kind: 'mosaic' }).height) < 0.02, city.id);
       } else {
-        // A town beside its highway meets the road at the road's own height.
-        const road = terrainAt(city.junction.x, city.junction.z, seed, world);
-        assert.ok(road.roadDistance < 0.01);
-        assert.ok(Math.abs(road.height - terrainAt(city.junction.x, city.junction.z, seed, { kind: 'mosaic' }).height) < 0.3);
+        // A town's main street is the highway. Its hills settle through town and it rejoins its
+        // own height beyond the town's edge.
+        assert.ok(terrainAt(city.junction.x, city.junction.z, seed, world).roadDistance < 0.01);
+        for (const [du, dv] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          let step = city.shelf.edge / 1152;
+          const point = () => worldAtRegion(city.u + du * step, city.v + dv * step, seed);
+          while (Math.hypot(point().x - city.x, point().z - city.z) < city.shelf.edge + 5) step += 0.01;
+          const road = sample(city.u + du * step, city.v + dv * step, world);
+          if (road.roadDistance > 0.01) continue;
+          assert.ok(Math.abs(road.height - sample(city.u + du * step, city.v + dv * step, { kind: 'mosaic' }).height) < 0.01, city.id);
+        }
       }
     }
+    // Natural ground is the rule; levelled shelves are the exception.
+    assert.ok(levelled >= 1 && natural > 4 * levelled, `${levelled} levelled, ${natural} natural`);
   }
 });
 
@@ -95,23 +131,27 @@ test('mapped roads connect the test states across unassigned cells', () => {
   }
 });
 
-test('city streets and spokes are pavement, level from side to side', () => {
-  const seed = seeds[0];
-  const world = createWorldDefinition(seed);
-  for (const city of worldCities(world)) {
-    for (const street of city.streets) {
-      const length = Math.hypot(street.x1 - street.x0, street.z1 - street.z0);
-      const ux = (street.x1 - street.x0) / length;
-      const uz = (street.z1 - street.z0) / length;
-      for (let t = 0.1; t < 0.95; t += 0.2) {
-        const x = street.x0 + (street.x1 - street.x0) * t;
-        const z = street.z0 + (street.z1 - street.z0) * t;
-        const ground = terrainAt(x, z, seed, world);
-        assert.ok(ground.roadDistance < 1, `${city.id} ${street.kind} ${ground.roadDistance}`);
-        assert.ok(ground.street.distance <= ground.roadDistance + 1e-9);
-        const left = terrainAt(x - uz * 2.5, z + ux * 2.5, seed, world).height;
-        const right = terrainAt(x + uz * 2.5, z - ux * 2.5, seed, world).height;
-        assert.ok(Math.abs(left - right) < 0.35, `${city.id} ${street.kind} tilt ${left - right}`);
+test('city and town streets are pavement, level from side to side', () => {
+  for (const seed of seeds) {
+    const world = createWorldDefinition(seed);
+    for (const city of worldCities(world)) {
+      for (const street of city.streets) {
+        const length = Math.hypot(street.x1 - street.x0, street.z1 - street.z0);
+        const ux = (street.x1 - street.x0) / length;
+        const uz = (street.z1 - street.z0) / length;
+        for (let t = 0.1; t < 0.95; t += 0.2) {
+          const x = street.x0 + (street.x1 - street.x0) * t;
+          const z = street.z0 + (street.z1 - street.z0) * t;
+          const ground = terrainAt(x, z, seed, world);
+          assert.ok(ground.roadDistance < 1, `${city.id} ${street.kind} ${ground.roadDistance}`);
+          // Where a town street crosses its highway, the highway is the nearer road.
+          if (ground.street.distance > ground.roadDistance + 1e-9) continue;
+          // A spoke takes on the highway's rolling grade over its last stretch, like any T-junction.
+          if (street.kind === 'spoke' && (1 - t) * length < 50) continue;
+          const left = terrainAt(x - uz * 2.5, z + ux * 2.5, seed, world).height;
+          const right = terrainAt(x + uz * 2.5, z - ux * 2.5, seed, world).height;
+          assert.ok(Math.abs(left - right) < 0.35, `${city.id} ${street.kind} tilt ${left - right}`);
+        }
       }
     }
   }

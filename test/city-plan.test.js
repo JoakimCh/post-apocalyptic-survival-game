@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CELL, meeting, planCity } from '../src/city-plan.js';
+import { CELL, meeting, planCity, planTown } from '../src/city-plan.js';
 import { mosaicCellAt, mosaicRoadOpen } from '../src/mosaic-layout.js';
-import { REGION_SIZE, regionAtWorld } from '../src/terrain.js';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from '../src/terrain.js';
 
 const touches = (p, q) => meeting(p, q) !== null;
 
@@ -88,4 +88,94 @@ test('city profiles stay in range and can be fixed by hand', () => {
     }
     if (p.settled !== 'rebuilding') assert.ok(!p.services.includes('sheriff'));
   }
+});
+
+// Highway crossings and points along highways where a town could stand.
+function* townSites(seed) {
+  for (let v = -4; v <= 4; v++) {
+    for (let u = -4; u <= 4; u++) {
+      const open = [[0.5, 0, true], [-0.5, 0, true], [0, 0.5, false], [0, -0.5, false]]
+        .filter(([du, dv, acrossX]) => mosaicRoadOpen(u + du, v + dv, acrossX, seed)).length;
+      if (open >= 3) yield { kind: 'junction', u, v };
+      if (mosaicRoadOpen(u + 0.5, v, true, seed)) yield { kind: 'roadside', u: u + 0.4, v, acrossX: true };
+      if (mosaicRoadOpen(u, v + 0.5, false, seed)) yield { kind: 'roadside', u, v: v + 0.6, acrossX: false };
+    }
+  }
+}
+
+test('towns lie across their highways and every street reaches one', () => {
+  for (const seed of [20261201, -71]) {
+    let sites = 0;
+    for (const site of townSites(seed)) {
+      sites++;
+      const town = planTown(seed, site);
+      assert.deepEqual(town, planTown(seed, site));
+      assert.equal(town.profile.ground, 'natural');
+      assert.equal(town.profile.layout, site.kind);
+      assert.ok(['town', 'hamlet'].includes(town.profile.size));
+      assert.ok(town.streets.length > 0 && town.highways.length > 0);
+      assert.ok(town.profile.connections.length >= (site.kind === 'junction' ? 3 : 2));
+      const label = `${seed} ${site.kind} ${site.u},${site.v}`;
+      for (const street of town.streets) {
+        assert.ok(Math.hypot(street.x1 - street.x0, street.z1 - street.z0) > 0.5, label);
+        if (street.chain) {
+          continue;
+        }
+        // A side street crosses its highway, square to it. (Near a junction it may cross the other
+        // highway as well, at whatever angle.)
+        const sx = street.x1 - street.x0;
+        const sz = street.z1 - street.z0;
+        // Measure against the highway's own direction where the street crosses it: a line of
+        // constant v (or u) in region space.
+        const cos = Math.min(...[true, false].map(acrossX => {
+          const offset = t => {
+            const point = regionAtWorld(street.x0 + sx * t, street.z0 + sz * t, seed);
+            return acrossX ? point.v - Math.round(site.v) : point.u - Math.round(site.u);
+          };
+          let [low, high] = [0, 1];
+          // A hamlet street built on one side only starts on the highway.
+          if (Math.abs(offset(0)) * REGION_SIZE < 0.01) high = 0;
+          else if (Math.abs(offset(1)) * REGION_SIZE < 0.01) low = 1;
+          else if (Math.sign(offset(0)) === Math.sign(offset(1))) return Infinity;
+          for (let i = 0; i < 40 && low < high; i++) {
+            const mid = (low + high) / 2;
+            if (Math.sign(offset(mid)) === Math.sign(offset(low))) low = mid;
+            else high = mid;
+          }
+          const at = regionAtWorld(street.x0 + sx * low, street.z0 + sz * low, seed);
+          const p = acrossX ? worldAtRegion(at.u - 1e-4, Math.round(site.v), seed) : worldAtRegion(Math.round(site.u), at.v - 1e-4, seed);
+          const q = acrossX ? worldAtRegion(at.u + 1e-4, Math.round(site.v), seed) : worldAtRegion(Math.round(site.u), at.v + 1e-4, seed);
+          const hx = q.x - p.x;
+          const hz = q.z - p.z;
+          return Math.abs(sx * hx + sz * hz) / Math.hypot(sx, sz) / Math.hypot(hx, hz);
+        }));
+        assert.ok(cos < 0.01, `${label} cos ${cos}`);
+      }
+      // Back-street pieces join end to end.
+      const chains = new Map();
+      for (const street of town.streets.filter(street => street.chain)) {
+        chains.set(street.chain, [...chains.get(street.chain) ?? [], street]);
+      }
+      for (const pieces of chains.values()) {
+        for (let i = 1; i < pieces.length; i++) {
+          assert.ok(Math.hypot(pieces[i].x0 - pieces[i - 1].x1, pieces[i].z0 - pieces[i - 1].z1) < 1e-6, label);
+        }
+        // The far end meets the last side street; the near end, at the centre, meets the back
+        // street of the opposite arm on that side (unless a tight bend left that one out).
+        const sides = town.streets.filter(street => !street.chain);
+        assert.ok(sides.some(side => touches(pieces.at(-1), side)), label);
+        for (const other of chains.values()) {
+          const gap = Math.hypot(other[0].x0 - pieces[0].x0, other[0].z0 - pieces[0].z0);
+          assert.ok(gap < 1e-6 || gap > 5, `${label} gap ${gap}`);
+        }
+      }
+      // The town sits on its own highway crossing or roadside spot.
+      const centre = regionAtWorld(town.x, town.z, seed);
+      assert.ok(Math.abs(centre.u - site.u) < 1e-6 && Math.abs(centre.v - site.v) < 1e-6, label);
+    }
+    assert.ok(sites > 20);
+  }
+  const site = [...townSites(20261201)][0];
+  assert.equal(planTown(20261201, site, { size: 'town' }).profile.size, 'town');
+  assert.equal(planTown(20261201, site, { size: 'hamlet' }).profile.size, 'hamlet');
 });

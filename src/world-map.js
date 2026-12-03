@@ -1,16 +1,16 @@
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=map-names-1';
-import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=map-names-1';
-import { createMinimap } from './minimap.js?v=map-names-1';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=map-names-1';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=map-names-1';
-import { ridgeRoadPlan } from './ridge-road.js?v=map-names-1';
-import { roadsideStopAt } from './roadside-sites.js?v=map-names-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=map-names-1';
-import { stateAt, worldCities } from './world-definition.js?v=map-names-1';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=towns-1';
+import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=towns-1';
+import { createMinimap } from './minimap.js?v=towns-1';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=towns-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=towns-1';
+import { ridgeRoadPlan } from './ridge-road.js?v=towns-1';
+import { roadsideStopAt } from './roadside-sites.js?v=towns-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=towns-1';
+import { stateAt, worldCities } from './world-definition.js?v=towns-1';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
-const RELIEF_WORKER = new URL('./map-worker.js?v=map-names-1', import.meta.url);
+const RELIEF_WORKER = new URL('./map-worker.js?v=towns-1', import.meta.url);
 // Relief tiles are built in a worker and kept, so panning back is instant.
 const MIN_LEVEL = -2;
 const MAX_LEVEL = 4;
@@ -73,6 +73,8 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
     for (const state of states) {
       for (const city of state.cities) destinations.add(new Option(`${state.name} · ${cityName(city)}`, city.id));
     }
+    const towns = [...(definition.towns ?? [])].sort((p, q) => p.name.localeCompare(q.name));
+    for (const town of towns) destinations.add(new Option(`Open country · ${town.name}`, town.id));
     destinations.value = waypoint?.id ?? '';
   }
 
@@ -261,7 +263,9 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
       context.strokeStyle = colors.road;
       context.lineCap = 'square';
       for (const city of worldCities(definition)) {
-        if ( city.cellU > right || city.cellU + 1 < left || city.cellV > bottom || city.cellV + 1 < top) continue;
+        // A town spans the highway between cells, so cull by its reach rather than by its cell.
+        const reach = city.shelf.edge / REGION_SIZE + 0.05;
+        if (city.u - reach > right || city.u + reach < left || city.v - reach > bottom || city.v + reach < top) continue;
         // Streets are straight in the world, so they bend slightly on the map: draw them in pieces.
         if (!mapLines.has(city)) mapLines.set(city, city.streets.map(street => {
           const pieces = Math.max(1, Math.ceil(Math.hypot(street.x1 - street.x0, street.z1 - street.z0) / 40));
@@ -333,9 +337,9 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
         context.fillStyle = '#f0ca88';
         context.fillText(state.name, px(state.left) + 6, py(state.top) + 17);
       }
-      for (const city of state.cities) {
-        if (inside(city)) hits.push({ ...city, name: `${cityName(city)} · ${city.profile.size}`, type: 'city' });
-      }
+    }
+    for (const city of worldCities(definition)) {
+      if (inside(city)) hits.push({ ...city, name: `${cityName(city)} · ${city.profile.size}`, type: 'city' });
     }
     if (route?.length) {
       context.beginPath();
@@ -376,10 +380,11 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
         context.stroke();
         context.fill();
       } else {
-        const size = target.type === 'city' ? 8 : 5;
+        const size = target.type !== 'city' ? 5 : { city: 9, town: 7, hamlet: 5 }[target.profile.size];
         context.fillRect(x - size / 2, y - size / 2, size, size);
       }
-      if (zoom >= 34) {
+      // Hamlets are named only closer in, so the overview stays readable.
+      if (zoom >= (target.profile?.size === 'hamlet' ? 90 : 34)) {
         context.font = '12px system-ui';
         context.strokeStyle = '#1c241f';
         context.lineWidth = 3;

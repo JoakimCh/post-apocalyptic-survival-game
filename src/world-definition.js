@@ -1,7 +1,7 @@
-import { planCity } from './city-plan.js?v=map-names-1';
-import { mosaicCellAt } from './mosaic-layout.js?v=map-names-1';
-import { REGION_SIZE } from './region-warp.js?v=map-names-1';
-import { randomAt } from './terrain-noise.js?v=map-names-1';
+import { planCity, planTown } from './city-plan.js?v=towns-1';
+import { mosaicCellAt, mosaicRoadOpen } from './mosaic-layout.js?v=towns-1';
+import { REGION_SIZE, regionAtWorld } from './region-warp.js?v=towns-1';
+import { randomAt } from './terrain-noise.js?v=towns-1';
 
 // Each state rolls one of its region names; its cities take names from the list in turn.
 const names = [
@@ -44,39 +44,158 @@ export function createWorldDefinition(seed) {
       if (cells.every(other => Math.max(Math.abs(other.u - cell.u), Math.abs(other.v - cell.v)) >= 2)) cells.push(cell);
     }
     const cities = cells.map(({ u, v }, n) => {
-      // The building gallery still stands on the first site and needs a city's broad shelf
-      // until generated lots replace it (step 3 of docs/city-plan.md).
-      const gallery = { size: 'city', layout: 'gallery', connections: ['west', 'east'], rotation: 0 };
-      const { centre, ...plan } = planCity(seed, u, v, index === 0 && n === 0 ? gallery : {});
+      // The building gallery still stands on the first site, on a levelled shelf, until step 4
+      // of docs/city-plan.md moves its lamps and dressing to the generated streets.
+      const gallery = { size: 'city', layout: 'gallery', connections: ['west', 'east'], rotation: 0, ground: 'levelled' };
+      const { centre, ...plan } = planCity(seed, u, v, index === 0 && n === 0 ? gallery : { size: 'city' });
       const cityNames = names[index].cities;
       return {
         id: n === 0 ? `${id}-city` : `${id}-city-${n + 1}`, name: cityNames[(name + n) % cityNames.length],
         cellU: u, cellV: v, ...centre, ...plan,
       };
     });
-    return { id, name: names[index].regions[name], left, top, right, bottom, cities };
+    return { id, name: names[index].regions[name], left, top, right, bottom, cities, wanted };
   });
-  return { kind: 'mosaic', seed, states };
+
+  // Towns on the highways: a few in each state, and more scattered through the open country
+  // between them. They keep apart from each other and from the cities, and leave the start clear.
+  const placed = states.flatMap(state => state.cities.map(city => ({ u: city.u, v: city.v, gap: 1.05 })));
+  const usedNames = new Set(states.flatMap(state => state.cities.map(city => city.name)));
+  const clear = (u, v) => Math.hypot(u - HOME.u, v - HOME.v) > 1.6 &&
+    placed.every(other => Math.hypot(u - other.u, v - other.v) >= other.gap);
+  const addTown = (site, id, gap = 0.85) => {
+    const plan = planTown(seed, site);
+    const { centre, ...rest } = plan;
+    placed.push({ u: site.u, v: site.v, gap });
+    return { id, name: townName(seed, site, usedNames), kind: site.kind, cellU: Math.floor(site.u), cellV: Math.floor(site.v), ...centre, ...rest };
+  };
+  for (const [index, state] of states.entries()) {
+    const sites = townSites(seed, state.left, state.top, state.right, state.bottom)
+      .sort((p, q) => p.score - q.score);
+    let made = 0;
+    for (const site of sites) {
+      if (made >= state.wanted + 1) break;
+      // Strictly inside, so a town on the border belongs to no one.
+      if (site.u <= state.left || site.u >= state.right || site.v <= state.top || site.v >= state.bottom) continue;
+      if (!clear(site.u, site.v)) continue;
+      state.cities.push(addTown(site, `state-${index + 1}-town-${++made}`));
+    }
+    delete state.wanted;
+  }
+  const left = Math.min(...states.map(state => state.left)) - 3;
+  const right = Math.max(...states.map(state => state.right)) + 3;
+  const top = Math.min(...states.map(state => state.top)) - 3;
+  const bottom = Math.max(...states.map(state => state.bottom)) + 3;
+  const towns = [];
+  // Out there they are sparser: about two cells apart.
+  for (const site of townSites(seed, left, top, right, bottom).sort((p, q) => p.score - q.score)) {
+    if (towns.length >= 32) break;
+    if (states.some(state => site.u >= state.left && site.u <= state.right && site.v >= state.top && site.v <= state.bottom)) continue;
+    if (!clear(site.u, site.v) || placed.some(other => Math.hypot(site.u - other.u, site.v - other.v) < 1.9)) continue;
+    towns.push(addTown(site, `town-${towns.length + 1}`, 1.9));
+  }
+  return { kind: 'mosaic', seed, states, towns };
+}
+
+const HOME = { u: 2.55, v: 3.15 };
+const TOWN_START = ['Dry', 'Red', 'Salt', 'Dust', 'Bone', 'Iron', 'Ash', 'Sage', 'Flint', 'Stone', 'Copper', 'Rust',
+  'Mesa', 'Cactus', 'Coyote', 'Hollow', 'Buzzard', 'Sulphur', 'Windy', 'Lone', 'Twin', 'Broken', 'Cedar', 'Silver'];
+const TOWN_END = ['water', 'wells', 'ford', 'gap', 'bend', 'creek', 'ridge', 'flats', 'springs', 'rock', 'point',
+  'crossing', 'junction', 'hollow', 'draw', 'butte'];
+const spaced = new Set(['crossing', 'junction', 'flats', 'springs', 'point', 'draw', 'butte', 'creek', 'hollow', 'rock']);
+
+function townName(seed, site, used) {
+  for (let attempt = 0; ; attempt++) {
+    const a = TOWN_START[Math.floor(randomAt(Math.round(site.u * 10), Math.round(site.v * 10) + attempt * 31, seed ^ 0x7e41) * TOWN_START.length)];
+    const b = TOWN_END[Math.floor(randomAt(Math.round(site.v * 10), Math.round(site.u * 10) + attempt * 17, seed ^ 0x1d93) * TOWN_END.length)];
+    if (a.toLowerCase() === b) continue;
+    const name = spaced.has(b) ? `${a} ${b[0].toUpperCase()}${b.slice(1)}` : a + b;
+    if (!used.has(name)) {
+      used.add(name);
+      return name;
+    }
+  }
+}
+
+// Places for a town in a block of cells: crossings of three or four highways, and points along
+// one highway. Each is clear of reservoirs, and `score` orders them (lower first).
+function townSites(seed, left, top, right, bottom) {
+  const sites = [];
+  // No towns by a reservoir, or where the highway climbs a pass or a ridge.
+  const dry = (u, v) => {
+    const cell = mosaicCellAt(u + 0.5, v + 0.5, seed);
+    return !cell.reservoir && !cell.pass && !cell.traverse;
+  };
+  for (let v = top; v <= bottom; v++) {
+    for (let u = left; u <= right; u++) {
+      const open = [[0.5, 0, true], [-0.5, 0, true], [0, 0.5, false], [0, -0.5, false]]
+        .filter(([du, dv, acrossX]) => mosaicRoadOpen(u + du, v + dv, acrossX, seed)).length;
+      if (open >= 3 && dry(u, v) && dry(u - 1, v) && dry(u, v - 1) && dry(u - 1, v - 1)) {
+        sites.push({ kind: 'junction', u, v, score: randomAt(u, v, seed ^ 0x6c2e1) * 0.7 });
+      }
+      for (const acrossX of [true, false]) {
+        // The highway from this corner to the next one east (acrossX) or south.
+        if (!mosaicRoadOpen(u + (acrossX ? 0.5 : 0), v + (acrossX ? 0 : 0.5), acrossX, seed)) continue;
+        if (!dry(u, v) || !(acrossX ? dry(u, v - 1) : dry(u - 1, v))) continue;
+        const t = 0.3 + 0.4 * randomAt(u * 2 + Number(acrossX), v, seed ^ 0x2a7d5);
+        sites.push({ kind: 'roadside', acrossX, u: acrossX ? u + t : u, v: acrossX ? v : v + t,
+          score: randomAt(u * 2 + Number(acrossX), v, seed ^ 0x3b0f9) });
+      }
+    }
+  }
+  return sites;
 }
 
 export function stateAt(world, u, v) {
   return world.states.find(state => u >= state.left && u < state.right && v >= state.top && v < state.bottom);
 }
 
-// Every city in the world, in state order.
+// Every city and town in the world: each state's in turn, then the open country's.
 export function worldCities(world) {
-  return world?.states?.flatMap(state => state.cities) ?? [];
+  return [...(world?.states?.flatMap(state => state.cities) ?? []), ...(world?.towns ?? [])];
 }
 
-// The city whose shelf reaches this world point. A town beside a highway can reach across the
-// road into the next cell.
-export function cityAtWorld(world, x, z) {
-  if (!world?.states) return undefined;
-  for (const state of world.states) {
-    for (const city of state.cities) {
+// The settlements that may reach a region cell, by their shelves and streets (spokes included).
+const indexes = new WeakMap();
+export function citiesNear(world, u, v) {
+  if (!world?.states) return [];
+  let index = indexes.get(world);
+  if (!index) {
+    index = new Map();
+    for (const city of worldCities(world)) {
       const reach = city.shelf.edge;
-      if (Math.abs(x - city.x) < reach && Math.abs(z - city.z) < reach) return city;
+      const xs = [city.x - reach, city.x + reach, ...city.streets.flatMap(street => [street.x0, street.x1])];
+      const zs = [city.z - reach, city.z + reach, ...city.streets.flatMap(street => [street.z0, street.z1])];
+      const x0 = Math.min(...xs);
+      const x1 = Math.max(...xs);
+      const z0 = Math.min(...zs);
+      const z1 = Math.max(...zs);
+      const corners = [];
+      for (const fx of [0, 0.5, 1]) {
+        for (const fz of [0, 0.5, 1]) corners.push(regionAtWorld(x0 + (x1 - x0) * fx, z0 + (z1 - z0) * fz, world.seed));
+      }
+      const us = corners.map(point => Math.floor(point.u));
+      const vs = corners.map(point => Math.floor(point.v));
+      for (let cv = Math.min(...vs); cv <= Math.max(...vs); cv++) {
+        for (let cu = Math.min(...us); cu <= Math.max(...us); cu++) {
+          const key = `${cu},${cv}`;
+          if (!index.has(key)) index.set(key, []);
+          index.get(key).push(city);
+        }
+      }
     }
+    indexes.set(world, index);
+  }
+  return index.get(`${Math.floor(u)},${Math.floor(v)}`) ?? [];
+}
+
+// The city whose shelf reaches this world point. Pass the point's region coordinates when known.
+export function cityAtWorld(world, x, z, u, v) {
+  if (!world?.states) return undefined;
+  if (u === undefined) ({ u, v } = regionAtWorld(x, z, world.seed));
+  for (const city of citiesNear(world, u, v)) {
+    const reach = city.shelf.edge;
+    if (Math.abs(x - city.x) < reach && Math.abs(z - city.z) < reach) return city;
   }
   return undefined;
 }
@@ -85,13 +204,4 @@ export function cityAtWorld(world, x, z) {
 export function citySiteAt(world, u, v) {
   return worldCities(world).find(city =>
     Math.hypot(u - city.u, v - city.v) * REGION_SIZE < city.shelf.edge);
-}
-
-// The city whose Mosaic cell holds this region point: its streets and spokes all lie in that cell.
-export function cityInCell(world, cellU, cellV) {
-  if (!world?.states) return undefined;
-  for (const state of world.states) {
-    for (const city of state.cities) if (city.cellU === cellU && city.cellV === cellV) return city;
-  }
-  return undefined;
 }

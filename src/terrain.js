@@ -1,9 +1,9 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=map-names-1';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=map-names-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=map-names-1';
-import { projectRidgeRoad, ridgeRoadPlan, ridgeRoadSection } from './ridge-road.js?v=map-names-1';
-import { pointToStreet } from './city-plan.js?v=map-names-1';
-import { cityAtWorld, cityInCell } from './world-definition.js?v=map-names-1';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=towns-1';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=towns-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=towns-1';
+import { projectRidgeRoad, ridgeRoadPlan, ridgeRoadSection } from './ridge-road.js?v=towns-1';
+import { pointToStreet } from './city-plan.js?v=towns-1';
+import { citiesNear } from './world-definition.js?v=towns-1';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
@@ -15,6 +15,7 @@ const STRIDE = SEGMENTS + 1;
 const STEP = CHUNK_SIZE / SEGMENTS;
 
 const mix = (a, b, t) => a + (b - a) * t;
+const NONE = [];
 
 export const ROAD_HALF_WIDTH = 4.2;
 export const ROAD_SHOULDER = 1;
@@ -62,17 +63,24 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   const passOffset = pass ? ((pass.acrossX ? v : u) - pass.lane) * REGION_SIZE : Infinity;
   const passCross = Math.abs(passOffset);
   const passT = pass ? (pass.acrossX ? u : v) - pass.start : 0;
-  const city = region?.kind === 'mosaic' ? cityAtWorld(region, x, z) : undefined;
+  const near = region?.kind === 'mosaic' ? citiesNear(region, u, v) : NONE;
+  const city = near.find(other => Math.abs(x - other.x) < other.shelf.edge && Math.abs(z - other.z) < other.shelf.edge);
   const cityBlend = city ? 1 - blend(city.shelf.flat, city.shelf.edge, Math.hypot(x - city.x, z - city.z)) : 0;
+  // A levelled city flattens its whole shelf; elsewhere the land keeps its shape, softened.
+  const levelled = city?.profile.ground === 'levelled';
   // City streets and the spokes out to the highways count as roads: they carve their own valleys
   // and keep the ground flat across them. `street` is the nearest one, for the road shader.
-  const street = region?.kind === 'mosaic' ? nearestStreet(cityInCell(region, Math.floor(u), Math.floor(v)), x, z) : null;
+  let street = null;
+  for (const other of near) {
+    const hit = nearestStreet(other, x, z);
+    if (hit && (!street || hit.distance < street.distance)) street = hit;
+  }
   const valley = street ? Math.min(valleyDistance, street.distance) : valleyDistance;
   const traverse = includeTraverse && cell?.traverse;
   const plan = traverse ? ridgeRoadPlan(traverse, seed) : null;
   const ridgeRoad = plan ? projectRidgeRoad(plan, x, z, u, v, 15) : null;
   const roadDistance = Math.min(valley, passCross, ridgeRoad?.distance ?? Infinity);
-  const upland = (1 - cityBlend) * blend(35, 415, valley) * (1 - site) *
+  const upland = (1 - cityBlend * (levelled ? 1 : 0.4)) * blend(35, 415, valley) * (1 - site) *
     (cell?.plain ? 0.075 : cell?.reservoir ? 0.32 : 1);
   const floor = 17 + 35 * mix(noise(u / 3, v / 3, seed ^ 0x2fc14),
     noise(ix / 3, iz / 3, seed ^ 0x2fc14), site);
@@ -128,6 +136,8 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     roadLift = (valleyV ? lift(alongU, alongV - iz * REGION_SIZE, iz, true) * blend(142, 326, dx) : 0) +
       (valleyU ? lift(alongV, alongU - ix * REGION_SIZE, ix, false) * blend(142, 326, dz) : 0);
   }
+  // The highway's rolling hills settle down to the land through town.
+  roadLift *= 1 - cityBlend;
   let height = base + roadLift + detail * (0.65 + 11 * upland) * (1 - site) * (1 - roadBlend) + outcrop - 2.3 * wash;
   if (passCross < 300) {
     // Keep the ridge outside the pass. Blend a level roadbed into the slopes, with a
@@ -148,7 +158,7 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     const cut = (1 - blend(ROAD_BED_HALF_WIDTH, cutWidth, passCross)) * blend(0, 95, approach);
     height = mix(height, grade - slope, Math.max(bed, cut));
   }
-  if (cityBlend > 0) {
+  if (cityBlend > 0 && levelled) {
     height = mix(height, cityGrade(city, seed), cityBlend);
   }
   if (plan) {

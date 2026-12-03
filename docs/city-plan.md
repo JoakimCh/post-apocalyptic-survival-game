@@ -2,11 +2,19 @@
 
 This plan replaces the fixed building gallery with generated cities that differ in size, layout and character, and whose streets join the highways.
 
-## Where cities sit today
+## Where settlements sit
 
-- Each state reserves one **city site** at the centre of a Mosaic cell (`world-definition.js`). Cells are 1152 m across, and the highways run along the cell edges, so a city centre is about 576 m from each of the four surrounding highways. Some edges have no highway (`missingU`/`missingV`).
-- The terrain flattens a broad shelf around the site: fully flat within about 250 m, blending back to the land by about 480 m (`cityBlend` in `terrain.js`).
-- The first site holds the **building gallery** (`city-gallery.js`): five fixed lots on a short street that does not reach the highways. The other sites are empty.
+There are three kinds (`world-definition.js`). Each one is a record with a profile and streets, and `worldCities(world)` lists them all.
+
+- **Roadside towns and hamlets** (`planTown`, `kind: 'roadside'`). The highway is the main street. Side streets cross it square, a block apart, so the town lies on both sides of the road and across the cell edge. A town also has back streets a block out on each side, which follow the highway's bends in 20 m pieces. On the inside of a tight bend the back street is left out. A hamlet has a few side streets only, sometimes on one side of the road.
+- **Junction towns** (`kind: 'junction'`). These sit where three or four highways cross, at the corner of four cells. Each open highway is an arm with short side streets, like four small hamlets around the crossing.
+- **Cities** (`planCity`). Only the big ones keep a Mosaic cell of their own, with a street grid in the middle and spokes out to the highways. A state has one or two.
+
+Each state has its cities and a few towns. Up to 32 more towns are scattered through the open country around the states, about two cells apart. Towns stay off cells with a reservoir, a mountain pass or a ridge road, and away from the starting area.
+
+- **Ground.** Most settlements keep the shape of the land (`ground: 'natural'`). The hills are softened by about 40% through town, and the highway's rolling hills settle out. Streets still cut level across like the highways. About one city in three levels a flat shelf for itself (`ground: 'levelled'`), as all cities did before. Towns are always natural.
+- **Finding the settlement at a point.** `citiesNear(world, u, v)` indexes settlements by the cells their streets and edge reach, so the terrain checks only the few nearby. A town that spans four cells is found from each of them.
+- The first city holds the **building gallery** (`city-gallery.js`) on a levelled shelf: five fixed lots on a short street that does not reach the highways.
 
 ## City profile: the variables
 
@@ -35,9 +43,8 @@ Examples: a **hamlet** with one highway connection, a main street of timber and 
 
 ## Size and placement
 
-- **Hamlets and small towns hug a highway.** They have a single connection, and their centre moves from the middle of the cell towards that highway: a hamlet sits about 60–120 m off it, with its main street running straight from the junction or alongside the highway. The flattened shelf moves with the centre.
-- **Large towns and cities stay near the middle of the cell**, where there is room for blocks on every side, and have two to four connections.
-- **One cell per city for now.** The largest city (about 420 m across) fits inside the 1152 m cell with room for the shelf to blend back into the hills. Cities spanning several cells come later, if the cost of drawing and streaming that many buildings proves acceptable. The terrain notes already allow a multi-cell city footprint.
+- **Hamlets and towns live on the highways**, as described above. A junction town is more often a town than a hamlet (60%), and a roadside one more often a hamlet (65%).
+- **Cities keep the middle of their cell**, where there is room for blocks on every side, and have two to four connections. The largest (about 420 m across) fits inside the 1152 m cell. Cities spanning several cells come later, if the cost of drawing and streaming that many buildings proves acceptable.
 
 ## Shared buildings in rebuilding towns
 
@@ -55,12 +62,13 @@ In abandoned cities, `law` can instead give a pre-collapse police station: a lar
 - **Roads like the highways.** `terrainAt` measures the distance to the nearest street in the city's cell, scaled so that every road shares one test: `roadDistance < ROAD_HALF_WIDTH` means on the pavement. Spokes carve valleys through the hills like highways, while washes stay out of town. Driving, tyre marks, dust, plants, grass and car summoning all read `roadDistance`, so they treat streets as roads with no changes of their own.
 - **Shader.** Each terrain vertex near a street carries its position along and across that street, its half width and the distance to the next junction (`cityRoad`). The road shader takes the nearer of the highway and the street and draws both the same way. Minor streets have no centre line, and paint and repairs keep out of junctions.
 - **Route planning.** A city waypoint is reached by the highway junctions of its spokes, then along a spoke into town.
-- **Cost.** Sampling the terrain in a city cell takes about 3.3 µs against 1.3 µs elsewhere.
+- **Cost.** About 50 settlements per seed. Building the world definition takes 30–70 ms, and sampling the terrain averages about 2.8 µs over a stretch with towns, against 1.3 µs in open country.
 
 ## Steps
 
 1. **Profile and street plan** (done). A worker-safe `city-plan.js` rolls the profile and builds the street network as data: segments in world space, with spokes running from the city to each connected highway. The world map draws the city streets, and a test checks that every spoke meets an open highway. The gallery's menu link goes away.
 2. **Streets in the terrain** (done). The terrain grades the spokes and streets into the land like the highways (flat across, smooth along), the road shader draws their asphalt, and they count as pavement for driving, tyre marks and dust. Plants and grass stay off them. Route planning on the map can use them.
+2b. **Settlements on the highways** (done). Roadside and junction towns, natural ground by default, towns in the open country, and lookup by distance rather than by cell. The map lists open-country towns in the picker and names hamlets only when zoomed in.
 3. **Lots and buildings.** Blocks are split into lots, each lot gets a type from the district weights, and the modular buildings take the storey count, style and condition from the profile. Buildings stream in by chunk like the roadside stops, rather than as one gallery chunk. The gallery's five building types (fuel stop, diner, apartments, motel and works) become the first lot types.
 4. **Street dressing.** Lamps, sidewalks, wrecks, fences, rubble, drifts and trees, scaled by the profile's `condition`, `sand`, `greenery` and `power`. The city lighting already keeps only the nearest 8 lamps lit, so many cities cost no more than one.
 5. **New building types and landmarks.** Houses, shops with awnings, warehouses, a church, a school, and the landmarks in the table.
@@ -68,5 +76,4 @@ In abandoned cities, `law` can instead give a pre-collapse police station: a lar
 
 ## Open questions
 
-- Should every state keep exactly one city, or should towns and hamlets also appear in cells outside states?
 - What happens inside a sheriff's post depends on how the player meets other survivors. That design is still open in `survivor-simulation.md`.
