@@ -1,5 +1,5 @@
-import { createCityOutdoors } from './city-outdoors.js?v=perf-options-1';
-import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=perf-options-1';
+import { createCityOutdoors } from './city-outdoors.js?v=lantern-1';
+import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=lantern-1';
 
 const byWorld = new WeakMap();
 const lots = [

@@ -1,6 +1,6 @@
 # Project workflows
 
-When the user mentions the **self-improvement loop** or sends a game screenshot or explorer link for graphics feedback, follow [Graphics self-improvement loop](docs/graphics-self-improvement.md). Capture your own views when needed and discuss findings and proposed visual changes with the user.
+When the user mentions the **self-improvement loop** or sends a game screenshot or explorer link for graphics feedback, follow [Graphics self-improvement loop](docs/graphics-self-improvement.md). Capture your own views when needed. You may make visual improvements on your own judgment and report them afterwards. Ask first only when a change would make the graphics worse somewhere or cost performance through heavy or unnecessary work.
 
 # Module cache tag
 

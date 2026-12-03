@@ -1,4 +1,4 @@
-import { PRESETS } from './world-time.js?v=perf-options-1';
+import { PRESETS } from './world-time.js?v=lantern-1';
 
 export const MIN_DRAW_RADIUS = 2;
 export const MAX_DRAW_RADIUS = 24;

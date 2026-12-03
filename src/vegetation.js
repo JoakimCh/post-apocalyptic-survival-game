@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { CACTUS, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=perf-options-1';
-import { tubeGeometry } from './plant-mesh.js?v=perf-options-1';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=perf-options-1';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=perf-options-1';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=perf-options-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=perf-options-1';
+import { CACTUS, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=lantern-1';
+import { tubeGeometry } from './plant-mesh.js?v=lantern-1';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=lantern-1';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=lantern-1';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=lantern-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=lantern-1';
+import { applyLantern } from './lantern.js?v=lantern-1';
 
 // Plants switch to the mid shapes (no twigs, fewer sides) and then the far shapes (three-sided,
 // straightened side branches) at these distances from the camera's tile.
@@ -147,7 +148,7 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
         // Sun-bleached tops.
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.22 + 0.012, smoothstep(0.5, 0.95, rockNormal.y) * 0.65);` : ''}`);
     };
-    return material;
+    return applyLantern(material);
   }
   // Only shrubs sway. Dead trees and cacti are stiff, so they share the rigid material.
   const materials = { plant: plantMaterial('plant'), rigid: plantMaterial('rigid'), rock: plantMaterial('rock'),

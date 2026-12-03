@@ -31,8 +31,8 @@ Two starting viewpoints are the [valley wash](https://joakimch.github.io/post-ap
 
 1. **Describe what is visible.** Name the feature and where it appears in the image. Separate the observation from your explanation. If nothing stands out, say so.
 2. **Check the likely cause.** Change one factor at a time, such as angle, time of day, object distance, or terrain distance. Check the relevant code or an available diagnostic view. For example, repeated stair-step ledges across a hillside can be baked into the terrain geometry. A glancing view or a wireframe can help distinguish them from fine bump shading.
-3. **Discuss the next change.** Bring Joakim the strongest finding or two, a screenshot or replayable view, what you think causes the issue, and the change you would try. Explain how to tell if the result is better and what it could cost on a phone. Discuss the proposal before editing graphics.
-4. **Verify the agreed change.** Capture the same view again, compare it side by side, then check a second angle or seed for regressions. For streaming or FPS changes, also repeat a short flight. Report what improved and what still stands out. Keep useful views for the next pass.
+3. **Make the change, or ask first when it costs something.** Improvements that cost little can go straight in. Ask Joakim first only when a change would make the graphics worse somewhere or cost performance through heavy or unnecessary work. Then bring the strongest finding or two, a screenshot or replayable view, the likely cause, and what it could cost on a phone.
+4. **Verify the change.** Capture the same view again, compare it side by side, then check a second angle or seed for regressions. For streaming or FPS changes, also repeat a short flight. Report what improved and what still stands out. Keep useful views for the next pass.
 
 ## Photo mode and repeatable captures
 

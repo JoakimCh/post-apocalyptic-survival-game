@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { randomAt, ROAD_HALF_WIDTH, terrainAt } from './terrain.js?v=perf-options-1';
-import { thermalsNear } from './scavenger-birds.js?v=perf-options-1';
+import { randomAt, ROAD_HALF_WIDTH, terrainAt } from './terrain.js?v=lantern-1';
+import { thermalsNear } from './scavenger-birds.js?v=lantern-1';
+import { applyLantern } from './lantern.js?v=lantern-1';
 
 // Bleached animal skeletons lying out in the open: cattle, horses, coyotes, a lone horned skull
 // and half-buried ribcages. They are seeded on a grid like the plants, kept off roads, water and
@@ -205,7 +206,7 @@ export function skeletonsNear(x, z, seed, region, distance) {
 }
 
 export function createSkeletons(scene, seed, region) {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
+  const material = applyLantern(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 }));
   const meshes = Object.fromEntries(SKELETON_KINDS.map(kind => {
     const mesh = new THREE.InstancedMesh(skeletonGeometry(kind), material, MAX_PER_KIND);
     mesh.frustumCulled = false;

@@ -1,9 +1,10 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=perf-options-1';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=lantern-1';
+import { applyLantern } from './lantern.js?v=lantern-1';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=perf-options-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=perf-options-1';
-import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=perf-options-1';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=perf-options-1';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=lantern-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=lantern-1';
+import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=lantern-1';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=lantern-1';
 
 function createSurfacePattern(seed, variant) {
   const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);
@@ -301,7 +302,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
           normal = normalize(max(abs(area), 1e-6) * normal - sign(area) * gradient);
         `);
     };
-    return material;
+    return applyLantern(material);
   }
 
   const materials = { detailed: create(true), coarse: create(false), patterns: [pattern, variantPattern] };

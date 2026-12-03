@@ -1,45 +1,46 @@
-import { createCityLighting } from './city-lighting.js?v=perf-options-1';
-import { createCityLampUniforms } from './city-lamps.js?v=perf-options-1';
-import { cityGallery, galleryLink } from './city-gallery.js?v=perf-options-1';
-import { Foreground } from './foreground.js?v=perf-options-1';
-import { createCarHeadlights } from './car-headlights.js?v=perf-options-1';
-import { createWorldDefinition } from './world-definition.js?v=perf-options-1';
-import { createWorldMap } from './world-map.js?v=perf-options-1';
-import { createRoadsideModels } from './roadside-models.js?v=perf-options-1';
-import { roadsideStopAt } from './roadside-sites.js?v=perf-options-1';
-import { createMosaicWater } from './mosaic-features.js?v=perf-options-1';
+import { createCityLighting } from './city-lighting.js?v=lantern-1';
+import { createCityLampUniforms } from './city-lamps.js?v=lantern-1';
+import { cityGallery, galleryLink } from './city-gallery.js?v=lantern-1';
+import { Foreground } from './foreground.js?v=lantern-1';
+import { createCarHeadlights } from './car-headlights.js?v=lantern-1';
+import { createWorldDefinition } from './world-definition.js?v=lantern-1';
+import { createWorldMap } from './world-map.js?v=lantern-1';
+import { createRoadsideModels } from './roadside-models.js?v=lantern-1';
+import { roadsideStopAt } from './roadside-sites.js?v=lantern-1';
+import { createMosaicWater } from './mosaic-features.js?v=lantern-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=perf-options-1';
-import { createTerrainMaterials } from './surface.js?v=perf-options-1';
-import { createVegetation } from './vegetation.js?v=perf-options-1';
-import { createAtmosphere } from './sky.js?v=perf-options-1';
-import { createDistantTerrain } from './distant-terrain.js?v=perf-options-1';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=perf-options-1';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=perf-options-1';
-import { createVehicleModels } from './vehicle-models.js?v=perf-options-1';
-import { createCarAudio } from './car-audio.js?v=perf-options-1';
-import { createDrivetrain } from './drivetrain.js?v=perf-options-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=perf-options-1';
-import { createTerrainScene } from './terrain-scene.js?v=perf-options-1';
-import { createExplorerInput } from './input.js?v=perf-options-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=perf-options-1';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=perf-options-1';
-import { createBlobShadow } from './blob-shadows.js?v=perf-options-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=perf-options-1';
-import { createSurvivor } from './survivor-model.js?v=perf-options-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=perf-options-1';
-import { createSurvivorController } from './survivor-controller.js?v=perf-options-1';
-import { createDog } from './dog-model.js?v=perf-options-1';
-import { createDogAnimator } from './dog-animation.js?v=perf-options-1';
-import { createDogController } from './dog-controller.js?v=perf-options-1';
-import { createSkeletons } from './skeletons.js?v=perf-options-1';
-import { createScavengerBirds } from './scavenger-birds.js?v=perf-options-1';
-import { findCarSpot } from './car-summon.js?v=perf-options-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=perf-options-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=lantern-1';
+import { createTerrainMaterials } from './surface.js?v=lantern-1';
+import { createVegetation } from './vegetation.js?v=lantern-1';
+import { createAtmosphere } from './sky.js?v=lantern-1';
+import { createDistantTerrain } from './distant-terrain.js?v=lantern-1';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=lantern-1';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=lantern-1';
+import { createVehicleModels } from './vehicle-models.js?v=lantern-1';
+import { createCarAudio } from './car-audio.js?v=lantern-1';
+import { createDrivetrain } from './drivetrain.js?v=lantern-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=lantern-1';
+import { createTerrainScene } from './terrain-scene.js?v=lantern-1';
+import { createExplorerInput } from './input.js?v=lantern-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=lantern-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=lantern-1';
+import { createBlobShadow } from './blob-shadows.js?v=lantern-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=lantern-1';
+import { createSurvivor } from './survivor-model.js?v=lantern-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=lantern-1';
+import { createSurvivorController } from './survivor-controller.js?v=lantern-1';
+import { createDog } from './dog-model.js?v=lantern-1';
+import { createDogAnimator } from './dog-animation.js?v=lantern-1';
+import { createDogController } from './dog-controller.js?v=lantern-1';
+import { createSkeletons } from './skeletons.js?v=lantern-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=lantern-1';
+import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=lantern-1';
+import { findCarSpot } from './car-summon.js?v=lantern-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=lantern-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=perf-options-1';
+} from './explorer-url.js?v=lantern-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -109,8 +110,8 @@ function start() {
   const home = worldAtRegion(2.55, 3.15, seed);
   const startX = saved.x ?? home.x;
   const startZ = saved.z ?? home.z;
-  // He and his dog start on their feet. Only a link with a height (a shared view, the building
-  // gallery or a photo) starts him flying there; the address the game keeps updated leaves it out.
+  // He and his dog start on their feet. A link with a height (saved while flying, a shared view,
+  // the building gallery or a photo) starts him flying there.
   const startOnGround = saved.y === undefined;
   const startY = saved.y ?? terrainAt(startX, startZ, seed, region).height;
   camera.position.set(startX, startY + (startOnGround ? 2 : 0), startZ);
@@ -218,6 +219,11 @@ function start() {
   survivorRoot.add(survivorModel.root);
   foreground.add(survivorRoot);
   const animateSurvivor = createSurvivorAnimator(survivorModel);
+  // He carries a lantern in his right hand; it lights up at dusk like the car's headlights.
+  const lantern = createLanternModel();
+  lantern.group.position.set(0.012, -0.045, 0);
+  survivorModel.bones.handR.add(lantern.group);
+  applyLantern(survivorModel.mesh.material);
   const savedSurvivor = saved.photo && params.has('px')
     ? { x: Number(params.get('px')), y: Number(params.get('py')), z: Number(params.get('pz')) } : null;
   const survivor = createSurvivorController({
@@ -234,6 +240,7 @@ function start() {
   dogRoot.add(dogModel.root);
   foreground.add(dogRoot);
   const animateDog = createDogAnimator(dogModel);
+  applyLantern(dogModel.mesh.material);
   const dog = createDogController({
     x: survivor.state.x + Math.cos(cameraYaw) * 1.2, y: survivor.state.y, z: survivor.state.z - Math.sin(cameraYaw) * 1.2,
     yaw: cameraYaw, groundAt: (x, z) => groundAt(x, z), seed,
@@ -248,10 +255,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=perf-options-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=lantern-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=perf-options-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=perf-options-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=lantern-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=lantern-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -392,8 +399,9 @@ function start() {
     writeExplorerState(url.searchParams, position, rotation, worldHourAt(now),
       weather.value, stream.radius, Number(objectDistance.value), photoAspect, timePaused);
     for (const key of ['px', 'py', 'pz']) url.searchParams.delete(key);
-    // Without a height, reopening the page starts him on the ground.
-    if (!photo) url.searchParams.delete('y');
+    // The height stays in the link only while he flies, so a shared view shows what is on screen
+    // and reopening the page after landing starts him on the ground.
+    if (!photo && survivor.state.mode !== 'fly') url.searchParams.delete('y');
     if (photo) {
       url.searchParams.set('seed', seed);
       url.searchParams.set('px', survivor.state.x.toFixed(2));
@@ -1212,6 +1220,8 @@ function start() {
     const worldHour = flight?.hour ?? worldHourAt(now);
     const sunY = updateAtmosphere(worldHour, flight ? 'clear' : weather.value, camera);
     updateHeadlights(sunY, driving);
+    if (flight || !survivorRoot.visible) lantern.hide();
+    else lantern.update(lanternStrength(sunY, true), now / 1000, survivor.state.yaw);
     const lightFocus = driving ? carMesh.position : survivor.state;
     updateCityLighting(camera.position, (flight?.cityLighting || inPhoto()) ? camera.position : lightFocus,
       sunY, flight?.cityLighting ?? graphics.cityLighting, frameMs / 1000, flight?.lampLimit ?? graphics.cityLamps);

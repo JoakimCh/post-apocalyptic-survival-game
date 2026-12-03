@@ -358,3 +358,30 @@ test('both terrain resolutions meet the same horizon plane at shared edges', () 
     if (z % 64 === 0) assert.equal(first.horizon[a], first.positions[a / 4 * 3 + 1]);
   }
 });
+
+test('no plant grows out of a rock', async () => {
+  const { clearOfRocks } = await import('../src/vegetation-data.js');
+  const seed = 20261201;
+  const fields = [[1, 0], [4, 1], [2, 3], [5, 5], [0, 4]];
+  let removed = 0;
+  for (const [cx, cz] of fields) {
+    const positions = new Float32Array(33 * 33 * 3);
+    const props = scatterVegetation(cx, cz, seed, positions);
+    for (const kind of ['scrub', 'snags', 'cacti']) {
+      const plants = props[kind];
+      assert.equal(clearOfRocks(plants, props.rocks).length, plants.length, 'already filtered');
+      for (let i = 0; i < plants.length; i += PLANT_STRIDE) {
+        for (let r = 0; r < props.rocks.length; r += PLANT_STRIDE) {
+          const reach = props.rocks[r + 4] * 0.85;
+          assert.ok(Math.hypot(props.rocks[r] - plants[i], props.rocks[r + 2] - plants[i + 2]) >= reach);
+        }
+      }
+    }
+    const rock = props.rocks;
+    if (rock.length) {
+      const inside = Float32Array.from([rock[0], 0, rock[2], 0, 1, 0, 0, rock[0] + 50, 0, rock[2], 0, 1, 0, 0]);
+      removed += (inside.length - clearOfRocks(inside, rock).length) / PLANT_STRIDE;
+    }
+  }
+  assert.ok(removed > 0, 'a plant placed on a rock is dropped');
+});

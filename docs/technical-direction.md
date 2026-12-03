@@ -25,6 +25,7 @@ His dog (`dog-model.js`, `dog-animation.js`, `dog-controller.js`) is built the s
 
 The default city lighting, **Lit surfaces**, uses no three.js lights. Real point lights are evaluated for every lit pixel on screen, terrain and plants included, and changing their number recompiles every lit shader. On the Android tablet the real-light modes ran at 3.8–12.9 FPS, while the shader-based modes ran at about 39 FPS (city walk at night, 3 km terrain, 1 km objects).
 
+- `lantern.js` uses the same approach for the lantern he carries. One shared uniform holds the flame position and strength. `applyLantern` adds a warm pool of light, about 11 m across, to the terrain, plant, skeleton, survivor and dog materials. By day the strength is zero and one uniform check skips it.
 - `city-lamps.js` keeps one shared list of the 8 lamps nearest the player, faded in and out as the list changes. `applyCityLamps` adds a small loop over that list to the city building, sign and street-furniture materials. Light falls off within each fitting's range and only reaches faces turned towards it, which keeps it inside rooms. By day one uniform check skips it.
 - The street lights its own pavement from lamp strengths stored on its vertices (`city-street.js`), multiplied by the pavement colour so markings stay visible.
 - Distant lamps show as glow sprites. The real-light modes remain in the Graphics tab for comparison only.

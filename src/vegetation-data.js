@@ -1,5 +1,5 @@
-import { roadsideClearing } from './roadside-sites.js?v=perf-options-1';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=perf-options-1';
+import { roadsideClearing } from './roadside-sites.js?v=lantern-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=lantern-1';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
@@ -90,9 +90,29 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
     }
   }
   return {
-    scrub: Float32Array.from(scrub), snags: Float32Array.from(snags),
-    rocks: Float32Array.from(rocks), cacti: Float32Array.from(cacti),
+    scrub: clearOfRocks(scrub, rocks), snags: clearOfRocks(snags, rocks),
+    rocks: Float32Array.from(rocks), cacti: clearOfRocks(cacti, rocks),
   };
+}
+
+// Plants stand at the terrain height, so one rooted inside a rock pokes out of its top. Drop any
+// plant whose base lies within a rock's footprint (rocks are about 0.8 of their scale across in
+// their narrow direction). Both lists hold PLANT_STRIDE values per item: x, y, z, turn, scale, ...
+export function clearOfRocks(plants, rocks) {
+  const kept = [];
+  for (let i = 0; i < plants.length; i += PLANT_STRIDE) {
+    const x = plants[i];
+    const z = plants[i + 2];
+    let blocked = false;
+    for (let r = 0; r < rocks.length && !blocked; r += PLANT_STRIDE) {
+      const reach = rocks[r + 4] * 0.85;
+      const dx = rocks[r] - x;
+      const dz = rocks[r + 2] - z;
+      blocked = dx * dx + dz * dz < reach * reach;
+    }
+    if (!blocked) for (let k = 0; k < PLANT_STRIDE; k++) kept.push(plants[i + k]);
+  }
+  return Float32Array.from(kept);
 }
 
 // Plant kinds. Rocks have one shape; the others have near, mid and far levels of detail.
