@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { randomAt } from './terrain-noise.js?v=towns-8';
+import { randomAt } from './terrain-noise.js?v=adobe-2';
 
 const SIZE = 128;
 const PERIOD = {
   brick: [2, 1.28], concrete: [2.5, 2.5], roof: [2, 2],
-  timber: [1.2, 2], flooring: [1.8, 1.8], broken: [0.8, 0.8],
+  timber: [1.2, 2], flooring: [1.8, 1.8], broken: [0.8, 0.8], adobe: [3, 3],
 };
 
 const smooth = t => t * t * (3 - 2 * t);
@@ -46,6 +46,17 @@ export function buildingTexturePixels(kind, weathered = false) {
         tone = joint ? 132 + grain * 30 : 176 + 50 * brick + 22 * grain + 12 * blotch + (edge ? 14 : 0);
         // An occasional chipped or missing brick.
         if (!joint && randomAt(Math.floor(shifted / 16), row, 2203) > 0.988) tone = 150 + 26 * grain;
+      } else if (kind === 'adobe') {
+        // Hand-smoothed earth plaster: broad uneven patches, fine grit, a few hairline cracks,
+        // and patches where it has fallen away to show the mud bricks beneath.
+        tone = 214 + 18 * grain + 14 * blotch + 14 * (noise(x, y, 2, 3, 4701) - 0.5);
+        const crack = Math.abs(noise(x, y, 5, 5, 4801) - 0.5);
+        if (crack < 0.012 && noise(x, y, 2, 2, 4811) > 0.55) tone -= 46;
+        if (noise(x, y, 3, 3, 4901) > 0.78) {
+          const row = Math.floor(y / 12);
+          const joint = y % 12 === 0 || (x + (row % 2) * 16) % 32 === 0;
+          tone = joint ? 150 + 20 * grain : 182 + 24 * grain;
+        }
       } else if (kind === 'timber') {
         tone += Math.sin(x / SIZE * 6.283 * 22 + 2 * noise(x, y, 4, 2, 4401)) * 13;
         if (x % 32 < 2) tone -= 58;

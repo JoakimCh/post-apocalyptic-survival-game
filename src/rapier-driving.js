@@ -1,8 +1,8 @@
-import { cityGallery, galleryPavement } from './city-gallery.js?v=towns-8';
-import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=towns-8';
-import { ROAD_HALF_WIDTH, surfaceAt, terrainAt } from './terrain.js?v=towns-8';
-import { createDrivetrain } from './drivetrain.js?v=towns-8';
-import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=towns-8';
+import { cityGallery, galleryPavement } from './city-gallery.js?v=adobe-2';
+import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=adobe-2';
+import { ROAD_HALF_WIDTH, surfaceAt, terrainAt } from './terrain.js?v=adobe-2';
+import { createDrivetrain } from './drivetrain.js?v=adobe-2';
+import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=adobe-2';
 
 export { loadRapier };
 

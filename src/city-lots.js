@@ -1,5 +1,6 @@
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=towns-8';
-import { worldCities } from './world-definition.js?v=towns-8';
+import { ADOBE_STOREYS } from './modular-building.js?v=adobe-2';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=adobe-2';
+import { worldCities } from './world-definition.js?v=adobe-2';
 
 // Lots and buildings along each settlement's streets (step 3 of docs/city-plan.md). Worker-safe.
 //
@@ -55,7 +56,8 @@ const DISTRICT_TYPES = {
   industrial: () => [['works', 0.5], ['warehouse', 0.5]],
   civic: () => [['church', 0.35], ['school', 0.35], ['apartments', 0.3]],
 };
-// Walls by settlement style: adobe places build in concrete, and the heavy types never in timber.
+// Walls by settlement style: the heavy types never in timber. Adobe is a whole village's style
+// (below); elsewhere its share builds in concrete.
 const STYLE = { brick: 'brick', timber: 'timber', concrete: 'concrete', adobe: 'concrete' };
 const TIMBER_TYPES = new Set(['house', 'shop', 'church', 'diner', 'motel']);
 const byCity = new WeakMap();
@@ -149,6 +151,11 @@ export function cityLots(world, city) {
   const buildings = [];
   const built = {};
   const pool = {};
+  // An adobe village: mostly hamlets and a few small towns where adobe leads the styles. Every
+  // building there is adobe, at most two storeys, and there is no heavy industry.
+  const adobeShare = profile.style.adobe ?? 0;
+  const village = profile.size !== 'city' &&
+    roll(-1, 77) < Math.min(0.85, adobeShare * (profile.size === 'hamlet' ? 2.4 : 0.4));
   let index = 0;
   for (const path of paths(streets)) {
     const half = path.width / 2;
@@ -169,7 +176,7 @@ export function cityLots(world, city) {
           (distance > 0.65 ? { industrial: 2, commercial: 0.6 }[name] ?? 1 : name === 'industrial' ? 0.5 : 1)]);
         const district = weighted(r(1), districts);
         // A type at its limit gives way to the district's other types.
-        const open = DISTRICT_TYPES[district](profile.size)
+        const open = (village && district === 'industrial' ? [['house', 0.7], ['warehouse', 0.3]] : DISTRICT_TYPES[district](profile.size))
           .filter(([kind]) => (built[kind] ?? 0) < (TYPE_LIMITS[kind]?.[profile.size] ?? Infinity));
         const type = open.length ? weighted(r(2), open) : 'house';
         const spec = TYPES[type];
@@ -203,7 +210,7 @@ export function cityLots(world, city) {
         // Empty lots, more of them in thinly settled places.
         if (r(7) > profile.density) continue;
         const centre = at(front + length / 2);
-        const building = fit({ seed, world, r, type, spec, width, length, centre, backX, backZ, profile, main, pooled: !!designs });
+        const building = fit({ seed, world, r, type, spec, width, length, centre, backX, backZ, profile, main, pooled: !!designs, village });
         if (!building) continue;
         if (reuse) {
           Object.assign(building, { storeys: reuse.storeys, detail: reuse.detail, design: reuse.design,
@@ -227,7 +234,7 @@ export function cityLots(world, city) {
 }
 
 // Levels the building on a pad over the ground, and gives it its storeys, style and condition.
-function fit({ seed, world, r, type, spec, width, length, centre, backX, backZ, profile, main, pooled }) {
+function fit({ seed, world, r, type, spec, width, length, centre, backX, backZ, profile, main, pooled, village }) {
   // `right` follows the roadside convention: (backZ, -backX).
   const point = (along, depth) => ({ x: centre.x + backZ * along + backX * depth, z: centre.z - backX * along + backZ * depth });
   const levels = [];
@@ -249,13 +256,14 @@ function fit({ seed, world, r, type, spec, width, length, centre, backX, backZ, 
   const step = point(-width / 2 + door + 1, -length / 2 - 2);
   const approachY = Math.min(0, terrainAt(step.x, step.z, seed, world).height - y);
   const rolled = STYLE[weighted(r(8), Object.entries(profile.style))];
-  const style = rolled === 'timber' && !TIMBER_TYPES.has(type) ? 'brick' : rolled;
+  const style = village ? 'adobe' : rolled === 'timber' && !TIMBER_TYPES.has(type) ? 'brick' : rolled;
   const base = profile.height + (main ? 1 : 0);
   const fewer = (most) => Math.max(1, Math.min(most, base - (r(9) < 0.5 ? 1 : 0)));
-  const storeys = type === 'apartments' ? Math.max(2, Math.min(6, base + Math.round(r(9) * 2 - 1)))
+  const rolledStoreys = type === 'apartments' ? Math.max(2, Math.min(6, base + Math.round(r(9) * 2 - 1)))
     : type === 'motel' || type === 'fuel' || type === 'house' ? fewer(2)
       : type === 'shop' ? fewer(3)
         : type === 'school' ? (profile.size === 'city' ? 3 : 2) : 1;
+  const storeys = style === 'adobe' ? Math.min(rolledStoreys, ADOBE_STOREYS) : rolledStoreys;
   const building = {
     type, width, length, storeys, x: centre.x, z: centre.z, backX, backZ, y,
     foundation: pooled ? POOL_FOUNDATION : y - low + 0.32, variant: Math.floor(r(10) * 4), detail: r(11),

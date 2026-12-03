@@ -1,4 +1,4 @@
-import { randomAt } from './terrain-noise.js?v=towns-8';
+import { randomAt } from './terrain-noise.js?v=adobe-2';
 // Structural positions are in metres, relative to the front-left grid intersection.
 export const STOREY_HEIGHT = 2.8;
 export const WALL = 0.22;
@@ -27,6 +27,13 @@ buildingFinishes.timber = {
   trim: 0x4f4335, floor: 0x7d6a55, roof: 0x4d4741,
   door: 0x5e5240, damage: 0x6f5a43, foundation: 0x777068, debris: 0x7a6650, furniture: 0x665342,
 };
+// Sun-dried mud brick under earth plaster, with dark timber beams and packed-earth roofs.
+buildingFinishes.adobe = {
+  trim: 0x5a4632, floor: 0x8a7458, roof: 0x8a7660,
+  door: 0x5e4a36, damage: 0x8f7656, foundation: 0x8a7a64, debris: 0x9a8266, furniture: 0x665342,
+};
+// Adobe buildings rise at most two storeys.
+export const ADOBE_STOREYS = 2;
 // Shared by every style: dusty window glass, weathered boards, and rooftop metal.
 for (const finishes of Object.values(buildingFinishes)) {
   Object.assign(finishes, { glass: 0x313b3e, board: 0x7a6248, metal: 0x76736b, sill: 0x8d8779 });
@@ -54,9 +61,14 @@ export function modularStoreyHeights(type, storeys = 2) {
 }
 
 // `seed` varies the window fills and rooftop clutter between buildings.
-export function createModularBuilding({ type = 'fuel', width, length, door, damaged, approachY, foundation, storeys, seed = 0 }) {
+export function createModularBuilding({ type = 'fuel', width, length, door, damaged, approachY, foundation, storeys, seed = 0, style }) {
   const roll = (a, b = 0) => randomAt(Math.round(a * 7), Math.round(b * 13), seed ^ 0x51c3);
   const town = TOWN_TYPES[type];
+  // Adobe keeps flat roofs behind a plain parapet, with beams through the walls, and a church
+  // with a bell wall over its door instead of a tower.
+  const adobe = style === 'adobe';
+  if (adobe) storeys = Math.min(storeys ?? 2, ADOBE_STOREYS);
+  const gabled = !!town?.gable && !adobe;
   const openings = [];
   const heights = modularStoreyHeights(type, storeys);
   const topFloor = (heights.length - 1) * STOREY_HEIGHT;
@@ -276,12 +288,17 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
   // Roofline: a projecting cornice and a low parapet, left open over a collapsed section.
   // Gabled town types have a pitched roof instead (below).
   const parapetEnd = damaged ? breachStart : width + WALL / 2;
-  const flatRoof = !town?.gable;
+  const flatRoof = !gabled;
   const edge = (x0, z0, x1, z1) => {
     const along = Math.hypot(x1 - x0, z1 - z0);
     const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0);
     const cx = (x0 + x1) / 2;
     const cz = (z0 + z1) / 2;
+    if (adobe) {
+      // A thick parapet in the same plaster, no cornice.
+      add(cx, roof + 0.4, cz, alongX ? along : WALL + 0.12, 0.8, alongX ? WALL + 0.12 : along, 'wall');
+      return;
+    }
     add(cx, roof + 0.09, cz, alongX ? along + 0.3 : 0.38, 0.18, alongX ? 0.38 : along + 0.3, 'sill', { solid: false });
     add(cx, roof + 0.36, cz, alongX ? along : WALL, 0.54, alongX ? WALL : along, 'accent');
   };
@@ -292,6 +309,13 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
     if (!damaged) edge(width, 0, width, length);
   }
   if (town) townRoof();
+  if (adobe) {
+    // Roof beams (vigas) poking through the front and back walls under the parapet.
+    for (let x = 0.7; x < width - 0.4; x += 1.1) {
+      if (damaged && x > breachStart - 0.3) break;
+      for (const z of [-0.36, length + 0.36]) add(x, roof - 0.32, z, 0.2, 0.2, 0.5, 'board', { solid: false });
+    }
+  }
 
   // Rooftop clutter on intact flat roofs, kept clear of the sign at the front.
   const clutter = flatRoof && type !== 'church' ? Math.floor(roll(width, length) * 3) + 1 : 0;
@@ -299,7 +323,11 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
     const x = 1.2 + roll(i, 1) * (parapetEnd - 3.2);
     const z = 2.4 + roll(i, 2) * (length - 3.6);
     const kind = roll(i, 3);
-    if (kind < 0.45) {
+    if (adobe && kind < 0.75) {
+      // A plastered chimney or a water barrel.
+      if (kind < 0.4) add(x, roof + 0.6, z, 0.6, 1.2, 0.6, 'wall');
+      else add(x, roof + 0.55, z, 0.75, 1.1, 0.75, 'metal');
+    } else if (kind < 0.45) {
       // Air-conditioning unit on a small frame.
       add(x, roof + 0.42, z, 1.05, 0.66, 0.78, 'metal');
       add(x, roof + 0.05, z, 1.2, 0.1, 0.9, 'trim', { solid: false });
@@ -316,7 +344,7 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
 
   // Pitched roofs, false fronts, towers, porches and loading doors for the town types.
   function townRoof() {
-    if (town.gable) {
+    if (gabled) {
       // Two slopes meeting over the middle, the ridge running along the front, with stepped
       // gable ends. A collapsed section leaves a hole in the back slope.
       const half = length / 2 + 0.45;
@@ -351,7 +379,18 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
         add(0.3 + span / 2, 2.84, -0.1, span, 0.12, 0.12, 'trim', { solid: false });
       }
     }
-    if (town.tower) {
+    if (town.tower && adobe) {
+      // A mission bell wall (espadaña) over the door: two piers, an arch top and a bell.
+      const cx = doorCenter;
+      const span = 3.6;
+      const rise = 3.4;
+      for (const side of [-1, 1]) add(cx + side * (span / 2 - 0.4), roof + rise / 2, 0, 0.8, rise, WALL + 0.12, 'wall');
+      add(cx, roof + rise - 0.35, 0, span, 0.7, WALL + 0.12, 'wall');
+      add(cx, roof + rise + 0.35, 0, span * 0.55, 0.7, WALL + 0.12, 'wall');
+      add(cx, roof + 1.5, 0, 0.7, 0.8, 0.5, 'metal', { solid: false });
+      add(cx, roof + rise + 1.3, 0, 0.1, 1.2, 0.1, 'trim', { solid: false });
+      add(cx, roof + rise + 1.5, 0, 0.6, 0.1, 0.1, 'trim', { solid: false });
+    } else if (town.tower) {
       // A bell tower at the front corner, away from the stairwell and the door.
       const side = 3.4;
       const cx = width - side / 2 - 0.2;

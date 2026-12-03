@@ -81,6 +81,8 @@ In abandoned cities, `law` can instead give a pre-collapse police station: a lar
 
    Every settlement has at most one fuel stop, motel, church and school, and one diner (two in a city); hamlets have no church or school (`TYPE_LIMITS` in `city-lots.js`). Once these are built, their lots go to shops, flats, houses and warehouses.
 
+   **Adobe villages.** About three in five hamlets and one in ten towns, where adobe leads the profile's styles, build every building in adobe: earth-plaster walls in ochre, rose, pale clay or whitewash, flat roofs behind a thick parapet, roof beams through the walls, chimneys and water barrels on the roofs, and at most two storeys. Their church has a mission bell wall over the door instead of a tower, and they have no factories. Cities are never adobe; elsewhere adobe's share of the style builds in concrete.
+
    Houses, shops, churches, diners and motels can be timber (painted boards); the rest are brick or concrete. The landmarks in the table are still to come.
 6. **Distance and performance.** Each settlement draws from a pool of up to 48 shared designs, in one `BatchedMesh` per material with far boxes per building beyond 240 m. [Building performance](building-performance.md) has the benchmark, its results on a desktop, a phone and a tablet, and ideas still unmeasured: hidden faces, a middle level of detail.
 

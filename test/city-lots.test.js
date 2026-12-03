@@ -134,3 +134,24 @@ test('a settlement shares at most 48 designs, and copies of a design build the s
     }
   }
 });
+
+test('adobe villages build only in adobe, at most two storeys, and never in cities', () => {
+  let villages = 0;
+  for (const city of worldCities(world)) {
+    const buildings = [...cityLots(world, city).values()].flat().flatMap(site => site.buildings);
+    const adobe = buildings.filter(building => building.modular.style === 'adobe');
+    if (!adobe.length) continue;
+    villages++;
+    assert.notEqual(city.profile.size, 'city');
+    assert.equal(adobe.length, buildings.length, city.name);
+    assert.ok(buildings.every(building => building.storeys <= 2 && building.type !== 'works'), city.name);
+  }
+  assert.ok(villages > 3, `${villages}`);
+  // Adobe churches have a bell wall, not a tower; adobe roofs stay flat.
+  const church = style => createModularBuilding({ type: 'church', width: 16, length: 12, door: 7, foundation: 0.4, storeys: 1, seed: 3, style });
+  const top = parts => Math.max(...parts.map(part => part.y + part.height / 2));
+  assert.ok(top(church('adobe')) < top(church('brick')) - 4);
+  const house = createModularBuilding({ type: 'house', width: 10, length: 9, door: 4, foundation: 0.4, storeys: 4, seed: 3, style: 'adobe' });
+  assert.ok(house.every(part => part.finish !== 'roof' || Math.abs(part.pitch ?? 0) < 0.4));
+  assert.ok(top(house) < 2 * STOREY_HEIGHT + 2);
+});

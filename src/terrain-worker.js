@@ -1,10 +1,10 @@
-import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=towns-8';
-import { cityLotClearing, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=towns-8';
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=towns-8';
-import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=towns-8';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=towns-8';
-import { createHorizonGrid } from './horizon-grid.js?v=towns-8';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=towns-8';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=adobe-2';
+import { cityLotClearing, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=adobe-2';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=adobe-2';
+import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=adobe-2';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=adobe-2';
+import { createHorizonGrid } from './horizon-grid.js?v=adobe-2';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=adobe-2';
 
 let region;
 let horizon;

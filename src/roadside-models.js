@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=towns-8';
-import { applyCityLamps } from './city-lamps.js?v=towns-8';
-import { randomAt } from './terrain-noise.js?v=towns-8';
-import { buildingFinishes } from './modular-building.js?v=towns-8';
-import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=towns-8';
+import { buildingSurfaceMaterial } from './building-textures.js?v=adobe-2';
+import { applyCityLamps } from './city-lamps.js?v=adobe-2';
+import { randomAt } from './terrain-noise.js?v=adobe-2';
+import { buildingFinishes } from './modular-building.js?v=adobe-2';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=adobe-2';
 
 const finishes = [
   { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },
@@ -26,6 +26,13 @@ export const masonryTints = {
     { wall: 0x9c9e95, accent: 0xb3b4a8 },
     { wall: 0xb6ac96, accent: 0xc8bea6 },
     { wall: 0x8a918d, accent: 0xa0a5a0 },
+  ],
+  // Earth plaster: ochre, rose, pale clay and old whitewash.
+  adobe: [
+    { wall: 0xc59a72, accent: 0xb3895f },
+    { wall: 0xcda08a, accent: 0xba8c74 },
+    { wall: 0xd3bf9c, accent: 0xc0aa86 },
+    { wall: 0xe2d8c4, accent: 0xc9b898 },
   ],
   // Painted boards, faded and peeling.
   timber: [
@@ -170,7 +177,8 @@ export function createRoadsideModels(cityLamps) {
           // On the wall below the roof, or on a shop's false front above it.
           const signWidth = type === 'works' ? 4.5 : type === 'shop' ? Math.min(width * 0.7, 6) : 3.4;
           const signY = y + height + (type === 'shop' ? 0.66 : -0.60);
-          const out = type === 'shop' ? 0.16 : 0;
+          // Clear of a shop's false front or an adobe parapet.
+          const out = type === 'shop' ? 0.16 : building.modular?.style === 'adobe' ? 0.2 : 0;
           add(along, signY, face - out - 0.0325, signWidth + 0.10, 1.04, 0.065, 0x4e483d);
           sign.position.set(along, signY, face - out - 0.069);
           sign.scale.set(signWidth, 0.96, 1);
