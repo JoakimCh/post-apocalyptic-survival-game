@@ -15,7 +15,9 @@ const idle = Object.freeze({
   moveX: 0, moveZ: 0, climb: 0, lookX: 0, lookY: 0, fast: false, aim: false, fire: false, cycleWeapon: false, reload: false, heal: false,
 });
 
-export function createGamepadControls() {
+// `mapper` (src/gamepad-mapping.js) turns controllers the browser does not report in the
+// standard layout into it, so every read below can use standard button and axis numbers.
+export function createGamepadControls(mapper = null) {
   let lastPadIndex;
   let wasStart = false;
   let wasSelect = false;
@@ -40,6 +42,7 @@ export function createGamepadControls() {
       }
     }
     pad ??= first;
+    if (pad && mapper) pad = mapper.translate(pad);
     if (!pad || !active) {
       lastPadIndex = undefined;
       wasStart = wasSelect = wasA = wasB = wasY = wasLB = wasRB = wasRT = wasL3 = false;
@@ -48,7 +51,7 @@ export function createGamepadControls() {
 
     // The standard mapping describes button positions. Nintendo prints different letters on them.
     const standard = pad.mapping === 'standard';
-    const nintendo = standard && /Nintendo|Switch|Vendor:\s*057e/i.test(pad.id);
+    const nintendo = standard && !pad.remapped && /Nintendo|Switch|Vendor:\s*057e/i.test(pad.id);
     const a = nintendo ? 1 : 0;
     const b = nintendo ? 0 : 1;
     const x = nintendo ? 3 : 2;

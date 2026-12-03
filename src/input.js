@@ -1,5 +1,5 @@
-import { createGamepadControls } from './gamepad-controls.js?v=dogs-3';
-import { createTouchStick } from './touch-stick.js?v=dogs-3';
+import { createGamepadControls } from './gamepad-controls.js?v=pad-1';
+import { createTouchStick } from './touch-stick.js?v=pad-1';
 
 const MOVEMENT_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE',
@@ -7,11 +7,13 @@ const MOVEMENT_KEYS = new Set([
 ]);
 
 // Combines keyboard, on-screen buttons, the touch stick, pointer look, and gamepads.
-export function createExplorerInput({ canvas, stickElement, gamepadHint, canLook, look }) {
+export function createExplorerInput({ canvas, stickElement, gamepadHint, canLook, look, gamepadMapper = null }) {
   const keyboard = new Set();
   const touch = new Map();
   const stick = createTouchStick(stickElement);
-  const readPad = createGamepadControls();
+  const readPad = createGamepadControls(gamepadMapper);
+  // While the menu sets up a controller, its buttons do nothing in the game.
+  let padPaused = false;
   let gamepadAvailable = typeof navigator.getGamepads === 'function';
   const held = (...codes) => codes.some(code => keyboard.has(code) || touch.has(code));
   const axis = (plus, minus) => Number(held(...plus)) - Number(held(...minus));
@@ -58,6 +60,9 @@ export function createExplorerInput({ canvas, stickElement, gamepadHint, canLook
     release(code) {
       keyboard.delete(code);
     },
+    pausePad(paused) {
+      padPaused = paused;
+    },
     pollGamepad() {
       const focused = !document.hidden && document.hasFocus();
       let pads;
@@ -68,8 +73,8 @@ export function createExplorerInput({ canvas, stickElement, gamepadHint, canLook
           gamepadAvailable = false;
         }
       }
-      const state = readPad(pads, focused);
-      if (gamepadHint.hidden === state.connected) gamepadHint.hidden = !state.connected;
+      const state = readPad(pads, focused && !padPaused);
+      if (!padPaused && gamepadHint.hidden === state.connected) gamepadHint.hidden = !state.connected;
       return state;
     },
     // On foot: walk with keys (Shift runs) or the stick. In flight the same keys and stick fly.

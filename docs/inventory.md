@@ -52,7 +52,7 @@ rounds: ammunition comes only as loaded magazines, found in wrecks.
 | Action | Keyboard and mouse | Touch | Gamepad |
 |---|---|---|---|
 | Draw the pistol / rifle, or holster | 1 / 2 (same key again holsters) | Gun (cycles) | RB (cycles) |
-| Aim over the shoulder | Hold the right button; move the mouse to aim | Aim (toggle); drag to aim | Hold LT |
+| Aim over the shoulder | Hold the right button; move the mouse to aim | Aim (toggle); drag to aim | Hold LT (draws a gun if none is out) |
 | Fire | Left click while aiming | Fire (shown while aiming) | RT |
 | Reload | R, or fire when empty | When empty, Aim (or Fire while aiming) turns into Reload | LB, or RT when empty |
 | Heal | H | Heal (shown while hurt with a bandage or medkit to hand) | Left stick press |
@@ -64,7 +64,8 @@ He fires only while aiming, one shot per press. Aiming turns him to face the vie
 careful step, and tightens the camera over his right shoulder with a crosshair. A shot is a ray
 from the middle of the view (Rapier), scattered a little more for the pistol and while moving. A
 gun is put away when he gets in the car or flies. The shoulder buttons on a pad only climb and
-speed up in flight, so on foot they work the guns.
+speed up in flight, so on foot they work the guns. Buttons can be changed in Menu › Controller
+(src/gamepad-mapping.js, src/gamepad-menu.js).
 
 ## Guns in his hands (src/weapon-rig.js)
 

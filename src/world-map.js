@@ -1,16 +1,16 @@
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=dogs-3';
-import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=dogs-3';
-import { createMinimap } from './minimap.js?v=dogs-3';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=dogs-3';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=dogs-3';
-import { ridgeRoadPlan } from './ridge-road.js?v=dogs-3';
-import { roadsideStopAt } from './roadside-sites.js?v=dogs-3';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=dogs-3';
-import { stateAt, worldCities } from './world-definition.js?v=dogs-3';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=pad-1';
+import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=pad-1';
+import { createMinimap } from './minimap.js?v=pad-1';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=pad-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=pad-1';
+import { ridgeRoadPlan } from './ridge-road.js?v=pad-1';
+import { roadsideStopAt } from './roadside-sites.js?v=pad-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=pad-1';
+import { stateAt, worldCities } from './world-definition.js?v=pad-1';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
-const RELIEF_WORKER = new URL('./map-worker.js?v=dogs-3', import.meta.url);
+const RELIEF_WORKER = new URL('./map-worker.js?v=pad-1', import.meta.url);
 // Relief tiles are built in a worker and kept, so panning back is instant.
 const MIN_LEVEL = -2;
 const MAX_LEVEL = 4;

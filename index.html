@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=dogs-3">
+  <link rel="stylesheet" href="./src/style.css?v=pad-1">
   <script type="importmap">
     {
       "imports": {
@@ -86,10 +86,11 @@
       </header>
       <div class="menu-body">
         <output id="stats">Starting explorer…</output>
-        <p id="gamepad-hint" hidden>Pad · Left stick: move · Right stick: look · A: jump or climb · Y: fly or land · B: call car · Start: get in · Select: map</p>
+        <p id="gamepad-hint" hidden>Pad · Left stick: move · Right stick: look · A: jump · Y: fly · B: call car · LT: aim · RT: fire · RB: next gun · LB: reload · L3: heal · Start: get in · Select: map · Controller tab to change buttons</p>
         <div class="menu-tabs" role="tablist" aria-label="Menu sections">
           <button type="button" role="tab" id="tab-world" aria-selected="true" aria-controls="panel-world">World</button>
           <button type="button" role="tab" id="tab-graphics" aria-selected="false" aria-controls="panel-graphics" tabindex="-1">Graphics</button>
+          <button type="button" role="tab" id="tab-controller" aria-selected="false" aria-controls="panel-controller" tabindex="-1">Controller</button>
         </div>
         <div id="panel-world" role="tabpanel" aria-labelledby="tab-world">
           <div class="sky-controls">
@@ -190,6 +191,21 @@
           <button type="button" id="compare-gpu" class="photo-button">Compare GPU settings</button>
           <button type="button" id="compare-city-lights" class="photo-button" hidden>Compare city lighting</button>
         </div>
+        <div id="panel-controller" role="tabpanel" aria-labelledby="tab-controller" hidden>
+          <p id="pad-status" class="pad-status">No controller found.</p>
+          <pre id="pad-live" class="pad-live" aria-label="Raw controller input"></pre>
+          <div class="pad-actions">
+            <button type="button" id="pad-setup-all" class="photo-button">Set up all buttons</button>
+            <button type="button" id="pad-reset" class="photo-button">Reset to default</button>
+            <button type="button" id="pad-skip" class="photo-button" hidden>Skip</button>
+            <button type="button" id="pad-cancel" class="photo-button" hidden>Done</button>
+          </div>
+          <p id="pad-prompt" class="pad-prompt" role="status" hidden></p>
+          <table class="pad-slots">
+            <thead><tr><th scope="col">Control</th><th scope="col">Does</th><th scope="col">On your pad</th><th scope="col"></th></tr></thead>
+            <tbody id="pad-slots"></tbody>
+          </table>
+        </div>
       </div>
     </div>
   </dialog>
@@ -271,6 +287,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=dogs-3"></script>
+  <script type="module" src="./src/main.js?v=pad-1"></script>
 </body>
 </html>

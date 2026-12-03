@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=dogs-3';
-import { buildingFinishes, createModularBuilding } from './modular-building.js?v=dogs-3';
-import { masonryTints, shade } from './roadside-models.js?v=dogs-3';
-import { roadsideBuildingHeight, sitePoint } from './roadside-sites.js?v=dogs-3';
-import { randomAt } from './terrain-noise.js?v=dogs-3';
+import { buildingSurfaceMaterial } from './building-textures.js?v=pad-1';
+import { buildingFinishes, createModularBuilding } from './modular-building.js?v=pad-1';
+import { masonryTints, shade } from './roadside-models.js?v=pad-1';
+import { roadsideBuildingHeight, sitePoint } from './roadside-sites.js?v=pad-1';
+import { randomAt } from './terrain-noise.js?v=pad-1';
 
 // The buildings of each settlement, drawn as one BatchedMesh per surface material. Each design
 // (a shared pool design, or a one-off building) is stored once and drawn as a copy per lot, with

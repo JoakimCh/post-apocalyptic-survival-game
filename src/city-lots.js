@@ -1,6 +1,6 @@
-import { ADOBE_STOREYS } from './modular-building.js?v=dogs-3';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=dogs-3';
-import { worldCities } from './world-definition.js?v=dogs-3';
+import { ADOBE_STOREYS } from './modular-building.js?v=pad-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=pad-1';
+import { worldCities } from './world-definition.js?v=pad-1';
 
 // Lots and buildings along each settlement's streets (step 3 of docs/city-plan.md). Worker-safe.
 //
