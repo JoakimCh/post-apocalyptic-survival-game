@@ -1,9 +1,9 @@
-import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=mountain-pass-1';
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=mountain-pass-1';
-import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=mountain-pass-1';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=mountain-pass-1';
-import { createHorizonGrid } from './horizon-grid.js?v=mountain-pass-1';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=mountain-pass-1';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=mountain-pass-map-1';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=mountain-pass-map-1';
+import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=mountain-pass-map-1';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=mountain-pass-map-1';
+import { createHorizonGrid } from './horizon-grid.js?v=mountain-pass-map-1';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=mountain-pass-map-1';
 
 let region;
 let horizon;

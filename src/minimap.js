@@ -1,5 +1,5 @@
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=mountain-pass-1';
-import { REGION_SIZE, worldAtRegion } from './terrain.js?v=mountain-pass-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=mountain-pass-map-1';
+import { REGION_SIZE, worldAtRegion } from './terrain.js?v=mountain-pass-map-1';
 
 const RANGE = 675;
 const GOLD = '#ffc96e';

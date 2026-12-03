@@ -1,22 +1,22 @@
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=mountain-pass-1';
-import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=mountain-pass-1';
-import { createMinimap } from './minimap.js?v=mountain-pass-1';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=mountain-pass-1';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=mountain-pass-1';
-import { roadsideStopAt } from './roadside-sites.js?v=mountain-pass-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=mountain-pass-1';
-import { stateAt, worldCities } from './world-definition.js?v=mountain-pass-1';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=mountain-pass-map-1';
+import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=mountain-pass-map-1';
+import { createMinimap } from './minimap.js?v=mountain-pass-map-1';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=mountain-pass-map-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=mountain-pass-map-1';
+import { roadsideStopAt } from './roadside-sites.js?v=mountain-pass-map-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=mountain-pass-map-1';
+import { stateAt, worldCities } from './world-definition.js?v=mountain-pass-map-1';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
-const RELIEF_WORKER = new URL('./map-worker.js?v=mountain-pass-1', import.meta.url);
+const RELIEF_WORKER = new URL('./map-worker.js?v=mountain-pass-map-1', import.meta.url);
 // Relief tiles are built in a worker and kept, so panning back is instant.
 const MIN_LEVEL = -2;
 const MAX_LEVEL = 4;
 const KEPT_TILES = 600;
 const formatDistance = metres => metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${Math.round(metres / 5) * 5} m`;
 const label = { fuel: 'Fuel stop', motel: 'Motel', diner: 'Diner', works: 'Industrial site' };
-const colors = { grid: '#e8dcc017', road: '#b7a47c', city: '#e5b474', stop: '#cdd0b3' };
+const colors = { grid: '#e8dcc017', road: '#b7a47c', city: '#e5b474', stop: '#cdd0b3', pass: '#8de5ea' };
 
 export function createWorldMap(definition, playerPosition, { teleport } = {}) {
   const { seed, states } = definition;
@@ -184,6 +184,29 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
     context.stroke();
   }
 
+  function drawMountainPass(pass, ridgeU, ridgeV, px, py) {
+    const { acrossX, start, lane } = pass;
+    const x = px(ridgeU);
+    const y = py(ridgeV);
+    const width = (acrossX ? 1 : 2) * zoom;
+    const height = (acrossX ? 2 : 1) * zoom;
+    context.fillStyle = '#8de5ea20';
+    context.fillRect(x, y, width, height);
+    context.strokeStyle = '#8de5ea70';
+    context.lineWidth = 1;
+    context.strokeRect(x, y, width, height);
+
+    context.beginPath();
+    context.moveTo(px(acrossX ? start : lane), py(acrossX ? lane : start));
+    context.lineTo(px(acrossX ? start + 1 : lane), py(acrossX ? lane : start + 1));
+    context.strokeStyle = '#1c3335';
+    context.lineWidth = zoom >= 45 ? 5 : 4;
+    context.stroke();
+    context.strokeStyle = colors.pass;
+    context.lineWidth = zoom >= 45 ? 3 : 2;
+    context.stroke();
+  }
+
   function render() {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
@@ -257,7 +280,13 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
 
     for (let dz = Math.floor(top / DISTRICT_SIZE); dz <= Math.floor(bottom / DISTRICT_SIZE); dz++) {
       for (let dx = Math.floor(left / DISTRICT_SIZE); dx <= Math.floor(right / DISTRICT_SIZE); dx++) {
-        const { lakeU, lakeV } = mosaicDistrictAt(dx, dz, seed);
+        const { lakeU, lakeV, ridgeU, ridgeV, pass } = mosaicDistrictAt(dx, dz, seed);
+        if (pass) {
+          const { acrossX, start, lane } = pass;
+          const point = { u: acrossX ? start + 0.5 : lane, v: acrossX ? lane : start + 0.5 };
+          drawMountainPass(pass, ridgeU, ridgeV, px, py);
+          if (inside(point)) hits.push({ ...point, name: 'Mountain pass', type: 'pass' });
+        }
         if (lakeU !== null) {
           const lake = reservoirAt(lakeU, lakeV, seed);
           if (inside(lake)) {
@@ -317,8 +346,20 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
       const x = px(target.u);
       const y = py(target.v);
       context.fillStyle = colors[target.type];
-      const size = target.type === 'city' ? 8 : 5;
-      context.fillRect(x - size / 2, y - size / 2, size, size);
+      if (target.type === 'pass') {
+        context.beginPath();
+        context.moveTo(x, y - 5);
+        context.lineTo(x + 5, y + 3);
+        context.lineTo(x - 5, y + 3);
+        context.closePath();
+        context.strokeStyle = '#1c3335';
+        context.lineWidth = 2;
+        context.stroke();
+        context.fill();
+      } else {
+        const size = target.type === 'city' ? 8 : 5;
+        context.fillRect(x - size / 2, y - size / 2, size, size);
+      }
       if (zoom >= 34) {
         context.font = '12px system-ui';
         context.strokeStyle = '#1c241f';
