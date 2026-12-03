@@ -1,4 +1,4 @@
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=scatter-rows-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=grass-slopes-1';
 
 // Runs in the terrain worker, so no three.js here; the tuft mesh is in leafy-plants.js.
 // Grass tufts on green ground and a little dry stubble on open ground. Each tuft is a fan of
@@ -14,6 +14,15 @@ const smoothstep = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
+// Upward part of the ground normal at (x, z) in the chunk, from the drawn mesh.
+function normalYAt(positions, x, z) {
+  const at = (px, pz) => meshHeight(positions, Math.min(CHUNK_SIZE - 0.01, Math.max(0.01, px)),
+    Math.min(CHUNK_SIZE - 0.01, Math.max(0.01, pz)));
+  const dx = (at(x + 1, z) - at(x - 1, z)) / 2;
+  const dz = (at(x, z + 1) - at(x, z - 1)) / 2;
+  return 1 / Math.hypot(1, dx, dz);
+}
+
 // Tufts for one detailed chunk, as PLANT_STRIDE records: x, y, z, turn, size, tone, variant.
 export function scatterGroundCover(cx, cz, seed, positions, region, allowed = () => true, clear = () => false) {
   const tufts = [];
@@ -27,7 +36,9 @@ export function scatterGroundCover(cx, cz, seed, positions, region, allowed = ()
       if (!allowed(worldX, worldZ) || clear(worldX, worldZ)) continue;
       const terrain = terrainAt(worldX, worldZ, seed, region);
       if (terrain.submerged || terrain.site > 0.6 || terrain.roadDistance < ROAD_HALF_WIDTH + ROAD_SHOULDER + 1) continue;
-      const { rock, gravel, scrub } = surfaceAt(worldX, worldZ, seed, terrain, 0.97);
+      // The real slope, so steep faces count as rock here as they do in the ground colour.
+      const { rock, gravel, scrub } = surfaceAt(worldX, worldZ, seed, terrain,
+        normalYAt(positions, (col + 0.5) * CELL, (row + 0.5) * CELL));
       const green = smoothstep(0.18, 0.5, scrub);
       // Stubble on open ground: thin, and none in a wash bed.
       const dry = (1 - rock - gravel) * (1 - green) * (1 - smoothstep(0.6, 0.9, terrain.wash)) * 0.22;
@@ -37,6 +48,8 @@ export function scatterGroundCover(cx, cz, seed, positions, region, allowed = ()
         if (!isGreen && roll >= green * 0.95 + dry) continue;
         const x = (col + sample(0x6a56 + k * 17)) * CELL;
         const z = (row + sample(0x6a57 + k * 17)) * CELL;
+        // Nothing takes root on a patch that is steep enough to show bare rock.
+        if (smoothstep(0.045, 0.23, 1 - normalYAt(positions, x, z)) > 0.5 * sample(0x6a5c + k * 17)) continue;
         tufts.push(x, meshHeight(positions, x, z) - 0.02, z, sample(0x6a58 + k * 17) * Math.PI * 2,
           (isGreen ? 0.7 : 0.55) + 0.6 * sample(0x6a59 + k * 17), sample(0x6a5a + k * 17),
           (isGreen ? 0 : 2) + (sample(0x6a5b + k * 17) < 0.5 ? 0 : 1));

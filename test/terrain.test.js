@@ -567,3 +567,24 @@ test('scatter samples with neighbouring salts are independent, so plants do not 
   assert.ok(Math.abs(cov) < 0.006, `covariance ${cov}`);
   assert.ok(Math.max(...bins) < 520, `differences bunch up: ${bins}`);
 });
+
+test('grass stays off ground steep enough to show bare rock', async () => {
+  const { createWorldDefinition } = await import('../src/world-definition.js');
+  const seed = 20261201;
+  const region = createWorldDefinition(seed);
+  // A mountainside that used to be covered in tufts.
+  const { positions } = buildChunk(-8, -4, seed, false, region);
+  const { grass } = scatterVegetation(-8, -4, seed, positions, false, region);
+  const clamp = value => Math.min(CHUNK_SIZE - 0.01, Math.max(0.01, value));
+  const at = (x, z) => meshHeight(positions, clamp(x), clamp(z));
+  let steepGround = 0;
+  for (let x = 1; x < CHUNK_SIZE; x += 2) {
+    for (let z = 1; z < CHUNK_SIZE; z += 2) if (Math.hypot(at(x + 1, z) - at(x - 1, z), at(x, z + 1) - at(x, z - 1)) / 2 > 0.62) steepGround++;
+  }
+  assert.ok(steepGround > 50, 'the test chunk should hold steep ground');
+  for (let i = 0; i < grass.length; i += PLANT_STRIDE) {
+    const [x, , z] = grass.subarray(i, i + 3);
+    const normalY = 1 / Math.hypot(1, (at(x + 1, z) - at(x - 1, z)) / 2, (at(x, z + 1) - at(x, z - 1)) / 2);
+    assert.ok(normalY > 0.85, `tuft at ${x.toFixed(1)}, ${z.toFixed(1)} on a slope with normal ${normalY.toFixed(2)}`);
+  }
+});
