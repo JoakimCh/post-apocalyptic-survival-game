@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { randomAt } from './terrain-noise.js?v=towns-6';
+import { randomAt } from './terrain-noise.js?v=towns-7';
 
 const SIZE = 128;
 const PERIOD = {
@@ -103,19 +103,23 @@ export function buildingSurfaceMaterial(kind, weathered) {
         #if defined(USE_INSTANCING)
           vec3 tilePosition = (instanceMatrix * vec4(position, 1.0)).xyz;
           vec3 face = abs(normal);
+          float grimeY = tilePosition.y;
         #elif defined(USE_BATCHING)
-          // A batched building may be turned, so pick the tiling plane by its turned normal.
+          // A batched building may be turned, so pick the tiling plane by its turned normal. Its
+          // copies stand at different heights, so its span is measured in its own frame.
           vec3 tilePosition = (batchingMatrix * vec4(position, 1.0)).xyz;
           vec3 face = abs(mat3(batchingMatrix) * normal);
+          float grimeY = position.y;
         #else
           vec3 tilePosition = position;
           vec3 face = abs(normal);
+          float grimeY = tilePosition.y;
         #endif
         vec2 tile = face.y > 0.5 ? tilePosition.xz :
           (face.x > 0.5 ? tilePosition.zy : tilePosition.xy);
         vMapUv = tile / buildingTexturePeriod;
         // Height above the building's base and below its roof, on vertical faces only.
-        buildingGrime = vec3(tilePosition.y - buildingSpan.x, buildingSpan.y - tilePosition.y, 1.0 - step(0.5, face.y));
+        buildingGrime = vec3(grimeY - buildingSpan.x, buildingSpan.y - grimeY, 1.0 - step(0.5, face.y));
       #endif`);
     shader.fragmentShader = 'varying vec3 buildingGrime;\n' + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       // Splashed dirt along the foot of walls and a damp stain under the roof edge.

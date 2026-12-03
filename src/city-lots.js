@@ -1,5 +1,5 @@
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=towns-6';
-import { worldCities } from './world-definition.js?v=towns-6';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=towns-7';
+import { worldCities } from './world-definition.js?v=towns-7';
 
 // Lots and buildings along each settlement's streets (step 3 of docs/city-plan.md). Worker-safe.
 //
@@ -37,6 +37,13 @@ export const TYPE_LIMITS = {
   church: { hamlet: 0, town: 1, city: 1 },
   school: { hamlet: 0, town: 1, city: 1 },
 };
+// The settlement's pool of shared designs, by type: the first lots of a type each make a new
+// design, and once the type's quota is full, later lots reuse one, with their own wall tint.
+// Shared copies stand on a foundation deep enough for any lot and steps for the lowest approach,
+// so one geometry fits them all (docs/building-performance.md). One-off types stay unique.
+const POOL_QUOTA = { house: 16, shop: 10, apartments: 10, warehouse: 6, works: 6 };
+export const POOL_FOUNDATION = MAX_FALL + 0.5;
+const POOL_APPROACH = -0.9;
 // Each district's types. Hamlets and towns build few apartment blocks. Once the one-off types
 // reach their limits, commercial streets fill with shops, flats and houses, and the edges with
 // houses and warehouses.
@@ -141,6 +148,7 @@ export function cityLots(world, city) {
   const placed = [];
   const buildings = [];
   const built = {};
+  const pool = {};
   let index = 0;
   for (const path of paths(streets)) {
     const half = path.width / 2;
@@ -165,8 +173,10 @@ export function cityLots(world, city) {
           .filter(([kind]) => (built[kind] ?? 0) < (TYPE_LIMITS[kind]?.[profile.size] ?? Infinity));
         const type = open.length ? weighted(r(2), open) : 'house';
         const spec = TYPES[type];
-        const width = Math.round(spec.width[0] + (spec.width[1] - spec.width[0]) * r(3));
-        const length = Math.round(spec.length[0] + (spec.length[1] - spec.length[0]) * r(4));
+        const designs = POOL_QUOTA[type] ? (pool[type] ??= []) : null;
+        const reuse = designs && designs.length >= POOL_QUOTA[type] ? designs[Math.floor(r(14) * designs.length)] : null;
+        const width = reuse?.width ?? Math.round(spec.width[0] + (spec.width[1] - spec.width[0]) * r(3));
+        const length = reuse?.length ?? Math.round(spec.length[0] + (spec.length[1] - spec.length[0]) * r(4));
         const setback = spec.setback + r(5) * 2;
         // The lot faces the street at the middle of its frontage.
         const mid = pathAt(path, cursor + width / 2);
@@ -193,21 +203,31 @@ export function cityLots(world, city) {
         // Empty lots, more of them in thinly settled places.
         if (r(7) > profile.density) continue;
         const centre = at(front + length / 2);
-        const building = fit({ seed, world, r, type, spec, width, length, centre, backX, backZ, profile, main });
+        const building = fit({ seed, world, r, type, spec, width, length, centre, backX, backZ, profile, main, pooled: !!designs });
         if (!building) continue;
+        if (reuse) {
+          Object.assign(building, { storeys: reuse.storeys, detail: reuse.detail, design: reuse.design,
+            modular: { ...building.modular, ...reuse.modular } });
+        } else if (designs) {
+          building.design = `${type}-${designs.length}`;
+          designs.push({ width, length, storeys: building.storeys, detail: building.detail, design: building.design,
+            modular: { style: building.modular.style, damaged: building.modular.damaged } });
+        } else {
+          building.design = `unique-${i}`;
+        }
         placed.push({ ...span, halfU: span.halfU + GAP, halfV: span.halfV + GAP });
         buildings.push(building);
         built[type] = (built[type] ?? 0) + 1;
       }
     }
   }
-  const sites = groupSites(buildings);
+  const sites = groupSites(buildings, city.id);
   byCity.set(city, sites);
   return sites;
 }
 
 // Levels the building on a pad over the ground, and gives it its storeys, style and condition.
-function fit({ seed, world, r, type, spec, width, length, centre, backX, backZ, profile, main }) {
+function fit({ seed, world, r, type, spec, width, length, centre, backX, backZ, profile, main, pooled }) {
   // `right` follows the roadside convention: (backZ, -backX).
   const point = (along, depth) => ({ x: centre.x + backZ * along + backX * depth, z: centre.z - backX * along + backZ * depth });
   const levels = [];
@@ -238,10 +258,10 @@ function fit({ seed, world, r, type, spec, width, length, centre, backX, backZ, 
         : type === 'school' ? (profile.size === 'city' ? 3 : 2) : 1;
   const building = {
     type, width, length, storeys, x: centre.x, z: centre.z, backX, backZ, y,
-    foundation: y - low + 0.32, variant: Math.floor(r(10) * 4), detail: r(11),
+    foundation: pooled ? POOL_FOUNDATION : y - low + 0.32, variant: Math.floor(r(10) * 4), detail: r(11),
     // About a third of shops still carry a STORE sign; the rest have a plain false front.
     ...(spec.sign !== undefined && { sign: spec.sign === 'wall' && r(13) > 0.35 ? false : spec.sign }),
-    modular: { door, style, damaged: r(12) < 0.25 + profile.condition * 0.6, approachY: Math.max(approachY, -0.9) },
+    modular: { door, style, damaged: r(12) < 0.25 + profile.condition * 0.6, approachY: pooled ? POOL_APPROACH : Math.max(approachY, -0.9) },
   };
   if (type === 'fuel') {
     const pumps = point(0, -length / 2 - 6);
@@ -253,7 +273,7 @@ function fit({ seed, world, r, type, spec, width, length, centre, backX, backZ, 
 // Buildings of one chunk that face nearly the same way share a site, so a chunk draws a handful
 // of batches rather than one per building. A site's frame is its first building's; buildings
 // turned a few degrees from it keep their own centre but take the site's facing.
-function groupSites(buildings) {
+function groupSites(buildings, id) {
   const byChunk = new Map();
   for (const building of buildings) {
     const { x, z, backX, backZ } = building;
@@ -262,7 +282,7 @@ function groupSites(buildings) {
     const sites = byChunk.get(chunk);
     let site = sites.find(other => other.backX * backX + other.backZ * backZ > 0.9995);
     if (!site) {
-      site = { city: true, x, z, backX, backZ, rightX: backZ, rightZ: -backX, yaw: Math.atan2(backX, backZ), buildings: [] };
+      site = { city: true, town: id, x, z, backX, backZ, rightX: backZ, rightZ: -backX, yaw: Math.atan2(backX, backZ), buildings: [] };
       sites.push(site);
     }
     const along = (x - site.x) * site.rightX + (z - site.z) * site.rightZ;

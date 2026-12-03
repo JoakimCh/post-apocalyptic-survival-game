@@ -82,7 +82,7 @@ In abandoned cities, `law` can instead give a pre-collapse police station: a lar
    Every settlement has at most one fuel stop, motel, church and school, and one diner (two in a city); hamlets have no church or school (`TYPE_LIMITS` in `city-lots.js`). Once these are built, their lots go to shops, flats, houses and warehouses.
 
    Houses, shops, churches, diners and motels can be timber (painted boards); the rest are brick or concrete. The landmarks in the table are still to come.
-6. **Distance and performance.** The plain far batches are in place (step 3). [Building performance](building-performance.md) has the benchmark, its results on a desktop and a phone, and the open choices: shared designs or modules in `BatchedMesh`, hidden faces, a middle level of detail.
+6. **Distance and performance.** Each settlement draws from a pool of up to 48 shared designs, in one `BatchedMesh` per material with far boxes per building beyond 240 m. [Building performance](building-performance.md) has the benchmark, its results on a desktop, a phone and a tablet, and ideas still unmeasured: hidden faces, a middle level of detail.
 
 ## Open questions
 

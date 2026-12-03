@@ -79,7 +79,7 @@ The town of ten types, 400 buildings, Wait for GPU on:
 - **Shared designs in `BatchedMesh` with per-building far boxes are the fastest** on both devices: on the phone, 13.3 ms against 16.0 ms for the game today, a p95 of 17.1 against 22.8 ms, half the CPU time, half the memory, and a much faster build (less stutter while a town streams in).
 - **`BatchedMesh` costs CPU on the phone** when many buildings are in view (6 to 7 ms without far boxes): three.js culls and sorts each instance in JavaScript every frame.
 
-## The open decision: shared designs
+## The decision: a pool of shared designs
 
 Sharing means many buildings use the same geometry. In the benchmark, 400 buildings came from 16 designs, so copies are easy to spot. A copy can still differ in position, facing and colour tint at almost no cost; mirroring needs its own geometry. Damage, window fills and rooftop clutter are part of a design. The options:
 
@@ -87,7 +87,13 @@ Sharing means many buildings use the same geometry. In the benchmark, 400 buildi
 2. **Shared modules**: a ground floor, repeated middle storeys and a roof, each from a small set, in fixed widths. Thousands of combinations, but the generator must be restructured so modules fit together, and damage becomes a few variants per module.
 3. **A mix**: standard types (fuel stations, motels, apartment blocks) share designs; landmarks stay unique.
 
-Not decided yet. On the tablet, a pool of 48 tinted designs (option 1) is nearly as fast as 16 designs; storey modules (option 2) cost about 2 ms more per frame and three times the memory, for the most variety. Both beat the game today.
+**Chosen: a pool of 48 designs per settlement (option 1).** On the tablet it was nearly as fast as 16 designs; storey modules cost about 2 ms more per frame and three times the memory.
+
+### How the game does it
+
+- **Lots** (`city-lots.js`): houses, shops, apartment blocks, warehouses and works draw from the settlement's pool, with quotas of 16, 10, 10, 6 and 6 designs. The first lots of a type each make a new design; once the quota is full, later lots reuse one at random with their own wall tint. Copies stand on a foundation deep enough for any lot (the rest is buried) and share their steps, so one geometry and one set of colliders fit them all. Fuel stops, motels, diners, churches and schools are one-offs and stay unique. A hamlet or small town rarely fills its quotas, so most of its buildings are unique; a city of about 200 buildings uses about 54 geometries.
+- **Drawing** (`town-batches.js`): each settlement has one `BatchedMesh` per surface material, holding each of its designs once and a copy per lot, culled on its own. Walls are baked white and take the lot's tint as the instance colour. Beyond 240 m each building swaps to a plain box and roof slab in one more batch. The settlement's batches are built as its chunks stream in and freed when its last site unloads. Interiors, signs and fuel forecourts stay with the per-site models.
+- **Grime** on batched walls is measured in the design's own frame, since copies stand at different heights.
 
 ## Other ways to save, not yet measured
 

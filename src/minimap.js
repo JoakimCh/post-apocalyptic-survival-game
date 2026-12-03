@@ -1,6 +1,6 @@
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=towns-6';
-import { ridgeRoadPlan } from './ridge-road.js?v=towns-6';
-import { REGION_SIZE, worldAtRegion } from './terrain.js?v=towns-6';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=towns-7';
+import { ridgeRoadPlan } from './ridge-road.js?v=towns-7';
+import { REGION_SIZE, worldAtRegion } from './terrain.js?v=towns-7';
 
 const RANGE = 675;
 const GOLD = '#ffc96e';

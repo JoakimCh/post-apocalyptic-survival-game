@@ -1,13 +1,14 @@
-import { galleryPropColliders } from './city-gallery.js?v=towns-6';
-import { createCityStreet } from './city-street.js?v=towns-6';
+import { galleryPropColliders } from './city-gallery.js?v=towns-7';
+import { createCityStreet } from './city-street.js?v=towns-7';
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=towns-6';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=towns-6';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=towns-6';
-import { ChunkStream } from './stream.js?v=towns-6';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=towns-6';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=towns-7';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=towns-7';
+import { createTownBatches } from './town-batches.js?v=towns-7';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=towns-7';
+import { ChunkStream } from './stream.js?v=towns-7';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=towns-7';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=towns-6', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=towns-7', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.
@@ -70,6 +71,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
   const railTransform = new THREE.Object3D();
   railTransform.rotation.order = 'YXZ';
   const coarseBatch = createCoarseBatch(materials.coarse, foreground);
+  const townBatches = createTownBatches(foreground);
   let horizonListener = () => {};
 
   function buildRails(guardrails, originX, originZ) {
@@ -156,6 +158,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
         anchor.add(model.group);
         return model;
       });
+      chunk.townHandles = stops.filter(site => site.city).map(site => townBatches.add(site));
     }
     if (wrecks.length || guardrails.length) {
       const group = new THREE.Group();
@@ -189,6 +192,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     chunk.railMesh?.dispose();
     chunk.cityStreet?.dispose();
     chunk.stopModels?.forEach(model => model.dispose());
+    chunk.townHandles?.forEach(handle => townBatches.remove(handle));
     if (chunk.anchor) foreground.remove(chunk.anchor);
     if (chunk.batchSlot) coarseBatch.remove(chunk.batchSlot);
     else chunk.mesh.geometry.dispose();
@@ -255,6 +259,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     update(camera, wreckDistance, detailShader = true) {
       const { x, z } = camera.position;
       for (const chunk of stopChunks) for (const model of chunk.stopModels) model.update(camera.position);
+      townBatches.update(camera.position);
       for (const chunk of roadsideChunks) {
         const dx = Math.max(0, chunk.x - x, x - chunk.x - CHUNK_SIZE);
         const dz = Math.max(0, chunk.z - z, z - chunk.z - CHUNK_SIZE);

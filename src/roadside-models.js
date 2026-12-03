@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=towns-6';
-import { applyCityLamps } from './city-lamps.js?v=towns-6';
-import { randomAt } from './terrain-noise.js?v=towns-6';
-import { buildingFinishes } from './modular-building.js?v=towns-6';
-import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=towns-6';
+import { buildingSurfaceMaterial } from './building-textures.js?v=towns-7';
+import { applyCityLamps } from './city-lamps.js?v=towns-7';
+import { randomAt } from './terrain-noise.js?v=towns-7';
+import { buildingFinishes } from './modular-building.js?v=towns-7';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=towns-7';
 
 const finishes = [
   { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },
@@ -13,8 +13,8 @@ const finishes = [
 ];
 // A building keeps its own masonry colors while sharing the same texture and material.
 // A colour scaled toward black, for plain boxes that stand in for darker textured walls.
-const shade = (hex, k) => (Math.round((hex >> 16 & 255) * k) << 16) | (Math.round((hex >> 8 & 255) * k) << 8) | Math.round((hex & 255) * k);
-const masonryTints = {
+export const shade = (hex, k) => (Math.round((hex >> 16 & 255) * k) << 16) | (Math.round((hex >> 8 & 255) * k) << 8) | Math.round((hex & 255) * k);
+export const masonryTints = {
   brick: [
     { wall: 0xa26650, accent: 0xb77d61 },
     { wall: 0xc2a27a, accent: 0xd0b488 },
@@ -85,8 +85,6 @@ export function createRoadsideModels(cityLamps) {
     const parts = [];
     const interiors = [];
     const surfaces = new Map();
-    // Town sites also get a far version: one plain box and roof per building in a single batch.
-    const shells = [];
     const signs = [];
     const add = (x, y, z, w, h, d, color, pitch = 0) => parts.push({ x, y, z, w, h, d, color, pitch });
 
@@ -98,14 +96,10 @@ export function createRoadsideModels(cityLamps) {
       if (building.modular) {
         const style = building.modular.style;
         const palette = { ...buildingFinishes[style], ...masonryTints[style][variant] };
-        if (site.city) {
-          shells.push({ x: along, y: y + (height - foundation) / 2, z: depth, w: width, h: height + foundation, d: length,
-            color: shade(palette.wall ?? wall, 0.74), pitch: 0, base: y, top: y + height });
-          shells.push({ x: along, y: y + height + 0.1, z: depth, w: width + 0.2, h: 0.2, d: length + 0.2,
-            color: palette.roof, pitch: 0, base: y, top: y + height });
-        }
         for (const part of roadsideModularParts(building)) {
-          if (!part.visible) continue;
+          // A town's structure is drawn by its settlement batches (town-batches.js); its site
+          // keeps the furniture, signs and forecourt.
+          if (!part.visible || (site.city && !part.interior)) continue;
           const box = { x: part.x, y: part.y, z: part.z, w: part.width, h: part.height, d: part.length,
             color: palette[part.finish], pitch: part.pitch, base: y, top: y + height };
           const wall = part.finish === 'wall' || part.finish === 'accent';
@@ -243,12 +237,10 @@ export function createRoadsideModels(cityLamps) {
       materials.set('boxes', applyCityLamps(boxesMaterial.clone(), lit));
     }
     const boxMaterial = lit ? materials.get('boxes') : boxesMaterial;
-    const meshes = [drawBoxes(parts, boxMaterial)];
+    const meshes = parts.length ? [drawBoxes(parts, boxMaterial)] : [];
     for (const [key, batch] of surfaces) meshes.push(drawBoxes(batch, materials.get(key)));
     const interior = interiors.length ? drawBoxes(interiors, boxMaterial) : null;
     if (interior) interior.visible = false;
-    const far = shells.length ? drawBoxes(shells, boxMaterial) : null;
-    if (far) far.visible = false;
     let near = true;
 
     const lotPositions = [];
@@ -292,11 +284,11 @@ export function createRoadsideModels(cityLamps) {
       group,
       update(camera) {
         const distance = (camera.x - site.x) ** 2 + (camera.z - site.z) ** 2;
-        if (far && near !== distance < 240 ** 2) {
-          // Beyond about 240 m a town site draws one batch of plain shells instead of its details.
+        if (site.city && near !== distance < 240 ** 2) {
+          // Beyond about 240 m a town site hides its signs and fittings; the settlement batches
+          // swap its buildings to plain boxes.
           near = !near;
           for (const mesh of [...meshes, ...signs]) mesh.visible = near;
-          far.visible = !near;
         }
         if (!interior) return;
         // A town site groups the buildings of a chunk that face one way, so it reaches further.
@@ -304,7 +296,7 @@ export function createRoadsideModels(cityLamps) {
         interior.visible = near && distance < reach ** 2;
       },
       dispose() {
-        for (const mesh of [...meshes, interior, far].filter(Boolean)) {
+        for (const mesh of [...meshes, interior].filter(Boolean)) {
           mesh.geometry.dispose();
           mesh.dispose();
         }

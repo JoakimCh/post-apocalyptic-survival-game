@@ -1,5 +1,5 @@
-import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=towns-6';
-import { ROAD_HALF_WIDTH } from './terrain.js?v=towns-6';
+import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=towns-7';
+import { ROAD_HALF_WIDTH } from './terrain.js?v=towns-7';
 
 // Choose where a called car appears: close to the survivor, on fairly flat ground, clear of
 // rocks, wrecks and buildings, and lined up with the road when one is near.

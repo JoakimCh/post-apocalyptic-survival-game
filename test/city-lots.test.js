@@ -115,3 +115,22 @@ test('the town types have their own roofs, openings and furnishings', () => {
   assert.ok(warehouse.some(part => part.finish === 'metal' && part.width > 4 && part.z < 0.1));
   assert.deepEqual(modularStoreyHeights('warehouse', 3), [5.6]);
 });
+
+test('a settlement shares at most 48 designs, and copies of a design build the same geometry', () => {
+  for (const city of worldCities(world)) {
+    const buildings = [...cityLots(world, city).values()].flat().flatMap(site => site.buildings);
+    const byDesign = new Map();
+    for (const building of buildings) {
+      assert.ok(building.design, `${city.name} ${building.type}`);
+      if (!byDesign.has(building.design)) byDesign.set(building.design, []);
+      byDesign.get(building.design).push(building);
+    }
+    const shared = [...byDesign.keys()].filter(design => !design.startsWith('unique-'));
+    assert.ok(shared.length <= 48, `${city.name} ${shared.length}`);
+    for (const copies of byDesign.values()) {
+      const [first, ...rest] = copies;
+      const key = b => JSON.stringify([b.type, b.width, b.length, b.storeys, b.detail, b.foundation, b.modular]);
+      for (const copy of rest) assert.equal(key(copy), key(first));
+    }
+  }
+});
