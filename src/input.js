@@ -1,5 +1,5 @@
-import { createGamepadControls } from './gamepad-controls.js?v=boots-1';
-import { createTouchStick } from './touch-stick.js?v=boots-1';
+import { createGamepadControls } from './gamepad-controls.js?v=car-look-1';
+import { createTouchStick } from './touch-stick.js?v=car-look-1';
 
 const MOVEMENT_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE',
@@ -98,6 +98,10 @@ export function createExplorerInput({ canvas, stickElement, gamepadHint, canLook
         fast: held('ShiftLeft', 'ShiftRight') || pad.fast,
         boost: t * t * (3 - 2 * t),
       };
+    },
+    // True while a finger or the mouse is dragging the view.
+    get looking() {
+      return lookPointer !== null;
     },
     drive(pad) {
       return {

@@ -1,51 +1,51 @@
-import { createCityLighting } from './city-lighting.js?v=boots-1';
-import { createCityLampUniforms } from './city-lamps.js?v=boots-1';
-import { cityGallery, galleryLink } from './city-gallery.js?v=boots-1';
-import { Foreground } from './foreground.js?v=boots-1';
-import { createCarHeadlights } from './car-headlights.js?v=boots-1';
-import { createWorldDefinition } from './world-definition.js?v=boots-1';
-import { createWorldMap } from './world-map.js?v=boots-1';
-import { createRoadsideModels } from './roadside-models.js?v=boots-1';
-import { roadsideStopAt } from './roadside-sites.js?v=boots-1';
-import { createMosaicWater } from './mosaic-features.js?v=boots-1';
+import { createCityLighting } from './city-lighting.js?v=car-look-1';
+import { createCityLampUniforms } from './city-lamps.js?v=car-look-1';
+import { cityGallery, galleryLink } from './city-gallery.js?v=car-look-1';
+import { Foreground } from './foreground.js?v=car-look-1';
+import { createCarHeadlights } from './car-headlights.js?v=car-look-1';
+import { createWorldDefinition } from './world-definition.js?v=car-look-1';
+import { createWorldMap } from './world-map.js?v=car-look-1';
+import { createRoadsideModels } from './roadside-models.js?v=car-look-1';
+import { roadsideStopAt } from './roadside-sites.js?v=car-look-1';
+import { createMosaicWater } from './mosaic-features.js?v=car-look-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=boots-1';
-import { createTerrainMaterials } from './surface.js?v=boots-1';
-import { createVegetation } from './vegetation.js?v=boots-1';
-import { createAtmosphere } from './sky.js?v=boots-1';
-import { createDistantTerrain } from './distant-terrain.js?v=boots-1';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=boots-1';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=boots-1';
-import { createVehicleModels } from './vehicle-models.js?v=boots-1';
-import { createCarAudio } from './car-audio.js?v=boots-1';
-import { createDrivetrain } from './drivetrain.js?v=boots-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=boots-1';
-import { createTerrainScene } from './terrain-scene.js?v=boots-1';
-import { createExplorerInput } from './input.js?v=boots-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=boots-1';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=boots-1';
-import { createBlobShadow } from './blob-shadows.js?v=boots-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=boots-1';
-import { createSurvivor } from './survivor-model.js?v=boots-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=boots-1';
-import { createSurvivorController } from './survivor-controller.js?v=boots-1';
-import { createDog } from './dog-model.js?v=boots-1';
-import { createDogAnimator } from './dog-animation.js?v=boots-1';
-import { createDogController } from './dog-controller.js?v=boots-1';
-import { createSkeletons } from './skeletons.js?v=boots-1';
-import { createScavengerBirds } from './scavenger-birds.js?v=boots-1';
-import { createTumbleweeds } from './tumbleweeds.js?v=boots-1';
-import { createTyreMarks } from './tyre-marks.js?v=boots-1';
-import { createCarDust } from './car-dust.js?v=boots-1';
-import { createTreeImpostors } from './tree-impostors.js?v=boots-1';
-import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=boots-1';
-import { findCarSpot } from './car-summon.js?v=boots-1';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=boots-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=boots-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=car-look-1';
+import { createTerrainMaterials } from './surface.js?v=car-look-1';
+import { createVegetation } from './vegetation.js?v=car-look-1';
+import { createAtmosphere } from './sky.js?v=car-look-1';
+import { createDistantTerrain } from './distant-terrain.js?v=car-look-1';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=car-look-1';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=car-look-1';
+import { createVehicleModels } from './vehicle-models.js?v=car-look-1';
+import { createCarAudio } from './car-audio.js?v=car-look-1';
+import { createDrivetrain } from './drivetrain.js?v=car-look-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=car-look-1';
+import { createTerrainScene } from './terrain-scene.js?v=car-look-1';
+import { createExplorerInput } from './input.js?v=car-look-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=car-look-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=car-look-1';
+import { createBlobShadow } from './blob-shadows.js?v=car-look-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=car-look-1';
+import { createSurvivor } from './survivor-model.js?v=car-look-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=car-look-1';
+import { createSurvivorController } from './survivor-controller.js?v=car-look-1';
+import { createDog } from './dog-model.js?v=car-look-1';
+import { createDogAnimator } from './dog-animation.js?v=car-look-1';
+import { createDogController } from './dog-controller.js?v=car-look-1';
+import { createSkeletons } from './skeletons.js?v=car-look-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=car-look-1';
+import { createTumbleweeds } from './tumbleweeds.js?v=car-look-1';
+import { createTyreMarks } from './tyre-marks.js?v=car-look-1';
+import { createCarDust } from './car-dust.js?v=car-look-1';
+import { createTreeImpostors } from './tree-impostors.js?v=car-look-1';
+import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=car-look-1';
+import { findCarSpot } from './car-summon.js?v=car-look-1';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=car-look-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=car-look-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=boots-1';
+} from './explorer-url.js?v=car-look-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -280,10 +280,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=boots-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=car-look-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=boots-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=boots-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=car-look-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=car-look-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -300,11 +300,21 @@ function start() {
     gamepadHint,
     canLook: () => !sceneLocked(),
     look(dx, dy) {
+      if (driving) {
+        carLook.yaw = wrapAngle(carLook.yaw - dx * 0.005);
+        carLook.pitch = THREE.MathUtils.clamp(carLook.pitch - dy * 0.004, -0.5, 0.6);
+        carLook.at = performance.now();
+        return;
+      }
       cameraYaw -= dx * 0.005;
       manualLookUntil = performance.now() + 1500;
       cameraPitch = THREE.MathUtils.clamp(cameraPitch - dy * 0.004, -1.2, 0.5);
     },
   });
+  // Looking around the car while driving: an offset from the chase view that steering ignores.
+  // Shortly after the drag or stick lets go it returns to zero and the chase camera swings back.
+  const carLook = { yaw: 0, pitch: 0, at: -Infinity };
+  const wrapAngle = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
   let blockPadBack = false;
   const menuDialog = $('#menu-dialog');
   const menuButton = $('#open-menu');
@@ -760,6 +770,7 @@ function start() {
 
     input.clear();
     driving = !driving;
+    carLook.yaw = carLook.pitch = 0;
     followCamera.reset();
     if (carBody) carBody.controls.driving = driving;
     nextDashUpdate = 0;
@@ -1244,9 +1255,19 @@ function start() {
 
   // One frame of play: controls, a shared physics step for the survivor and the car, then poses and camera.
   function play(delta, now, pad) {
-    if (pad.lookX || pad.lookY) manualLookUntil = now + 1500;
-    cameraYaw -= pad.lookX * delta * 2.3;
-    cameraPitch = THREE.MathUtils.clamp(cameraPitch - pad.lookY * delta * 1.9, -1.2, 0.5);
+    if (driving) {
+      if (pad.lookX || pad.lookY) {
+        carLook.yaw = wrapAngle(carLook.yaw - pad.lookX * delta * 2.3);
+        carLook.pitch = THREE.MathUtils.clamp(carLook.pitch - pad.lookY * delta * 1.9, -0.5, 0.6);
+        carLook.at = now;
+      }
+      if (input.looking) carLook.at = now;
+      if (now - carLook.at > 500) carLook.yaw = carLook.pitch = 0;
+    } else {
+      if (pad.lookX || pad.lookY) manualLookUntil = now + 1500;
+      cameraYaw -= pad.lookX * delta * 2.3;
+      cameraPitch = THREE.MathUtils.clamp(cameraPitch - pad.lookY * delta * 1.9, -1.2, 0.5);
+    }
     if (driving) driveCar(delta, pad);
     else {
       if (pad.flyToggle) toggleFlight();
@@ -1270,7 +1291,7 @@ function start() {
     }
     showDog(delta, alpha);
     if (driving) {
-      followCamera.update(delta, { x: car.x, y: carMesh.position.y, z: car.z }, car.yaw, CAR_CAMERA);
+      followCamera.update(delta, { x: car.x, y: carMesh.position.y, z: car.z }, car.yaw + carLook.yaw, CAR_CAMERA, carLook.pitch);
       updateDashboard(now);
       return;
     }

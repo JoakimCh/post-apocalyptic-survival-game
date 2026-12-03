@@ -1,4 +1,4 @@
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=boots-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=car-look-1';
 
 // Runs in the terrain worker, so no three.js here; the tuft mesh is in leafy-plants.js.
 // Grass tufts on green ground and a little dry stubble on open ground. Each tuft is a fan of
@@ -35,7 +35,10 @@ export function scatterGroundCover(cx, cz, seed, positions, region, allowed = ()
       const worldZ = (cellZ + 0.5) * CELL;
       if (!allowed(worldX, worldZ) || clear(worldX, worldZ)) continue;
       const terrain = terrainAt(worldX, worldZ, seed, region);
-      if (terrain.submerged || terrain.site > 0.6 || terrain.roadDistance < ROAD_HALF_WIDTH + ROAD_SHOULDER + 1) continue;
+      // The distance to the road changes little faster than one moves (a third more at most, it
+      // is measured along the valley), so a tuft is clear of the road if the cell centre is clear
+      // by more than its offset from it.
+      if (terrain.submerged || terrain.site > 0.6 || terrain.roadDistance < ROAD_HALF_WIDTH - 0.5) continue;
       // The real slope, so steep faces count as rock here as they do in the ground colour.
       const { rock, gravel, scrub } = surfaceAt(worldX, worldZ, seed, terrain,
         normalYAt(positions, (col + 0.5) * CELL, (row + 0.5) * CELL));
@@ -48,6 +51,7 @@ export function scatterGroundCover(cx, cz, seed, positions, region, allowed = ()
         if (!isGreen && roll >= green * 0.95 + dry) continue;
         const x = (col + sample(0x6a56 + k * 17)) * CELL;
         const z = (row + sample(0x6a57 + k * 17)) * CELL;
+        if (terrain.roadDistance - 1.4 * Math.hypot(x - (col + 0.5) * CELL, z - (row + 0.5) * CELL) < ROAD_HALF_WIDTH + ROAD_SHOULDER * 0.5) continue;
         // Nothing takes root on a patch that is steep enough to show bare rock.
         if (smoothstep(0.045, 0.23, 1 - normalYAt(positions, x, z)) > 0.5 * sample(0x6a5c + k * 17)) continue;
         tufts.push(x, meshHeight(positions, x, z) - 0.02, z, sample(0x6a58 + k * 17) * Math.PI * 2,

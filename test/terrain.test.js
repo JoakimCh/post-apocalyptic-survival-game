@@ -585,3 +585,33 @@ test('grass stays off ground steep enough to show bare rock', async () => {
     assert.ok(normalY > 0.85, `tuft at ${x.toFixed(1)}, ${z.toFixed(1)} on a slope with normal ${normalY.toFixed(2)}`);
   }
 });
+
+test('nothing grows on the road: plants, extras and grass all stay off the pavement', async () => {
+  const { createWorldDefinition } = await import('../src/world-definition.js');
+  const { ROAD_HALF_WIDTH } = await import('../src/terrain.js');
+  const seed = 20261201;
+  const region = createWorldDefinition(seed);
+  const roadChunks = [];
+  for (let cz = -14; cz < 14 && roadChunks.length < 30; cz++) {
+    for (let cx = -14; cx < 14 && roadChunks.length < 30; cx++) {
+      const centre = terrainAt((cx + 0.5) * CHUNK_SIZE, (cz + 0.5) * CHUNK_SIZE, seed, region);
+      if (centre.roadDistance < 45 && centre.site < 0.5) roadChunks.push([cx, cz]);
+    }
+  }
+  assert.ok(roadChunks.length >= 20, 'enough road chunks to check');
+  const offenders = [];
+  for (const [cx, cz] of roadChunks) {
+    const { positions } = buildChunk(cx, cz, seed, false, region);
+    const plants = scatterVegetation(cx, cz, seed, positions, false, region);
+    for (const [kind, data] of Object.entries(plants)) {
+      if (kind === 'rocks') continue;
+      for (let i = 0; i < data.length; i += PLANT_STRIDE) {
+        const x = cx * CHUNK_SIZE + data[i];
+        const z = cz * CHUNK_SIZE + data[i + 2];
+        const distance = terrainAt(x, z, seed, region).roadDistance;
+        if (distance < ROAD_HALF_WIDTH + 0.3) offenders.push(`${kind} at ${x.toFixed(1)}, ${z.toFixed(1)} (${distance.toFixed(1)} m)`);
+      }
+    }
+  }
+  assert.deepEqual(offenders.slice(0, 8), []);
+});

@@ -1,6 +1,6 @@
-import { roadsideClearing } from './roadside-sites.js?v=boots-1';
-import { scatterGroundCover } from './ground-cover.js?v=boots-1';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=boots-1';
+import { roadsideClearing } from './roadside-sites.js?v=car-look-1';
+import { scatterGroundCover } from './ground-cover.js?v=car-look-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=car-look-1';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
@@ -83,13 +83,20 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
         const succulent = extra < succulentChance;
         const ex = (col + sample(0x3e12)) * CELL_SIZE;
         const ez = (row + sample(0x3e13)) * CELL_SIZE;
+        // Its own spot can be up to a cell away, so check that one for roads, water and sites too.
+        const extraX = cx * CHUNK_SIZE + ex;
+        const extraZ = cz * CHUNK_SIZE + ez;
+        const extraGround = terrainAt(extraX, extraZ, seed, region);
+        const extraClear = allowed(extraX, extraZ) && !extraGround.submerged &&
+          extraGround.roadDistance >= ROAD_HALF_WIDTH + ROAD_SHOULDER + 1 &&
+          !stops.some(site => roadsideClearing(site, extraX, extraZ));
         const pick = sample(0x3e15);
         // Agave and yucca on rocky slopes, ocotillo on hillsides, prickly pear and yucca on the flats.
         const variant = !succulent ? Math.floor(pick * PLANT_VARIANTS)
           : rock > 0.3 || terrain.upland > 0.3 ? (pick < 0.55 ? 0 : pick < 0.8 ? 2 : 1)
             : (pick < 0.4 ? 3 : pick < 0.65 ? 1 : pick < 0.85 ? 0 : 2);
         const extraSize = (succulent ? 0.7 + 0.6 * sample(0x3e16) : 0.8 + 0.4 * sample(0x3e16));
-        if (!coarse || (succulent && extraSize >= 0.9)) {
+        if (extraClear && (!coarse || (succulent && extraSize >= 0.9))) {
           (succulent ? succulents : deadwood).push(ex, meshHeight(positions, ex, ez, coarse) - 0.035, ez,
             sample(0x3e17) * Math.PI * 2, extraSize, sample(0x3e18), variant);
         }
