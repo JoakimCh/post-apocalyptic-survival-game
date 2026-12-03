@@ -1,9 +1,10 @@
-import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=massifs-lakes-1';
+import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=bench-3';
 
 export const DISTRICT_SIZE = 3;
 const MERGED = 1;
 const PLAIN = 2;
 const RESERVOIR = 3;
+const MASSIF = 4;
 const districts = new Map();
 
 export function mosaicDistrictAt(dx, dz, seed) {
@@ -17,16 +18,6 @@ export function mosaicDistrictAt(dx, dz, seed) {
   const types = new Uint8Array(DISTRICT_SIZE ** 2);
   types[x + z * DISTRICT_SIZE] = MERGED;
   types[x + z * DISTRICT_SIZE + (alongU ? 1 : DISTRICT_SIZE)] = MERGED;
-  const free = Array.from(types.keys()).filter(i => !types[i]);
-  const firstPlain = free.splice(Math.floor(pick(0x17bc2) * free.length), 1)[0];
-  types[firstPlain] = PLAIN;
-  if (pick(0x5a70d) < 0.4) {
-    const secondPlain = free.splice(Math.floor(pick(0x921a2) * free.length), 1)[0];
-    types[secondPlain] = PLAIN;
-  }
-  const hasWater = (dx === 0 && dz === 0) || pick(0x12e5a) < 0.38;
-  const lake = hasWater ? free[Math.floor(pick(0x2b51a) * free.length)] : -1;
-  if (hasWater) types[lake] = RESERVOIR;
   const ridgeU = dx * DISTRICT_SIZE + x;
   const ridgeV = dz * DISTRICT_SIZE + z;
   const pass = pick(0x5a32b) < 0.34 ? {
@@ -44,14 +35,71 @@ export function mosaicDistrictAt(dx, dz, seed) {
     flank: alongU ? ridgeV : ridgeU,
     phase: pick(0xa7bd6) * 2 * Math.PI,
   } : null;
-  const district = {
-    types, alongU, pass, traverse, ridgeU, ridgeV,
-    lakeU: hasWater ? dx * DISTRICT_SIZE + lake % DISTRICT_SIZE : null,
-    lakeV: hasWater ? dz * DISTRICT_SIZE + Math.floor(lake / DISTRICT_SIZE) : null,
-  };
+  const originU = dx * DISTRICT_SIZE;
+  const originV = dz * DISTRICT_SIZE;
+  const isStartDistrict = dx === 0 && dz === 0;
+  let massif = null;
+  if (!isStartDistrict && !pass && !traverse && saltedRandom(dx, dz, seed, 0xd6371) < 0.38) {
+    // Grow the pair across its long side without crossing the district boundary.
+    const other = alongU ? z : x;
+    const offset = other === 2 || (other === 1 && pick(0x67109) < 0.5) ? -1 : 0;
+    const u = x + (alongU ? 0 : offset);
+    const v = z + (alongU ? offset : 0);
+    markFootprint(types, u, v, 2, 2, MASSIF);
+    const angle = pick(0x337cd) * Math.PI * 2;
+    massif = { cellU: originU + u, cellV: originV + v, spanU: 2, spanV: 2,
+      cos: Math.cos(angle), sin: Math.sin(angle), relief: 0.90 + 0.22 * pick(0x4a862) };
+  }
+
+  const hasWater = isStartDistrict || pick(0x12e5a) < 0.38;
+  let lake = null;
+  if (hasWater && !isStartDistrict && saltedRandom(dx, dz, seed, 0x122de) < 0.68) {
+    const size = pick(0x1ca72) < 0.62 ? 4 : 2;
+    const pools = size === 4 ? vacantFootprints(types, 2, 2) : [];
+    const options = pools.length ? pools : [...vacantFootprints(types, 2, 1), ...vacantFootprints(types, 1, 2)];
+    const choice = options[Math.floor(pick(0xf2eb3) * options.length)];
+    if (choice) {
+      const { u, v, spanU, spanV } = choice;
+      markFootprint(types, u, v, spanU, spanV, RESERVOIR);
+      lake = reservoirAt(originU + u, originV + v, seed, spanU, spanV);
+    }
+  }
+  const free = Array.from(types.keys()).filter(i => !types[i]);
+  const firstPlain = free.splice(Math.floor(pick(0x17bc2) * free.length), 1)[0];
+  types[firstPlain] = PLAIN;
+  if (pick(0x5a70d) < 0.4) {
+    const secondPlain = free.splice(Math.floor(pick(0x921a2) * free.length), 1)[0];
+    types[secondPlain] = PLAIN;
+  }
+  if (hasWater && !lake) {
+    const index = free[Math.floor(pick(0x2b51a) * free.length)];
+    types[index] = RESERVOIR;
+    lake = reservoirAt(originU + index % DISTRICT_SIZE, originV + Math.floor(index / DISTRICT_SIZE), seed);
+  }
+  const district = { types, alongU, pass, traverse, ridgeU, ridgeV, massif, lake };
   if (districts.size >= 512) districts.delete(districts.keys().next().value);
   districts.set(key, district);
   return district;
+}
+
+function markFootprint(types, u, v, spanU, spanV, kind) {
+  for (let row = v; row < v + spanV; row++) {
+    for (let col = u; col < u + spanU; col++) types[col + row * DISTRICT_SIZE] = kind;
+  }
+}
+
+function vacantFootprints(types, spanU, spanV) {
+  const options = [];
+  for (let v = 0; v <= DISTRICT_SIZE - spanV; v++) {
+    for (let u = 0; u <= DISTRICT_SIZE - spanU; u++) {
+      let occupied = false;
+      for (let row = v; row < v + spanV; row++) {
+        for (let col = u; col < u + spanU; col++) occupied ||= Boolean(types[col + row * DISTRICT_SIZE]);
+      }
+      if (!occupied) options.push({ u, v, spanU, spanV });
+    }
+  }
+  return options;
 }
 
 export function mosaicCellAt(u, v, seed) {
@@ -63,15 +111,19 @@ export function mosaicCellAt(u, v, seed) {
   const index = x - dx * DISTRICT_SIZE + (z - dz * DISTRICT_SIZE) * DISTRICT_SIZE;
   const kind = district.types[index];
   const merged = kind === MERGED;
+  const massif = kind === MASSIF ? district.massif : null;
+  const lake = kind === RESERVOIR ? district.lake : null;
+  const footprint = massif ?? lake;
   const closesU = merged && district.alongU;
   const closesV = merged && !district.alongU;
   return {
     pass: merged ? district.pass : null,
     traverse: merged ? district.traverse : null,
     plain: kind === PLAIN,
-    reservoir: kind === RESERVOIR,
-    missingU: closesU ? district.ridgeU + 1 : null,
-    missingV: closesV ? district.ridgeV + 1 : null,
+    reservoir: Boolean(lake),
+    massif, lake,
+    missingU: footprint?.spanU === 2 ? footprint.cellU + 1 : closesU ? district.ridgeU + 1 : null,
+    missingV: footprint?.spanV === 2 ? footprint.cellV + 1 : closesV ? district.ridgeV + 1 : null,
   };
 }
 
@@ -91,14 +143,14 @@ export function mountainPassAt(u, v, seed) {
   return t > 0 && t < 1 && Math.abs(cross) < 0.38 ? pass : null;
 }
 
-export function reservoirAt(cellU, cellV, seed) {
-  const u = cellU + 0.5;
-  const v = cellV + 0.5;
+export function reservoirAt(cellU, cellV, seed, spanU = 1, spanV = 1) {
+  const u = cellU + spanU / 2;
+  const v = cellV + spanV / 2;
   const flip = randomAt(cellU, cellV, seed ^ 0x296ed) < 0.5;
   return {
-    u, v,
-    radiusU: flip ? 0.285 : 0.226,
-    radiusV: flip ? 0.226 : 0.285,
+    cellU, cellV, spanU, spanV, u, v,
+    radiusU: spanU === 2 ? 0.61 : flip ? 0.285 : 0.226,
+    radiusV: spanV === 2 ? 0.61 : flip ? 0.226 : 0.285,
     level: 13 + 35 * noise(u / 3, v / 3, seed ^ 0x2fc14),
   };
 }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirAt } from '../src/mosaic-layout.js';
+import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen } from '../src/mosaic-layout.js';
+import { nearestRoad, planRoadRoute, waypointRoads } from '../src/road-navigation.js';
 import { guardrailsForChunk, parkedCar, wrecksForChunk } from '../src/road-vehicles.js';
 import { CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, buildChunk, meshHeight, regionAtWorld, terrainAt, worldAtRegion } from '../src/terrain.js';
 
@@ -12,7 +13,7 @@ function sampleTerrain(u, v, testSeed = seed) {
   return terrainAt(x, z, testSeed, mosaic);
 }
 
-test('each district merges one pair, with an optional pass and a connected perimeter', () => {
+test('each district closes only the interior roads of its generated features', () => {
   for (const testSeed of [seed, 37, -211]) {
     for (const [dx, dz] of [[0, 0], [-1, 0], [1, -2]]) {
       const district = mosaicDistrictAt(dx, dz, testSeed);
@@ -25,12 +26,15 @@ test('each district merges one pair, with an optional pass and a connected perim
           if (v < top + DISTRICT_SIZE && !mosaicRoadOpen(u, v + 0.5, false, testSeed)) openings++;
         }
       }
-      assert.equal(openings, district.pass ? 0 : 1);
-      const { ridgeU: u, ridgeV: v, alongU } = district;
-      for (const side of [0, alongU ? 2 : 1]) {
+      const { massif, lake, ridgeU, ridgeV, alongU } = district;
+      const lakeClosures = lake ? (lake.spanU - 1) * lake.spanV + (lake.spanV - 1) * lake.spanU : 0;
+      assert.equal(openings, (massif ? 4 : district.pass ? 0 : 1) + lakeClosures);
+      const { cellU: u, cellV: v, spanU, spanV } = massif ??
+        { cellU: ridgeU, cellV: ridgeV, spanU: alongU ? 2 : 1, spanV: alongU ? 1 : 2 };
+      for (const side of [0, spanU]) {
         assert.ok(mosaicRoadOpen(u + side, v + 0.5, false, testSeed));
       }
-      for (const side of [0, alongU ? 1 : 2]) {
+      for (const side of [0, spanV]) {
         assert.ok(mosaicRoadOpen(u + 0.5, v + side, true, testSeed));
       }
     }
@@ -39,7 +43,7 @@ test('each district merges one pair, with an optional pass and a connected perim
 
 test('the joined ridge fills the shared valley, the plains stay low, and the reservoir stays off the roads', () => {
   const seed = 37;
-  const { ridgeU, ridgeV, alongU, lakeU, lakeV } = mosaicDistrictAt(0, 0, seed);
+  const { ridgeU, ridgeV, alongU, lake } = mosaicDistrictAt(0, 0, seed);
   const sample = (u, v) => sampleTerrain(u, v, seed);
   const u = ridgeU + (alongU ? 1 : 0.5);
   const v = ridgeV + (alongU ? 0.5 : 1);
@@ -59,7 +63,6 @@ test('the joined ridge fills the shared valley, the plains stay low, and the res
   }
   assert.ok(flats.length > 0 && flats.every(value => value < 0.08));
 
-  const lake = reservoirAt(lakeU, lakeV, seed);
   const center = sample(lake.u, lake.v);
   assert.ok(center.submerged && center.height < lake.level - 15);
   for (let index = 0; index < 16; index++) {
@@ -67,7 +70,7 @@ test('the joined ridge fills the shared valley, the plains stay low, and the res
     const bank = sample(lake.u + lake.radiusU * 1.23 * Math.cos(angle), lake.v + lake.radiusV * 1.23 * Math.sin(angle));
     assert.ok(bank.height > lake.level);
   }
-  const lakeRoad = sample(lakeU + 0.5, lakeV);
+  const lakeRoad = sample(lake.cellU + 0.5, lake.cellV);
   assert.ok(lakeRoad.roadDistance < 0.01 && !lakeRoad.submerged);
 });
 
@@ -134,6 +137,54 @@ test('mountain passes climb above both valleys and keep a continuous paved grade
       if (i > 0) assert.ok(Math.abs(ground - lastGround) < 0.28 * distance);
       last = current;
       lastGround = ground;
+    }
+  }
+});
+
+test('a four-cell massif keeps one high ridge across its roadless interior', () => {
+  const { massif } = mosaicDistrictAt(0, -1, seed);
+  const { cellU: u, cellV: v } = massif;
+  const crest = sampleTerrain(u + 1, v + 1);
+  assert.ok(crest.height > 500 && crest.roadDistance > 1100);
+  assert.ok(!crest.openU && !crest.openV && crest.site === 0);
+  for (const [du, dv] of [[0.001, 0], [0, 0.001]]) {
+    const a = sampleTerrain(u + 1 - du, v + 1 - dv);
+    const b = sampleTerrain(u + 1 + du, v + 1 + dv);
+    assert.ok(Math.abs(a.height - b.height) < 5);
+  }
+  for (const [edgeU, edgeV] of [[u, v + 1], [u + 2, v + 1], [u + 1, v], [u + 1, v + 2]]) {
+    assert.ok(sampleTerrain(edgeU, edgeV).roadDistance < 0.02);
+  }
+  const start = { u, v: v + 1 };
+  const end = { u: u + 2, v: v + 1 };
+  const route = planRoadRoute(nearestRoad(start, seed), waypointRoads(end, seed), seed);
+  assert.deepEqual(route.at(-1), end);
+  for (let i = 1; i < route.length; i++) {
+    const a = route[i - 1];
+    const b = route[i];
+    const midU = (a.u + b.u) / 2;
+    const midV = (a.v + b.v) / 2;
+    assert.ok(midU <= u || midU >= u + 2 || midV <= v || midV >= v + 2);
+  }
+});
+
+test('two- and four-cell reservoirs share water across their seams and retain roads on their shores', () => {
+  for (const [dx, dz, size] of [[1, -1, 2], [-2, 0, 2], [1, -2, 4]]) {
+    const { lake } = mosaicDistrictAt(dx, dz, seed);
+    const { cellU: u, cellV: v, spanU, spanV } = lake;
+    assert.equal(spanU * spanV, size);
+    for (let row = 0; row < spanV; row++) {
+      for (let col = 0; col < spanU; col++) {
+        assert.equal(mosaicCellAt(u + col + 0.5, v + row + 0.5, seed).lake, lake);
+        const wetU = lake.u + (u + col + 0.5 - lake.u) * 0.37;
+        const wetV = lake.v + (v + row + 0.5 - lake.v) * 0.37;
+        const wet = sampleTerrain(wetU, wetV);
+        assert.ok(wet.submerged && wet.height < lake.level && wet.roadDistance > 300);
+      }
+    }
+    for (const [edgeU, edgeV] of [[u, lake.v], [u + spanU, lake.v], [lake.u, v], [lake.u, v + spanV]]) {
+      const shore = sampleTerrain(edgeU, edgeV);
+      assert.ok(!shore.submerged && shore.roadDistance < 0.02);
     }
   }
 });

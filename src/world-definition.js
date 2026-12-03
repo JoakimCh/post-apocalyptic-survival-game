@@ -1,7 +1,7 @@
-import { planCity, planTown } from './city-plan.js?v=massifs-lakes-1';
-import { mosaicCellAt, mosaicRoadOpen } from './mosaic-layout.js?v=massifs-lakes-1';
-import { REGION_SIZE, regionAtWorld } from './region-warp.js?v=massifs-lakes-1';
-import { randomAt } from './terrain-noise.js?v=massifs-lakes-1';
+import { planCity, planTown } from './city-plan.js?v=bench-3';
+import { mosaicCellAt, mosaicRoadOpen } from './mosaic-layout.js?v=bench-3';
+import { REGION_SIZE, regionAtWorld } from './region-warp.js?v=bench-3';
+import { randomAt } from './terrain-noise.js?v=bench-3';
 
 // Each state rolls one of its region names; its cities take names from the list in turn.
 const names = [
@@ -121,10 +121,10 @@ function townName(seed, site, used) {
 // one highway. Each is clear of reservoirs, and `score` orders them (lower first).
 function townSites(seed, left, top, right, bottom) {
   const sites = [];
-  // No towns by a reservoir, or where the highway climbs a pass or a ridge.
+  // Keep town streets clear of reservoirs, massifs, passes, and ridge roads.
   const dry = (u, v) => {
     const cell = mosaicCellAt(u + 0.5, v + 0.5, seed);
-    return !cell.reservoir && !cell.pass && !cell.traverse;
+    return !cell.reservoir && !cell.massif && !cell.pass && !cell.traverse;
   };
   for (let v = top; v <= bottom; v++) {
     for (let u = left; u <= right; u++) {

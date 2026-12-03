@@ -1,5 +1,5 @@
-import { mountainPassAt } from './mosaic-layout.js?v=massifs-lakes-1';
-import { mountainRelief, noise } from './terrain-noise.js?v=massifs-lakes-1';
+import { mountainPassAt } from './mosaic-layout.js?v=bench-3';
+import { mountainRelief, noise } from './terrain-noise.js?v=bench-3';
 
 // The warp between world space and the Mosaic's region space. In region space the highways run
 // along whole numbers of REGION_SIZE; in the world they wind, and regions drift and bend.

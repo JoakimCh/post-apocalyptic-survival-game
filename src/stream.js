@@ -1,4 +1,4 @@
-import { CHUNK_SIZE } from './terrain.js?v=massifs-lakes-1';
+import { CHUNK_SIZE } from './terrain.js?v=bench-3';
 
 const chunkKey = (x, z) => `${x},${z}`;
 // 0 detailed, 1 coarse, 2 coarse with props, 3 coarse with trees only (for distant stand-ins).

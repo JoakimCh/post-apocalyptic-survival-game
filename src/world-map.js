@@ -1,23 +1,23 @@
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=massifs-lakes-1';
-import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=massifs-lakes-1';
-import { createMinimap } from './minimap.js?v=massifs-lakes-1';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=massifs-lakes-1';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=massifs-lakes-1';
-import { ridgeRoadPlan } from './ridge-road.js?v=massifs-lakes-1';
-import { roadsideStopAt } from './roadside-sites.js?v=massifs-lakes-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=massifs-lakes-1';
-import { stateAt, worldCities } from './world-definition.js?v=massifs-lakes-1';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=bench-3';
+import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=bench-3';
+import { createMinimap } from './minimap.js?v=bench-3';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=bench-3';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=bench-3';
+import { ridgeRoadPlan } from './ridge-road.js?v=bench-3';
+import { roadsideStopAt } from './roadside-sites.js?v=bench-3';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=bench-3';
+import { stateAt, worldCities } from './world-definition.js?v=bench-3';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
-const RELIEF_WORKER = new URL('./map-worker.js?v=massifs-lakes-1', import.meta.url);
+const RELIEF_WORKER = new URL('./map-worker.js?v=bench-3', import.meta.url);
 // Relief tiles are built in a worker and kept, so panning back is instant.
 const MIN_LEVEL = -2;
 const MAX_LEVEL = 4;
 const KEPT_TILES = 600;
 const formatDistance = metres => metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${Math.round(metres / 5) * 5} m`;
 const label = { fuel: 'Fuel stop', motel: 'Motel', diner: 'Diner', works: 'Industrial site' };
-const colors = { grid: '#e8dcc017', road: '#b7a47c', city: '#e5b474', stop: '#cdd0b3', pass: '#8de5ea', ridge: '#e3b2ff' };
+const colors = { grid: '#e8dcc017', road: '#b7a47c', city: '#e5b474', stop: '#cdd0b3' };
 
 export function createWorldMap(definition, playerPosition, { teleport } = {}) {
   const { seed, states } = definition;
@@ -187,31 +187,6 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
     context.stroke();
   }
 
-  function drawMountainRoad(points, type, alongU, ridgeU, ridgeV, px, py) {
-    const x = px(ridgeU);
-    const y = py(ridgeV);
-    const width = (alongU ? 2 : 1) * zoom;
-    const height = (alongU ? 1 : 2) * zoom;
-    const color = colors[type];
-    context.fillStyle = color + '20';
-    context.fillRect(x, y, width, height);
-    context.strokeStyle = color + '70';
-    context.lineWidth = 1;
-    context.strokeRect(x, y, width, height);
-
-    context.beginPath();
-    for (const [i, { u, v }] of points.entries()) {
-      if (i) context.lineTo(px(u), py(v));
-      else context.moveTo(px(u), py(v));
-    }
-    context.strokeStyle = '#1c3335';
-    context.lineWidth = zoom >= 45 ? 5 : 4;
-    context.stroke();
-    context.strokeStyle = color;
-    context.lineWidth = zoom >= 45 ? 3 : 2;
-    context.stroke();
-  }
-
   function render() {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
@@ -287,27 +262,22 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
 
     for (let dz = Math.floor(top / DISTRICT_SIZE); dz <= Math.floor(bottom / DISTRICT_SIZE); dz++) {
       for (let dx = Math.floor(left / DISTRICT_SIZE); dx <= Math.floor(right / DISTRICT_SIZE); dx++) {
-        const { lakeU, lakeV, ridgeU, ridgeV, pass, traverse, alongU } = mosaicDistrictAt(dx, dz, seed);
-        if (pass) {
-          const { acrossX, start, lane } = pass;
-          const point = { u: acrossX ? start + 0.5 : lane, v: acrossX ? lane : start + 0.5 };
-          const points = acrossX ? [{ u: start, v: lane }, { u: start + 1, v: lane }]
-            : [{ u: lane, v: start }, { u: lane, v: start + 1 }];
-          drawMountainRoad(points, 'pass', alongU, ridgeU, ridgeV, px, py);
-          if (inside(point)) hits.push({ ...point, name: 'Mountain pass', type: 'pass' });
-        }
+        const { lake, traverse } = mosaicDistrictAt(dx, dz, seed);
         if (traverse) {
           const { points } = ridgeRoadPlan(traverse, seed);
-          drawMountainRoad(points, 'ridge', alongU, ridgeU, ridgeV, px, py);
-          const { u, v } = points[Math.floor(points.length / 2)];
-          if (inside({ u, v })) hits.push({ u, v, name: 'Ridge road', type: 'ridge' });
-        }
-        if (lakeU !== null) {
-          const lake = reservoirAt(lakeU, lakeV, seed);
-          if (inside(lake)) {
-            drawReservoir(lake, px, py);
-            hits.push({ ...lake, name: known(lake) ? 'Discovered reservoir' : 'Reservoir', type: 'water' });
+          context.beginPath();
+          for (const [i, { u, v }] of points.entries()) {
+            if (i) context.lineTo(px(u), py(v));
+            else context.moveTo(px(u), py(v));
           }
+          context.strokeStyle = colors.road;
+          context.lineWidth = zoom >= 45 ? 1.6 : 0.9;
+          context.stroke();
+        }
+        if (lake && lake.u + lake.radiusU >= left && lake.u - lake.radiusU <= right &&
+            lake.v + lake.radiusV >= top && lake.v - lake.radiusV <= bottom) {
+          drawReservoir(lake, px, py);
+          hits.push({ ...lake, name: known(lake) ? 'Discovered reservoir' : 'Reservoir', type: 'water' });
         }
         if (zoom >= 67 && districtVisited(dx, dz)) {
           const stop = roadsideStopAt(dx, dz, seed, definition);
@@ -369,20 +339,8 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
       const x = px(target.u);
       const y = py(target.v);
       context.fillStyle = colors[target.type];
-      if (target.type === 'pass' || target.type === 'ridge') {
-        context.beginPath();
-        context.moveTo(x, y - 5);
-        context.lineTo(x + 5, y + 3);
-        context.lineTo(x - 5, y + 3);
-        context.closePath();
-        context.strokeStyle = '#1c3335';
-        context.lineWidth = 2;
-        context.stroke();
-        context.fill();
-      } else {
-        const size = target.type !== 'city' ? 5 : { city: 9, town: 7, hamlet: 5 }[target.profile.size];
-        context.fillRect(x - size / 2, y - size / 2, size, size);
-      }
+      const size = target.type !== 'city' ? 5 : { city: 9, town: 7, hamlet: 5 }[target.profile.size];
+      context.fillRect(x - size / 2, y - size / 2, size, size);
       // Hamlets are named only closer in, so the overview stays readable.
       if (zoom >= (target.profile?.size === 'hamlet' ? 90 : 34)) {
         context.font = '12px system-ui';

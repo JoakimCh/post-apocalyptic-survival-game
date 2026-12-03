@@ -1,6 +1,6 @@
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=massifs-lakes-1';
-import { ridgeRoadPlan } from './ridge-road.js?v=massifs-lakes-1';
-import { REGION_SIZE, worldAtRegion } from './terrain.js?v=massifs-lakes-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=bench-3';
+import { ridgeRoadPlan } from './ridge-road.js?v=bench-3';
+import { REGION_SIZE, worldAtRegion } from './terrain.js?v=bench-3';
 
 const RANGE = 675;
 const GOLD = '#ffc96e';
@@ -61,11 +61,11 @@ export function createMinimap(canvas, seed, gallery) {
     const ridgeRoads = [];
     for (let v = Math.floor(top / DISTRICT_SIZE); v <= Math.floor(bottom / DISTRICT_SIZE); v++) {
       for (let u = Math.floor(left / DISTRICT_SIZE); u <= Math.floor(right / DISTRICT_SIZE); u++) {
-        const { lakeU, lakeV, traverse } = mosaicDistrictAt(u, v, seed);
+        const { lake, traverse } = mosaicDistrictAt(u, v, seed);
         if (traverse) ridgeRoads.push(ridgeRoadPlan(traverse, seed).points);
-        if (lakeU === null) continue;
-        const outline = cached(`lake:${lakeU},${lakeV}`, () =>
-          reservoirOutline(reservoirAt(lakeU, lakeV, seed), seed, 28).map(world));
+        if (!lake) continue;
+        const outline = cached(`lake:${lake.cellU},${lake.cellV}`, () =>
+          reservoirOutline(lake, seed, 36).map(world));
         ctx.beginPath();
         trace(outline);
         ctx.closePath();
@@ -84,6 +84,7 @@ export function createMinimap(canvas, seed, gallery) {
         }
       }
     }
+    ridgeRoads.forEach(trace);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.lineWidth = 4;
@@ -92,17 +93,6 @@ export function createMinimap(canvas, seed, gallery) {
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#aba68d';
     ctx.stroke();
-
-    if (ridgeRoads.length) {
-      ctx.beginPath();
-      ridgeRoads.forEach(trace);
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = '#121814';
-      ctx.stroke();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#e3b2ff';
-      ctx.stroke();
-    }
 
     if (cityDistance < range + 100) {
       ctx.fillStyle = '#827b6b';
