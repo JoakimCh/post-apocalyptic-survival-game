@@ -1,6 +1,6 @@
-import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=bench-3';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=bench-3';
-import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=bench-3';
+import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=towns-4';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=towns-4';
+import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=towns-4';
 
 const CACHE_LIMIT = 384;
 const plans = new Map();
@@ -176,10 +176,10 @@ export function roadsideBuildingHeight(building) {
 
 // Town houses and apartment blocks (`sign: false`) carry no sign.
 export function rooftopSign(building) {
-  if (!building.modular || building.sign === false) return null;
+  if (!building.modular || building.sign === false || building.sign === 'wall') return null;
   const { type, along: x, depth, length, width, y } = building;
   const roof = y + roadsideBuildingHeight(building);
-  const panelWidth = Math.min(width * 0.75, { apartments: 7.2, works: 6.0, motel: 5.6, diner: 5.1, fuel: 4.6 }[type] ?? 4.6);
+  const panelWidth = Math.min(width * 0.75, { apartments: 7.2, works: 6.0, motel: 5.6, diner: 5.1, fuel: 4.6, warehouse: 7.4, school: 5.8 }[type] ?? 4.6);
   const panelHeight = 1.18;
   const z = depth - length / 2 + 0.72;
   const clearance = 0.30;

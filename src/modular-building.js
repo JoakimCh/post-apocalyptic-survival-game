@@ -1,4 +1,4 @@
-import { randomAt } from './terrain-noise.js?v=bench-3';
+import { randomAt } from './terrain-noise.js?v=towns-4';
 // Structural positions are in metres, relative to the front-left grid intersection.
 export const STOREY_HEIGHT = 2.8;
 export const WALL = 0.22;
@@ -23,14 +23,32 @@ export const buildingFinishes = {
     door: 0x5b6660, damage: 0x776e61, foundation: 0x777068, debris: 0x828078, furniture: 0x526361,
   },
 };
-// Shared by both styles: dusty window glass, weathered boards, and rooftop metal.
+buildingFinishes.timber = {
+  trim: 0x4f4335, floor: 0x7d6a55, roof: 0x4d4741,
+  door: 0x5e5240, damage: 0x6f5a43, foundation: 0x777068, debris: 0x7a6650, furniture: 0x665342,
+};
+// Shared by every style: dusty window glass, weathered boards, and rooftop metal.
 for (const finishes of Object.values(buildingFinishes)) {
   Object.assign(finishes, { glass: 0x313b3e, board: 0x7a6248, metal: 0x76736b, sill: 0x8d8779 });
 }
 
-// Works and diners keep one tall or plain storey. Other types take `storeys` (two by default).
+// The town types (step 5 of docs/city-plan.md). Each sets its windows (`window` on the sides and
+// back, `front` on the ground floor where it differs), how far apart they are, and its roof.
+const TOWN_TYPES = {
+  house: { window: { width: 1.0, low: 0.9, high: 2.1 }, bay: 2.4, gable: 0.55, porch: true },
+  shop: { window: { width: 1.62, low: 0.95, high: 2.08 }, front: { width: 2.3, low: 0.45, high: 2.4 }, bay: 2.7, falseFront: true },
+  warehouse: { window: { width: 1.6, low: 3.7, high: 4.7 }, front: { width: 4.2, low: 0, high: 4.1 }, bay: 6, frontBay: 6.2 },
+  church: { window: { width: 0.8, low: 1.6, high: 4.9 }, bay: 2.8, gable: 0.8, tower: true },
+  school: { window: { width: 2.0, low: 0.9, high: 2.35 }, bay: 2.9, flag: true },
+};
+export const TOWN_BUILDING_TYPES = Object.keys(TOWN_TYPES);
+
+// Works, diners, warehouses and churches keep one tall or plain storey. Other types take `storeys`
+// (two by default).
 export function modularStoreyHeights(type, storeys = 2) {
   if (type === 'works') return [4.6];
+  if (type === 'warehouse') return [5.6];
+  if (type === 'church') return [6.4];
   if (type === 'diner') return [STOREY_HEIGHT];
   return Array(Math.max(1, Math.round(storeys))).fill(STOREY_HEIGHT);
 }
@@ -38,6 +56,7 @@ export function modularStoreyHeights(type, storeys = 2) {
 // `seed` varies the window fills and rooftop clutter between buildings.
 export function createModularBuilding({ type = 'fuel', width, length, door, damaged, approachY, foundation, storeys, seed = 0 }) {
   const roll = (a, b = 0) => randomAt(Math.round(a * 7), Math.round(b * 13), seed ^ 0x51c3);
+  const town = TOWN_TYPES[type];
   const openings = [];
   const heights = modularStoreyHeights(type, storeys);
   const topFloor = (heights.length - 1) * STOREY_HEIGHT;
@@ -116,6 +135,7 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
     segment(left, right, high, levelHeight, 'accent');
   }
 
+  const loadingDoors = [];
   const smallWindow = { width: 0.66, low: 1.0, high: 2.02 };
   const wideWindow = { width: 1.62, low: 0.95, high: 2.08 };
   const entry = { width: DOOR_WIDTH, low: 0, high: DOOR_HEIGHT };
@@ -127,6 +147,10 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
     const wallHeight = levelHeight - SLAB;
     for (const [x, z] of corners) add(x, bottom + wallHeight / 2, z, WALL, wallHeight, WALL, 'accent');
     const panel = (axis, fixed, start, end, opening) => wall(axis, fixed, start, end, bottom, opening, wallHeight);
+    if (town) {
+      townFacade(panel, groundFloor, top);
+      continue;
+    }
     panel('x', 0, WALL / 2, 1);
     panel('x', 0, 1, 3, wideWindow);
     if (type === 'apartments' || type === 'motel') {
@@ -163,6 +187,45 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
         panel('z', x, 4, length - WALL / 2);
       }
     }
+  }
+
+  // A town type's walls: evenly spaced bays of windows on every side, with the entrance in front.
+  function townFacade(panel, groundFloor, top) {
+    const bays = (axis, fixed, start, end, pitch, opening) => {
+      const count = Math.floor((end - start) / pitch);
+      if (count < 1 || !opening) {
+        panel(axis, fixed, start, end);
+        return;
+      }
+      const step = (end - start) / count;
+      for (let k = 0; k < count; k++) {
+        const fits = opening.width < step - 0.3;
+        panel(axis, fixed, start + k * step, start + (k + 1) * step, fits ? opening : undefined);
+        if (fits && opening.low === 0) loadingDoors.push({ center: start + (k + 0.5) * step, ...opening });
+      }
+    };
+    const front = groundFloor && town.front ? town.front : town.window;
+    const entryEnd = door + 2;
+    panel('x', 0, WALL / 2, 0.6);
+    bays('x', 0, 0.6, door, town.frontBay ?? town.bay, front);
+    panel('x', 0, door, entryEnd, groundFloor ? entry : town.window);
+    // A warehouse's loading doors stay left of the entrance; high windows light the rest.
+    bays('x', 0, entryEnd, width - 0.6, town.bay, type === 'warehouse' ? town.window : front);
+    panel('x', 0, width - 0.6, width - WALL / 2);
+    bays('x', length, WALL / 2, breachStart, town.bay, town.window);
+    if (damaged && top) {
+      let x = breachStart;
+      for (const strip of DAMAGE_STRIPS) {
+        const mid = x + strip.width / 2;
+        add(mid, (heights.length - 1) * STOREY_HEIGHT + (strip.wall - 0.16) / 2, length, strip.width, strip.wall - 0.16, WALL, 'wall');
+        add(mid, (heights.length - 1) * STOREY_HEIGHT + strip.wall - 0.08, length, strip.width, 0.16, WALL, 'damage');
+        x += strip.width;
+      }
+    } else {
+      panel('x', length, breachStart, breachEnd);
+    }
+    panel('x', length, breachEnd, width - WALL / 2);
+    for (const x of [0, width]) bays('z', x, WALL / 2, length - WALL / 2, town.bay, town.window);
   }
 
   // Windows: a frame, a sill below and a lintel above, then a fill chosen per window:
@@ -211,7 +274,9 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
   plinth('z', width, -WALL / 2, length + WALL / 2);
 
   // Roofline: a projecting cornice and a low parapet, left open over a collapsed section.
+  // Gabled town types have a pitched roof instead (below).
   const parapetEnd = damaged ? breachStart : width + WALL / 2;
+  const flatRoof = !town?.gable;
   const edge = (x0, z0, x1, z1) => {
     const along = Math.hypot(x1 - x0, z1 - z0);
     const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0);
@@ -220,13 +285,16 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
     add(cx, roof + 0.09, cz, alongX ? along + 0.3 : 0.38, 0.18, alongX ? 0.38 : along + 0.3, 'sill', { solid: false });
     add(cx, roof + 0.36, cz, alongX ? along : WALL, 0.54, alongX ? WALL : along, 'accent');
   };
-  edge(-WALL / 2, 0, parapetEnd, 0);
-  edge(-WALL / 2, length, parapetEnd, length);
-  edge(0, 0, 0, length);
-  if (!damaged) edge(width, 0, width, length);
+  if (flatRoof) {
+    edge(-WALL / 2, 0, parapetEnd, 0);
+    edge(-WALL / 2, length, parapetEnd, length);
+    edge(0, 0, 0, length);
+    if (!damaged) edge(width, 0, width, length);
+  }
+  if (town) townRoof();
 
   // Rooftop clutter on intact flat roofs, kept clear of the sign at the front.
-  const clutter = Math.floor(roll(width, length) * 3) + 1;
+  const clutter = flatRoof && type !== 'church' ? Math.floor(roll(width, length) * 3) + 1 : 0;
   for (let i = 0; i < clutter; i++) {
     const x = 1.2 + roll(i, 1) * (parapetEnd - 3.2);
     const z = 2.4 + roll(i, 2) * (length - 3.6);
@@ -243,6 +311,82 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
       // A bent aerial.
       add(x, roof + 1.1, z, 0.05, 2.2, 0.05, 'metal', { solid: false });
       add(x, roof + 1.9, z, 0.9, 0.04, 0.04, 'metal', { solid: false, pitch: 0.2 });
+    }
+  }
+
+  // Pitched roofs, false fronts, towers, porches and loading doors for the town types.
+  function townRoof() {
+    if (town.gable) {
+      // Two slopes meeting over the middle, the ridge running along the front, with stepped
+      // gable ends. A collapsed section leaves a hole in the back slope.
+      const half = length / 2 + 0.45;
+      const rise = (length / 2) * town.gable;
+      const pitch = Math.atan2(rise, length / 2);
+      const slope = Math.hypot(half, half * Math.tan(pitch));
+      const panel = (x0, x1, side) => add((x0 + x1) / 2, roof + rise / 2 + 0.12, length / 2 + side * (length / 4 + 0.11),
+        x1 - x0, 0.14, slope, 'roof', { pitch: side * pitch });
+      panel(-0.35, width + 0.35, -1);
+      if (damaged) {
+        panel(-0.35, breachStart, 1);
+        panel(breachEnd, width + 0.35, 1);
+      } else {
+        panel(-0.35, width + 0.35, 1);
+      }
+      const steps = 10;
+      for (let k = 0; k < steps; k++) {
+        const span = length * (1 - (k + 0.5) / steps);
+        for (const x of [0, width]) add(x, roof + (k + 0.5) * rise / steps, length / 2, WALL, rise / steps, span, 'wall');
+      }
+    }
+    if (town.falseFront) {
+      // A raised false front hides the roof from the street.
+      const rise = 1.3 + roll(width, 7) * 0.9;
+      add(width / 2, roof + rise / 2, 0, width + WALL, rise, WALL, 'accent');
+      add(width / 2, roof + rise + 0.07, -0.05, width + 0.5, 0.14, 0.42, 'sill', { solid: false });
+      // A sloping awning over the shop windows on most shops, torn on damaged ones.
+      if (roll(width, 11) < 0.7) {
+        const reach = 1.7;
+        const span = damaged ? width * 0.55 : width - 0.6;
+        add(0.3 + span / 2, 2.62, -reach / 2 - 0.08, span, 0.07, reach, 'accent', { solid: false, pitch: -0.24 });
+        add(0.3 + span / 2, 2.84, -0.1, span, 0.12, 0.12, 'trim', { solid: false });
+      }
+    }
+    if (town.tower) {
+      // A bell tower at the front corner, away from the stairwell and the door.
+      const side = 3.4;
+      const cx = width - side / 2 - 0.2;
+      const cz = -side / 2 + 1.2;
+      const height = roof + length / 2 * town.gable + 4.5;
+      add(cx, height / 2, cz, side, height, side, 'wall');
+      for (const face of [-1, 1]) {
+        add(cx, height - 1.4, cz + face * (side / 2 + 0.02), 1.1, 1.6, 0.06, 'glass', { solid: false });
+        add(cx + face * (side / 2 + 0.02), height - 1.4, cz, 0.06, 1.6, 1.1, 'glass', { solid: false });
+      }
+      for (let k = 0; k < 4; k++) {
+        const w = side + 0.3 - k * 0.95;
+        add(cx, height + 0.3 + k * 0.55, cz, w, 0.6, w, 'roof');
+      }
+      add(cx, height + 3.4, cz, 0.1, 1.6, 0.1, 'metal', { solid: false });
+      add(cx, height + 3.7, cz, 0.7, 0.1, 0.1, 'metal', { solid: false });
+    }
+    if (town.porch) {
+      // A porch along the front: floor, posts and a shallow roof.
+      const left = Math.max(0.4, doorCenter - 3);
+      const right = Math.min(width - 0.4, doorCenter + 3);
+      deck(left, -2.2, right, -WALL / 2, 0, 'floor', 0.3);
+      for (const x of [left + 0.12, right - 0.12]) add(x, 1.3, -2.08, 0.14, 2.6, 0.14, 'trim');
+      add((left + right) / 2, 2.66, -1.15, right - left + 0.4, 0.12, 2.5, 'roof', { pitch: 0.16 });
+    }
+    if (town.flag) {
+      add(-1.6, 4.2, -2.4, 0.09, 8.4, 0.09, 'metal', { solid: false });
+      add(-1.0, 7.8, -2.4, 1.2, 0.7, 0.04, 'trim', { solid: false });
+      deck(doorCenter - 2.4, -2.0, doorCenter + 2.4, -WALL / 2, 3.1, 'roof', 0.16);
+    }
+    for (const { center, width: span, high } of loadingDoors) {
+      // Roller doors, stuck part way down.
+      const down = high * (0.25 + 0.5 * roll(center, 5));
+      add(center, high - down / 2, -0.02, span, down, 0.08, 'metal');
+      add(center, high + 0.12, -0.08, span + 0.3, 0.24, 0.2, 'trim', { solid: false });
     }
   }
 
@@ -308,9 +452,11 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
   }
 
   const stepCount = Math.max(1, Math.ceil(-approachY / 0.18));
+  // Steps climb to the door, or to the edge of a porch.
+  const stepEnd = town?.porch ? -2.2 : 0;
   for (let i = 0; i < stepCount; i++) {
-    const z0 = -2 + 2 * i / stepCount;
-    const z1 = -2 + 2 * (i + 1) / stepCount;
+    const z0 = stepEnd - 2 + 2 * i / stepCount;
+    const z1 = stepEnd - 2 + 2 * (i + 1) / stepCount;
     const y = approachY * (1 - (i + 1) / stepCount);
     deck(doorCenter - 0.89, z0, doorCenter + 0.89, z1, y, 'foundation', y - approachY + 0.25);
   }
@@ -334,6 +480,31 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
       furnishing(x, 1.35, length - 4.8, 1.8, 0.33, 1.3);
       furnishing(x + 0.2, 0, 4.1, 1.55, 0.32, 1.10);
     }
+  } else if (type === 'church') {
+    // Pews either side of the aisle.
+    for (let z = 3.2; z < length - 3; z += 1.5) {
+      for (const x of [doorCenter - 2.6, doorCenter + 2.6]) {
+        if (x < 1 || x > width - 1) continue;
+        furnishing(x, 0, z, 3.2, 0.45, 0.5);
+        furnishing(x, 0, z + 0.3, 3.2, 0.95, 0.08, 'trim');
+      }
+    }
+    furnishing(doorCenter, 0, length - 1.6, 2.0, 1.0, 0.9, 'trim');
+  } else if (type === 'school') {
+    for (const floor of [0, ...upperFloors]) {
+      for (let x = 5; x < width - 2; x += 2.4) {
+        for (const z of [length - 4.5, length - 2.6]) furnishing(x, floor, z, 1.1, 0.72, 0.6);
+      }
+    }
+  } else if (type === 'warehouse') {
+    for (let x = 4; x < width - 3; x += 5) {
+      furnishing(x, 0, length - 3, 1.0, 3.2, 3.6, 'trim');
+      furnishing(x + 2, 0, length - 7 - roll(x, 2) * 3, 1.2, 1.1, 1.2);
+    }
+  } else if (type === 'shop') {
+    furnishing(width - 2.4, 0, 3.2, 2.8, 1.0, 0.7);
+    for (let x = 4; x < width - 3; x += 2.6) furnishing(x, 0, length - 1.2, 1.6, 1.8, 0.5, 'trim');
+    for (const floor of upperFloors) furnishing(width - 2.4, floor, 2.1, 1.35, 0.78, 0.73);
   } else if (type === 'motel' || type === 'apartments') {
     const roomDepth = type === 'motel' ? 4 : 6;
     for (const floor of [0, ...upperFloors]) {

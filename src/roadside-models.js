@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=bench-3';
-import { applyCityLamps } from './city-lamps.js?v=bench-3';
-import { randomAt } from './terrain-noise.js?v=bench-3';
-import { buildingFinishes } from './modular-building.js?v=bench-3';
-import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=bench-3';
+import { buildingSurfaceMaterial } from './building-textures.js?v=towns-4';
+import { applyCityLamps } from './city-lamps.js?v=towns-4';
+import { randomAt } from './terrain-noise.js?v=towns-4';
+import { buildingFinishes } from './modular-building.js?v=towns-4';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=towns-4';
 
 const finishes = [
   { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },
@@ -27,8 +27,16 @@ const masonryTints = {
     { wall: 0xb6ac96, accent: 0xc8bea6 },
     { wall: 0x8a918d, accent: 0xa0a5a0 },
   ],
+  // Painted boards, faded and peeling.
+  timber: [
+    { wall: 0xb9b2a0, accent: 0xa59a82 },
+    { wall: 0x9aa58e, accent: 0xc7c0aa },
+    { wall: 0xb89f72, accent: 0xcbbf9f },
+    { wall: 0x8c7a66, accent: 0xb3a68c },
+  ],
 };
-const labels = { fuel: 'FUEL', motel: 'MOTEL', diner: 'DINER', works: 'FACTORY', apartments: 'APARTMENTS' };
+const labels = { fuel: 'FUEL', motel: 'MOTEL', diner: 'DINER', works: 'FACTORY', apartments: 'APARTMENTS',
+  warehouse: 'WAREHOUSE', school: 'SCHOOL', shop: 'STORE' };
 
 // `cityLamps`: shared lamp uniforms. City buildings light themselves from them at night.
 export function createRoadsideModels(cityLamps) {
@@ -165,10 +173,12 @@ export function createRoadsideModels(cityLamps) {
           sign.position.set(plate.x, plate.y, plate.z - plate.length / 2 - 0.004);
           sign.scale.set(plate.width - 0.08, plate.height - 0.08, 1);
         } else {
-          const signWidth = type === 'works' ? 4.5 : 3.4;
-          const signY = y + height - 0.60;
-          add(along, signY, face - 0.0325, signWidth + 0.10, 1.04, 0.065, 0x4e483d);
-          sign.position.set(along, signY, face - 0.069);
+          // On the wall below the roof, or on a shop's false front above it.
+          const signWidth = type === 'works' ? 4.5 : type === 'shop' ? Math.min(width * 0.7, 6) : 3.4;
+          const signY = y + height + (type === 'shop' ? 0.66 : -0.60);
+          const out = type === 'shop' ? 0.16 : 0;
+          add(along, signY, face - out - 0.0325, signWidth + 0.10, 1.04, 0.065, 0x4e483d);
+          sign.position.set(along, signY, face - out - 0.069);
           sign.scale.set(signWidth, 0.96, 1);
         }
         sign.rotation.y = Math.PI;

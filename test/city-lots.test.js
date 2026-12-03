@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cityLotClearing, cityLots, cityLotsForChunk } from '../src/city-lots.js';
-import { createModularBuilding, modularStoreyHeights, STOREY_HEIGHT } from '../src/modular-building.js';
+import { createModularBuilding, modularStoreyHeights, STOREY_HEIGHT, TOWN_BUILDING_TYPES } from '../src/modular-building.js';
 import { roadsideColliders } from '../src/roadside-sites.js';
 import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt } from '../src/terrain.js';
 import { createWorldDefinition, worldCities } from '../src/world-definition.js';
@@ -75,4 +75,42 @@ test('town buildings stack storeys with a flight of stairs between each, and col
   const colliders = roadsideColliders(site);
   assert.ok(colliders.length > site.buildings.length * 10);
   assert.ok(colliders.every(part => Number.isFinite(part.x) && Number.isFinite(part.y) && part.width > 0));
+});
+
+test('houses, shops, warehouses, churches and schools fill the districts, with few landmarks', () => {
+  const counts = {};
+  for (const city of worldCities(world)) {
+    const built = {};
+    for (const site of [...cityLots(world, city).values()].flat()) {
+      for (const building of site.buildings) built[building.type] = (built[building.type] ?? 0) + 1;
+    }
+    const most = { hamlet: 0, town: 1, city: 3 }[city.profile.size];
+    assert.ok((built.church ?? 0) <= most && (built.school ?? 0) <= most, `${city.name} ${JSON.stringify(built)}`);
+    for (const [type, count] of Object.entries(built)) counts[type] = (counts[type] ?? 0) + count;
+  }
+  for (const type of TOWN_BUILDING_TYPES) assert.ok(counts[type] > 0, type);
+  assert.ok(counts.house > counts.apartments, JSON.stringify(counts));
+});
+
+test('the town types have their own roofs, openings and furnishings', () => {
+  const build = (type, extra = {}) => createModularBuilding({ type, width: 14, length: 12, door: 6, foundation: 0.4,
+    storeys: 2, seed: 7, ...extra });
+  for (const type of TOWN_BUILDING_TYPES) {
+    for (const damaged of [false, true]) {
+      const parts = build(type, { damaged, ...(type === 'warehouse' && { width: 26, length: 20, door: 12 }), ...(type === 'school' && { width: 34 }) });
+      assert.ok(parts.every(part => [part.x, part.y, part.z, part.width, part.height, part.length].every(Number.isFinite)), type);
+      assert.ok(parts.some(part => part.interior), `${type} furnished`);
+    }
+  }
+  // Gabled roofs slope both ways; flat-roofed types keep their parapet.
+  const slopes = parts => parts.filter(part => part.finish === 'roof' && Math.abs(part.pitch ?? 0) > 0.4);
+  assert.ok(slopes(build('house')).length >= 2);
+  assert.ok(slopes(build('church', { storeys: 1 })).length >= 2);
+  assert.equal(slopes(build('shop')).length, 0);
+  // The church tower stands well above its roof; a warehouse has roller doors.
+  const church = build('church', { storeys: 1 });
+  assert.ok(Math.max(...church.map(part => part.y + part.height / 2)) > modularStoreyHeights('church')[0] + 8);
+  const warehouse = build('warehouse', { width: 26, length: 20, door: 12 });
+  assert.ok(warehouse.some(part => part.finish === 'metal' && part.width > 4 && part.z < 0.1));
+  assert.deepEqual(modularStoreyHeights('warehouse', 3), [5.6]);
 });

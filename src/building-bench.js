@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=bench-3';
-import { buildingFinishes, createModularBuilding } from './modular-building.js?v=bench-3';
-import { randomAt } from './terrain-noise.js?v=bench-3';
+import { buildingSurfaceMaterial } from './building-textures.js?v=towns-4';
+import { buildingFinishes, createModularBuilding } from './modular-building.js?v=towns-4';
+import { randomAt } from './terrain-noise.js?v=towns-4';
 
 // A standalone benchmark for drawing a town of modular buildings on flat ground, with no world.
 // The same buildings are drawn in several ways and the camera flies one fixed route for each:
@@ -13,16 +13,24 @@ const CHUNK = 128;
 const LOD_DISTANCE = 240;
 const TEMPLATES = 16;
 
+// Roughly a town's mix (src/city-lots.js).
 const TYPES = {
-  fuel: { width: [11, 13], length: [9, 10], weight: 0.1 },
-  diner: { width: [14, 17], length: [10, 12], weight: 0.25 },
-  motel: { width: [21, 25], length: [10, 12], weight: 0.12 },
-  apartments: { width: [20, 26], length: [13, 16], weight: 0.4 },
-  works: { width: [24, 30], length: [15, 18], weight: 0.13 },
+  house: { width: [8, 11], length: [8, 10], weight: 0.3 },
+  shop: { width: [9, 14], length: [12, 16], weight: 0.15 },
+  apartments: { width: [20, 26], length: [13, 16], weight: 0.15 },
+  diner: { width: [14, 17], length: [10, 12], weight: 0.08 },
+  motel: { width: [21, 25], length: [10, 12], weight: 0.06 },
+  fuel: { width: [11, 13], length: [9, 10], weight: 0.06 },
+  works: { width: [24, 30], length: [15, 18], weight: 0.05 },
+  warehouse: { width: [22, 30], length: [18, 24], weight: 0.07 },
+  church: { width: [14, 18], length: [11, 14], weight: 0.03 },
+  school: { width: [30, 38], length: [12, 14], weight: 0.05 },
 };
+const TIMBER_TYPES = new Set(['house', 'shop', 'church', 'diner', 'motel']);
 const TINTS = {
   brick: [0xa26650, 0xc2a27a, 0x815948, 0xb3856e].map((wall, i) => ({ wall, accent: [0xb77d61, 0xd0b488, 0xa17258, 0xc49779][i] })),
   concrete: [0xa49a88, 0x9c9e95, 0xb6ac96, 0x8a918d].map((wall, i) => ({ wall, accent: [0xb7ab97, 0xb3b4a8, 0xc8bea6, 0xa0a5a0][i] })),
+  timber: [0xb9b2a0, 0x9aa58e, 0xb89f72, 0x8c7a66].map((wall, i) => ({ wall, accent: [0xa59a82, 0xc7c0aa, 0xcbbf9f, 0xb3a68c][i] })),
 };
 const KIND = { floor: 'flooring', roof: 'roof', foundation: 'concrete', door: 'timber', board: 'timber', damage: 'broken' };
 
@@ -53,9 +61,11 @@ function spec(seed, i) {
     }
   }
   const { width, length } = TYPES[type];
-  const storeys = type === 'apartments' ? 2 + Math.floor(r(2) * 5) : type === 'motel' || type === 'fuel' ? 1 + Math.floor(r(2) * 2) : 1;
+  const storeys = type === 'apartments' ? 2 + Math.floor(r(2) * 5)
+    : ['motel', 'fuel', 'house', 'shop'].includes(type) ? 1 + Math.floor(r(2) * 2) : type === 'school' ? 2 : 1;
+  const style = TIMBER_TYPES.has(type) && r(3) < 0.3 ? 'timber' : r(3) < 0.6 ? 'brick' : 'concrete';
   return {
-    type, storeys, style: r(3) < 0.55 ? 'brick' : 'concrete', variant: Math.floor(r(4) * 4), damaged: r(5) < 0.5,
+    type, storeys, style, variant: Math.floor(r(4) * 4), damaged: r(5) < 0.5,
     width: Math.round(width[0] + (width[1] - width[0]) * r(6)), length: Math.round(length[0] + (length[1] - length[0]) * r(7)),
     seed: Math.floor(r(8) * 1e6),
   };

@@ -1,10 +1,10 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=bench-3';
-import { applyLantern } from './lantern.js?v=bench-3';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=towns-4';
+import { applyLantern } from './lantern.js?v=towns-4';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=bench-3';
-import { terrainDistanceFade } from './terrain-fade.js?v=bench-3';
-import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=bench-3';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=bench-3';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=towns-4';
+import { terrainDistanceFade } from './terrain-fade.js?v=towns-4';
+import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=towns-4';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=towns-4';
 
 function createSurfacePattern(seed, variant) {
   const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);

@@ -1,9 +1,9 @@
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=bench-3';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=bench-3';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=bench-3';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=bench-3';
-import { pointToStreet } from './city-plan.js?v=bench-3';
-import { citiesNear } from './world-definition.js?v=bench-3';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=towns-4';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=towns-4';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=towns-4';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=towns-4';
+import { pointToStreet } from './city-plan.js?v=towns-4';
+import { citiesNear } from './world-definition.js?v=towns-4';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
