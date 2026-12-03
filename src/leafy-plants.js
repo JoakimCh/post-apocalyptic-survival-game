@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { tubeGeometry } from './plant-mesh.js?v=gear-1';
-import { randomAt } from './terrain.js?v=gear-1';
+import { tubeGeometry } from './plant-mesh.js?v=adobe-3';
+import { randomAt } from './terrain.js?v=adobe-3';
 
 // Living plants for the green patches: leafy bushes and small trees with rounded crowns, like
 // the mesquite and desert willow that grow where there is a little more water. Each shape is

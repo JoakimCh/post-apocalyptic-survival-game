@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { randomAt } from './terrain-noise.js?v=gear-1';
+import { randomAt } from './terrain-noise.js?v=adobe-3';
 
 const SIZE = 128;
 const PERIOD = {
@@ -49,10 +49,10 @@ export function buildingTexturePixels(kind, weathered = false) {
       } else if (kind === 'adobe') {
         // Hand-smoothed earth plaster: broad uneven patches, fine grit, a few hairline cracks,
         // and patches where it has fallen away to show the mud bricks beneath.
-        tone = 214 + 18 * grain + 14 * blotch + 14 * (noise(x, y, 2, 3, 4701) - 0.5);
+        tone = 212 + 18 * grain + 18 * blotch + 22 * (noise(x, y, 2, 3, 4701) - 0.5) + 10 * (noise(x, y, 6, 6, 4711) - 0.5);
         const crack = Math.abs(noise(x, y, 5, 5, 4801) - 0.5);
         if (crack < 0.012 && noise(x, y, 2, 2, 4811) > 0.55) tone -= 46;
-        if (noise(x, y, 3, 3, 4901) > 0.78) {
+        if (noise(x, y, 3, 3, 4901) > 0.72) {
           const row = Math.floor(y / 12);
           const joint = y % 12 === 0 || (x + (row % 2) * 16) % 32 === 0;
           tone = joint ? 150 + 20 * grain : 182 + 24 * grain;

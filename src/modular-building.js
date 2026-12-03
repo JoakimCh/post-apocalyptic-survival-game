@@ -1,4 +1,4 @@
-import { randomAt } from './terrain-noise.js?v=gear-1';
+import { randomAt } from './terrain-noise.js?v=adobe-3';
 // Structural positions are in metres, relative to the front-left grid intersection.
 export const STOREY_HEIGHT = 2.8;
 export const WALL = 0.22;
@@ -201,8 +201,20 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
     }
   }
 
+  // Adobe windows are small and deep: a short timber lintel, shutters or an open hole, no frame.
+  // Doors and loading bays (low 0) keep their size; church windows sit high and narrow.
+  function adobeOpening(opening) {
+    if (!adobe || !opening || opening.low === 0) return opening;
+    if (type === 'church') return { width: 0.55, low: 2.9, high: 4.1 };
+    if (type === 'warehouse') return { width: 0.9, low: 3.9, high: 4.6 };
+    return { width: Math.min(opening.width, 0.8), low: 1.05, high: 1.85 };
+  }
+
   // A town type's walls: evenly spaced bays of windows on every side, with the entrance in front.
   function townFacade(panel, groundFloor, top) {
+    const side = adobeOpening(town.window);
+    // Hand-built walls: windows further apart, and each one a little off its bay's centre.
+    const bay = adobe ? Math.max(3.4, town.bay * 1.45) : town.bay;
     const bays = (axis, fixed, start, end, pitch, opening) => {
       const count = Math.floor((end - start) / pitch);
       if (count < 1 || !opening) {
@@ -212,19 +224,23 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
       const step = (end - start) / count;
       for (let k = 0; k < count; k++) {
         const fits = opening.width < step - 0.3;
-        panel(axis, fixed, start + k * step, start + (k + 1) * step, fits ? opening : undefined);
+        const slack = Math.max(0, (step - opening.width) / 2 - 0.45);
+        const placed = adobe && opening.low > 0
+          ? { ...opening, offset: (roll(start + k * 3.7, fixed + 1.3) - 0.5) * 2 * slack, low: opening.low + (roll(k, fixed + start) - 0.5) * 0.24 }
+          : opening;
+        panel(axis, fixed, start + k * step, start + (k + 1) * step, fits ? placed : undefined);
         if (fits && opening.low === 0) loadingDoors.push({ center: start + (k + 0.5) * step, ...opening });
       }
     };
-    const front = groundFloor && town.front ? town.front : town.window;
+    const front = adobeOpening(groundFloor && town.front ? town.front : town.window);
     const entryEnd = door + 2;
     panel('x', 0, WALL / 2, 0.6);
-    bays('x', 0, 0.6, door, town.frontBay ?? town.bay, front);
-    panel('x', 0, door, entryEnd, groundFloor ? entry : town.window);
+    bays('x', 0, 0.6, door, adobe ? bay : town.frontBay ?? town.bay, front);
+    panel('x', 0, door, entryEnd, groundFloor ? entry : side);
     // A warehouse's loading doors stay left of the entrance; high windows light the rest.
-    bays('x', 0, entryEnd, width - 0.6, town.bay, type === 'warehouse' ? town.window : front);
+    bays('x', 0, entryEnd, width - 0.6, bay, type === 'warehouse' ? side : front);
     panel('x', 0, width - 0.6, width - WALL / 2);
-    bays('x', length, WALL / 2, breachStart, town.bay, town.window);
+    bays('x', length, WALL / 2, breachStart, bay, side);
     if (damaged && top) {
       let x = breachStart;
       for (const strip of DAMAGE_STRIPS) {
@@ -237,7 +253,7 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
       panel('x', length, breachStart, breachEnd);
     }
     panel('x', length, breachEnd, width - WALL / 2);
-    for (const x of [0, width]) bays('z', x, WALL / 2, length - WALL / 2, town.bay, town.window);
+    for (const x of [0, width]) bays('z', x, WALL / 2, length - WALL / 2, bay, side);
   }
 
   // Windows: a frame, a sill below and a lintel above, then a fill chosen per window:
@@ -251,6 +267,21 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
       else add(fixed + w * outward, y, center + u, across, height, along, finish, options);
     };
     const height = high - low;
+    if (adobe) {
+      // A rough timber lintel longer than the opening, then a plank shutter (sometimes hanging
+      // open on one side), boards, or nothing: a dark hole into the room.
+      piece((roll(center, low) - 0.5) * 0.12, high + 0.09, face - 0.02, span + 0.5, 0.18, 0.14, 'board');
+      const fill = roll(center + fixed * 3.1, low);
+      if (fill < 0.4) {
+        piece(0, (low + high) / 2, -0.02, span - 0.04, height - 0.04, 0.05, 'door');
+      } else if (fill < 0.6) {
+        const side = fill < 0.5 ? -1 : 1;
+        piece(side * (span / 2 + 0.03), (low + high) / 2, face + span / 4, 0.05, height - 0.06, span / 2, 'door');
+      } else if (fill < 0.75) {
+        for (let i = 0; i < 2; i++) piece(0, low + height * (0.3 + i * 0.4), face + 0.025, span + 0.2, 0.16, 0.04, 'board');
+      }
+      continue;
+    }
     piece(0, low - 0.035, face + 0.03, span + 0.22, 0.07, 0.16, 'sill');
     piece(0, high + 0.07, face + 0.01, span + 0.16, 0.14, 0.08, 'sill');
     for (const side of [-1, 1]) piece(side * (span / 2 - 0.03), (low + high) / 2, 0, 0.06, height, WALL * 0.6, 'trim');
@@ -295,8 +326,19 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
     const cx = (x0 + x1) / 2;
     const cz = (z0 + z1) / 2;
     if (adobe) {
-      // A thick parapet in the same plaster, no cornice.
-      add(cx, roof + 0.4, cz, alongX ? along : WALL + 0.12, 0.8, alongX ? WALL + 0.12 : along, 'wall');
+      // A thick parapet in the same plaster, no cornice, built by hand: its height wanders from
+      // one stretch to the next, and each stretch has a narrower, rounded-looking cap.
+      const count = Math.max(1, Math.round(along / 2.1));
+      const thick = WALL + 0.14;
+      for (let k = 0; k < count; k++) {
+        const t = (k + 0.5) / count;
+        const px = x0 + (x1 - x0) * t;
+        const pz = z0 + (z1 - z0) * t;
+        const seg = along / count + 0.02;
+        const h = 0.5 + roll(px + pz * 0.37, 41) * 0.42;
+        add(px, roof + (h - 0.1) / 2, pz, alongX ? seg : thick, h - 0.1, alongX ? thick : seg, 'wall');
+        add(px, roof + h - 0.05, pz, alongX ? seg - 0.12 : thick - 0.1, 0.1, alongX ? thick - 0.1 : seg - 0.12, 'wall');
+      }
       return;
     }
     add(cx, roof + 0.09, cz, alongX ? along + 0.3 : 0.38, 0.18, alongX ? 0.38 : along + 0.3, 'sill', { solid: false });
@@ -310,10 +352,49 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
   }
   if (town) townRoof();
   if (adobe) {
-    // Roof beams (vigas) poking through the front and back walls under the parapet.
+    // Roof beams (vigas) poking through the front and back walls under the parapet, cut to
+    // uneven lengths.
     for (let x = 0.7; x < width - 0.4; x += 1.1) {
       if (damaged && x > breachStart - 0.3) break;
-      for (const z of [-0.36, length + 0.36]) add(x, roof - 0.32, z, 0.2, 0.2, 0.5, 'board', { solid: false });
+      for (const side of [-1, 1]) {
+        const reach = 0.35 + roll(x, side + 5) * 0.45;
+        const z = side < 0 ? -WALL / 2 - reach / 2 + 0.1 : length + WALL / 2 + reach / 2 - 0.1;
+        add(x, roof - 0.3 + (roll(x, side) - 0.5) * 0.06, z, 0.19, 0.19, reach, 'board', { solid: false });
+      }
+    }
+    // Plaster carried over the slab edges, so no floor or roof line shows on the walls.
+    for (const level of [...upperFloors, roof]) {
+      const y = level - SLAB / 2;
+      const h = SLAB + 0.06;
+      const end = level === roof && damaged ? breachStart : width + WALL / 2;
+      add((end - WALL / 2) / 2, y, -WALL / 2 - 0.015, end + WALL / 2, h, 0.03, 'wall', { solid: false });
+      add((end - WALL / 2) / 2, y, length + WALL / 2 + 0.015, end + WALL / 2, h, 0.03, 'wall', { solid: false });
+      add(-WALL / 2 - 0.015, y, length / 2, 0.03, h, length + WALL, 'wall', { solid: false });
+      if (!(level === roof && damaged)) add(width + WALL / 2 + 0.015, y, length / 2, 0.03, h, length + WALL, 'wall', { solid: false });
+    }
+    // Stepped buttresses at the corners, wide at the foot.
+    for (const [x, z] of corners) {
+      const ox = x === 0 ? -0.2 : 0.2;
+      const oz = z === 0 ? -0.2 : 0.2;
+      const tall = Math.min(roof * 0.55, 2.2 + roll(x, z) * 0.8);
+      add(x + ox, tall * 0.3, z + oz, 0.75, tall * 0.6, 0.75, 'wall');
+      add(x + ox * 0.6, tall * 0.8, z + oz * 0.6, 0.55, tall * 0.4, 0.55, 'wall');
+    }
+    // Wooden spouts (canales) draining the roof through the back and side parapets.
+    for (let x = 2.2; x < parapetEnd - 1.5; x += 4.5 + roll(x, 9) * 2) {
+      add(x, roof + 0.06, length + WALL / 2 + 0.3, 0.2, 0.14, 0.8, 'board', { solid: false, pitch: 0.12 });
+    }
+    // A timber lintel over the door.
+    add(doorCenter, DOOR_HEIGHT + 0.12, -WALL / 2 + 0.05, DOOR_WIDTH + 0.6, 0.2, 0.16, 'board', { solid: false });
+    // A ladder up the back wall to the roof on about half the houses and shops.
+    if ((type === 'house' || type === 'shop') && !damaged && roll(width, 23) < 0.55) {
+      const top = roof + 0.9;
+      const foot = 0.95;
+      const lean = Math.atan2(foot, top);
+      const lx = Math.min(width - 1.2, 1.4 + roll(width, 29) * (width - 3));
+      const z0 = length + WALL / 2 + 0.06;
+      for (const dx of [-0.24, 0.24]) add(lx + dx, top / 2, z0 + foot / 2, 0.07, Math.hypot(top, foot), 0.07, 'board', { solid: false, pitch: -lean });
+      for (let y = 0.35; y < top - 0.2; y += 0.38) add(lx, y, z0 + foot * (1 - y / top), 0.5, 0.05, 0.05, 'board', { solid: false });
     }
   }
 
@@ -366,7 +447,7 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
         for (const x of [0, width]) add(x, roof + (k + 0.5) * rise / steps, length / 2, WALL, rise / steps, span, 'wall');
       }
     }
-    if (town.falseFront) {
+    if (town.falseFront && !adobe) {
       // A raised false front hides the roof from the street.
       const rise = 1.3 + roll(width, 7) * 0.9;
       add(width / 2, roof + rise / 2, 0, width + WALL, rise, WALL, 'accent');
@@ -408,7 +489,18 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
       add(cx, height + 3.4, cz, 0.1, 1.6, 0.1, 'metal', { solid: false });
       add(cx, height + 3.7, cz, 0.7, 0.1, 0.1, 'metal', { solid: false });
     }
-    if (town.porch) {
+    if (adobe && (town.porch || town.falseFront) && roll(width, 31) < 0.8) {
+      // A ramada: rough posts, two beams and a roof of thin sticks laid side by side.
+      const left = Math.max(0.4, doorCenter - 2.6 - roll(width, 33) * 1.5);
+      const right = Math.min(width - 0.4, doorCenter + 2.4 + roll(width, 35) * 1.5);
+      const reach = 2.3;
+      for (const x of [left + 0.1, (left + right) / 2, right - 0.1]) add(x, 1.25, -reach, 0.16, 2.5, 0.16, 'board');
+      add((left + right) / 2, 2.55, -reach, right - left + 0.3, 0.16, 0.16, 'board', { solid: false });
+      for (let z = -reach + 0.25; z < -0.2; z += 0.55) add((left + right) / 2, 2.67, z, right - left + 0.4, 0.07, 0.07, 'trim', { solid: false });
+      for (let x = left - 0.1; x < right + 0.1; x += 0.16) {
+        add(x, 2.74, -reach / 2 - 0.15, 0.05, 0.05, reach + 0.5 - roll(x, 37) * 0.3, 'board', { solid: false });
+      }
+    } else if (town.porch && !adobe) {
       // A porch along the front: floor, posts and a shallow roof.
       const left = Math.max(0.4, doorCenter - 3);
       const right = Math.min(width - 0.4, doorCenter + 3);
@@ -422,6 +514,13 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
       deck(doorCenter - 2.4, -2.0, doorCenter + 2.4, -WALL / 2, 3.1, 'roof', 0.16);
     }
     for (const { center, width: span, high } of loadingDoors) {
+      if (adobe) {
+        // Two plank leaves, one sagging shut and one hanging open, under a heavy beam.
+        add(center - span / 4, high / 2 - 0.05, -0.04, span / 2 - 0.05, high - 0.1, 0.08, 'door');
+        add(center + span / 2 + 0.06, high / 2 - 0.05, -0.04 - span / 4, 0.08, high - 0.1, span / 2 - 0.05, 'door', { solid: false });
+        add(center, high + 0.14, -0.06, span + 0.7, 0.28, 0.24, 'board', { solid: false });
+        continue;
+      }
       // Roller doors, stuck part way down.
       const down = high * (0.25 + 0.5 * roll(center, 5));
       add(center, high - down / 2, -0.02, span, down, 0.08, 'metal');

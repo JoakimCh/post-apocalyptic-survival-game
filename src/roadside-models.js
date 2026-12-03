@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=gear-1';
-import { applyCityLamps } from './city-lamps.js?v=gear-1';
-import { randomAt } from './terrain-noise.js?v=gear-1';
-import { buildingFinishes } from './modular-building.js?v=gear-1';
-import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=gear-1';
+import { buildingSurfaceMaterial } from './building-textures.js?v=adobe-3';
+import { applyCityLamps } from './city-lamps.js?v=adobe-3';
+import { randomAt } from './terrain-noise.js?v=adobe-3';
+import { buildingFinishes } from './modular-building.js?v=adobe-3';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=adobe-3';
 
 const finishes = [
   { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },
@@ -27,12 +27,12 @@ export const masonryTints = {
     { wall: 0xb6ac96, accent: 0xc8bea6 },
     { wall: 0x8a918d, accent: 0xa0a5a0 },
   ],
-  // Earth plaster: ochre, rose, pale clay and old whitewash.
+  // Earth plaster: ochre, rose, clay and a worn limewash, all dulled by dust.
   adobe: [
-    { wall: 0xc59a72, accent: 0xb3895f },
-    { wall: 0xcda08a, accent: 0xba8c74 },
-    { wall: 0xd3bf9c, accent: 0xc0aa86 },
-    { wall: 0xe2d8c4, accent: 0xc9b898 },
+    { wall: 0xb88d66, accent: 0xae8460 },
+    { wall: 0xbc8f78, accent: 0xb0866e },
+    { wall: 0xc2a582, accent: 0xb69a78 },
+    { wall: 0xcdbb9c, accent: 0xbfae90 },
   ],
   // Painted boards, faded and peeling.
   timber: [
