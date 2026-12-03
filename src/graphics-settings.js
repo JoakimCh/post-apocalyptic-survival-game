@@ -9,7 +9,7 @@ export const CITY_LIGHTING_MODES = ['lit-surfaces', 'balanced', 'all-night', 'al
 // The lantern's light: the shader-only pool (fast) or a real point light.
 export const LANTERN_MODES = ['lit-surfaces', 'real'];
 export const GROUND_COVER_MODES = ['off', 'sparse', 'dense'];
-export const FOLIAGE_MODES = ['simple', 'detailed'];
+export const FOLIAGE_MODES = ['simple', 'large-leaves', 'detailed'];
 const RESOLUTIONS = ['auto', '1', '0.85', '0.7', '0.55'];
 
 export function loadGraphics(storage = globalThis.localStorage) {

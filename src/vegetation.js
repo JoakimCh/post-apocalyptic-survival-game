@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { BUSH, CACTUS, DEADWOOD, GRASS, LEAFY_TREE, SUCCULENT, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=leaf-cards-3';
-import { tubeGeometry } from './plant-mesh.js?v=leaf-cards-3';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=leaf-cards-3';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=leaf-cards-3';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=leaf-cards-3';
-import { terrainDistanceFade } from './terrain-fade.js?v=leaf-cards-3';
-import { applyLantern } from './lantern.js?v=leaf-cards-3';
-import { leafCardTexture, leafyGeometry, tuftGeometry } from './leafy-plants.js?v=leaf-cards-3';
-import { deadwoodGeometry, succulentGeometry } from './desert-plants.js?v=leaf-cards-3';
-import { GROUND_COVER_DISTANCE, GROUND_COVER_SHARE } from './ground-cover.js?v=leaf-cards-3';
+import { BUSH, CACTUS, DEADWOOD, GRASS, LEAFY_TREE, SUCCULENT, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=large-leaves-1';
+import { tubeGeometry } from './plant-mesh.js?v=large-leaves-1';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=large-leaves-1';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=large-leaves-1';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=large-leaves-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=large-leaves-1';
+import { applyLantern } from './lantern.js?v=large-leaves-1';
+import { leafCardTexture, leafyGeometry, tuftGeometry } from './leafy-plants.js?v=large-leaves-1';
+import { deadwoodGeometry, succulentGeometry } from './desert-plants.js?v=large-leaves-1';
+import { GROUND_COVER_DISTANCE, GROUND_COVER_SHARE } from './ground-cover.js?v=large-leaves-1';
 
 // Plants switch to the mid shapes (no twigs, fewer sides) and then the far shapes (three-sided,
 // straightened side branches) at these distances from the camera's tile.
@@ -102,12 +102,13 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
   function plantMaterial(kind) {
     // Leafy plants hold bark and leaf colours per vertex, tinted per plant.
     const grass = kind === 'grass';
-    // Leaf cards for the Detailed foliage setting: alpha-tested, otherwise like the leafy clumps.
-    const cards = kind === 'cards';
+    // Leaf cards for the Detailed and Large leaves foliage settings: alpha-tested, otherwise
+    // like the leafy clumps.
+    const cards = kind === 'cards' || kind === 'cards-large';
     const leafy = kind === 'leafy' || cards;
     const material = new THREE.MeshStandardMaterial({ roughness: 1,
       vertexColors: leafy || grass || kind === 'painted',
-      ...(cards ? { map: leafCardTexture(), alphaTest: 0.5 } : {}) });
+      ...(cards ? { map: leafCardTexture(kind === 'cards-large' ? 'large' : 'fine'), alphaTest: 0.5 } : {}) });
     const sway = kind === 'plant' || leafy || grass;
     const rock = kind === 'rock' && patterns;
     material.customProgramCacheKey = () => `vegetation-${kind}-${rock ? 'textured' : 'plain'}`;
@@ -183,7 +184,7 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
   // Shrubs and leafy plants sway. Dead trees and cacti are stiff, so they share the rigid material.
   const materials = { plant: plantMaterial('plant'), rigid: plantMaterial('rigid'), rock: plantMaterial('rock'),
     leafy: plantMaterial('leafy'), grass: plantMaterial('grass'), painted: plantMaterial('painted'),
-    cards: plantMaterial('cards'),
+    cards: plantMaterial('cards'), cardsLarge: plantMaterial('cards-large'),
     shadow: contactShadowMaterial() };
   const materialFor = kind => kind === SHADOW ? materials.shadow : kind === ROCK ? materials.rock
     : kind === GRASS ? materials.grass
@@ -324,18 +325,21 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
     // Rebuild the batches on the next update.
     previousDistance = undefined;
   };
-  // 'simple' (lumpy clumps) or 'detailed' (clumps with alpha-tested leaf cards, nearby only).
+  // 'simple' (lumpy clumps), 'large-leaves' (three cards of big leaves per clump) or 'detailed'
+  // (five cards of small leaves per clump). The cards replace the clumps of nearby plants.
   update.setFoliage = mode => {
-    if (mode === foliage || (mode !== 'simple' && mode !== 'detailed')) return;
+    if (mode === foliage || !['simple', 'large-leaves', 'detailed'].includes(mode)) return;
     foliage = mode;
+    const style = mode === 'detailed' ? 'fine' : 'large';
     for (const batch of batches.filter(detailedLeaves)) {
-      if (mode === 'detailed') {
-        batch.detailed ??= leafyGeometry(seed, batch.variant, batch.kind === LEAFY_TREE, 0, true);
-        batch.geometry = batch.detailed;
-        batch.material = [materials.leafy, materials.cards];
-      } else {
+      if (mode === 'simple') {
         batch.geometry = batch.simple;
         batch.material = materials.leafy;
+      } else {
+        batch.cards ??= {};
+        batch.cards[style] ??= leafyGeometry(seed, batch.variant, batch.kind === LEAFY_TREE, 0, style);
+        batch.geometry = batch.cards[style];
+        batch.material = [materials.leafy, style === 'fine' ? materials.cards : materials.cardsLarge];
       }
       if (batch.mesh) {
         batch.mesh.geometry = batch.geometry;

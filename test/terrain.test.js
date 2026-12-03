@@ -539,3 +539,11 @@ test('a trees-only coarse tile holds just dead and living trees', async () => {
   const entries = plantInstances({ scrub: new Float32Array(), snags, leafyTrees }, true, positions);
   assert.ok(entries.length > 0 && entries.every(entry => entry.kind === SNAG || entry.kind === LEAFY_TREE));
 });
+
+test('large leaves draw three cards per clump, detailed leaves five', async () => {
+  const { leafyGeometry, leafCardTexture } = await import('../src/leafy-plants.js');
+  const cardTriangles = style => leafyGeometry(1, 0, true, 0, style).groups[1].count / 3;
+  assert.equal(cardTriangles('large') * 5, cardTriangles('fine') * 3);
+  assert.equal(leafCardTexture('large').image.width, 128);
+  assert.equal(leafCardTexture('fine').image.width, 256);
+});

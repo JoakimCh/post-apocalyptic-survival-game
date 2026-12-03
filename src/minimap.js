@@ -1,5 +1,5 @@
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=leaf-cards-3';
-import { REGION_SIZE, worldAtRegion } from './terrain.js?v=leaf-cards-3';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=large-leaves-1';
+import { REGION_SIZE, worldAtRegion } from './terrain.js?v=large-leaves-1';
 
 const RANGE = 675;
 const GOLD = '#ffc96e';

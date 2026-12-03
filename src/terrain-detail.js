@@ -1,4 +1,4 @@
-import { CHUNK_SIZE } from './terrain.js?v=leaf-cards-3';
+import { CHUNK_SIZE } from './terrain.js?v=large-leaves-1';
 
 export const TERRAIN_DETAIL_END = 380;
 

@@ -1,6 +1,6 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=leaf-cards-3';
-import { noise, randomAt } from './terrain-noise.js?v=leaf-cards-3';
-import { citySiteAt } from './world-definition.js?v=leaf-cards-3';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=large-leaves-1';
+import { noise, randomAt } from './terrain-noise.js?v=large-leaves-1';
+import { citySiteAt } from './world-definition.js?v=large-leaves-1';
 
 export { noise, randomAt };
 

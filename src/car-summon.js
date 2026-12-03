@@ -1,5 +1,5 @@
-import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=leaf-cards-3';
-import { ROAD_HALF_WIDTH } from './terrain.js?v=leaf-cards-3';
+import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=large-leaves-1';
+import { ROAD_HALF_WIDTH } from './terrain.js?v=large-leaves-1';
 
 // Choose where a called car appears: close to the survivor, on fairly flat ground, clear of
 // rocks, wrecks and buildings, and lined up with the road when one is near.
