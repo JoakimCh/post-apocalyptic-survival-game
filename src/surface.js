@@ -1,10 +1,10 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=guns-5';
-import { applyLantern } from './lantern.js?v=guns-5';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=guns-6';
+import { applyLantern } from './lantern.js?v=guns-6';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=guns-5';
-import { terrainDistanceFade } from './terrain-fade.js?v=guns-5';
-import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=guns-5';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=guns-5';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=guns-6';
+import { terrainDistanceFade } from './terrain-fade.js?v=guns-6';
+import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=guns-6';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=guns-6';
 
 function createSurfacePattern(seed, variant) {
   const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);

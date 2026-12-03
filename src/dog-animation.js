@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DOG_BONES } from './dog-model.js?v=guns-5';
+import { DOG_BONES } from './dog-model.js?v=guns-6';
 
 // Procedural animation for the dog, built like the survivor's: each state makes a target pose
 // (bone Euler angles plus a pelvis offset, body pitch and how far the tongue hangs out, `tongueOut`) and the

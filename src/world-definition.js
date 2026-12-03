@@ -1,7 +1,7 @@
-import { planCity, planTown } from './city-plan.js?v=guns-5';
-import { mosaicCellAt, mosaicRoadOpen } from './mosaic-layout.js?v=guns-5';
-import { REGION_SIZE, regionAtWorld } from './region-warp.js?v=guns-5';
-import { randomAt } from './terrain-noise.js?v=guns-5';
+import { planCity, planTown } from './city-plan.js?v=guns-6';
+import { mosaicCellAt, mosaicRoadOpen } from './mosaic-layout.js?v=guns-6';
+import { REGION_SIZE, regionAtWorld } from './region-warp.js?v=guns-6';
+import { randomAt } from './terrain-noise.js?v=guns-6';
 
 // Each state rolls one of its region names; its cities take names from the list in turn.
 const names = [

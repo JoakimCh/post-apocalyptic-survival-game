@@ -1,6 +1,6 @@
-import { roadsideClearing } from './roadside-sites.js?v=guns-5';
-import { scatterGroundCover } from './ground-cover.js?v=guns-5';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=guns-5';
+import { roadsideClearing } from './roadside-sites.js?v=guns-6';
+import { scatterGroundCover } from './ground-cover.js?v=guns-6';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=guns-6';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
