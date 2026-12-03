@@ -31,3 +31,27 @@ test('weather has distinct cloud layers and smooth seeded transitions', () => {
     }
   }
 });
+
+test('daylight lasts about 15 real minutes and the night about 5', async () => {
+  const { advanceHour, REAL_MS_PER_DAY } = await import('../src/world-time.js');
+  const minute = 60_000;
+  const minutesBetween = (from, to) => {
+    let ms = 0;
+    while (advanceHour(from, ms) < to) ms += 1000;
+    return ms / minute;
+  };
+  const day = minutesBetween(6, 19.5);
+  const night = minutesBetween(19.5, 30);
+  assert.ok(Math.abs(day - 15) < 1.2, `day ${day} min`);
+  assert.ok(Math.abs(night - 5) < 1.2, `night ${night} min`);
+  assert.ok(Math.abs(REAL_MS_PER_DAY / minute - 20) < 1, `a day takes ${REAL_MS_PER_DAY / minute} min`);
+  // Continuous and steady: no jumps, and it always moves on.
+  let before = advanceHour(3.7, 0);
+  for (let ms = 5000; ms < REAL_MS_PER_DAY * 2; ms += 5000) {
+    const now = advanceHour(3.7, ms);
+    assert.ok(now > before && now - before < 0.2, `at ${ms}: ${before} -> ${now}`);
+    before = now;
+  }
+  assert.ok(Math.abs(advanceHour(3.7, REAL_MS_PER_DAY) - 27.7) < 1e-6, 'a whole day later');
+  assert.equal(advanceHour(30.25, 0), 30.25);
+});

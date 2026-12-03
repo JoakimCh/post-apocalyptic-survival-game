@@ -147,6 +147,9 @@ There is no health bar: how hurt he is shows on him.
   - Not while aiming or running. Moving, jumping or drawing a gun stops it, and nothing is used up.
 - **Passing out.** At 0 the screen goes black for a few seconds. He comes to at 25 with the
   wounds tied off.
+- **Sleeping.** In the car at night, stopped, Z (or the Sleep button) sleeps until 06:30. A night's
+  sleep heals him up to 55 if he is lower, and any dogs about leave. He can't sleep while
+  bleeding.
 
 ## Practice ranges
 

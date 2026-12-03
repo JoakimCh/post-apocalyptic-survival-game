@@ -90,8 +90,18 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 }
 .sky-controls input { width: 100%; accent-color: #c9aa73; }
 #object-limit { grid-column: 1 / -1; font-size: 0.87rem; }
-.time-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.time-row input { flex: 1; min-width: 0; }
+/* The time of day: its own full-width row, with hour marks and the night shaded underneath. */
+.time-head, .time-slider { grid-column: 1 / -1; }
+.time-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.time-slider { width: min(30rem, calc(100vw - 72px)); }
+.time-ticks {
+  display: flex; justify-content: space-between; margin: 2px 9px 0;
+  font-size: 0.72rem; color: #cbbd9f;
+  /* Night (19:30 to 06:00) shaded. */
+  background: linear-gradient(90deg, #56648a 0 25%, transparent 25% 81.25%, #56648a 81.25%) bottom / 100% 4px no-repeat;
+  padding-bottom: 6px;
+}
+.time-ticks span { width: 0; display: flex; justify-content: center; }
 #pause-time { flex: none; min-width: 5.5em; }
 .sky-controls select {
   color: inherit;

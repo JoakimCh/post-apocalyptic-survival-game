@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 // Drops of blood on the ground under him while a fresh wound drips (src/health.js), and a small
-// splash where he lands hard. Flat, slightly ragged dark spots in one instanced mesh; the oldest
+// splash where he lands hard, and the feral dogs' blood: drips from wounds and pools under the dead. Flat, slightly ragged dark spots in one instanced mesh; the oldest
 // are reused, and each soaks away after a couple of minutes.
 
 const MAX = 120;
@@ -35,9 +35,10 @@ export function createBloodDrops(scene, prepare = () => {}) {
   const scale = new THREE.Vector3();
   let dirty = false;
 
-  function add(x, y, z, size) {
+  // `grow`: seconds over which the spot spreads to full size (a pool), or 0.
+  function add(x, y, z, size, grow = 0) {
     drops[next] = {
-      x, y: y + 0.012, z, age: 0,
+      x, y: y + 0.012, z, age: 0, grow,
       sx: size * (0.8 + Math.random() * 0.5), sz: size * (0.8 + Math.random() * 0.5), turn: Math.random() * Math.PI,
     };
     next = (next + 1) % MAX;
@@ -61,16 +62,23 @@ export function createBloodDrops(scene, prepare = () => {}) {
       }
       for (let i = 0; i < 7; i++) this.drip(x, y, z);
     },
+    // Blood spreading slowly from under a body.
+    pool(x, y, z) {
+      add(x, y, z, 0.32, 8);
+      add(x + (Math.random() - 0.5) * 0.3, y, z + (Math.random() - 0.5) * 0.3, 0.18, 6);
+    },
     update(delta) {
       for (const drop of drops) {
         const before = drop.age;
         drop.age += delta;
         if (before < LIFE && drop.age > LIFE - FADE) dirty = true;
+        if (drop.grow && before < drop.grow) dirty = true;
       }
       if (!dirty) return;
       dirty = false;
       drops.forEach((drop, i) => {
-        const left = Math.max(0, Math.min(1, (LIFE - drop.age) / FADE));
+        const left = Math.max(0, Math.min(1, (LIFE - drop.age) / FADE)) *
+          (drop.grow ? Math.sqrt(Math.min(1, drop.age / drop.grow)) : 1);
         position.set(drop.x, drop.y, drop.z);
         rotation.setFromAxisAngle(up, drop.turn);
         scale.set(drop.sx * left || 1e-5, 1, drop.sz * left || 1e-5);

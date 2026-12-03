@@ -119,7 +119,7 @@ export function createFeralDogs({ seed, groundAt, site, probe = null, random = M
         id: nextDog++, x, y: groundAt(x, z), z, yaw: angle, vx: 0, vz: 0, speed: 0, distance: 0, hop: 0,
         health: FERAL.health, state: 'rest', time: random() * 3, action: 0, slot: i,
         coat: den.coats[i], scale: den.scales[i], hostile: 0, limp: 0, lieDown: random() < 0.7,
-        lastGrowl: -99, deadAt: 0,
+        lastGrowl: -99, deadAt: 0, wounds: [], sinceHit: 99,
       });
     }
     return {
@@ -456,11 +456,13 @@ export function createFeralDogs({ seed, groundAt, site, probe = null, random = M
     }
   }
 
-  // Shot or run over.
-  function damage(dog, amount, push) {
+  // Shot or run over. `wound`: { part: 'head' | 'body' | 'legs', side: 1 (right) | -1 }.
+  function damage(dog, amount, push, wound = null) {
     const pack = [...packs.values()].find(p => p.dogs.includes(dog));
     if (!pack || dog.state === 'dead') return;
     dog.health -= amount;
+    dog.sinceHit = 0;
+    if (wound && dog.wounds.length < 3) dog.wounds.push(wound);
     if (push) {
       dog.vx += push.x;
       dog.vz += push.z;
@@ -503,6 +505,7 @@ export function createFeralDogs({ seed, groundAt, site, probe = null, random = M
       events.length = 0;
       stream(player.x, player.z);
       for (const pack of packs.values()) {
+        for (const dog of pack.dogs) dog.sinceHit += delta;
         updatePack(pack, delta, player, night);
         for (const dog of pack.dogs) {
           if (dog.state !== 'dead') continue;
@@ -539,7 +542,7 @@ export function createFeralDogs({ seed, groundAt, site, probe = null, random = M
         const head = rayCapsule(origin, direction, at(0, 0.74, -0.4 * s), at(0, 0.73, -0.55 * s), 0.09 * s);
         const legs = rayCapsule(origin, direction, at(0, 0.15, -0.2 * s), at(0, 0.15, 0.27 * s), 0.12 * s);
         for (const [distance, part] of [[head, 'head'], [body, 'body'], [legs, 'legs']]) {
-          if (distance !== null && distance <= range && (!best || distance < best.distance)) best = { dog, distance, head: part === 'head' };
+          if (distance !== null && distance <= range && (!best || distance < best.distance)) best = { dog, distance, part, head: part === 'head' };
         }
       }
       return best;
@@ -547,7 +550,10 @@ export function createFeralDogs({ seed, groundAt, site, probe = null, random = M
     // A bullet hit: `kind` is the gun, `direction` the shot's unit direction.
     shoot(hit, kind, direction) {
       const amount = FERAL.damage[kind] * (hit.head ? FERAL.headShot : 1);
-      damage(hit.dog, amount, { x: direction[0] * 2.5, z: direction[2] * 2.5 });
+      // The bullet goes in on the side facing him.
+      const { dog } = hit;
+      const right = direction[0] * Math.cos(dog.yaw) - direction[2] * Math.sin(dog.yaw);
+      damage(dog, amount, { x: direction[0] * 2.5, z: direction[2] * 2.5 }, { part: hit.part ?? 'body', side: right > 0 ? -1 : 1 });
     },
     // The car at speed runs dogs down: { x, z, speed (m/s), yaw }.
     car(car) {
@@ -560,7 +566,8 @@ export function createFeralDogs({ seed, groundAt, site, probe = null, random = M
         const along = -dx * Math.sin(car.yaw) - dz * Math.cos(car.yaw);
         const across = dx * Math.cos(car.yaw) - dz * Math.sin(car.yaw);
         if (Math.abs(across) < 1.15 && Math.abs(along) < 2.4) {
-          damage(dog, FERAL.health * 2, { x: -Math.sin(car.yaw) * car.speed * 0.6, z: -Math.cos(car.yaw) * car.speed * 0.6 });
+          damage(dog, FERAL.health * 2, { x: -Math.sin(car.yaw) * car.speed * 0.6, z: -Math.cos(car.yaw) * car.speed * 0.6 },
+            { part: 'body', side: across > 0 ? -1 : 1 });
         }
       }
     },
@@ -577,6 +584,13 @@ export function createFeralDogs({ seed, groundAt, site, probe = null, random = M
         if (d < range && (!best || d < best.d)) best = { dog, d };
       }
       return best?.dog ?? null;
+    },
+    // How fast a dog bleeds onto the ground, in drops a second: a fresh wound drips, slowing over
+    // 25 s; a badly hurt dog keeps dripping. The dead bleed into a pool instead.
+    bleeding(dog) {
+      if (dog.state === 'dead') return 0;
+      const fresh = dog.sinceHit < 25 ? 3 * (1 - dog.sinceHit / 25) ** 1.5 : 0;
+      return dog.limp > 0 ? Math.max(fresh, 1.2) : fresh;
     },
     // How the body should move this frame (for src/dog-animation.js).
     animation(dog) {

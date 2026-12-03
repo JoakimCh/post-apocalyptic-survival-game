@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=dogs-1">
+  <link rel="stylesheet" href="./src/style.css?v=dogs-2">
   <script type="importmap">
     {
       "imports": {
@@ -35,6 +35,7 @@
         <button type="button" id="open-inventory" class="photo-button" aria-haspopup="dialog" aria-keyshortcuts="I">Gear</button>
         <button type="button" id="toggle-flight" class="photo-button" aria-keyshortcuts="G">Land</button>
         <button type="button" id="toggle-drive" class="photo-button" aria-keyshortcuts="F C">Call car</button>
+        <button type="button" id="sleep" class="photo-button" aria-keyshortcuts="Z" hidden>Sleep</button>
         <output id="action-hint" hidden></output>
       </div>
     </div>
@@ -48,7 +49,7 @@
     <div id="bottom-centre">
       <p id="driving-dash" aria-live="off" hidden><span id="car-speed">0</span> <span class="dash-unit">km/h</span></p>
       <p id="weapon-status" aria-live="off" hidden></p>
-      <p class="desktop-controls">WASD to move · Drag to look · Space jump or climb · Shift run or fly faster · Q/E down/up in flight · G fly or land · C call car · F action (search, get in) · M map · I gear · 1 pistol · 2 rifle · Right mouse aim · Click fire (reloads when empty) · R reload · H heal (bandage or medkit)</p>
+      <p class="desktop-controls">WASD to move · Drag to look · Space jump or climb · Shift run or fly faster · Q/E down/up in flight · G fly or land · C call car · F action (search, get in) · M map · I gear · 1 pistol · 2 rifle · Right mouse aim · Click fire (reloads when empty) · R reload · H heal (bandage or medkit) · Z sleep in the car at night</p>
     </div>
     <div class="touch-controls" aria-label="Flight controls">
       <div id="movement-stick" role="group" aria-label="Analog flight movement">
@@ -92,10 +93,13 @@
         </div>
         <div id="panel-world" role="tabpanel" aria-labelledby="tab-world">
           <div class="sky-controls">
-            <label for="world-time">Time <span id="clock">10:00</span></label>
-            <div class="time-row">
-              <input id="world-time" type="range" min="0" max="23.75" step="0.25" value="10">
+            <div class="time-head">
+              <label for="world-time">Time <span id="clock">10:00</span></label>
               <button type="button" id="pause-time" class="photo-button" aria-pressed="false">Pause</button>
+            </div>
+            <div class="time-slider">
+              <input id="world-time" type="range" min="0" max="1435" step="5" value="600">
+              <div class="time-ticks" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
             </div>
             <label for="weather">Weather</label>
             <select id="weather">
@@ -267,6 +271,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=dogs-1"></script>
+  <script type="module" src="./src/main.js?v=dogs-2"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
-import { REGION_SIZE, ROAD_HALF_WIDTH, groundColor, terrainAt, worldAtRegion } from './terrain.js?v=dogs-1';
-import { createWorldDefinition } from './world-definition.js?v=dogs-1';
+import { REGION_SIZE, ROAD_HALF_WIDTH, groundColor, terrainAt, worldAtRegion } from './terrain.js?v=dogs-2';
+import { createWorldDefinition } from './world-definition.js?v=dogs-2';
 
 // Shaded relief for the world map: square tiles of the land's real height and ground colour.
 // A tile at `level` spans 2^level map units (regions) and holds TILE_SAMPLES samples across,

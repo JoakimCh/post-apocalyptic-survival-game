@@ -77,6 +77,11 @@ export function createHealth(saved = null) {
       if (state.health <= 0) return 'out';
       return null;
     },
+    // A night's sleep: he heals as far as he would by himself, at least.
+    rest() {
+      if (!state.bleeding) state.health = Math.max(state.health, NATURAL_CEILING);
+      state.sinceHurt = 99;
+    },
     // He comes to after passing out: badly hurt, the bleeding stopped (he tied it off).
     wake() {
       state.health = WAKE_HEALTH;

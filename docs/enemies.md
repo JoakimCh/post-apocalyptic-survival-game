@@ -43,6 +43,12 @@ The first enemies, and not part of any mission: packs of feral dogs live out in 
    - A hit dog yelps and flinches. One badly hurt limps away on three legs, whimpering and
      leaving a blood trail.
    - A dead dog cries out and falls on its side.
+   - **Blood.** A hit dog bleeds like he does:
+     - a red spray where the bullet lands, and a splash on the ground;
+     - a dark stain matted into the coat where it was hit (the side, a foreleg or the neck, on
+       the side facing him);
+     - drips under it, fast at first and slowing over about 25 s; a badly hurt dog keeps dripping;
+     - a pool slowly spreading under a dead one.
 5. **Breaking.** Shots, hits and deaths add to the pack's fear. A pack has a courage of 1.3–2.2.
    When fear passes it, the pack runs about 110 m away and stays calm for a while.
 6. **Out of reach.** In the car, in the air, or up on something over 1.4 m high (a car roof, a
