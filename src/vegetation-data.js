@@ -1,5 +1,5 @@
-import { roadsideClearing } from './roadside-sites.js?v=leafy-1';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=leafy-1';
+import { roadsideClearing } from './roadside-sites.js?v=green-water-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=green-water-1';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
@@ -61,7 +61,7 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
       const hillside = terrain.upland > 0.04 && terrain.upland < 0.64;
       const treeDensity = (hillside && slope < 0.48
         ? (0.009 + 0.046 * patch ** 2 + 0.04 * cover) * (0.6 + 0.8 * clump)
-        : cover > 0.28 ? 0.027 * cover : 0) * openGround + 0.045 * washBank * openGround;
+        : cover > 0.28 ? 0.027 * cover : 0) * openGround + (0.045 * washBank + 0.07 * terrain.shore) * openGround;
       // Green ground (the terrain's scrub colour) holds living plants: leafy bushes and small
       // trees instead of dry scrub and dead trees, and few cacti.
       const green = smoothstep(0.25, 0.55, cover);

@@ -1,6 +1,6 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=leafy-1';
-import { noise, randomAt } from './terrain-noise.js?v=leafy-1';
-import { citySiteAt } from './world-definition.js?v=leafy-1';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=green-water-1';
+import { noise, randomAt } from './terrain-noise.js?v=green-water-1';
+import { citySiteAt } from './world-definition.js?v=green-water-1';
 
 export { noise, randomAt };
 
@@ -150,14 +150,17 @@ export function terrainAt(x, z, seed, region) {
     height = mix(height, grade, cityBlend);
   }
   let submerged = false;
+  // Damp ground along a reservoir's edge, fading out about 100 m from the water.
+  let shore = 0;
   if (cell?.reservoir) {
     const lake = reservoirAt(Math.floor(u), Math.floor(v), seed);
     const distance = reservoirDistance(u, v, lake, seed);
     const bed = lake.level - 22 + 22 * blend(0.15, 0.91, distance) + 16 * blend(0.88, 1.25, distance);
     height = mix(bed, height, blend(0.93, 1.37, distance));
     submerged = height < lake.level + 0.18 && distance < 1;
+    shore = 1 - blend(0.98, 1.38, distance);
   }
-  return { height, site: Math.max(site, cityBlend), city, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance: valleyDistance, openU, openV, submerged };
+  return { height, site: Math.max(site, cityBlend), city, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance: valleyDistance, openU, openV, submerged, shore };
 }
 
 export function heightAt(x, z, seed, region) {
@@ -173,9 +176,20 @@ export function surfaceAt(x, z, seed, terrain, normalY) {
     blend(0.42, 0.74, patch) * 0.6;
   const gravel = (1 - rock) * Math.min(1, terrain.fan * 0.9 + terrain.gravelBar * 0.62 + talus +
     blend(0.06, 0.32, terrain.upland) * (1 - blend(0.42, 0.85, terrain.upland)) * patch);
+  // Green follows the water: wash banks, reservoir shores and the foot of slopes, where runoff
+  // collects. Out on the dry flats it needs an unusually favourable patch.
+  const moisture = moistureAt(terrain);
   const scrub = (1 - rock - gravel) * (1 - terrain.site * 0.7) * (1 - terrain.wash * 0.94) *
-    (1 - blend(0.18, 0.75, terrain.upland)) * blend(0.48, 0.81, patch * 0.64 + grain * 0.36);
-  return { rock, gravel, scrub };
+    (1 - blend(0.18, 0.75, terrain.upland)) *
+    blend(0.58 - 0.42 * moisture, 0.86 - 0.36 * moisture, patch * 0.64 + grain * 0.36);
+  return { rock, gravel, scrub, moisture };
+}
+
+// How damp the ground is (0 dry to 1 wet), from the terrain's water features.
+export function moistureAt(terrain) {
+  const bank = Math.min(1, 4 * terrain.wash * (1 - terrain.wash));
+  const slopeFoot = blend(0.02, 0.1, terrain.upland) * (1 - blend(0.22, 0.42, terrain.upland));
+  return Math.min(1, Math.max(bank, (terrain.shore ?? 0) * 1.1, 0.5 * slopeFoot));
 }
 
 const palette = {
