@@ -43,12 +43,23 @@ test('city sites reserve level ground and leave the surrounding roads intact', (
       assert.equal(center.site, 1);
       assert.equal(center.city.id, city.id);
       assert.equal(center.submerged, false);
-      for (const [du, dv] of [[0.16, -0.08], [-0.14, 0.11], [0.1, 0.14]]) {
-        assert.equal(sample(city.u + du, city.v + dv, world).height, center.height);
+      const flat = city.shelf.flat * 0.9;
+      for (const [du, dv] of [[0.8, -0.4], [-0.7, 0.55], [0.5, 0.7]]) {
+        assert.equal(sample(city.u + du * flat, city.v + dv * flat, world).height, center.height);
       }
-      const road = sample(city.u - 0.5, city.v, world);
-      assert.ok(road.roadDistance < 0.001);
-      assert.equal(road.height, sample(city.u - 0.5, city.v, { kind: 'mosaic' }).height);
+      if (city.profile.size === 'city') {
+        // A city's shelf stays clear of the highways around its cell.
+        const edges = [city.u - city.cellU, city.cellU + 1 - city.u, city.v - city.cellV, city.cellV + 1 - city.v];
+        assert.ok(Math.min(...edges) > city.shelf.edge, city.id);
+        const road = sample(city.cellU, city.v, world);
+        assert.ok(road.roadDistance < 0.001);
+        assert.equal(road.height, sample(city.cellU, city.v, { kind: 'mosaic' }).height);
+      } else {
+        // A town beside its highway meets the road at the road's own height.
+        const road = sample(city.junction.u, city.junction.v, world);
+        assert.ok(road.roadDistance < 0.001);
+        assert.ok(Math.abs(road.height - sample(city.junction.u, city.junction.v, { kind: 'mosaic' }).height) < 0.3);
+      }
     }
   }
 });

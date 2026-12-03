@@ -1,6 +1,6 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=teleport-1';
-import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=teleport-1';
-import { citySiteAt } from './world-definition.js?v=teleport-1';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=city-plan-2';
+import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=city-plan-2';
+import { citySiteAt } from './world-definition.js?v=city-plan-2';
 
 export { noise, randomAt, saltedRandom };
 
@@ -88,7 +88,7 @@ export function terrainAt(x, z, seed, region) {
   const openV = !cell || cell.missingV !== iz;
   const valleyDistance = Math.min(openU ? dx : Infinity, openV ? dz : Infinity);
   const city = citySiteAt(region, u, v);
-  const cityBlend = city ? 1 - blend(0.215, 0.414, Math.hypot(u - city.u, v - city.v)) : 0;
+  const cityBlend = city ? 1 - blend(city.shelf.flat, city.shelf.edge, Math.hypot(u - city.u, v - city.v)) : 0;
   const upland = (1 - cityBlend) * blend(35, 415, valleyDistance) * (1 - site) *
     (cell?.plain ? 0.075 : cell?.reservoir ? 0.32 : 1);
   const floor = 17 + 35 * mix(noise(u / 3, v / 3, seed ^ 0x2fc14),
@@ -146,8 +146,7 @@ export function terrainAt(x, z, seed, region) {
   }
   let height = base + roadLift + detail * (0.65 + 11 * upland) * (1 - site) * (1 - roadBlend) + outcrop - 2.3 * wash;
   if (cityBlend > 0) {
-    const grade = 18.5 + 35 * noise(city.u / 3, city.v / 3, seed ^ 0x2fc14);
-    height = mix(height, grade, cityBlend);
+    height = mix(height, cityGrade(city, seed), cityBlend);
   }
   let submerged = false;
   // Damp ground along a reservoir's edge, fading out about 100 m from the water.
@@ -161,6 +160,21 @@ export function terrainAt(x, z, seed, region) {
     shore = 1 - blend(0.98, 1.38, distance);
   }
   return { height, site: Math.max(site, cityBlend), city, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance: valleyDistance, openU, openV, submerged, shore };
+}
+
+// The city's level. A town beside its highway takes the road's height at the junction, so the
+// highway runs into town without a step; a city in the middle of its cell keeps a seeded level.
+const grades = new WeakMap();
+function cityGrade(city, seed) {
+  let grade = grades.get(city);
+  if (grade === undefined) {
+    if (city.profile.size !== 'city' && city.junction) {
+      const { x, z } = worldAtRegion(city.junction.u, city.junction.v, seed);
+      grade = terrainAt(x, z, seed, { kind: 'mosaic' }).height;
+    } else grade = 18.5 + 35 * noise(city.u / 3, city.v / 3, seed ^ 0x2fc14);
+    grades.set(city, grade);
+  }
+  return grade;
 }
 
 export function heightAt(x, z, seed, region) {

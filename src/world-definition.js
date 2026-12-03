@@ -1,5 +1,6 @@
-import { mosaicCellAt } from './mosaic-layout.js?v=teleport-1';
-import { randomAt } from './terrain-noise.js?v=teleport-1';
+import { planCity } from './city-plan.js?v=city-plan-2';
+import { mosaicCellAt } from './mosaic-layout.js?v=city-plan-2';
+import { randomAt } from './terrain-noise.js?v=city-plan-2';
 
 const names = [
   { regions: ['Copper Basin', 'Redwater', 'Dry Basin'], cities: ['Copperwell', 'Redwater Junction', 'Juniper Wells'] },
@@ -28,8 +29,14 @@ export function createWorldDefinition(seed) {
         const score = (cell.plain ? 2 : 0) + randomAt(u, v, seed ^ 0x5a247);
         if (score <= best) continue;
         best = score;
-        city = { id: `${id}-city`, name: names[index].cities[name], u: u + 0.5, v: v + 0.5 };
+        city = { id: `${id}-city`, name: names[index].cities[name], cellU: u, cellV: v };
       }
+    }
+    if (city) {
+      // The building gallery still stands on the first site and needs a city's broad shelf
+      // until generated lots replace it (step 3 of docs/city-plan.md).
+      const { centre, ...plan } = planCity(seed, city.cellU, city.cellV, index === 0 ? { size: 'city' } : {});
+      Object.assign(city, centre, plan);
     }
     return { id, name: names[index].regions[name], left, top, right, bottom, city };
   });

@@ -51,7 +51,7 @@ In abandoned cities, `law` can instead give a pre-collapse police station: a lar
 
 ## Steps
 
-1. **Profile and street plan.** A worker-safe `city-plan.js` rolls the profile and builds the street network as data: segments in world space, with spokes running from the city to each connected highway. The world map draws the city streets, and a test checks that every spoke meets an open highway. The gallery's menu link goes away.
+1. **Profile and street plan** (done). A worker-safe `city-plan.js` rolls the profile and builds the street network as data: segments in world space, with spokes running from the city to each connected highway. The world map draws the city streets, and a test checks that every spoke meets an open highway. The gallery's menu link goes away.
 2. **Streets in the terrain.** The terrain grades the spokes and streets into the land like the highways (flat across, smooth along), the road shader draws their asphalt, and they count as pavement for driving, tyre marks and dust. Plants and grass stay off them. Route planning on the map can use them.
 3. **Lots and buildings.** Blocks are split into lots, each lot gets a type from the district weights, and the modular buildings take the storey count, style and condition from the profile. Buildings stream in by chunk like the roadside stops, rather than as one gallery chunk. The gallery's five building types (fuel stop, diner, apartments, motel and works) become the first lot types.
 4. **Street dressing.** Lamps, sidewalks, wrecks, fences, rubble, drifts and trees, scaled by the profile's `condition`, `sand`, `greenery` and `power`. The city lighting already keeps only the nearest 8 lamps lit, so many cities cost no more than one.

@@ -1,4 +1,4 @@
-import { PRESETS } from './world-time.js?v=teleport-1';
+import { PRESETS } from './world-time.js?v=city-plan-2';
 
 export const MIN_DRAW_RADIUS = 2;
 export const MAX_DRAW_RADIUS = 24;

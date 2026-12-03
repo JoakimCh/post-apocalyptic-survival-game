@@ -3,7 +3,7 @@ import { cityLightFixtures, cityLightStrength, createCityLighting } from '../src
 import { createCityLampUniforms } from '../src/city-lamps.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cityGallery, galleryBuildingsForChunk, galleryLink, galleryPavement, galleryPropColliders, galleryWrecks } from '../src/city-gallery.js';
+import { cityGallery, galleryBuildingsForChunk, galleryPavement, galleryPropColliders, galleryWrecks } from '../src/city-gallery.js';
 import { modularStoreyHeights, STOREY_HEIGHT } from '../src/modular-building.js';
 import { createPhysicsWorld, loadRapier, PHYSICS_STEP } from '../src/physics-world.js';
 import { roadsideBuildingHeight, roadsideColliders, rooftopSign, sitePoint } from '../src/roadside-sites.js';
@@ -19,7 +19,6 @@ test('the city gallery uses one existing city and keeps the local roads on level
   assert.equal(gallery.id, world.states[0].city.id);
   assert.deepEqual(gallery, cityGallery(createWorldDefinition(seed)));
   assert.notDeepEqual(gallery, cityGallery(createWorldDefinition(seed + 1)));
-  assert.match(galleryLink(gallery, seed), /^\?seed=20261201&/);
   assert.equal(new Set(gallery.buildings.map(site => site.buildings[0].type)).size, 5);
   for (const { left, right, front, back } of gallery.streets) {
     for (const dx of [left, right]) {

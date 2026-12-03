@@ -1,5 +1,5 @@
-import { createCityOutdoors } from './city-outdoors.js?v=teleport-1';
-import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=teleport-1';
+import { createCityOutdoors } from './city-outdoors.js?v=city-plan-2';
+import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=city-plan-2';
 
 const byWorld = new WeakMap();
 const lots = [
@@ -87,9 +87,4 @@ export function galleryWrecks(gallery) {
   return gallery?.outdoors.wrecks.map(wreck => ({
     ...wreck, x: gallery.x + wreck.x, y: gallery.y + 0.035, z: gallery.z + wreck.z,
   })) ?? [];
-}
-
-export function galleryLink(gallery, seed) {
-  if (!gallery) return '';
-  return `?seed=${seed}&draw=4&x=${(gallery.x - 48).toFixed(2)}&y=${(gallery.y + 4).toFixed(2)}&z=${gallery.z.toFixed(2)}&yaw=-1.5708&pitch=-0.23&time=12&weather=clear&paused=1`;
 }
