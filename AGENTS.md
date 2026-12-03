@@ -2,6 +2,10 @@
 
 When the user mentions the **self-improvement loop** or sends a game screenshot or explorer link for graphics feedback, follow [Graphics self-improvement loop](docs/graphics-self-improvement.md). Capture your own views when needed. You may make visual improvements on your own judgment and report them afterwards. Ask first only when a change would make the graphics worse somewhere or cost performance through heavy or unnecessary work.
 
+# The menu is a developer console for now
+
+The game is an unreleased development build, so the menu works as a developer console. The **Graphics** tab may hold many settings: quality options, benchmarks and diagnostics. Keep it organised, with related settings grouped under clear headings, and short labels that say what each option costs. A simpler menu for players comes later and is not needed yet. When that work starts, the idea is presets such as Fast / Balanced / Rich, with the individual options moved to an advanced section.
+
 # Module cache tag
 
 Every relative import in `src/` and the `main.js` script and `style.css` link in `index.html` share one `?v=` cache tag, such as `?v=docs-1`. When you change any module, bump the tag everywhere at once so browsers fetch the new files together:

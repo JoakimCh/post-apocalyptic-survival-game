@@ -1,6 +1,6 @@
 # Post-apocalyptic survival game
 
-An original 3D post-apocalyptic world explorer for desktop and touch browsers. Play a wasteland survivor who can fly over Mosaic's seeded mountain ranges and reservoirs, walk and climb on foot, and drive his car through the valleys past roadside fuel stops, motels, diners, and small industrial sites. One city site holds a street of ruined modular buildings with lamp-lit nights. A world map shows state borders and reserved city sites. Full cities, other survivors, caves, and scavenging are planned.
+An original 3D post-apocalyptic world explorer for desktop and touch browsers. Play a wasteland survivor who can fly over Mosaic's seeded mountain ranges and reservoirs, walk and climb on foot, and drive his car through the valleys past roadside fuel stops, motels, diners, and small industrial sites. Green patches of ground hold leafy bushes and living trees among the dry scrub, dead trees and cacti. One city site holds a street of ruined modular buildings with lamp-lit nights. A world map shows state borders and reserved city sites. Full cities, other survivors, caves, and scavenging are planned.
 
 ## Play
 
@@ -38,6 +38,7 @@ All relative module imports, `main.js`, and `style.css` share one `?v=` cache ta
 - [Terrain generation research](docs/terrain-generation-research.md)
 - [Technical direction](docs/technical-direction.md)
 - [Graphics self-improvement loop](docs/graphics-self-improvement.md)
+- [Plant life plan](docs/vegetation-plan.md)
 - [Survivor simulation](docs/survivor-simulation.md)
 - [Underground locations](docs/underground-locations.md)
 - [World persistence and internal testing](docs/world-persistence.md)

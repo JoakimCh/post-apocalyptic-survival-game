@@ -1,5 +1,5 @@
-import { roadsideClearing } from './roadside-sites.js?v=lantern-2';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=lantern-2';
+import { roadsideClearing } from './roadside-sites.js?v=leafy-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=leafy-1';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
@@ -15,6 +15,8 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
   const snags = [];
   const rocks = [];
   const cacti = [];
+  const bushes = [];
+  const leafyTrees = [];
   for (let row = 0; row < CELLS; row++) {
     for (let col = 0; col < CELLS; col++) {
       const cellX = cx * CELLS + col;
@@ -60,22 +62,27 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
       const treeDensity = (hillside && slope < 0.48
         ? (0.009 + 0.046 * patch ** 2 + 0.04 * cover) * (0.6 + 0.8 * clump)
         : cover > 0.28 ? 0.027 * cover : 0) * openGround + 0.045 * washBank * openGround;
+      // Green ground (the terrain's scrub colour) holds living plants: leafy bushes and small
+      // trees instead of dry scrub and dead trees, and few cacti.
+      const green = smoothstep(0.25, 0.55, cover);
       const cactusDensity = patch > 0.58 && terrain.upland < 0.55 && slope < 0.4
-        ? 0.13 * (patch - 0.58) * openGround
+        ? 0.13 * (patch - 0.58) * openGround * (1 - 0.6 * green)
         : 0;
       const shrubDensity = (0.02 + 0.30 * cover + 0.055 * patch ** 3 + 0.16 * washBank) * openGround *
         (0.35 + 1.3 * clump);
       if (roll >= treeDensity + cactusDensity + shrubDensity) continue;
       const isTree = roll < treeDensity;
       const isCactus = !isTree && roll < treeDensity + cactusDensity;
-      const plants = isTree ? snags : isCactus ? cacti : scrub;
-      const size = (isTree ? 0.8 : isCactus ? 0.68 : 0.43) + sample(0x85d6fa) * 0.88;
+      const living = !isCactus && sample(0x1eaf1) < green;
+      const plants = isTree ? (living ? leafyTrees : snags) : isCactus ? cacti : living ? bushes : scrub;
+      const size = plants === leafyTrees ? 0.75 + sample(0x85d6fa) * 0.55
+        : (isTree ? 0.8 : isCactus ? 0.68 : 0.43) + sample(0x85d6fa) * 0.88;
       if (coarse && !isTree && size < 0.8) continue;
       plants.push(x, y - 0.035, z,
         sample(0x6bc53) * Math.PI * 2, size, sample(0x993ba),
         Math.floor(sample(0xf1381) * PLANT_VARIANTS));
       // In a dense group a shrub often has a smaller companion close by.
-      if (plants === scrub && clump > 0.55 && sample(0x7a11d) < 0.6) {
+      if ((plants === scrub || plants === bushes) && clump > 0.55 && sample(0x7a11d) < 0.6) {
         const angle = sample(0x7a12d) * Math.PI * 2;
         const distance = 1.3 + 1.4 * sample(0x7a13d);
         const sx = x + Math.cos(angle) * distance;
@@ -83,7 +90,7 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
         const companion = size * (0.55 + 0.3 * sample(0x7a14d));
         if (sx > 0.5 && sx < CHUNK_SIZE - 0.5 && sz > 0.5 && sz < CHUNK_SIZE - 0.5 &&
             terrain.roadDistance > ROAD_HALF_WIDTH + ROAD_SHOULDER + 1.5 + distance && (!coarse || companion >= 0.8)) {
-          scrub.push(sx, meshHeight(positions, sx, sz, coarse) - 0.035, sz, sample(0x7a15d) * Math.PI * 2, companion,
+          plants.push(sx, meshHeight(positions, sx, sz, coarse) - 0.035, sz, sample(0x7a15d) * Math.PI * 2, companion,
             sample(0x7a16d), Math.floor(sample(0x7a17d) * PLANT_VARIANTS));
         }
       }
@@ -92,6 +99,7 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
   return {
     scrub: clearOfRocks(scrub, rocks), snags: clearOfRocks(snags, rocks),
     rocks: Float32Array.from(rocks), cacti: clearOfRocks(cacti, rocks),
+    bushes: clearOfRocks(bushes, rocks), leafyTrees: clearOfRocks(leafyTrees, rocks),
   };
 }
 
@@ -122,13 +130,19 @@ export const ROCK = 2;
 export const CACTUS = 3;
 // Soft contact shadows under plants and rocks, one batch.
 export const SHADOW = 4;
-export const PLANT_GROUPS = 12;
+// Living plants on green ground.
+export const BUSH = 5;
+export const LEAFY_TREE = 6;
+export const PLANT_GROUPS = 18;
 const LOD_OFFSET = [0, 1, null, 2];
 
-// Instance batch group for a kind at a level of detail: 0-3 near, 4-6 mid, 7-9 far, 10 distant rocks.
+// Instance batch group for a kind at a level of detail: 0-3 near, 4-6 mid, 7-9 far, 10 distant
+// rocks, 11 shadows, 12-14 bushes (near, mid, far) and 15-17 leafy trees.
 export function plantGroup(kind, lod) {
   if (kind === SHADOW) return 11;
   if (kind === ROCK) return lod === 0 ? ROCK : 10;
+  if (kind === BUSH) return 12 + lod;
+  if (kind === LEAFY_TREE) return 15 + lod;
   if (lod === 0) return kind;
   return 4 + (lod - 1) * 3 + LOD_OFFSET[kind];
 }
@@ -137,6 +151,7 @@ export function plantGroupInfo(group) {
   if (group < 4) return { kind: group, lod: 0 };
   if (group === 10) return { kind: ROCK, lod: 1 };
   if (group === 11) return { kind: SHADOW, lod: 0 };
+  if (group >= 12) return { kind: group < 15 ? BUSH : LEAFY_TREE, lod: (group - 12) % 3 };
   const lod = group < 7 ? 1 : 2;
   return { kind: [SCRUB, SNAG, CACTUS][(group - 4) % 3], lod };
 }
@@ -147,13 +162,19 @@ const tints = [
   tone => [0.075 + tone * 0.08, 0.05 + tone * 0.06, 0.036 + tone * 0.05],
   tone => [0.19 + tone * 0.14, 0.15 + tone * 0.115, 0.105 + tone * 0.085],
   tone => [0.12 + tone * 0.09, 0.23 + tone * 0.13, 0.10 + tone * 0.08],
+  null,
+  // Leafy plants carry their own colours; this tint runs from fresh green to dusty olive.
+  tone => [0.78 + tone * 0.45, 0.92 + tone * 0.16, 0.8 + tone * 0.1],
+  tone => [0.78 + tone * 0.45, 0.92 + tone * 0.16, 0.8 + tone * 0.1],
 ];
 
 // Convert scattered plants into per-batch instance matrices (column-major), linear colours and sizes.
 // The worker does this once per chunk so the main thread only copies blocks when it rebatches.
 // Each batch is sorted largest first, so distance culling keeps a prefix.
-export function plantInstances({ scrub, snags, rocks = EMPTY, cacti = EMPTY }, coarse = false, positions = null) {
-  const groups = [scrub, snags, rocks, cacti];
+export function plantInstances({ scrub, snags, rocks = EMPTY, cacti = EMPTY, bushes = EMPTY, leafyTrees = EMPTY },
+  coarse = false, positions = null) {
+  // Indexed by kind; SHADOW has no plants of its own.
+  const groups = [scrub, snags, rocks, cacti, EMPTY, bushes, leafyTrees];
   // Coarse tiles are always distant, so their plants start at the far level of detail.
   const lod = coarse ? 2 : 0;
   const byBatch = new Map();
@@ -196,7 +217,7 @@ export function plantInstances({ scrub, snags, rocks = EMPTY, cacti = EMPTY }, c
     groups.forEach((data, kind) => {
       for (let i = 0; i < data.length; i += PLANT_STRIDE) {
         const size = data[i + 4];
-        if (kind === SCRUB && size < 0.7) continue;
+        if ((kind === SCRUB || kind === BUSH) && size < 0.7) continue;
         shadows.push({ x: data[i], y: data[i + 1], z: data[i + 2], size, radius: SHADOW_RADIUS[kind] * size, kind });
       }
     });
@@ -218,7 +239,7 @@ export function plantInstances({ scrub, snags, rocks = EMPTY, cacti = EMPTY }, c
   }
   return batches;
 }
-const SHADOW_RADIUS = [0.75, 1.35, 1.05, 0.55];
+const SHADOW_RADIUS = [0.75, 1.35, 1.05, 0.55, 0, 0.8, 2.3];
 
 // A rotation that tips +Y most of the way towards the ground normal under (x, z) in a chunk.
 function groundTilt(positions, x, z, coarse, lean = 0.7) {

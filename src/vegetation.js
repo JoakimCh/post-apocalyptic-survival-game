@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { CACTUS, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=lantern-2';
-import { tubeGeometry } from './plant-mesh.js?v=lantern-2';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=lantern-2';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=lantern-2';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=lantern-2';
-import { terrainDistanceFade } from './terrain-fade.js?v=lantern-2';
-import { applyLantern } from './lantern.js?v=lantern-2';
+import { BUSH, CACTUS, LEAFY_TREE, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=leafy-1';
+import { tubeGeometry } from './plant-mesh.js?v=leafy-1';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=leafy-1';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=leafy-1';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=leafy-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=leafy-1';
+import { applyLantern } from './lantern.js?v=leafy-1';
+import { leafyGeometry } from './leafy-plants.js?v=leafy-1';
 
 // Plants switch to the mid shapes (no twigs, fewer sides) and then the far shapes (three-sided,
 // straightened side branches) at these distances from the camera's tile.
@@ -97,8 +98,9 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
   const wind = { time: { value: 0 }, strength: { value: 1 } };
 
   function plantMaterial(kind) {
-    const material = new THREE.MeshStandardMaterial({ roughness: 1 });
-    const sway = kind === 'plant';
+    // Leafy plants hold bark and leaf colours per vertex, tinted per plant.
+    const material = new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: kind === 'leafy' });
+    const sway = kind === 'plant' || kind === 'leafy';
     const rock = kind === 'rock' && patterns;
     material.customProgramCacheKey = () => `vegetation-${kind}-${rock ? 'textured' : 'plain'}`;
     material.onBeforeCompile = shader => {
@@ -150,10 +152,11 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
     };
     return applyLantern(material);
   }
-  // Only shrubs sway. Dead trees and cacti are stiff, so they share the rigid material.
+  // Shrubs and leafy plants sway. Dead trees and cacti are stiff, so they share the rigid material.
   const materials = { plant: plantMaterial('plant'), rigid: plantMaterial('rigid'), rock: plantMaterial('rock'),
-    shadow: contactShadowMaterial() };
+    leafy: plantMaterial('leafy'), shadow: contactShadowMaterial() };
   const materialFor = kind => kind === SHADOW ? materials.shadow : kind === ROCK ? materials.rock
+    : kind === BUSH || kind === LEAFY_TREE ? materials.leafy
     : kind === CACTUS || kind === SNAG ? materials.rigid : materials.plant;
   let shadowsEnabled = true;
   const batches = Array.from({ length: PLANT_GROUPS * PLANT_VARIANTS }, (_, index) => {
@@ -162,6 +165,7 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
     const { kind, lod } = plantGroupInfo(group);
     const geometry = kind === SHADOW ? contactShadowGeometry()
       : kind === ROCK ? rockShape(seed, variant, lod === 0 ? 1 : 0)
+      : kind === BUSH || kind === LEAFY_TREE ? leafyGeometry(seed, variant, kind === LEAFY_TREE, lod)
       : tubeGeometry(kind === CACTUS ? cactusShape(variant) : plantShape(seed, variant, kind === SNAG), lod);
     return { geometry, material: materialFor(kind), mesh: null, capacity: 0, needed: 0 };
   });

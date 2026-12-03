@@ -385,3 +385,27 @@ test('no plant grows out of a rock', async () => {
   }
   assert.ok(removed > 0, 'a plant placed on a rock is dropped');
 });
+
+test('green ground grows leafy bushes and living trees instead of dead ones', async () => {
+  const { createWorldDefinition } = await import('../src/world-definition.js');
+  const { leafyGeometry, leafyTrunk } = await import('../src/leafy-plants.js');
+  const seed = 20261201;
+  const region = createWorldDefinition(seed);
+  const { positions } = buildChunk(-2, 2, seed, false, region);
+  const plants = scatterVegetation(-2, 2, seed, positions, false, region);
+  assert.ok(plants.leafyTrees.length >= 3 * PLANT_STRIDE, 'a green patch holds living trees');
+  assert.ok(plants.bushes.length > plants.scrub.length, 'and more leafy bushes than dry scrub');
+  assert.ok(plants.snags.length < plants.leafyTrees.length, 'dead trees mostly give way');
+  for (const isTree of [false, true]) {
+    for (let variant = 0; variant < PLANT_VARIANTS; variant++) {
+      const near = leafyGeometry(seed, variant, isTree, 0);
+      const far = leafyGeometry(seed, variant, isTree, 2);
+      const count = geometry => geometry.getAttribute('position').count;
+      assert.ok(count(far) < count(near), 'the far shape is simpler');
+      assert.ok(near.getAttribute('position').array.every(Number.isFinite));
+      assert.equal(near.getAttribute('color').count, count(near));
+    }
+  }
+  const trunk = leafyTrunk(seed, 0);
+  assert.ok(trunk.b[1] > trunk.a[1] + 0.5 && trunk.radius > 0.05);
+});

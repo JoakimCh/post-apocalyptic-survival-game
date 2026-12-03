@@ -1,10 +1,11 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CACTUS, ROCK, SNAG } from './vegetation-data.js?v=lantern-2';
-import { rockShape } from './vegetation.js?v=lantern-2';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=lantern-2';
+import { CACTUS, LEAFY_TREE, ROCK, SNAG } from './vegetation-data.js?v=leafy-1';
+import { leafyTrunk } from './leafy-plants.js?v=leafy-1';
+import { rockShape } from './vegetation.js?v=leafy-1';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=leafy-1';
 
 // Solid plants for the physics world: boulders as convex hulls he can climb, and upright
-// capsules for tree trunks and cactus stems. Shrubs and small pebbles stay walk-through.
+// capsules for tree trunks (dead and living) and cactus stems. Shrubs, bushes and small pebbles stay walk-through.
 const MIN_ROCK_SIZE = 0.55;
 
 function transform(m, [x, y, z]) {
@@ -37,6 +38,7 @@ export function plantColliders(seed) {
   // The lower trunk (most of a dead tree's height) or a cactus stem: two points and a radius in plant space.
   const stem = (kind, variant) => {
     const key = `${kind}:${variant}`;
+    if (!trunks.has(key) && kind === LEAFY_TREE) trunks.set(key, leafyTrunk(seed, variant));
     if (!trunks.has(key)) {
       const path = kind === SNAG ? plantShape(seed, variant, true)[0] : cactusShape(variant)[0];
       const top = kind === SNAG ? 3 : path.points.length - 1;
@@ -48,7 +50,7 @@ export function plantColliders(seed) {
 
   return (chunk, add) => {
     for (const entry of chunk.plants ?? []) {
-      if (entry.kind !== ROCK && entry.kind !== SNAG && entry.kind !== CACTUS) continue;
+      if (entry.kind !== ROCK && entry.kind !== SNAG && entry.kind !== CACTUS && entry.kind !== LEAFY_TREE) continue;
       for (let i = 0; i < entry.count; i++) {
         const size = entry.sizes[i];
         const m = entry.matrices.subarray(i * 16, i * 16 + 16);
