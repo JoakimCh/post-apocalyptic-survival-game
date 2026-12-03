@@ -22,7 +22,7 @@ The dog can wear **saddlebags** (4 slots). The **trunk** holds 24 items.
 - **Swapping** what fills a body slot, taking a bag off, or reaching into the trunk needs him on
   foot within about 2 m of the car's rear.
 - The backpack opens anywhere. The saddlebags open when the dog is within 4 m.
-- Bags hold loose items in simple slots, and stacks of the same kind merge (food, water, rounds).
+- Bags hold loose items in simple slots, and stacks of the same kind merge (food, water).
   Bulky things (guns, bags, fuel cans) only fit in the trunk.
 - Carried weight is shown in the panel, ready for stamina later.
 
@@ -34,18 +34,18 @@ says why, such as "Go to the trunk of the car".
 
 ## Saving
 
-Saved per world seed in the browser's local storage (`wasteland-inventory-v2:<seed>`), never in the
+Saved per world seed in the browser's local storage (`wasteland-inventory-v3:<seed>`), never in the
 URL. Missing, blocked or corrupt storage starts a fresh survivor: a loaded pistol and rifle, two
-spare magazines for each in the pouches, a small backpack with water, food, bandages and pistol
-rounds, and the lantern. The trunk starts with a spare magazine for each gun, a large backpack, the
-dog's saddlebags, rounds and supplies.
+spare magazines for each in the pouches, a small backpack with water, food and bandages, and the
+lantern. The trunk starts with three more pistol and two more rifle magazines, a large backpack,
+the dog's saddlebags and supplies.
 
 ## Guns and magazines
 
 Each gun holds the magazine it is loaded with (`mag`), so rounds are counted. Reloading swaps in
 the fullest matching magazine from the pouches and puts the one taken out in its place. An empty
-magazine is used up: he lets it fall to the ground, and its pouch is left empty. Dropping loose rounds on a magazine, or on a gun, in the Gear panel fills
-it up, anywhere.
+magazine is used up: he lets it fall to the ground, and its pouch is left empty. There are no loose
+rounds: ammunition comes only as loaded magazines, which he will have to find.
 
 ## Shooting (src/weapons.js)
 
@@ -57,7 +57,7 @@ it up, anywhere.
 | Reload | R, or fire when empty | When empty, Aim (or Fire while aiming) turns into Reload | LB, or RT when empty |
 
 With an empty gun the touch Aim button (or Fire, while aiming) reads Reload. With no loaded
-magazine left, pressing it says so: find more, or top one up with loose rounds in the Gear panel.
+magazine left in his pouches, pressing it says so (fresh ones may be in the trunk).
 
 He fires only while aiming, one shot per press. Aiming turns him to face the view, slows him to a
 careful step, and tightens the camera over his right shoulder with a crosshair. A shot is a ray

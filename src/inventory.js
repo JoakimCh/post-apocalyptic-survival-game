@@ -14,14 +14,12 @@
 export const ITEMS = {
   pistol: { name: 'Pistol', slot: 'pistol', weight: 1.0, bulky: true, magazine: 'pistol-mag' },
   rifle: { name: 'Rifle', slot: 'rifle', weight: 3.6, bulky: true, magazine: 'rifle-mag' },
-  'pistol-mag': { name: 'Pistol magazine', slot: 'mag', weight: 0.25, rounds: 15, ammo: 'pistol-ammo' },
-  'rifle-mag': { name: 'Rifle magazine', slot: 'mag', weight: 0.45, rounds: 30, ammo: 'rifle-ammo' },
+  'pistol-mag': { name: 'Pistol magazine', slot: 'mag', weight: 0.25, rounds: 15 },
+  'rifle-mag': { name: 'Rifle magazine', slot: 'mag', weight: 0.45, rounds: 30 },
   'small-backpack': { name: 'Small backpack', slot: 'backpack', weight: 1.0, capacity: 6, bulky: true },
   'large-backpack': { name: 'Large backpack', slot: 'backpack', weight: 1.8, capacity: 10, bulky: true },
   saddlebags: { name: 'Saddlebags', slot: 'saddlebags', weight: 0.8, capacity: 4, bulky: true },
   lantern: { name: 'Lantern', slot: 'lantern', weight: 0.8 },
-  'pistol-ammo': { name: 'Pistol rounds', weight: 0.012, stack: 50 },
-  'rifle-ammo': { name: 'Rifle rounds', weight: 0.024, stack: 40 },
   'canned-food': { name: 'Canned food', weight: 0.4, stack: 4 },
   water: { name: 'Water bottle', weight: 1.0, stack: 2 },
   bandage: { name: 'Bandages', weight: 0.05, stack: 6 },
@@ -31,7 +29,7 @@ export const ITEMS = {
 };
 export const MAG_POUCHES = 4;
 export const TRUNK_SLOTS = 24;
-const VERSION = 2;
+const VERSION = 3;
 
 let nextId = 1;
 export function createItem(type, extra = {}) {
@@ -47,8 +45,9 @@ export function createItem(type, extra = {}) {
 }
 
 // A new survivor: a loaded pistol and rifle, two spare magazines for each in the pouches, a small
-// backpack with water, food and bandages, and the lantern. The trunk holds a spare magazine for
-// each gun, a larger backpack, the dog's saddlebags, loose rounds and supplies.
+// backpack with water, food and bandages, and the lantern. The trunk holds three more pistol and
+// two more rifle magazines, a larger backpack, the dog's saddlebags and supplies. There are no
+// loose rounds: ammunition comes as loaded magazines, and an empty one is used up.
 export function startingInventory() {
   return {
     version: VERSION,
@@ -58,14 +57,13 @@ export function startingInventory() {
       mags: [createItem('pistol-mag'), createItem('pistol-mag'), createItem('rifle-mag'), createItem('rifle-mag')],
       backpack: createItem('small-backpack', { contents: [
         createItem('water', { count: 2 }), createItem('canned-food', { count: 2 }), createItem('bandage', { count: 3 }),
-        createItem('pistol-ammo', { count: 30 }),
       ] }),
       lantern: createItem('lantern'),
     },
     dog: { saddlebags: null },
     trunk: [
-      createItem('pistol-mag'), createItem('rifle-mag'), createItem('large-backpack'), createItem('saddlebags', { contents: [createItem('dog-food', { count: 2 })] }),
-      createItem('pistol-ammo', { count: 50 }), createItem('rifle-ammo', { count: 40 }),
+      createItem('pistol-mag'), createItem('pistol-mag'), createItem('pistol-mag'), createItem('rifle-mag'), createItem('rifle-mag'),
+      createItem('large-backpack'), createItem('saddlebags', { contents: [createItem('dog-food', { count: 2 })] }),
       createItem('canned-food', { count: 4 }), createItem('water', { count: 2 }), createItem('fuel-can'), createItem('tools'),
     ],
   };
@@ -134,18 +132,7 @@ export function moveItem(state, from, to, context = {}) {
   if (!reachable(state, from, context) || !reachable(state, to, context)) {
     return { ok: false, reason: from.area === 'trunk' || to.area === 'trunk' ? 'Go to the trunk of the car' : 'The dog must be beside you' };
   }
-  // Loose rounds dropped on a magazine of their kind load it (a gun's magazine through the gun).
   const target = itemAt(state, to);
-  const loading = target && (ITEMS[target.type].ammo === item.type ? target : ITEMS[target.mag?.type]?.ammo === item.type ? target.mag : null);
-  if (loading) {
-    const room = ITEMS[loading.type].rounds - loading.rounds;
-    if (room <= 0) return { ok: false, reason: 'That magazine is full' };
-    const moved = Math.min(room, item.count);
-    loading.rounds += moved;
-    item.count -= moved;
-    if (!item.count) put(state, from, null);
-    return { ok: true };
-  }
   if (!fits(state, item, to)) return { ok: false, reason: `The ${ITEMS[item.type].name.toLowerCase()} does not fit there` };
   // Taking off the backpack or saddlebags (rather than swapping them) happens at the trunk too.
   if ((from.slot === 'backpack' || from.slot === 'saddlebags') && !context.atTrunk) {
