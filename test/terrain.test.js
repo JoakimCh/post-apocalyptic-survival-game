@@ -469,3 +469,13 @@ test('succulents and dead wood are scattered, finite, and simpler far away', asy
     }
   }
 });
+
+test('detailed foliage adds leaf cards as a second, textured group', async () => {
+  const { leafyGeometry } = await import('../src/leafy-plants.js');
+  const simple = leafyGeometry(1, 0, true, 0);
+  const detailed = leafyGeometry(1, 0, true, 0, true);
+  assert.equal(simple.groups.length, 0);
+  assert.equal(detailed.groups.length, 2);
+  assert.equal(detailed.groups[1].materialIndex, 1);
+  assert.equal(detailed.getAttribute('uv').count, detailed.getAttribute('position').count);
+});

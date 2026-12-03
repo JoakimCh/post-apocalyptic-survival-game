@@ -53,3 +53,11 @@ test('ground cover defaults to sparse and remembers the choice', () => {
   saveGraphics({ ...loadGraphics(storage), groundCover: 'lush' }, storage);
   assert.equal(loadGraphics(storage).groundCover, 'sparse');
 });
+
+test('foliage defaults to simple and remembers detailed leaves', () => {
+  const store = new Map();
+  const storage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  assert.equal(loadGraphics(storage).foliage, 'simple');
+  saveGraphics({ ...loadGraphics(storage), foliage: 'detailed' }, storage);
+  assert.equal(loadGraphics(storage).foliage, 'detailed');
+});

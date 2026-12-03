@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createBuilder } from './survivor-model.js?v=wind-1';
+import { createBuilder } from './survivor-model.js?v=foliage-1';
 
 // A scruffy wasteland mutt, built in code as one skinned mesh like the survivor.
 // It faces -Z with its right side at +X. Units are metres; it stands about 0.55 m at the shoulder.

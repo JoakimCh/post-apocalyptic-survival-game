@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { BUSH, CACTUS, DEADWOOD, GRASS, LEAFY_TREE, SUCCULENT, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=wind-1';
-import { tubeGeometry } from './plant-mesh.js?v=wind-1';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=wind-1';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=wind-1';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=wind-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=wind-1';
-import { applyLantern } from './lantern.js?v=wind-1';
-import { leafyGeometry, tuftGeometry } from './leafy-plants.js?v=wind-1';
-import { deadwoodGeometry, succulentGeometry } from './desert-plants.js?v=wind-1';
-import { GROUND_COVER_DISTANCE, GROUND_COVER_SHARE } from './ground-cover.js?v=wind-1';
+import { BUSH, CACTUS, DEADWOOD, GRASS, LEAFY_TREE, SUCCULENT, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=foliage-1';
+import { tubeGeometry } from './plant-mesh.js?v=foliage-1';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=foliage-1';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=foliage-1';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=foliage-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=foliage-1';
+import { applyLantern } from './lantern.js?v=foliage-1';
+import { leafCardTexture, leafyGeometry, tuftGeometry } from './leafy-plants.js?v=foliage-1';
+import { deadwoodGeometry, succulentGeometry } from './desert-plants.js?v=foliage-1';
+import { GROUND_COVER_DISTANCE, GROUND_COVER_SHARE } from './ground-cover.js?v=foliage-1';
 
 // Plants switch to the mid shapes (no twigs, fewer sides) and then the far shapes (three-sided,
 // straightened side branches) at these distances from the camera's tile.
@@ -102,9 +102,13 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
   function plantMaterial(kind) {
     // Leafy plants hold bark and leaf colours per vertex, tinted per plant.
     const grass = kind === 'grass';
+    // Leaf cards for the Detailed foliage setting: alpha-tested, otherwise like the leafy clumps.
+    const cards = kind === 'cards';
+    const leafy = kind === 'leafy' || cards;
     const material = new THREE.MeshStandardMaterial({ roughness: 1,
-      vertexColors: kind === 'leafy' || grass || kind === 'painted' });
-    const sway = kind === 'plant' || kind === 'leafy' || grass;
+      vertexColors: leafy || grass || kind === 'painted',
+      ...(cards ? { map: leafCardTexture(), alphaTest: 0.5 } : {}) });
+    const sway = kind === 'plant' || leafy || grass;
     const rock = kind === 'rock' && patterns;
     material.customProgramCacheKey = () => `vegetation-${kind}-${rock ? 'textured' : 'plain'}`;
     material.onBeforeCompile = shader => {
@@ -143,7 +147,7 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
           float height = clamp(position.y, 0.0, 1.6);
           float bend = windStrength * height * height * (0.04 * (0.35 + front * front) * sway + 0.05 * front * front);
           transformed.xz += windDir * bend${grass ? ' * 6.0' : ''};
-          ${kind === 'leafy' || grass ? `
+          ${leafy || grass ? `
           // Leaves and blades flutter quickly, more in a gust.
           float flutter = sin(windTime * 11.0 + dot(position.xz, vec2(9.0, 7.0)) + along) * windStrength * (0.3 + front);
           transformed += vec3(0.6, 1.0, 0.4) * flutter * ${grass ? '0.012 * height' : '0.014 * smoothstep(0.3, 1.5, position.y)'};` : ''}` : ''}
@@ -171,6 +175,7 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
   // Shrubs and leafy plants sway. Dead trees and cacti are stiff, so they share the rigid material.
   const materials = { plant: plantMaterial('plant'), rigid: plantMaterial('rigid'), rock: plantMaterial('rock'),
     leafy: plantMaterial('leafy'), grass: plantMaterial('grass'), painted: plantMaterial('painted'),
+    cards: plantMaterial('cards'),
     shadow: contactShadowMaterial() };
   const materialFor = kind => kind === SHADOW ? materials.shadow : kind === ROCK ? materials.rock
     : kind === GRASS ? materials.grass
@@ -191,8 +196,11 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
       : kind === ROCK ? rockShape(seed, variant, lod === 0 ? 1 : 0)
       : kind === BUSH || kind === LEAFY_TREE ? leafyGeometry(seed, variant, kind === LEAFY_TREE, lod)
       : tubeGeometry(kind === CACTUS ? cactusShape(variant) : plantShape(seed, variant, kind === SNAG), lod);
-    return { geometry, material: materialFor(kind), mesh: null, capacity: 0, needed: 0 };
+    return { geometry, material: materialFor(kind), mesh: null, capacity: 0, needed: 0, kind, lod, variant, simple: geometry };
   });
+  // Nearby leafy plants get leaf cards with the Detailed foliage setting.
+  let foliage = 'simple';
+  const detailedLeaves = batch => (batch.kind === BUSH || batch.kind === LEAFY_TREE) && batch.lod === 0;
   let selected = [];
   let previous = [];
   let anchorX;
@@ -307,6 +315,25 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
     shadowsEnabled = enabled;
     // Rebuild the batches on the next update.
     previousDistance = undefined;
+  };
+  // 'simple' (lumpy clumps) or 'detailed' (clumps with alpha-tested leaf cards, nearby only).
+  update.setFoliage = mode => {
+    if (mode === foliage || (mode !== 'simple' && mode !== 'detailed')) return;
+    foliage = mode;
+    for (const batch of batches.filter(detailedLeaves)) {
+      if (mode === 'detailed') {
+        batch.detailed ??= leafyGeometry(seed, batch.variant, batch.kind === LEAFY_TREE, 0, true);
+        batch.geometry = batch.detailed;
+        batch.material = [materials.leafy, materials.cards];
+      } else {
+        batch.geometry = batch.simple;
+        batch.material = materials.leafy;
+      }
+      if (batch.mesh) {
+        batch.mesh.geometry = batch.geometry;
+        batch.mesh.material = batch.material;
+      }
+    }
   };
   // 'off', 'sparse' or 'dense'.
   update.setGroundCover = mode => {

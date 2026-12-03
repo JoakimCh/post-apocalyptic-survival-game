@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=wind-1">
+  <link rel="stylesheet" href="./src/style.css?v=foliage-1">
   <script type="importmap">
     {
       "imports": {
@@ -78,6 +78,11 @@
                 <option value="off">Off (fastest)</option>
                 <option value="sparse">Sparse grass</option>
                 <option value="dense">Dense grass (slower)</option>
+              </select>
+              <label for="foliage-setting">Foliage</label>
+              <select id="foliage-setting">
+                <option value="simple">Simple (fast)</option>
+                <option value="detailed">Detailed leaves (slower)</option>
               </select>
               <label for="lantern-setting">Lantern light</label>
               <select id="lantern-setting">
@@ -227,6 +232,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=wind-1"></script>
+  <script type="module" src="./src/main.js?v=foliage-1"></script>
 </body>
 </html>
