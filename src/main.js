@@ -1,51 +1,54 @@
-import { createCityLighting } from './city-lighting.js?v=adobe-2';
-import { createCityLampUniforms } from './city-lamps.js?v=adobe-2';
-import { cityGallery } from './city-gallery.js?v=adobe-2';
-import { Foreground } from './foreground.js?v=adobe-2';
-import { createCarHeadlights } from './car-headlights.js?v=adobe-2';
-import { createWorldDefinition } from './world-definition.js?v=adobe-2';
-import { createWorldMap } from './world-map.js?v=adobe-2';
-import { createRoadsideModels } from './roadside-models.js?v=adobe-2';
-import { roadsideStopAt } from './roadside-sites.js?v=adobe-2';
-import { createMosaicWater } from './mosaic-features.js?v=adobe-2';
+import { createCityLighting } from './city-lighting.js?v=gear-1';
+import { createCityLampUniforms } from './city-lamps.js?v=gear-1';
+import { cityGallery } from './city-gallery.js?v=gear-1';
+import { Foreground } from './foreground.js?v=gear-1';
+import { createCarHeadlights } from './car-headlights.js?v=gear-1';
+import { createWorldDefinition } from './world-definition.js?v=gear-1';
+import { createWorldMap } from './world-map.js?v=gear-1';
+import { createRoadsideModels } from './roadside-models.js?v=gear-1';
+import { roadsideStopAt } from './roadside-sites.js?v=gear-1';
+import { createMosaicWater } from './mosaic-features.js?v=gear-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=adobe-2';
-import { createTerrainMaterials } from './surface.js?v=adobe-2';
-import { createVegetation } from './vegetation.js?v=adobe-2';
-import { createAtmosphere } from './sky.js?v=adobe-2';
-import { createDistantTerrain } from './distant-terrain.js?v=adobe-2';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=adobe-2';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=adobe-2';
-import { createVehicleModels } from './vehicle-models.js?v=adobe-2';
-import { createCarAudio } from './car-audio.js?v=adobe-2';
-import { createDrivetrain } from './drivetrain.js?v=adobe-2';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=adobe-2';
-import { createTerrainScene } from './terrain-scene.js?v=adobe-2';
-import { createExplorerInput } from './input.js?v=adobe-2';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=adobe-2';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=adobe-2';
-import { createBlobShadow } from './blob-shadows.js?v=adobe-2';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=adobe-2';
-import { createSurvivor } from './survivor-model.js?v=adobe-2';
-import { createSurvivorAnimator } from './survivor-animation.js?v=adobe-2';
-import { createSurvivorController } from './survivor-controller.js?v=adobe-2';
-import { createDog } from './dog-model.js?v=adobe-2';
-import { createDogAnimator } from './dog-animation.js?v=adobe-2';
-import { createDogController } from './dog-controller.js?v=adobe-2';
-import { createSkeletons } from './skeletons.js?v=adobe-2';
-import { createScavengerBirds } from './scavenger-birds.js?v=adobe-2';
-import { createTumbleweeds } from './tumbleweeds.js?v=adobe-2';
-import { createTyreMarks } from './tyre-marks.js?v=adobe-2';
-import { createCarDust } from './car-dust.js?v=adobe-2';
-import { createTreeImpostors } from './tree-impostors.js?v=adobe-2';
-import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=adobe-2';
-import { findCarSpot } from './car-summon.js?v=adobe-2';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=adobe-2';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=adobe-2';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=gear-1';
+import { createTerrainMaterials } from './surface.js?v=gear-1';
+import { createVegetation } from './vegetation.js?v=gear-1';
+import { createAtmosphere } from './sky.js?v=gear-1';
+import { createDistantTerrain } from './distant-terrain.js?v=gear-1';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=gear-1';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=gear-1';
+import { createVehicleModels } from './vehicle-models.js?v=gear-1';
+import { createCarAudio } from './car-audio.js?v=gear-1';
+import { createDrivetrain } from './drivetrain.js?v=gear-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=gear-1';
+import { createTerrainScene } from './terrain-scene.js?v=gear-1';
+import { createExplorerInput } from './input.js?v=gear-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=gear-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=gear-1';
+import { createBlobShadow } from './blob-shadows.js?v=gear-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=gear-1';
+import { createSurvivor } from './survivor-model.js?v=gear-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=gear-1';
+import { createSurvivorController } from './survivor-controller.js?v=gear-1';
+import { createDog } from './dog-model.js?v=gear-1';
+import { createDogAnimator } from './dog-animation.js?v=gear-1';
+import { createDogController } from './dog-controller.js?v=gear-1';
+import { createSkeletons } from './skeletons.js?v=gear-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=gear-1';
+import { createTumbleweeds } from './tumbleweeds.js?v=gear-1';
+import { createTyreMarks } from './tyre-marks.js?v=gear-1';
+import { createCarDust } from './car-dust.js?v=gear-1';
+import { createTreeImpostors } from './tree-impostors.js?v=gear-1';
+import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=gear-1';
+import { loadInventory, saveInventory, visibleGear } from './inventory.js?v=gear-1';
+import { createDogGear, createSurvivorGear } from './gear-models.js?v=gear-1';
+import { createInventoryPanel } from './inventory-panel.js?v=gear-1';
+import { findCarSpot } from './car-summon.js?v=gear-1';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=gear-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=gear-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=adobe-2';
+} from './explorer-url.js?v=gear-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -277,6 +280,20 @@ function start() {
     x: survivor.state.x + Math.cos(cameraYaw) * 1.2, y: survivor.state.y, z: survivor.state.z - Math.sin(cameraYaw) * 1.2,
     yaw: cameraYaw, groundAt: (x, z) => groundAt(x, z), seed,
   });
+  // What he and the dog carry, saved per world in this browser. The gear shows on their bodies.
+  const inventory = loadInventory(seed);
+  const prepareGear = material => {
+    applyLantern(material);
+    foreground.prepare(material);
+  };
+  const survivorGear = createSurvivorGear(survivorModel.bones, prepareGear);
+  const dogGear = createDogGear(dogModel.bones, prepareGear);
+  function showGear() {
+    const gear = visibleGear(inventory);
+    survivorGear.update(gear);
+    dogGear.update(gear);
+  }
+  showGear();
   const dogShadow = createBlobShadow(foreground, { radiusX: 0.2, radiusZ: 0.42, opacity: 0.5, fadeHeight: 6 });
   const carShadow = createBlobShadow(foreground, { radiusX: 1.25, radiusZ: 2.7, opacity: 0.6, fadeHeight: 4 });
   const WALK_CAMERA = { distance: 4.4, height: 2.0, lookHeight: 1.45, lookAhead: 0, headingSeconds: 0.05, heightSeconds: 0.08, groundClearance: 0.6 };
@@ -287,10 +304,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=adobe-2');
+    vehiclePhysics = await import('./rapier-driving.js?v=gear-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=adobe-2');
-    const { plantColliders } = await import('./plant-colliders.js?v=adobe-2');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=gear-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=gear-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -324,12 +341,24 @@ function start() {
   const wrapAngle = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
   let blockPadBack = false;
   const menuDialog = $('#menu-dialog');
+  const inventoryDialog = $('#inventory-dialog');
   const menuButton = $('#open-menu');
   const isField = target => target instanceof HTMLInputElement || target instanceof HTMLSelectElement;
 
   addEventListener('keydown', event => {
     const modified = event.altKey || event.ctrlKey || event.metaKey;
     if (menuDialog.open) return;
+    if (inventoryDialog.open) {
+      if (event.code === 'KeyI' && !event.repeat && !modified) {
+        event.preventDefault();
+        closeInventory();
+      }
+      return;
+    }
+    if (event.code === 'KeyI' && !event.repeat && !modified && !isField(event.target) && !map.open) {
+      if (openInventory()) event.preventDefault();
+      return;
+    }
     if (event.code === 'KeyM' && !event.repeat && !modified && !isField(event.target)) {
       if (toggleMap()) event.preventDefault();
       return;
@@ -419,7 +448,7 @@ function start() {
   let startHour = saved.time ?? Number(time.value);
   let startTime = performance.now();
   let timePaused = saved.paused;
-  const worldHourAt = now => inPhoto() || timePaused || menuDialog.open
+  const worldHourAt = now => inPhoto() || timePaused || menuDialog.open || inventoryDialog.open
     ? startHour : startHour + Math.max(0, now - startTime) * 24 / REAL_MS_PER_DAY;
   const pauseTime = $('#pause-time');
   function showTimeState() {
@@ -632,7 +661,7 @@ function start() {
   }
 
   function toggleMap() {
-    if (loadingDrive || sceneLocked() || menuDialog.open) return false;
+    if (loadingDrive || sceneLocked() || menuDialog.open || inventoryDialog.open) return false;
     input.clear();
     map.toggle();
     if (!map.open) dropFocus();
@@ -652,7 +681,7 @@ function start() {
   // The menu pauses the game: he, the car, the clock and the wildlife stand still while the
   // scene keeps drawing behind it, so time, weather and graphics changes show at once.
   function openMenu() {
-    if (menuDialog.open || map.open || loadingDrive || sceneLocked()) return;
+    if (menuDialog.open || inventoryDialog.open || map.open || loadingDrive || sceneLocked()) return;
     startHour = worldHourAt(performance.now());
     input.clear();
     menuDialog.showModal();
@@ -695,6 +724,48 @@ function start() {
   showFullscreenState();
   $('#menu-close').addEventListener('click', closeMenu);
   closeOnBackdrop(menuDialog);
+
+  // The gear panel pauses the game like the menu. Away from the car he can fill empty slots and
+  // use the backpack; at the trunk he can swap anything. The dog's saddlebags need the dog close.
+  const TRUNK_REACH = 2.2;
+  function gearContext() {
+    const onFoot = !driving && survivorRoot.visible;
+    const trunk = carPoint(0, 2.9, 0);
+    const atTrunk = onFoot && carMesh.visible && Math.hypot(survivor.state.x - trunk.x, survivor.state.z - trunk.z) < TRUNK_REACH &&
+      Math.abs(survivor.state.y - carMesh.position.y) < 2.5;
+    const dogNear = onFoot && dogRoot.visible && Math.hypot(dogRoot.position.x - survivor.state.x, dogRoot.position.z - survivor.state.z) < 4;
+    return { atTrunk, dogNear };
+  }
+  const inventoryPanel = createInventoryPanel({
+    dialog: inventoryDialog,
+    getState: () => inventory,
+    getContext: gearContext,
+    onChange() {
+      saveInventory(seed, inventory);
+      showGear();
+    },
+  });
+  function openInventory() {
+    if (menuDialog.open || inventoryDialog.open || map.open || loadingDrive || sceneLocked()) return false;
+    startHour = worldHourAt(performance.now());
+    input.clear();
+    inventoryPanel.show();
+    carAudio.setVisible(false);
+    return true;
+  }
+  function closeInventory() {
+    if (!inventoryDialog.open) return;
+    inventoryDialog.close();
+    dropFocus();
+  }
+  inventoryDialog.addEventListener('close', () => {
+    startTime = performance.now();
+    carAudio.setVisible(!document.hidden);
+    dropFocus();
+  });
+  $('#open-inventory').addEventListener('click', openInventory);
+  $('#inventory-close').addEventListener('click', closeInventory);
+  closeOnBackdrop(inventoryDialog);
 
   // Short messages under the action buttons, such as "Walk to the car or call it".
   const actionHint = $('#action-hint');
@@ -1311,7 +1382,7 @@ function start() {
   let nextStats = 0;
   let nextSave = 0;
   document.addEventListener('visibilitychange', () => {
-    carAudio.setVisible(!document.hidden && !map.open && !menuDialog.open);
+    carAudio.setVisible(!document.hidden && !map.open && !menuDialog.open && !inventoryDialog.open);
     if (document.hidden) {
       if (benchmark) finishBenchmark('Benchmark cancelled because the game went into the background.');
       if (!driving) saveView();
@@ -1338,11 +1409,12 @@ function start() {
     }
     const flight = benchmark;
     let pad = input.pollGamepad();
-    const paused = menuDialog.open;
+    const paused = menuDialog.open || inventoryDialog.open;
     if (paused) {
       if (pad.mapBack) {
         blockPadBack = true;
         closeMenu();
+        closeInventory();
       }
       pad = { ...pad, toggleMap: false, toggleDrive: false };
     }
@@ -1410,12 +1482,16 @@ function start() {
     const sunY = updateAtmosphere(worldHour, flight ? 'clear' : weather.value, camera);
     updateCarEffects(inPhoto() || paused ? 0 : delta, now, sunY);
     updateHeadlights(sunY, driving);
-    if (flight || !survivorRoot.visible) lantern.hide();
+    if (flight || !survivorRoot.visible || !inventory.body.lantern) {
+      lantern.hide();
+      lantern.group.visible = !!inventory.body.lantern;
+    }
     else {
       const strength = lanternStrength(sunY, true);
       // A margin between taking it out and putting it away, so it does not flick between the two.
       if (strength > 0.02) holdLantern(true);
       else if (strength < 0.005) holdLantern(false);
+      lantern.group.visible = true;
       lantern.update(strength, now / 1000, survivor.state.yaw);
     }
     const lightFocus = driving ? carMesh.position : survivor.state;

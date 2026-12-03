@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=adobe-2">
+  <link rel="stylesheet" href="./src/style.css?v=gear-1">
   <script type="importmap">
     {
       "imports": {
@@ -29,6 +29,7 @@
           <div id="fps" aria-label="Frames per second">— FPS</div>
         </div>
         <button type="button" id="open-map" class="photo-button" aria-haspopup="dialog" aria-keyshortcuts="M">Map</button>
+        <button type="button" id="open-inventory" class="photo-button" aria-haspopup="dialog" aria-keyshortcuts="I">Gear</button>
         <button type="button" id="toggle-flight" class="photo-button" aria-keyshortcuts="G">Land</button>
         <button type="button" id="toggle-drive" class="photo-button" aria-keyshortcuts="F C">Call car</button>
         <output id="action-hint" hidden></output>
@@ -42,7 +43,7 @@
     </aside>
     <div id="bottom-centre">
       <p id="driving-dash" aria-live="off" hidden><span id="car-speed">0</span> <span class="dash-unit">km/h</span></p>
-      <p class="desktop-controls">WASD to move · Drag to look · Space jump or climb · Shift run or fly faster · Q/E down/up in flight · G fly or land · C call car · F get in · M map</p>
+      <p class="desktop-controls">WASD to move · Drag to look · Space jump or climb · Shift run or fly faster · Q/E down/up in flight · G fly or land · C call car · F get in · M map · I gear</p>
     </div>
     <div class="touch-controls" aria-label="Flight controls">
       <div id="movement-stick" role="group" aria-label="Analog flight movement">
@@ -177,6 +178,16 @@
       </div>
     </div>
   </dialog>
+  <dialog id="inventory-dialog" aria-labelledby="inventory-title">
+    <div class="dialog-layout">
+      <header class="dialog-toolbar">
+        <h2 id="inventory-title">Gear</h2>
+        <output id="inventory-status"></output>
+        <button type="button" id="inventory-close" class="photo-button" autofocus>Close</button>
+      </header>
+      <div id="inventory-body" class="menu-body"></div>
+    </div>
+  </dialog>
   <dialog id="map-dialog" aria-labelledby="map-title">
     <div class="map-layout dialog-layout">
       <header class="dialog-toolbar">
@@ -245,6 +256,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=adobe-2"></script>
+  <script type="module" src="./src/main.js?v=gear-1"></script>
 </body>
 </html>

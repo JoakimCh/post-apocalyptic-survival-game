@@ -112,10 +112,11 @@ export function createDogGear(bones, prepare = () => {}) {
   const bags = new THREE.Group();
   for (const side of [-1, 1]) {
     box(bags, canvas, [side * 0.155, -0.08, 0.1], [0.07, 0.13, 0.2]);
-    box(bags, strap, [side * 0.19, -0.07, 0.1], [0.012, 0.08, 0.14]);
+    box(bags, strap, [side * 0.191, -0.07, 0.06], [0.01, 0.12, 0.022]);
+    box(bags, strap, [side * 0.191, -0.07, 0.14], [0.01, 0.12, 0.022]);
   }
   box(bags, canvas, [0, 0.095, 0.1], [0.24, 0.02, 0.2]);
-  box(bags, strap, [0, 0.0, -0.02], [0.3, 0.2, 0.02]);
+  box(bags, strap, [0, 0.02, -0.03], [0.29, 0.03, 0.03]);
   bags.visible = false;
   bones.chest.add(bags);
   return {

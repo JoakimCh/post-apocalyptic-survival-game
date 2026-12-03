@@ -1,4 +1,4 @@
-import { ITEMS, MAG_POUCHES, TRUNK_SLOTS, carriedWeight, itemAt, moveItem } from './inventory.js?v=adobe-2';
+import { ITEMS, MAG_POUCHES, TRUNK_SLOTS, carriedWeight, itemAt, moveItem } from './inventory.js?v=gear-1';
 
 // The gear panel: his body slots, the backpack, the dog's saddlebags and, at the car, the trunk.
 // Tap an item, then tap where it should go (a slot, an empty space, or a stack to add to). Works
@@ -81,7 +81,8 @@ export function createInventoryPanel({ dialog, getState, getContext, onChange })
       BODY_SLOTS.map(({ slot, index, label }) => cell({ area: 'body', slot, index }, itemAt(state, { area: 'body', slot, index }), label))));
     const pack = state.body.backpack;
     if (pack) sections.push(section('Backpack', `${pack.contents.length}/${ITEMS[pack.type].capacity}`, listCells('pack', pack.contents, ITEMS[pack.type].capacity)));
-    if (context.dogNear || context.atTrunk) {
+    // Saddlebags go on at the trunk; away from it the dog's section shows only when it wears them.
+    if (context.atTrunk || (context.dogNear && state.dog.saddlebags)) {
       const bags = state.dog.saddlebags;
       const cells = [cell({ area: 'dog', slot: 'saddlebags' }, bags, 'Saddlebags')];
       if (bags) cells.push(...listCells('saddle', bags.contents, ITEMS[bags.type].capacity));
