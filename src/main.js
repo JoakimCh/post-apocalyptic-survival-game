@@ -170,7 +170,7 @@ function start() {
     resize();
   }
 
-  const materials = createTerrainMaterials(seed, drawDistance, horizonColor, region);
+  const materials = createTerrainMaterials(seed, drawDistance, horizonColor, region, graphics.roads);
   foreground.prepare(materials.coarse);
   foreground.prepare(materials.detailed);
   const updateVegetation = createVegetation(seed, foreground, { patterns: materials.patterns });
@@ -471,6 +471,13 @@ function start() {
   cityLampsSelect.addEventListener('change', () => {
     graphics.cityLamps = Number(cityLampsSelect.value);
     saveGraphics(graphics);
+  });
+  const roadsSelect = $('#roads-setting');
+  roadsSelect.value = graphics.roads;
+  roadsSelect.addEventListener('change', () => {
+    graphics.roads = roadsSelect.value;
+    saveGraphics(graphics);
+    materials.setRoads(graphics.roads);
   });
   for (const [key, id] of [['shadows', '#setting-shadows'], ['sway', '#setting-sway'], ['detail', '#setting-detail'], ['antialias', '#setting-antialias']]) {
     const box = $(id);

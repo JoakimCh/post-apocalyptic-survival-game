@@ -1,6 +1,7 @@
 // Per-device graphics settings, kept in this browser's storage. Distances stay in the page link.
 const KEY = 'wasteland-graphics';
-export const DEFAULT_GRAPHICS = Object.freeze({ resolution: 'auto', antialias: true, detail: true, shadows: true, sway: true, cityLighting: 'lit-surfaces', cityLamps: 8 });
+export const DEFAULT_GRAPHICS = Object.freeze({ resolution: 'auto', antialias: true, detail: true, shadows: true, sway: true, cityLighting: 'lit-surfaces', cityLamps: 8, roads: 'detailed' });
+export const ROAD_STYLES = ['detailed', 'simple'];
 // The first mode is the default and the only one without real three.js lights.
 export const CITY_LIGHTING_MODES = ['lit-surfaces', 'balanced', 'all-night', 'always-on'];
 const RESOLUTIONS = ['auto', '1', '0.85', '0.7', '0.55'];
@@ -12,6 +13,7 @@ export function loadGraphics(storage = globalThis.localStorage) {
     if (saved && typeof saved === 'object') {
       if (CITY_LIGHTING_MODES.includes(saved.cityLighting)) settings.cityLighting = saved.cityLighting;
       if (saved.cityLamps === 4 || saved.cityLamps === 8) settings.cityLamps = saved.cityLamps;
+      if (ROAD_STYLES.includes(saved.roads)) settings.roads = saved.roads;
       if (RESOLUTIONS.includes(saved.resolution)) settings.resolution = saved.resolution;
       for (const key of ['antialias', 'detail', 'shadows', 'sway']) {
         if (typeof saved[key] === 'boolean') settings[key] = saved[key];
