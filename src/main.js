@@ -1,49 +1,51 @@
-import { createCityLighting } from './city-lighting.js?v=dialogs-1';
-import { createCityLampUniforms } from './city-lamps.js?v=dialogs-1';
-import { cityGallery, galleryLink } from './city-gallery.js?v=dialogs-1';
-import { Foreground } from './foreground.js?v=dialogs-1';
-import { createCarHeadlights } from './car-headlights.js?v=dialogs-1';
-import { createWorldDefinition } from './world-definition.js?v=dialogs-1';
-import { createWorldMap } from './world-map.js?v=dialogs-1';
-import { createRoadsideModels } from './roadside-models.js?v=dialogs-1';
-import { roadsideStopAt } from './roadside-sites.js?v=dialogs-1';
-import { createMosaicWater } from './mosaic-features.js?v=dialogs-1';
+import { createCityLighting } from './city-lighting.js?v=tyre-marks-1';
+import { createCityLampUniforms } from './city-lamps.js?v=tyre-marks-1';
+import { cityGallery, galleryLink } from './city-gallery.js?v=tyre-marks-1';
+import { Foreground } from './foreground.js?v=tyre-marks-1';
+import { createCarHeadlights } from './car-headlights.js?v=tyre-marks-1';
+import { createWorldDefinition } from './world-definition.js?v=tyre-marks-1';
+import { createWorldMap } from './world-map.js?v=tyre-marks-1';
+import { createRoadsideModels } from './roadside-models.js?v=tyre-marks-1';
+import { roadsideStopAt } from './roadside-sites.js?v=tyre-marks-1';
+import { createMosaicWater } from './mosaic-features.js?v=tyre-marks-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=dialogs-1';
-import { createTerrainMaterials } from './surface.js?v=dialogs-1';
-import { createVegetation } from './vegetation.js?v=dialogs-1';
-import { createAtmosphere } from './sky.js?v=dialogs-1';
-import { createDistantTerrain } from './distant-terrain.js?v=dialogs-1';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=dialogs-1';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=dialogs-1';
-import { createVehicleModels } from './vehicle-models.js?v=dialogs-1';
-import { createCarAudio } from './car-audio.js?v=dialogs-1';
-import { createDrivetrain } from './drivetrain.js?v=dialogs-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=dialogs-1';
-import { createTerrainScene } from './terrain-scene.js?v=dialogs-1';
-import { createExplorerInput } from './input.js?v=dialogs-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=dialogs-1';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=dialogs-1';
-import { createBlobShadow } from './blob-shadows.js?v=dialogs-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=dialogs-1';
-import { createSurvivor } from './survivor-model.js?v=dialogs-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=dialogs-1';
-import { createSurvivorController } from './survivor-controller.js?v=dialogs-1';
-import { createDog } from './dog-model.js?v=dialogs-1';
-import { createDogAnimator } from './dog-animation.js?v=dialogs-1';
-import { createDogController } from './dog-controller.js?v=dialogs-1';
-import { createSkeletons } from './skeletons.js?v=dialogs-1';
-import { createScavengerBirds } from './scavenger-birds.js?v=dialogs-1';
-import { createTumbleweeds } from './tumbleweeds.js?v=dialogs-1';
-import { createTreeImpostors } from './tree-impostors.js?v=dialogs-1';
-import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=dialogs-1';
-import { findCarSpot } from './car-summon.js?v=dialogs-1';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=dialogs-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=dialogs-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=tyre-marks-1';
+import { createTerrainMaterials } from './surface.js?v=tyre-marks-1';
+import { createVegetation } from './vegetation.js?v=tyre-marks-1';
+import { createAtmosphere } from './sky.js?v=tyre-marks-1';
+import { createDistantTerrain } from './distant-terrain.js?v=tyre-marks-1';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=tyre-marks-1';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=tyre-marks-1';
+import { createVehicleModels } from './vehicle-models.js?v=tyre-marks-1';
+import { createCarAudio } from './car-audio.js?v=tyre-marks-1';
+import { createDrivetrain } from './drivetrain.js?v=tyre-marks-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=tyre-marks-1';
+import { createTerrainScene } from './terrain-scene.js?v=tyre-marks-1';
+import { createExplorerInput } from './input.js?v=tyre-marks-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=tyre-marks-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=tyre-marks-1';
+import { createBlobShadow } from './blob-shadows.js?v=tyre-marks-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=tyre-marks-1';
+import { createSurvivor } from './survivor-model.js?v=tyre-marks-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=tyre-marks-1';
+import { createSurvivorController } from './survivor-controller.js?v=tyre-marks-1';
+import { createDog } from './dog-model.js?v=tyre-marks-1';
+import { createDogAnimator } from './dog-animation.js?v=tyre-marks-1';
+import { createDogController } from './dog-controller.js?v=tyre-marks-1';
+import { createSkeletons } from './skeletons.js?v=tyre-marks-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=tyre-marks-1';
+import { createTumbleweeds } from './tumbleweeds.js?v=tyre-marks-1';
+import { createTyreMarks } from './tyre-marks.js?v=tyre-marks-1';
+import { createCarDust } from './car-dust.js?v=tyre-marks-1';
+import { createTreeImpostors } from './tree-impostors.js?v=tyre-marks-1';
+import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=tyre-marks-1';
+import { findCarSpot } from './car-summon.js?v=tyre-marks-1';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=tyre-marks-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=tyre-marks-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=dialogs-1';
+} from './explorer-url.js?v=tyre-marks-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -182,6 +184,12 @@ function start() {
   const skeletons = createSkeletons(foreground, seed, region);
   const birds = createScavengerBirds(foreground, seed, region);
   const tumbleweeds = createTumbleweeds(foreground, seed, region);
+  const tyreMarks = createTyreMarks(foreground);
+  const carDust = createCarDust(foreground);
+  const carVelocity = { x: 0, z: 0 };
+  let carGreen = 0;
+  let nextGreen = 0;
+  let lastCar = null;
   // The birds' own clock, which stops while a photo is framed.
   let birdTime = 0;
   const vehicleModel = createVehicleModels();
@@ -259,10 +267,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=dialogs-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=tyre-marks-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=dialogs-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=dialogs-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=tyre-marks-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=tyre-marks-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -561,6 +569,13 @@ function start() {
     graphics.groundCover = groundCoverSelect.value;
     saveGraphics(graphics);
     updateVegetation.setGroundCover(graphics.groundCover);
+  });
+  const carEffectsSelect = $('#car-effects-setting');
+  carEffectsSelect.value = graphics.carEffects;
+  carEffectsSelect.addEventListener('change', () => {
+    graphics.carEffects = carEffectsSelect.value;
+    saveGraphics(graphics);
+    if (graphics.carEffects === 'off') tyreMarks.clear();
   });
   const benchmarkStatus = $('#benchmark-status');
   const benchmarkFps = $('#benchmark-fps');
@@ -1129,6 +1144,28 @@ function start() {
     }
   }
 
+  // Tyre marks behind the car, dust on loose ground and smoke where the tyres slide on the road.
+  function updateCarEffects(delta, now, sunY) {
+    const marks = graphics.carEffects !== 'off';
+    const dust = graphics.carEffects === 'marks-dust';
+    const tyres = carBody?.active && carMesh.visible ? carBody.tyres : null;
+    if (delta > 0) {
+      if (lastCar && tyres) {
+        carVelocity.x = (car.x - lastCar.x) / delta;
+        carVelocity.z = (car.z - lastCar.z) / delta;
+      }
+      lastCar = { x: car.x, z: car.z };
+      if (tyres) tyreMarks.update(tyres, chaseDirection, now / 1000, marks);
+    }
+    tyreMarks.mesh.visible = marks;
+    // How grassy the ground is under the car, for greener and thinner dust; read now and then.
+    if (dust && tyres && Math.abs(car.speed) > 3 && now >= nextGreen) {
+      nextGreen = now + 500;
+      carGreen = THREE.MathUtils.smoothstep(surfaceAt(car.x, car.z, seed, terrainAt(car.x, car.z, seed, region), 0.97).scrub, 0.18, 0.5);
+    }
+    carDust.update(tyres, carVelocity, delta, sunY, dust, () => carGreen);
+  }
+
   function updateDashboard(now) {
     if (now < nextDashUpdate || !carTelemetry) return;
     nextDashUpdate = now + 85;
@@ -1314,6 +1351,7 @@ function start() {
     if (!flight && !inPhoto()) map.update(now);
     const worldHour = flight?.hour ?? worldHourAt(now);
     const sunY = updateAtmosphere(worldHour, flight ? 'clear' : weather.value, camera);
+    updateCarEffects(inPhoto() || paused ? 0 : delta, now, sunY);
     updateHeadlights(sunY, driving);
     if (flight || !survivorRoot.visible) lantern.hide();
     else lantern.update(lanternStrength(sunY, true), now / 1000, survivor.state.yaw);

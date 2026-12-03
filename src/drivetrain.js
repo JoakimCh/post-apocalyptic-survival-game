@@ -12,7 +12,9 @@ export function createDrivetrain() {
   let shiftTime = 0;
   let pedal = 0;
   let rpm = IDLE_RPM;
-  const state = { gear: '1', rpm, load: 0, force: 0, brake: 0 };
+  // `braking` is how hard the driver brakes (0 to 1); `brake` the force for the wheels, which the
+  // physics scales by the grip of the surface.
+  const state = { gear: '1', rpm, load: 0, force: 0, brake: 0, braking: 0 };
 
   return (delta, throttle, forwardSpeed) => {
     const braking = (throttle < 0 && forwardSpeed > 0.65) ||
@@ -55,7 +57,9 @@ export function createDrivetrain() {
     state.rpm = rpm;
     state.load = pedal * shiftFactor;
     state.force = throttle === 0 || braking ? 0 : Math.sign(gear) * driveForce * state.load * revLimit;
-    state.brake = braking ? 104 : throttle === 0 ? 5 + Math.min(12, wheelRPM / 175) : 0;
+    // An analog trigger or stick brakes as hard as it is pressed.
+    state.braking = braking ? Math.min(1, Math.abs(throttle)) : 0;
+    state.brake = braking ? 104 * state.braking : throttle === 0 ? 5 + Math.min(12, wheelRPM / 175) : 0;
     return state;
   };
 }

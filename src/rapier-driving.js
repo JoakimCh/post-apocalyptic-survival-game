@@ -1,8 +1,8 @@
-import { cityGallery, galleryPavement } from './city-gallery.js?v=dialogs-1';
-import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=dialogs-1';
-import { ROAD_HALF_WIDTH, terrainAt } from './terrain.js?v=dialogs-1';
-import { createDrivetrain } from './drivetrain.js?v=dialogs-1';
-import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=dialogs-1';
+import { cityGallery, galleryPavement } from './city-gallery.js?v=tyre-marks-1';
+import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=tyre-marks-1';
+import { ROAD_HALF_WIDTH, terrainAt } from './terrain.js?v=tyre-marks-1';
+import { createDrivetrain } from './drivetrain.js?v=tyre-marks-1';
+import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=tyre-marks-1';
 
 export { loadRapier };
 
@@ -10,6 +10,9 @@ const SUSPENSION_REST = 0.31;
 const WHEEL_ANCHOR = -0.11;
 export const BODY_HEIGHT = 0.70;
 const WHEEL_RADIUS = 0.35;
+// Shares of the drivetrain's brake force that each surface can take.
+const PAVED_BRAKE = 0.4;
+const LOOSE_BRAKE = 0.29;
 
 function slerp(a, b, t, out) {
   let { x, y, z, w } = b;
@@ -66,6 +69,11 @@ export function createCarBody(physics, car, groundY, wheelLayout, seed, region) 
   let active = true;
   const updateDrivetrain = createDrivetrain();
   const wheelState = () => wheelLayout.map(() => ({ y: WHEEL_RADIUS, rotation: 0, steer: 0 }));
+  // Per wheel, for tyre marks, dust and smoke: where it touches the ground (world coordinates, or
+  // null in the air), whether that is paved, how fast it rolls over the ground and how fast the
+  // tyre scrubs across it (m/s), and how much of its grip it uses (0 to 1, about 1 when sliding).
+  const tyres = wheelLayout.map(() => ({ contact: null, x: 0, y: 0, z: 0, paved: false, rolling: 0, slip: 0, grip: 0 }));
+  const surfaceSlip = wheelLayout.map(() => 1);
   const snapshot = () => ({ x: car.x, y: groundY + BODY_HEIGHT, z: car.z, rotation: yawRotation(car.yaw), wheels: wheelState() });
   // Latest physics state, the one before it, and the blended state handed to rendering.
   const pose = {
@@ -80,6 +88,54 @@ export function createCarBody(physics, car, groundY, wheelLayout, seed, region) 
     to.z = from.z;
     to.rotation = { ...from.rotation };
     to.wheels = from.wheels.map(wheel => ({ ...wheel }));
+  }
+
+  // How each tyre moves over the ground at its contact point.
+  function measureTyres(step, velocity) {
+    const spin = chassis.angvel();
+    const origin = chassis.translation();
+    const q = chassis.rotation();
+    for (const [i, tyre] of tyres.entries()) {
+      const hit = vehicle.wheelIsInContact(i) ? vehicle.wheelContactPoint(i, contact) : null;
+      if (!hit) {
+        tyre.contact = null;
+        tyre.rolling = tyre.slip = tyre.grip = 0;
+        continue;
+      }
+      const rx = hit.x - origin.x;
+      const ry = hit.y - origin.y;
+      const rz = hit.z - origin.z;
+      // Ground speed under the tyre: the chassis velocity plus its spin about the centre.
+      const vx = velocity.x + spin.y * rz - spin.z * ry;
+      const vz = velocity.z + spin.x * ry - spin.y * rx;
+      // The wheel's heading: the car's forward axis (-z) turned by its steering.
+      const angle = vehicle.wheelSteering(i) ?? 0;
+      const lx = -Math.sin(angle);
+      const lz = -Math.cos(angle);
+      // Rotate (lx, 0, lz) by the chassis rotation and keep the horizontal part.
+      const tx = 2 * (q.y * lz);
+      const ty = 2 * (q.z * lx - q.x * lz);
+      const tz = 2 * (-q.y * lx);
+      let fx = lx + q.w * tx + (q.y * tz - q.z * ty);
+      let fz = lz + q.w * tz + (q.x * ty - q.y * tx);
+      const length = Math.hypot(fx, fz) || 1;
+      fx /= length;
+      fz /= length;
+      const along = vx * fx + vz * fz;
+      const across = vx * fz - vz * fx;
+      const locked = controls.handbrake && controls.driving && !wheelLayout[i].front;
+      tyre.contact = tyre;
+      tyre.x = hit.x + physics.offset.x;
+      tyre.y = hit.y;
+      tyre.z = hit.z + physics.offset.z;
+      tyre.rolling = locked ? 0 : Math.abs(along);
+      // A locked wheel scrubs its whole ground speed; otherwise the sideways part, plus some of
+      // its rolling speed when braking hard enough to lock up now and then.
+      const lockup = Math.max(0, (pose.drivetrain.braking - 0.7) / 0.3);
+      tyre.slip = locked ? Math.hypot(along, across) : Math.abs(across) + lockup * 0.35 * Math.abs(along);
+      const limit = (vehicle.wheelSuspensionForce(i) ?? 0) * step * surfaceSlip[i];
+      tyre.grip = limit > 0 ? Math.min(1.5, Math.hypot(vehicle.wheelForwardImpulse(i) ?? 0, vehicle.wheelSideImpulse(i) ?? 0) / limit) : 0;
+    }
   }
 
   const actor = {
@@ -113,13 +169,17 @@ export function createCarBody(physics, car, groundY, wheelLayout, seed, region) 
         const rearLocked = handbrake && !wheel.front;
         // A parked car holds all four wheels.
         const parked = !controls.driving;
+        tyres[i].paved = Boolean(paved);
         const slip = rearLocked ? (paved ? 0.70 : 0.56) : (paved ? 1.85 : 1.05);
+        surfaceSlip[i] = parked ? 1.85 : slip;
         const sideGrip = rearLocked ? (paved ? 0.22 : 0.16) : (paved ? 1.12 : 0.78);
         vehicle.setWheelFrictionSlip(i, parked ? 1.85 : slip);
         vehicle.setWheelSideFrictionStiffness(i, parked ? 1.12 : sideGrip);
         vehicle.setWheelSteering(i, wheel.front ? steering : 0);
         vehicle.setWheelEngineForce(i, handbrake ? 0 : drivetrain.force * (wheel.front ? 0.20 : 0.30));
-        const serviceBrake = drivetrain.brake * (wheel.front ? 1.14 : 0.86);
+        // Full braking stops at about 0.9 g on asphalt and 0.65 g on sand and gravel.
+        const surfaceBrake = drivetrain.braking ? (paved ? PAVED_BRAKE : LOOSE_BRAKE) : 1;
+        const serviceBrake = drivetrain.brake * surfaceBrake * (wheel.front ? 1.14 : 0.86);
         vehicle.setWheelBrake(i, parked ? 220 : rearLocked ? Math.max(145, serviceBrake) : serviceBrake);
       }
       vehicle.updateVehicle(step, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC);
@@ -134,10 +194,11 @@ export function createCarBody(physics, car, groundY, wheelLayout, seed, region) 
       }
     },
 
-    afterStep() {
+    afterStep(step) {
       if (!active) return;
       const location = physics.toWorld(chassis.translation());
       const velocity = chassis.linvel();
+      measureTyres(step, velocity);
       pose.x = location.x;
       pose.y = location.y;
       pose.z = location.z;
@@ -162,6 +223,7 @@ export function createCarBody(physics, car, groundY, wheelLayout, seed, region) 
 
   return {
     pose,
+    tyres,
     controls,
     collider,
     get active() { return active; },
@@ -216,6 +278,7 @@ export function createRapierDrive(car, groundY, wheelLayout, seed, region) {
   const body = createCarBody(physics, car, groundY, wheelLayout, seed, region);
   body.controls.driving = true;
   return {
+    tyres: body.tyres,
     step(delta, throttle, steer, chunks, handbrake = false) {
       Object.assign(body.controls, { throttle, steer, handbrake });
       physics.sync([body.pose], chunks);

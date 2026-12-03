@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=dialogs-1">
+  <link rel="stylesheet" href="./src/style.css?v=tyre-marks-1">
   <script type="importmap">
     {
       "imports": {
@@ -127,6 +127,12 @@
               <option value="sparse">Sparse grass</option>
               <option value="dense">Dense grass (slower)</option>
             </select>
+            <label for="car-effects-setting">Car effects</label>
+            <select id="car-effects-setting">
+              <option value="off">Off</option>
+              <option value="marks">Tyre marks</option>
+              <option value="marks-dust">Tyre marks, dust and smoke</option>
+            </select>
             <label for="foliage-setting">Foliage</label>
             <select id="foliage-setting">
               <option value="simple">Simple (fast)</option>
@@ -239,6 +245,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=dialogs-1"></script>
+  <script type="module" src="./src/main.js?v=tyre-marks-1"></script>
 </body>
 </html>

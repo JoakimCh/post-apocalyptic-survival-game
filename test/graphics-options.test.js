@@ -69,3 +69,13 @@ test('distant trees are off by default and remembered when turned on', () => {
   saveGraphics({ ...loadGraphics(storage), distantTrees: true }, storage);
   assert.equal(loadGraphics(storage).distantTrees, true);
 });
+
+test('car effects default to marks, dust and smoke, and unknown values fall back', () => {
+  const store = new Map();
+  const storage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  assert.equal(loadGraphics(storage).carEffects, 'marks-dust');
+  saveGraphics({ ...loadGraphics(storage), carEffects: 'marks' }, storage);
+  assert.equal(loadGraphics(storage).carEffects, 'marks');
+  saveGraphics({ ...loadGraphics(storage), carEffects: 'sparkles' }, storage);
+  assert.equal(loadGraphics(storage).carEffects, 'marks-dust');
+});
