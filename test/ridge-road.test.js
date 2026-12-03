@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { mosaicDistrictAt } from '../src/mosaic-layout.js';
 import { ridgeRoadPlan } from '../src/ridge-road.js';
 import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from '../src/road-navigation.js';
-import { CHUNK_SIZE, REGION_SIZE, buildChunk, meshHeight, terrainAt } from '../src/terrain.js';
+import { CHUNK_SIZE, REGION_SIZE, buildChunk, meshHeight, terrainAt, worldAtRegion } from '../src/terrain.js';
 import { createWorldDefinition } from '../src/world-definition.js';
 
 const seed = 20261201;
@@ -37,7 +37,14 @@ test('ridge roads cross two cells between opposite valleys and meet both highway
     }
     const height = point => terrainAt(point.x, point.z, seed, world).height;
     const valley = Math.max(height(entry), height(exit));
-    assert.ok(height(center) > valley + 72);
+    const summit = height(center);
+    assert.ok(summit > valley + 230);
+    // The high road belongs to a broad mountain crest, rather than a deep narrow cut.
+    for (const offset of [-0.09, 0.09]) {
+      const nearby = worldAtRegion(center.u + (plan.acrossX ? 0 : offset),
+        center.v + (plan.acrossX ? offset : 0), seed);
+      assert.ok(Math.abs(height(nearby) - summit) < 24);
+    }
     const meshes = new Map();
     let previous;
     for (let i = 1; i < points.length; i++) {

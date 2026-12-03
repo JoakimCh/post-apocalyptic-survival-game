@@ -1,6 +1,6 @@
-import { mosaicRoadOpen } from './mosaic-layout.js?v=map-names-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=map-names-1';
-import { randomAt } from './terrain-noise.js?v=map-names-1';
+import { mosaicRoadOpen } from './mosaic-layout.js?v=switchback-mountain-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=switchback-mountain-1';
+import { randomAt } from './terrain-noise.js?v=switchback-mountain-1';
 
 // Each city's profile (the variables in docs/city-plan.md) and its street plan, rolled from the seed.
 // Worker-safe: no three.js, and no terrain import (terrain.js reads the city sites).

@@ -1,9 +1,9 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=map-names-1';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=map-names-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=map-names-1';
-import { projectRidgeRoad, ridgeRoadPlan, ridgeRoadSection } from './ridge-road.js?v=map-names-1';
-import { pointToStreet } from './city-plan.js?v=map-names-1';
-import { cityAtWorld, cityInCell } from './world-definition.js?v=map-names-1';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=switchback-mountain-1';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=switchback-mountain-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=switchback-mountain-1';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=switchback-mountain-1';
+import { pointToStreet } from './city-plan.js?v=switchback-mountain-1';
+import { cityAtWorld, cityInCell } from './world-definition.js?v=switchback-mountain-1';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
@@ -152,42 +152,31 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     height = mix(height, cityGrade(city, seed), cityBlend);
   }
   if (plan) {
-    const section = ridgeRoadSection(plan, plan.acrossX ? u : v);
-    if (section) {
-      const progress = section.along / plan.length;
-      const crest = traverseClimb(progress);
-      const center = plan.flank + 0.5;
-      const side = section.cross < center ? 1 : -1;
-      const outerLane = side > 0 ? plan.flank : plan.flank + 1;
-      const depth = ((plan.acrossX ? v : u) - outerLane) * side;
-      const roadDepth = (section.cross - outerLane) * side;
-      if (crest > 0 && depth >= 0 && depth < roadDepth) {
-        // Keep the outer face below the bench near the crest. The exposed side can
-        // see down to the valley even where the original ridge had a lower spur.
-        const downslope = (roadDepth - depth) * REGION_SIZE;
-        const face = blend(0.035, 0.17, Math.abs(section.cross - center));
-        const rim = face * blend(13, 54, downslope) * blend(28, 100, depth * REGION_SIZE) * blend(0.1, 0.55, crest);
-        const limit = floor + (plan.rise * crest) * (depth / roadDepth) ** 0.8 + 8 * detail;
-        height = mix(height, Math.min(height, limit), rim);
-      }
-    }
-    if (ridgeRoad && ridgeRoad.distance < 95) {
-      const [entry, exit] = ridgeRoadGrades(plan, seed, region);
-      const progress = ridgeRoad.along / plan.length;
-      const crest = traverseClimb(progress);
-      const grade = mix(entry, exit, blend(0, 1, progress)) +
-        crest * (plan.rise + 6 * Math.sin(TAU * 2.3 * progress + traverse.phase));
-      const cross = plan.acrossX ? ridgeRoad.v : ridgeRoad.u;
-      const eastFace = blend(plan.flank + 0.40, plan.flank + 0.60, cross);
-      const outer = ridgeRoad.across * (plan.acrossX ? 1 : -1) > 0 ? eastFace : 1 - eastFace;
-      const rockCut = (1 - outer) * blend(10, 55, height - grade);
-      const width = mix(94, 47, rockCut);
-      const crossSlope = outer * 0.27 * crest * Math.max(0, ridgeRoad.distance - ROAD_BED_HALF_WIDTH);
-      const bed = 1 - blend(ROAD_BED_HALF_WIDTH + 2, ROAD_BED_HALF_WIDTH + 9, ridgeRoad.distance);
-      const cut = (1 - blend(ROAD_BED_HALF_WIDTH, width, ridgeRoad.distance)) *
-        blend(12, 210, ridgeRoad.clearance);
+    const [entry, exit] = ridgeRoadGrades(plan, seed, region);
+    const along = plan.acrossX ? u : v;
+    const cross = (plan.acrossX ? v : u) - plan.flank;
+    const progress = ridgeRoadAlongAt(plan, along) / plan.length;
+    const lift = switchbackLift(plan, progress);
+
+    // The whole massif rises with the switchbacks. A broad crown ties neighbouring
+    // runs into the same hillside and steep flanks fall away to the perimeter roads.
+    const side = Math.min(cross, 1 - cross);
+    const edge = blend(13, 90, valleyDistance) * (1 - cityBlend);
+    const flankWidth = 0.18 + 0.035 * noise(x / 300, z / 300, seed ^ 0x574c7);
+    const flank = blend(0, flankWidth, side);
+    const crown = 1 - 0.026 * (2 * cross - 1) ** 2;
+    const texture = 18 * (noise(x / 185, z / 185, seed ^ 0x2b174) - 0.5) + 8 * (detail - 0.625);
+    const roughness = blend(15, 104, lift) * texture;
+    const valleyFloor = mix(entry, exit, blend(0, 1, progress));
+    const massif = mix(floor, valleyFloor + crown * lift + roughness, flank);
+    height = mix(height, massif, edge);
+
+    if (ridgeRoad && ridgeRoad.distance < 40) {
+      const roadProgress = ridgeRoad.along / plan.length;
+      const grade = mix(entry, exit, blend(0, 1, roadProgress)) + switchbackLift(plan, roadProgress);
+      const bench = 1 - blend(ROAD_BED_HALF_WIDTH + 2, 40, ridgeRoad.distance);
       const junction = blend(ROAD_HALF_WIDTH, ROAD_BED_HALF_WIDTH + 2, valleyDistance);
-      height = mix(height, grade - crossSlope, Math.max(bed, cut) * junction);
+      height = mix(height, grade, bench * junction);
     }
   }
   let submerged = false;
@@ -207,7 +196,10 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
       ? { ...ridgeRoad, half: ROAD_HALF_WIDTH, lined: true } : street };
 }
 
-const traverseClimb = progress => climbRamp((Math.min(progress, 1 - progress) - 0.018) / 0.39);
+function switchbackLift(plan, progress) {
+  const crest = climbRamp((Math.min(progress, 1 - progress) - 0.02) / 0.445);
+  return crest * (plan.rise + 5 * Math.sin(TAU * 2.3 * progress + plan.phase));
+}
 
 const ridgeGrades = new WeakMap();
 function ridgeRoadGrades(plan, seed, region) {

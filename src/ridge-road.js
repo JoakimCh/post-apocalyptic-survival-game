@@ -1,5 +1,5 @@
-import { mountainRelief } from './terrain-noise.js?v=map-names-1';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=map-names-1';
+import { mountainRelief } from './terrain-noise.js?v=switchback-mountain-1';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=switchback-mountain-1';
 
 const SEGMENTS = 192;
 const TURN_POINTS = [
@@ -53,24 +53,22 @@ export function ridgeRoadPlan(traverse, seed) {
     }
     points.push({ ...p, along: length, mapAlong: mapLength });
   }
-  const { x, z } = points[SEGMENTS / 2];
-  const rise = Math.max(85, Math.min(123, 0.75 * mountainRelief(x, z, seed)));
-  const plan = { acrossX, start, end, points, length, mapLength, rise, flank };
+  // Give longer approaches room for a taller crest while limiting the road's grade.
+  const rise = Math.min(266 + 32 * (0.5 + 0.5 * Math.cos(phase)), 0.064 * length);
+  const plan = { acrossX, start, end, points, length, mapLength, rise, flank, phase };
   plans.set(traverse, plan);
   return plan;
 }
 
-export function ridgeRoadSection(plan, coordinate) {
+export function ridgeRoadAlongAt(plan, coordinate) {
   const index = (coordinate - plan.start) / (plan.end - plan.start) * SEGMENTS;
-  if (index <= 0 || index >= SEGMENTS) return null;
+  if (index <= 0) return 0;
+  if (index >= SEGMENTS) return plan.length;
   const i = Math.floor(index);
   const a = plan.points[i];
   const b = plan.points[i + 1];
   const t = index - i;
-  return {
-    along: lerp(a.along, b.along, t),
-    cross: plan.acrossX ? lerp(a.v, b.v, t) : lerp(a.u, b.u, t),
-  };
+  return lerp(a.along, b.along, t);
 }
 
 // Projection in world metres keeps the road width consistent through bends.
