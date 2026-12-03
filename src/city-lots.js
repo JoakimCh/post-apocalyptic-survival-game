@@ -1,5 +1,5 @@
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=towns-5';
-import { worldCities } from './world-definition.js?v=towns-5';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=towns-6';
+import { worldCities } from './world-definition.js?v=towns-6';
 
 // Lots and buildings along each settlement's streets (step 3 of docs/city-plan.md). Worker-safe.
 //
@@ -25,14 +25,26 @@ const TYPES = {
   house: { width: [8, 11], length: [8, 10], setback: 5, sign: false },
   shop: { width: [9, 14], length: [12, 16], setback: 2.5, sign: 'wall' },
   warehouse: { width: [22, 30], length: [18, 24], setback: 9 },
-  church: { width: [14, 18], length: [11, 14], setback: 6, sign: false, most: { hamlet: 0, town: 1, city: 3 } },
-  school: { width: [30, 38], length: [12, 14], setback: 7, most: { hamlet: 0, town: 1, city: 3 } },
+  church: { width: [14, 18], length: [11, 14], setback: 6, sign: false },
+  school: { width: [30, 38], length: [12, 14], setback: 7 },
 };
-// Each district's types. Hamlets and towns build few apartment blocks.
+// The most of each one-off type a settlement builds, by size: one fuel stop, motel, church and
+// school, and a second diner only in a city. Hamlets have no church or school.
+export const TYPE_LIMITS = {
+  fuel: { hamlet: 1, town: 1, city: 1 },
+  motel: { hamlet: 1, town: 1, city: 1 },
+  diner: { hamlet: 1, town: 1, city: 2 },
+  church: { hamlet: 0, town: 1, city: 1 },
+  school: { hamlet: 0, town: 1, city: 1 },
+};
+// Each district's types. Hamlets and towns build few apartment blocks. Once the one-off types
+// reach their limits, commercial streets fill with shops, flats and houses, and the edges with
+// houses and warehouses.
 const DISTRICT_TYPES = {
   residential: size => [['house', 1], ['apartments', { hamlet: 0.05, town: 0.25, city: 0.6 }[size]]],
-  commercial: () => [['shop', 0.45], ['diner', 0.25], ['motel', 0.15], ['fuel', 0.15]],
-  roadside: () => [['fuel', 0.4], ['motel', 0.25], ['diner', 0.2], ['shop', 0.15]],
+  commercial: size => [['shop', 0.45], ['diner', 0.25], ['motel', 0.15], ['fuel', 0.15],
+    ['apartments', { hamlet: 0, town: 0.1, city: 0.3 }[size]], ['house', { hamlet: 0.2, town: 0.15, city: 0.05 }[size]]],
+  roadside: () => [['fuel', 0.4], ['motel', 0.25], ['diner', 0.2], ['shop', 0.15], ['house', 0.12], ['warehouse', 0.08]],
   industrial: () => [['works', 0.5], ['warehouse', 0.5]],
   civic: () => [['church', 0.35], ['school', 0.35], ['apartments', 0.3]],
 };
@@ -148,9 +160,10 @@ export function cityLots(world, city) {
           (main ? { commercial: 2.5, roadside: 1.5, industrial: 0.3 }[name] ?? 1 : 1) *
           (distance > 0.65 ? { industrial: 2, commercial: 0.6 }[name] ?? 1 : name === 'industrial' ? 0.5 : 1)]);
         const district = weighted(r(1), districts);
-        // A type at its limit (churches, schools) gives way to the district's other types.
-        const type = weighted(r(2), DISTRICT_TYPES[district](profile.size)
-          .filter(([kind]) => (built[kind] ?? 0) < (TYPES[kind].most?.[profile.size] ?? Infinity)));
+        // A type at its limit gives way to the district's other types.
+        const open = DISTRICT_TYPES[district](profile.size)
+          .filter(([kind]) => (built[kind] ?? 0) < (TYPE_LIMITS[kind]?.[profile.size] ?? Infinity));
+        const type = open.length ? weighted(r(2), open) : 'house';
         const spec = TYPES[type];
         const width = Math.round(spec.width[0] + (spec.width[1] - spec.width[0]) * r(3));
         const length = Math.round(spec.length[0] + (spec.length[1] - spec.length[0]) * r(4));
@@ -226,7 +239,8 @@ function fit({ seed, world, r, type, spec, width, length, centre, backX, backZ, 
   const building = {
     type, width, length, storeys, x: centre.x, z: centre.z, backX, backZ, y,
     foundation: y - low + 0.32, variant: Math.floor(r(10) * 4), detail: r(11),
-    ...(spec.sign !== undefined && { sign: spec.sign }),
+    // About a third of shops still carry a STORE sign; the rest have a plain false front.
+    ...(spec.sign !== undefined && { sign: spec.sign === 'wall' && r(13) > 0.35 ? false : spec.sign }),
     modular: { door, style, damaged: r(12) < 0.25 + profile.condition * 0.6, approachY: Math.max(approachY, -0.9) },
   };
   if (type === 'fuel') {

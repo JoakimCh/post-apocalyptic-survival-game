@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cityLotClearing, cityLots, cityLotsForChunk } from '../src/city-lots.js';
+import { cityLotClearing, cityLots, cityLotsForChunk, TYPE_LIMITS } from '../src/city-lots.js';
 import { createModularBuilding, modularStoreyHeights, STOREY_HEIGHT, TOWN_BUILDING_TYPES } from '../src/modular-building.js';
 import { roadsideColliders } from '../src/roadside-sites.js';
 import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt } from '../src/terrain.js';
@@ -77,15 +77,16 @@ test('town buildings stack storeys with a flight of stairs between each, and col
   assert.ok(colliders.every(part => Number.isFinite(part.x) && Number.isFinite(part.y) && part.width > 0));
 });
 
-test('houses, shops, warehouses, churches and schools fill the districts, with few landmarks', () => {
+test('houses, shops, warehouses, churches and schools fill the districts, with one of each service', () => {
   const counts = {};
   for (const city of worldCities(world)) {
     const built = {};
     for (const site of [...cityLots(world, city).values()].flat()) {
       for (const building of site.buildings) built[building.type] = (built[building.type] ?? 0) + 1;
     }
-    const most = { hamlet: 0, town: 1, city: 3 }[city.profile.size];
-    assert.ok((built.church ?? 0) <= most && (built.school ?? 0) <= most, `${city.name} ${JSON.stringify(built)}`);
+    for (const [type, limits] of Object.entries(TYPE_LIMITS)) {
+      assert.ok((built[type] ?? 0) <= limits[city.profile.size], `${city.name} ${type} ${JSON.stringify(built)}`);
+    }
     for (const [type, count] of Object.entries(built)) counts[type] = (counts[type] ?? 0) + count;
   }
   for (const type of TOWN_BUILDING_TYPES) assert.ok(counts[type] > 0, type);

@@ -74,10 +74,12 @@ In abandoned cities, `law` can instead give a pre-collapse police station: a lar
 4. **Street dressing.** Lamps, sidewalks, wrecks, fences, rubble, drifts and trees, scaled by the profile's `condition`, `sand`, `greenery` and `power`. The city lighting already keeps only the nearest 8 lamps lit, so many cities cost no more than one.
 5. **New building types and landmarks.** Five town types are in (`TOWN_BUILDING_TYPES` in `modular-building.js`), each with its own windows, roof and furnishings:
    - **House**: one or two storeys, a pitched roof with stepped gable ends, a front porch. Residential districts, with apartment blocks mostly in cities.
-   - **Shop**: one to three storeys, display windows, a raised false front with a STORE sign, and an awning on most. Commercial and roadside districts.
+   - **Shop**: one to three storeys, display windows, a raised false front (about a third with a STORE sign), and an awning on most. Commercial and roadside districts.
    - **Warehouse**: one tall storey, roller doors stuck part way down, high windows. Industrial districts, with the works.
-   - **Church**: one tall storey, tall narrow windows, a pitched roof, a bell tower at the front corner, pews. At most one per town and three per city.
-   - **School**: two storeys (three in cities), rows of classroom windows, an entrance canopy, a flagpole, desks. Same limit as churches.
+   - **Church**: one tall storey, tall narrow windows, a pitched roof, a bell tower at the front corner, pews.
+   - **School**: two storeys (three in cities), rows of classroom windows, an entrance canopy, a flagpole, desks.
+
+   Every settlement has at most one fuel stop, motel, church and school, and one diner (two in a city); hamlets have no church or school (`TYPE_LIMITS` in `city-lots.js`). Once these are built, their lots go to shops, flats, houses and warehouses.
 
    Houses, shops, churches, diners and motels can be timber (painted boards); the rest are brick or concrete. The landmarks in the table are still to come.
 6. **Distance and performance.** The plain far batches are in place (step 3). [Building performance](building-performance.md) has the benchmark, its results on a desktop and a phone, and the open choices: shared designs or modules in `BatchedMesh`, hidden faces, a middle level of detail.

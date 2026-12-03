@@ -1,4 +1,4 @@
-import { randomAt } from './terrain.js?v=towns-5';
+import { randomAt } from './terrain.js?v=towns-6';
 
 const HOURS_PER_DAY = 24;
 export const REAL_MS_PER_DAY = 360_000;
