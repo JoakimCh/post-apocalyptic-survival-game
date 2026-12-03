@@ -1,8 +1,8 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=city-roads-3';
-import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=city-roads-3';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=city-roads-3';
-import { pointToStreet } from './city-plan.js?v=city-roads-3';
-import { cityAtWorld, cityInCell } from './world-definition.js?v=city-roads-3';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=map-names-1';
+import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=map-names-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=map-names-1';
+import { pointToStreet } from './city-plan.js?v=map-names-1';
+import { cityAtWorld, cityInCell } from './world-definition.js?v=map-names-1';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };

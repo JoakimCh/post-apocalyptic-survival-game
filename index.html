@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=city-roads-3">
+  <link rel="stylesheet" href="./src/style.css?v=map-names-1">
   <script type="importmap">
     {
       "imports": {
@@ -184,14 +184,14 @@
         <output id="map-status"></output>
         <button type="button" id="map-close" class="photo-button" autofocus>Close</button>
       </header>
-      <canvas id="map-canvas" tabindex="0" aria-label="World grid showing state borders, roads, water, and city sites"></canvas>
+      <canvas id="map-canvas" tabindex="0" aria-label="World grid showing state borders, roads, water, and cities"></canvas>
       <div class="map-controls">
         <button type="button" id="map-minus" class="photo-button" aria-label="Zoom out">−</button>
         <button type="button" id="map-plus" class="photo-button" aria-label="Zoom in">+</button>
         <button type="button" id="map-center" class="photo-button">Center on me</button>
         <button type="button" id="map-states" class="photo-button">All states</button>
-        <select id="map-destinations" aria-label="Choose a city site">
-          <option value="">Choose a city site</option>
+        <select id="map-destinations" aria-label="Choose a city">
+          <option value="">Choose a city</option>
         </select>
         <button type="button" id="map-clear" class="photo-button" disabled>Clear waypoint</button>
         <button type="button" id="map-teleport" class="photo-button" disabled title="Developer fast travel: reloads the world at the waypoint">Teleport</button>
@@ -201,7 +201,7 @@
         <span class="map-road-key">Road</span>
         <span class="map-route-key">Route</span>
         <span class="map-water-key">Water</span>
-        <span class="map-city-key">City site</span>
+        <span class="map-city-key">City</span>
         <span class="map-player-key">You</span>
       </div>
     </div>
@@ -245,6 +245,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=city-roads-3"></script>
+  <script type="module" src="./src/main.js?v=map-names-1"></script>
 </body>
 </html>

@@ -1,51 +1,51 @@
-import { createCityLighting } from './city-lighting.js?v=city-roads-3';
-import { createCityLampUniforms } from './city-lamps.js?v=city-roads-3';
-import { cityGallery } from './city-gallery.js?v=city-roads-3';
-import { Foreground } from './foreground.js?v=city-roads-3';
-import { createCarHeadlights } from './car-headlights.js?v=city-roads-3';
-import { createWorldDefinition } from './world-definition.js?v=city-roads-3';
-import { createWorldMap } from './world-map.js?v=city-roads-3';
-import { createRoadsideModels } from './roadside-models.js?v=city-roads-3';
-import { roadsideStopAt } from './roadside-sites.js?v=city-roads-3';
-import { createMosaicWater } from './mosaic-features.js?v=city-roads-3';
+import { createCityLighting } from './city-lighting.js?v=map-names-1';
+import { createCityLampUniforms } from './city-lamps.js?v=map-names-1';
+import { cityGallery } from './city-gallery.js?v=map-names-1';
+import { Foreground } from './foreground.js?v=map-names-1';
+import { createCarHeadlights } from './car-headlights.js?v=map-names-1';
+import { createWorldDefinition } from './world-definition.js?v=map-names-1';
+import { createWorldMap } from './world-map.js?v=map-names-1';
+import { createRoadsideModels } from './roadside-models.js?v=map-names-1';
+import { roadsideStopAt } from './roadside-sites.js?v=map-names-1';
+import { createMosaicWater } from './mosaic-features.js?v=map-names-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=city-roads-3';
-import { createTerrainMaterials } from './surface.js?v=city-roads-3';
-import { createVegetation } from './vegetation.js?v=city-roads-3';
-import { createAtmosphere } from './sky.js?v=city-roads-3';
-import { createDistantTerrain } from './distant-terrain.js?v=city-roads-3';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=city-roads-3';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=city-roads-3';
-import { createVehicleModels } from './vehicle-models.js?v=city-roads-3';
-import { createCarAudio } from './car-audio.js?v=city-roads-3';
-import { createDrivetrain } from './drivetrain.js?v=city-roads-3';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=city-roads-3';
-import { createTerrainScene } from './terrain-scene.js?v=city-roads-3';
-import { createExplorerInput } from './input.js?v=city-roads-3';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=city-roads-3';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=city-roads-3';
-import { createBlobShadow } from './blob-shadows.js?v=city-roads-3';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=city-roads-3';
-import { createSurvivor } from './survivor-model.js?v=city-roads-3';
-import { createSurvivorAnimator } from './survivor-animation.js?v=city-roads-3';
-import { createSurvivorController } from './survivor-controller.js?v=city-roads-3';
-import { createDog } from './dog-model.js?v=city-roads-3';
-import { createDogAnimator } from './dog-animation.js?v=city-roads-3';
-import { createDogController } from './dog-controller.js?v=city-roads-3';
-import { createSkeletons } from './skeletons.js?v=city-roads-3';
-import { createScavengerBirds } from './scavenger-birds.js?v=city-roads-3';
-import { createTumbleweeds } from './tumbleweeds.js?v=city-roads-3';
-import { createTyreMarks } from './tyre-marks.js?v=city-roads-3';
-import { createCarDust } from './car-dust.js?v=city-roads-3';
-import { createTreeImpostors } from './tree-impostors.js?v=city-roads-3';
-import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=city-roads-3';
-import { findCarSpot } from './car-summon.js?v=city-roads-3';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=city-roads-3';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=city-roads-3';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=map-names-1';
+import { createTerrainMaterials } from './surface.js?v=map-names-1';
+import { createVegetation } from './vegetation.js?v=map-names-1';
+import { createAtmosphere } from './sky.js?v=map-names-1';
+import { createDistantTerrain } from './distant-terrain.js?v=map-names-1';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=map-names-1';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=map-names-1';
+import { createVehicleModels } from './vehicle-models.js?v=map-names-1';
+import { createCarAudio } from './car-audio.js?v=map-names-1';
+import { createDrivetrain } from './drivetrain.js?v=map-names-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=map-names-1';
+import { createTerrainScene } from './terrain-scene.js?v=map-names-1';
+import { createExplorerInput } from './input.js?v=map-names-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=map-names-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=map-names-1';
+import { createBlobShadow } from './blob-shadows.js?v=map-names-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=map-names-1';
+import { createSurvivor } from './survivor-model.js?v=map-names-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=map-names-1';
+import { createSurvivorController } from './survivor-controller.js?v=map-names-1';
+import { createDog } from './dog-model.js?v=map-names-1';
+import { createDogAnimator } from './dog-animation.js?v=map-names-1';
+import { createDogController } from './dog-controller.js?v=map-names-1';
+import { createSkeletons } from './skeletons.js?v=map-names-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=map-names-1';
+import { createTumbleweeds } from './tumbleweeds.js?v=map-names-1';
+import { createTyreMarks } from './tyre-marks.js?v=map-names-1';
+import { createCarDust } from './car-dust.js?v=map-names-1';
+import { createTreeImpostors } from './tree-impostors.js?v=map-names-1';
+import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=map-names-1';
+import { findCarSpot } from './car-summon.js?v=map-names-1';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=map-names-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=map-names-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=city-roads-3';
+} from './explorer-url.js?v=map-names-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -287,10 +287,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=city-roads-3');
+    vehiclePhysics = await import('./rapier-driving.js?v=map-names-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=city-roads-3');
-    const { plantColliders } = await import('./plant-colliders.js?v=city-roads-3');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=map-names-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=map-names-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -1476,7 +1476,7 @@ function start() {
       clock.textContent = clockLabel(worldHour);
       time.setAttribute('aria-valuetext', clock.textContent);
       if (document.activeElement !== time) time.value = Math.floor(hourOfDay(worldHour) * 4) / 4;
-      const landform = ground.submerged ? 'Reservoir' : ground.city && ground.site >= 0.99 ? 'City site'
+      const landform = ground.submerged ? 'Reservoir' : ground.city && ground.site >= 0.99 ? 'Town'
         : ground.site >= 0.99 ? 'Settlement shelf' : ground.upland < 0.15 ? 'Valley floor' : 'Highlands';
       const scaleNote = graphics.resolution === 'auto' && resolution.scale < pixelRatio ? ` · ${Math.round(resolution.scale / pixelRatio * 100)}% resolution` : '';
       stats.textContent = stream.active.size

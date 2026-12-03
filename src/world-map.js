@@ -1,15 +1,15 @@
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=city-roads-3';
-import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=city-roads-3';
-import { createMinimap } from './minimap.js?v=city-roads-3';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=city-roads-3';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=city-roads-3';
-import { roadsideStopAt } from './roadside-sites.js?v=city-roads-3';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=city-roads-3';
-import { stateAt, worldCities } from './world-definition.js?v=city-roads-3';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=map-names-1';
+import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=map-names-1';
+import { createMinimap } from './minimap.js?v=map-names-1';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=map-names-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirAt, reservoirOutline } from './mosaic-layout.js?v=map-names-1';
+import { roadsideStopAt } from './roadside-sites.js?v=map-names-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=map-names-1';
+import { stateAt, worldCities } from './world-definition.js?v=map-names-1';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
-const RELIEF_WORKER = new URL('./map-worker.js?v=city-roads-3', import.meta.url);
+const RELIEF_WORKER = new URL('./map-worker.js?v=map-names-1', import.meta.url);
 // Relief tiles are built in a worker and kept, so panning back is instant.
 const MIN_LEVEL = -2;
 const MAX_LEVEL = 4;
@@ -55,8 +55,8 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
   const cellKey = (u, v) => `${Math.floor(u)},${Math.floor(v)}`;
   const known = point => visited.has(cellKey(point.u, point.v));
   const galleryCity = cityGallerySite(definition);
-  const cityName = city => city.id === galleryCity?.id ? city.name + ' · Building gallery'
-    : known(city) ? city.name : 'City site';
+  // A development build: every city shows its name, visited or not.
+  const cityName = city => city.id === galleryCity?.id ? city.name + ' · Building gallery' : city.name;
 
   function districtVisited(dx, dz) {
     for (let row = 0; row < DISTRICT_SIZE; row++) {
@@ -275,10 +275,18 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
     }
     for (const state of states) {
       if (state.right < left || state.left > right || state.bottom < top || state.top > bottom) continue;
-      context.lineWidth = 2;
-      context.strokeStyle = '#d7ad62';
-      context.setLineDash([7, 4]);
-      context.strokeRect(px(state.left), py(state.top), (state.right - state.left) * zoom, (state.bottom - state.top) * zoom);
+      // A light wash inside, then a dark casing under a bright dashed line, so the border reads
+      // over both pale flats and dark mountains.
+      const box = [px(state.left), py(state.top), (state.right - state.left) * zoom, (state.bottom - state.top) * zoom];
+      context.fillStyle = 'rgba(255, 214, 140, 0.08)';
+      context.fillRect(...box);
+      context.lineWidth = 5;
+      context.strokeStyle = 'rgba(30, 22, 12, 0.75)';
+      context.strokeRect(...box);
+      context.lineWidth = 2.5;
+      context.strokeStyle = '#ffd27a';
+      context.setLineDash([9, 4]);
+      context.strokeRect(...box);
       context.setLineDash([]);
       if (zoom >= 20) {
         context.font = 'bold 13px system-ui';

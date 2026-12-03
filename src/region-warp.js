@@ -1,4 +1,4 @@
-import { noise } from './terrain-noise.js?v=city-roads-3';
+import { noise } from './terrain-noise.js?v=map-names-1';
 
 // The warp between world space and the Mosaic's region space. In region space the highways run
 // along whole numbers of REGION_SIZE; in the world they wind, and regions drift and bend.
