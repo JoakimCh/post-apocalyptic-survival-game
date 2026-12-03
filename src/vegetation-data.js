@@ -1,6 +1,6 @@
-import { roadsideClearing } from './roadside-sites.js?v=grass-1';
-import { scatterGroundCover } from './ground-cover.js?v=grass-1';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=grass-1';
+import { roadsideClearing } from './roadside-sites.js?v=desert-plants-1';
+import { scatterGroundCover } from './ground-cover.js?v=desert-plants-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=desert-plants-1';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
@@ -18,6 +18,8 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
   const cacti = [];
   const bushes = [];
   const leafyTrees = [];
+  const succulents = [];
+  const deadwood = [];
   for (let row = 0; row < CELLS; row++) {
     for (let col = 0; col < CELLS; col++) {
       const cellX = cx * CELLS + col;
@@ -71,6 +73,27 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
         : 0;
       const shrubDensity = (0.02 + 0.30 * cover + 0.055 * patch ** 3 + 0.16 * washBank) * openGround *
         (0.35 + 1.3 * clump);
+      // Now and then a succulent or a piece of dead wood as well, at its own spot in the cell.
+      const extra = sample(0x3e11);
+      const succulentChance = (0.065 * (1 - green) * openGround * (terrain.upland < 0.7 ? 1 : 0.3) +
+        0.05 * rock * (1 - rock)) * (1 - washBed);
+      const deadwoodChance = (0.012 * (1 - green) + 0.05 * washBank + 0.02 * smoothstep(0.04, 0.4, terrain.upland)) *
+        openGround * (1 - terrain.site);
+      if (extra < succulentChance + deadwoodChance) {
+        const succulent = extra < succulentChance;
+        const ex = (col + sample(0x3e12)) * CELL_SIZE;
+        const ez = (row + sample(0x3e13)) * CELL_SIZE;
+        const pick = sample(0x3e15);
+        // Agave and yucca on rocky slopes, ocotillo on hillsides, prickly pear and yucca on the flats.
+        const variant = !succulent ? Math.floor(pick * PLANT_VARIANTS)
+          : rock > 0.3 || terrain.upland > 0.3 ? (pick < 0.55 ? 0 : pick < 0.8 ? 2 : 1)
+            : (pick < 0.4 ? 3 : pick < 0.65 ? 1 : pick < 0.85 ? 0 : 2);
+        const extraSize = (succulent ? 0.7 + 0.6 * sample(0x3e16) : 0.8 + 0.4 * sample(0x3e16));
+        if (!coarse || (succulent && extraSize >= 0.9)) {
+          (succulent ? succulents : deadwood).push(ex, meshHeight(positions, ex, ez, coarse) - 0.035, ez,
+            sample(0x3e17) * Math.PI * 2, extraSize, sample(0x3e18), variant);
+        }
+      }
       if (roll >= treeDensity + cactusDensity + shrubDensity) continue;
       const isTree = roll < treeDensity;
       const isCactus = !isTree && roll < treeDensity + cactusDensity;
@@ -101,6 +124,7 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
     scrub: clearOfRocks(scrub, rocks), snags: clearOfRocks(snags, rocks),
     rocks: Float32Array.from(rocks), cacti: clearOfRocks(cacti, rocks),
     bushes: clearOfRocks(bushes, rocks), leafyTrees: clearOfRocks(leafyTrees, rocks),
+    succulents: clearOfRocks(succulents, rocks), deadwood: clearOfRocks(deadwood, rocks),
     // Grass and stubble only matter close up, so distant tiles have none.
     grass: coarse ? EMPTY : clearOfRocks(scatterGroundCover(cx, cz, seed, positions, region, allowed,
       (x, z) => stops.some(site => roadsideClearing(site, x, z))), rocks),
@@ -139,14 +163,20 @@ export const BUSH = 5;
 export const LEAFY_TREE = 6;
 // Grass tufts and dry stubble (ground-cover.js): one level of detail, drawn only nearby.
 export const GRASS = 7;
-export const PLANT_GROUPS = 19;
+// Agave, yucca, ocotillo and prickly pear; fallen logs and stumps (desert-plants.js).
+export const SUCCULENT = 8;
+export const DEADWOOD = 9;
+export const PLANT_GROUPS = 25;
 const LOD_OFFSET = [0, 1, null, 2];
 
 // Instance batch group for a kind at a level of detail: 0-3 near, 4-6 mid, 7-9 far, 10 distant
-// rocks, 11 shadows, 12-14 bushes (near, mid, far), 15-17 leafy trees and 18 grass.
+// rocks, 11 shadows, 12-14 bushes (near, mid, far), 15-17 leafy trees, 18 grass, 19-21
+// succulents and 22-24 dead wood.
 export function plantGroup(kind, lod) {
   if (kind === SHADOW) return 11;
   if (kind === GRASS) return 18;
+  if (kind === SUCCULENT) return 19 + lod;
+  if (kind === DEADWOOD) return 22 + lod;
   if (kind === ROCK) return lod === 0 ? ROCK : 10;
   if (kind === BUSH) return 12 + lod;
   if (kind === LEAFY_TREE) return 15 + lod;
@@ -159,6 +189,7 @@ export function plantGroupInfo(group) {
   if (group === 10) return { kind: ROCK, lod: 1 };
   if (group === 11) return { kind: SHADOW, lod: 0 };
   if (group === 18) return { kind: GRASS, lod: 0 };
+  if (group >= 19) return { kind: group < 22 ? SUCCULENT : DEADWOOD, lod: (group - 19) % 3 };
   if (group >= 12) return { kind: group < 15 ? BUSH : LEAFY_TREE, lod: (group - 12) % 3 };
   const lod = group < 7 ? 1 : 2;
   return { kind: [SCRUB, SNAG, CACTUS][(group - 4) % 3], lod };
@@ -178,15 +209,18 @@ const tints = [
   (tone, variant) => variant < 2
     ? [0.115 + tone * 0.06, 0.155 + tone * 0.055, 0.045 + tone * 0.025]
     : [0.3 + tone * 0.1, 0.23 + tone * 0.08, 0.13 + tone * 0.05],
+  // Succulents and dead wood carry their own colours; vary the brightness a little.
+  tone => [0.85 + tone * 0.3, 0.85 + tone * 0.3, 0.85 + tone * 0.28],
+  tone => [0.8 + tone * 0.35, 0.8 + tone * 0.33, 0.8 + tone * 0.3],
 ];
 
 // Convert scattered plants into per-batch instance matrices (column-major), linear colours and sizes.
 // The worker does this once per chunk so the main thread only copies blocks when it rebatches.
 // Each batch is sorted largest first, so distance culling keeps a prefix.
-export function plantInstances({ scrub, snags, rocks = EMPTY, cacti = EMPTY, bushes = EMPTY, leafyTrees = EMPTY, grass = EMPTY },
-  coarse = false, positions = null) {
+export function plantInstances({ scrub, snags, rocks = EMPTY, cacti = EMPTY, bushes = EMPTY, leafyTrees = EMPTY, grass = EMPTY,
+  succulents = EMPTY, deadwood = EMPTY }, coarse = false, positions = null) {
   // Indexed by kind; SHADOW has no plants of its own.
-  const groups = [scrub, snags, rocks, cacti, EMPTY, bushes, leafyTrees, grass];
+  const groups = [scrub, snags, rocks, cacti, EMPTY, bushes, leafyTrees, grass, succulents, deadwood];
   // Coarse tiles are always distant, so their plants start at the far level of detail.
   const lod = coarse ? 2 : 0;
   const byBatch = new Map();
@@ -231,7 +265,7 @@ export function plantInstances({ scrub, snags, rocks = EMPTY, cacti = EMPTY, bus
     groups.forEach((data, kind) => {
       for (let i = 0; i < data.length; i += PLANT_STRIDE) {
         const size = data[i + 4];
-        if (kind === GRASS || ((kind === SCRUB || kind === BUSH) && size < 0.7)) continue;
+        if (!SHADOW_RADIUS[kind] || ((kind === SCRUB || kind === BUSH) && size < 0.7)) continue;
         shadows.push({ x: data[i], y: data[i + 1], z: data[i + 2], size, radius: SHADOW_RADIUS[kind] * size, kind });
       }
     });
@@ -253,7 +287,8 @@ export function plantInstances({ scrub, snags, rocks = EMPTY, cacti = EMPTY, bus
   }
   return batches;
 }
-const SHADOW_RADIUS = [0.75, 1.35, 1.05, 0.55, 0, 0.8, 2.3, 0];
+// Grass and lying dead wood get none.
+const SHADOW_RADIUS = [0.75, 1.35, 1.05, 0.55, 0, 0.8, 2.3, 0, 0.6, 0];
 const scatterRank = (x, z) => {
   const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
   return v - Math.floor(v);

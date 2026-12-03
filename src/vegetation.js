@@ -1,13 +1,14 @@
 import * as THREE from 'three';
-import { BUSH, CACTUS, GRASS, LEAFY_TREE, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=grass-1';
-import { tubeGeometry } from './plant-mesh.js?v=grass-1';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=grass-1';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=grass-1';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=grass-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=grass-1';
-import { applyLantern } from './lantern.js?v=grass-1';
-import { leafyGeometry, tuftGeometry } from './leafy-plants.js?v=grass-1';
-import { GROUND_COVER_DISTANCE, GROUND_COVER_SHARE } from './ground-cover.js?v=grass-1';
+import { BUSH, CACTUS, DEADWOOD, GRASS, LEAFY_TREE, SUCCULENT, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=desert-plants-1';
+import { tubeGeometry } from './plant-mesh.js?v=desert-plants-1';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=desert-plants-1';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=desert-plants-1';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=desert-plants-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=desert-plants-1';
+import { applyLantern } from './lantern.js?v=desert-plants-1';
+import { leafyGeometry, tuftGeometry } from './leafy-plants.js?v=desert-plants-1';
+import { deadwoodGeometry, succulentGeometry } from './desert-plants.js?v=desert-plants-1';
+import { GROUND_COVER_DISTANCE, GROUND_COVER_SHARE } from './ground-cover.js?v=desert-plants-1';
 
 // Plants switch to the mid shapes (no twigs, fewer sides) and then the far shapes (three-sided,
 // straightened side branches) at these distances from the camera's tile.
@@ -101,7 +102,8 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
   function plantMaterial(kind) {
     // Leafy plants hold bark and leaf colours per vertex, tinted per plant.
     const grass = kind === 'grass';
-    const material = new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: kind === 'leafy' || grass });
+    const material = new THREE.MeshStandardMaterial({ roughness: 1,
+      vertexColors: kind === 'leafy' || grass || kind === 'painted' });
     const sway = kind === 'plant' || kind === 'leafy' || grass;
     const rock = kind === 'rock' && patterns;
     material.customProgramCacheKey = () => `vegetation-${kind}-${rock ? 'textured' : 'plain'}`;
@@ -159,9 +161,12 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
   }
   // Shrubs and leafy plants sway. Dead trees and cacti are stiff, so they share the rigid material.
   const materials = { plant: plantMaterial('plant'), rigid: plantMaterial('rigid'), rock: plantMaterial('rock'),
-    leafy: plantMaterial('leafy'), grass: plantMaterial('grass'), shadow: contactShadowMaterial() };
+    leafy: plantMaterial('leafy'), grass: plantMaterial('grass'), painted: plantMaterial('painted'),
+    shadow: contactShadowMaterial() };
   const materialFor = kind => kind === SHADOW ? materials.shadow : kind === ROCK ? materials.rock
     : kind === GRASS ? materials.grass
+    // Succulents and dead wood are stiff and carry their own colours.
+    : kind === SUCCULENT || kind === DEADWOOD ? materials.painted
     : kind === BUSH || kind === LEAFY_TREE ? materials.leafy
     : kind === CACTUS || kind === SNAG ? materials.rigid : materials.plant;
   let shadowsEnabled = true;
@@ -172,6 +177,8 @@ export function createVegetation(seed, scene, { patterns = null } = {}) {
     const { kind, lod } = plantGroupInfo(group);
     const geometry = kind === SHADOW ? contactShadowGeometry()
       : kind === GRASS ? tuftGeometry(variant)
+      : kind === SUCCULENT ? succulentGeometry(seed, variant, lod)
+      : kind === DEADWOOD ? deadwoodGeometry(seed, variant, lod)
       : kind === ROCK ? rockShape(seed, variant, lod === 0 ? 1 : 0)
       : kind === BUSH || kind === LEAFY_TREE ? leafyGeometry(seed, variant, kind === LEAFY_TREE, lod)
       : tubeGeometry(kind === CACTUS ? cactusShape(variant) : plantShape(seed, variant, kind === SNAG), lod);

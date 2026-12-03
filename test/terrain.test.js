@@ -443,3 +443,29 @@ test('grass grows on green ground near the camera only, in a shuffled order for 
   const half = Array.from(sizes.subarray(0, sizes.length >> 1));
   assert.ok(Math.max(...half) - Math.min(...half) > 0.3);
 });
+
+test('succulents and dead wood are scattered, finite, and simpler far away', async () => {
+  const { createWorldDefinition } = await import('../src/world-definition.js');
+  const { succulentGeometry, deadwoodGeometry } = await import('../src/desert-plants.js');
+  const seed = 20261201;
+  const region = createWorldDefinition(seed);
+  let succulents = 0;
+  let deadwood = 0;
+  for (let cx = -2; cx < 2; cx++) {
+    for (let cz = -2; cz < 2; cz++) {
+      const { positions } = buildChunk(cx, cz, seed, false, region);
+      const plants = scatterVegetation(cx, cz, seed, positions, false, region);
+      succulents += plants.succulents.length / PLANT_STRIDE;
+      deadwood += plants.deadwood.length / PLANT_STRIDE;
+    }
+  }
+  assert.ok(succulents > 16 && deadwood > 8, `${succulents} succulents, ${deadwood} dead wood in 16 chunks`);
+  for (const make of [succulentGeometry, deadwoodGeometry]) {
+    for (let variant = 0; variant < PLANT_VARIANTS; variant++) {
+      const near = make(seed, variant, 0);
+      const far = make(seed, variant, 2);
+      assert.ok(near.getAttribute('position').array.every(Number.isFinite));
+      assert.ok(far.getAttribute('position').count < near.getAttribute('position').count, `${make.name} ${variant}`);
+    }
+  }
+});

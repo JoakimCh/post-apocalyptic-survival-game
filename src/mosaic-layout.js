@@ -1,4 +1,4 @@
-import { noise, randomAt } from './terrain-noise.js?v=grass-1';
+import { noise, randomAt } from './terrain-noise.js?v=desert-plants-1';
 
 export const DISTRICT_SIZE = 3;
 const MERGED = 1;
