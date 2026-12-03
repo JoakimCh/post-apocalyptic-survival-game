@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=towns-1';
-import { applyCityLamps } from './city-lamps.js?v=towns-1';
-import { randomAt } from './terrain-noise.js?v=towns-1';
-import { buildingFinishes } from './modular-building.js?v=towns-1';
-import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=towns-1';
+import { buildingSurfaceMaterial } from './building-textures.js?v=lots-1';
+import { applyCityLamps } from './city-lamps.js?v=lots-1';
+import { randomAt } from './terrain-noise.js?v=lots-1';
+import { buildingFinishes } from './modular-building.js?v=lots-1';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=lots-1';
 
 const finishes = [
   { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },
@@ -12,6 +12,8 @@ const finishes = [
   { wall: 0xa4aa9c, roof: 0x665944, trim: 0x625a76 },
 ];
 // A building keeps its own masonry colors while sharing the same texture and material.
+// A colour scaled toward black, for plain boxes that stand in for darker textured walls.
+const shade = (hex, k) => (Math.round((hex >> 16 & 255) * k) << 16) | (Math.round((hex >> 8 & 255) * k) << 8) | Math.round((hex & 255) * k);
 const masonryTints = {
   brick: [
     { wall: 0xa26650, accent: 0xb77d61 },
@@ -75,6 +77,9 @@ export function createRoadsideModels(cityLamps) {
     const parts = [];
     const interiors = [];
     const surfaces = new Map();
+    // Town sites also get a far version: one plain box and roof per building in a single batch.
+    const shells = [];
+    const signs = [];
     const add = (x, y, z, w, h, d, color, pitch = 0) => parts.push({ x, y, z, w, h, d, color, pitch });
 
     for (const building of site.buildings) {
@@ -85,6 +90,12 @@ export function createRoadsideModels(cityLamps) {
       if (building.modular) {
         const style = building.modular.style;
         const palette = { ...buildingFinishes[style], ...masonryTints[style][variant] };
+        if (site.city) {
+          shells.push({ x: along, y: y + (height - foundation) / 2, z: depth, w: width, h: height + foundation, d: length,
+            color: shade(palette.wall ?? wall, 0.74), pitch: 0, base: y, top: y + height });
+          shells.push({ x: along, y: y + height + 0.1, z: depth, w: width + 0.2, h: 0.2, d: length + 0.2,
+            color: palette.roof, pitch: 0, base: y, top: y + height });
+        }
         for (const part of roadsideModularParts(building)) {
           if (!part.visible) continue;
           const box = { x: part.x, y: part.y, z: part.z, w: part.width, h: part.height, d: part.length,
@@ -142,25 +153,28 @@ export function createRoadsideModels(cityLamps) {
         }
       }
 
-      const sign = new THREE.Mesh(panel, signMaterial(type, variant, lit));
-      const rooftop = rooftopSign(building);
-      if (rooftop) {
-        const { panel: plate, posts } = rooftop;
-        add(plate.x, plate.y, plate.z, plate.width, plate.height, plate.length, 0x4e483d);
-        for (const post of posts) {
-          add(post.x, post.y, post.z, post.width, post.height, post.length, 0x6d6352);
+      if (building.sign !== false) {
+        const sign = new THREE.Mesh(panel, signMaterial(type, variant, lit));
+        const rooftop = rooftopSign(building);
+        if (rooftop) {
+          const { panel: plate, posts } = rooftop;
+          add(plate.x, plate.y, plate.z, plate.width, plate.height, plate.length, 0x4e483d);
+          for (const post of posts) {
+            add(post.x, post.y, post.z, post.width, post.height, post.length, 0x6d6352);
+          }
+          sign.position.set(plate.x, plate.y, plate.z - plate.length / 2 - 0.004);
+          sign.scale.set(plate.width - 0.08, plate.height - 0.08, 1);
+        } else {
+          const signWidth = type === 'works' ? 4.5 : 3.4;
+          const signY = y + height - 0.60;
+          add(along, signY, face - 0.0325, signWidth + 0.10, 1.04, 0.065, 0x4e483d);
+          sign.position.set(along, signY, face - 0.069);
+          sign.scale.set(signWidth, 0.96, 1);
         }
-        sign.position.set(plate.x, plate.y, plate.z - plate.length / 2 - 0.004);
-        sign.scale.set(plate.width - 0.08, plate.height - 0.08, 1);
-      } else {
-        const signWidth = type === 'works' ? 4.5 : 3.4;
-        const signY = y + height - 0.60;
-        add(along, signY, face - 0.0325, signWidth + 0.10, 1.04, 0.065, 0x4e483d);
-        sign.position.set(along, signY, face - 0.069);
-        sign.scale.set(signWidth, 0.96, 1);
+        sign.rotation.y = Math.PI;
+        group.add(sign);
+        signs.push(sign);
       }
-      sign.rotation.y = Math.PI;
-      group.add(sign);
 
       if (type === 'fuel') {
         const { depth: pz, y: pumpsY } = building.forecourt ?? { depth: 19, y: building.pumpsY };
@@ -178,7 +192,8 @@ export function createRoadsideModels(cityLamps) {
         add(along, canopyY + 0.23, pz, 11.85, 0.13, 6.29, roof);
       }
     }
-    if (!site.gallery) {
+    // Gallery and town lots have no gravel yard or roadside marker.
+    if (!site.gallery && !site.city) {
       const first = site.buildings[0];
       const markerX = -site.entry + (site.entry > 0 ? -5 : 5);
       const markerZ = 12.5;
@@ -222,6 +237,9 @@ export function createRoadsideModels(cityLamps) {
     for (const [key, batch] of surfaces) meshes.push(drawBoxes(batch, materials.get(key)));
     const interior = interiors.length ? drawBoxes(interiors, boxMaterial) : null;
     if (interior) interior.visible = false;
+    const far = shells.length ? drawBoxes(shells, boxMaterial) : null;
+    if (far) far.visible = false;
+    let near = true;
 
     const lotPositions = [];
     const lotIndices = [];
@@ -249,7 +267,8 @@ export function createRoadsideModels(cityLamps) {
         }
       }
     }
-    if (!site.gallery) {
+    // Gallery and town lots have no gravel yard or roadside marker.
+    if (!site.gallery && !site.city) {
       gravel(-HALF_FRONTAGE, HALF_FRONTAGE, LOT_FRONT, LOT_BACK, 16, 9);
       gravel(site.entry - 4.1, site.entry + 4.1, 4.8, LOT_FRONT, 4, 4, true);
     }
@@ -262,11 +281,20 @@ export function createRoadsideModels(cityLamps) {
     return {
       group,
       update(camera) {
+        const distance = (camera.x - site.x) ** 2 + (camera.z - site.z) ** 2;
+        if (far && near !== distance < 240 ** 2) {
+          // Beyond about 240 m a town site draws one batch of plain shells instead of its details.
+          near = !near;
+          for (const mesh of [...meshes, ...signs]) mesh.visible = near;
+          far.visible = !near;
+        }
         if (!interior) return;
-        interior.visible = (camera.x - site.x) ** 2 + (camera.z - site.z) ** 2 < 100 ** 2;
+        // A town site groups the buildings of a chunk that face one way, so it reaches further.
+        const reach = site.city ? 160 : 100;
+        interior.visible = near && distance < reach ** 2;
       },
       dispose() {
-        for (const mesh of [...meshes, interior].filter(Boolean)) {
+        for (const mesh of [...meshes, interior, far].filter(Boolean)) {
           mesh.geometry.dispose();
           mesh.dispose();
         }

@@ -1,6 +1,6 @@
-import { mosaicRoadOpen } from './mosaic-layout.js?v=towns-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=towns-1';
-import { randomAt } from './terrain-noise.js?v=towns-1';
+import { mosaicRoadOpen } from './mosaic-layout.js?v=lots-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=lots-1';
+import { randomAt } from './terrain-noise.js?v=lots-1';
 
 // Each city's profile (the variables in docs/city-plan.md) and its street plan, rolled from the seed.
 // Worker-safe: no three.js, and no terrain import (terrain.js reads the city sites).
@@ -457,7 +457,7 @@ export function planTown(seed, site, overrides = {}) {
   const highways = arms.flatMap(arm => Array.from({ length: Math.ceil((extent + 40) / 20) }, (_, i) => {
     const a = arm.at(i * 20);
     const b = arm.at((i + 1) * 20);
-    return segment('main', a.x, a.z, b.x, b.z, 2 * 4.2);
+    return { ...segment('main', a.x, a.z, b.x, b.z, 2 * 4.2), chain: `highway:${arm.name}` };
   }));
   markCrossings([...streets, ...highways]);
   const reach = Math.max(extent, ...streets.flatMap(street =>

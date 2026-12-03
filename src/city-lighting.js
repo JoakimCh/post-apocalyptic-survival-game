@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { createCityLampSelector, createCityLampUniforms } from './city-lamps.js?v=towns-1';
-import { modularStoreyHeights } from './modular-building.js?v=towns-1';
-import { smoothstep } from './world-time.js?v=towns-1';
-import { CITY_LIGHTING_MODES } from './graphics-settings.js?v=towns-1';
+import { createCityLampSelector, createCityLampUniforms } from './city-lamps.js?v=lots-1';
+import { modularStoreyHeights } from './modular-building.js?v=lots-1';
+import { smoothstep } from './world-time.js?v=lots-1';
+import { CITY_LIGHTING_MODES } from './graphics-settings.js?v=lots-1';
 
 const ACTIVE_LIGHTS = 8;
 const FADE_SECONDS = 0.26;
@@ -27,7 +27,7 @@ export function cityLightFixtures(gallery) {
       range: 6, intensity: 26, size: [0.19, 0.20, 0.20], kind: 'entrance', site,
     });
     let ceilingY = floor;
-    for (const height of modularStoreyHeights(building.type)) {
+    for (const height of modularStoreyHeights(building.type, building.storeys)) {
       ceilingY += height;
       for (const [side, depth] of [[-0.22, 0.40], [0.22, 0.67]]) {
         // Offset the fittings from the stair opening and the damaged rear roof edge.

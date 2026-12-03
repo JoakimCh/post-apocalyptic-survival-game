@@ -1,9 +1,10 @@
-import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=towns-1';
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=towns-1';
-import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=towns-1';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=towns-1';
-import { createHorizonGrid } from './horizon-grid.js?v=towns-1';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=towns-1';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=lots-1';
+import { cityLotClearing, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=lots-1';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=lots-1';
+import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=lots-1';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=lots-1';
+import { createHorizonGrid } from './horizon-grid.js?v=lots-1';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=lots-1';
 
 let region;
 let horizon;
@@ -29,17 +30,18 @@ function buildTerrainChunk({ x, z, seed, coarse, coarseProps, coarseTrees }) {
   const nearby = roadsideStopsNearChunk(x, z, seed, region);
   const gallery = cityGallery(region);
   const stops = nearby.filter(site => Math.floor(site.x / CHUNK_SIZE) === x && Math.floor(site.z / CHUNK_SIZE) === z);
-  stops.push(...galleryBuildingsForChunk(gallery, x, z));
+  stops.push(...galleryBuildingsForChunk(gallery, x, z), ...cityLotsForChunk(region, x, z));
+  const townSites = cityLotsNearChunk(region, x, z);
   const cityStreet = gallery && Math.floor(gallery.x / CHUNK_SIZE) === x && Math.floor(gallery.z / CHUNK_SIZE) === z
     ? gallery : null;
-  const clearOfGallery = (x, z) => !galleryClearing(gallery, x, z);
-  const clearOfStops = ({ x, z }) => clearOfGallery(x, z) &&
+  const clearOfTowns = (x, z) => !galleryClearing(gallery, x, z) && !cityLotClearing(townSites, x, z);
+  const clearOfStops = ({ x, z }) => clearOfTowns(x, z) &&
     !nearby.some(site => roadsideClearing(site, x, z) || roadsideAccessClear(site, x, z));
   let plants = [];
-  if (hasProps) plants = plantInstances(scatterVegetation(x, z, seed, positions, coarse, region, nearby, clearOfGallery), coarse, positions);
+  if (hasProps) plants = plantInstances(scatterVegetation(x, z, seed, positions, coarse, region, nearby, clearOfTowns), coarse, positions);
   else if (coarseTrees) {
     // Only the trees, for the distant stand-ins.
-    const { snags, leafyTrees } = scatterVegetation(x, z, seed, positions, true, region, nearby, clearOfGallery);
+    const { snags, leafyTrees } = scatterVegetation(x, z, seed, positions, true, region, nearby, clearOfTowns);
     plants = plantInstances({ scrub: new Float32Array(), snags, leafyTrees }, true, positions);
   }
   const transfer = [positions.buffer, normals.buffer, colors.buffer, horizon.buffer, roadCoordinates.buffer];

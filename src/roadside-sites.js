@@ -1,6 +1,6 @@
-import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=towns-1';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=towns-1';
-import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=towns-1';
+import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=lots-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=lots-1';
+import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=lots-1';
 
 const CACHE_LIMIT = 384;
 const plans = new Map();
@@ -25,7 +25,8 @@ export function roadsideClearing(site, x, z) {
     (Math.abs(along - site.entry) < 5 && depth >= 3 && depth < LOT_FRONT);
 }
 
-function fitBuilding(plan, height) {
+// Levels a building on the ground: `height(along, depth)` samples it. Null where the ground is too uneven.
+export function fitBuilding(plan, height) {
   const { along, depth, width, length } = plan;
   const levels = [-0.5, 0, 0.5].flatMap(x => [-0.5, 0, 0.5].map(z =>
     height(along + x * width, depth + z * length)));
@@ -161,19 +162,21 @@ export function roadsideStopsNearChunk(cx, cz, seed, region) {
 
 export function roadsideModularParts(building) {
   const { width, length, along, depth, y, foundation, modular } = building;
-  return createModularBuilding({ type: building.type, width, length, foundation, seed: Math.floor(building.detail * 1e6), ...modular }).map(part => ({
+  return createModularBuilding({ type: building.type, width, length, foundation, storeys: building.storeys,
+    seed: Math.floor(building.detail * 1e6), ...modular }).map(part => ({
     ...part, x: along - width / 2 + part.x, y: y + part.y, z: depth - length / 2 + part.z,
   }));
 }
 
 export function roadsideBuildingHeight(building) {
-  if (building.modular) return modularStoreyHeights(building.type).reduce((sum, height) => sum + height, 0);
+  if (building.modular) return modularStoreyHeights(building.type, building.storeys).reduce((sum, height) => sum + height, 0);
   return (building.type === 'works' ? 5.5 : building.type === 'motel' && building.variant === 3 ? 5.8 : 3.2)
     + building.detail * 0.85;
 }
 
+// Town houses and apartment blocks (`sign: false`) carry no sign.
 export function rooftopSign(building) {
-  if (!building.modular) return null;
+  if (!building.modular || building.sign === false) return null;
   const { type, along: x, depth, length, width, y } = building;
   const roof = y + roadsideBuildingHeight(building);
   const panelWidth = Math.min(width * 0.75, { apartments: 7.2, works: 6.0, motel: 5.6, diner: 5.1, fuel: 4.6 }[type] ?? 4.6);

@@ -1,4 +1,4 @@
-import { randomAt } from './terrain-noise.js?v=towns-1';
+import { randomAt } from './terrain-noise.js?v=lots-1';
 // Structural positions are in metres, relative to the front-left grid intersection.
 export const STOREY_HEIGHT = 2.8;
 export const WALL = 0.22;
@@ -28,19 +28,21 @@ for (const finishes of Object.values(buildingFinishes)) {
   Object.assign(finishes, { glass: 0x313b3e, board: 0x7a6248, metal: 0x76736b, sill: 0x8d8779 });
 }
 
-export function modularStoreyHeights(type) {
+// Works and diners keep one tall or plain storey. Other types take `storeys` (two by default).
+export function modularStoreyHeights(type, storeys = 2) {
   if (type === 'works') return [4.6];
   if (type === 'diner') return [STOREY_HEIGHT];
-  return [STOREY_HEIGHT, STOREY_HEIGHT];
+  return Array(Math.max(1, Math.round(storeys))).fill(STOREY_HEIGHT);
 }
 
 // `seed` varies the window fills and rooftop clutter between buildings.
-export function createModularBuilding({ type = 'fuel', width, length, door, damaged, approachY, foundation, seed = 0 }) {
+export function createModularBuilding({ type = 'fuel', width, length, door, damaged, approachY, foundation, storeys, seed = 0 }) {
   const roll = (a, b = 0) => randomAt(Math.round(a * 7), Math.round(b * 13), seed ^ 0x51c3);
   const openings = [];
-  const heights = modularStoreyHeights(type);
-  const upstairs = heights.length > 1;
-  const topFloor = upstairs ? STOREY_HEIGHT : 0;
+  const heights = modularStoreyHeights(type, storeys);
+  const topFloor = (heights.length - 1) * STOREY_HEIGHT;
+  // The bottom of each storey above the ground floor.
+  const upperFloors = heights.slice(1).map((_, i) => (i + 1) * STOREY_HEIGHT);
   const parts = [];
   const add = (x, y, z, width, height, length, finish, { solid = true, interior = false, visible = true, pitch = 0 } = {}) => {
     if (width > 0 && height > 0 && length > 0) {
@@ -53,12 +55,12 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
 
   deck(0, 0, width, length, -SLAB, 'foundation', foundation);
   deck(0, 0, width, length, 0, 'floor');
-  if (upstairs) {
+  for (const level of upperFloors) {
     // One deck is both the upper floor and the ceiling below. Leave a 2 x 5 m stairwell.
-    deck(-WALL / 2, -WALL / 2, width + WALL / 2, 1, STOREY_HEIGHT, 'floor');
-    deck(-WALL / 2, 1, 1, 6, STOREY_HEIGHT, 'floor');
-    deck(3, 1, width + WALL / 2, 6, STOREY_HEIGHT, 'floor');
-    deck(-WALL / 2, 6, width + WALL / 2, length + WALL / 2, STOREY_HEIGHT, 'floor');
+    deck(-WALL / 2, -WALL / 2, width + WALL / 2, 1, level, 'floor');
+    deck(-WALL / 2, 1, 1, 6, level, 'floor');
+    deck(3, 1, width + WALL / 2, 6, level, 'floor');
+    deck(-WALL / 2, 6, width + WALL / 2, length + WALL / 2, level, 'floor');
   }
 
   const roof = topFloor + heights.at(-1);
@@ -255,35 +257,42 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
   const hingeDepth = -0.13;
   add(hinge, 0.025 + leafHeight / 2, hingeDepth - leafWidth / 2, 0.055, leafHeight, leafWidth, 'door');
   add(hinge - 0.05, 0.98, hingeDepth - leafWidth + 0.12, 0.07, 0.045, 0.14, 'trim', { solid: false });
-  if (upstairs) {
+  // Each flight climbs one storey in the same well, the next starting where the last one's foot was.
+  // On the floor above, a rail on each side keeps feet out of the well; the far end stays open
+  // where the next flight starts, and is barred on the top floor.
+  for (const [k, level] of upperFloors.entries()) {
+    const base = level - STOREY_HEIGHT;
+    const topLevel = k === upperFloors.length - 1;
     const stairCount = 16;
     for (let i = 0; i < stairCount; i++) {
       const run = 5 / stairCount;
-      add(2, (i + 0.5) * STOREY_HEIGHT / stairCount - 0.11, 1 + (i + 0.5) * run,
+      add(2, base + (i + 0.5) * STOREY_HEIGHT / stairCount - 0.11, 1 + (i + 0.5) * run,
         2, 0.22, run, 'trim', { solid: false });
     }
     // Keep the visible treads and give the character controller a continuous walking surface.
     const pitch = Math.atan2(STOREY_HEIGHT, 5);
     const rampThickness = 0.18;
-    add(2, STOREY_HEIGHT / 2 - Math.cos(pitch) * rampThickness / 2,
+    add(2, base + STOREY_HEIGHT / 2 - Math.cos(pitch) * rampThickness / 2,
       3.5 + Math.sin(pitch) * rampThickness / 2, 2, rampThickness,
       Math.hypot(5, STOREY_HEIGHT), 'trim', { visible: false, pitch: -pitch });
     for (const x of [0.91, 3.09]) {
       // Separate narrow visible rails from the continuous barrier that keeps feet on the flight.
-      add(x, STOREY_HEIGHT / 2 + 0.46, 3.5, 0.12, 0.82, Math.hypot(5, STOREY_HEIGHT),
+      add(x, base + STOREY_HEIGHT / 2 + 0.46, 3.5, 0.12, 0.82, Math.hypot(5, STOREY_HEIGHT),
         'trim', { visible: false, pitch: -pitch });
-      add(x, STOREY_HEIGHT / 2 + 0.88, 3.5, 0.09, 0.08, Math.hypot(5, STOREY_HEIGHT),
+      add(x, base + STOREY_HEIGHT / 2 + 0.88, 3.5, 0.09, 0.08, Math.hypot(5, STOREY_HEIGHT),
         'trim', { solid: false, interior: true, pitch: -pitch });
-      add(x, STOREY_HEIGHT + 0.45, 3.5, 0.08, 0.9, 5, 'trim', { visible: false });
-      add(x, STOREY_HEIGHT + 0.89, 3.5, 0.08, 0.08, 5, 'trim', { solid: false, interior: true });
+      add(x, level + 0.45, 3.5, 0.08, 0.9, 5, 'trim', { visible: false });
+      add(x, level + 0.89, 3.5, 0.08, 0.08, 5, 'trim', { solid: false, interior: true });
       for (const z of [1.12, 2.7, 4.3, 5.88]) {
         const rise = (z - 1) * STOREY_HEIGHT / 5;
-        add(x, rise + 0.44, z, 0.07, 0.88, 0.07, 'trim', { solid: false, interior: true });
-        add(x, STOREY_HEIGHT + 0.44, z, 0.07, 0.88, 0.07, 'trim', { solid: false, interior: true });
+        add(x, base + rise + 0.44, z, 0.07, 0.88, 0.07, 'trim', { solid: false, interior: true });
+        add(x, level + 0.44, z, 0.07, 0.88, 0.07, 'trim', { solid: false, interior: true });
       }
     }
-    add(2, STOREY_HEIGHT + 0.45, 0.94, 2.18, 0.9, 0.08, 'trim', { visible: false });
-    add(2, STOREY_HEIGHT + 0.89, 0.94, 2.18, 0.08, 0.08, 'trim', { solid: false, interior: true });
+    if (topLevel) {
+      add(2, level + 0.45, 0.94, 2.18, 0.9, 0.08, 'trim', { visible: false });
+      add(2, level + 0.89, 0.94, 2.18, 0.08, 0.08, 'trim', { solid: false, interior: true });
+    }
   }
 
   if (type === 'apartments') {
@@ -327,7 +336,7 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
     }
   } else if (type === 'motel' || type === 'apartments') {
     const roomDepth = type === 'motel' ? 4 : 6;
-    for (const floor of [0, STOREY_HEIGHT]) {
+    for (const floor of [0, ...upperFloors]) {
       for (const x of [6, 11, 16, width - 1]) {
         add(x, floor + 1.23, length - roomDepth / 2, 0.12, 2.46, roomDepth, 'accent', { interior: true });
       }
@@ -341,8 +350,10 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
   } else {
     furnishing(width - 2.2, 0, 3, 2.2, 0.96, 0.70);
     furnishing(width - 1.1, 0, length - 2.4, 0.48, 1.56, 2.0);
-    furnishing(width - 2.4, STOREY_HEIGHT, 2.1, 1.35, 0.78, 0.73);
-    furnishing(width - 3.4, STOREY_HEIGHT, 2.6, 0.40, 0.48, 0.40);
+    for (const floor of upperFloors) {
+      furnishing(width - 2.4, floor, 2.1, 1.35, 0.78, 0.73);
+      furnishing(width - 3.4, floor, 2.6, 0.40, 0.48, 0.40);
+    }
   }
   return parts;
 }
