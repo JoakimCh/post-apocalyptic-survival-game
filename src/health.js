@@ -19,6 +19,8 @@ const BLEED_RATE = 0.45;
 // Bleeding alone never takes him below this.
 const BLEED_FLOOR = 5;
 const WAKE_HEALTH = 25;
+// A fresh wound drips onto the ground for this long, fast at first, then slower.
+const DRIP_SECONDS = 30;
 // Where wounds show, in the order a fall finds them: legs first, then the body.
 export const WOUND_SPOTS = ['shinL', 'thighR', 'forearmL', 'torso'];
 export const TREATMENTS = {
@@ -33,7 +35,7 @@ export function fallDamage(speed) {
 
 export function createHealth(saved = null) {
   const state = {
-    health: 100, bleeding: false, wounds: [], sinceHurt: 99,
+    health: 100, bleeding: false, wounds: [], sinceHurt: 99, sinceWound: 99,
     ...(saved && typeof saved.health === 'number' ? {
       health: Math.max(1, Math.min(100, saved.health)),
       bleeding: !!saved.bleeding,
@@ -69,6 +71,7 @@ export function createHealth(saved = null) {
         const spot = fresh ?? WOUND_SPOTS[0];
         state.wounds = state.wounds.filter(wound => wound.spot !== spot).concat({ spot, bandaged: false });
         state.bleeding = true;
+        state.sinceWound = 0;
       }
       if (state.health <= 0) return 'out';
       return null;
@@ -80,8 +83,14 @@ export function createHealth(saved = null) {
       for (const wound of state.wounds) wound.bandaged = true;
       state.sinceHurt = 0;
     },
+    // Blood drops a second onto the ground: a fresh, untreated wound drips, then slows and stops.
+    get drip() {
+      if (!state.bleeding || state.sinceWound >= DRIP_SECONDS) return 0;
+      return 2.5 * (1 - state.sinceWound / DRIP_SECONDS) ** 1.6;
+    },
     update(delta) {
       state.sinceHurt += delta;
+      state.sinceWound += delta;
       if (state.bleeding) {
         if (state.health > BLEED_FLOOR) state.health = Math.max(BLEED_FLOOR, state.health - BLEED_RATE * delta);
       } else if (state.sinceHurt > REGEN_DELAY && state.health < NATURAL_CEILING) {

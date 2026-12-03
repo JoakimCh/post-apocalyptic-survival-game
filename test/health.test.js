@@ -70,3 +70,20 @@ test('treatment uses bandages and medkits from what he can reach', async () => {
   assert.equal(useSupply(state, 'medkit', { atTrunk: true }), true);
   assert.equal(hasSupply(state, 'medkit', { atTrunk: true }), false);
 });
+
+test('a fresh wound drips blood for a while, slowing, and treatment stops it', () => {
+  const health = createHealth();
+  assert.equal(health.drip, 0);
+  health.hurt(30);
+  const first = health.drip;
+  assert.ok(first > 2);
+  run(health, 15);
+  assert.ok(health.drip > 0 && health.drip < first / 2, 'it slows');
+  run(health, 20);
+  assert.equal(health.drip, 0, 'and stops, though the wound still bleeds');
+  assert.equal(health.state.bleeding, true);
+  health.hurt(25);
+  assert.ok(health.drip > 2, 'a new wound drips again');
+  health.treat('bandage');
+  assert.equal(health.drip, 0);
+});

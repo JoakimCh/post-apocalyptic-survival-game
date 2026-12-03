@@ -132,6 +132,9 @@ There is no health bar: how hurt he is shows on him.
   softly. A hit of 20 or more opens a wound: a blood stain on his shin, thigh, forearm or side
   (src/injury-models.js) that bleeds until treated. He presses his free left hand to it.
 - **Bleeding** takes about half a point a second, but never below 5 on its own.
+- **Blood on the ground** (src/blood-drops.js). A fresh wound leaves a small splash where he
+  landed, then drips under him, fast at first and slowing until it stops after about 30 s, or
+  at once when treated. The drops soak away after a couple of minutes.
 - **Natural healing.** Eight seconds after the last hurt, and not bleeding, he heals slowly by
   himself, but only up to 55. Above that takes treatment.
 - **Treatment** (H, the Heal button on a touch screen, or pressing the left stick in): he

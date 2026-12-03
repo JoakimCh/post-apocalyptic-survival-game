@@ -1,9 +1,9 @@
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=health-1';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=health-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=health-1';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=health-1';
-import { pointToStreet } from './city-plan.js?v=health-1';
-import { citiesNear } from './world-definition.js?v=health-1';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=health-2';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=health-2';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=health-2';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=health-2';
+import { pointToStreet } from './city-plan.js?v=health-2';
+import { citiesNear } from './world-definition.js?v=health-2';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
