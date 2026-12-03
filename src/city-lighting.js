@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { createCityLampSelector, createCityLampUniforms } from './city-lamps.js?v=foliage-1';
-import { modularStoreyHeights } from './modular-building.js?v=foliage-1';
-import { smoothstep } from './world-time.js?v=foliage-1';
-import { CITY_LIGHTING_MODES } from './graphics-settings.js?v=foliage-1';
+import { createCityLampSelector, createCityLampUniforms } from './city-lamps.js?v=tumbleweeds-1';
+import { modularStoreyHeights } from './modular-building.js?v=tumbleweeds-1';
+import { smoothstep } from './world-time.js?v=tumbleweeds-1';
+import { CITY_LIGHTING_MODES } from './graphics-settings.js?v=tumbleweeds-1';
 
 const ACTIVE_LIGHTS = 8;
 const FADE_SECONDS = 0.26;

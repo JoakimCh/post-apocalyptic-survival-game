@@ -1,46 +1,47 @@
-import { createCityLighting } from './city-lighting.js?v=foliage-1';
-import { createCityLampUniforms } from './city-lamps.js?v=foliage-1';
-import { cityGallery, galleryLink } from './city-gallery.js?v=foliage-1';
-import { Foreground } from './foreground.js?v=foliage-1';
-import { createCarHeadlights } from './car-headlights.js?v=foliage-1';
-import { createWorldDefinition } from './world-definition.js?v=foliage-1';
-import { createWorldMap } from './world-map.js?v=foliage-1';
-import { createRoadsideModels } from './roadside-models.js?v=foliage-1';
-import { roadsideStopAt } from './roadside-sites.js?v=foliage-1';
-import { createMosaicWater } from './mosaic-features.js?v=foliage-1';
+import { createCityLighting } from './city-lighting.js?v=tumbleweeds-1';
+import { createCityLampUniforms } from './city-lamps.js?v=tumbleweeds-1';
+import { cityGallery, galleryLink } from './city-gallery.js?v=tumbleweeds-1';
+import { Foreground } from './foreground.js?v=tumbleweeds-1';
+import { createCarHeadlights } from './car-headlights.js?v=tumbleweeds-1';
+import { createWorldDefinition } from './world-definition.js?v=tumbleweeds-1';
+import { createWorldMap } from './world-map.js?v=tumbleweeds-1';
+import { createRoadsideModels } from './roadside-models.js?v=tumbleweeds-1';
+import { roadsideStopAt } from './roadside-sites.js?v=tumbleweeds-1';
+import { createMosaicWater } from './mosaic-features.js?v=tumbleweeds-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=foliage-1';
-import { createTerrainMaterials } from './surface.js?v=foliage-1';
-import { createVegetation } from './vegetation.js?v=foliage-1';
-import { createAtmosphere } from './sky.js?v=foliage-1';
-import { createDistantTerrain } from './distant-terrain.js?v=foliage-1';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=foliage-1';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=foliage-1';
-import { createVehicleModels } from './vehicle-models.js?v=foliage-1';
-import { createCarAudio } from './car-audio.js?v=foliage-1';
-import { createDrivetrain } from './drivetrain.js?v=foliage-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=foliage-1';
-import { createTerrainScene } from './terrain-scene.js?v=foliage-1';
-import { createExplorerInput } from './input.js?v=foliage-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=foliage-1';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=foliage-1';
-import { createBlobShadow } from './blob-shadows.js?v=foliage-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=foliage-1';
-import { createSurvivor } from './survivor-model.js?v=foliage-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=foliage-1';
-import { createSurvivorController } from './survivor-controller.js?v=foliage-1';
-import { createDog } from './dog-model.js?v=foliage-1';
-import { createDogAnimator } from './dog-animation.js?v=foliage-1';
-import { createDogController } from './dog-controller.js?v=foliage-1';
-import { createSkeletons } from './skeletons.js?v=foliage-1';
-import { createScavengerBirds } from './scavenger-birds.js?v=foliage-1';
-import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=foliage-1';
-import { findCarSpot } from './car-summon.js?v=foliage-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=foliage-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=tumbleweeds-1';
+import { createTerrainMaterials } from './surface.js?v=tumbleweeds-1';
+import { createVegetation } from './vegetation.js?v=tumbleweeds-1';
+import { createAtmosphere } from './sky.js?v=tumbleweeds-1';
+import { createDistantTerrain } from './distant-terrain.js?v=tumbleweeds-1';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=tumbleweeds-1';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=tumbleweeds-1';
+import { createVehicleModels } from './vehicle-models.js?v=tumbleweeds-1';
+import { createCarAudio } from './car-audio.js?v=tumbleweeds-1';
+import { createDrivetrain } from './drivetrain.js?v=tumbleweeds-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=tumbleweeds-1';
+import { createTerrainScene } from './terrain-scene.js?v=tumbleweeds-1';
+import { createExplorerInput } from './input.js?v=tumbleweeds-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=tumbleweeds-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=tumbleweeds-1';
+import { createBlobShadow } from './blob-shadows.js?v=tumbleweeds-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=tumbleweeds-1';
+import { createSurvivor } from './survivor-model.js?v=tumbleweeds-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=tumbleweeds-1';
+import { createSurvivorController } from './survivor-controller.js?v=tumbleweeds-1';
+import { createDog } from './dog-model.js?v=tumbleweeds-1';
+import { createDogAnimator } from './dog-animation.js?v=tumbleweeds-1';
+import { createDogController } from './dog-controller.js?v=tumbleweeds-1';
+import { createSkeletons } from './skeletons.js?v=tumbleweeds-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=tumbleweeds-1';
+import { createTumbleweeds } from './tumbleweeds.js?v=tumbleweeds-1';
+import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=tumbleweeds-1';
+import { findCarSpot } from './car-summon.js?v=tumbleweeds-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=tumbleweeds-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=foliage-1';
+} from './explorer-url.js?v=tumbleweeds-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -178,6 +179,7 @@ function start() {
   const updateVegetation = createVegetation(seed, foreground, { patterns: materials.patterns });
   const skeletons = createSkeletons(foreground, seed, region);
   const birds = createScavengerBirds(foreground, seed, region);
+  const tumbleweeds = createTumbleweeds(foreground, seed, region);
   // The birds' own clock, which stops while a photo is framed.
   let birdTime = 0;
   const vehicleModel = createVehicleModels();
@@ -255,10 +257,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=foliage-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=tumbleweeds-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=foliage-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=foliage-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=tumbleweeds-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=tumbleweeds-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -1236,6 +1238,7 @@ function start() {
     skeletons.update(x, z, graphics.wildlife ? effectiveObjectDistance : 0, groundAt, now);
     if (!inPhoto()) birdTime += frameMs / 1000;
     birds.update(x, z, birdTime, graphics.wildlife);
+    tumbleweeds.update(x, z, inPhoto() ? 0 : delta, windTime / 1000, groundAt, graphics.wildlife);
     carShadow.place({ x: car.x, y: carMesh.position.y + 0.3, z: car.z, yaw: car.yaw, ground: groundAt,
       enabled: graphics.shadows && carMesh.visible });
     distantTerrain.update(x, z);

@@ -479,3 +479,33 @@ test('detailed foliage adds leaf cards as a second, textured group', async () =>
   assert.equal(detailed.groups[1].materialIndex, 1);
   assert.equal(detailed.getAttribute('uv').count, detailed.getAttribute('position').count);
 });
+
+test('tumbleweeds roll downwind over open ground and start again upwind', async () => {
+  const { createTumbleweeds, WIND_DIRECTION, gustAt } = await import('../src/tumbleweeds.js');
+  const { createWorldDefinition } = await import('../src/world-definition.js');
+  const THREE = await import('three');
+  const seed = 20261201;
+  const region = createWorldDefinition(seed);
+  const scene = new THREE.Scene();
+  const weeds = createTumbleweeds(scene, seed, region);
+  const ground = () => 10;
+  weeds.update(0, 0, 0, 0, ground);
+  assert.ok(weeds.mesh.count > 0, 'some start near the camera');
+  const before = new THREE.Matrix4();
+  weeds.mesh.getMatrixAt(0, before);
+  const start = new THREE.Vector3().setFromMatrixPosition(before);
+  for (let t = 0; t < 3; t += 1 / 30) weeds.update(0, 0, 1 / 30, t, ground);
+  const after = new THREE.Matrix4();
+  weeds.mesh.getMatrixAt(0, after);
+  const end = new THREE.Vector3().setFromMatrixPosition(after);
+  const moved = (end.x - start.x) * WIND_DIRECTION.x + (end.z - start.z) * WIND_DIRECTION.z;
+  assert.ok(moved > 1, `rolled ${moved.toFixed(1)} m downwind`);
+  assert.ok(end.y >= 10 && end.y < 13, 'stays on or just above the ground');
+  for (let x = 0; x < 300; x += 37) assert.ok(gustAt(x, 5, x) >= 0 && gustAt(x, 5, x) <= 1);
+});
+
+test('a tumbleweed has a mesh of a few hundred triangles', async () => {
+  const { tumbleweedGeometry } = await import('../src/tumbleweeds.js');
+  const triangles = tumbleweedGeometry(1).index.count / 3;
+  assert.ok(triangles > 300 && triangles < 2000, `${triangles} triangles`);
+});

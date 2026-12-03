@@ -1,4 +1,4 @@
-import { randomAt } from './terrain-noise.js?v=foliage-1';
+import { randomAt } from './terrain-noise.js?v=tumbleweeds-1';
 
 export function createCityOutdoors(seed) {
   const surfaces = [];

@@ -1,5 +1,5 @@
-import { createCityOutdoors } from './city-outdoors.js?v=foliage-1';
-import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=foliage-1';
+import { createCityOutdoors } from './city-outdoors.js?v=tumbleweeds-1';
+import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=tumbleweeds-1';
 
 const byWorld = new WeakMap();
 const lots = [
