@@ -1,4 +1,4 @@
-import { ITEMS, MAG_POUCHES, TRUNK_SLOTS, carriedWeight, itemAt, moveItem } from './inventory.js?v=guns-6';
+import { ITEMS, MAG_POUCHES, TRUNK_SLOTS, carriedWeight, itemAt, moveItem } from './inventory.js?v=guns-8';
 
 // The gear panel: his body slots, the backpack, the dog's saddlebags and, at the car, the trunk.
 // Tap an item, then tap where it should go (a slot, an empty space, or a stack to add to). Works

@@ -1,59 +1,59 @@
-import { createCityLighting } from './city-lighting.js?v=guns-6';
-import { createCityLampUniforms } from './city-lamps.js?v=guns-6';
-import { cityGallery } from './city-gallery.js?v=guns-6';
-import { Foreground } from './foreground.js?v=guns-6';
-import { createCarHeadlights } from './car-headlights.js?v=guns-6';
-import { createWorldDefinition } from './world-definition.js?v=guns-6';
-import { createWorldMap } from './world-map.js?v=guns-6';
-import { createRoadsideModels } from './roadside-models.js?v=guns-6';
-import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=guns-6';
-import { createMosaicWater } from './mosaic-features.js?v=guns-6';
+import { createCityLighting } from './city-lighting.js?v=guns-8';
+import { createCityLampUniforms } from './city-lamps.js?v=guns-8';
+import { cityGallery } from './city-gallery.js?v=guns-8';
+import { Foreground } from './foreground.js?v=guns-8';
+import { createCarHeadlights } from './car-headlights.js?v=guns-8';
+import { createWorldDefinition } from './world-definition.js?v=guns-8';
+import { createWorldMap } from './world-map.js?v=guns-8';
+import { createRoadsideModels } from './roadside-models.js?v=guns-8';
+import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=guns-8';
+import { createMosaicWater } from './mosaic-features.js?v=guns-8';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=guns-6';
-import { createTerrainMaterials } from './surface.js?v=guns-6';
-import { createVegetation } from './vegetation.js?v=guns-6';
-import { createAtmosphere } from './sky.js?v=guns-6';
-import { createDistantTerrain } from './distant-terrain.js?v=guns-6';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=guns-6';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=guns-6';
-import { createVehicleModels } from './vehicle-models.js?v=guns-6';
-import { createCarAudio } from './car-audio.js?v=guns-6';
-import { createDrivetrain } from './drivetrain.js?v=guns-6';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=guns-6';
-import { createTerrainScene } from './terrain-scene.js?v=guns-6';
-import { createExplorerInput } from './input.js?v=guns-6';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=guns-6';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=guns-6';
-import { createBlobShadow } from './blob-shadows.js?v=guns-6';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=guns-6';
-import { createSurvivor } from './survivor-model.js?v=guns-6';
-import { createSurvivorAnimator } from './survivor-animation.js?v=guns-6';
-import { createSurvivorController } from './survivor-controller.js?v=guns-6';
-import { createDog } from './dog-model.js?v=guns-6';
-import { createDogAnimator } from './dog-animation.js?v=guns-6';
-import { createDogController } from './dog-controller.js?v=guns-6';
-import { createSkeletons } from './skeletons.js?v=guns-6';
-import { createScavengerBirds } from './scavenger-birds.js?v=guns-6';
-import { createTumbleweeds } from './tumbleweeds.js?v=guns-6';
-import { createTyreMarks } from './tyre-marks.js?v=guns-6';
-import { createCarDust } from './car-dust.js?v=guns-6';
-import { createTreeImpostors } from './tree-impostors.js?v=guns-6';
-import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=guns-6';
-import { loadInventory, saveInventory, visibleGear } from './inventory.js?v=guns-6';
-import { createDogGear, createSurvivorGear } from './gear-models.js?v=guns-6';
-import { createInventoryPanel } from './inventory-panel.js?v=guns-6';
-import { createWeapons, WEAPONS } from './weapons.js?v=guns-6';
-import { createWeaponRig } from './weapon-rig.js?v=guns-6';
-import { createSoundEffects } from './sound-effects.js?v=guns-6';
-import { createShootingRanges } from './shooting-range.js?v=guns-6';
-import { createShotEffects } from './shot-effects.js?v=guns-6';
-import { findCarSpot } from './car-summon.js?v=guns-6';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=guns-6';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=guns-6';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=guns-8';
+import { createTerrainMaterials } from './surface.js?v=guns-8';
+import { createVegetation } from './vegetation.js?v=guns-8';
+import { createAtmosphere } from './sky.js?v=guns-8';
+import { createDistantTerrain } from './distant-terrain.js?v=guns-8';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=guns-8';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=guns-8';
+import { createVehicleModels } from './vehicle-models.js?v=guns-8';
+import { createCarAudio } from './car-audio.js?v=guns-8';
+import { createDrivetrain } from './drivetrain.js?v=guns-8';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=guns-8';
+import { createTerrainScene } from './terrain-scene.js?v=guns-8';
+import { createExplorerInput } from './input.js?v=guns-8';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=guns-8';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=guns-8';
+import { createBlobShadow } from './blob-shadows.js?v=guns-8';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=guns-8';
+import { createSurvivor } from './survivor-model.js?v=guns-8';
+import { createSurvivorAnimator } from './survivor-animation.js?v=guns-8';
+import { createSurvivorController } from './survivor-controller.js?v=guns-8';
+import { createDog } from './dog-model.js?v=guns-8';
+import { createDogAnimator } from './dog-animation.js?v=guns-8';
+import { createDogController } from './dog-controller.js?v=guns-8';
+import { createSkeletons } from './skeletons.js?v=guns-8';
+import { createScavengerBirds } from './scavenger-birds.js?v=guns-8';
+import { createTumbleweeds } from './tumbleweeds.js?v=guns-8';
+import { createTyreMarks } from './tyre-marks.js?v=guns-8';
+import { createCarDust } from './car-dust.js?v=guns-8';
+import { createTreeImpostors } from './tree-impostors.js?v=guns-8';
+import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=guns-8';
+import { loadInventory, saveInventory, visibleGear } from './inventory.js?v=guns-8';
+import { createDogGear, createSurvivorGear } from './gear-models.js?v=guns-8';
+import { createInventoryPanel } from './inventory-panel.js?v=guns-8';
+import { createWeapons, WEAPONS } from './weapons.js?v=guns-8';
+import { createWeaponRig } from './weapon-rig.js?v=guns-8';
+import { createSoundEffects } from './sound-effects.js?v=guns-8';
+import { createShootingRanges } from './shooting-range.js?v=guns-8';
+import { createShotEffects } from './shot-effects.js?v=guns-8';
+import { findCarSpot } from './car-summon.js?v=guns-8';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=guns-8';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=guns-8';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=guns-6';
+} from './explorer-url.js?v=guns-8';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -327,10 +327,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=guns-6');
+    vehiclePhysics = await import('./rapier-driving.js?v=guns-8');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=guns-6');
-    const { plantColliders } = await import('./plant-colliders.js?v=guns-6');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=guns-8');
+    const { plantColliders } = await import('./plant-colliders.js?v=guns-8');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -844,7 +844,7 @@ function start() {
       sounds.play('reload-in', null, { delay: WEAPONS[weapons.drawn].reload * 0.6 });
       saveInventory(seed, inventory);
     } else if (result.reason) {
-      hint(result.reason === 'No loaded magazine' ? 'No loaded magazine in your pouches' : result.reason);
+      hint(result.reason === 'No loaded magazine' ? 'No loaded magazine. Find more, or top one up with rounds in the Gear panel' : result.reason);
     }
   }
   function setAimToggle(on) {
@@ -882,10 +882,14 @@ function start() {
     action();
   });
   tap(touchWeapon, () => drawWeapon(null));
-  tap(touchAim, () => setAimToggle(!aimToggled));
+  // Not aiming with an empty gun: the Aim button reloads instead (no point aiming it empty).
+  tap(touchAim, () => {
+    if (!aimToggled && gunEmpty()) reloadGun();
+    else setAimToggle(!aimToggled);
+  });
   // The Fire button turns into Reload when the gun is empty and a loaded magazine is at hand.
   tap(touchFire, () => {
-    if (reloadNeeded()) reloadGun();
+    if (gunEmpty()) reloadGun();
     else fireRequested = true;
   });
 
@@ -898,6 +902,10 @@ function start() {
   const ejectRight = new THREE.Vector3();
   const ejectBack = new THREE.Vector3();
   // Empty, with a loaded magazine in a pouch: the fire control reloads instead.
+  // Empty and not mid-reload: the touch buttons offer Reload (with a hint if nothing is loaded).
+  function gunEmpty() {
+    return !!weapons.drawn && weapons.rounds() === 0 && weapons.state.reload === 0;
+  }
   function reloadNeeded() {
     const kind = weapons.drawn;
     return !!kind && weapons.rounds() === 0 && weapons.state.reload === 0
@@ -912,7 +920,7 @@ function start() {
     if (!result) return;
     if (result === 'empty') {
       sounds.play('empty');
-      hint('Out of ammo: load magazines in the Gear panel');
+      hint('Empty. No loaded magazine: find more, or top one up with rounds in the Gear panel');
       return;
     }
     const kind = weapons.drawn;
@@ -969,7 +977,6 @@ function start() {
       const capacity = spec?.mag ? { pistol: 15, rifle: 30 }[kind] : 0;
       const spares = inventory.body.mags.filter(mag => mag?.type === `${kind}-mag` && mag.rounds > 0).length;
       text = `${kind === 'pistol' ? 'Pistol' : 'Rifle'} ${weapons.rounds()}/${capacity} · ${spares} spare`;
-      if (reloadNeeded()) text += ' · fire to reload';
     }
     if (text !== weaponText) {
       weaponText = text;
@@ -978,12 +985,15 @@ function start() {
       touchAim.hidden = !kind;
       touchWeapon.textContent = kind === 'pistol' ? 'Pistol' : kind === 'rifle' ? 'Rifle' : 'Gun';
     }
-    // The Fire button shows only while aiming, or as Reload whenever the gun is empty.
-    const reload = reloadNeeded();
-    const fireShown = !!kind && (aimToggled || reload);
+    // Fire shows only while aiming. An empty gun turns Fire (while aiming) or Aim (otherwise)
+    // into Reload.
+    const reload = gunEmpty();
+    const fireShown = !!kind && aimToggled;
     if (touchFire.hidden === fireShown) touchFire.hidden = !fireShown;
-    const label = reload ? 'Reload' : 'Fire';
-    if (touchFire.textContent !== label) touchFire.textContent = label;
+    const fireLabel = reload ? 'Reload' : 'Fire';
+    if (touchFire.textContent !== fireLabel) touchFire.textContent = fireLabel;
+    const aimLabel = reload && !aimToggled ? 'Reload' : 'Aim';
+    if (touchAim.textContent !== aimLabel) touchAim.textContent = aimLabel;
     const aimed = weapons.state.aim > 0.6;
     if (crosshair.hidden === aimed) crosshair.hidden = !aimed;
   }

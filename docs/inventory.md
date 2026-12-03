@@ -53,8 +53,11 @@ it up, anywhere.
 |---|---|---|---|
 | Draw the pistol / rifle, or holster | 1 / 2 (same key again holsters) | Gun (cycles) | RB (cycles) |
 | Aim over the shoulder | Hold the right button; move the mouse to aim | Aim (toggle); drag to aim | Hold LT |
-| Fire | Left click while aiming | Fire (shown while aiming; as Reload whenever empty) | RT |
-| Reload | R, or fire when empty | Fire turns into Reload when empty | LB, or RT when empty |
+| Fire | Left click while aiming | Fire (shown while aiming) | RT |
+| Reload | R, or fire when empty | When empty, Aim (or Fire while aiming) turns into Reload | LB, or RT when empty |
+
+With an empty gun the touch Aim button (or Fire, while aiming) reads Reload. With no loaded
+magazine left, pressing it says so: find more, or top one up with loose rounds in the Gear panel.
 
 He fires only while aiming, one shot per press. Aiming turns him to face the view, slows him to a
 careful step, and tightens the camera over his right shoulder with a crosshair. A shot is a ray
