@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { randomAt } from './terrain-noise.js?v=lantern-1';
+import { randomAt } from './terrain-noise.js?v=lantern-2';
 
 const SIZE = 128;
 const PERIOD = {

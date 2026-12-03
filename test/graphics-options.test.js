@@ -33,3 +33,13 @@ test('automatic resolution aims at the frame rate limit instead of fighting it',
   assert.equal(feed(limited, 33.3, 4), null, 'keeps the full scale at a 30 FPS limit');
   assert.ok(feed(limited, 50, 4) < 1.5, 'still lowers it when frames fall well below 30');
 });
+
+test('the lantern light mode is remembered and unknown modes fall back to lit surfaces', () => {
+  const store = new Map();
+  const storage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  assert.equal(loadGraphics(storage).lantern, 'lit-surfaces');
+  saveGraphics({ ...loadGraphics(storage), lantern: 'real' }, storage);
+  assert.equal(loadGraphics(storage).lantern, 'real');
+  saveGraphics({ ...loadGraphics(storage), lantern: 'bogus' }, storage);
+  assert.equal(loadGraphics(storage).lantern, 'lit-surfaces');
+});

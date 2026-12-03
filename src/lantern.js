@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { smoothstep } from './world-time.js?v=lantern-1';
-import { contactShadowTexture } from './vegetation.js?v=lantern-1';
+import { smoothstep } from './world-time.js?v=lantern-2';
+import { contactShadowTexture } from './vegetation.js?v=lantern-2';
 
 // The survivor's lantern. Like the city's "lit surfaces" it uses no three.js light: a real point
 // light is evaluated for every lit pixel on screen and recompiles the shaders when it comes and
@@ -93,11 +93,24 @@ export function createLanternModel() {
   halo.position.y = -0.15;
   halo.scale.setScalar(0.7);
   group.add(halo);
+  // The real light, used only when chosen in Graphics. It lights every material, the car,
+  // buildings and rocks included, at the cost of a light evaluated for every lit pixel.
+  const light = new THREE.PointLight(0xffb070, 0, LANTERN_RANGE, 2);
+  light.position.y = -0.15;
+  light.visible = false;
+  group.add(light);
+  let mode = 'lit-surfaces';
   const flame = new THREE.Color(0xffc27a);
   const unlit = new THREE.Color(0x3a3226);
   const flamePoint = new THREE.Vector3();
   return {
     group,
+    light,
+    // 'lit-surfaces' or 'real'. Changing it recompiles the lit shaders once.
+    setMode(next) {
+      mode = next;
+      light.visible = mode === 'real';
+    },
     // Light it by `strength` (0-1) and share its flame position with the shaders.
     update(strength, time) {
       const flicker = 1 + 0.06 * Math.sin(time * 13.1) + 0.04 * Math.sin(time * 7.3 + 1.1);
@@ -106,10 +119,13 @@ export function createLanternModel() {
       halo.material.opacity = strength * 0.8 * flicker;
       group.updateWorldMatrix(true, false);
       flamePoint.set(0, -0.15, 0).applyMatrix4(group.matrixWorld);
-      lanternLight.value.set(flamePoint.x, flamePoint.y, flamePoint.z, strength * flicker);
+      // The real light stays registered (only its intensity changes) so dusk does not recompile shaders.
+      light.intensity = mode === 'lit-surfaces' ? 0 : 22 * strength * flicker;
+      lanternLight.value.set(flamePoint.x, flamePoint.y, flamePoint.z, mode === 'lit-surfaces' ? strength * flicker : 0);
     },
     hide() {
       lanternLight.value.w = 0;
+      light.intensity = 0;
     },
   };
 }

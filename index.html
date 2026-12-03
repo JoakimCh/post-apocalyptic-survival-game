@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=lantern-1">
+  <link rel="stylesheet" href="./src/style.css?v=lantern-2">
   <script type="importmap">
     {
       "imports": {
@@ -72,6 +72,11 @@
                 <option value="off">Off</option>
                 <option value="60">60 FPS</option>
                 <option value="30">30 FPS (steady, cooler)</option>
+              </select>
+              <label for="lantern-setting">Lantern light</label>
+              <select id="lantern-setting">
+                <option value="lit-surfaces">Lit surfaces (fast)</option>
+                <option value="real">Real light (slower)</option>
               </select>
               <label for="city-lighting-setting">City lighting</label>
               <select id="city-lighting-setting">
@@ -216,6 +221,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=lantern-1"></script>
+  <script type="module" src="./src/main.js?v=lantern-2"></script>
 </body>
 </html>
