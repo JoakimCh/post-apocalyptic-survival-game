@@ -48,7 +48,7 @@ lake   lake   plains
 
 The four `ridge` cells form one 2×2 mountain area. Generate relief across the entire footprint, with room for broader slopes and higher peaks. The two `lake` cells share a basin and water level. A multi-cell city site can reserve one broad buildable footprint with roads entering at selected points. The seed can vary ridges, shorelines, and local terrain inside each footprint. Cells left unspecified can still use seeded Mosaic generation.
 
-Later, a river could be defined by an ordered list of cells with rough entry and exit points in local cell coordinates. For example, it could enter near the northwest corner of a cell, cut across the interior, and exit halfway down the eastern edge. Neighboring segments would share a crossing point, allowing one continuous channel with a downhill profile. Road crossings can become bridge sites. The layout format and river generation are open design ideas.
+The default seed has a pilot river in the northeast. One continuous channel links the larger upstream lake to a lower reservoir. Its course follows a set of guide points through the valleys, and its surface matches the lakes at both ends. The terrain, water mesh, world map and minimap use the same course.
 
 ## Building gallery
 

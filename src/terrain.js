@@ -1,9 +1,10 @@
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=massifs-lakes-1';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=massifs-lakes-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=massifs-lakes-1';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=massifs-lakes-1';
-import { pointToStreet } from './city-plan.js?v=massifs-lakes-1';
-import { citiesNear } from './world-definition.js?v=massifs-lakes-1';
+import { riverAt } from './river-plan.js?v=rivers-1';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=rivers-1';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=rivers-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=rivers-1';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=rivers-1';
+import { pointToStreet } from './city-plan.js?v=rivers-1';
+import { citiesNear } from './world-definition.js?v=rivers-1';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
@@ -212,6 +213,16 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     height = mix(bed, height, blend(0.93, 1.37, distance));
     submerged = height < lake.level + 0.18 && distance < 1;
     shore = 1 - blend(0.98, 1.38, distance);
+  }
+  const river = cell && riverAt(x, z, seed);
+  if (river) {
+    const cross = river.distance / river.halfWidth;
+    const bed = river.level - 4 + 4 * blend(0.38, 1, cross);
+    const bank = 4.5 * blend(1, 1.65, cross);
+    const shaped = mix(bed + bank, height, blend(1.42, 3.25, cross));
+    height = submerged ? Math.min(height, shaped) : shaped;
+    submerged ||= cross < 1;
+    shore = Math.max(shore, 1 - blend(0.98, 2.2, cross));
   }
   return { height, site: Math.max(site, cityBlend), city, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance,
     openU: valleyU || pass?.acrossX === false, openV: valleyV || pass?.acrossX === true, submerged, shore,

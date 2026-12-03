@@ -1,7 +1,8 @@
+import { riverPlan } from './river-plan.js?v=rivers-1';
 import * as THREE from 'three';
-import { DISTRICT_SIZE, mosaicDistrictAt } from './mosaic-layout.js?v=massifs-lakes-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=massifs-lakes-1';
-import { createWaterMaterial } from './water-material.js?v=massifs-lakes-1';
+import { DISTRICT_SIZE, mosaicDistrictAt } from './mosaic-layout.js?v=rivers-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=rivers-1';
+import { createWaterMaterial } from './water-material.js?v=rivers-1';
 
 function reservoirMesh(lake, seed, material) {
   const segments = 72;
@@ -24,11 +25,44 @@ function reservoirMesh(lake, seed, material) {
   return new THREE.Mesh(geometry, material);
 }
 
+function riverMesh({ points }, material) {
+  const positions = [];
+  const indices = [];
+  for (const [i, point] of points.entries()) {
+    const a = points[Math.max(0, i - 1)];
+    const b = points[Math.min(points.length - 1, i + 1)];
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const scale = 1.19 * point.halfWidth / Math.hypot(dx, dz);
+    // Extend under the banks and sit just below the lake meshes where they overlap.
+    const y = point.level - 0.02;
+    positions.push(point.x - dz * scale, y, point.z + dx * scale,
+      point.x + dz * scale, y, point.z - dx * scale);
+    if (i > 0) {
+      const start = 2 * (i - 1);
+      indices.push(start, start + 2, start + 1, start + 1, start + 2, start + 3);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return new THREE.Mesh(geometry, material);
+}
+
 export function createMosaicWater(scene, seed, drawDistance) {
   const material = createWaterMaterial(drawDistance);
   const lakes = new Map();
+  const river = riverPlan(seed);
+  const watercourse = river && riverMesh(river, material);
+  if (watercourse) scene.add(watercourse);
   let previous;
   return (x, z) => {
+    if (watercourse) {
+      const { left, right, top, bottom } = river.bounds;
+      const range = drawDistance.value + 70;
+      watercourse.visible = x >= left - range && x <= right + range && z >= top - range && z <= bottom + range;
+    }
     const { u, v } = regionAtWorld(x, z, seed);
     // Allow for the grid warp when testing which districts are in range.
     const reach = (drawDistance.value + 520) / REGION_SIZE;
