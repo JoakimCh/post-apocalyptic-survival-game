@@ -1,6 +1,6 @@
-import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=large-leaves-1';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=large-leaves-1';
-import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=large-leaves-1';
+import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=scatter-rows-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=scatter-rows-1';
+import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=scatter-rows-1';
 
 const CACHE_LIMIT = 384;
 const plans = new Map();

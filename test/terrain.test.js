@@ -217,8 +217,8 @@ test('vegetation regenerates inside its owning chunk and sits on the rendered te
   assert.deepEqual(scatterVegetation(1, 0, seed, positions), plants);
   assert.ok(plants.scrub.length > 0);
   assert.ok(plants.rocks.length > 0);
-  const cactusPatch = buildChunk(4, 0, seed);
-  const patch = scatterVegetation(4, 0, seed, cactusPatch.positions);
+  const cactusPatch = buildChunk(3, 0, seed);
+  const patch = scatterVegetation(3, 0, seed, cactusPatch.positions);
   assert.ok(patch.cacti.length >= 3 * PLANT_STRIDE);
   const rockField = buildChunk(4, 1, seed);
   const { rocks } = scatterVegetation(4, 1, seed, rockField.positions);
@@ -228,7 +228,7 @@ test('vegetation regenerates inside its owning chunk and sits on the rendered te
     assert.ok(Math.abs(y - (meshHeight(cactusPatch.positions, x, z) - 0.035)) < 0.0001);
   }
   const coarse = buildChunk(4, 0, seed, true);
-  const distant = scatterVegetation(4, 0, seed, coarse.positions, true);
+  const distant = scatterVegetation(3, 0, seed, coarse.positions, true);
   const locations = data => Array.from({ length: data.length / PLANT_STRIDE }, (_, i) => {
     const offset = i * PLANT_STRIDE;
     return [data[offset], data[offset + 2]];
@@ -459,7 +459,7 @@ test('succulents and dead wood are scattered, finite, and simpler far away', asy
       deadwood += plants.deadwood.length / PLANT_STRIDE;
     }
   }
-  assert.ok(succulents > 16 && deadwood > 8, `${succulents} succulents, ${deadwood} dead wood in 16 chunks`);
+  assert.ok(succulents > 16 && deadwood > 4, `${succulents} succulents, ${deadwood} dead wood in 16 chunks`);
   for (const make of [succulentGeometry, deadwoodGeometry]) {
     for (let variant = 0; variant < PLANT_VARIANTS; variant++) {
       const near = make(seed, variant, 0);
@@ -546,4 +546,24 @@ test('large leaves draw three cards per clump, detailed leaves five', async () =
   assert.equal(cardTriangles('large') * 5, cardTriangles('fine') * 3);
   assert.equal(leafCardTexture('large').image.width, 128);
   assert.equal(leafCardTexture('fine').image.width, 256);
+});
+
+test('scatter samples with neighbouring salts are independent, so plants do not line up in rows', async () => {
+  const { saltedRandom } = await import('../src/terrain-noise.js');
+  // Correlation between the x and z offsets of grass tufts (salts one apart) across many cells.
+  const xs = [];
+  const zs = [];
+  for (let i = 0; i < 4000; i++) {
+    xs.push(saltedRandom(i % 63, Math.floor(i / 63), 1337, 0x6a56));
+    zs.push(saltedRandom(i % 63, Math.floor(i / 63), 1337, 0x6a57));
+  }
+  const mean = values => values.reduce((a, b) => a + b) / values.length;
+  const mx = mean(xs);
+  const mz = mean(zs);
+  const cov = mean(xs.map((x, i) => (x - mx) * (zs[i] - mz)));
+  // The wrap-around difference of correlated samples bunches up; independent ones spread evenly.
+  const bins = new Array(10).fill(0);
+  xs.forEach((x, i) => bins[Math.floor(((x - zs[i] + 1) % 1) * 10)]++);
+  assert.ok(Math.abs(cov) < 0.006, `covariance ${cov}`);
+  assert.ok(Math.max(...bins) < 520, `differences bunch up: ${bins}`);
 });

@@ -1,6 +1,6 @@
-import { roadsideClearing } from './roadside-sites.js?v=large-leaves-1';
-import { scatterGroundCover } from './ground-cover.js?v=large-leaves-1';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, randomAt, surfaceAt, terrainAt } from './terrain.js?v=large-leaves-1';
+import { roadsideClearing } from './roadside-sites.js?v=scatter-rows-1';
+import { scatterGroundCover } from './ground-cover.js?v=scatter-rows-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=scatter-rows-1';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
@@ -24,7 +24,7 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
     for (let col = 0; col < CELLS; col++) {
       const cellX = cx * CELLS + col;
       const cellZ = cz * CELLS + row;
-      const sample = salt => randomAt(cellX, cellZ, seed ^ salt);
+      const sample = salt => saltedRandom(cellX, cellZ, seed, salt);
       const roll = sample(0x63885);
       if (roll > 0.25) continue;
       const x = (col + sample(0x4a6c1)) * CELL_SIZE;

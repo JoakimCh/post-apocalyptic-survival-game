@@ -1,4 +1,4 @@
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, randomAt, surfaceAt, terrainAt } from './terrain.js?v=large-leaves-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=scatter-rows-1';
 
 // Runs in the terrain worker, so no three.js here; the tuft mesh is in leafy-plants.js.
 // Grass tufts on green ground and a little dry stubble on open ground. Each tuft is a fan of
@@ -21,7 +21,7 @@ export function scatterGroundCover(cx, cz, seed, positions, region, allowed = ()
     for (let col = 0; col < CHUNK_SIZE / CELL; col++) {
       const cellX = cx * CHUNK_SIZE / CELL + col;
       const cellZ = cz * CHUNK_SIZE / CELL + row;
-      const sample = salt => randomAt(cellX, cellZ, seed ^ salt);
+      const sample = salt => saltedRandom(cellX, cellZ, seed, salt);
       const worldX = (cellX + 0.5) * CELL;
       const worldZ = (cellZ + 0.5) * CELL;
       if (!allowed(worldX, worldZ) || clear(worldX, worldZ)) continue;

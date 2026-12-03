@@ -19,3 +19,12 @@ export function noise(x, z, seed, period = 0) {
   return mix(mix(randomAt(x0, z0, seed), randomAt(x1, z0, seed), tx),
     mix(randomAt(x0, z1, seed), randomAt(x1, z1, seed), tx), tz);
 }
+
+// randomAt with a scrambled salt. randomAt mixes too little for salts that differ in only a few
+// bits (say 0x6a56 and 0x6a57): their values move almost in step, and points placed with them line
+// up in diagonal rows. Scrambling the salt first makes such samples independent.
+export function saltedRandom(x, z, seed, salt) {
+  let h = Math.imul(salt ^ (salt >>> 16), 0x7feb352d);
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+  return randomAt(x, z, seed ^ h ^ (h >>> 16));
+}

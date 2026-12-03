@@ -1,8 +1,8 @@
-import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=large-leaves-1';
-import { noise, randomAt } from './terrain-noise.js?v=large-leaves-1';
-import { citySiteAt } from './world-definition.js?v=large-leaves-1';
+import { mosaicCellAt, reservoirAt, reservoirDistance } from './mosaic-layout.js?v=scatter-rows-1';
+import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=scatter-rows-1';
+import { citySiteAt } from './world-definition.js?v=scatter-rows-1';
 
-export { noise, randomAt };
+export { noise, randomAt, saltedRandom };
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;
