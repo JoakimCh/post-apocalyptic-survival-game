@@ -1,0 +1,46 @@
+# City plan
+
+This plan replaces the fixed building gallery with generated cities that differ in size, layout and character, and whose streets join the highways.
+
+## Where cities sit today
+
+- Each state reserves one **city site** at the centre of a Mosaic cell (`world-definition.js`). Cells are 1152 m across, and the highways run along the cell edges, so a city centre is about 576 m from each of the four surrounding highways. Some edges have no highway (`missingU`/`missingV`).
+- The terrain flattens a broad shelf around the site: fully flat within about 250 m, blending back to the land by about 480 m (`cityBlend` in `terrain.js`).
+- The first site holds the **building gallery** (`city-gallery.js`): five fixed lots on a short street that does not reach the highways. The other sites are empty.
+
+## City profile: the variables
+
+Every city gets a profile, rolled from the seed and its state, so two cities rarely look alike. Each value can also be fixed by hand in the world definition.
+
+| Variable | Range | What it changes |
+|---|---|---|
+| `size` | hamlet, town, city | Radius (about 100, 220 or 420 m), number of blocks, how far the flattened shelf reaches. |
+| `layout` | grid, main street, crossroads, organic | Street pattern: a regular grid; one long main street with short side streets; two main streets crossing at a square; or curving streets on an irregular grid, as in an old town. |
+| `connections` | 1 to 4 highways | Which of the cell's open highway edges get a road into town. The busiest becomes the main street. |
+| `blockSize` | 50 to 120 m | Street spacing in the grid and side streets. |
+| `mainStreet` | width 2 or 4 lanes, sidewalks, median | How grand the main street is. |
+| `density` | 0 to 1 | Share of lots built on, against empty lots, slabs and fenced yards. |
+| `height` | 1 to 6 storeys | Tallest buildings, highest near the centre and falling off outwards. |
+| `districts` | weights | Mix of residential, commercial, industrial, civic and roadside (motels, diners, fuel), and where each sits (commercial on the main street, industry near one highway, houses on the outskirts). |
+| `style` | weights | Building materials: brick, cast concrete, timber, adobe and stucco. Older towns lean to brick and timber, newer to concrete. |
+| `condition` | intact to ruined | Share of damaged, burned and collapsed buildings, debris and broken windows. |
+| `sand` | 0 to 1 | How deeply sand has drifted over streets and against walls. |
+| `greenery` | dead to surviving | Street trees and yards: dead snags, or trees still alive where the ground is damp. |
+| `landmark` | one or none | A feature to spot from afar: water tower, grain elevator, church, radio mast, rail depot, mine headframe or a stadium. |
+| `power` | 0 to 1 | Share of lamps still working at night, which uses the existing city lighting. Most cities are dark; a few have survivors running generators. |
+
+Examples: a **hamlet** with one highway connection, a main street of timber and adobe, half-buried in sand, with a water tower. A **town** on a crossroads with a brick commercial square, a church and a few lit windows. A **city** in a concrete grid of four-storey blocks, an industrial district by the east highway, mostly burned out.
+
+## Steps
+
+1. **Profile and street plan.** A worker-safe `city-plan.js` rolls the profile and builds the street network as data: segments in world space, with spokes running from the city to each connected highway. The world map draws the city streets, and a test checks that every spoke meets an open highway. The gallery's menu link goes away.
+2. **Streets in the terrain.** The terrain grades the spokes and streets into the land like the highways (flat across, smooth along), the road shader draws their asphalt, and they count as pavement for driving, tyre marks and dust. Plants and grass stay off them. Route planning on the map can use them.
+3. **Lots and buildings.** Blocks are split into lots, each lot gets a type from the district weights, and the modular buildings take the storey count, style and condition from the profile. Buildings stream in by chunk like the roadside stops, rather than as one gallery chunk. The gallery's five building types (fuel stop, diner, apartments, motel and works) become the first lot types.
+4. **Street dressing.** Lamps, sidewalks, wrecks, fences, rubble, drifts and trees, scaled by the profile's `condition`, `sand`, `greenery` and `power`. The city lighting already keeps only the nearest 8 lamps lit, so many cities cost no more than one.
+5. **New building types and landmarks.** Houses, shops with awnings, warehouses, a church, a school, and the landmarks in the table.
+6. **Distance and performance.** Simple block shapes for far-off cities so skylines show from the highway, with a check of frame time on the tablet.
+
+## Open questions
+
+- Should some cities span more than one Mosaic cell? The terrain notes already allow a multi-cell city footprint.
+- Should every state keep exactly one city, or should towns and hamlets also appear in cells outside states?
