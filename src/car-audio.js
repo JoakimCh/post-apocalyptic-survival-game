@@ -42,7 +42,6 @@ export function createCarAudio() {
   let roadGain;
   let roadFilter;
   let active = false;
-  let muted = false;
   let visible = true;
 
   function unlock() {
@@ -88,7 +87,7 @@ export function createCarAudio() {
   }
 
   function updateMaster() {
-    if (context) master.gain.setTargetAtTime(active && visible && !muted ? 0.55 : 0, context.currentTime, 0.065);
+    if (context) master.gain.setTargetAtTime(active && visible ? 0.55 : 0, context.currentTime, 0.065);
   }
 
   return {
@@ -101,14 +100,8 @@ export function createCarAudio() {
       visible = value;
       updateMaster();
     },
-    toggleMute() {
-      muted = !muted;
-      if (!muted) unlock();
-      updateMaster();
-      return muted;
-    },
     update({ rpm, load }, speed, loose, slide) {
-      if (!active || muted || !visible || !context || context.state !== 'running') return;
+      if (!active || !visible || !context || context.state !== 'running') return;
       const now = context.currentTime;
       const motion = Math.min(1, speed / 25);
       const tireMotion = motion ** 0.8;

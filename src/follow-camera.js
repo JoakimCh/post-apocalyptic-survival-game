@@ -14,13 +14,20 @@ function dampAngle(current, target, seconds, delta) {
 export const CAR_CAMERA = {
   distance: 7.2, height: 3.8, lookHeight: 1.05, lookAhead: 3.5,
   headingSeconds: 0.22, heightSeconds: 0.28, groundClearance: 1.8,
+  // How much of the ground's slope along the heading tilts the whole camera rig, so that driving
+  // up a hill still shows the road ahead instead of the bonnet and the hillside under it.
+  slopeTilt: 0.85,
 };
+
+// Ground samples this far ahead of and behind the target measure the slope.
+const SLOPE_REACH = 6;
+const MAX_TILT = 0.5;
 
 export function createFollowCamera(camera, groundAt) {
   const normalNear = camera.near;
   const look = new Vector3();
   const direction = new Vector3();
-  const state = { heading: 0, height: 0, floor: undefined, pitch: 0, ready: false };
+  const state = { heading: 0, height: 0, floor: undefined, pitch: 0, tilt: 0, ready: false };
 
   return {
     state,
@@ -30,12 +37,13 @@ export function createFollowCamera(camera, groundAt) {
     // `target` is the followed point, `heading` the direction it faces (radians, 0 looks down -Z),
     // and `pitch` an optional extra tilt from the player's look input.
     update(delta, target, heading, settings, pitch = 0, cameraClearance) {
-      const { distance, height, lookHeight, lookAhead, headingSeconds, heightSeconds, groundClearance } = settings;
+      const { distance, height, lookHeight, lookAhead, headingSeconds, heightSeconds, groundClearance, slopeTilt = 0 } = settings;
       if (!state.ready) {
         state.floor = undefined;
         state.heading = heading;
         state.height = target.y;
         state.pitch = pitch;
+        state.tilt = 0;
         state.ready = true;
       }
       state.heading = dampAngle(state.heading, heading, headingSeconds, delta);
@@ -44,17 +52,30 @@ export function createFollowCamera(camera, groundAt) {
       state.pitch = damp(state.pitch, pitch, 0.08, delta);
       const sin = Math.sin(state.heading);
       const cos = Math.cos(state.heading);
-      const pitchOffset = Math.sin(state.pitch) * distance;
-      const eyeX = target.x + sin * distance * Math.cos(state.pitch);
-      const eyeZ = target.z + cos * distance * Math.cos(state.pitch);
-      const desiredY = state.height + height - pitchOffset;
+      let tilt = 0;
+      if (slopeTilt) {
+        const rise = groundAt(target.x - sin * SLOPE_REACH, target.z - cos * SLOPE_REACH)
+          - groundAt(target.x + sin * SLOPE_REACH, target.z + cos * SLOPE_REACH);
+        tilt = Math.max(-MAX_TILT, Math.min(MAX_TILT, Math.atan2(rise, 2 * SLOPE_REACH) * slopeTilt));
+      }
+      state.tilt = damp(state.tilt, tilt, 0.35, delta);
+      const tiltSin = Math.sin(state.tilt);
+      const tiltCos = Math.cos(state.tilt);
+      // Boom behind and above the target on level ground, then turned up or down with the slope.
+      const back = distance * Math.cos(state.pitch);
+      const up = height - Math.sin(state.pitch) * distance;
+      const behind = back * tiltCos + up * tiltSin;
+      const eyeX = target.x + sin * behind;
+      const eyeZ = target.z + cos * behind;
+      const desiredY = state.height + up * tiltCos - back * tiltSin;
       const floor = groundAt(eyeX, eyeZ) + groundClearance;
       // Only the lift over terrain is smoothed: rise over a ridge quickly, settle back gently.
       // Following the target itself stays direct, so diving or climbing does not leave the camera behind.
       state.floor = state.floor !== undefined && Math.abs(state.floor - floor) < 20
         ? damp(state.floor, floor, floor > state.floor ? 0.05 : 0.3, delta) : floor;
       camera.position.set(eyeX, Math.max(desiredY, state.floor, floor - 0.6), eyeZ);
-      look.set(target.x - sin * lookAhead, state.height + lookHeight, target.z - cos * lookAhead);
+      const ahead = lookAhead * tiltCos - lookHeight * tiltSin;
+      look.set(target.x - sin * ahead, state.height + lookAhead * tiltSin + lookHeight * tiltCos, target.z - cos * ahead);
       let near = normalNear;
       if (cameraClearance) {
         direction.subVectors(camera.position, look);

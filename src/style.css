@@ -102,8 +102,8 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   position: absolute;
   right: 18px;
   bottom: max(16px, env(safe-area-inset-bottom));
+  min-width: 104px;
   padding: 8px 12px;
-  min-width: 135px;
   border: 1px solid #9d957c89;
   border-radius: 6px;
   background: #181c18ef;
@@ -116,13 +116,6 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   color: #fff0cb;
 }
 .dash-unit { font-size: 12px; font-weight: 600; color: #d7c7a9; }
-.driving-readouts {
-  display: flex;
-  justify-content: space-between;
-  gap: 14px;
-  margin: 5px 0;
-}
-#toggle-car-sound { width: 100%; min-height: 32px; }
 .desktop-controls {
   position: absolute;
   bottom: 18px;
@@ -286,7 +279,6 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   .altitude { display: grid; gap: 5px; }
   .altitude[hidden], #touch-handbrake[hidden], #touch-jump[hidden] { display: none; }
   #driving-dash { right: 15px; bottom: calc(max(15px, env(safe-area-inset-bottom)) + 58px); }
-  #toggle-car-sound { min-height: 40px; }
   .photo-button { min-height: 44px; }
   .touch-controls button {
     pointer-events: auto;
@@ -305,8 +297,7 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 }
 
 @media (max-width: 375px) {
-  #driving-dash { min-width: 118px; padding: 7px 9px; }
-  .driving-readouts { gap: 8px; }
+  #driving-dash { min-width: 92px; padding: 7px 9px; }
 }
 
 #map-dialog, #menu-dialog {

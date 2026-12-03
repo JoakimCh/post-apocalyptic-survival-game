@@ -1,6 +1,6 @@
-import { roadsideClearing } from './roadside-sites.js?v=car-look-1';
-import { scatterGroundCover } from './ground-cover.js?v=car-look-1';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=car-look-1';
+import { roadsideClearing } from './roadside-sites.js?v=hill-cam-1';
+import { scatterGroundCover } from './ground-cover.js?v=hill-cam-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=hill-cam-1';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;

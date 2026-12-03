@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=car-look-1">
+  <link rel="stylesheet" href="./src/style.css?v=hill-cam-1">
   <script type="importmap">
     {
       "imports": {
@@ -42,11 +42,6 @@
     </aside>
     <section id="driving-dash" aria-label="Driving instruments" hidden>
       <div class="driving-speed"><span id="car-speed">0</span> <span class="dash-unit">km/h</span></div>
-      <div class="driving-readouts">
-        <div><span class="dash-unit">Gear</span> <span id="car-gear">1</span></div>
-        <div><span id="car-rpm">850</span> <span class="dash-unit">RPM</span></div>
-      </div>
-      <button type="button" id="toggle-car-sound" class="photo-button">Mute</button>
     </section>
     <p class="desktop-controls">WASD to move · Drag to look · Space jump or climb · Shift run or fly faster · Q/E down/up in flight · G fly or land · C call car · F get in · M map</p>
     <div class="touch-controls" aria-label="Flight controls">
@@ -250,6 +245,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=car-look-1"></script>
+  <script type="module" src="./src/main.js?v=hill-cam-1"></script>
 </body>
 </html>
