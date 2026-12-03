@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { randomAt } from './terrain-noise.js?v=lots-1';
+import { randomAt } from './terrain-noise.js?v=bench-1';
 
 const SIZE = 128;
 const PERIOD = {
@@ -94,12 +94,23 @@ export function buildingSurfaceMaterial(kind, weathered) {
   const period = new THREE.Vector2(...PERIOD[kind]);
   material.onBeforeCompile = shader => {
     shader.uniforms.buildingTexturePeriod = { value: period };
+    // Tile the texture by position: from the instance matrix, the batching matrix (after
+    // batching_vertex, which defines it), or the baked vertex position of merged geometry.
     shader.vertexShader = 'uniform vec2 buildingTexturePeriod;\nattribute vec2 buildingSpan;\nvarying vec3 buildingGrime;\n' +
-      shader.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+      shader.vertexShader.replace('#include <batching_vertex>', `#include <batching_vertex>
       buildingGrime = vec3(1e3, 1e3, 0.0);
-      #if defined(USE_MAP) && defined(USE_INSTANCING)
-        vec3 tilePosition = (instanceMatrix * vec4(position, 1.0)).xyz;
-        vec3 face = abs(normal);
+      #ifdef USE_MAP
+        #if defined(USE_INSTANCING)
+          vec3 tilePosition = (instanceMatrix * vec4(position, 1.0)).xyz;
+          vec3 face = abs(normal);
+        #elif defined(USE_BATCHING)
+          // A batched building may be turned, so pick the tiling plane by its turned normal.
+          vec3 tilePosition = (batchingMatrix * vec4(position, 1.0)).xyz;
+          vec3 face = abs(mat3(batchingMatrix) * normal);
+        #else
+          vec3 tilePosition = position;
+          vec3 face = abs(normal);
+        #endif
         vec2 tile = face.y > 0.5 ? tilePosition.xz :
           (face.x > 0.5 ? tilePosition.zy : tilePosition.xy);
         vMapUv = tile / buildingTexturePeriod;
