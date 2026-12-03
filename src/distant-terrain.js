@@ -1,8 +1,8 @@
-import { useEmptyPixels } from './foreground.js?v=grass-slopes-1';
+import { useEmptyPixels } from './foreground.js?v=dialogs-1';
 import * as THREE from 'three';
-import { HORIZON_GRID_STEP } from './terrain.js?v=grass-slopes-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=grass-slopes-1';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=grass-slopes-1';
+import { HORIZON_GRID_STEP } from './terrain.js?v=dialogs-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=dialogs-1';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=dialogs-1';
 
 const GRID_STEP = HORIZON_GRID_STEP;
 const HALF_WIDTH = 4096;

@@ -1,5 +1,5 @@
-import { createCityOutdoors } from './city-outdoors.js?v=grass-slopes-1';
-import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=grass-slopes-1';
+import { createCityOutdoors } from './city-outdoors.js?v=dialogs-1';
+import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=dialogs-1';
 
 const byWorld = new WeakMap();
 const lots = [

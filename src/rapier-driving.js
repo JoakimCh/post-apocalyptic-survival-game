@@ -1,8 +1,8 @@
-import { cityGallery, galleryPavement } from './city-gallery.js?v=grass-slopes-1';
-import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=grass-slopes-1';
-import { ROAD_HALF_WIDTH, terrainAt } from './terrain.js?v=grass-slopes-1';
-import { createDrivetrain } from './drivetrain.js?v=grass-slopes-1';
-import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=grass-slopes-1';
+import { cityGallery, galleryPavement } from './city-gallery.js?v=dialogs-1';
+import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=dialogs-1';
+import { ROAD_HALF_WIDTH, terrainAt } from './terrain.js?v=dialogs-1';
+import { createDrivetrain } from './drivetrain.js?v=dialogs-1';
+import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=dialogs-1';
 
 export { loadRapier };
 

@@ -5,7 +5,16 @@
   background: #222722;
 }
 
-body { margin: 0; overflow: hidden; }
+body {
+  margin: 0;
+  overflow: hidden;
+  /* A game, not a page: no selecting text or long-press callouts. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* The fields meant for copying keep selection. */
+#photo-link, #benchmark-report { user-select: text; -webkit-user-select: text; }
 #world, .overlay { position: fixed; inset: 0; }
 #world { display: grid; place-items: center; background: #151811; }
 #world canvas { display: block; touch-action: none; cursor: grab; }
@@ -35,42 +44,8 @@ body { margin: 0; overflow: hidden; }
   border-radius: 5px;
 }
 #action-hint[hidden] { display: none; }
-header {
-  box-sizing: border-box;
-  min-width: 0;
-  padding: 12px 17px;
-  background: #181c18e8;
-  border: 1px solid #99917b8c;
-  border-radius: 5px;
-}
-#flight-menu-panel {
-  position: relative;
-  z-index: 1;
-  max-height: calc(100dvh - 40px);
-  overflow: auto;
-  pointer-events: auto;
-}
-#flight-menu summary {
-  display: flex;
-  min-height: 32px;
-  align-items: center;
-  gap: 10px;
-  pointer-events: auto;
-  touch-action: manipulation;
-  cursor: pointer;
-}
-#flight-menu summary::-webkit-details-marker { display: none; }
-#flight-menu summary::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  margin-right: 2px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(-45deg);
-}
-#flight-menu[open] summary::before { transform: rotate(45deg); }
-h1 { margin: 0; font: 600 1.4rem Georgia, serif; }
+.menu-button { flex: none; padding-inline: 14px; }
+h1 { margin: 0; font: 600 1.25rem Georgia, serif; }
 .build-tag { margin-left: 6px; font: 0.78rem system-ui, sans-serif; color: #b9ad94; vertical-align: middle; }
 output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 #fps {
@@ -248,8 +223,6 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 
 @media (any-pointer: coarse) {
   .hud-top { margin: 12px; }
-  #flight-menu-panel { max-height: calc(100dvh - 24px); }
-  #flight-menu summary { min-height: 44px; }
   .sky-controls input, .sky-controls select { min-height: 40px; }
   .desktop-controls { display: none; }
   .touch-controls {
@@ -323,7 +296,7 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   .driving-readouts { gap: 8px; }
 }
 
-#map-dialog {
+#map-dialog, #menu-dialog {
   width: min(960px, calc(100vw - 28px));
   max-width: none;
   height: min(710px, calc(100dvh - 28px));
@@ -338,12 +311,18 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   overflow: hidden;
 }
 #map-dialog::backdrop { background: #10140ebe; }
-.map-layout {
+/* The menu is narrower and lets the paused scene show around it, to see changes as they apply. */
+#menu-dialog { width: min(640px, calc(100vw - 28px)); height: min(820px, calc(100dvh - 28px)); }
+#menu-dialog::backdrop { background: #10140e66; }
+.dialog-layout {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
 }
-.map-toolbar {
+.map-layout { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+.menu-body { overflow: auto; padding: 4px 16px 16px; border-top: 1px solid #595a4e; }
+.menu-body > #stats { display: block; margin-top: 8px; }
+.dialog-toolbar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -353,8 +332,8 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   border-radius: 0;
   padding: 8px 12px;
 }
-.map-toolbar h2 { font: 600 1.25rem Georgia, serif; margin: 0; }
-#map-close { margin-left: auto; }
+.dialog-toolbar h2 { font: 600 1.25rem Georgia, serif; margin: 0; }
+#map-close, #menu-close { margin-left: auto; }
 #map-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 #map-canvas:active { cursor: grabbing; }
 #map-canvas:focus-visible { outline: 2px solid #dbc28b; outline-offset: -2px; }
@@ -411,8 +390,13 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   #navigation-hud { top: auto; bottom: 12px; right: 160px; width: 100px; }
   #minimap-open { width: 90px; }
 }
+/* Phones held upright: the minimap sits at the top, between the menu and the action buttons. */
+@media (any-pointer: coarse) and (orientation: portrait) and (max-width: 600px) {
+  #navigation-hud { top: max(12px, env(safe-area-inset-top)); bottom: auto; left: 50%; right: auto; transform: translateX(-50%); width: 104px; }
+  #minimap-open { width: 88px; }
+}
 @media (max-width: 680px) {
-  #map-dialog { width: calc(100vw - 12px); height: calc(100dvh - 12px); }
+  #map-dialog, #menu-dialog { width: calc(100vw - 12px); height: calc(100dvh - 12px); }
   .map-controls { gap: 5px; padding: 7px 8px; }
   .map-controls button { padding-inline: 8px; }
 }

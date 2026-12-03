@@ -1,48 +1,49 @@
-import { createCityLighting } from './city-lighting.js?v=grass-slopes-1';
-import { createCityLampUniforms } from './city-lamps.js?v=grass-slopes-1';
-import { cityGallery, galleryLink } from './city-gallery.js?v=grass-slopes-1';
-import { Foreground } from './foreground.js?v=grass-slopes-1';
-import { createCarHeadlights } from './car-headlights.js?v=grass-slopes-1';
-import { createWorldDefinition } from './world-definition.js?v=grass-slopes-1';
-import { createWorldMap } from './world-map.js?v=grass-slopes-1';
-import { createRoadsideModels } from './roadside-models.js?v=grass-slopes-1';
-import { roadsideStopAt } from './roadside-sites.js?v=grass-slopes-1';
-import { createMosaicWater } from './mosaic-features.js?v=grass-slopes-1';
+import { createCityLighting } from './city-lighting.js?v=dialogs-1';
+import { createCityLampUniforms } from './city-lamps.js?v=dialogs-1';
+import { cityGallery, galleryLink } from './city-gallery.js?v=dialogs-1';
+import { Foreground } from './foreground.js?v=dialogs-1';
+import { createCarHeadlights } from './car-headlights.js?v=dialogs-1';
+import { createWorldDefinition } from './world-definition.js?v=dialogs-1';
+import { createWorldMap } from './world-map.js?v=dialogs-1';
+import { createRoadsideModels } from './roadside-models.js?v=dialogs-1';
+import { roadsideStopAt } from './roadside-sites.js?v=dialogs-1';
+import { createMosaicWater } from './mosaic-features.js?v=dialogs-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=grass-slopes-1';
-import { createTerrainMaterials } from './surface.js?v=grass-slopes-1';
-import { createVegetation } from './vegetation.js?v=grass-slopes-1';
-import { createAtmosphere } from './sky.js?v=grass-slopes-1';
-import { createDistantTerrain } from './distant-terrain.js?v=grass-slopes-1';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=grass-slopes-1';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=grass-slopes-1';
-import { createVehicleModels } from './vehicle-models.js?v=grass-slopes-1';
-import { createCarAudio } from './car-audio.js?v=grass-slopes-1';
-import { createDrivetrain } from './drivetrain.js?v=grass-slopes-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=grass-slopes-1';
-import { createTerrainScene } from './terrain-scene.js?v=grass-slopes-1';
-import { createExplorerInput } from './input.js?v=grass-slopes-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=grass-slopes-1';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=grass-slopes-1';
-import { createBlobShadow } from './blob-shadows.js?v=grass-slopes-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=grass-slopes-1';
-import { createSurvivor } from './survivor-model.js?v=grass-slopes-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=grass-slopes-1';
-import { createSurvivorController } from './survivor-controller.js?v=grass-slopes-1';
-import { createDog } from './dog-model.js?v=grass-slopes-1';
-import { createDogAnimator } from './dog-animation.js?v=grass-slopes-1';
-import { createDogController } from './dog-controller.js?v=grass-slopes-1';
-import { createSkeletons } from './skeletons.js?v=grass-slopes-1';
-import { createScavengerBirds } from './scavenger-birds.js?v=grass-slopes-1';
-import { createTumbleweeds } from './tumbleweeds.js?v=grass-slopes-1';
-import { createTreeImpostors } from './tree-impostors.js?v=grass-slopes-1';
-import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=grass-slopes-1';
-import { findCarSpot } from './car-summon.js?v=grass-slopes-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=grass-slopes-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=dialogs-1';
+import { createTerrainMaterials } from './surface.js?v=dialogs-1';
+import { createVegetation } from './vegetation.js?v=dialogs-1';
+import { createAtmosphere } from './sky.js?v=dialogs-1';
+import { createDistantTerrain } from './distant-terrain.js?v=dialogs-1';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=dialogs-1';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=dialogs-1';
+import { createVehicleModels } from './vehicle-models.js?v=dialogs-1';
+import { createCarAudio } from './car-audio.js?v=dialogs-1';
+import { createDrivetrain } from './drivetrain.js?v=dialogs-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=dialogs-1';
+import { createTerrainScene } from './terrain-scene.js?v=dialogs-1';
+import { createExplorerInput } from './input.js?v=dialogs-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=dialogs-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=dialogs-1';
+import { createBlobShadow } from './blob-shadows.js?v=dialogs-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=dialogs-1';
+import { createSurvivor } from './survivor-model.js?v=dialogs-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=dialogs-1';
+import { createSurvivorController } from './survivor-controller.js?v=dialogs-1';
+import { createDog } from './dog-model.js?v=dialogs-1';
+import { createDogAnimator } from './dog-animation.js?v=dialogs-1';
+import { createDogController } from './dog-controller.js?v=dialogs-1';
+import { createSkeletons } from './skeletons.js?v=dialogs-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=dialogs-1';
+import { createTumbleweeds } from './tumbleweeds.js?v=dialogs-1';
+import { createTreeImpostors } from './tree-impostors.js?v=dialogs-1';
+import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=dialogs-1';
+import { findCarSpot } from './car-summon.js?v=dialogs-1';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=dialogs-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=dialogs-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=grass-slopes-1';
+} from './explorer-url.js?v=dialogs-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -258,10 +259,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=grass-slopes-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=dialogs-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=grass-slopes-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=grass-slopes-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=dialogs-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=dialogs-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -284,10 +285,13 @@ function start() {
     },
   });
   let blockPadBack = false;
+  const menuDialog = $('#menu-dialog');
+  const menuButton = $('#open-menu');
   const isField = target => target instanceof HTMLInputElement || target instanceof HTMLSelectElement;
 
   addEventListener('keydown', event => {
     const modified = event.altKey || event.ctrlKey || event.metaKey;
+    if (menuDialog.open) return;
     if (event.code === 'KeyM' && !event.repeat && !modified && !isField(event.target)) {
       if (toggleMap()) event.preventDefault();
       return;
@@ -306,7 +310,13 @@ function start() {
       else resumeFlight();
       return;
     }
-    if (inPhoto() || modified || isField(event.target)) return;
+    if (inPhoto() || modified) return;
+    if (event.code === 'Escape' && !event.repeat) {
+      event.preventDefault();
+      openMenu();
+      return;
+    }
+    if (isField(event.target)) return;
     if (event.code === 'KeyF' || event.code === 'KeyG' || event.code === 'KeyC') {
       event.preventDefault();
       if (event.repeat) return;
@@ -321,12 +331,7 @@ function start() {
     if (input.press(event.code)) event.preventDefault();
   });
   addEventListener('keyup', event => input.release(event.code));
-  // Tapping or clicking anywhere outside the open menu folds it away.
-  const flightMenu = $('#flight-menu');
-  const flightMenuPanel = $('#flight-menu-panel');
-  document.addEventListener('pointerdown', event => {
-    if (flightMenu.open && !flightMenuPanel.contains(event.target)) flightMenu.open = false;
-  }, true);
+  releaseClickedButtons();
   addEventListener('blur', () => input.clear());
 
   const weather = $('#weather');
@@ -376,7 +381,7 @@ function start() {
   let startHour = saved.time ?? Number(time.value);
   let startTime = performance.now();
   let timePaused = saved.paused;
-  const worldHourAt = now => inPhoto() || timePaused
+  const worldHourAt = now => inPhoto() || timePaused || menuDialog.open
     ? startHour : startHour + Math.max(0, now - startTime) * 24 / REAL_MS_PER_DAY;
   const pauseTime = $('#pause-time');
   function showTimeState() {
@@ -588,16 +593,45 @@ function start() {
   }
 
   function toggleMap() {
-    if (loadingDrive || sceneLocked()) return false;
+    if (loadingDrive || sceneLocked() || menuDialog.open) return false;
     input.clear();
     map.toggle();
+    if (!map.open) dropFocus();
     carAudio.setVisible(!map.open && !document.hidden);
     return true;
   }
 
   $('#open-map').addEventListener('click', toggleMap);
   $('#minimap-open').addEventListener('click', toggleMap);
-  $('#map-dialog').addEventListener('close', () => carAudio.setVisible(!document.hidden));
+  $('#map-dialog').addEventListener('close', () => {
+    carAudio.setVisible(!document.hidden);
+    // The dialog hands focus back to the button that opened it; Space would open it again.
+    dropFocus();
+  });
+  closeOnBackdrop($('#map-dialog'), toggleMap);
+
+  // The menu pauses the game: he, the car, the clock and the wildlife stand still while the
+  // scene keeps drawing behind it, so time, weather and graphics changes show at once.
+  function openMenu() {
+    if (menuDialog.open || map.open || loadingDrive || sceneLocked()) return;
+    startHour = worldHourAt(performance.now());
+    input.clear();
+    menuDialog.showModal();
+    carAudio.setVisible(false);
+  }
+  function closeMenu() {
+    if (!menuDialog.open) return;
+    menuDialog.close();
+    dropFocus();
+  }
+  menuDialog.addEventListener('close', () => {
+    startTime = performance.now();
+    carAudio.setVisible(!document.hidden);
+    dropFocus();
+  });
+  menuButton.addEventListener('click', openMenu);
+  $('#menu-close').addEventListener('click', closeMenu);
+  closeOnBackdrop(menuDialog);
 
   // Short messages under the action buttons, such as "Walk to the car or call it".
   const actionHint = $('#action-hint');
@@ -773,6 +807,7 @@ function start() {
 
 
   enterPhoto.addEventListener('click', () => {
+    closeMenu();
     startHour = worldHourAt(performance.now());
     photoAspect = camera.aspect;
     input.clear();
@@ -786,7 +821,6 @@ function start() {
     startTime = performance.now();
     updatePhotoMode();
     saveView();
-    enterPhoto.focus({ preventScroll: true });
   }
   $('#resume-flight').addEventListener('click', resumeFlight);
   $('#hide-photo-controls').addEventListener('click', () => {
@@ -902,7 +936,7 @@ function start() {
       Object.assign(report, { citySite, shadows, plantSway });
     }
     if (note && sweep.city) report.interrupted = note;
-    if (sweep.city) flightMenuPanel.inert = false;
+    if (sweep.city) menuButton.inert = false;
     restoreUrl = !sweep.city && !antialias && new URL(sweep.returnUrl).searchParams.get('aa') !== '0' ? sweep.returnUrl : null;
     sweep = null;
     benchmarkStatus.textContent = `${sweepSummary(report.runs)}${note ? ` · ${note}` : ''}`;
@@ -912,11 +946,13 @@ function start() {
 
   runBenchmark.addEventListener('click', () => {
     if (driving || sceneLocked()) return;
+    closeMenu();
     benchmarkLauncher = runBenchmark;
     startBenchmark();
   });
   compareGpu.addEventListener('click', () => {
     if (driving || sceneLocked()) return;
+    closeMenu();
     benchmarkLauncher = compareGpu;
     const origin = { position: camera.position.clone(), rotation: camera.rotation.clone(), hour: worldHourAt(performance.now()) };
     sweep = { configs: sweepConfigs(pixelRatio), index: 0, runs: [], first: null, origin, returnUrl: viewUrl().href };
@@ -927,6 +963,7 @@ function start() {
 
   compareCityLights.addEventListener('click', () => {
     if (!gallery || driving || sceneLocked()) return;
+    closeMenu();
     benchmarkLauncher = compareCityLights;
     const origin = { position: camera.position.clone(), rotation: camera.rotation.clone(), hour: worldHourAt(performance.now()) };
     const scale = fixedScale() ?? pixelRatio;
@@ -937,7 +974,7 @@ function start() {
     // Run every mode forward, then again in reverse, and average: this cancels out order and heat.
     const configs = [...forward, ...forward.toReversed()];
     sweep = { city: true, configs, index: 0, runs: [], first: null, origin, returnUrl: viewUrl().href };
-    flightMenuPanel.inert = true;
+    menuButton.inert = true;
     continueSweep();
   });
 
@@ -969,7 +1006,7 @@ function start() {
       // A cancelled or stalled run ends the comparison but keeps the finished runs.
       if (sweep.runs.length) finishSweep(message);
       else {
-        if (sweep.city) flightMenuPanel.inert = false;
+        if (sweep.city) menuButton.inert = false;
         sweep = null;
       }
       return;
@@ -991,6 +1028,8 @@ function start() {
     }
     benchmarkPanel.hidden = true;
     flightHud.hidden = false;
+    // Back to the menu the benchmark was started from.
+    openMenu();
     benchmarkLauncher.focus({ preventScroll: true });
   }
   closeBenchmarkButton.addEventListener('click', closeBenchmark);
@@ -1178,7 +1217,7 @@ function start() {
   let nextStats = 0;
   let nextSave = 0;
   document.addEventListener('visibilitychange', () => {
-    carAudio.setVisible(!document.hidden && !map.open);
+    carAudio.setVisible(!document.hidden && !map.open && !menuDialog.open);
     if (document.hidden) {
       if (benchmark) finishBenchmark('Benchmark cancelled because the game went into the background.');
       if (!driving) saveView();
@@ -1205,6 +1244,14 @@ function start() {
     }
     const flight = benchmark;
     let pad = input.pollGamepad();
+    const paused = menuDialog.open;
+    if (paused) {
+      if (pad.mapBack) {
+        blockPadBack = true;
+        closeMenu();
+      }
+      pad = { ...pad, toggleMap: false, toggleDrive: false };
+    }
     if (pad.toggleMap && toggleMap()) return;
     if (map.open) {
       if (pad.mapBack) {
@@ -1233,7 +1280,7 @@ function start() {
         camera.position.z = THREE.MathUtils.lerp(flight.from.z, flight.to.z, progress);
         camera.rotation.set(flight.cityLighting ? -0.06 : -0.21, flight.yaw, 0);
       }
-    } else if (!inPhoto() && !benchmarkOpen()) {
+    } else if (!inPhoto() && !benchmarkOpen() && !paused) {
       play(delta, now, pad);
     }
     const { x, z } = camera.position;
@@ -1257,9 +1304,9 @@ function start() {
     const windTime = flight?.cityLighting ? flight.run.progress(now) * flight.run.durationMs : now;
     updateVegetation.setWind(windTime / 1000, graphics.sway ? 1 : 0);
     skeletons.update(x, z, graphics.wildlife ? effectiveObjectDistance : 0, groundAt, now);
-    if (!inPhoto()) birdTime += frameMs / 1000;
+    if (!inPhoto() && !paused) birdTime += frameMs / 1000;
     birds.update(x, z, birdTime, graphics.wildlife);
-    tumbleweeds.update(x, z, inPhoto() ? 0 : delta, windTime / 1000, groundAt, graphics.wildlife);
+    tumbleweeds.update(x, z, inPhoto() || paused ? 0 : delta, windTime / 1000, groundAt, graphics.wildlife);
     carShadow.place({ x: car.x, y: carMesh.position.y + 0.3, z: car.z, yaw: car.yaw, ground: groundAt,
       enabled: graphics.shadows && carMesh.visible });
     distantTerrain.update(x, z);

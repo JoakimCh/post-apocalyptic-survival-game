@@ -1,10 +1,10 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=grass-slopes-1';
-import { applyLantern } from './lantern.js?v=grass-slopes-1';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=dialogs-1';
+import { applyLantern } from './lantern.js?v=dialogs-1';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=grass-slopes-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=grass-slopes-1';
-import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=grass-slopes-1';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=grass-slopes-1';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=dialogs-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=dialogs-1';
+import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=dialogs-1';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=dialogs-1';
 
 function createSurfacePattern(seed, variant) {
   const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);

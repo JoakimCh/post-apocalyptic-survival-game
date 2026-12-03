@@ -1,4 +1,4 @@
-import { randomAt } from './terrain.js?v=grass-slopes-1';
+import { randomAt } from './terrain.js?v=dialogs-1';
 
 const SCRUB_FORMS = [
   { stems: 5, spread: 0.45, height: 1.1 },
