@@ -1,12 +1,12 @@
-import { bridgeAtRegion } from './river-bridge.js?v=rivers-3';
-import { riverRoadClosed } from './river-road-layout.js?v=rivers-3';
-import { riverAt } from './river-plan.js?v=rivers-3';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=rivers-3';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=rivers-3';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=rivers-3';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=rivers-3';
-import { pointToStreet } from './city-plan.js?v=rivers-3';
-import { citiesNear } from './world-definition.js?v=rivers-3';
+import { bridgeAtRegion } from './river-bridge.js?v=rivers-4';
+import { riverRoadClosed } from './river-road-layout.js?v=rivers-4';
+import { riverAt } from './river-plan.js?v=rivers-4';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=rivers-4';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=rivers-4';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=rivers-4';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=rivers-4';
+import { pointToStreet } from './city-plan.js?v=rivers-4';
+import { citiesNear } from './world-definition.js?v=rivers-4';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
@@ -237,7 +237,11 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     const { bridge, along, cross } = bridgeHit;
     const end = along - bridge.halfSpan;
     const road = 1 - blend(ROAD_BED_HALF_WIDTH, 25, cross);
-    // Grade the dry approaches, leaving the channel below the central deck intact.
+    // Clear the underside of the deck and grade the dry approaches around it.
+    if (end < 0) {
+      const ceiling = bridge.level - 1.35 * (1 - blend(-10, 0, end));
+      height = mix(height, Math.min(height, ceiling), road);
+    }
     const approach = blend(-8, 0, end) * (1 - blend(0, bridge.approach, end));
     height = mix(height, bridge.level, approach * road);
   }

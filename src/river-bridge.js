@@ -1,16 +1,17 @@
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=rivers-3';
-import { riverPlan } from './river-plan.js?v=rivers-3';
-import { PILOT_BRIDGE_CROSSINGS, PILOT_RIVER_SEED } from './river-road-layout.js?v=rivers-3';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=rivers-4';
+import { noise } from './terrain-noise.js?v=rivers-4';
+import { riverPlan } from './river-plan.js?v=rivers-4';
 
 export const BRIDGE_HALF_WIDTH = 5.8;
 const mix = (a, b, t) => a + (b - a) * t;
 const NO_BRIDGES = [];
-let pilotBridges;
+const plans = new WeakMap();
 
 export function riverBridges(seed) {
-  if (seed !== PILOT_RIVER_SEED) return NO_BRIDGES;
   const river = riverPlan(seed);
-  pilotBridges ??= PILOT_BRIDGE_CROSSINGS.map(({ lane, start, halfSpan, approach }) => {
+  if (!river) return NO_BRIDGES;
+  if (plans.has(river)) return plans.get(river);
+  const bridges = river.crossings.map(({ lane, start, halfSpan, approach }) => {
     const i = river.points.findIndex((b, i, points) => {
       const a = points[i - 1];
       return a && a.v < lane && b.v >= lane && b.u >= start && b.u < start + 1;
@@ -19,7 +20,9 @@ export function riverBridges(seed) {
     const b = river.points[i];
     const fraction = (lane - a.v) / (b.v - a.v);
     const u = mix(a.u, b.u, fraction);
-    const level = mix(a.level, b.level, fraction) + 6.5;
+    const waterLevel = mix(a.level, b.level, fraction);
+    const valleyFloor = 17 + 35 * noise(u / 3, lane / 3, seed ^ 0x2fc14);
+    const level = Math.max(waterLevel + 6.5, valleyFloor + 2);
     const center = worldAtRegion(u, lane, seed);
     const sections = Math.ceil((halfSpan * 2 + 4) / 4);
     const rows = [];
@@ -42,7 +45,8 @@ export function riverBridges(seed) {
     return { u, lane, halfSpan, approach, level, center, rails, rows,
       positions: Float32Array.from(positions), indices: Uint32Array.from(indices) };
   });
-  return pilotBridges;
+  plans.set(river, bridges);
+  return bridges;
 }
 
 export function bridgeAtRegion(u, v, seed) {

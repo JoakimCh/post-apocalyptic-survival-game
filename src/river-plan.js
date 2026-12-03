@@ -1,8 +1,8 @@
-import { mosaicDistrictAt, reservoirDistance } from './mosaic-layout.js?v=rivers-3';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=rivers-3';
-import { noise } from './terrain-noise.js?v=rivers-3';
+import { mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirDistance } from './mosaic-layout.js?v=rivers-4';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=rivers-4';
+import { noise } from './terrain-noise.js?v=rivers-4';
 
-import { PILOT_RIVER_SEED } from './river-road-layout.js?v=rivers-3';
+import { PILOT_BRIDGE_CROSSINGS, PILOT_RIVER_SEED } from './river-road-layout.js?v=rivers-4';
 const INDEX_SIZE = 256;
 const CHANNEL_REACH = 72;
 export const RIVER_HALF_WIDTH = 17;
@@ -10,7 +10,7 @@ const mix = (a, b, t) => a + (b - a) * t;
 const tile = value => Math.floor(value / INDEX_SIZE);
 
 // Guide points follow the low corridor between the source lake and the lower reservoir.
-const course = [
+const pilotCourse = [
   [12.60, -11], [12.33, -10.97], [12.18, -10.87], [12.12, -10.73],
   [12.10, -10.52], [12.10, -10.27], [12.10, -10.07], [12.10, -9.96],
   [12.06, -9.81], [12.00, -9.61], [11.98, -9.42], [11.93, -9.28],
@@ -18,13 +18,85 @@ const course = [
   [11.40, -8.56], [11.24, -8.51],
 ];
 
-let pilot;
+const plans = new Map();
 export function riverPlan(seed) {
-  if (seed !== PILOT_RIVER_SEED) return null;
-  if (pilot) return pilot;
+  if (plans.has(seed)) return plans.get(seed);
+  const planned = seed === PILOT_RIVER_SEED ? buildCourse(seed, {
+    source: mosaicDistrictAt(4, -4, seed).lake,
+    mouth: mosaicDistrictAt(3, -3, seed).lake,
+    course: pilotCourse,
+    crossings: PILOT_BRIDGE_CROSSINGS,
+  }) : findCourse(seed);
+  if (plans.size >= 12) plans.delete(plans.keys().next().value);
+  plans.set(seed, planned);
+  return planned;
+}
 
-  const source = mosaicDistrictAt(4, -4, seed).lake;
-  const mouth = mosaicDistrictAt(3, -3, seed).lake;
+function findCourse(seed) {
+  const lakes = [];
+  for (let v = -4; v <= 4; v++) {
+    for (let u = -4; u <= 4; u++) {
+      if (u === 0 && v === 0) continue;
+      const { lake } = mosaicDistrictAt(u, v, seed);
+      if (lake) lakes.push(lake);
+    }
+  }
+  const candidates = [];
+  for (const source of lakes) {
+    for (const mouth of lakes) {
+      const run = mouth.v - source.v;
+      const drop = source.level - mouth.level;
+      if (run < 2 || run > 6 || drop < 4) continue;
+      // North–south valleys with both lake centres on the same side of a highway.
+      for (const side of [-1, 1]) {
+        const lane = side > 0 ? Math.floor(Math.min(source.u, mouth.u)) : Math.ceil(Math.max(source.u, mouth.u));
+        const offset = Math.max(Math.abs(source.u - lane), Math.abs(mouth.u - lane));
+        if (offset > 0.5) continue;
+        const roll = noise(source.u, mouth.v, seed ^ 0x45d3a);
+        const bank = lane + side * (0.16 + 0.06 * roll);
+        const course = [];
+        for (let v = source.v + 0.25; v < mouth.v; v += 0.25) {
+          const inlet = Math.min(1, (v - source.v) / 0.58);
+          const outlet = Math.min(1, (mouth.v - v) / 0.58);
+          const meander = bank + 0.055 * (noise(v * 0.93, lane, seed ^ 0x92c0a) - 0.5);
+          const u = mix(mix(source.u, meander, inlet), mouth.u, 1 - outlet);
+          course.push([u, v]);
+        }
+        const score = 1.5 * run + 2 * offset - 0.04 * drop + roll;
+        candidates.push({ source, mouth, course, score });
+      }
+    }
+  }
+  candidates.sort((a, b) => a.score - b.score);
+  for (const candidate of candidates) {
+    const route = buildCourse(seed, candidate);
+    if (route) return route;
+  }
+  return null;
+}
+
+function findCrossings(points, seed, source, mouth) {
+  const crossings = [];
+  for (const [i, b] of points.entries()) {
+    const { u, v } = b;
+    const cell = mosaicCellAt(u, v, seed);
+    if (cell.massif || cell.pass || cell.traverse || (cell.lake && cell.lake !== source && cell.lake !== mouth)) return null;
+    if (cell.lake !== source && cell.lake !== mouth && Math.abs(u - Math.round(u)) < 0.06) return null;
+    const a = points[i - 1];
+    if (!a) continue;
+    const lane = Math.floor(b.v);
+    if (a.v >= lane) continue;
+    const cross = mix(a.u, b.u, (lane - a.v) / (b.v - a.v));
+    if (!mosaicRoadOpen(cross, lane, true, seed)) continue;
+    const clearance = Math.abs(cross - Math.round(cross));
+    const angle = Math.abs(b.v - a.v) / Math.hypot(b.u - a.u, b.v - a.v);
+    if (clearance < 0.13 || angle < 0.7) return null;
+    crossings.push({ lane, start: Math.floor(cross), halfSpan: 53, approach: 100 });
+  }
+  return crossings.length ? crossings : null;
+}
+
+function buildCourse(seed, { source, mouth, course, crossings }) {
   const guides = [[source.u, source.v], ...course, [mouth.u, mouth.v]];
   const points = [{ u: source.u, v: source.v, ...worldAtRegion(source.u, source.v, seed), along: 0 }];
   function curve(a, b, c, d, t) {
@@ -45,6 +117,8 @@ export function riverPlan(seed) {
       points.push({ u, v, x, z, along: previous.along + Math.hypot(x - previous.x, z - previous.z) });
     }
   }
+  crossings ??= findCrossings(points, seed, source, mouth);
+  if (!crossings) return null;
   const outlet = points.findLast(p => reservoirDistance(p.u, p.v, source, seed) < 0.93).along;
   const inlet = points.find(p => reservoirDistance(p.u, p.v, mouth, seed) < 0.93).along;
   const index = new Map();
@@ -74,8 +148,7 @@ export function riverPlan(seed) {
     minU: Math.min(...points.map(p => p.u)), maxU: Math.max(...points.map(p => p.u)),
     minV: Math.min(...points.map(p => p.v)), maxV: Math.max(...points.map(p => p.v)),
   };
-  pilot = { points, bounds, source, mouth, index };
-  return pilot;
+  return { points, bounds, source, mouth, crossings, index };
 }
 
 export function riverAt(x, z, seed) {
@@ -100,4 +173,13 @@ export function riverAt(x, z, seed) {
   if (!closest) return null;
   const { a, b, t } = closest;
   return { distance: Math.sqrt(best), level: mix(a.level, b.level, t), halfWidth: mix(a.halfWidth, b.halfWidth, t) };
+}
+
+// Allow for shelves and local roads when choosing settlement sites.
+export function nearRiver(u, v, seed, reach) {
+  const river = riverPlan(seed);
+  if (!river) return false;
+  const { minU, maxU, minV, maxV } = river.bounds;
+  if (u < minU - reach || u > maxU + reach || v < minV - reach || v > maxV + reach) return false;
+  return river.points.some(p => (p.u - u) ** 2 + (p.v - v) ** 2 < reach ** 2);
 }

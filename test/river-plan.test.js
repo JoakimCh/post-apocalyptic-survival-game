@@ -86,3 +86,24 @@ test('both bridge decks carry road traffic above the riverbed and join their app
     }
   }
 });
+
+test('another seed finds its own downhill river and places bridges clear of the road junctions', () => {
+  const seed = 20261202;
+  const world = createWorldDefinition(seed);
+  const river = riverPlan(seed);
+  assert.notEqual(river.source.u, riverPlan(20261201).source.u);
+  assert.ok(river.source.level - river.mouth.level >= 4);
+  for (const [i, point] of river.points.entries()) {
+    const ground = terrainAt(point.x, point.z, seed, world);
+    assert.ok(ground.submerged && ground.height < point.level);
+    if (i) assert.ok(point.level <= river.points[i - 1].level);
+  }
+  for (const bridge of riverBridges(seed)) {
+    assert.ok(Math.abs(bridge.u - Math.round(bridge.u)) >= 0.13);
+    assert.equal(mosaicRoadOpen(bridge.u, bridge.lane, true, seed), true);
+    for (let offset = -bridge.halfSpan + 4; offset < bridge.halfSpan - 4; offset += 4) {
+      const { x, z } = worldAtRegion(bridge.u + offset / REGION_SIZE, bridge.lane, seed);
+      assert.ok(terrainAt(x, z, seed, world).height < bridge.level);
+    }
+  }
+});
