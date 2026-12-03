@@ -1,47 +1,48 @@
-import { createCityLighting } from './city-lighting.js?v=tumbleweeds-1';
-import { createCityLampUniforms } from './city-lamps.js?v=tumbleweeds-1';
-import { cityGallery, galleryLink } from './city-gallery.js?v=tumbleweeds-1';
-import { Foreground } from './foreground.js?v=tumbleweeds-1';
-import { createCarHeadlights } from './car-headlights.js?v=tumbleweeds-1';
-import { createWorldDefinition } from './world-definition.js?v=tumbleweeds-1';
-import { createWorldMap } from './world-map.js?v=tumbleweeds-1';
-import { createRoadsideModels } from './roadside-models.js?v=tumbleweeds-1';
-import { roadsideStopAt } from './roadside-sites.js?v=tumbleweeds-1';
-import { createMosaicWater } from './mosaic-features.js?v=tumbleweeds-1';
+import { createCityLighting } from './city-lighting.js?v=distant-trees-1';
+import { createCityLampUniforms } from './city-lamps.js?v=distant-trees-1';
+import { cityGallery, galleryLink } from './city-gallery.js?v=distant-trees-1';
+import { Foreground } from './foreground.js?v=distant-trees-1';
+import { createCarHeadlights } from './car-headlights.js?v=distant-trees-1';
+import { createWorldDefinition } from './world-definition.js?v=distant-trees-1';
+import { createWorldMap } from './world-map.js?v=distant-trees-1';
+import { createRoadsideModels } from './roadside-models.js?v=distant-trees-1';
+import { roadsideStopAt } from './roadside-sites.js?v=distant-trees-1';
+import { createMosaicWater } from './mosaic-features.js?v=distant-trees-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=tumbleweeds-1';
-import { createTerrainMaterials } from './surface.js?v=tumbleweeds-1';
-import { createVegetation } from './vegetation.js?v=tumbleweeds-1';
-import { createAtmosphere } from './sky.js?v=tumbleweeds-1';
-import { createDistantTerrain } from './distant-terrain.js?v=tumbleweeds-1';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=tumbleweeds-1';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=tumbleweeds-1';
-import { createVehicleModels } from './vehicle-models.js?v=tumbleweeds-1';
-import { createCarAudio } from './car-audio.js?v=tumbleweeds-1';
-import { createDrivetrain } from './drivetrain.js?v=tumbleweeds-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=tumbleweeds-1';
-import { createTerrainScene } from './terrain-scene.js?v=tumbleweeds-1';
-import { createExplorerInput } from './input.js?v=tumbleweeds-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=tumbleweeds-1';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=tumbleweeds-1';
-import { createBlobShadow } from './blob-shadows.js?v=tumbleweeds-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=tumbleweeds-1';
-import { createSurvivor } from './survivor-model.js?v=tumbleweeds-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=tumbleweeds-1';
-import { createSurvivorController } from './survivor-controller.js?v=tumbleweeds-1';
-import { createDog } from './dog-model.js?v=tumbleweeds-1';
-import { createDogAnimator } from './dog-animation.js?v=tumbleweeds-1';
-import { createDogController } from './dog-controller.js?v=tumbleweeds-1';
-import { createSkeletons } from './skeletons.js?v=tumbleweeds-1';
-import { createScavengerBirds } from './scavenger-birds.js?v=tumbleweeds-1';
-import { createTumbleweeds } from './tumbleweeds.js?v=tumbleweeds-1';
-import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=tumbleweeds-1';
-import { findCarSpot } from './car-summon.js?v=tumbleweeds-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=tumbleweeds-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt, worldAtRegion } from './terrain.js?v=distant-trees-1';
+import { createTerrainMaterials } from './surface.js?v=distant-trees-1';
+import { createVegetation } from './vegetation.js?v=distant-trees-1';
+import { createAtmosphere } from './sky.js?v=distant-trees-1';
+import { createDistantTerrain } from './distant-terrain.js?v=distant-trees-1';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=distant-trees-1';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=distant-trees-1';
+import { createVehicleModels } from './vehicle-models.js?v=distant-trees-1';
+import { createCarAudio } from './car-audio.js?v=distant-trees-1';
+import { createDrivetrain } from './drivetrain.js?v=distant-trees-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=distant-trees-1';
+import { createTerrainScene } from './terrain-scene.js?v=distant-trees-1';
+import { createExplorerInput } from './input.js?v=distant-trees-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=distant-trees-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=distant-trees-1';
+import { createBlobShadow } from './blob-shadows.js?v=distant-trees-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=distant-trees-1';
+import { createSurvivor } from './survivor-model.js?v=distant-trees-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=distant-trees-1';
+import { createSurvivorController } from './survivor-controller.js?v=distant-trees-1';
+import { createDog } from './dog-model.js?v=distant-trees-1';
+import { createDogAnimator } from './dog-animation.js?v=distant-trees-1';
+import { createDogController } from './dog-controller.js?v=distant-trees-1';
+import { createSkeletons } from './skeletons.js?v=distant-trees-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=distant-trees-1';
+import { createTumbleweeds } from './tumbleweeds.js?v=distant-trees-1';
+import { createTreeImpostors } from './tree-impostors.js?v=distant-trees-1';
+import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=distant-trees-1';
+import { findCarSpot } from './car-summon.js?v=distant-trees-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=distant-trees-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=tumbleweeds-1';
+} from './explorer-url.js?v=distant-trees-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -257,10 +258,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=tumbleweeds-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=distant-trees-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=tumbleweeds-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=tumbleweeds-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=distant-trees-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=distant-trees-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -354,6 +355,8 @@ function start() {
     effectiveObjectDistance = Math.min(objectMetres, drawDistance.value - transitionWidth);
     stream.detailRadius = Math.max(3, Math.ceil(Math.min(effectiveObjectDistance, 512) / CHUNK_SIZE));
     stream.propsRadius = Math.ceil(effectiveObjectDistance / CHUNK_SIZE);
+    // Distant trees need the trees of every coarse tile out to the edge of the terrain.
+    stream.treesRadius = graphics.distantTrees ? stream.radius + 1 : 0;
     range.textContent = `${drawDistance.value} m`;
     distance.setAttribute('aria-valuetext', `${drawDistance.value} metres`);
     objectRange.textContent = `${objectMetres} m`;
@@ -511,7 +514,8 @@ function start() {
     saveGraphics(graphics);
     materials.setRoads(graphics.roads);
   });
-  for (const [key, id] of [['shadows', '#setting-shadows'], ['sway', '#setting-sway'], ['detail', '#setting-detail'], ['antialias', '#setting-antialias'], ['wildlife', '#setting-wildlife']]) {
+  for (const [key, id] of [['shadows', '#setting-shadows'], ['sway', '#setting-sway'], ['detail', '#setting-detail'], ['antialias', '#setting-antialias'], ['wildlife', '#setting-wildlife'],
+    ['distantTrees', '#setting-distant-trees']]) {
     const box = $(id);
     box.checked = graphics[key];
     box.addEventListener('change', () => {
@@ -519,9 +523,24 @@ function start() {
       saveGraphics(graphics);
       if (key === 'shadows') updateVegetation.setShadows(graphics.shadows);
       if (key === 'antialias') location.reload();
+      if (key === 'distantTrees') {
+        showDistantTrees();
+        updateDistances();
+      }
     });
   }
   updateVegetation.setShadows(graphics.shadows);
+  // Flat stand-ins for trees beyond the object distance, made the first time they are wanted.
+  let treeImpostors = null;
+  const impostorObjectDistance = { value: 0 };
+  function showDistantTrees() {
+    if (graphics.distantTrees && !treeImpostors) {
+      treeImpostors = createTreeImpostors(foreground, renderer, seed,
+        { objectDistance: impostorObjectDistance, drawDistance, horizonColor });
+    }
+    treeImpostors?.setEnabled(graphics.distantTrees);
+  }
+  showDistantTrees();
   const foliageSelect = $('#foliage-setting');
   foliageSelect.value = graphics.foliage;
   updateVegetation.setFoliage(graphics.foliage);
@@ -1233,6 +1252,8 @@ function start() {
     terrain.processArrivals(stream.missing > stream.wanted.size / 2 ? 12 : 4);
     terrain.update(camera, wreckDistance, (flight?.detail ?? true) && graphics.detail);
     updateVegetation(x, z, terrain.objectChunks, effectiveObjectDistance);
+    impostorObjectDistance.value = effectiveObjectDistance;
+    treeImpostors?.update(x, z, terrain.objectChunks, effectiveObjectDistance);
     const windTime = flight?.cityLighting ? flight.run.progress(now) * flight.run.durationMs : now;
     updateVegetation.setWind(windTime / 1000, graphics.sway ? 1 : 0);
     skeletons.update(x, z, graphics.wildlife ? effectiveObjectDistance : 0, groundAt, now);

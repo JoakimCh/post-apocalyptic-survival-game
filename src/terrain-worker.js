@@ -1,9 +1,9 @@
-import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=tumbleweeds-1';
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=tumbleweeds-1';
-import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=tumbleweeds-1';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=tumbleweeds-1';
-import { createHorizonGrid } from './horizon-grid.js?v=tumbleweeds-1';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=tumbleweeds-1';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=distant-trees-1';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=distant-trees-1';
+import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=distant-trees-1';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=distant-trees-1';
+import { createHorizonGrid } from './horizon-grid.js?v=distant-trees-1';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=distant-trees-1';
 
 let region;
 let horizon;
@@ -23,7 +23,7 @@ function buildHorizon({ seed, left, top, stride }) {
   self.postMessage({ type: 'horizon', left, top, heights, normals }, [heights.buffer, normals.buffer]);
 }
 
-function buildTerrainChunk({ x, z, seed, coarse, coarseProps }) {
+function buildTerrainChunk({ x, z, seed, coarse, coarseProps, coarseTrees }) {
   const { positions, normals, colors, weights, horizon, roadCoordinates } = buildChunk(x, z, seed, coarse, region);
   const hasProps = !coarse || coarseProps;
   const nearby = roadsideStopsNearChunk(x, z, seed, region);
@@ -35,11 +35,17 @@ function buildTerrainChunk({ x, z, seed, coarse, coarseProps }) {
   const clearOfGallery = (x, z) => !galleryClearing(gallery, x, z);
   const clearOfStops = ({ x, z }) => clearOfGallery(x, z) &&
     !nearby.some(site => roadsideClearing(site, x, z) || roadsideAccessClear(site, x, z));
-  const plants = hasProps ? plantInstances(scatterVegetation(x, z, seed, positions, coarse, region, nearby, clearOfGallery), coarse, positions) : [];
+  let plants = [];
+  if (hasProps) plants = plantInstances(scatterVegetation(x, z, seed, positions, coarse, region, nearby, clearOfGallery), coarse, positions);
+  else if (coarseTrees) {
+    // Only the trees, for the distant stand-ins.
+    const { snags, leafyTrees } = scatterVegetation(x, z, seed, positions, true, region, nearby, clearOfGallery);
+    plants = plantInstances({ scrub: new Float32Array(), snags, leafyTrees }, true, positions);
+  }
   const transfer = [positions.buffer, normals.buffer, colors.buffer, horizon.buffer, roadCoordinates.buffer];
   if (!coarse) transfer.push(weights.buffer);
   for (const { matrices, colors, sizes } of plants) transfer.push(matrices.buffer, colors.buffer, sizes.buffer);
-  self.postMessage({ type: 'chunk', x, z, coarse, coarseProps, positions, normals, colors, horizon, roadCoordinates,
+  self.postMessage({ type: 'chunk', x, z, coarse, coarseProps, coarseTrees, positions, normals, colors, horizon, roadCoordinates,
     weights: coarse ? null : weights, stops, plants, cityStreet,
     wrecks: hasProps ? [...wrecksForChunk(x, z, seed, region).filter(clearOfStops),
       ...(cityStreet ? galleryWrecks(cityStreet) : [])] : [],

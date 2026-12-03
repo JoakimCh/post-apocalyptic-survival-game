@@ -1,6 +1,6 @@
 // Per-device graphics settings, kept in this browser's storage. Distances stay in the page link.
 const KEY = 'wasteland-graphics';
-export const DEFAULT_GRAPHICS = Object.freeze({ resolution: 'auto', antialias: true, detail: true, shadows: true, sway: true, cityLighting: 'lit-surfaces', cityLamps: 8, roads: 'detailed', frameLimit: 'off', wildlife: true, lantern: 'lit-surfaces', groundCover: 'sparse', foliage: 'simple' });
+export const DEFAULT_GRAPHICS = Object.freeze({ resolution: 'auto', antialias: true, detail: true, shadows: true, sway: true, cityLighting: 'lit-surfaces', cityLamps: 8, roads: 'detailed', frameLimit: 'off', wildlife: true, lantern: 'lit-surfaces', groundCover: 'sparse', foliage: 'simple', distantTrees: false });
 export const ROAD_STYLES = ['detailed', 'simple'];
 // Frames per second to draw at most: a steady 30 judders less than a GPU that misses every other 60 Hz frame.
 export const FRAME_LIMITS = ['off', '60', '30'];
@@ -25,7 +25,7 @@ export function loadGraphics(storage = globalThis.localStorage) {
       if (GROUND_COVER_MODES.includes(saved.groundCover)) settings.groundCover = saved.groundCover;
       if (FOLIAGE_MODES.includes(saved.foliage)) settings.foliage = saved.foliage;
       if (RESOLUTIONS.includes(saved.resolution)) settings.resolution = saved.resolution;
-      for (const key of ['antialias', 'detail', 'shadows', 'sway', 'wildlife']) {
+      for (const key of ['antialias', 'detail', 'shadows', 'sway', 'wildlife', 'distantTrees']) {
         if (typeof saved[key] === 'boolean') settings[key] = saved[key];
       }
     }

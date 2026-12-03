@@ -1,13 +1,13 @@
-import { galleryPropColliders } from './city-gallery.js?v=tumbleweeds-1';
-import { createCityStreet } from './city-street.js?v=tumbleweeds-1';
+import { galleryPropColliders } from './city-gallery.js?v=distant-trees-1';
+import { createCityStreet } from './city-street.js?v=distant-trees-1';
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=tumbleweeds-1';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=tumbleweeds-1';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=tumbleweeds-1';
-import { ChunkStream } from './stream.js?v=tumbleweeds-1';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=tumbleweeds-1';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=distant-trees-1';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=distant-trees-1';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight } from './terrain.js?v=distant-trees-1';
+import { ChunkStream } from './stream.js?v=distant-trees-1';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=distant-trees-1';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=tumbleweeds-1', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=distant-trees-1', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.
@@ -109,11 +109,11 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
   }
 
   function add(data) {
-    const { x: cx, z: cz, positions, horizon, coarse, coarseProps, plants, wrecks, guardrails, stops, cityStreet } = data;
+    const { x: cx, z: cz, positions, horizon, coarse, coarseProps, coarseTrees, plants, wrecks, guardrails, stops, cityStreet } = data;
     const x = cx * CHUNK_SIZE;
     const z = cz * CHUNK_SIZE;
     const geometry = terrainGeometry(data);
-    const chunk = { x, z, coarse, coarseProps, plants, positions, wrecks, guardrails };
+    const chunk = { x, z, coarse, coarseProps, coarseTrees, plants, positions, wrecks, guardrails };
     // Children such as buildings and wrecks hang off an anchor at the chunk origin.
     let anchor;
     if (coarse) {
@@ -169,7 +169,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
       chunk.roadsideGroup = group;
       roadsideChunks.add(chunk);
     }
-    if (!coarse || coarseProps) objectChunks.add(chunk);
+    if (!coarse || coarseProps || coarseTrees) objectChunks.add(chunk);
     if (anchor) foreground.add(anchor);
     return chunk;
   }
@@ -207,8 +207,8 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     detailRadius: 3,
     maxPending: count * 2,
     prefetch: 1,
-    request: ({ x, z, coarse, coarseProps }) => {
-      workers[nextWorker].postMessage({ x, z, seed, coarse, coarseProps });
+    request: ({ x, z, coarse, coarseProps, coarseTrees }) => {
+      workers[nextWorker].postMessage({ x, z, seed, coarse, coarseProps, coarseTrees });
       nextWorker = (nextWorker + 1) % workers.length;
     },
     add,

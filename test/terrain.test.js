@@ -509,3 +509,33 @@ test('a tumbleweed has a mesh of a few hundred triangles', async () => {
   const triangles = tumbleweedGeometry(1).index.count / 3;
   assert.ok(triangles > 300 && triangles < 2000, `${triangles} triangles`);
 });
+
+test('with distant trees on, coarse tiles beyond the props reload with their trees only', () => {
+  const requested = [];
+  const stream = new ChunkStream({
+    radius: 6, detailRadius: 1, maxPending: 1000,
+    request: chunk => requested.push(chunk), add: chunk => chunk, remove: () => {},
+  });
+  stream.propsRadius = 3;
+  stream.update(0, 0);
+  stream.pump();
+  while (requested.length) stream.receive(requested.shift());
+  assert.ok(![...stream.queue.values()].some(chunk => chunk.coarseTrees));
+  stream.treesRadius = 7;
+  stream.update(0, 0);
+  stream.pump();
+  assert.ok(requested.length > 0 && requested.every(chunk => chunk.coarseTrees && !chunk.coarseProps));
+  // Tiles with props keep them; they already carry their trees.
+  assert.ok([...stream.queue.values()].some(chunk => chunk.coarseProps));
+});
+
+test('a trees-only coarse tile holds just dead and living trees', async () => {
+  const { plantInstances, SNAG, LEAFY_TREE } = await import('../src/vegetation-data.js');
+  const { createWorldDefinition } = await import('../src/world-definition.js');
+  const seed = 20261201;
+  const region = createWorldDefinition(seed);
+  const { positions } = buildChunk(-2, 2, seed, true, region);
+  const { snags, leafyTrees } = scatterVegetation(-2, 2, seed, positions, true, region);
+  const entries = plantInstances({ scrub: new Float32Array(), snags, leafyTrees }, true, positions);
+  assert.ok(entries.length > 0 && entries.every(entry => entry.kind === SNAG || entry.kind === LEAFY_TREE));
+});

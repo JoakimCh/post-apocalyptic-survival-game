@@ -61,3 +61,11 @@ test('foliage defaults to simple and remembers detailed leaves', () => {
   saveGraphics({ ...loadGraphics(storage), foliage: 'detailed' }, storage);
   assert.equal(loadGraphics(storage).foliage, 'detailed');
 });
+
+test('distant trees are off by default and remembered when turned on', () => {
+  const store = new Map();
+  const storage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  assert.equal(loadGraphics(storage).distantTrees, false);
+  saveGraphics({ ...loadGraphics(storage), distantTrees: true }, storage);
+  assert.equal(loadGraphics(storage).distantTrees, true);
+});

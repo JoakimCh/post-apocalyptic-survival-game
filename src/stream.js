@@ -1,7 +1,8 @@
-import { CHUNK_SIZE } from './terrain.js?v=tumbleweeds-1';
+import { CHUNK_SIZE } from './terrain.js?v=distant-trees-1';
 
 const chunkKey = (x, z) => `${x},${z}`;
-const chunkDetail = chunk => chunk.coarseProps ? 2 : chunk.coarse ? 1 : 0;
+// 0 detailed, 1 coarse, 2 coarse with props, 3 coarse with trees only (for distant stand-ins).
+const chunkDetail = chunk => chunk.coarseProps ? 2 : chunk.coarseTrees ? 3 : chunk.coarse ? 1 : 0;
 
 export class ChunkStream {
   constructor({ radius, detailRadius = Infinity, maxPending = 1, prefetch = 0, request, add, remove }) {
@@ -25,6 +26,8 @@ export class ChunkStream {
     this.previousDetailRadius = null;
     this.propsRadius = 0;
     this.previousPropsRadius = null;
+    this.treesRadius = 0;
+    this.previousTreesRadius = null;
     this.requests = this.queue.entries();
     this.rescan = false;
   }
@@ -34,11 +37,13 @@ export class ChunkStream {
     const z = Math.floor(worldZ / CHUNK_SIZE);
     const center = chunkKey(x, z);
     if (center === this.center && this.radius === this.previousRadius &&
-        this.detailRadius === this.previousDetailRadius && this.propsRadius === this.previousPropsRadius) return;
+        this.detailRadius === this.previousDetailRadius && this.propsRadius === this.previousPropsRadius &&
+        this.treesRadius === this.previousTreesRadius) return;
     this.center = center;
     this.previousRadius = this.radius;
     this.previousDetailRadius = this.detailRadius;
     this.previousPropsRadius = this.propsRadius;
+    this.previousTreesRadius = this.treesRadius;
 
     const candidates = [];
     const reach = this.radius + this.prefetch;
@@ -55,6 +60,7 @@ export class ChunkStream {
         if (Math.max(Math.abs(dx), Math.abs(dz)) > this.detailRadius) {
           chunk.coarse = true;
           if (gap < this.propsRadius ** 2) chunk.coarseProps = true;
+          else if (gap < this.treesRadius ** 2) chunk.coarseTrees = true;
         }
         candidates.push(chunk);
       }
