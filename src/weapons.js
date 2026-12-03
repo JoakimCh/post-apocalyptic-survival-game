@@ -1,4 +1,4 @@
-import { fireRound, reloadWeapon, roundsIn } from './inventory.js?v=guns-2';
+import { fireRound, reloadWeapon, roundsIn } from './inventory.js?v=guns-3';
 
 // The gun in his hands: which one is drawn, how far it is raised to aim, recoil, and reloading.
 // Plain logic over the inventory (src/inventory.js), so it runs in Node tests. The game turns its
@@ -15,9 +15,17 @@ const AIM_SECONDS = 0.12;
 const RECOIL_SECONDS = 0.09;
 
 export function createWeapons(inventory) {
-  const state = { drawn: null, aim: 0, recoil: 0, ready: 0, cooldown: 0, reload: 0, reloadTotal: 0 };
+  // `ready`: seconds left drawing the gun; `stowing`/`stowLeft`: a gun on its way back to the
+  // holster or his back.
+  const state = { drawn: null, aim: 0, recoil: 0, ready: 0, cooldown: 0, reload: 0, reloadTotal: 0, stowing: null, stowLeft: 0 };
 
-  function holster() {
+  // Puts the gun away: animated, or at once (getting into the car, taking off).
+  function holster(immediate = false) {
+    if (state.drawn && !immediate) {
+      state.stowing = state.drawn;
+      state.stowLeft = WEAPONS[state.drawn].draw * 0.8;
+    }
+    if (immediate) state.stowing = null;
     state.drawn = null;
     state.aim = 0;
     state.reload = 0;
@@ -37,6 +45,7 @@ export function createWeapons(inventory) {
       if (!inventory().body[kind]) return { ok: false, reason: kind === 'rifle' ? 'No rifle on your back' : 'No pistol in the holster' };
       state.drawn = kind;
       state.ready = WEAPONS[kind].draw;
+      state.stowing = null;
       state.reload = 0;
       return { ok: true };
     },
@@ -54,7 +63,11 @@ export function createWeapons(inventory) {
     // Called every frame. `aiming`: the aim control is held (or toggled on).
     update(delta, aiming) {
       // A gun taken off in the Gear panel leaves his hands too.
-      if (state.drawn && !inventory().body[state.drawn]) holster();
+      if (state.drawn && !inventory().body[state.drawn]) holster(true);
+      if (state.stowing) {
+        state.stowLeft -= delta;
+        if (state.stowLeft <= 0 || !inventory().body[state.stowing]) state.stowing = null;
+      }
       state.ready = Math.max(0, state.ready - delta);
       state.cooldown = Math.max(0, state.cooldown - delta);
       if (state.reload > 0) state.reload = Math.max(0, state.reload - delta);
@@ -87,15 +100,20 @@ export function createWeapons(inventory) {
     rounds() {
       return state.drawn ? roundsIn(inventory(), state.drawn) : 0;
     },
-    // For the animator and the held-gun models.
+    // For the animator and the weapon rig. `draw` runs 0 to 1 while the gun comes out, and back
+    // down to 0 while it goes away; `empty` locks the pistol's slide back.
     pose(pitch = 0) {
-      if (!state.drawn) return null;
+      const kind = state.drawn ?? state.stowing;
+      if (!kind) return null;
+      const time = WEAPONS[kind].draw;
       return {
-        kind: state.drawn,
+        kind,
         aim: state.aim,
         pitch,
         recoil: state.recoil,
         reload: state.reload > 0 ? 1 - state.reload / state.reloadTotal : 0,
+        draw: state.drawn ? 1 - state.ready / time : Math.max(0, state.stowLeft / (time * 0.8)),
+        empty: roundsIn(inventory(), kind) === 0,
       };
     },
   };

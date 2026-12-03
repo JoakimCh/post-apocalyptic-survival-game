@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GUN_COLOURS, pistolModel, rifleModel } from './gun-models.js?v=guns-3';
 
 // The gear the survivor's body inventory shows: a pistol in the thigh holster, a rifle slung
 // across his back, four magazine pouches on the front of his belt (each empty, or holding a
@@ -6,8 +7,7 @@ import * as THREE from 'three';
 // Low-poly boxes hung on the skeleton's bones, so they move with him. See src/inventory.js.
 
 const COLOURS = {
-  gunMetal: 0x23221f, grip: 0x3a2c22, stock: 0x4a3626, canvas: 0x4d4a3a, canvasDark: 0x3a382c,
-  leather: 0x3b2a1f, strap: 0x2f2a22, magazine: 0x2a2926, bedroll: 0x5d5340, buckle: 0x6e6a5e,
+  ...GUN_COLOURS, canvas: 0x4d4a3a, canvasDark: 0x3a382c, leather: 0x3b2a1f, bedroll: 0x5d5340, buckle: 0x6e6a5e,
 };
 
 function box(group, material, [x, y, z], [w, h, d], rotation = null) {
@@ -29,45 +29,25 @@ export function createSurvivorGear(bones, prepare = () => {}) {
   }));
   const m = materials;
 
-  // Pistol grip and slide showing above the right thigh holster (in the thigh bone's frame).
+  // The pistol in the right thigh holster, muzzle down and grip back (in the thigh bone's frame).
   const pistol = new THREE.Group();
-  box(pistol, m.grip, [0.083, -0.02, 0.004], [0.028, 0.075, 0.034], [0.25, 0, 0]);
-  box(pistol, m.gunMetal, [0.083, -0.05, -0.022], [0.026, 0.026, 0.11]);
+  pistol.add(pistolModel(m).group);
+  pistol.position.set(0.083, -0.03, 0.045);
+  pistol.rotation.set(-Math.PI / 2 + 0.08, 0, 0);
   bones.thighR.add(pistol);
 
-  // Rifle: stock, receiver, magazine, barrel and sling, laid along its own y axis.
+  // The rifle across his back, muzzle up past the left shoulder and grip at the right hip, top
+  // to his back. Its sling runs across his chest (in the chest bone's frame).
   const rifle = new THREE.Group();
-  box(rifle, m.stock, [0, -0.36, 0], [0.04, 0.24, 0.07]);
-  box(rifle, m.gunMetal, [0, -0.1, 0], [0.045, 0.3, 0.06]);
-  box(rifle, m.magazine, [0, -0.06, -0.06], [0.03, 0.1, 0.05], [0.25, 0, 0]);
-  box(rifle, m.gunMetal, [0, 0.27, 0], [0.022, 0.46, 0.022]);
-  box(rifle, m.strap, [0, -0.06, 0.04], [0.012, 0.62, 0.008]);
+  rifle.add(rifleModel(m, { sling: false }).group);
+  const muzzleWay = new THREE.Vector3(-0.75, 0.66, 0).normalize();
+  const towardBody = new THREE.Vector3(0, 0, -1);
+  rifle.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+    new THREE.Vector3().crossVectors(towardBody, muzzleWay.clone().negate()), towardBody, muzzleWay.clone().negate()));
   bones.chest.add(rifle);
-
-  // In his hands. The pistol sits in the right hand, its barrel along the arm (the hand bone's
-  // -y) and the grip in the palm. The rifle hangs from the chest bone, butt in the right
-  // shoulder, so it follows the torso's lean when he aims up or down.
-  const heldPistol = new THREE.Group();
-  box(heldPistol, m.grip, [0, -0.055, 0.03], [0.03, 0.04, 0.1], [-0.25, 0, 0]);
-  box(heldPistol, m.gunMetal, [0, -0.1, -0.025], [0.028, 0.19, 0.036]);
-  heldPistol.visible = false;
-  bones.handR.add(heldPistol);
-  const heldRifle = new THREE.Group();
-  box(heldRifle, m.stock, [0, -0.36, -0.01], [0.04, 0.24, 0.07]);
-  box(heldRifle, m.gunMetal, [0, -0.1, 0], [0.045, 0.3, 0.06]);
-  box(heldRifle, m.magazine, [0, -0.06, 0.06], [0.03, 0.1, 0.05], [-0.25, 0, 0]);
-  box(heldRifle, m.stock, [0, 0.12, 0.005], [0.05, 0.2, 0.055]);
-  box(heldRifle, m.gunMetal, [0, 0.36, 0], [0.022, 0.42, 0.022]);
-  box(heldRifle, m.gunMetal, [0, -0.08, -0.045], [0.016, 0.12, 0.03]);
-  heldRifle.visible = false;
-  bones.chest.add(heldRifle);
-  // The muzzle, for the flash and the start of a shot's tracer.
-  const pistolMuzzle = new THREE.Object3D();
-  pistolMuzzle.position.set(0, -0.2, -0.025);
-  heldPistol.add(pistolMuzzle);
-  const rifleMuzzle = new THREE.Object3D();
-  rifleMuzzle.position.set(0, 0.58, 0);
-  heldRifle.add(rifleMuzzle);
+  const sling = new THREE.Group();
+  box(sling, m.strap, [0.012, -0.075, -0.142], [0.024, 0.48, 0.006], [0.05, 0, 0.62]);
+  bones.chest.add(sling);
 
   // Backpacks on the back of the chest, with straps over the shoulders. The large one carries
   // a bedroll on top.
@@ -110,29 +90,18 @@ export function createSurvivorGear(bones, prepare = () => {}) {
 
   return {
     materials: Object.values(materials),
-    // The muzzle of the gun in his hands, or null.
-    muzzle(kind) {
-      return kind === 'pistol' ? pistolMuzzle : kind === 'rifle' ? rifleMuzzle : null;
-    },
-    // Shows what `visibleGear(state, drawn)` (src/inventory.js) says he carries, and the gun in
-    // his hands: `held` is { kind, aim (0-1), reload (0-1) } or null.
-    update(gear, held = null) {
-      heldPistol.visible = held?.kind === 'pistol';
-      heldRifle.visible = held?.kind === 'rifle';
-      if (held?.kind === 'rifle') {
-        // Shouldered when aimed (pointing straight ahead), angled down across the body at the ready.
-        const aim = held.aim ?? 0;
-        const dip = Math.sin((held.reload ?? 0) * Math.PI) * 0.35;
-        heldRifle.rotation.set(-Math.PI / 2 - (1 - aim) * 0.62 - dip, 0, (1 - aim) * 0.5);
-        heldRifle.position.set(0.13 - (1 - aim) * 0.1, 0.11 - (1 - aim) * 0.2, -0.53 + (1 - aim) * 0.25);
-      }
+    // The materials by name, for the guns in his hands (src/weapon-rig.js).
+    byName: materials,
+    // Where each gun rests when it is put away: the rig draws from and stows to these.
+    holsters: { pistol, rifle },
+    // Shows what `visibleGear(state, drawn)` (src/inventory.js) says he carries.
+    update(gear) {
       pistol.visible = gear.pistol;
       for (const [type, pack] of Object.entries(packs)) pack.group.visible = gear.backpack === type;
       // Across his back from the right shoulder to the left hip, outside the backpack if he wears one.
       const depth = packs[gear.backpack]?.depth ?? 0;
-      rifle.visible = gear.rifle;
-      rifle.position.set(0.0, -0.06, 0.135 + depth + 0.05);
-      rifle.rotation.set(0, 0, 0.85);
+      rifle.visible = sling.visible = gear.rifle;
+      rifle.position.set(0.139, -0.182, 0.135 + depth + 0.09);
       gear.mags.forEach((type, i) => {
         pouches[i].flat.visible = !type;
         pouches[i]['pistol-mag'].visible = type === 'pistol-mag';

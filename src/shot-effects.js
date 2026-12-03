@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 
-// What a shot looks like: a brief muzzle flash, and where it lands a puff of dust (on the ground or
-// a wall) or a few sparks (on metal). A small pool of sprites, reused.
+// What a shot looks like: a muzzle flash (a glow and a star of flame along the barrel, shown for
+// at least two frames so it is never missed), a wisp of smoke, a brass case flicked out to the
+// right, and where the bullet lands a puff of dust (on the ground or a wall) or a few sparks (on
+// metal). Small pools of sprites and meshes, reused.
 
 function softDot() {
   const size = 64;
@@ -17,8 +19,61 @@ function softDot() {
   return new THREE.CanvasTexture(canvas);
 }
 
+// A tongue of flame: bright at the base, tapering out along the barrel (the texture's +Y).
+function flameTexture() {
+  const width = 32, height = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  const image = context.createImageData(width, height);
+  for (let y = 0; y < height; y++) {
+    const along = 1 - y / height;
+    for (let x = 0; x < width; x++) {
+      const across = Math.abs(x + 0.5 - width / 2) / (width / 2);
+      const edge = 0.95 * (1 - along) ** 0.7 + 0.05;
+      const alpha = Math.max(0, 1 - across / edge) ** 1.5 * Math.min(1, along * 6);
+      const i = (y * width + x) * 4;
+      image.data.set([255, 255, 255, Math.round(255 * alpha)], i);
+    }
+  }
+  context.putImageData(image, 0, 0);
+  return new THREE.CanvasTexture(canvas);
+}
+
+const GRAVITY = 9.8;
+
 export function createShotEffects(scene) {
   const texture = softDot();
+  // The flame: two crossed quads along the barrel, plus a short side burst.
+  const flameMaterial = new THREE.MeshBasicMaterial({ map: flameTexture(), color: 0xffb860, transparent: true,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const flameQuad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+  const flame = new THREE.Group();
+  for (let i = 0; i < 2; i++) {
+    const quad = new THREE.Mesh(flameQuad, flameMaterial);
+    quad.rotation.y = i * Math.PI / 2;
+    flame.add(quad);
+  }
+  const burst = new THREE.Mesh(flameQuad, flameMaterial);
+  burst.rotation.z = Math.PI / 2;
+  burst.position.y = 0.15;
+  flame.add(burst);
+  flame.visible = false;
+  flame.renderOrder = 3;
+  scene.add(flame);
+  const flash = { age: 0, frames: 0 };
+  const upY = new THREE.Vector3(0, 1, 0);
+  // Spent brass cases.
+  const caseMaterial = new THREE.MeshLambertMaterial({ color: 0xc49a4a });
+  const caseGeometry = new THREE.CylinderGeometry(0.0055, 0.0055, 1, 6);
+  const cases = Array.from({ length: 8 }, () => {
+    const mesh = new THREE.Mesh(caseGeometry, caseMaterial);
+    mesh.visible = false;
+    scene.add(mesh);
+    return { mesh, velocity: new THREE.Vector3(), spin: new THREE.Vector3(), age: 0, ground: 0, bounced: false };
+  });
+  let nextCase = 0;
   const pool = [];
   for (let i = 0; i < 12; i++) {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
@@ -42,9 +97,33 @@ export function createShotEffects(scene) {
   }
 
   return {
-    muzzle(position, rifle) {
-      emit(position, { color: 0xffc070, additive: true, size: rifle ? 0.5 : 0.35, grow: 0.5, life: 0.06 });
-      emit(position, { color: 0xbdb3a0, size: 0.18, grow: 0.9, life: 0.5, rise: 0.4, opacity: 0.35 });
+    // `direction`: the way the barrel points (unit vector).
+    muzzle(position, rifle, direction = null) {
+      emit(position, { color: 0xffc070, additive: true, size: rifle ? 0.42 : 0.3, grow: 0.4, life: 0.07 });
+      emit(position, { color: 0xbdb3a0, size: 0.14, grow: 1.4, life: 0.8, rise: 0.35, opacity: 0.3 });
+      if (direction) {
+        flame.position.copy(position);
+        flame.quaternion.setFromUnitVectors(upY, direction);
+        flame.rotateY(Math.random() * Math.PI);
+        const length = (rifle ? 0.34 : 0.2) * (0.8 + Math.random() * 0.4);
+        flame.scale.set(length * 0.55, length, length * 0.55);
+        flame.visible = true;
+        Object.assign(flash, { age: 0, frames: 0 });
+      }
+    },
+    // A spent case from `port`, flicked out along `right` and a little up and back.
+    eject(port, right, back, ground, rifle) {
+      const shell = cases[nextCase];
+      nextCase = (nextCase + 1) % cases.length;
+      shell.mesh.position.copy(port);
+      shell.mesh.scale.set(1, rifle ? 0.05 : 0.02, 1);
+      shell.mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      shell.velocity.copy(right).multiplyScalar(1.6 + Math.random() * 0.8)
+        .addScaledVector(back, 0.3 + Math.random() * 0.5);
+      shell.velocity.y += 1.2 + Math.random() * 0.8;
+      shell.spin.set(Math.random() * 30 - 15, Math.random() * 30 - 15, Math.random() * 30 - 15);
+      Object.assign(shell, { age: 0, ground, bounced: false });
+      shell.mesh.visible = true;
     },
     // `surface`: 'dirt' (ground and walls) or 'metal'.
     impact(position, surface) {
@@ -57,6 +136,39 @@ export function createShotEffects(scene) {
       }
     },
     update(delta) {
+      if (flame.visible) {
+        flash.age += delta;
+        flash.frames++;
+        if (flash.frames > 2 && flash.age > 0.04) flame.visible = false;
+        else flameMaterial.opacity = flash.frames > 1 ? 0.55 : 1;
+      }
+      for (const shell of cases) {
+        if (!shell.mesh.visible) continue;
+        shell.age += delta;
+        if (shell.age > 2.5) {
+          shell.mesh.visible = false;
+          continue;
+        }
+        const { mesh, velocity, spin } = shell;
+        if (velocity.lengthSq() === 0) continue;
+        velocity.y -= GRAVITY * delta;
+        mesh.position.addScaledVector(velocity, delta);
+        mesh.rotation.x += spin.x * delta;
+        mesh.rotation.y += spin.y * delta;
+        mesh.rotation.z += spin.z * delta;
+        if (mesh.position.y < shell.ground + 0.006) {
+          mesh.position.y = shell.ground + 0.006;
+          if (shell.bounced || velocity.y > -0.6) {
+            // At rest on its side.
+            velocity.set(0, 0, 0);
+            mesh.rotation.set(Math.PI / 2, 0, mesh.rotation.z);
+          } else {
+            velocity.set(velocity.x * 0.35, -velocity.y * 0.3, velocity.z * 0.35);
+            spin.multiplyScalar(0.4);
+            shell.bounced = true;
+          }
+        }
+      }
       for (const effect of pool) {
         if (!effect.sprite.visible) continue;
         effect.age += delta;

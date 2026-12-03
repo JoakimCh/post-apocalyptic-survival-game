@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BONE_NAMES } from './survivor-model.js?v=guns-2';
+import { BONE_NAMES } from './survivor-model.js?v=guns-3';
 
 // Procedural animation for the survivor. Each state builds a target pose from code (bone Euler
 // angles plus a hips offset and body pitch); the animator eases every bone towards it, so
@@ -139,8 +139,10 @@ function flight(pose, time, speed, climbRate) {
 }
 
 // A gun in his hands replaces the arm swing. `weapon`: { kind: 'pistol' | 'rifle', aim (0-1),
-// pitch (radians, up is positive), recoil (0-1, decaying), reload (0-1 through a reload, or 0) }.
-// The torso leans with the aim pitch, so the arms and a rifle held at the chest follow it.
+// pitch (radians, up is positive), recoil (0-1, decaying), reload (0-1 through a reload, or 0),
+// draw (0-1 while the gun comes out or goes away) }. The torso leans with the aim pitch. These
+// arm angles are only a rough start: the weapon rig (src/weapon-rig.js) then puts the hands
+// on the gun.
 const mix = (a, b, t) => a + (b - a) * t;
 const ARMS = {
   // [ready, aimed] Euler angles for each arm bone.
@@ -153,18 +155,42 @@ const ARMS = {
     upperArmL: [[0.75, 0, 0.42], [1.02, 0, 0.95]], forearmL: [[0.95, 0, 0], [0.42, 0, 0]],
   },
 };
-function holdWeapon(pose, { kind, aim = 0, pitch = 0, recoil = 0, reload = 0 }) {
+function holdWeapon(pose, { kind, aim = 0, pitch = 0, recoil = 0, reload = 0, draw = 1 }) {
   const arms = ARMS[kind];
   if (!arms) return;
+  // Out of the holster (or going back), the arms ease in from what they were doing.
+  const held = smooth(clamp01((draw - 0.3) / 0.7));
+  aim *= held;
   for (const [bone, [ready, aimed]] of Object.entries(arms)) {
-    for (let k = 0; k < 3; k++) pose[bone][k] = mix(ready[k], aimed[k], aim);
+    for (let k = 0; k < 3; k++) pose[bone][k] = mix(pose[bone][k], mix(ready[k], aimed[k], aim), held);
   }
   const lean = pitch * aim;
   pose.spine[0] += lean * 0.45;
   pose.chest[0] += lean * 0.45;
-  pose.spine[1] = mix(pose.spine[1], kind === 'rifle' ? -0.12 : 0, aim);
-  pose.chest[1] = mix(pose.chest[1], 0, aim);
+  // The rifle is shot bladed: hips, spine and chest turn the left shoulder forward and the
+  // head turns back to look down the sights. Pistols are held square.
+  const blade = kind === 'rifle' ? held * (0.45 + 0.55 * aim) : 0;
+  pose.hips[1] = mix(pose.hips[1], -0.15, blade);
+  pose.spine[1] = mix(pose.spine[1], kind === 'rifle' ? -0.2 : 0, kind === 'rifle' ? blade : aim);
+  pose.chest[1] = mix(pose.chest[1], kind === 'rifle' ? -0.2 : 0, kind === 'rifle' ? blade : aim);
+  pose.head[1] += 0.5 * blade;
+  pose.neck[1] += 0.05 * blade;
   pose.head[0] -= lean * 0.5;
+  if (kind === 'rifle') {
+    // Cheek down onto the stock, looking along the sights.
+    pose.head[0] -= 0.3 * aim;
+    pose.head[2] -= 0.2 * aim;
+    pose.neck[2] -= 0.08 * aim;
+  } else {
+    pose.head[0] -= 0.08 * aim;
+  }
+  // A slightly wider, bladed stance while aiming at a standstill.
+  if (pose.thighL[0] === 0 && pose.shinL[0] === 0) {
+    pose.thighL[0] += 0.1 * aim;
+    pose.shinL[0] -= 0.06 * aim;
+    pose.thighL[2] -= 0.05 * aim;
+    pose.thighR[2] += 0.04 * aim;
+  }
   // The shot kicks the gun up; the support arm follows.
   pose.upperArmR[0] += recoil * (kind === 'rifle' ? 0.12 : 0.3);
   pose.upperArmL[0] += recoil * (kind === 'rifle' ? 0.12 : 0.25);

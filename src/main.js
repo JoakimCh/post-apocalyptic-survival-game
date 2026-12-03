@@ -1,58 +1,59 @@
-import { createCityLighting } from './city-lighting.js?v=guns-2';
-import { createCityLampUniforms } from './city-lamps.js?v=guns-2';
-import { cityGallery } from './city-gallery.js?v=guns-2';
-import { Foreground } from './foreground.js?v=guns-2';
-import { createCarHeadlights } from './car-headlights.js?v=guns-2';
-import { createWorldDefinition } from './world-definition.js?v=guns-2';
-import { createWorldMap } from './world-map.js?v=guns-2';
-import { createRoadsideModels } from './roadside-models.js?v=guns-2';
-import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=guns-2';
-import { createMosaicWater } from './mosaic-features.js?v=guns-2';
+import { createCityLighting } from './city-lighting.js?v=guns-3';
+import { createCityLampUniforms } from './city-lamps.js?v=guns-3';
+import { cityGallery } from './city-gallery.js?v=guns-3';
+import { Foreground } from './foreground.js?v=guns-3';
+import { createCarHeadlights } from './car-headlights.js?v=guns-3';
+import { createWorldDefinition } from './world-definition.js?v=guns-3';
+import { createWorldMap } from './world-map.js?v=guns-3';
+import { createRoadsideModels } from './roadside-models.js?v=guns-3';
+import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=guns-3';
+import { createMosaicWater } from './mosaic-features.js?v=guns-3';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=guns-2';
-import { createTerrainMaterials } from './surface.js?v=guns-2';
-import { createVegetation } from './vegetation.js?v=guns-2';
-import { createAtmosphere } from './sky.js?v=guns-2';
-import { createDistantTerrain } from './distant-terrain.js?v=guns-2';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=guns-2';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=guns-2';
-import { createVehicleModels } from './vehicle-models.js?v=guns-2';
-import { createCarAudio } from './car-audio.js?v=guns-2';
-import { createDrivetrain } from './drivetrain.js?v=guns-2';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=guns-2';
-import { createTerrainScene } from './terrain-scene.js?v=guns-2';
-import { createExplorerInput } from './input.js?v=guns-2';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=guns-2';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=guns-2';
-import { createBlobShadow } from './blob-shadows.js?v=guns-2';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=guns-2';
-import { createSurvivor } from './survivor-model.js?v=guns-2';
-import { createSurvivorAnimator } from './survivor-animation.js?v=guns-2';
-import { createSurvivorController } from './survivor-controller.js?v=guns-2';
-import { createDog } from './dog-model.js?v=guns-2';
-import { createDogAnimator } from './dog-animation.js?v=guns-2';
-import { createDogController } from './dog-controller.js?v=guns-2';
-import { createSkeletons } from './skeletons.js?v=guns-2';
-import { createScavengerBirds } from './scavenger-birds.js?v=guns-2';
-import { createTumbleweeds } from './tumbleweeds.js?v=guns-2';
-import { createTyreMarks } from './tyre-marks.js?v=guns-2';
-import { createCarDust } from './car-dust.js?v=guns-2';
-import { createTreeImpostors } from './tree-impostors.js?v=guns-2';
-import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=guns-2';
-import { loadInventory, saveInventory, visibleGear } from './inventory.js?v=guns-2';
-import { createDogGear, createSurvivorGear } from './gear-models.js?v=guns-2';
-import { createInventoryPanel } from './inventory-panel.js?v=guns-2';
-import { createWeapons, WEAPONS } from './weapons.js?v=guns-2';
-import { createSoundEffects } from './sound-effects.js?v=guns-2';
-import { createShootingRanges } from './shooting-range.js?v=guns-2';
-import { createShotEffects } from './shot-effects.js?v=guns-2';
-import { findCarSpot } from './car-summon.js?v=guns-2';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=guns-2';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=guns-2';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=guns-3';
+import { createTerrainMaterials } from './surface.js?v=guns-3';
+import { createVegetation } from './vegetation.js?v=guns-3';
+import { createAtmosphere } from './sky.js?v=guns-3';
+import { createDistantTerrain } from './distant-terrain.js?v=guns-3';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=guns-3';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=guns-3';
+import { createVehicleModels } from './vehicle-models.js?v=guns-3';
+import { createCarAudio } from './car-audio.js?v=guns-3';
+import { createDrivetrain } from './drivetrain.js?v=guns-3';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=guns-3';
+import { createTerrainScene } from './terrain-scene.js?v=guns-3';
+import { createExplorerInput } from './input.js?v=guns-3';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=guns-3';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=guns-3';
+import { createBlobShadow } from './blob-shadows.js?v=guns-3';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=guns-3';
+import { createSurvivor } from './survivor-model.js?v=guns-3';
+import { createSurvivorAnimator } from './survivor-animation.js?v=guns-3';
+import { createSurvivorController } from './survivor-controller.js?v=guns-3';
+import { createDog } from './dog-model.js?v=guns-3';
+import { createDogAnimator } from './dog-animation.js?v=guns-3';
+import { createDogController } from './dog-controller.js?v=guns-3';
+import { createSkeletons } from './skeletons.js?v=guns-3';
+import { createScavengerBirds } from './scavenger-birds.js?v=guns-3';
+import { createTumbleweeds } from './tumbleweeds.js?v=guns-3';
+import { createTyreMarks } from './tyre-marks.js?v=guns-3';
+import { createCarDust } from './car-dust.js?v=guns-3';
+import { createTreeImpostors } from './tree-impostors.js?v=guns-3';
+import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=guns-3';
+import { loadInventory, saveInventory, visibleGear } from './inventory.js?v=guns-3';
+import { createDogGear, createSurvivorGear } from './gear-models.js?v=guns-3';
+import { createInventoryPanel } from './inventory-panel.js?v=guns-3';
+import { createWeapons, WEAPONS } from './weapons.js?v=guns-3';
+import { createWeaponRig } from './weapon-rig.js?v=guns-3';
+import { createSoundEffects } from './sound-effects.js?v=guns-3';
+import { createShootingRanges } from './shooting-range.js?v=guns-3';
+import { createShotEffects } from './shot-effects.js?v=guns-3';
+import { findCarSpot } from './car-summon.js?v=guns-3';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=guns-3';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=guns-3';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=guns-2';
+} from './explorer-url.js?v=guns-3';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -291,13 +292,15 @@ function start() {
     foreground.prepare(material);
   };
   const survivorGear = createSurvivorGear(survivorModel.bones, prepareGear);
+  const weaponRig = createWeaponRig(survivorModel, survivorGear);
   const dogGear = createDogGear(dogModel.bones, prepareGear);
   // The gun in his hands (src/weapons.js), and how far up or down he aims (from the camera).
   const weapons = createWeapons(() => inventory);
   let aimPitch = 0;
   function showGear() {
-    const gear = visibleGear(inventory, weapons.drawn);
-    survivorGear.update(gear, weapons.pose(aimPitch));
+    // A gun on its way back to the holster is still in his hand.
+    const gear = visibleGear(inventory, weapons.drawn ?? weapons.state.stowing);
+    survivorGear.update(gear);
     dogGear.update(gear);
   }
   showGear();
@@ -321,10 +324,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=guns-2');
+    vehiclePhysics = await import('./rapier-driving.js?v=guns-3');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=guns-2');
-    const { plantColliders } = await import('./plant-colliders.js?v=guns-2');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=guns-3');
+    const { plantColliders } = await import('./plant-colliders.js?v=guns-3');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -886,6 +889,10 @@ function start() {
   const shotOrigin = new THREE.Vector3();
   const muzzlePoint = new THREE.Vector3();
   const lookTarget = new THREE.Vector3();
+  const aimPoint = new THREE.Vector3();
+  const ejectFrom = new THREE.Vector3();
+  const ejectRight = new THREE.Vector3();
+  const ejectBack = new THREE.Vector3();
   function shoot(now) {
     const result = weapons.fire();
     if (!result) return;
@@ -897,8 +904,18 @@ function start() {
     const kind = weapons.drawn;
     const spec = WEAPONS[kind];
     sounds.play(kind);
-    survivorGear.muzzle(kind).getWorldPosition(muzzlePoint);
-    shotEffects.muzzle(muzzlePoint, kind === 'rifle');
+    const muzzle = weaponRig.muzzle(kind);
+    if (muzzle) {
+      muzzle.getWorldPosition(muzzlePoint);
+      muzzle.getWorldDirection(lookTarget).negate();
+      shotEffects.muzzle(muzzlePoint, kind === 'rifle', lookTarget);
+      // The case flies out of the port to his right.
+      const port = weaponRig.port(kind);
+      port.getWorldPosition(ejectFrom);
+      ejectRight.set(1, 0, 0).transformDirection(port.parent.matrixWorld);
+      ejectBack.subVectors(ejectFrom, muzzlePoint).normalize();
+      shotEffects.eject(ejectFrom, ejectRight, ejectBack, survivor.state.y, kind === 'rifle');
+    }
     // Along the middle of the view, from about where he stands, scattered a little.
     camera.getWorldDirection(shotDirection);
     const moving = Math.hypot(survivor.state.vx, survivor.state.vz) > 0.5 ? 2.5 : 1;
@@ -952,7 +969,7 @@ function start() {
     if (crosshair.hidden === aimed) crosshair.hidden = !aimed;
   }
   // Aiming tightens the walking camera to over his right shoulder.
-  const AIM_CAMERA = { distance: 1.75, height: 1.72, lookHeight: 1.62, lookAhead: 0, headingSeconds: 0.02, heightSeconds: 0.05, groundClearance: 0.5, side: 0.55 };
+  const AIM_CAMERA = { distance: 1.5, height: 1.8, lookHeight: 1.64, lookAhead: 0, headingSeconds: 0.02, heightSeconds: 0.05, groundClearance: 0.5, side: 0.68 };
   const aimCamera = { ...WALK_CAMERA, side: 0 };
   function walkCamera(aim) {
     const t = aim * aim * (3 - 2 * aim);
@@ -1576,7 +1593,8 @@ function start() {
     }
     fireRequested = false;
     if (weapons.drawn && !canUseWeapons()) {
-      weapons.holster();
+      // Into the car or off into the air: put away at once. Climbing: stowed as he goes.
+      weapons.holster(driving || !survivorRoot.visible || survivor.state.mode === 'fly');
       setAimToggle(false);
     }
     dog.update(delta, survivor.state);
@@ -1601,6 +1619,8 @@ function start() {
     survivorRoot.rotation.y = survivor.state.yaw;
     animateSurvivor.update(delta, { ...survivor.animation(), weapon: weapons.pose(aimPitch) });
     showGear();
+    // The aimed gun points at what the crosshair is on, about 30 m out.
+    weaponRig.update(weapons.pose(aimPitch), aimPoint.copy(camera.position).addScaledVector(shotDirection, 30));
     // His shadow falls on whatever is below him: a rock, the car, or the ground.
     const below = physics?.castDown(pose.x, pose.y + 0.5, pose.z, 12, survivor.collider);
     survivorShadow.place({ x: pose.x, y: pose.y, z: pose.z, yaw: survivor.state.yaw, ground: groundAt,
@@ -1736,8 +1756,9 @@ function start() {
     else {
       const strength = lanternStrength(sunY, true);
       // A margin between taking it out and putting it away, so it does not flick between the two.
-      if (strength > 0.02) holdLantern(true);
-      else if (strength < 0.005) holdLantern(false);
+      // With a gun out it hangs on his belt.
+      if (strength > 0.02 && !weapons.pose()) holdLantern(true);
+      else if (strength < 0.005 || weapons.pose()) holdLantern(false);
       lantern.group.visible = true;
       lantern.update(strength, now / 1000, survivor.state.yaw);
     }

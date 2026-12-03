@@ -1,4 +1,4 @@
-import { PRESETS } from './world-time.js?v=guns-2';
+import { PRESETS } from './world-time.js?v=guns-3';
 
 export const MIN_DRAW_RADIUS = 2;
 export const MAX_DRAW_RADIUS = 24;

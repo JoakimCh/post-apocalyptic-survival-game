@@ -39,6 +39,10 @@ test('draw, aim, fire, reload and holster', () => {
   // Pressing the same key holsters it.
   assert.ok(weapons.select('pistol').holstered);
   assert.equal(weapons.drawn, null);
+  // It goes back into the holster over a moment.
+  assert.equal(weapons.pose().kind, 'pistol');
+  assert.ok(weapons.pose().draw > 0.9);
+  run(weapons, 0.5, false);
   assert.equal(weapons.pose(), null);
 });
 

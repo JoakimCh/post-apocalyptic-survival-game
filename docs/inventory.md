@@ -2,7 +2,8 @@
 
 What the survivor carries, what the dog carries, and what stays in the car's trunk. Code:
 `src/inventory.js` (rules and saving, tested in `test/inventory.test.js`), `src/gear-models.js`
-(the gear shown on the bodies) and `src/inventory-panel.js` (the Gear panel, key **I**).
+(the gear shown on the bodies), `src/weapon-rig.js` (the gun in his hands) and
+`src/inventory-panel.js` (the Gear panel, key **I**).
 
 ## Body slots, all visible on him
 
@@ -60,6 +61,37 @@ careful step, and tightens the camera over his right shoulder with a crosshair. 
 from the middle of the view (Rapier), scattered a little more for the pistol and while moving. A
 gun is put away when he gets in the car or flies. The shoulder buttons on a pad only climb and
 speed up in flight, so on foot they work the guns.
+
+## Guns in his hands (src/weapon-rig.js)
+
+The pistol and rifle models (src/gun-models.js) are shared by the holstered gear and the guns in
+his hands. Each has named points: where each hand holds it, the rifle's butt plate, the muzzle and
+the ejection port.
+
+Each frame, after the animator has posed his torso, head and legs (src/survivor-animation.js), the
+rig works in three steps:
+
+1. It places the gun from his chest: the rifle's butt in his right shoulder, or the pistol at
+   arm's length.
+2. It points the gun at the point under the crosshair, about 30 m out.
+3. It bends both arms with two-bone inverse kinematics so each fist closes on its grip, with the
+   elbows steered by pole hints.
+
+The rifle is shot bladed: hips, spine and chest turn the left shoulder forward. His cheek drops
+onto the stock.
+
+It also animates the gun handling:
+
+- **Drawing:** his right hand reaches the pistol in the thigh holster, or the rifle's grip at his
+  right hip. The gun comes up and round to the ready, and the left hand joins it.
+- **Holstering:** the same in reverse. While the gun travels, the holstered copy stays hidden.
+- **Recoil:** the gun kicks back and up about the grip. The pistol's slide cycles, and locks back
+  on an empty magazine until the reload.
+- **Reloading:** the gun dips and rolls. The left hand pulls the magazine, swaps it at the left belt
+  pouch, then pushes the fresh one home.
+
+A shot shows a muzzle glow and a star of flame along the barrel for at least two frames. A brass
+case flicks out of the port and bounces once at his feet (src/shot-effects.js).
 
 ## Practice ranges
 
