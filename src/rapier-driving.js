@@ -1,8 +1,8 @@
-import { cityGallery, galleryPavement } from './city-gallery.js?v=ridge-peaks-1';
-import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=ridge-peaks-1';
-import { ROAD_HALF_WIDTH, surfaceAt, terrainAt } from './terrain.js?v=ridge-peaks-1';
-import { createDrivetrain } from './drivetrain.js?v=ridge-peaks-1';
-import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=ridge-peaks-1';
+import { cityGallery, galleryPavement } from './city-gallery.js?v=towns-1';
+import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=towns-1';
+import { ROAD_HALF_WIDTH, surfaceAt, terrainAt } from './terrain.js?v=towns-1';
+import { createDrivetrain } from './drivetrain.js?v=towns-1';
+import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=towns-1';
 
 export { loadRapier };
 

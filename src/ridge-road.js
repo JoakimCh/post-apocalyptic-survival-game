@@ -1,24 +1,71 @@
-import { mountainRelief } from './terrain-noise.js?v=ridge-peaks-1';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=ridge-peaks-1';
+import { mountainRelief, saltedRandom } from './terrain-noise.js?v=towns-1';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=towns-1';
 
 const SEGMENTS = 192;
-const TURN_POINTS = [
-  [0, 0], [0.105, -0.22], [0.19, 0.27], [0.28, -0.23],
-  [0.38, 0.11], [0.52, -0.10], [0.64, 0.12],
-  [0.72, -0.23], [0.81, 0.28], [0.90, -0.21], [1, 0],
-];
 const plans = new WeakMap();
 const lerp = (a, b, t) => a + (b - a) * t;
+
+function turnPoints(roll) {
+  function approach(salt) {
+    const count = 3 + Math.floor(2 * roll(salt));
+    const first = 0.075 + 0.022 * roll(salt + 1);
+    const last = 0.345 + 0.025 * roll(salt + 2);
+    const direction = roll(salt + 3) < 0.5 ? 1 : -1;
+    const spacing = (last - first) / (count - 1);
+    return Array.from({ length: count }, (_, i) => {
+      const shift = i > 0 && i < count - 1 ? (roll(salt + 4 + i) - 0.5) * spacing * 0.34 : 0;
+      const magnitude = (count === 4 ? 0.16 : 0.19) + 0.075 * roll(salt + 10 + i);
+      return [first + spacing * i + shift, magnitude * direction * (-1) ** i];
+    });
+  }
+  const summit = [[0.43, 0.055 + 0.075 * roll(84)], [0.55 + 0.05 * roll(85), -0.055 - 0.075 * roll(86)]];
+  return [[0, 0], ...approach(10), ...summit, ...approach(40).reverse().map(([t, cross]) => [1 - t, cross]), [1, 0]];
+}
+
+function findCrestPeaks(plan, roll, seed) {
+  const peaks = [];
+  const candidates = [];
+  for (const side of [-1, 1]) {
+    for (let row = 0; row < 6; row++) {
+      for (let col = 0; col < 4; col++) {
+        const i = row * 4 + col + (side > 0 ? 24 : 0);
+        const t = 0.36 + (row + 0.24 + 0.52 * roll(100 + i)) * 0.049;
+        const along = lerp(plan.start, plan.end, t);
+        const cross = plan.flank + 0.5 + side * (0.095 + (col + 0.22 + 0.53 * roll(200 + i)) * 0.055);
+        const progress = ridgeRoadAlongAt(plan, along) / plan.length;
+        if (progress < 0.37 || progress > 0.63) continue;
+        const [u, v] = plan.acrossX ? [along, cross] : [cross, along];
+        const { x, z } = worldAtRegion(u, v, seed);
+        const road = projectRidgeRoad(plan, x, z, u, v, 32);
+        if (road.distance < 112) continue;
+        const score = Math.min(road.distance, 225) - 280 * Math.abs(progress - 0.5) + 62 * roll(300 + i);
+        candidates.push({ side, score, u, v, x, z, radiusAlong: 0.14 + 0.19 * roll(400 + i),
+          radiusCross: 0.10 + 0.095 * roll(500 + i), rise: 55 + 62 * roll(600 + i) });
+      }
+    }
+  }
+  candidates.sort((a, b) => b.score - a.score);
+  const count = roll(701) < 0.38 ? 3 : 2;
+  for (const candidate of candidates) {
+    if (peaks.length < 2 && peaks.some(peak => peak.side === candidate.side)) continue;
+    if (peaks.some(peak => Math.hypot(peak.x - candidate.x, peak.z - candidate.z) < 237)) continue;
+    peaks.push(candidate);
+    if (peaks.length === count) break;
+  }
+  return peaks;
+}
 
 export function ridgeRoadPlan(traverse, seed) {
   const existing = plans.get(traverse);
   if (existing) return existing;
   const { acrossX, start, end, flank, phase } = traverse;
+  const roll = salt => saltedRandom(start ^ 0x513b, flank ^ 0x764d, seed ^ Number(acrossX), 0x2fb13 + salt);
+  const turns = turnPoints(roll);
   function point(t, side, scale) {
     const along = lerp(start, end, t);
-    const next = TURN_POINTS.findIndex(([progress]) => progress >= t && progress > 0);
-    const [from, a] = TURN_POINTS[next - 1];
-    const [to, b] = TURN_POINTS[next];
+    const next = turns.findIndex(([progress]) => progress >= t && progress > 0);
+    const [from, a] = turns[next - 1];
+    const [to, b] = turns[next];
     const fraction = (t - from) / (to - from);
     const eased = fraction * fraction * (3 - 2 * fraction);
     const cross = flank + 0.5 + side * scale * lerp(a, b, eased);
@@ -32,7 +79,7 @@ export function ridgeRoadPlan(traverse, seed) {
   for (const side of [1, -1]) {
     for (const scale of [0.88, 1.10]) {
       let score = 0;
-      for (const t of [0.105, 0.19, 0.28, 0.40, 0.50, 0.60, 0.72, 0.81, 0.90]) {
+      for (const [t] of turns.slice(1, -1)) {
         const { x, z } = point(t, side, scale);
         const target = 100 + 46 * Math.sin(Math.PI * t);
         score += (mountainRelief(x, z, seed) - target) ** 2;
@@ -53,24 +100,23 @@ export function ridgeRoadPlan(traverse, seed) {
     }
     points.push({ ...p, along: length, mapAlong: mapLength });
   }
-  const { x, z } = points[SEGMENTS / 2];
-  const rise = Math.max(85, Math.min(123, 0.75 * mountainRelief(x, z, seed)));
-  const plan = { acrossX, start, end, points, length, mapLength, rise, flank };
+  // Give longer approaches room for a taller crest while limiting the road's grade.
+  const rise = Math.min(266 + 32 * (0.5 + 0.5 * Math.cos(phase)), 0.064 * length);
+  const plan = { acrossX, start, end, points, length, mapLength, rise, flank, phase };
+  plan.peaks = findCrestPeaks(plan, roll, seed);
   plans.set(traverse, plan);
   return plan;
 }
 
-export function ridgeRoadSection(plan, coordinate) {
+export function ridgeRoadAlongAt(plan, coordinate) {
   const index = (coordinate - plan.start) / (plan.end - plan.start) * SEGMENTS;
-  if (index <= 0 || index >= SEGMENTS) return null;
+  if (index <= 0) return 0;
+  if (index >= SEGMENTS) return plan.length;
   const i = Math.floor(index);
   const a = plan.points[i];
   const b = plan.points[i + 1];
   const t = index - i;
-  return {
-    along: lerp(a.along, b.along, t),
-    cross: plan.acrossX ? lerp(a.v, b.v, t) : lerp(a.u, b.u, t),
-  };
+  return lerp(a.along, b.along, t);
 }
 
 // Projection in world metres keeps the road width consistent through bends.
