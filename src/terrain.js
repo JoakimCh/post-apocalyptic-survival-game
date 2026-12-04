@@ -1,11 +1,11 @@
-import { bridgeAtRegion } from './river-bridge.js?v=rivers-6';
-import { riverAt, riverClosesRoad } from './river-plan.js?v=rivers-6';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=rivers-6';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=rivers-6';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=rivers-6';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=rivers-6';
-import { pointToStreet } from './city-plan.js?v=rivers-6';
-import { citiesNear } from './world-definition.js?v=rivers-6';
+import { bridgeAtRegion } from './river-bridge.js?v=rivers-7';
+import { riverAt, riverClosesRoad } from './river-plan.js?v=rivers-7';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=rivers-7';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=rivers-7';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=rivers-7';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=rivers-7';
+import { pointToStreet } from './city-plan.js?v=rivers-7';
+import { citiesNear } from './world-definition.js?v=rivers-7';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
@@ -220,12 +220,16 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     submerged = height < lake.level + 0.18 && distance < 1;
     shore = 1 - blend(0.98, 1.38, distance);
   }
+  let riverGravel = 0;
   const river = cell && riverAt(x, z, seed);
   if (river) {
     const cross = river.distance / river.halfWidth;
-    const bed = river.level - 4 + 4 * blend(0.38, 1, cross);
-    const bank = 4.5 * blend(1, 1.65, cross);
-    const shaped = mix(bed + bank, height, blend(1.42, 3.25, cross));
+    const bed = river.level - river.depth * (1 - blend(0.28, 1, cross));
+    // Gravel bars emerge on the wider side of a run. On the other side the bank rises sooner.
+    const bar = blend(0.18, 0.78, river.bar);
+    const bank = mix(4.8, 2.3, bar) * blend(1, mix(1.49, 1.86, bar), cross);
+    const shaped = mix(bed + bank, height, blend(1.45, 3.08, cross));
+    riverGravel = (0.35 + bar * 0.65) * blend(0.87, 1.14, cross) * (1 - blend(1.34, 1.9, cross));
     height = submerged ? Math.min(height, shaped) : shaped;
     submerged ||= cross < 1;
     shore = Math.max(shore, 1 - blend(0.98, 2.2, cross));
@@ -244,7 +248,7 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     height = mix(height, bridge.level, approach * road);
   }
   return { height, site: Math.max(site, cityBlend), city, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance,
-    openU, openV: openV && !(bridgeHit && bridgeHit.along < bridgeHit.bridge.halfSpan), submerged, shore,
+    openU, openV: openV && !(bridgeHit && bridgeHit.along < bridgeHit.bridge.halfSpan), submerged, shore, riverGravel,
     street: ridgeRoad && (!street || ridgeRoad.distance < street.distance)
       ? { ...ridgeRoad, half: ROAD_HALF_WIDTH, lined: true } : street };
 }
@@ -354,7 +358,8 @@ export function surfaceAt(x, z, seed, terrain, normalY) {
   const talus = blend(0.18, 0.53, terrain.upland) * (1 - blend(0.60, 0.90, terrain.upland)) *
     blend(0.42, 0.74, patch) * 0.6;
   const gravel = (1 - rock) * Math.min(1, terrain.fan * 0.9 + terrain.gravelBar * 0.62 + talus +
-    blend(0.06, 0.32, terrain.upland) * (1 - blend(0.42, 0.85, terrain.upland)) * patch);
+    blend(0.06, 0.32, terrain.upland) * (1 - blend(0.42, 0.85, terrain.upland)) * patch +
+    (terrain.riverGravel ?? 0) * (0.35 + 0.55 * patch));
   // Green follows the water: wash banks, reservoir shores and the foot of slopes, where runoff
   // collects. Out on the dry flats it needs an unusually favourable patch.
   const moisture = moistureAt(terrain);

@@ -1,7 +1,7 @@
-import { mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=rivers-6';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=rivers-6';
-import { noise, saltedRandom } from './terrain-noise.js?v=rivers-6';
-import { PILOT_BRIDGE_CROSSINGS, PILOT_CLOSED_ROAD, PILOT_RIVER_SEED } from './river-road-layout.js?v=rivers-6';
+import { mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=rivers-7';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=rivers-7';
+import { noise, saltedRandom } from './terrain-noise.js?v=rivers-7';
+import { PILOT_BRIDGE_CROSSINGS, PILOT_CLOSED_ROAD, PILOT_RIVER_SEED } from './river-road-layout.js?v=rivers-7';
 const INDEX_SIZE = 256;
 const COURSE_CLEARANCE = 420;
 const MAX_RIVERS = 2;
@@ -190,7 +190,18 @@ function buildCourse(seed, { source, mouth, course, crossings, closedRoad = null
     // Match the lakes across the outlet and mouth. Only the stretch between them descends.
     const progress = Math.max(0, Math.min(1, (point.along - outlet) / (inlet - outlet)));
     point.level = mix(source.level, mouth.level, progress);
-    point.halfWidth = 12 + 10 * noise(point.along / 240, 0.5, seed ^ 0x2f91d);
+    // Alternating pools and shallower runs broaden and narrow the water gradually.
+    const pool = noise(point.along / 185, source.u, seed ^ 0x2f91d);
+    const shore = noise(point.along / 54, source.v, seed ^ 0x9a187);
+    const side = 2 * noise(point.along / 110, mouth.u, seed ^ 0x2a43b) - 1;
+    const width = 12.5 + 8 * pool + 2.4 * shore;
+    point.leftWidth = width + 3.2 * side;
+    point.rightWidth = width - 3.2 * side;
+    point.depth = 2.65 + 2.4 * pool;
+    point.barSide = side;
+    point.riffle = (1 - pool) ** 2;
+    const fromLake = Math.max(0, Math.min(1, Math.min(point.along - outlet, inlet - point.along) / 85));
+    point.flow = fromLake * fromLake * (3 - 2 * fromLake);
   }
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1];
@@ -238,11 +249,17 @@ function sampleRiver(river, x, z) {
     const distance = (px - dx * t) ** 2 + (pz - dz * t) ** 2;
     if (distance >= best) continue;
     best = distance;
-    closest = { a, b, t };
+    closest = { a, b, t, onLeft: dx * pz - dz * px >= 0 };
   }
   if (!closest) return null;
-  const { a, b, t } = closest;
-  return { distance: Math.sqrt(best), level: mix(a.level, b.level, t), halfWidth: mix(a.halfWidth, b.halfWidth, t) };
+  const { a, b, t, onLeft } = closest;
+  const shore = onLeft ? 'leftWidth' : 'rightWidth';
+  const bar = (onLeft ? 1 : -1) * mix(a.barSide, b.barSide, t);
+  return {
+    distance: Math.sqrt(best), level: mix(a.level, b.level, t),
+    halfWidth: mix(a[shore], b[shore], t), depth: mix(a.depth, b.depth, t),
+    bar: Math.max(0, bar),
+  };
 }
 
 // Allow for shelves and local roads when choosing settlement sites.
