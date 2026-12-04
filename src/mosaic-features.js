@@ -1,8 +1,8 @@
-import { RIVER_SURFACE_OVERLAP, riverPlans } from './river-plan.js?v=mountain-river-1';
+import { RIVER_SURFACE_OVERLAP, riverPlans } from './river-plan.js?v=rail-cascade-1';
 import * as THREE from 'three';
-import { DISTRICT_SIZE, mosaicDistrictAt } from './mosaic-layout.js?v=mountain-river-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=mountain-river-1';
-import { createWaterMaterial } from './water-material.js?v=mountain-river-1';
+import { DISTRICT_SIZE, mosaicDistrictAt } from './mosaic-layout.js?v=rail-cascade-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=rail-cascade-1';
+import { createWaterMaterial } from './water-material.js?v=rail-cascade-1';
 
 function reservoirMesh(lake, seed, material) {
   const segments = 72;
@@ -60,32 +60,34 @@ function riverMesh({ points }, material) {
   return new THREE.Mesh(geometry, material);
 }
 
-function waterfallSpray(points, clock) {
-  const lip = points.findLast(point => point.fall > 0.85);
-  if (!lip) return null;
-  const pool = points.find(point => point.along > lip.along + 17);
+function waterfallSpray({ lip, pool, spray: scale }, clock) {
   const heading = new THREE.Vector2(pool.x - lip.x, pool.z - lip.z).normalize();
-  const count = 36;
+  const count = Math.ceil(36 * scale);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
   geometry.setAttribute('phase', new THREE.Float32BufferAttribute(Array.from({ length: count }, (_, i) => i / count), 1));
   const material = new THREE.ShaderMaterial({
-    uniforms: { clock, heading: { value: heading } },
+    uniforms: {
+      clock, heading: { value: heading }, scale: { value: scale },
+      width: { value: 0.8 * (lip.leftWidth + lip.rightWidth) },
+    },
     transparent: true,
     depthWrite: false,
     vertexShader: `
       uniform float clock;
       uniform vec2 heading;
+      uniform float scale;
+      uniform float width;
       attribute float phase;
       varying float opacity;
       void main() {
         float skew = fract(phase * 31.618);
         float age = fract(phase + clock / (2.8 + 2.1 * skew));
-        float cross = (skew - 0.5) * (12.0 + 21.0 * age);
-        vec2 drift = heading * (25.0 * age) + vec2(-heading.y, heading.x) * cross;
-        vec4 view = modelViewMatrix * vec4(drift.x, 1.0 + (8.0 + 13.0 * skew) * age, drift.y, 1.0);
+        float cross = (skew - 0.5) * (width + 18.0 * scale * age);
+        vec2 drift = heading * (25.0 * scale * age) + vec2(-heading.y, heading.x) * cross;
+        vec4 view = modelViewMatrix * vec4(drift.x, scale * (1.0 + (8.0 + 13.0 * skew) * age), drift.y, 1.0);
         gl_Position = projectionMatrix * view;
-        gl_PointSize = clamp(1850.0 * (0.85 + 2.3 * age) / max(3.0, -view.z), 1.0, 48.0);
+        gl_PointSize = clamp(1850.0 * scale * (0.85 + 2.3 * age) / max(3.0, -view.z), 1.0, 48.0);
         opacity = 0.36 * smoothstep(0.0, 0.14, age) * (1.0 - smoothstep(0.30, 1.0, age))
           * (1.0 - smoothstep(360.0, 750.0, -view.z));
       }
@@ -114,9 +116,8 @@ export function createMosaicWater(scene, seed, drawDistance, horizonColor) {
   const lakes = new Map();
   const watercourses = riverPlans(seed).map(river => {
     const mesh = riverMesh(river, riverMaterial);
-    const spray = river.mountain ? waterfallSpray(river.points, flowClock) : null;
-    scene.add(mesh);
-    if (spray) scene.add(spray);
+    const spray = river.waterfalls.map(fall => ({ mesh: waterfallSpray(fall, flowClock), reach: fall.reach }));
+    scene.add(mesh, ...spray.map(effect => effect.mesh));
     return { bounds: river.bounds, mesh, spray };
   });
   let previous;
@@ -125,9 +126,10 @@ export function createMosaicWater(scene, seed, drawDistance, horizonColor) {
     const range = drawDistance.value + 70;
     for (const { bounds: { left, right, top, bottom }, mesh, spray } of watercourses) {
       mesh.visible = x >= left - range && x <= right + range && z >= top - range && z <= bottom + range;
-      if (spray) {
-        const reach = Math.min(range, 750);
-        spray.visible = (x - spray.position.x) ** 2 + (z - spray.position.z) ** 2 < reach ** 2;
+      for (const effect of spray) {
+        const reach = Math.min(range, effect.reach);
+        const { position } = effect.mesh;
+        effect.mesh.visible = (x - position.x) ** 2 + (z - position.z) ** 2 < reach ** 2;
       }
     }
     const { u, v } = regionAtWorld(x, z, seed);

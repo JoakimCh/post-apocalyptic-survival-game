@@ -47,7 +47,7 @@ const dampAngle = (current, target, seconds, delta) =>
   current + Math.atan2(Math.sin(target - current), Math.cos(target - current)) * (1 - Math.exp(-delta / seconds));
 const smooth = t => t * t * (3 - 2 * t);
 
-export function createSurvivorController({ x, y, z, yaw = 0, flying = true, groundAt, waterAt = () => null }) {
+export function createSurvivorController({ x, y, z, yaw = 0, flying = true, groundAt, waterAt = () => null, currentAt = () => null }) {
   const state = {
     mode: flying ? 'fly' : 'air', // fly, ground, air, land, climb, car, swim
     // Water depth at his feet (0 on dry ground), and a splash's strength when he hits the water.
@@ -158,6 +158,10 @@ export function createSurvivorController({ x, y, z, yaw = 0, flying = true, grou
         state.grounded = false;
         state.softLanding = true;
         controller.disableSnapToGround();
+      } else if (swimming && under === 0 && water !== null && state.y > water + 0.55) {
+        // Leaving a waterfall lip, fall until the lower water catches him again.
+        state.mode = 'air';
+        controller.enableSnapToGround(0.35);
       } else if (swimming && bed < SURVIVOR.standDepth) {
         state.mode = 'ground';
         controller.enableSnapToGround(0.35);
@@ -169,8 +173,9 @@ export function createSurvivorController({ x, y, z, yaw = 0, flying = true, grou
         jumpQueued = false;
         const target = Math.max(groundAt(state.x, state.z) + 0.02, water - SURVIVOR.floatDepth + 0.04 * Math.sin(swimTime * 1.7));
         state.vy = damp(state.vy, (target - state.y) * 2.5, 0.25, step);
-        state.vx = damp(state.vx, wish.x, 0.5, step);
-        state.vz = damp(state.vz, wish.z, 0.5, step);
+        const current = currentAt(state.x, state.z);
+        state.vx = damp(state.vx, wish.x + (current?.currentX ?? 0), 0.5, step);
+        state.vz = damp(state.vz, wish.z + (current?.currentZ ?? 0), 0.5, step);
         const desired = { x: state.vx * step, y: state.vy * step, z: state.vz * step };
         controller.computeColliderMovement(collider, desired);
         const moved = controller.computedMovement();

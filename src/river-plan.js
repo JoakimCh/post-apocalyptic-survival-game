@@ -1,8 +1,8 @@
-import { MOUNTAIN_RIVER_COURSE, MOUNTAIN_RIVER_CROSSINGS, MOUNTAIN_RIVER_DISTRICT, MOUNTAIN_RIVER_PROFILE, MOUNTAIN_RIVER_SEED } from './mountain-river-layout.js?v=mountain-river-1';
-import { mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=mountain-river-1';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=mountain-river-1';
-import { noise, saltedRandom } from './terrain-noise.js?v=mountain-river-1';
-import { PILOT_BRIDGE_CROSSINGS, PILOT_CLOSED_ROAD, PILOT_RIVER_SEED } from './river-road-layout.js?v=mountain-river-1';
+import { MOUNTAIN_RIVER_COURSE, MOUNTAIN_RIVER_CROSSINGS, MOUNTAIN_RIVER_DISTRICT, MOUNTAIN_RIVER_PROFILE, MOUNTAIN_RIVER_SEED, MOUNTAIN_WATERFALLS } from './mountain-river-layout.js?v=rail-cascade-1';
+import { mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=rail-cascade-1';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=rail-cascade-1';
+import { noise, saltedRandom } from './terrain-noise.js?v=rail-cascade-1';
+import { PILOT_BRIDGE_CROSSINGS, PILOT_CLOSED_ROAD, PILOT_RIVER_SEED } from './river-road-layout.js?v=rail-cascade-1';
 const INDEX_SIZE = 256;
 const COURSE_CLEARANCE = 420;
 const MAX_RIVERS = 2;
@@ -205,8 +205,14 @@ function mountainDrop(v, inlet, profile) {
 function buildCourse(seed, { source, mouth, course, crossings, closedRoad = null, alongU = false, profile = null }) {
   const guides = [[source.u, source.v], ...course, [mouth.u, mouth.v]];
   const points = [{ u: source.u, v: source.v, ...worldAtRegion(source.u, source.v, seed), along: 0 }];
-  function curve(a, b, c, d, t) {
-    return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * b - 3 * c + d - a)));
+  function curve(a, b, c, d, t, monotone = false) {
+    if (!monotone) return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * b - 3 * c + d - a)));
+    if (t === 1) return c;
+    const span = c - b;
+    const limit = tangent => Math.max(0, Math.min(1.5 * span, tangent));
+    const start = limit(0.5 * (c - a));
+    const end = limit(0.5 * (d - b));
+    return b + t * (start + t * (3 * span - 2 * start - end + t * (start + end - 2 * span)));
   }
   for (let i = 0; i < guides.length - 1; i++) {
     const a = guides[Math.max(0, i - 1)];
@@ -217,7 +223,8 @@ function buildCourse(seed, { source, mouth, course, crossings, closedRoad = null
     for (let step = 1; step <= steps; step++) {
       const t = step / steps;
       const u = curve(a[0], b[0], c[0], d[0], t);
-      const v = curve(a[1], b[1], c[1], d[1], t);
+      // Close waterfall guides must never make the spline double back up the drop.
+      const v = curve(a[1], b[1], c[1], d[1], t, Boolean(profile));
       const { x, z } = worldAtRegion(u, v, seed);
       const previous = points.at(-1);
       points.push({ u, v, x, z, along: previous.along + Math.hypot(x - previous.x, z - previous.z) });
@@ -243,11 +250,17 @@ function buildCourse(seed, { source, mouth, course, crossings, closedRoad = null
     const shore = noise(point.along / 54, source.v, seed ^ 0x9a187);
     const side = 2 * noise(point.along / 110, mouth.u, seed ^ 0x2a43b) - 1;
     const gorge = profile ? Math.max(0, Math.min(1, (0.04 - point.v) / 0.37)) : 0;
-    const plunge = profile ? Math.exp(-(((point.v + 0.404) / 0.017) ** 2)) : 0;
-    const width = (12.5 + 8 * pool + 2.4 * shore) * (1 - 0.37 * gorge) + 7 * plunge;
+    let extraWidth = 0;
+    let extraDepth = 0;
+    for (const fall of profile ? MOUNTAIN_WATERFALLS : []) {
+      const plunge = Math.exp(-(((point.v - fall.poolV) / 0.017) ** 2));
+      extraWidth += fall.width * plunge;
+      extraDepth += fall.depth * plunge;
+    }
+    const width = (12.5 + 8 * pool + 2.4 * shore) * (1 - 0.37 * gorge) + extraWidth;
     point.leftWidth = width + 3.2 * side;
     point.rightWidth = width - 3.2 * side;
-    point.depth = 2.65 + 2.4 * pool + 2.6 * plunge;
+    point.depth = 2.65 + 2.4 * pool + extraDepth;
     point.riffle = (1 - pool) ** 2;
     const fromLake = Math.max(0, Math.min(1, Math.min(point.along - outlet, inlet - point.along) / 85));
     point.flow = fromLake * fromLake * (3 - 2 * fromLake);
@@ -272,7 +285,8 @@ function buildCourse(seed, { source, mouth, course, crossings, closedRoad = null
     const before = points[Math.max(0, i - 1)];
     const after = points[Math.min(points.length - 1, i + 1)];
     const grade = (before.level - after.level) / (after.along - before.along);
-    point.fall = profile ? Math.max(0, Math.min(1, (grade - 0.38) / 1.3)) : 0;
+    point.fall = profile ? Math.max(0, Math.min(1, (grade - 0.15) / 0.70)) : 0;
+    point.current = point.flow * Math.min(4.1, 0.25 + 4.8 * Math.sqrt(Math.max(0, grade)));
     foam = Math.max(point.fall, foam * Math.exp(-(point.along - before.along) / 30));
     point.foam = foam;
   }
@@ -296,18 +310,23 @@ function buildCourse(seed, { source, mouth, course, crossings, closedRoad = null
     minU: Math.min(...points.map(p => p.u)), maxU: Math.max(...points.map(p => p.u)),
     minV: Math.min(...points.map(p => p.v)), maxV: Math.max(...points.map(p => p.v)),
   };
-  return { points, bounds, source, mouth, crossings, closedRoad, index, mountain: Boolean(profile) };
+  const waterfalls = profile ? MOUNTAIN_WATERFALLS.map(fall => ({
+    ...fall,
+    lip: points.find(point => point.v >= fall.lipV - 1e-7),
+    pool: points.find(point => point.v >= fall.poolV),
+  })) : [];
+  return { points, bounds, source, mouth, crossings, closedRoad, index, waterfalls, mountain: Boolean(profile) };
 }
 
-export function riverAt(x, z, seed) {
+export function riverAt(x, z, seed, includeCurrent = false) {
   for (const river of riverPlans(seed)) {
-    const hit = sampleRiver(river, x, z);
+    const hit = sampleRiver(river, x, z, includeCurrent);
     if (hit) return hit;
   }
   return null;
 }
 
-function sampleRiver(river, x, z) {
+function sampleRiver(river, x, z, includeCurrent) {
   const { left, right, top, bottom } = river.bounds;
   if (x < left - CHANNEL_REACH || x > right + CHANNEL_REACH ||
       z < top - CHANNEL_REACH || z > bottom + CHANNEL_REACH) return null;
@@ -322,15 +341,22 @@ function sampleRiver(river, x, z) {
     const distance = (px - dx * t) ** 2 + (pz - dz * t) ** 2;
     if (distance >= best) continue;
     best = distance;
-    closest = { a, b, t, onLeft: dx * pz - dz * px >= 0 };
+    closest = { a, b, t, dx, dz, squaredLength, onLeft: dx * pz - dz * px >= 0 };
   }
   if (!closest) return null;
-  const { a, b, t, onLeft } = closest;
+  const { a, b, t, dx, dz, squaredLength, onLeft } = closest;
   const shore = onLeft ? 'leftWidth' : 'rightWidth';
   const bar = (onLeft ? 1 : -1) * mix(a.barSide, b.barSide, t);
+  const distance = Math.sqrt(best);
+  const halfWidth = mix(a[shore], b[shore], t);
+  if (includeCurrent) {
+    const flowSpeed = mix(a.current, b.current, t) * Math.max(0, 1 - (distance / halfWidth) ** 3);
+    const along = flowSpeed / Math.sqrt(squaredLength);
+    return { currentX: dx * along, currentZ: dz * along };
+  }
   return {
-    distance: Math.sqrt(best), level: mix(a.level, b.level, t),
-    halfWidth: mix(a[shore], b[shore], t), depth: mix(a.depth, b.depth, t),
+    distance, level: mix(a.level, b.level, t),
+    halfWidth, depth: mix(a.depth, b.depth, t),
     bar: Math.max(0, bar), flow: mix(a.flow, b.flow, t), mountain: river.mountain,
   };
 }

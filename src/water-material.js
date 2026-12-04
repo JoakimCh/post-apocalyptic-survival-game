@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { terrainDistanceFade } from './terrain-fade.js?v=mountain-river-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=rail-cascade-1';
 
 export function createWaterMaterial(drawDistance, river = null) {
   const water = new THREE.MeshLambertMaterial({ color: 0x4e766a });
@@ -59,8 +59,9 @@ export function createWaterMaterial(drawDistance, river = null) {
         float curtain = waterNoise(vec2(channel.x * 0.26 - 5.5 * flowClock, channel.y * 27.0));
         float streak = waterNoise(vec2(channel.x * 0.08 - 2.7 * flowClock, channel.y * 12.0));
         float whiteWater = smoothstep(0.29, 0.76, 0.55 * curtain + 0.45 * streak);
-        float fall = channelSurface.z * (1.0 - 0.24 * smoothstep(0.54, 1.0, cross));
-        float foam = channelSurface.w * whiteWater * (1.0 - smoothstep(0.64, 1.05, cross));
+        float strands = waterNoise(vec2(channel.y * 9.0, 2.8));
+        float fall = channelSurface.z * (1.0 - smoothstep(0.70, 1.12, cross)) * (0.52 + 0.48 * strands);
+        float foam = channelSurface.w * (0.24 + 0.76 * whiteWater) * (1.0 - smoothstep(0.64, 1.05, cross));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.60, 0.73, 0.72), clamp(fall * (0.39 + 0.46 * whiteWater) + 0.36 * foam, 0.0, 1.0));
       }
       ` : ''}

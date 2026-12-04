@@ -22,14 +22,14 @@ function flatChunk(cx, cz, plants = []) {
   return { x: cx * 128, z: cz * 128, positions, wrecks: [], plants };
 }
 
-async function setup({ plants = [], x = 64, z = 64, flying = false, waterAt } = {}) {
+async function setup({ plants = [], x = 64, z = 64, flying = false, waterAt, currentAt } = {}) {
   await loadRapier();
   const chunks = new Map();
   for (let cz = -1; cz <= 1; cz++) {
     for (let cx = -1; cx <= 1; cx++) chunks.set(`${cx},${cz}`, flatChunk(cx, cz, cx === 0 && cz === 0 ? plants : []));
   }
   const physics = createPhysicsWorld({ origin: { x: 0, z: 0 }, extraColliders: plantColliders(seed) });
-  const survivor = createSurvivorController({ x, y: flying ? 20 : 0.05, z, flying, groundAt: () => 0, waterAt });
+  const survivor = createSurvivorController({ x, y: flying ? 20 : 0.05, z, flying, groundAt: () => 0, waterAt, currentAt });
   survivor.attachPhysics(physics);
   physics.sync([survivor.state], chunks);
   const run = (seconds, intent = {}, focuses = [survivor.state]) => {
@@ -154,6 +154,19 @@ test('water slows him as he wades; deep, he swims with his chest at the surface 
   run(12, { x: -1 });
   assert.equal(survivor.state.mode, 'ground');
   assert.ok(survivor.state.y < 0.1);
+});
+
+test('a swimmer drifts downstream even while paddling hard against the rapids', async () => {
+  const { survivor, run } = await setup({
+    waterAt: () => 2,
+    currentAt: () => ({ currentX: 3.5, currentZ: 0 }),
+  });
+  run(0.8);
+  assert.equal(survivor.state.mode, 'swim');
+  const x = survivor.state.x;
+  run(1.5, { x: -1, run: true });
+  assert.ok(survivor.state.x > x + 1.4);
+  assert.ok(Math.abs(survivor.state.y - 0.7) < 0.12);
 });
 
 test('he pulls himself up onto a tall boulder but not onto a high wall', async () => {

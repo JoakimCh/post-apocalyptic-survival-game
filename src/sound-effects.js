@@ -19,6 +19,8 @@ export function createSoundEffects() {
   let visible = true;
   const listener = { x: 0, y: 0, z: 0, yaw: 0 };
   const cache = new Map();
+  const waterLoops = new Map();
+  let nextWaterUpdate = 0;
 
   function unlock() {
     const Audio = globalThis.AudioContext ?? globalThis.webkitAudioContext;
@@ -520,8 +522,51 @@ export function createSoundEffects() {
     splash: { reference: 12, echoSend: 0.1 }, paddle: { reference: 4 },
   };
 
+  function updateWaterfalls(waterfalls) {
+    if (!ready() || context.currentTime < nextWaterUpdate) return;
+    const now = context.currentTime;
+    nextWaterUpdate = now + 0.12;
+    for (const fall of waterfalls) {
+      const dx = fall.pool.x - listener.x, dz = fall.pool.z - listener.z;
+      const distance = Math.hypot(dx, dz, fall.pool.level - listener.y);
+      const reach = fall.reach;
+      let voice = waterLoops.get(fall);
+      if (distance >= reach) {
+        if (voice) {
+          voice.gain.gain.setTargetAtTime(0, now, 0.11);
+          voice.source.stop(now + 0.5);
+          voice.source.onended = () => voice.pan.disconnect();
+          waterLoops.delete(fall);
+        }
+        continue;
+      }
+      if (!voice) {
+        const source = context.createBufferSource();
+        source.buffer = noise;
+        source.loop = true;
+        const low = filter('lowpass', 500);
+        const spray = filter('bandpass', 1850, 0.52);
+        const air = filter('lowpass', 3300);
+        const gain = context.createGain();
+        gain.gain.value = 0;
+        const pan = context.createStereoPanner();
+        source.connect(low).connect(air);
+        source.connect(spray).connect(air);
+        air.connect(gain).connect(pan).connect(master);
+        source.start(now, fall.spray);
+        voice = { source, air, gain, pan };
+        waterLoops.set(fall, voice);
+      }
+      const gain = 0.46 * Math.sqrt(fall.spray) * (1 - distance / reach) ** 2 / (1 + distance / 75);
+      const side = (dx * Math.cos(listener.yaw) - dz * Math.sin(listener.yaw)) / Math.max(1, Math.hypot(dx, dz));
+      voice.gain.gain.setTargetAtTime(gain, now, 0.17);
+      voice.air.frequency.setTargetAtTime(300 + 4800 / (1 + distance / 58), now, 0.17);
+      voice.pan.pan.setTargetAtTime(0.78 * side, now, 0.17);
+    }
+  }
+
   return {
-    unlock,
+    unlock, updateWaterfalls,
     setVisible(value) {
       if (visible === value) return;
       visible = value;

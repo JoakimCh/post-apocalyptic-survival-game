@@ -1,13 +1,13 @@
-import { railwayAt } from './railway-layout.js?v=mountain-river-1';
-import { tunnelTerrainIndices } from './railway-terrain.js?v=mountain-river-1';
-import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=mountain-river-1';
-import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=mountain-river-1';
-import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=mountain-river-1';
-import { worldCities } from './world-definition.js?v=mountain-river-1';
-import { CHUNK_SIZE, buildChunk, coarseIndices, heightAt, indices, setReliefSetting } from './terrain.js?v=mountain-river-1';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=mountain-river-1';
-import { createHorizonGrid } from './horizon-grid.js?v=mountain-river-1';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=mountain-river-1';
+import { railwayAt } from './railway-layout.js?v=rail-cascade-1';
+import { tunnelTerrainIndices } from './railway-terrain.js?v=rail-cascade-1';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=rail-cascade-1';
+import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=rail-cascade-1';
+import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=rail-cascade-1';
+import { worldCities } from './world-definition.js?v=rail-cascade-1';
+import { CHUNK_SIZE, buildChunk, coarseIndices, heightAt, indices, setReliefSetting } from './terrain.js?v=rail-cascade-1';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=rail-cascade-1';
+import { createHorizonGrid } from './horizon-grid.js?v=rail-cascade-1';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=rail-cascade-1';
 
 let region;
 const horizons = new Map();

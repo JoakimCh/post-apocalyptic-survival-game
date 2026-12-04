@@ -1,10 +1,10 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=mountain-river-1';
-import { applyLantern } from './lantern.js?v=mountain-river-1';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=rail-cascade-1';
+import { applyLantern } from './lantern.js?v=rail-cascade-1';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=mountain-river-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=mountain-river-1';
-import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=mountain-river-1';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=mountain-river-1';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=rail-cascade-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=rail-cascade-1';
+import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=rail-cascade-1';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=rail-cascade-1';
 
 function createSurfacePattern(seed, variant) {
   const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);

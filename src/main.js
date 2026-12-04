@@ -1,75 +1,76 @@
-import { createStationTravel } from './station-travel.js?v=mountain-river-1';
-import { createInspectionCar } from './railway-vehicle.js?v=mountain-river-1';
-import { railwayAt, railwayLanding, stationAtPlatform } from './railway-layout.js?v=mountain-river-1';
-import { createRailwayRide } from './railway-ride.js?v=mountain-river-1';
-import { createRailwayScene } from './railway-scene.js?v=mountain-river-1';
-import { addRiverBridges } from './river-bridge-model.js?v=mountain-river-1';
-import { createWaterRipples } from './water-ripples.js?v=mountain-river-1';
-import { createCityLighting } from './city-lighting.js?v=mountain-river-1';
-import { createCityLampUniforms } from './city-lamps.js?v=mountain-river-1';
-import { cityGallery } from './city-gallery.js?v=mountain-river-1';
-import { Foreground } from './foreground.js?v=mountain-river-1';
-import { createCarHeadlights } from './car-headlights.js?v=mountain-river-1';
-import { createWorldDefinition } from './world-definition.js?v=mountain-river-1';
-import { createWorldMap } from './world-map.js?v=mountain-river-1';
-import { createRoadsideModels } from './roadside-models.js?v=mountain-river-1';
-import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=mountain-river-1';
-import { createMosaicWater } from './mosaic-features.js?v=mountain-river-1';
+import { riverAt, riverPlans } from './river-plan.js?v=rail-cascade-1';
+import { createStationTravel } from './station-travel.js?v=rail-cascade-1';
+import { createInspectionCar } from './railway-vehicle.js?v=rail-cascade-1';
+import { railPose, railwayAt, railwayLanding, stationAtPlatform } from './railway-layout.js?v=rail-cascade-1';
+import { createRailwayRide } from './railway-ride.js?v=rail-cascade-1';
+import { createRailwayScene } from './railway-scene.js?v=rail-cascade-1';
+import { addRiverBridges } from './river-bridge-model.js?v=rail-cascade-1';
+import { createWaterRipples } from './water-ripples.js?v=rail-cascade-1';
+import { createCityLighting } from './city-lighting.js?v=rail-cascade-1';
+import { createCityLampUniforms } from './city-lamps.js?v=rail-cascade-1';
+import { cityGallery } from './city-gallery.js?v=rail-cascade-1';
+import { Foreground } from './foreground.js?v=rail-cascade-1';
+import { createCarHeadlights } from './car-headlights.js?v=rail-cascade-1';
+import { createWorldDefinition } from './world-definition.js?v=rail-cascade-1';
+import { createWorldMap } from './world-map.js?v=rail-cascade-1';
+import { createRoadsideModels } from './roadside-models.js?v=rail-cascade-1';
+import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=rail-cascade-1';
+import { createMosaicWater } from './mosaic-features.js?v=rail-cascade-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, reliefSettingName, setReliefSetting, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=mountain-river-1';
-import { createTerrainMaterials } from './surface.js?v=mountain-river-1';
-import { createVegetation } from './vegetation.js?v=mountain-river-1';
-import { createAtmosphere } from './sky.js?v=mountain-river-1';
-import { createDistantCities } from './distant-cities.js?v=mountain-river-1';
-import { createDistantTerrain } from './distant-terrain.js?v=mountain-river-1';
-import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=mountain-river-1';
-import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=mountain-river-1';
-import { createVehicleModels } from './vehicle-models.js?v=mountain-river-1';
-import { createCarAudio } from './car-audio.js?v=mountain-river-1';
-import { createDrivetrain } from './drivetrain.js?v=mountain-river-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=mountain-river-1';
-import { createTerrainScene } from './terrain-scene.js?v=mountain-river-1';
-import { createExplorerInput } from './input.js?v=mountain-river-1';
-import { createGamepadMapper } from './gamepad-mapping.js?v=mountain-river-1';
-import { createGamepadMenu } from './gamepad-menu.js?v=mountain-river-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=mountain-river-1';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=mountain-river-1';
-import { createBlobShadow } from './blob-shadows.js?v=mountain-river-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=mountain-river-1';
-import { createSurvivor } from './survivor-model.js?v=mountain-river-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=mountain-river-1';
-import { createSurvivorController } from './survivor-controller.js?v=mountain-river-1';
-import { createDog } from './dog-model.js?v=mountain-river-1';
-import { createDogAnimator } from './dog-animation.js?v=mountain-river-1';
-import { createDogController } from './dog-controller.js?v=mountain-river-1';
-import { createSkeletons } from './skeletons.js?v=mountain-river-1';
-import { createScavengerBirds } from './scavenger-birds.js?v=mountain-river-1';
-import { createTumbleweeds } from './tumbleweeds.js?v=mountain-river-1';
-import { createTyreMarks } from './tyre-marks.js?v=mountain-river-1';
-import { createCarDust } from './car-dust.js?v=mountain-river-1';
-import { createTreeImpostors } from './tree-impostors.js?v=mountain-river-1';
-import { applyLantern, createFlashlightModel, createLanternModel, lanternStrength } from './lantern.js?v=mountain-river-1';
-import { burnLight, hasSupply, loadInventory, refuelLight, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=mountain-river-1';
-import { createHealth, fallDamage, TREATMENTS } from './health.js?v=mountain-river-1';
-import { createInjuries } from './injury-models.js?v=mountain-river-1';
-import { createBloodDrops } from './blood-drops.js?v=mountain-river-1';
-import { createFeralDogs } from './feral-dogs.js?v=mountain-river-1';
-import { createFeralDogView } from './feral-dog-view.js?v=mountain-river-1';
-import { createDogGear, createSurvivorGear } from './gear-models.js?v=mountain-river-1';
-import { createInventoryPanel } from './inventory-panel.js?v=mountain-river-1';
-import { createWeapons, WEAPONS } from './weapons.js?v=mountain-river-1';
-import { createWeaponRig } from './weapon-rig.js?v=mountain-river-1';
-import { rollLoot, wreckId } from './wreck-loot.js?v=mountain-river-1';
-import { createSoundEffects } from './sound-effects.js?v=mountain-river-1';
-import { createShootingRanges } from './shooting-range.js?v=mountain-river-1';
-import { createShotEffects } from './shot-effects.js?v=mountain-river-1';
-import { findCarSpot } from './car-summon.js?v=mountain-river-1';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=mountain-river-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=mountain-river-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, reliefSettingName, setReliefSetting, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=rail-cascade-1';
+import { createTerrainMaterials } from './surface.js?v=rail-cascade-1';
+import { createVegetation } from './vegetation.js?v=rail-cascade-1';
+import { createAtmosphere } from './sky.js?v=rail-cascade-1';
+import { createDistantCities } from './distant-cities.js?v=rail-cascade-1';
+import { createDistantTerrain } from './distant-terrain.js?v=rail-cascade-1';
+import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=rail-cascade-1';
+import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=rail-cascade-1';
+import { createVehicleModels } from './vehicle-models.js?v=rail-cascade-1';
+import { createCarAudio } from './car-audio.js?v=rail-cascade-1';
+import { createDrivetrain } from './drivetrain.js?v=rail-cascade-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=rail-cascade-1';
+import { createTerrainScene } from './terrain-scene.js?v=rail-cascade-1';
+import { createExplorerInput } from './input.js?v=rail-cascade-1';
+import { createGamepadMapper } from './gamepad-mapping.js?v=rail-cascade-1';
+import { createGamepadMenu } from './gamepad-menu.js?v=rail-cascade-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=rail-cascade-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=rail-cascade-1';
+import { createBlobShadow } from './blob-shadows.js?v=rail-cascade-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=rail-cascade-1';
+import { createSurvivor } from './survivor-model.js?v=rail-cascade-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=rail-cascade-1';
+import { createSurvivorController } from './survivor-controller.js?v=rail-cascade-1';
+import { createDog } from './dog-model.js?v=rail-cascade-1';
+import { createDogAnimator } from './dog-animation.js?v=rail-cascade-1';
+import { createDogController } from './dog-controller.js?v=rail-cascade-1';
+import { createSkeletons } from './skeletons.js?v=rail-cascade-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=rail-cascade-1';
+import { createTumbleweeds } from './tumbleweeds.js?v=rail-cascade-1';
+import { createTyreMarks } from './tyre-marks.js?v=rail-cascade-1';
+import { createCarDust } from './car-dust.js?v=rail-cascade-1';
+import { createTreeImpostors } from './tree-impostors.js?v=rail-cascade-1';
+import { applyLantern, createFlashlightModel, createLanternModel, lanternStrength } from './lantern.js?v=rail-cascade-1';
+import { burnLight, hasSupply, loadInventory, refuelLight, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=rail-cascade-1';
+import { createHealth, fallDamage, TREATMENTS } from './health.js?v=rail-cascade-1';
+import { createInjuries } from './injury-models.js?v=rail-cascade-1';
+import { createBloodDrops } from './blood-drops.js?v=rail-cascade-1';
+import { createFeralDogs } from './feral-dogs.js?v=rail-cascade-1';
+import { createFeralDogView } from './feral-dog-view.js?v=rail-cascade-1';
+import { createDogGear, createSurvivorGear } from './gear-models.js?v=rail-cascade-1';
+import { createInventoryPanel } from './inventory-panel.js?v=rail-cascade-1';
+import { createWeapons, WEAPONS } from './weapons.js?v=rail-cascade-1';
+import { createWeaponRig } from './weapon-rig.js?v=rail-cascade-1';
+import { rollLoot, wreckId } from './wreck-loot.js?v=rail-cascade-1';
+import { createSoundEffects } from './sound-effects.js?v=rail-cascade-1';
+import { createShootingRanges } from './shooting-range.js?v=rail-cascade-1';
+import { createShotEffects } from './shot-effects.js?v=rail-cascade-1';
+import { findCarSpot } from './car-summon.js?v=rail-cascade-1';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=rail-cascade-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=rail-cascade-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=mountain-river-1';
+} from './explorer-url.js?v=rail-cascade-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -90,7 +91,7 @@ function showError(message) {
 
 function loadRailway(region) {
   return new Promise(resolve => {
-    const worker = new Worker(new URL('./railway-worker.js?v=mountain-river-1', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./railway-worker.js?v=rail-cascade-1', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { worker.terminate(); resolve(data); };
     worker.onerror = error => {
       worker.terminate();
@@ -209,6 +210,7 @@ async function start() {
   const railDestination = $('#railway-destination');
   const railDestinationLabel = $('#railway-destination-label');
   const railTarget = new THREE.Vector3();
+  const railLook = { yaw: 0, pitch: 0, at: -Infinity };
   let ridingRailway = false;
   railButton.hidden = !train;
   function updateRailwayMenu() {
@@ -232,6 +234,7 @@ async function start() {
     $('#flight-hud').classList.toggle('riding-railway', ridingRailway);
     railView.hidden = !ridingRailway;
     railCar.visible = false;
+    Object.assign(railLook, { yaw: 0, pitch: 0, at: -Infinity });
     if (ridingRailway) {
       const origin = station ?? (destination ? survivor.state : camera.position);
       train.start(origin.x, origin.z, location, destination);
@@ -413,7 +416,7 @@ async function start() {
   const waterAt = (x, z) => terrainAt(x, z, seed, region).waterLevel;
   const survivor = createSurvivorController({
     ...(savedSurvivor ?? { x: startX, y: startY, z: startZ }),
-    yaw: cameraYaw, flying: !startOnGround, groundAt: (x, z) => groundAt(x, z), waterAt,
+    yaw: cameraYaw, flying: !startOnGround, groundAt: (x, z) => groundAt(x, z), waterAt, currentAt: (x, z) => riverAt(x, z, seed, true),
   });
   survivorRoot.position.set(survivor.state.x, survivor.state.y, survivor.state.z);
   survivorRoot.rotation.y = survivor.state.yaw;
@@ -459,6 +462,7 @@ async function start() {
   showGear();
   // Sounds made in code (no recordings), shot flashes and dust, and the cans at fuel stations.
   const sounds = createSoundEffects();
+  const waterfalls = riverPlans(seed).flatMap(river => river.waterfalls);
   const shotEffects = createShotEffects(foreground);
   const bloodDrops = createBloodDrops(foreground, prepareGear);
   // Feral dogs (src/feral-dogs.js): packs living out in the open desert, the first enemies.
@@ -493,10 +497,10 @@ async function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=mountain-river-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=rail-cascade-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=mountain-river-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=mountain-river-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=rail-cascade-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=rail-cascade-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -514,8 +518,13 @@ async function start() {
     gamepadMapper,
     stickElement: $('#movement-stick'),
     gamepadHint,
-    canLook: () => !sceneLocked(),
+    canLook: () => !sceneLocked() || (ridingRailway && !inPhoto() && !stopped() &&
+      !map.open && !menuDialog.open && !inventoryDialog.open && !stationTravel.open),
     look(dx, dy) {
+      if (ridingRailway) {
+        turnRailView(dx * 0.005, dy * 0.004, performance.now());
+        return;
+      }
       if (driving) {
         carLook.yaw = wrapAngle(carLook.yaw - dx * 0.005);
         carLook.pitch = THREE.MathUtils.clamp(carLook.pitch - dy * 0.004, -0.5, 0.6);
@@ -531,6 +540,11 @@ async function start() {
   // Shortly after the drag or stick lets go it returns to zero and the chase camera swings back.
   const carLook = { yaw: 0, pitch: 0, at: -Infinity };
   const wrapAngle = angle => Math.atan2(Math.sin(angle), Math.cos(angle));
+  function turnRailView(dx, dy, now) {
+    railLook.yaw = THREE.MathUtils.clamp(railLook.yaw - dx, -1.95, 1.95);
+    railLook.pitch = THREE.MathUtils.clamp(railLook.pitch - dy, -0.60, 0.60);
+    railLook.at = now;
+  }
   let blockPadBack = false;
   const menuDialog = $('#menu-dialog');
   const inventoryDialog = $('#inventory-dialog');
@@ -773,6 +787,14 @@ async function start() {
   const photoLink = $('#photo-link');
   const photoStatus = $('#photo-status');
   const runBenchmark = $('#run-benchmark');
+  const runCascadeBenchmark = $('#run-cascade-benchmark');
+  const cascade = waterfalls.at(1);
+  const cascadeCrossing = cascade && region.railway?.points.reduce((nearest, point) => {
+    if (!point.wet) return nearest;
+    const distance = Math.hypot(point.x - cascade.pool.x, point.z - cascade.pool.z);
+    return distance < (nearest?.distance ?? 180) ? { s: point.s, distance } : nearest;
+  }, null);
+  runCascadeBenchmark.hidden = !cascadeCrossing;
   const compareGpu = $('#compare-gpu');
   const compareCityLights = $('#compare-city-lights');
   compareCityLights.hidden = !gallery;
@@ -1976,15 +1998,16 @@ async function start() {
     const to = city ? { x: city.x, z: city.z } : worldAtRegion(1.05, 0.48, seed);
     const diner = city?.buildings.find(site => site.buildings[0].type === 'diner');
     const doorX = diner && diner.x + diner.rightX * (diner.buildings[0].modular.door + 1 - diner.buildings[0].width / 2);
-    const durationMs = diner ? 18_000 : city ? 14_000 : FLIGHT_DURATION_MS;
-    const hour = city ? 0 : 12;
+    const rail = config?.cascade && cascadeCrossing;
+    const durationMs = rail ? 16_000 : diner ? 18_000 : city ? 14_000 : FLIGHT_DURATION_MS;
+    const hour = city ? 0 : rail ? 13 : 12;
     const yaw = Math.atan2(from.x - to.x, from.z - to.z);
     // Measure at a fixed render scale so runs stay comparable.
     resolution.reset();
     setRenderScale(config?.scale ?? baseScale());
     const run = new FlightBenchmark(now, {
       build: BUILD,
-      route: city ? 'City gallery walk v2' : 'Mosaic flight v1',
+      route: rail ? 'Railway cascade ride v1' : city ? 'City gallery walk v2' : 'Mosaic flight v1',
       seed, weather: 'clear', time: hour,
       ...(city && { citySite: city.id, cityLighting: config.cityLighting, lampLimit: config.lampLimit ?? graphics.cityLamps, shadows: graphics.shadows, plantSway: graphics.sway }),
       terrainMetres: drawDistance.value,
@@ -1997,7 +2020,7 @@ async function start() {
       detailShader: config?.detail ?? true,
       browser: navigator.userAgent,
     }, durationMs, city ? 2500 : undefined);
-    benchmark = { origin, from, to, yaw, run, hour, diner, doorX, cityLighting: config?.cityLighting, lampLimit: config?.lampLimit,
+    benchmark = { origin, from, to, yaw, run, hour, diner, doorX, rail, cityLighting: config?.cityLighting, lampLimit: config?.lampLimit,
       detail: config?.detail ?? true };
     benchmarkProgress.max = durationMs / 1000;
     input.clear();
@@ -2061,6 +2084,12 @@ async function start() {
     benchmarkLauncher = runBenchmark;
     startBenchmark();
   });
+  runCascadeBenchmark.addEventListener('click', () => {
+    if (!cascadeCrossing || driving || sceneLocked()) return;
+    closeMenu();
+    benchmarkLauncher = runCascadeBenchmark;
+    startBenchmark({ cascade: true });
+  });
   compareGpu.addEventListener('click', () => {
     if (driving || sceneLocked()) return;
     closeMenu();
@@ -2090,7 +2119,8 @@ async function start() {
   });
 
   function finishBenchmark(message, report = null) {
-    const { origin } = benchmark;
+    const { origin, rail } = benchmark;
+    if (rail) railCar.visible = false;
     benchmark = null;
     camera.position.copy(origin.position);
     camera.rotation.copy(origin.rotation);
@@ -2563,6 +2593,19 @@ async function start() {
         railTarget.set(trainPose.look.x, trainPose.look.y + 2.55, trainPose.look.z);
       }
       camera.lookAt(railTarget);
+      if (underground) {
+        railLook.yaw = railLook.pitch = 0;
+      } else if (!paused && !inPhoto()) {
+        if (pad.lookX || pad.lookY) turnRailView(pad.lookX * delta * 2.3, pad.lookY * delta * 1.9, now);
+        if (input.looking) railLook.at = now;
+        if (now - railLook.at > 1250) {
+          const recenter = Math.exp(-delta / 0.52);
+          railLook.yaw *= recenter;
+          railLook.pitch *= recenter;
+        }
+        camera.rotation.y += railLook.yaw;
+        camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x + railLook.pitch, -1.45, 1.45);
+      }
       const destination = train.destination;
       const stop = trainPose.station !== destination ? ` · Next: ${trainPose.station.name}` : '';
       const status = `${Math.round(trainPose.speed * 3.6)} km/h · ${destination.name}${stop}`;
@@ -2570,7 +2613,16 @@ async function start() {
       if (trainPose.arrived) arriveByRail(trainPose.arrived);
     } else if (flight) {
       const progress = flight.run.progress(now);
-      if (flight.diner) {
+      if (flight.rail) {
+        const pose = railPose(region.railway.points, flight.rail.s - 155 + 315 * progress);
+        const { x, y, z, yaw, pitch } = pose;
+        railCar.visible = true;
+        railCar.position.set(x, y, z);
+        railCar.rotation.set(pitch, yaw, 0);
+        camera.position.set(x + 5 * Math.cos(yaw) - 10 * Math.sin(yaw), y + 6,
+          z - 5 * Math.sin(yaw) - 10 * Math.cos(yaw));
+        camera.lookAt(cascade.pool.x, cascade.pool.level + 1, cascade.pool.z);
+      } else if (flight.diner) {
         const { from, diner, doorX } = flight;
         const approach = Math.min(1, progress / 0.5);
         const entry = Math.max(0, (progress - 0.5) / 0.5);
@@ -2590,7 +2642,7 @@ async function start() {
     const ground = terrainAt(x, z, seed, region);
     const wreckDistance = Math.min(effectiveObjectDistance, 350);
     carMesh.visible = driving || Math.hypot(car.x - x, car.z - z) < wreckDistance;
-    if (flight) {
+    if (flight && !flight.rail) {
       const inside = flight.diner && z >= flight.diner.z;
       const floor = inside ? flight.diner.buildings[0].y : ground.height;
       camera.position.y = floor + (flight.cityLighting ? 1.7 : 48);
@@ -2616,6 +2668,7 @@ async function start() {
     camera.getWorldDirection(lookTarget);
     sounds.setListener(camera.position.x, camera.position.y, camera.position.z, Math.atan2(-lookTarget.x, -lookTarget.z));
     if (!flight && !inPhoto() && !paused) {
+      sounds.updateWaterfalls(waterfalls);
       updateAmbientSounds(now);
       if (now > rangeCheckAt) {
         rangeCheckAt = now + 500;
@@ -2657,7 +2710,7 @@ async function start() {
         if (benchmarkProgress.hidden) {
           benchmarkStatus.textContent = flight.cityLighting
             ? `Run ${sweep.index + 1} of ${sweep.configs.length}: ${sweep.configs[sweep.index].label}. Measuring city walk…`
-            : 'Measuring valley flight…';
+            : flight.rail ? 'Measuring railway cascade ride…' : 'Measuring valley flight…';
           benchmarkProgress.value = 0;
           benchmarkProgress.hidden = false;
         }
