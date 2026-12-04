@@ -1,10 +1,10 @@
-import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=rivers-7';
-import { cityLotClearing, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=rivers-7';
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=rivers-7';
-import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=rivers-7';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=rivers-7';
-import { createHorizonGrid } from './horizon-grid.js?v=rivers-7';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=rivers-7';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=rivers-8';
+import { cityLotClearing, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=rivers-8';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=rivers-8';
+import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=rivers-8';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=rivers-8';
+import { createHorizonGrid } from './horizon-grid.js?v=rivers-8';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=rivers-8';
 
 let region;
 let horizon;

@@ -1,6 +1,6 @@
-import { roadsideClearing } from './roadside-sites.js?v=rivers-7';
-import { scatterGroundCover } from './ground-cover.js?v=rivers-7';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=rivers-7';
+import { roadsideClearing } from './roadside-sites.js?v=rivers-8';
+import { scatterGroundCover } from './ground-cover.js?v=rivers-8';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=rivers-8';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
@@ -62,16 +62,19 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
       // Shrubs and trees grow in loose groups with open ground between them.
       const clump = smoothstep(0.42, 0.72, noise(worldX / 26, worldZ / 26, seed ^ 0x4c1a3));
       const hillside = terrain.upland > 0.04 && terrain.upland < 0.64;
+      // Low floodplain terraces hold pockets of growth. Exposed gravel bars stay sparse.
+      const riparian = (terrain.riverBank ?? 0) * (1 - 0.72 * (terrain.riverGravel ?? 0)) *
+        smoothstep(0.35, 0.7, 0.57 * patch + 0.43 * clump) * (1 - smoothstep(0.23, 0.56, slope));
       const treeDensity = (hillside && slope < 0.48
         ? (0.009 + 0.046 * patch ** 2 + 0.04 * cover) * (0.6 + 0.8 * clump)
-        : cover > 0.28 ? 0.027 * cover : 0) * openGround + (0.045 * washBank + 0.07 * terrain.shore) * openGround;
+        : cover > 0.28 ? 0.027 * cover : 0) * openGround + (0.045 * washBank + 0.07 * terrain.shore + 0.15 * riparian) * openGround;
       // Green ground (the terrain's scrub colour) holds living plants: leafy bushes and small
       // trees instead of dry scrub and dead trees, and few cacti.
-      const green = smoothstep(0.25, 0.55, cover);
+      const green = Math.max(smoothstep(0.25, 0.55, cover), smoothstep(0.04, 0.34, riparian));
       const cactusDensity = patch > 0.58 && terrain.upland < 0.55 && slope < 0.4
         ? 0.13 * (patch - 0.58) * openGround * (1 - 0.6 * green)
         : 0;
-      const shrubDensity = (0.02 + 0.30 * cover + 0.055 * patch ** 3 + 0.16 * washBank) * openGround *
+      const shrubDensity = (0.02 + 0.30 * cover + 0.055 * patch ** 3 + 0.16 * washBank + 0.19 * riparian) * openGround *
         (0.35 + 1.3 * clump);
       // Now and then a succulent or a piece of dead wood as well, at its own spot in the cell.
       const extra = sample(0x3e11);

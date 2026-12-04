@@ -1,16 +1,20 @@
 import * as THREE from 'three';
-import { heightAt } from './terrain.js?v=rivers-7';
-import { railSpan } from './road-vehicles.js?v=rivers-7';
-import { riverBridges } from './river-bridge.js?v=rivers-7';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { heightAt } from './terrain.js?v=rivers-8';
+import { railSpan } from './road-vehicles.js?v=rivers-8';
+import { riverBridges } from './river-bridge.js?v=rivers-8';
 
 export function addRiverBridges(scene, seed) {
   const bridges = riverBridges(seed);
   if (!bridges.length) return;
   const asphalt = new THREE.MeshLambertMaterial({ color: 0x53514b });
   const concrete = new THREE.MeshLambertMaterial({ color: 0x8b8576, side: THREE.DoubleSide });
-  const painted = new THREE.MeshLambertMaterial({ color: 0xb7a06a });
+  const painted = new THREE.MeshLambertMaterial({ vertexColors: true });
   const metal = new THREE.MeshLambertMaterial({ color: 0x746d61 });
   const box = new THREE.BoxGeometry();
+  const column = new THREE.CylinderGeometry(0.83, 1.08, 1, 8);
+  const concreteTone = new THREE.Color();
+  const concreteMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
   const transform = new THREE.Object3D();
   transform.rotation.order = 'YXZ';
   for (const { center, positions, indices, rows, rails } of bridges) {
@@ -25,6 +29,7 @@ export function addRiverBridges(scene, seed) {
     // A continuous fascia under the deck and a segmented centre stripe.
     const faces = [];
     const roadMarkings = [];
+    const edgeMarkings = [];
     const quad = (target, a, b, c, d) => target.push(...a, ...b, ...c, ...a, ...c, ...d);
     const local = (p, dy = 0) => [p.x - center.x, p.y + dy, p.z - center.z];
     const mark = ([a, b], t) => local({ x: a.x + (b.x - a.x) * t, y: a.y,
@@ -37,30 +42,68 @@ export function addRiverBridges(scene, seed) {
         quad(faces, local(p), local(q), local(q, -1.25), local(p, -1.25));
       }
       quad(faces, local(a[0], -1.25), local(a[1], -1.25), local(b[1], -1.25), local(b[0], -1.25));
-      if (row % 2) quad(roadMarkings, mark(a, 0.49), mark(b, 0.49), mark(b, 0.51), mark(a, 0.51));
+      if (row % 2) quad(roadMarkings, mark(a, 0.492), mark(b, 0.492), mark(b, 0.508), mark(a, 0.508));
+      for (const stripe of [0.147, 0.853]) {
+        quad(edgeMarkings, mark(a, stripe - 0.005), mark(b, stripe - 0.005),
+          mark(b, stripe + 0.005), mark(a, stripe + 0.005));
+      }
     }
-    for (const [data, material] of [[faces, concrete], [roadMarkings, painted]]) {
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(data, 3));
-      geometry.computeVertexNormals();
-      group.add(new THREE.Mesh(geometry, material));
+    const fascia = new THREE.BufferGeometry();
+    fascia.setAttribute('position', new THREE.Float32BufferAttribute(faces, 3));
+    fascia.computeVertexNormals();
+    group.add(new THREE.Mesh(fascia, concrete));
+    const paint = new THREE.BufferGeometry();
+    paint.setAttribute('position', new THREE.Float32BufferAttribute([...roadMarkings, ...edgeMarkings], 3));
+    const paintColor = new Float32Array(roadMarkings.length + edgeMarkings.length);
+    const stripe = new THREE.Color();
+    let offset = 0;
+    for (const [vertices, color] of [[roadMarkings, 0xb7a06a], [edgeMarkings, 0x8c897f]]) {
+      stripe.set(color);
+      for (let i = 0; i < vertices.length; i += 3, offset += 3) stripe.toArray(paintColor, offset);
     }
-    const supports = new THREE.InstancedMesh(box, concrete, 4);
-    for (const [i, fraction] of [0.045, 0.34, 0.66, 0.955].entries()) {
+    paint.setAttribute('color', new THREE.BufferAttribute(paintColor, 3));
+    paint.computeVertexNormals();
+    group.add(new THREE.Mesh(paint, painted));
+    const supports = [];
+    function support(geometry, x, y, z, yaw, width, height, length, tint) {
+      transform.position.set(x - center.x, y, z - center.z);
+      transform.rotation.set(0, yaw, 0);
+      transform.scale.set(width, height, length);
+      transform.updateMatrix();
+      const part = geometry.clone().applyMatrix4(transform.matrix);
+      const positions = part.getAttribute('position');
+      const colours = new Float32Array(3 * positions.count);
+      for (let i = 0; i < positions.count; i++) {
+        const exposed = Math.max(0, Math.min(1, (positions.getY(i) - y) / height + 0.52));
+        concreteTone.set(tint).multiplyScalar(0.77 + 0.23 * exposed).toArray(colours, i * 3);
+      }
+      part.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+      supports.push(part);
+    }
+    for (const fraction of [0.035, 0.34, 0.66, 0.965]) {
       const row = Math.round((rows.length - 1) * fraction);
       const [a, b] = rows[row];
       const x = (a.x + b.x) / 2;
       const z = (a.z + b.z) / 2;
-      const ground = heightAt(x, z, seed, { kind: 'mosaic' }) - 1;
-      const height = Math.max(0.5, a.y - 0.9 - ground);
-      transform.position.set(x - center.x, a.y - 0.9 - height / 2, z - center.z);
-      transform.rotation.set(0, Math.atan2(b.x - a.x, b.z - a.z), 0);
-      transform.scale.set(3.2, height, 11.4);
-      transform.updateMatrix();
-      supports.setMatrixAt(i, transform.matrix);
+      const yaw = Math.atan2(b.x - a.x, b.z - a.z);
+      if (fraction < 0.1 || fraction > 0.9) {
+        const bottom = heightAt(x, z, seed, { kind: 'mosaic' }) - 1.5;
+        const height = Math.max(0.5, a.y - 0.9 - bottom);
+        support(box, x, a.y - 0.9 - height / 2, z, yaw, 4.1, height, 12.3, 0x8c8577);
+        continue;
+      }
+      support(box, x, a.y - 1.52, z, yaw, 2.65, 0.76, 10.2, 0x8d8779);
+      for (const span of [0.24, 0.76]) {
+        const px = a.x + (b.x - a.x) * span;
+        const pz = a.z + (b.z - a.z) * span;
+        const bottom = heightAt(px, pz, seed, { kind: 'mosaic' }) - 0.65;
+        const height = Math.max(0.5, a.y - 1.75 - bottom);
+        support(column, px, a.y - 1.75 - height / 2, pz, yaw, 1, height, 1.34, 0x938c7d);
+      }
     }
-    supports.computeBoundingSphere();
-    group.add(supports);
+    const substructure = mergeGeometries(supports);
+    for (const part of supports) part.dispose();
+    group.add(new THREE.Mesh(substructure, concreteMaterial));
     const guard = new THREE.InstancedMesh(box, metal, rails.length * 2);
     for (const [i, rail] of rails.entries()) {
       const span = railSpan(rail);
@@ -79,4 +122,5 @@ export function addRiverBridges(scene, seed) {
     group.add(guard);
     scene.add(group);
   }
+  column.dispose();
 }

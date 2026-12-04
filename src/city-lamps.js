@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { smoothstep } from './world-time.js?v=rivers-7';
+import { smoothstep } from './world-time.js?v=rivers-8';
 
 // "Lit surfaces": city lamps lit inside the building materials' own shaders, with no three.js
 // lights. Real point lights are evaluated for every lit pixel on screen (terrain and plants too)
