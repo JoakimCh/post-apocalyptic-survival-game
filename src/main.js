@@ -1,67 +1,67 @@
-import { createCityLighting } from './city-lighting.js?v=pad-1';
-import { createCityLampUniforms } from './city-lamps.js?v=pad-1';
-import { cityGallery } from './city-gallery.js?v=pad-1';
-import { Foreground } from './foreground.js?v=pad-1';
-import { createCarHeadlights } from './car-headlights.js?v=pad-1';
-import { createWorldDefinition } from './world-definition.js?v=pad-1';
-import { createWorldMap } from './world-map.js?v=pad-1';
-import { createRoadsideModels } from './roadside-models.js?v=pad-1';
-import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=pad-1';
-import { createMosaicWater } from './mosaic-features.js?v=pad-1';
+import { createCityLighting } from './city-lighting.js?v=light-1';
+import { createCityLampUniforms } from './city-lamps.js?v=light-1';
+import { cityGallery } from './city-gallery.js?v=light-1';
+import { Foreground } from './foreground.js?v=light-1';
+import { createCarHeadlights } from './car-headlights.js?v=light-1';
+import { createWorldDefinition } from './world-definition.js?v=light-1';
+import { createWorldMap } from './world-map.js?v=light-1';
+import { createRoadsideModels } from './roadside-models.js?v=light-1';
+import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=light-1';
+import { createMosaicWater } from './mosaic-features.js?v=light-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=pad-1';
-import { createTerrainMaterials } from './surface.js?v=pad-1';
-import { createVegetation } from './vegetation.js?v=pad-1';
-import { createAtmosphere } from './sky.js?v=pad-1';
-import { createDistantTerrain } from './distant-terrain.js?v=pad-1';
-import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=pad-1';
-import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=pad-1';
-import { createVehicleModels } from './vehicle-models.js?v=pad-1';
-import { createCarAudio } from './car-audio.js?v=pad-1';
-import { createDrivetrain } from './drivetrain.js?v=pad-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=pad-1';
-import { createTerrainScene } from './terrain-scene.js?v=pad-1';
-import { createExplorerInput } from './input.js?v=pad-1';
-import { createGamepadMapper } from './gamepad-mapping.js?v=pad-1';
-import { createGamepadMenu } from './gamepad-menu.js?v=pad-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=pad-1';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=pad-1';
-import { createBlobShadow } from './blob-shadows.js?v=pad-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=pad-1';
-import { createSurvivor } from './survivor-model.js?v=pad-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=pad-1';
-import { createSurvivorController } from './survivor-controller.js?v=pad-1';
-import { createDog } from './dog-model.js?v=pad-1';
-import { createDogAnimator } from './dog-animation.js?v=pad-1';
-import { createDogController } from './dog-controller.js?v=pad-1';
-import { createSkeletons } from './skeletons.js?v=pad-1';
-import { createScavengerBirds } from './scavenger-birds.js?v=pad-1';
-import { createTumbleweeds } from './tumbleweeds.js?v=pad-1';
-import { createTyreMarks } from './tyre-marks.js?v=pad-1';
-import { createCarDust } from './car-dust.js?v=pad-1';
-import { createTreeImpostors } from './tree-impostors.js?v=pad-1';
-import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=pad-1';
-import { hasSupply, loadInventory, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=pad-1';
-import { createHealth, fallDamage, TREATMENTS } from './health.js?v=pad-1';
-import { createInjuries } from './injury-models.js?v=pad-1';
-import { createBloodDrops } from './blood-drops.js?v=pad-1';
-import { createFeralDogs } from './feral-dogs.js?v=pad-1';
-import { createFeralDogView } from './feral-dog-view.js?v=pad-1';
-import { createDogGear, createSurvivorGear } from './gear-models.js?v=pad-1';
-import { createInventoryPanel } from './inventory-panel.js?v=pad-1';
-import { createWeapons, WEAPONS } from './weapons.js?v=pad-1';
-import { createWeaponRig } from './weapon-rig.js?v=pad-1';
-import { rollLoot, wreckId } from './wreck-loot.js?v=pad-1';
-import { createSoundEffects } from './sound-effects.js?v=pad-1';
-import { createShootingRanges } from './shooting-range.js?v=pad-1';
-import { createShotEffects } from './shot-effects.js?v=pad-1';
-import { findCarSpot } from './car-summon.js?v=pad-1';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=pad-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=pad-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=light-1';
+import { createTerrainMaterials } from './surface.js?v=light-1';
+import { createVegetation } from './vegetation.js?v=light-1';
+import { createAtmosphere } from './sky.js?v=light-1';
+import { createDistantTerrain } from './distant-terrain.js?v=light-1';
+import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=light-1';
+import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=light-1';
+import { createVehicleModels } from './vehicle-models.js?v=light-1';
+import { createCarAudio } from './car-audio.js?v=light-1';
+import { createDrivetrain } from './drivetrain.js?v=light-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=light-1';
+import { createTerrainScene } from './terrain-scene.js?v=light-1';
+import { createExplorerInput } from './input.js?v=light-1';
+import { createGamepadMapper } from './gamepad-mapping.js?v=light-1';
+import { createGamepadMenu } from './gamepad-menu.js?v=light-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=light-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=light-1';
+import { createBlobShadow } from './blob-shadows.js?v=light-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=light-1';
+import { createSurvivor } from './survivor-model.js?v=light-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=light-1';
+import { createSurvivorController } from './survivor-controller.js?v=light-1';
+import { createDog } from './dog-model.js?v=light-1';
+import { createDogAnimator } from './dog-animation.js?v=light-1';
+import { createDogController } from './dog-controller.js?v=light-1';
+import { createSkeletons } from './skeletons.js?v=light-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=light-1';
+import { createTumbleweeds } from './tumbleweeds.js?v=light-1';
+import { createTyreMarks } from './tyre-marks.js?v=light-1';
+import { createCarDust } from './car-dust.js?v=light-1';
+import { createTreeImpostors } from './tree-impostors.js?v=light-1';
+import { applyLantern, createFlashlightModel, createLanternModel, lanternStrength } from './lantern.js?v=light-1';
+import { burnLight, hasSupply, loadInventory, refuelLight, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=light-1';
+import { createHealth, fallDamage, TREATMENTS } from './health.js?v=light-1';
+import { createInjuries } from './injury-models.js?v=light-1';
+import { createBloodDrops } from './blood-drops.js?v=light-1';
+import { createFeralDogs } from './feral-dogs.js?v=light-1';
+import { createFeralDogView } from './feral-dog-view.js?v=light-1';
+import { createDogGear, createSurvivorGear } from './gear-models.js?v=light-1';
+import { createInventoryPanel } from './inventory-panel.js?v=light-1';
+import { createWeapons, WEAPONS } from './weapons.js?v=light-1';
+import { createWeaponRig } from './weapon-rig.js?v=light-1';
+import { rollLoot, wreckId } from './wreck-loot.js?v=light-1';
+import { createSoundEffects } from './sound-effects.js?v=light-1';
+import { createShootingRanges } from './shooting-range.js?v=light-1';
+import { createShotEffects } from './shot-effects.js?v=light-1';
+import { findCarSpot } from './car-summon.js?v=light-1';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=light-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=light-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=pad-1';
+} from './explorer-url.js?v=light-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -254,23 +254,34 @@ function start() {
   survivorRoot.add(survivorModel.root);
   foreground.add(survivorRoot);
   const animateSurvivor = createSurvivorAnimator(survivorModel);
-  // He carries a lantern: hung on his belt by day, in his right hand from dusk, when it lights up
-  // like the car's headlights.
+  // His light, the lantern or a flashlight (the light slot, src/inventory.js): on his belt by
+  // day; from dusk in his right hand, the lantern hanging, the flashlight held out in front of
+  // him or clipped to the gun he has out. Lit, it burns oil or batteries (updateLight).
   const lantern = createLanternModel();
-  let lanternInHand = null;
-  function holdLantern(inHand) {
-    if (inHand === lanternInHand) return;
-    lanternInHand = inHand;
-    if (inHand) {
-      lantern.group.position.set(0.012, -0.045, 0);
-      survivorModel.bones.handR.add(lantern.group);
-    } else {
+  const flashlight = createFlashlightModel();
+  let lightPlace = '';
+  // `place`: 'hand', 'belt', or the kind of gun it is clipped to.
+  function carryLight(model, place) {
+    const key = `${model === lantern ? 'lantern' : 'flashlight'}:${place}`;
+    if (key === lightPlace) return;
+    lightPlace = key;
+    lantern.group.removeFromParent();
+    flashlight.group.removeFromParent();
+    const { group } = model;
+    group.rotation.set(0, 0, 0);
+    if (place === 'hand') {
+      group.position.set(model === lantern ? 0.012 : 0.006, model === lantern ? -0.045 : -0.07, model === lantern ? 0 : -0.005);
+      survivorModel.bones.handR.add(group);
+    } else if (place === 'belt') {
       // On the back of his left hip, behind the swing of his arm and clear of the holster.
-      lantern.group.position.set(-0.14, 0.03, 0.135);
-      survivorModel.bones.hips.add(lantern.group);
+      group.position.set(-0.14, model === lantern ? 0.03 : -0.02, 0.135);
+      if (model === flashlight) group.rotation.x = -Math.PI / 2;
+      survivorModel.bones.hips.add(group);
+    } else {
+      group.position.set(0, 0, 0);
+      weaponRig.mount(place).add(group);
     }
   }
-  holdLantern(false);
   applyLantern(survivorModel.mesh.material);
   const savedSurvivor = saved.photo && params.has('px')
     ? { x: Number(params.get('px')), y: Number(params.get('py')), z: Number(params.get('pz')) } : null;
@@ -338,7 +349,7 @@ function start() {
   const feralView = createFeralDogView(foreground, applyLantern);
   // For the developer console and test scripts.
   globalThis.wastelandDebug ??= {};
-  Object.assign(globalThis.wastelandDebug, { ferals, health });
+  Object.assign(globalThis.wastelandDebug, { ferals, health, inventory });
   const ranges = createShootingRanges({
     scene: foreground,
     prepare: prepareGear,
@@ -356,10 +367,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=pad-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=light-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=pad-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=pad-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=light-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=light-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -463,6 +474,11 @@ function start() {
     if (event.code === 'KeyZ' && !event.repeat) {
       event.preventDefault();
       sleep();
+      return;
+    }
+    if (event.code === 'KeyL' && !event.repeat) {
+      event.preventDefault();
+      toggleLight();
       return;
     }
     if (event.code === 'KeyH' && !event.repeat) {
@@ -648,6 +664,7 @@ function start() {
     graphics.lantern = lanternSelect.value;
     saveGraphics(graphics);
     lantern.setMode(graphics.lantern);
+    flashlight.setMode(graphics.lantern);
   });
   const frameLimitSelect = $('#frame-limit-setting');
   frameLimitSelect.value = graphics.frameLimit;
@@ -1080,6 +1097,96 @@ function start() {
   let conditionSaved = 0;
   let conditionKey = '';
   let dripDue = 0;
+  // The light (see carryLight): lit from dusk unless he switched it off (L, R3 or the Light
+  // button). An empty one takes fresh oil or batteries from his backpack (or the saddlebags with
+  // the dog near, or the trunk at the car); with none, it stays dark until he finds some.
+  const lightButton = $('#touch-light');
+  let lightOff = false;
+  let lightHeld = false;
+  let torchInHand = false;
+  let lightEmptyTold = false;
+  let lightBurnedSinceSave = 0;
+  const torchAim = new THREE.Quaternion();
+  const torchParent = new THREE.Quaternion();
+  function toggleLight() {
+    const item = inventory.body.lantern;
+    if (!item) {
+      hint('No light. Put the lantern or a flashlight in the light slot (Gear)');
+      return;
+    }
+    lightOff = !lightOff;
+    const name = item.type === 'flashlight' ? 'Flashlight' : 'Lantern';
+    hint(lightOff ? `${name} off` : (item.charge ?? 1) > 0 ? `${name} on (it lights up after dusk)` : `${name} on, but empty`);
+    sounds.play('light-switch');
+    lightEmptyTold = false;
+  }
+  lightButton.addEventListener('click', toggleLight);
+  function refillLight(item) {
+    const result = refuelLight(inventory, supplyContext());
+    const torch = item.type === 'flashlight';
+    if (result.ok) {
+      hint(torch ? 'Fresh batteries in the flashlight' : 'Filled the lantern with oil');
+      sounds.play(torch ? 'light-switch' : 'reload-in');
+      saveInventory(seed, inventory);
+      lightEmptyTold = false;
+      return true;
+    }
+    if (!lightEmptyTold) {
+      lightEmptyTold = true;
+      hint(torch ? 'The flashlight batteries are dead. Search wrecks for batteries' : 'The lantern is out of oil. Search wrecks for lamp oil');
+    }
+    return false;
+  }
+  function updateLight(delta, now, sunY, flight) {
+    const item = inventory.body.lantern;
+    const model = item?.type === 'flashlight' ? flashlight : lantern;
+    (model === lantern ? flashlight : lantern).hide();
+    lantern.group.visible = !!item && model === lantern;
+    flashlight.group.visible = !!item && model === flashlight;
+    const dark = lanternStrength(sunY, true);
+    const onFoot = !flight && survivorRoot.visible && !knockedOut;
+    const showButton = !!item && onFoot && dark > 0.02 && !sceneLocked();
+    if (lightButton.hidden === showButton) lightButton.hidden = !showButton;
+    lightButton.setAttribute('aria-pressed', String(!lightOff));
+    if (!item || !onFoot) {
+      model.hide();
+      lightHeld = torchInHand = false;
+      if (item) carryLight(model, 'belt');
+      return;
+    }
+    if ((item.charge ?? 1) <= 0 && dark > 0.02 && !lightOff) refillLight(item);
+    const charge = item.charge ?? 1;
+    // A margin between taking it out and putting it away, so it does not flick between the two.
+    lightHeld = !lightOff && charge > 0 && (dark > 0.02 || (lightHeld && dark > 0.005));
+    const weapon = weapons.pose();
+    if (!lightHeld) carryLight(model, 'belt');
+    else if (weapon) carryLight(model, model === flashlight ? weapon.kind : 'belt');
+    else carryLight(model, 'hand');
+    torchInHand = lightHeld && !weapon && model === flashlight;
+    if (torchInHand) {
+      // Held out where he is facing, tipped down a little and following the view up and down.
+      const pitch = THREE.MathUtils.clamp(cameraPitch * 0.6 - 0.1, -0.75, 0.25);
+      torchAim.setFromEuler(new THREE.Euler(pitch, survivor.state.yaw, 0, 'YXZ'));
+      flashlight.group.parent.getWorldQuaternion(torchParent);
+      flashlight.group.quaternion.copy(torchParent.invert().multiply(torchAim));
+    }
+    // (With a gun out, the lantern hangs lit from his belt.)
+    if (!lightHeld) {
+      model.hide();
+      return;
+    }
+    burnLight(inventory, delta);
+    lightBurnedSinceSave += delta;
+    if (lightBurnedSinceSave > 20) {
+      lightBurnedSinceSave = 0;
+      saveInventory(seed, inventory);
+    }
+    // Low on oil the flame shrinks; failing batteries dim and stutter.
+    const low = THREE.MathUtils.clamp(charge / 0.1, 0, 1);
+    const strength = dark * (0.35 + 0.65 * low);
+    if (model === flashlight) flashlight.update(strength, now / 1000, 1 - THREE.MathUtils.clamp(charge / 0.06, 0, 1));
+    else lantern.update(strength, now / 1000);
+  }
   const supplyContext = () => {
     const { atTrunk, dogNear } = gearContext();
     return { atTrunk, dogNear };
@@ -2042,6 +2149,7 @@ function start() {
       wasPadAim = pad.aim;
       if (pad.reload) reloadGun();
       if (pad.heal) startTreatment();
+      if (pad.toggleLight) toggleLight();
       if (treatment && (Math.hypot(intent.x, intent.z) > 0.3 || intent.jump)) stopTreatment();
       if (treatment || knockedOut) {
         // Out cold, or busy with a bandage: he stays put.
@@ -2101,11 +2209,11 @@ function start() {
     survivorRoot.rotation.y = survivor.state.yaw;
     animateSurvivor.update(delta, {
       ...survivor.animation(), weapon: weapons.pose(aimPitch), injury: health.look,
-      treat: treatment ? treatment.time / TREATMENTS[treatment.kind].seconds : 0,
+      treat: treatment ? treatment.time / TREATMENTS[treatment.kind].seconds : 0, torch: torchInHand ? 1 : 0,
     });
     showGear();
     // The aimed gun points at what the crosshair is on, about 30 m out.
-    weaponRig.update(weapons.pose(aimPitch), aimPoint.copy(camera.position).addScaledVector(shotDirection, 30));
+    weaponRig.update(weapons.pose(aimPitch), aimPoint.copy(camera.position).addScaledVector(shotDirection, 30), lightHeld && inventory.body.lantern?.type === 'flashlight');
     // His shadow falls on whatever is below him: a rock, the car, or the ground.
     const below = physics?.castDown(pose.x, pose.y + 0.5, pose.z, 12, survivor.collider);
     survivorShadow.place({ x: pose.x, y: pose.y, z: pose.z, yaw: survivor.state.yaw, ground: groundAt,
@@ -2236,19 +2344,7 @@ function start() {
     const sunY = updateAtmosphere(worldHour, flight ? 'clear' : weather.value, camera);
     updateCarEffects(inPhoto() || paused ? 0 : delta, now, sunY);
     updateHeadlights(sunY, driving);
-    if (flight || !survivorRoot.visible || !inventory.body.lantern) {
-      lantern.hide();
-      lantern.group.visible = !!inventory.body.lantern;
-    }
-    else {
-      const strength = lanternStrength(sunY, true);
-      // A margin between taking it out and putting it away, so it does not flick between the two.
-      // With a gun out it hangs on his belt.
-      if (strength > 0.02 && !weapons.pose()) holdLantern(true);
-      else if (strength < 0.005 || weapons.pose()) holdLantern(false);
-      lantern.group.visible = true;
-      lantern.update(strength, now / 1000, survivor.state.yaw);
-    }
+    updateLight(paused || inPhoto() ? 0 : delta, now, sunY, flight);
     const lightFocus = driving ? carMesh.position : survivor.state;
     updateCityLighting(camera.position, (flight?.cityLighting || inPhoto()) ? camera.position : lightFocus,
       sunY, flight?.cityLighting ?? graphics.cityLighting, frameMs / 1000, flight?.lampLimit ?? graphics.cityLamps);

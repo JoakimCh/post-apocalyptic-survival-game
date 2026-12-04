@@ -1,4 +1,4 @@
-import { ITEMS, MAG_POUCHES, TRUNK_SLOTS, WRECK_SLOTS, carriedWeight, itemAt, moveItem } from './inventory.js?v=pad-1';
+import { ITEMS, MAG_POUCHES, TRUNK_SLOTS, WRECK_SLOTS, carriedWeight, itemAt, moveItem } from './inventory.js?v=light-1';
 
 // The gear panel: his body slots, the backpack, the dog's saddlebags and, at the car, the trunk;
 // at a wreck he has searched, what is in it.
@@ -10,13 +10,14 @@ const BODY_SLOTS = [
   { slot: 'rifle', label: 'Rifle' },
   ...Array.from({ length: MAG_POUCHES }, (_, index) => ({ slot: 'mag', index, label: `Pouch ${index + 1}` })),
   { slot: 'backpack', label: 'Backpack' },
-  { slot: 'lantern', label: 'Lantern' },
+  { slot: 'lantern', label: 'Light' },
 ];
 
 const describe = item => {
   if (!item) return '';
   const spec = ITEMS[item.type];
   if (spec.stack) return `${spec.name} ×${item.count}`;
+  if (spec.fuel) return `${spec.name} (${Math.round((item.charge ?? 1) * 100)}%)`;
   if (spec.rounds) return `${spec.name} (${item.rounds}/${spec.rounds})`;
   if (spec.magazine) return item.mag ? `${spec.name} (${item.mag.rounds}/${ITEMS[item.mag.type].rounds})` : `${spec.name} (empty)`;
   if (spec.capacity) return `${spec.name} (${item.contents.length}/${spec.capacity})`;

@@ -12,7 +12,7 @@ function stick(x, y) {
 
 const idle = Object.freeze({
   connected: false, jump: false, flyToggle: false, summon: false, toggleDrive: false, toggleMap: false, mapBack: false, mapCenter: false, mapZoom: 0, drive: 0, steer: 0, handbrake: false,
-  moveX: 0, moveZ: 0, climb: 0, lookX: 0, lookY: 0, fast: false, aim: false, fire: false, cycleWeapon: false, reload: false, heal: false,
+  moveX: 0, moveZ: 0, climb: 0, lookX: 0, lookY: 0, fast: false, aim: false, fire: false, cycleWeapon: false, reload: false, heal: false, toggleLight: false,
 });
 
 // `mapper` (src/gamepad-mapping.js) turns controllers the browser does not report in the
@@ -28,6 +28,7 @@ export function createGamepadControls(mapper = null) {
   let wasRB = false;
   let wasRT = false;
   let wasL3 = false;
+  let wasR3 = false;
   const state = { ...idle };
 
   return (pads, active = true) => {
@@ -45,7 +46,7 @@ export function createGamepadControls(mapper = null) {
     if (pad && mapper) pad = mapper.translate(pad);
     if (!pad || !active) {
       lastPadIndex = undefined;
-      wasStart = wasSelect = wasA = wasB = wasY = wasLB = wasRB = wasRT = wasL3 = false;
+      wasStart = wasSelect = wasA = wasB = wasY = wasLB = wasRB = wasRT = wasL3 = wasR3 = false;
       return idle;
     }
 
@@ -102,6 +103,10 @@ export function createGamepadControls(mapper = null) {
     const l3 = standard && pressed(pad, 10);
     state.heal = samePad && l3 && !wasL3;
     wasL3 = l3;
+    // Pressing the right stick in switches his light on or off.
+    const r3 = standard && pressed(pad, 11);
+    state.toggleLight = samePad && r3 && !wasR3;
+    wasR3 = r3;
     wasLB = lb;
     wasRB = rb;
     wasRT = rt;

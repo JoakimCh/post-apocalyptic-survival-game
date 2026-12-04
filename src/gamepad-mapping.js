@@ -23,7 +23,7 @@ export const SLOTS = [
   { kind: 'button', index: 8, name: 'Select', use: 'Map' },
   { kind: 'button', index: 9, name: 'Start', use: 'Get in or out of the car' },
   { kind: 'button', index: 10, name: 'L3', use: 'Heal' },
-  { kind: 'button', index: 11, name: 'R3', use: '(free)' },
+  { kind: 'button', index: 11, name: 'R3', use: 'Light on or off' },
   { kind: 'axis', index: 2, name: 'Right stick →', use: 'Look left and right', prompt: 'Push the right stick right' },
   { kind: 'axis', index: 3, name: 'Right stick ↓', use: 'Look up and down', prompt: 'Push the right stick down' },
   { kind: 'axis', index: 0, name: 'Left stick →', use: 'Move · steer', prompt: 'Push the left stick right' },

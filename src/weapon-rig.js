@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { pistolModel, rifleModel } from './gun-models.js?v=pad-1';
+import { pistolModel, rifleModel } from './gun-models.js?v=light-1';
 
 // The gun in his hands, and his hands on it. Runs each frame after the animator
 // (src/survivor-animation.js), which sets the torso, head and legs: the rig places the gun from
@@ -76,6 +76,14 @@ function handQuaternion(side, palm, fingers, out) {
 // and can be cloned for a falling copy.
 export function createWeaponRig({ root, bones }, gear, { onDrop = () => {} } = {}) {
   const guns = { pistol: pistolModel(gear.byName), rifle: rifleModel(gear.byName) };
+  // Where a flashlight clips on (gun space): under the pistol's frame, on the rifle's right side.
+  const mounts = {};
+  for (const [kind, [x, y, z, scale]] of Object.entries({ pistol: [0, 0.003, -0.097, 0.7], rifle: [0.031, 0.058, -0.47, 0.85] })) {
+    mounts[kind] = new THREE.Group();
+    mounts[kind].position.set(x, y, z);
+    mounts[kind].scale.setScalar(scale);
+    guns[kind].group.add(mounts[kind]);
+  }
   // The magazine in his left hand while he swaps it: a copy of the gun's own.
   const loose = {};
   for (const [kind, gun] of Object.entries(guns)) {
@@ -219,19 +227,25 @@ export function createWeaponRig({ root, bones }, gear, { onDrop = () => {} } = {
   const handMatrix = new THREE.Matrix4();
   const seatDrop = new THREE.Matrix4().makeTranslation(0, -0.045, 0);
   let shown = null;
+  let liftReady = 0;
 
   return {
     // The muzzle of the gun in his hands, or null.
     muzzle(kind) {
       return shown === kind ? guns[kind].points.muzzle : null;
     },
+    // A group on gun `kind` that moves with it, for a flashlight.
+    mount(kind) {
+      return mounts[kind];
+    },
     // The ejection port, for spent cases.
     port(kind) {
       return shown === kind ? guns[kind].points.port : null;
     },
     // `state`: weapons.pose() (src/weapons.js), or null when no gun is out. `target`: the world
-    // point under the crosshair, which the aimed gun points at.
-    update(state, target = null) {
+    // point under the crosshair, which the aimed gun points at. `lit`: a flashlight is clipped
+    // on and on, so he carries the gun higher at the ready and the beam reaches ahead.
+    update(state, target = null, lit = false) {
       for (const [kind, gun] of Object.entries(guns)) {
         gun.group.visible = state?.kind === kind;
         loose[kind].visible = false;
@@ -250,7 +264,8 @@ export function createWeaponRig({ root, bones }, gear, { onDrop = () => {} } = {
 
       // Where the gun is: ready or aimed, lowered to reload, drawn from or going to its holster.
       const holds = HOLDS[kind];
-      placeHold(gun, holds.ready, pitch * 0.4, ready);
+      liftReady += ((lit ? 1 : 0) - liftReady) * 0.3;
+      placeHold(gun, holds.ready, pitch * 0.4 + liftReady * (kind === 'rifle' ? 0.35 : 0.55), ready);
       let aimPitch = pitch;
       let aimYaw = 0;
       if (target) {

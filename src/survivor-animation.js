@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BONE_NAMES } from './survivor-model.js?v=pad-1';
+import { BONE_NAMES } from './survivor-model.js?v=light-1';
 
 // Procedural animation for the survivor. Each state builds a target pose from code (bone Euler
 // angles plus a hips offset and body pitch); the animator eases every bone towards it, so
@@ -206,6 +206,19 @@ function holdWeapon(pose, { kind, aim = 0, pitch = 0, recoil = 0, reload = 0, dr
   }
 }
 
+// A flashlight held out in his right hand, `weight` 0-1: forearm up and forward, the light at
+// chest height in front of him (main.js turns the light itself to where he looks).
+function holdTorch(pose, weight, mode, time) {
+  if (mode !== 'idle' && mode !== 'walk' && mode !== 'run' && mode !== 'land' && mode !== 'jump' && mode !== 'fall') return;
+  const sway = 0.03 * Math.sin(time * 1.7);
+  pose.upperArmR[0] = mix(pose.upperArmR[0], 0.55 + sway, weight);
+  pose.upperArmR[1] = mix(pose.upperArmR[1], 0, weight);
+  pose.upperArmR[2] = mix(pose.upperArmR[2], 0.12, weight);
+  pose.forearmR[0] = mix(pose.forearmR[0], 0.95, weight);
+  pose.forearmR[1] = mix(pose.forearmR[1], 0.15, weight);
+  pose.handR[0] = mix(pose.handR[0], -0.1, weight);
+}
+
 // Hurt (src/health.js), 0-1 each: he favours his left leg, stoops, and presses his left hand
 // to his side when it is free.
 function injured(pose, { limp = 0, stoop = 0, clutch = 0 }, mode, phase, time, weapon) {
@@ -273,7 +286,7 @@ function treating(pose, progress, time) {
 }
 
 export function survivorPose(state, pose = basePose()) {
-  const { mode, time = 0, phase = 0, speed = 0, progress = 0, vertical = 0, weapon, injury, treat } = state;
+  const { mode, time = 0, phase = 0, speed = 0, progress = 0, vertical = 0, weapon, injury, treat, torch = 0 } = state;
   if (mode === 'idle') idle(pose, time);
   else if (mode === 'walk' || mode === 'run') gait(pose, phase, clamp01((speed - 1.8) / 3.5));
   else if (mode === 'jump' || mode === 'fall') airborne(pose, clamp01(vertical / 4 + 0.5), time);
@@ -281,6 +294,7 @@ export function survivorPose(state, pose = basePose()) {
   else if (mode === 'climb') climb(pose, progress);
   else if (mode === 'hover' || mode === 'fly') flight(pose, time, speed, vertical);
   if (weapon && mode !== 'climb' && mode !== 'hover' && mode !== 'fly') holdWeapon(pose, weapon);
+  else if (torch > 0) holdTorch(pose, torch, mode, time);
   if (injury && mode !== 'hover' && mode !== 'fly') injured(pose, injury, mode, phase, time, weapon);
   if (treat > 0) treating(pose, treat, time);
   return pose;

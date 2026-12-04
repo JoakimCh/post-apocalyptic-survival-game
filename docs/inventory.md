@@ -12,7 +12,7 @@ What the survivor carries, what the dog carries, and what stays in the car's tru
 - **Four magazine pouches** on the front of the belt. Each holds either a pistol or a rifle
   magazine, or stays empty, so he chooses the mix.
 - **Backpack**: small (6 slots) or large (10 slots, with a bedroll).
-- **Lantern**: on his hip by day, in his hand from dusk. Without it there is no light at night.
+- **Light**: the lantern or a flashlight, on his hip by day and in his hand from dusk. Without one there is no light at night (see Lights below).
 
 The dog can wear **saddlebags** (4 slots). The **trunk** holds 24 items.
 
@@ -38,7 +38,7 @@ Saved per world seed in the browser's local storage (`wasteland-inventory-v3:<se
 URL. Missing, blocked or corrupt storage starts a fresh survivor: a loaded pistol and rifle, two
 spare magazines for each in the pouches, a small backpack with water, food and bandages, and the
 lantern. The trunk starts with one more magazine for each gun, a medkit, a large backpack, the
-dog's saddlebags and supplies. His health is saved with it (`condition`).
+dog's saddlebags, a flashlight, lamp oil, two sets of batteries and supplies. His health is saved with it (`condition`).
 
 ## Guns and magazines
 
@@ -151,6 +151,31 @@ There is no health bar: how hurt he is shows on him.
 - **Sleeping.** In the car at night, stopped, Z (or the Sleep button) sleeps until 06:30. A night's
   sleep heals him up to 55 if he is lower, and any dogs about leave. He can't sleep while
   bleeding.
+
+## Lights (src/lantern.js)
+
+The light slot takes the lantern or a flashlight (one starts in the trunk, and a few turn up in
+wrecks). Either lights itself from dusk; **L** (R3 on a pad, the Light button on a touch screen)
+switches it off to save fuel, and on again.
+
+- **Lantern**: hangs from his right hand and lights all round him, about 11 m. With a gun out it
+  hangs lit from his belt.
+- **Flashlight**: a cone of light about 34 m long. With no gun out he holds it out in front of
+  him, pointed where he faces and tipped with the view. With a gun out it is clipped to the gun
+  (under the pistol's frame, on the rifle's right side) and points where the barrel does. He then
+  carries the gun a little higher at the ready so the beam reaches ahead; aiming puts it on what
+  the crosshair is on. A faint cone shows the beam in the dusty air.
+
+Both use the same cheap "lit surfaces" light as the lantern always has (terrain, plants,
+characters and gear take it in their shaders); Graphics › Lantern light › Real light uses a real
+three.js light for either instead.
+
+Lit, a lantern burns a full fill of **lamp oil** in 15 real minutes (about two and a half nights)
+and a flashlight a set of **batteries** in 10 (about a night and a half). The Gear panel shows
+what is left. Low on oil the flame shrinks; failing batteries dim and stutter. Once empty, it
+takes fresh oil or batteries from his backpack (or the saddlebags with the dog near, or the
+trunk at the car) by itself; with none it stays dark until he finds some. Wrecks hold both,
+batteries more often. The trunk starts with one oil and two sets of batteries.
 
 ## Practice ranges
 

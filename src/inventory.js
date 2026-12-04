@@ -1,7 +1,8 @@
 // What the survivor carries, what the dog carries, and what waits in the car's trunk.
 //
 // The body has fixed slots, all visible on him: a pistol, a rifle, four magazine pouches (each
-// takes a pistol or a rifle magazine), a backpack and the lantern. The dog can wear saddlebags.
+// takes a pistol or a rifle magazine), a backpack and a light (the lantern or a flashlight). The
+// dog can wear saddlebags.
 // The backpack and saddlebags hold loose items in a few slots each; the trunk holds more. Wrecks
 // he has searched keep what he left in them (`wrecks`, by wreck id; see src/wreck-loot.js).
 //
@@ -20,7 +21,12 @@ export const ITEMS = {
   'small-backpack': { name: 'Small backpack', slot: 'backpack', weight: 1.0, capacity: 6, bulky: true },
   'large-backpack': { name: 'Large backpack', slot: 'backpack', weight: 1.8, capacity: 10, bulky: true },
   saddlebags: { name: 'Saddlebags', slot: 'saddlebags', weight: 0.8, capacity: 4, bulky: true },
-  lantern: { name: 'Lantern', slot: 'lantern', weight: 0.8 },
+  // Lights share one body slot (still called 'lantern'). `charge` (0-1) is what is left in them;
+  // lit, they burn through it in `burn` seconds, then take one `fuel`.
+  lantern: { name: 'Lantern', slot: 'lantern', weight: 0.8, fuel: 'lamp-oil', burn: 900 },
+  flashlight: { name: 'Flashlight', slot: 'lantern', weight: 0.35, fuel: 'batteries', burn: 600 },
+  'lamp-oil': { name: 'Lamp oil', weight: 0.5, stack: 3 },
+  batteries: { name: 'Batteries', weight: 0.1, stack: 4 },
   'canned-food': { name: 'Canned food', weight: 0.4, stack: 4 },
   water: { name: 'Water bottle', weight: 1.0, stack: 2 },
   bandage: { name: 'Bandages', weight: 0.05, stack: 6 },
@@ -43,6 +49,7 @@ export function createItem(type, extra = {}) {
   const item = { id: `i${Date.now().toString(36)}${(nextId++).toString(36)}`, type };
   if (spec.stack) item.count = extra.count ?? 1;
   if (spec.rounds) item.rounds = extra.rounds ?? spec.rounds;
+  if (spec.fuel) item.charge = extra.charge ?? 1;
   if (spec.capacity) item.contents = extra.contents ?? [];
   // A gun holds the magazine it is loaded with, or null.
   if (spec.magazine) item.mag = extra.mag !== undefined ? extra.mag : createItem(spec.magazine);
@@ -51,7 +58,8 @@ export function createItem(type, extra = {}) {
 
 // A new survivor: a loaded pistol and rifle, two spare magazines for each in the pouches, a small
 // backpack with water, food and bandages, and the lantern. The trunk holds one more magazine for
-// each gun, a medkit, a larger backpack, the dog's saddlebags and supplies. There are no loose rounds:
+// each gun, a medkit, a larger backpack, the dog's saddlebags, a flashlight, oil, batteries and
+// supplies. There are no loose rounds:
 // ammunition comes as loaded magazines, found in wrecks, and an empty one is used up.
 export function startingInventory() {
   return {
@@ -67,10 +75,12 @@ export function startingInventory() {
     },
     dog: { saddlebags: null },
     wrecks: {},
+    lights: 1,
     trunk: [
       createItem('pistol-mag'), createItem('rifle-mag'), createItem('medkit'),
       createItem('large-backpack'), createItem('saddlebags', { contents: [createItem('dog-food', { count: 2 })] }),
       createItem('canned-food', { count: 4 }), createItem('water', { count: 2 }), createItem('fuel-can'), createItem('tools'),
+      createItem('flashlight'), createItem('batteries', { count: 2 }), createItem('lamp-oil'),
     ],
   };
 }
@@ -276,6 +286,29 @@ export function useSupply(state, type, context) {
   return true;
 }
 
+// ---- Lights ------------------------------------------------------------------------------
+
+// The light he carries (lantern or flashlight), or null.
+export const carriedLight = state => state.body.lantern ?? null;
+// What is left in it, 0-1 (0 with none).
+export const lightCharge = state => carriedLight(state)?.charge ?? 0;
+// Burns `seconds` of it. Returns the charge left.
+export function burnLight(state, seconds) {
+  const light = carriedLight(state);
+  if (!light) return 0;
+  light.charge = Math.max(0, (light.charge ?? 1) - seconds / ITEMS[light.type].burn);
+  return light.charge;
+}
+// Fills the light from its fuel (oil or batteries) where he can reach one (see useSupply).
+export function refuelLight(state, context) {
+  const light = carriedLight(state);
+  if (!light) return { ok: false, reason: 'No light' };
+  const fuel = ITEMS[light.type].fuel;
+  if (!useSupply(state, fuel, context)) return { ok: false, fuel };
+  light.charge = 1;
+  return { ok: true, fuel };
+}
+
 // ---- Saving -------------------------------------------------------------------------------
 
 const storageKey = seed => `wasteland-inventory-v${VERSION}:${seed}`;
@@ -284,6 +317,7 @@ function valid(item, depth = 0) {
   if (item === null) return true;
   if (!item || typeof item !== 'object' || !ITEMS[item.type] || typeof item.id !== 'string') return false;
   if (item.contents && (depth > 0 || !Array.isArray(item.contents) || !item.contents.every(inner => valid(inner, 1) && inner))) return false;
+  if (ITEMS[item.type].fuel && item.charge !== undefined && !(item.charge >= 0 && item.charge <= 1)) return false;
   if (ITEMS[item.type].magazine && item.mag !== null && !(valid(item.mag, depth + 1) && item.mag?.type === ITEMS[item.type].magazine)) return false;
   return true;
 }
@@ -308,6 +342,14 @@ export function loadInventory(seed, storage = globalThis.localStorage) {
       const state = JSON.parse(raw);
       if (validState(state)) {
         if (!validWrecks(state.wrecks)) state.wrecks = {};
+        // Saved before lights burned: full.
+        if (state.body.lantern && state.body.lantern.charge === undefined) state.body.lantern.charge = 1;
+        // Saved before there were flashlights: one, with oil and batteries, waits in the trunk.
+        if (!state.lights) {
+          state.lights = 1;
+          const extra = [createItem('flashlight'), createItem('batteries', { count: 2 }), createItem('lamp-oil')];
+          state.trunk.push(...extra.slice(0, Math.max(0, TRUNK_SLOTS - state.trunk.length)));
+        }
         return state;
       }
     }

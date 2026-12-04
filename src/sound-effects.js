@@ -472,6 +472,8 @@ export function createSoundEffects() {
     rifle: (out, start) => gunshot(out, start, true),
     empty: (out, start) => click(out, start, 3200, 0.25),
     'reload-out': (out, start) => click(out, start, 1800, 0.4),
+    // A flashlight's tail switch: a firm click and its release.
+    'light-switch': (out, start) => { click(out, start, 2100, 0.3); click(out, start + 0.05, 3000, 0.15); },
     'reload-in': (out, start) => { click(out, start, 1500, 0.5); click(out, start + 0.09, 2600, 0.3); },
     can: can,
     dirt: dirt,

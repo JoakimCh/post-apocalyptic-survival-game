@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=pad-1">
+  <link rel="stylesheet" href="./src/style.css?v=light-1">
   <script type="importmap">
     {
       "imports": {
@@ -36,6 +36,7 @@
         <button type="button" id="toggle-flight" class="photo-button" aria-keyshortcuts="G">Land</button>
         <button type="button" id="toggle-drive" class="photo-button" aria-keyshortcuts="F C">Call car</button>
         <button type="button" id="sleep" class="photo-button" aria-keyshortcuts="Z" hidden>Sleep</button>
+        <button type="button" id="touch-light" class="photo-button" aria-keyshortcuts="L" aria-pressed="true" hidden>Light</button>
         <output id="action-hint" hidden></output>
       </div>
     </div>
@@ -49,7 +50,7 @@
     <div id="bottom-centre">
       <p id="driving-dash" aria-live="off" hidden><span id="car-speed">0</span> <span class="dash-unit">km/h</span></p>
       <p id="weapon-status" aria-live="off" hidden></p>
-      <p class="desktop-controls">WASD to move · Drag to look · Space jump or climb · Shift run or fly faster · Q/E down/up in flight · G fly or land · C call car · F action (search, get in) · M map · I gear · 1 pistol · 2 rifle · Right mouse aim · Click fire (reloads when empty) · R reload · H heal (bandage or medkit) · Z sleep in the car at night</p>
+      <p class="desktop-controls">WASD to move · Drag to look · Space jump or climb · Shift run or fly faster · Q/E down/up in flight · G fly or land · C call car · F action (search, get in) · M map · I gear · 1 pistol · 2 rifle · Right mouse aim · Click fire (reloads when empty) · R reload · H heal (bandage or medkit) · L light on or off · Z sleep in the car at night</p>
     </div>
     <div class="touch-controls" aria-label="Flight controls">
       <div id="movement-stick" role="group" aria-label="Analog flight movement">
@@ -86,7 +87,7 @@
       </header>
       <div class="menu-body">
         <output id="stats">Starting explorer…</output>
-        <p id="gamepad-hint" hidden>Pad · Left stick: move · Right stick: look · A: jump · Y: fly · B: call car · LT: aim · RT: fire · RB: next gun · LB: reload · L3: heal · Start: get in · Select: map · Controller tab to change buttons</p>
+        <p id="gamepad-hint" hidden>Pad · Left stick: move · Right stick: look · A: jump · Y: fly · B: call car · LT: aim · RT: fire · RB: next gun · LB: reload · L3: heal · R3: light · Start: get in · Select: map · Controller tab to change buttons</p>
         <div class="menu-tabs" role="tablist" aria-label="Menu sections">
           <button type="button" role="tab" id="tab-world" aria-selected="true" aria-controls="panel-world">World</button>
           <button type="button" role="tab" id="tab-graphics" aria-selected="false" aria-controls="panel-graphics" tabindex="-1">Graphics</button>
@@ -287,6 +288,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=pad-1"></script>
+  <script type="module" src="./src/main.js?v=light-1"></script>
 </body>
 </html>

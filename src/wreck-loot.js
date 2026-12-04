@@ -1,4 +1,4 @@
-import { ITEMS, createItem } from './inventory.js?v=pad-1';
+import { ITEMS, createItem } from './inventory.js?v=light-1';
 
 // What a wreck holds when he first searches it: a roll of the dice on a loot table, the same
 // roll every time for the same wreck in the same world (seeded by the world seed and the wreck's
@@ -20,6 +20,9 @@ const TABLE = [
   ['dog-food', 6, () => ({ count: 1 })],
   ['fuel-can', 4, () => ({})],
   ['tools', 4, () => ({})],
+  ['batteries', 9, random => ({ count: 1 + Math.floor(random() * 2) })],
+  ['lamp-oil', 6, () => ({ count: 1 })],
+  ['flashlight', 2, random => ({ charge: Math.round(random() * 60) / 100 })],
 ];
 const PICKUP_EXTRA = { 'fuel-can': 6, tools: 6 };
 
