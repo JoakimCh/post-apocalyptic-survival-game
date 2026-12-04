@@ -1,17 +1,17 @@
-import { RIVER_HALF_WIDTH, riverPlans } from './river-plan.js?v=far-city-3';
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=far-city-3';
-import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=far-city-3';
-import { createMinimap } from './minimap.js?v=far-city-3';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=far-city-3';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=far-city-3';
-import { ridgeRoadPlan } from './ridge-road.js?v=far-city-3';
-import { roadsideStopAt } from './roadside-sites.js?v=far-city-3';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=far-city-3';
-import { stateAt, worldCities } from './world-definition.js?v=far-city-3';
+import { RIVER_HALF_WIDTH, riverPlans } from './river-plan.js?v=map-labels-1';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=map-labels-1';
+import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=map-labels-1';
+import { createMinimap } from './minimap.js?v=map-labels-1';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=map-labels-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=map-labels-1';
+import { ridgeRoadPlan } from './ridge-road.js?v=map-labels-1';
+import { roadsideStopAt } from './roadside-sites.js?v=map-labels-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=map-labels-1';
+import { stateAt, worldCities } from './world-definition.js?v=map-labels-1';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
-const RELIEF_WORKER = new URL('./map-worker.js?v=far-city-3', import.meta.url);
+const RELIEF_WORKER = new URL('./map-worker.js?v=map-labels-1', import.meta.url);
 // Relief tiles are built in a worker and kept, so panning back is instant.
 const MIN_LEVEL = -2;
 const MAX_LEVEL = 4;
@@ -347,21 +347,31 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
         context.setLineDash([]);
       }
     }
-    for (const target of hits) {
-      if (target.type === 'water') continue;
+    // Larger places are labelled first. Each label tries four spots round its marker and is left
+    // out where it would cover one already placed, so neighbouring names never run together.
+    const rank = target => target.type !== 'city' ? 3 : { city: 0, town: 1, hamlet: 2 }[target.profile.size];
+    const placed = [];
+    context.font = '12px system-ui';
+    for (const target of hits.filter(target => target.type !== 'water').sort((a, b) => rank(a) - rank(b))) {
       const x = px(target.u);
       const y = py(target.v);
       context.fillStyle = colors[target.type];
       const size = target.type !== 'city' ? 5 : { city: 9, town: 7, hamlet: 5 }[target.profile.size];
       context.fillRect(x - size / 2, y - size / 2, size, size);
+      placed.push({ left: x - size / 2, right: x + size / 2, top: y - size / 2, bottom: y + size / 2 });
       // Hamlets are named only closer in, so the overview stays readable.
-      if (zoom >= (target.profile?.size === 'hamlet' ? 90 : 34)) {
-        context.font = '12px system-ui';
-        context.strokeStyle = '#1c241f';
-        context.lineWidth = 3;
-        context.strokeText(target.name, x + 9, y + 13);
-        context.fillText(target.name, x + 9, y + 13);
-      }
+      if (zoom < (target.profile?.size === 'hamlet' ? 90 : 34)) continue;
+      const width = context.measureText(target.name).width;
+      const spot = [[9, 13], [9, -4], [-9 - width, 13], [-9 - width, -4]].map(([dx, dy]) => ({
+        x: x + dx, y: y + dy, left: x + dx - 2, right: x + dx + width + 2, top: y + dy - 11, bottom: y + dy + 3,
+      })).find(box => !placed.some(other => box.left < other.right && other.left < box.right &&
+        box.top < other.bottom && other.top < box.bottom));
+      if (!spot) continue;
+      placed.push(spot);
+      context.strokeStyle = '#1c241f';
+      context.lineWidth = 3;
+      context.strokeText(target.name, spot.x, spot.y);
+      context.fillText(target.name, spot.x, spot.y);
     }
     if (waypoint) {
       context.strokeStyle = '#e36958';

@@ -1,8 +1,8 @@
-import { useEmptyPixels } from './foreground.js?v=far-city-3';
+import { useEmptyPixels } from './foreground.js?v=map-labels-1';
 import * as THREE from 'three';
-import { HORIZON_GRID_STEP } from './terrain.js?v=far-city-3';
-import { terrainDistanceFade } from './terrain-fade.js?v=far-city-3';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=far-city-3';
+import { HORIZON_GRID_STEP } from './terrain.js?v=map-labels-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=map-labels-1';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=map-labels-1';
 
 const GRID_STEP = HORIZON_GRID_STEP;
 const HALF_WIDTH = 4096;

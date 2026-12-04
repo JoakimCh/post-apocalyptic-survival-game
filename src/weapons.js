@@ -1,4 +1,4 @@
-import { fireRound, reloadWeapon, roundsIn } from './inventory.js?v=far-city-3';
+import { fireRound, reloadWeapon, roundsIn } from './inventory.js?v=map-labels-1';
 
 // The gun in his hands: which one is drawn, how far it is raised to aim, recoil, and reloading.
 // Plain logic over the inventory (src/inventory.js), so it runs in Node tests. The game turns its
