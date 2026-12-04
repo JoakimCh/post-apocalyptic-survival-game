@@ -8,6 +8,7 @@ import { tunnelTerrainIndices } from '../src/railway-terrain.js';
 import { buildChunk, CHUNK_SIZE, indices, terrainAt, setReliefSetting } from '../src/terrain.js';
 import { roadBridgeStyle, throughTruss } from '../src/bridge-structures.js';
 import { riverBridges } from '../src/river-bridge.js';
+import { createSurvivorController } from '../src/survivor-controller.js';
 import { createWorldDefinition } from '../src/world-definition.js';
 
 const seed = 20261201;
@@ -149,11 +150,22 @@ test('the arrival point stands on the platform alongside the train', async () =>
     assert.ok(support);
     const physics = createPhysicsWorld({ origin: feet });
     try {
-      const { positions } = buildChunk(ownerX, ownerZ, seed, false, createWorldDefinition(seed));
-      physics.sync([feet], new Map([[`${ownerX},${ownerZ}`, { x, z, positions, railwaySupport: support }]]));
-      physics.step(PHYSICS_STEP);
-      const deck = physics.castDown(feet.x, feet.y + 1.6, feet.z, 2.2);
+      const world = { ...createWorldDefinition(seed), railway: plan };
+      const chunks = new Map();
+      for (let cz = ownerZ - 1; cz <= ownerZ + 1; cz++) for (let cx = ownerX - 1; cx <= ownerX + 1; cx++) {
+        const x = cx * CHUNK_SIZE, z = cz * CHUNK_SIZE;
+        const { positions } = buildChunk(cx, cz, seed, false, world);
+        chunks.set(`${cx},${cz}`, { x, z, positions, railwaySupport: railwaySupport(plan, x, z) });
+      }
+      const player = createSurvivorController({ ...feet, groundAt: (x, z) => terrainAt(x, z, seed, world).height });
+      player.attachPhysics(physics);
+      player.placeOnFoot(feet.x, feet.y + 0.05, feet.z, feet.yaw);
+      physics.sync([feet], chunks);
+      for (let i = 0; i < 15; i++) physics.step(PHYSICS_STEP);
+      const deck = physics.castDown(feet.x, feet.y + 1.6, feet.z, 2.2, player.collider);
       assert.ok(deck && Math.abs(deck.y - feet.y) < 0.02);
+      assert.equal(player.state.mode, 'ground');
+      assert.ok(Math.abs(player.state.y - feet.y) < 0.08);
     } finally { physics.dispose(); }
   }
 });

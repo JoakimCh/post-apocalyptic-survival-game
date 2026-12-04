@@ -1,5 +1,5 @@
-import { riverClosesRoad } from './river-plan.js?v=railway-4';
-import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=railway-4';
+import { riverClosesRoad } from './river-plan.js?v=railway-5';
+import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=railway-5';
 
 export const DISTRICT_SIZE = 3;
 const MERGED = 1;

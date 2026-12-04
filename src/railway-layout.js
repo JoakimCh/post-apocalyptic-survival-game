@@ -98,7 +98,7 @@ export function railwaySupport(plan, chunkX, chunkZ) {
       a.x - chunkX - dx * width, a.y + ay, a.z - chunkZ - dz * width,
       b.x - chunkX + dx * width, b.y + by, b.z - chunkZ + dz * width,
       b.x - chunkX - dx * width, b.y + by, b.z - chunkZ - dz * width);
-    triangles.push(i, i + 2, i + 1, i + 1, i + 2, i + 3);
+    triangles.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
   };
   for (const { a, b, dx, dz, lengthSquared } of segments ?? []) {
     const mx = (a.x + b.x) * 0.5, mz = (a.z + b.z) * 0.5;

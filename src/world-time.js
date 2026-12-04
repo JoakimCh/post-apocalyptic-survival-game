@@ -1,4 +1,4 @@
-import { randomAt } from './terrain.js?v=railway-4';
+import { randomAt } from './terrain.js?v=railway-5';
 
 const HOURS_PER_DAY = 24;
 export const hourOfDay = hour => ((hour % HOURS_PER_DAY) + HOURS_PER_DAY) % HOURS_PER_DAY;
