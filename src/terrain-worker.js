@@ -1,13 +1,13 @@
-import { railwayAt } from './railway-layout.js?v=crossing-5';
-import { tunnelTerrainIndices } from './railway-terrain.js?v=crossing-5';
-import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=crossing-5';
-import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=crossing-5';
-import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=crossing-5';
-import { worldCities } from './world-definition.js?v=crossing-5';
-import { CHUNK_SIZE, buildChunk, coarseIndices, groundColor, heightAt, indices, setReliefSetting, terrainAt } from './terrain.js?v=crossing-5';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=crossing-5';
-import { createHorizonGrid } from './horizon-grid.js?v=crossing-5';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=crossing-5';
+import { railwayAt } from './railway-layout.js?v=fixes-1';
+import { tunnelTerrainIndices } from './railway-terrain.js?v=fixes-1';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=fixes-1';
+import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=fixes-1';
+import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=fixes-1';
+import { worldCities } from './world-definition.js?v=fixes-1';
+import { CHUNK_SIZE, buildChunk, coarseIndices, groundColor, heightAt, indices, setReliefSetting, terrainAt } from './terrain.js?v=fixes-1';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=fixes-1';
+import { createHorizonGrid } from './horizon-grid.js?v=fixes-1';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=fixes-1';
 
 let region;
 const horizons = new Map();

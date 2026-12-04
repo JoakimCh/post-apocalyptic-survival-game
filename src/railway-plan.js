@@ -1,7 +1,7 @@
-import { randomAt } from './terrain-noise.js?v=crossing-5';
-import { railPose, railwayIndex } from './railway-layout.js?v=crossing-5';
-import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=crossing-5';
-import { worldCities } from './world-definition.js?v=crossing-5';
+import { randomAt } from './terrain-noise.js?v=fixes-1';
+import { railPose, railwayIndex } from './railway-layout.js?v=fixes-1';
+import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=fixes-1';
+import { worldCities } from './world-definition.js?v=fixes-1';
 
 const PLATFORM_HALF = 58;
 export const RAIL_MAX_GRADE = 0.025;

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=crossing-5';
-import { applyCityLamps } from './city-lamps.js?v=crossing-5';
-import { randomAt } from './terrain-noise.js?v=crossing-5';
-import { buildingFinishes } from './modular-building.js?v=crossing-5';
-import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, rangeParts, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=crossing-5';
+import { buildingSurfaceMaterial } from './building-textures.js?v=fixes-1';
+import { applyCityLamps } from './city-lamps.js?v=fixes-1';
+import { randomAt } from './terrain-noise.js?v=fixes-1';
+import { buildingFinishes } from './modular-building.js?v=fixes-1';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, rangeParts, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=fixes-1';
 
 const finishes = [
   { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },
@@ -50,7 +50,8 @@ export function createRoadsideModels(cityLamps) {
   const cube = new THREE.BoxGeometry();
   const panel = new THREE.PlaneGeometry();
   const boxesMaterial = new THREE.MeshLambertMaterial();
-  const lotMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, alphaHash: true, polygonOffset: true,
+  // A blended fade at the yard's edge; a hashed one showed as speckled noise up close.
+  const lotMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true,
     polygonOffsetFactor: -1.1, polygonOffsetUnits: -1 });
   const signs = new Map();
   const surfaceMaterials = new Map();
@@ -270,7 +271,7 @@ export function createRoadsideModels(cityLamps) {
             driveway || Math.abs(along - site.entry) < 3.6 ? 5 : depth - front);
           const opacity = THREE.MathUtils.smoothstep(edge + fade * 0.65, 0, driveway ? 1.6 : 4.1);
           lotColors.push(tint.r, tint.g, tint.b, opacity);
-          lotPositions.push(along, ground(along, depth) + 0.085, depth);
+          lotPositions.push(along, ground(along, depth) + 0.14, depth);
           if (x < columns && z < rows) {
             const a = start + z * (columns + 1) + x;
             lotIndices.push(a, a + columns + 1, a + 1, a + 1, a + columns + 1, a + columns + 2);
@@ -280,7 +281,9 @@ export function createRoadsideModels(cityLamps) {
     }
     // Gallery and town lots have no gravel yard or roadside marker.
     if (!site.gallery && !site.city) {
-      gravel(-HALF_FRONTAGE, HALF_FRONTAGE, LOT_FRONT, LOT_BACK, 16, 9);
+      // About 2 m cells, finer than the terrain's 4 m grid, so the yard's facets follow the ground
+      // closely enough that the sand never pokes through it.
+      gravel(-HALF_FRONTAGE, HALF_FRONTAGE, LOT_FRONT, LOT_BACK, 30, 15);
       gravel(site.entry - 4.1, site.entry + 4.1, 4.8, LOT_FRONT, 4, 4, true);
     }
     const gravelGeometry = new THREE.BufferGeometry();

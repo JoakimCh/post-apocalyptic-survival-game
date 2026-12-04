@@ -1,6 +1,6 @@
-import { roadsideClearing } from './roadside-sites.js?v=crossing-5';
-import { scatterGroundCover } from './ground-cover.js?v=crossing-5';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=crossing-5';
+import { roadsideClearing } from './roadside-sites.js?v=fixes-1';
+import { scatterGroundCover } from './ground-cover.js?v=fixes-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=fixes-1';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
@@ -48,9 +48,11 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
       const slopeFoot = smoothstep(0.03, 0.12, terrain.upland) * (1 - smoothstep(0.4, 0.65, terrain.upland));
       const boulderChance = (0.004 + 0.10 * rock + 0.13 * slopeFoot + 0.05 * gravel * slopeFoot) *
         (1 - terrain.site) * (1 - terrain.wash);
-      if (sample(0x95269) < 0.035 + 0.53 * gravel + 0.44 * rock * (1 - rock) + 0.3 * washBed + 0.18 * slopeFoot) {
+      // Nothing loose rests on a cliff: big boulders stop at about 35°, smaller stones at about 42°.
+      const steep = slope > 0.9;
+      if (!steep && sample(0x95269) < 0.035 + 0.53 * gravel + 0.44 * rock * (1 - rock) + 0.3 * washBed + 0.18 * slopeFoot) {
         const sizeRoll = sample(0x61b56);
-        const scale = sample(0x851de) < boulderChance
+        const scale = sample(0x851de) < boulderChance && slope < 0.7
           ? 2.8 + 3.8 * sizeRoll
           : washBed > 0.5 ? 0.35 + 0.5 * sizeRoll
             : (0.42 + 1.7 * sizeRoll ** 2) * (0.6 + gravel + rock);
@@ -58,7 +60,8 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
           sample(0x15293), Math.floor(sample(0x57f3e) * PLANT_VARIANTS));
       }
       const patch = noise(worldX / 58, worldZ / 58, seed ^ 0x25e41);
-      const openGround = (1 - 0.60 * rock) * (1 - 0.92 * washBed) * (1 - 0.78 * terrain.site);
+      const openGround = (1 - 0.60 * rock) * (1 - 0.92 * washBed) * (1 - 0.78 * terrain.site) *
+        (1 - smoothstep(0.75, 1.0, slope));
       // Shrubs and trees grow in loose groups with open ground between them.
       const clump = smoothstep(0.42, 0.72, noise(worldX / 26, worldZ / 26, seed ^ 0x4c1a3));
       const hillside = terrain.upland > 0.04 && terrain.upland < 0.64;

@@ -1,16 +1,16 @@
-import { railwaySupport } from './railway-layout.js?v=crossing-5';
-import { bridgeDeckHeight, bridgeDecksForChunk, riverBridges } from './river-bridge.js?v=crossing-5';
-import { galleryPropColliders } from './city-gallery.js?v=crossing-5';
-import { createCityStreet } from './city-street.js?v=crossing-5';
+import { railwaySupport } from './railway-layout.js?v=fixes-1';
+import { bridgeDeckHeight, bridgeDecksForChunk, riverBridges } from './river-bridge.js?v=fixes-1';
+import { galleryPropColliders } from './city-gallery.js?v=fixes-1';
+import { createCityStreet } from './city-street.js?v=fixes-1';
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=crossing-5';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=crossing-5';
-import { createTownBatches } from './town-batches.js?v=crossing-5';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight, regionAtWorld } from './terrain.js?v=crossing-5';
-import { ChunkStream } from './stream.js?v=crossing-5';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=crossing-5';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=fixes-1';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=fixes-1';
+import { createTownBatches } from './town-batches.js?v=fixes-1';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight, regionAtWorld } from './terrain.js?v=fixes-1';
+import { ChunkStream } from './stream.js?v=fixes-1';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=fixes-1';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=crossing-5', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=fixes-1', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.
@@ -161,7 +161,15 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
           const px = point.x - x;
           const pz = point.z - z;
           if (px >= 0 && px <= CHUNK_SIZE && pz >= 0 && pz <= CHUNK_SIZE) return meshHeight(positions, px, pz, coarse);
-          return heightAt(point.x, point.z, seed, region);
+          // Outside this chunk, follow the neighbour's 4 m triangles rather than the exact ground,
+          // so the gravel yard does not dip under that chunk's mesh.
+          const step = CHUNK_SIZE / 32;
+          const gx = point.x / step, gz = point.z / step;
+          const col = Math.floor(gx), row = Math.floor(gz), u = gx - col, v = gz - row;
+          const h = (c, r) => heightAt(c * step, r * step, seed, region);
+          return u + v <= 1
+            ? h(col, row) * (1 - u - v) + h(col + 1, row) * u + h(col, row + 1) * v
+            : h(col + 1, row + 1) * (u + v - 1) + h(col, row + 1) * (1 - u) + h(col + 1, row) * (1 - v);
         });
         anchor.add(model.group);
         return model;

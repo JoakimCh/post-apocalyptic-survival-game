@@ -1,7 +1,7 @@
-import { bridgePoint, masonryArch, throughTruss } from './bridge-structures.js?v=crossing-5';
+import { bridgePoint, masonryArch, throughTruss } from './bridge-structures.js?v=fixes-1';
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE, stationPlatformSide } from './railway-layout.js?v=crossing-5';
+import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE, stationPlatformSide } from './railway-layout.js?v=fixes-1';
 
 const SECTION_LENGTH = 230;
 const SLEEPER_SPACING = 0.72;
@@ -274,6 +274,16 @@ export function createRailwayScene(scene, plan, groundAt, prepare) {
         { ...position(at, side * 6.45, 1.25), w: 3.7, h: 3.1, d: 1.8, color: 0x7c705e });
     }
     boxes.push({ ...position(at, 0, 6.14), w: 9.55, h: 0.9, d: 2.05, color: PORTAL_COLOR });
+    // Fill the corners between the arch ring and the frame. The hill is cut away behind the face,
+    // so open corners would show the land on the other side.
+    for (let y = 2.4; y < 5.8; y += 0.4) {
+      const lift = Math.min(1, (y - 0.2 - 1.87) / 4);
+      const inner = 4.0 * Math.sqrt(Math.max(0, 1 - lift * lift));
+      if (inner > 3.9) continue;
+      for (const side of [-1, 1]) {
+        boxes.push({ ...position(at, side * (inner + 4) / 2, y), w: 4.05 - inner, h: 0.42, d: 1.45, color: PORTAL_COLOR });
+      }
+    }
     for (let i = 1; i < lining.length - 2; i++) {
       const [x0, y0] = lining[i], [x1, y1] = lining[i + 1];
       const length = Math.hypot(x1 - x0, y1 - y0);
@@ -363,19 +373,21 @@ export function createRailwayScene(scene, plan, groundAt, prepare) {
     const add = (offset, height, run, w, h, d, color) => boxes.push({
       ...along(offset, height, run), w, h, d, color,
     });
-    add(4.75, -0.55, 0, 5.4, 2.55, 88, 0x807a68);
-    add(4.65, 0.76, 0, 5.15, 0.17, 88, 0xa49b85);
+    add(4.75, -0.55, 0, 5.4, 2.55, 88, 0x6b665d);
+    add(4.65, 0.76, 0, 5.15, 0.17, 88, 0x8e8c85);
     add(2.22, 0.86, 0, 0.14, 0.04, 88, 0xb99a58);
     for (const end of [-1, 1]) {
       boxes.push({ ...along(4.75, 0.38, end * 46.5), pitch: end * 0.155,
         w: 5.06, h: 0.18, d: 5.06, color: 0x9a907d });
     }
-    add(9.9, 2.12, -5, 4.8, 4.3, 16, 0x9a8063);
+    // Painted boards in faded oxide red over a dark plinth, so the depot stands out from the sand.
+    add(9.9, 2.12, -5, 4.8, 4.3, 16, 0x7d4a3b);
+    add(9.9, 0.3, -5, 4.95, 0.66, 16.15, 0x4c463f);
     add(9.9, 4.43, -5, 5.6, 0.45, 17.2, 0x594c42);
     add(5.5, 3.47, -5, 6.9, 0.22, 23, 0x655448);
     for (const run of [-14, -5, 4]) {
       add(3, 2.06, run, 0.16, 2.6, 0.16, 0x675548);
-      add(7.43, 2.51, run, 0.15, 1.1, 1.55, 0xc3a48a);
+      add(7.43, 2.51, run, 0.15, 1.1, 1.55, 0xd6cbb2);
       add(7.34, 2.51, run, 0.10, 0.91, 1.36, 0x403f39);
     }
     for (const run of [-29, 21, 34]) {

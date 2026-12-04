@@ -1,6 +1,6 @@
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=crossing-5';
-import { noise } from './terrain-noise.js?v=crossing-5';
-import { riverPlans } from './river-plan.js?v=crossing-5';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=fixes-1';
+import { noise } from './terrain-noise.js?v=fixes-1';
+import { riverPlans } from './river-plan.js?v=fixes-1';
 
 export const BRIDGE_HALF_WIDTH = 5.8;
 const mix = (a, b, t) => a + (b - a) * t;
