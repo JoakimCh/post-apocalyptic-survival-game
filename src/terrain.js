@@ -1,17 +1,17 @@
-import { railwayAt } from './railway-layout.js?v=horizon-3';
-import { railGround } from './railway-terrain.js?v=horizon-3';
-import { bridgeAtRegion } from './river-bridge.js?v=horizon-3';
-import { RIVER_SURFACE_OVERLAP, riverAt, riverClosesRoad } from './river-plan.js?v=horizon-3';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=horizon-3';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=horizon-3';
-import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=horizon-3';
-import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=horizon-3';
-import { pointToStreet } from './city-plan.js?v=horizon-3';
-import { citiesNear } from './world-definition.js?v=horizon-3';
+import { railwayAt } from './railway-layout.js?v=faster-1';
+import { railGround } from './railway-terrain.js?v=faster-1';
+import { bridgeAtRegion } from './river-bridge.js?v=faster-1';
+import { RIVER_SURFACE_OVERLAP, riverAt, riverClosesRoad } from './river-plan.js?v=faster-1';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=faster-1';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=faster-1';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=faster-1';
+import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=faster-1';
+import { pointToStreet } from './city-plan.js?v=faster-1';
+import { citiesNear } from './world-definition.js?v=faster-1';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
-export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=horizon-3';
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=faster-1';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;
@@ -815,15 +815,19 @@ export function horizonVertex(x, z, heights, step = HORIZON_GRID_STEP) {
 function horizonSampler(seed, region) {
   const heights = new Map();
   const points = new Map();
+  // The samples lie on the horizon grid, so their grid indices make a numeric key.
+  const keyOf = (x, z) => (x / HORIZON_GRID_STEP + 1e5) * 2e5 + z / HORIZON_GRID_STEP + 1e5;
   const height = (x, z) => {
-    const key = `${x},${z}`;
-    if (!heights.has(key)) heights.set(key, heightAt(x, z, seed, region));
-    return heights.get(key);
+    const key = keyOf(x, z);
+    let value = heights.get(key);
+    if (value === undefined) heights.set(key, value = heightAt(x, z, seed, region));
+    return value;
   };
   const point = (x, z) => {
-    const key = `${x},${z}`;
-    if (!points.has(key)) points.set(key, horizonVertex(x, z, height));
-    return points.get(key);
+    const key = keyOf(x, z);
+    let value = points.get(key);
+    if (value === undefined) points.set(key, value = horizonVertex(x, z, height));
+    return value;
   };
   return (x, z, output, offset) => {
     const step = HORIZON_GRID_STEP;

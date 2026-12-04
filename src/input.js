@@ -1,5 +1,5 @@
-import { createGamepadControls } from './gamepad-controls.js?v=horizon-3';
-import { createTouchStick } from './touch-stick.js?v=horizon-3';
+import { createGamepadControls } from './gamepad-controls.js?v=faster-1';
+import { createTouchStick } from './touch-stick.js?v=faster-1';
 
 // Combines keyboard, on-screen buttons, the touch stick, pointer look, and gamepads. Keys are
 // read through the player's bindings (`keys`, src/key-bindings.js) as actions.

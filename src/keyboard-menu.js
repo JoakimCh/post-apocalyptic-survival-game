@@ -1,4 +1,4 @@
-import { KEY_ACTIONS, RESERVED_KEYS, SLOTS_PER_ACTION, keyLabel } from './key-bindings.js?v=horizon-3';
+import { KEY_ACTIONS, RESERVED_KEYS, SLOTS_PER_ACTION, keyLabel } from './key-bindings.js?v=faster-1';
 
 // The menu's Keyboard tab: every action the keyboard drives, with two keys each. Click a key and
 // press the one wanted; Escape cancels and Backspace empties the slot. A key already used

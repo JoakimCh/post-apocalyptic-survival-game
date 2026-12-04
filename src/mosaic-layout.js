@@ -1,16 +1,24 @@
-import { MOUNTAIN_RIVER_DISTRICT, MOUNTAIN_RIVER_SEED } from './mountain-river-layout.js?v=horizon-3';
-import { riverClosesRoad } from './river-plan.js?v=horizon-3';
-import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=horizon-3';
+import { MOUNTAIN_RIVER_DISTRICT, MOUNTAIN_RIVER_SEED } from './mountain-river-layout.js?v=faster-1';
+import { riverClosesRoad } from './river-plan.js?v=faster-1';
+import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=faster-1';
 
 export const DISTRICT_SIZE = 3;
 const MERGED = 1;
 const PLAIN = 2;
 const RESERVOIR = 3;
 const MASSIF = 4;
-const districts = new Map();
+// Districts already worked out, per seed. Every terrain sample looks one up, so the
+// key is a number rather than a string built each time.
+const districtsBySeed = new Map();
 
 export function mosaicDistrictAt(dx, dz, seed) {
-  const key = `${seed},${dx},${dz}`;
+  let districts = districtsBySeed.get(seed);
+  if (!districts) {
+    if (districtsBySeed.size >= 8) districtsBySeed.clear();
+    districts = new Map();
+    districtsBySeed.set(seed, districts);
+  }
+  const key = (dx + 32768) * 65536 + dz + 32768;
   const cached = districts.get(key);
   if (cached) return cached;
   const pick = salt => randomAt(dx, dz, seed ^ salt);

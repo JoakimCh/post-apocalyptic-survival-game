@@ -1,5 +1,5 @@
-import { mosaicCellAt, mountainPassAt } from './mosaic-layout.js?v=horizon-3';
-import { RELIEF_STYLES, mountainRelief, noise, randomAt } from './terrain-noise.js?v=horizon-3';
+import { mosaicCellAt, mountainPassAt } from './mosaic-layout.js?v=faster-1';
+import { RELIEF_STYLES, mountainRelief, noise, randomAt } from './terrain-noise.js?v=faster-1';
 
 // The warp between world space and the Mosaic's region space. In region space the highways run
 // along whole numbers of REGION_SIZE; in the world they wind, and regions drift and bend.
@@ -96,30 +96,56 @@ export function cellReliefStyle(cellU, cellV, seed, uplift = cellUplift(cellU, c
   }
   return 'ranges';
 }
-const KEYS = Object.keys(RELIEF_STYLES.ranges);
+// The warp before the pass bends. Terrain sampling asks for it twice at each point (for the
+// region position and for the relief style), so the last answer is kept.
+let warpX = NaN;
+let warpZ = NaN;
+let warpSeed;
+let warpU = 0;
+let warpV = 0;
+function warp(x, z, seed) {
+  if (x !== warpX || z !== warpZ || seed !== warpSeed) {
+    warpU = (x + offsetU(x, z, seed)) / REGION_SIZE;
+    warpV = (z + offsetV(x, z, seed)) / REGION_SIZE;
+    warpX = x;
+    warpZ = z;
+    warpSeed = seed;
+  }
+}
+
+// Hold each cell's own style over its middle, then blend across its edges.
+const ease = t => smooth01((t - 0.3) / 0.4);
+// Runs for every terrain sample, so it allocates nothing but its result.
 export function reliefStyleAt(x, z, seed) {
-  const u = (x + offsetU(x, z, seed)) / REGION_SIZE - 0.5;
-  const v = (z + offsetV(x, z, seed)) / REGION_SIZE - 0.5;
+  warp(x, z, seed);
+  const u = warpU - 0.5;
+  const v = warpV - 0.5;
   const iu = Math.floor(u);
   const iv = Math.floor(v);
-  // Hold each cell's own style over its middle, then blend across its edges.
-  const ease = t => smooth01((t - 0.3) / 0.4);
   const tu = ease(u - iu);
   const tv = ease(v - iv);
-  const style = Object.fromEntries(KEYS.map(key => [key, 0]));
-  style.uplift = 0;
-  for (const [du, dv, weight] of [[0, 0, (1 - tu) * (1 - tv)], [1, 0, tu * (1 - tv)], [0, 1, (1 - tu) * tv], [1, 1, tu * tv]]) {
+  const style = { height: 0, sharpness: 0, spurs: 0, gullies: 0, mesa: 0, uplift: 0 };
+  for (let corner = 0; corner < 4; corner++) {
+    const du = corner & 1;
+    const dv = corner >> 1;
+    const weight = (du ? tu : 1 - tu) * (dv ? tv : 1 - tv);
     if (!weight) continue;
     const cell = cellRelief(iu + du, iv + dv, seed);
-    for (const key of KEYS) style[key] += cell.style[key] * weight;
+    const kind = cell.style;
+    style.height += kind.height * weight;
+    style.sharpness += kind.sharpness * weight;
+    style.spurs += kind.spurs * weight;
+    style.gullies += kind.gullies * weight;
+    style.mesa += kind.mesa * weight;
     style.uplift += cell.uplift * weight;
   }
   return style;
 }
 
 export function regionAtWorld(x, z, seed) {
-  const u = (x + offsetU(x, z, seed)) / REGION_SIZE;
-  const v = (z + offsetV(x, z, seed)) / REGION_SIZE;
+  warp(x, z, seed);
+  const u = warpU;
+  const v = warpV;
   const pass = mountainPassAt(u, v, seed);
   if (!pass) return { u, v };
   if (pass.acrossX) return { u, v: v - passBend(u, pass, seed) * bendWeight(v - pass.lane) };

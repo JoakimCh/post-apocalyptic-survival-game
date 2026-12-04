@@ -1,8 +1,8 @@
-import { MOUNTAIN_RIVER_COURSE, MOUNTAIN_RIVER_CROSSINGS, MOUNTAIN_RIVER_DISTRICT, MOUNTAIN_RIVER_PROFILE, MOUNTAIN_RIVER_SEED, MOUNTAIN_WATERFALLS } from './mountain-river-layout.js?v=horizon-3';
-import { mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=horizon-3';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=horizon-3';
-import { noise, saltedRandom } from './terrain-noise.js?v=horizon-3';
-import { PILOT_BRIDGE_CROSSINGS, PILOT_CLOSED_ROAD, PILOT_RIVER_SEED } from './river-road-layout.js?v=horizon-3';
+import { MOUNTAIN_RIVER_COURSE, MOUNTAIN_RIVER_CROSSINGS, MOUNTAIN_RIVER_DISTRICT, MOUNTAIN_RIVER_PROFILE, MOUNTAIN_RIVER_SEED, MOUNTAIN_WATERFALLS } from './mountain-river-layout.js?v=faster-1';
+import { mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=faster-1';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=faster-1';
+import { noise, saltedRandom } from './terrain-noise.js?v=faster-1';
+import { PILOT_BRIDGE_CROSSINGS, PILOT_CLOSED_ROAD, PILOT_RIVER_SEED } from './river-road-layout.js?v=faster-1';
 const INDEX_SIZE = 64;
 const COURSE_CLEARANCE = 420;
 const MAX_RIVERS = 2;
@@ -161,13 +161,19 @@ function courseGuides(seed, source, mouth, axis, cross, lane, bank, closedRoad) 
   return course;
 }
 
+// The highway segments the rivers take over, as numeric keys, per seed. Every terrain sample asks.
+const closedRoads = new Map();
+const closedKey = (acrossX, lane, start) => ((lane + 32768) * 65536 + start + 32768) * 2 + (acrossX ? 1 : 0);
 export function riverClosesRoad(u, v, acrossX, seed) {
-  const lane = Math.round(acrossX ? v : u);
-  const start = Math.floor(acrossX ? u : v);
-  for (const { closedRoad } of riverPlans(seed)) {
-    if (closedRoad?.acrossX === acrossX && closedRoad.lane === lane && closedRoad.start === start) return true;
+  let keys = closedRoads.get(seed);
+  if (!keys) {
+    keys = new Set(riverPlans(seed).filter(river => river.closedRoad)
+      .map(({ closedRoad }) => closedKey(closedRoad.acrossX, closedRoad.lane, closedRoad.start)));
+    if (closedRoads.size >= 12) closedRoads.clear();
+    closedRoads.set(seed, keys);
   }
-  return false;
+  if (!keys.size) return false;
+  return keys.has(closedKey(acrossX, Math.round(acrossX ? v : u), Math.floor(acrossX ? u : v)));
 }
 
 function findCrossings(points, seed, source, mouth, closedRoad, alongU) {
