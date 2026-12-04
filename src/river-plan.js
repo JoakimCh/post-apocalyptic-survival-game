@@ -1,7 +1,7 @@
-import { mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirDistance } from './mosaic-layout.js?v=rivers-5';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=rivers-5';
-import { noise } from './terrain-noise.js?v=rivers-5';
-import { PILOT_BRIDGE_CROSSINGS, PILOT_RIVER_SEED } from './river-road-layout.js?v=rivers-5';
+import { mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=rivers-6';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=rivers-6';
+import { noise, saltedRandom } from './terrain-noise.js?v=rivers-6';
+import { PILOT_BRIDGE_CROSSINGS, PILOT_CLOSED_ROAD, PILOT_RIVER_SEED } from './river-road-layout.js?v=rivers-6';
 const INDEX_SIZE = 256;
 const COURSE_CLEARANCE = 420;
 const MAX_RIVERS = 2;
@@ -30,11 +30,13 @@ export function riverPlans(seed) {
       mouth: mosaicDistrictAt(3, -3, seed).lake,
       course: pilotCourse,
       crossings: PILOT_BRIDGE_CROSSINGS,
+      closedRoad: PILOT_CLOSED_ROAD,
     }));
   }
   for (const candidate of courseCandidates(seed)) {
     if (rivers.length >= MAX_RIVERS) break;
-    if (rivers.some(river => usesLake(river, candidate.source) || usesLake(river, candidate.mouth))) continue;
+    if (rivers.some(river => usesLake(river, candidate.source) || usesLake(river, candidate.mouth) ||
+        nearbyRoadClosure(river.closedRoad, candidate.closedRoad))) continue;
     const route = buildCourse(seed, candidate);
     if (route && !rivers.some(river => coursesOverlap(river, route))) rivers.push(route);
   }
@@ -45,6 +47,11 @@ export function riverPlans(seed) {
 
 function usesLake({ source, mouth }, lake) {
   return [source, mouth].some(({ cellU, cellV }) => cellU === lake.cellU && cellV === lake.cellV);
+}
+
+// Parallel closures on the same block could remove one another's detours.
+function nearbyRoadClosure(a, b) {
+  return a && b && a.start === b.start && Math.abs(a.lane - b.lane) <= 1;
 }
 
 function coursesOverlap(a, b) {
@@ -79,35 +86,72 @@ function courseCandidates(seed) {
         if (offset > 0.5) continue;
         const roll = noise(source.u, mouth.v, seed ^ 0x45d3a);
         const bank = lane + side * (0.16 + 0.06 * roll);
-        const course = [];
-        for (let v = source.v + 0.25; v < mouth.v; v += 0.25) {
-          const inlet = Math.min(1, (v - source.v) / 0.58);
-          const outlet = Math.min(1, (mouth.v - v) / 0.58);
-          const meander = bank + 0.055 * (noise(v * 0.93, lane, seed ^ 0x92c0a) - 0.5);
-          const u = mix(mix(source.u, meander, inlet), mouth.u, 1 - outlet);
-          course.push([u, v]);
-        }
         const score = 1.5 * run + 2 * offset - 0.04 * drop + roll;
-        candidates.push({ source, mouth, course, score });
+        const closedRoad = chooseValleyRoad(seed, lane, source, mouth);
+        const guides = closed => courseGuides(seed, source, mouth, lane, bank, closed);
+        candidates.push({ source, mouth, course: guides(null), score });
+        if (closedRoad) candidates.push({ source, mouth, course: guides(closedRoad), closedRoad, score: score - 0.06 });
       }
     }
   }
   return candidates.sort((a, b) => a.score - b.score);
 }
 
-function findCrossings(points, seed, source, mouth) {
+function chooseValleyRoad(seed, lane, source, mouth) {
+  let best = 0.48;
+  let selected = null;
+  for (let start = Math.ceil(source.v + 0.72); start + 1 <= mouth.v - 0.72; start++) {
+    if (!mosaicBaseRoadOpen(lane, start + 0.5, false, seed)) continue;
+    // Only replace a highway if traffic can use three sides of an adjacent cell.
+    const detour = [-1, 1].some(side =>
+      mosaicBaseRoadOpen(lane + side * 0.5, start, true, seed) &&
+      mosaicBaseRoadOpen(lane + side, start + 0.5, false, seed) &&
+      mosaicBaseRoadOpen(lane + side * 0.5, start + 1, true, seed));
+    if (!detour) continue;
+    const roll = saltedRandom(lane, start, seed, 0x81f4e);
+    if (roll <= best) continue;
+    best = roll;
+    selected = { lane, start };
+  }
+  return selected;
+}
+
+function courseGuides(seed, source, mouth, lane, bank, closedRoad) {
+  const course = [];
+  for (let v = source.v + 0.25; v < mouth.v; v += 0.25) {
+    const fromLake = Math.min(1, (v - source.v) / 0.58);
+    const toLake = Math.min(1, (mouth.v - v) / 0.58);
+    const meander = bank + 0.055 * (noise(v * 0.93, lane, seed ^ 0x92c0a) - 0.5);
+    let u = mix(mix(source.u, meander, fromLake), mouth.u, 1 - toLake);
+    if (closedRoad && v > closedRoad.start && v < closedRoad.start + 1) {
+      // Approach the valley centre between junctions and return to the bank by the next crossing.
+      u = mix(u, closedRoad.lane, Math.sin(Math.PI * (v - closedRoad.start)) ** 2);
+    }
+    course.push([u, v]);
+  }
+  return course;
+}
+
+export function riverClosesRoad(u, v, acrossX, seed) {
+  if (acrossX) return false;
+  return riverPlans(seed).some(({ closedRoad }) =>
+    closedRoad && closedRoad.lane === Math.round(u) && closedRoad.start === Math.floor(v));
+}
+
+function findCrossings(points, seed, source, mouth, closedRoad) {
   const crossings = [];
   for (const [i, b] of points.entries()) {
     const { u, v } = b;
     const cell = mosaicCellAt(u, v, seed);
     if (cell.massif || cell.pass || cell.traverse || (cell.lake && cell.lake !== source && cell.lake !== mouth)) return null;
-    if (cell.lake !== source && cell.lake !== mouth && Math.abs(u - Math.round(u)) < 0.06) return null;
+    if (Math.abs(u - Math.round(u)) < 0.06 && cell.lake !== source && cell.lake !== mouth &&
+        !(closedRoad && Math.round(u) === closedRoad.lane && Math.floor(v) === closedRoad.start)) return null;
     const a = points[i - 1];
     if (!a) continue;
     const lane = Math.floor(b.v);
     if (a.v >= lane) continue;
     const cross = mix(a.u, b.u, (lane - a.v) / (b.v - a.v));
-    if (!mosaicRoadOpen(cross, lane, true, seed)) continue;
+    if (!mosaicBaseRoadOpen(cross, lane, true, seed)) continue;
     const clearance = Math.abs(cross - Math.round(cross));
     const angle = Math.abs(b.v - a.v) / Math.hypot(b.u - a.u, b.v - a.v);
     if (clearance < 0.13 || angle < 0.7) return null;
@@ -116,7 +160,7 @@ function findCrossings(points, seed, source, mouth) {
   return crossings.length ? crossings : null;
 }
 
-function buildCourse(seed, { source, mouth, course, crossings }) {
+function buildCourse(seed, { source, mouth, course, crossings, closedRoad = null }) {
   const guides = [[source.u, source.v], ...course, [mouth.u, mouth.v]];
   const points = [{ u: source.u, v: source.v, ...worldAtRegion(source.u, source.v, seed), along: 0 }];
   function curve(a, b, c, d, t) {
@@ -137,7 +181,7 @@ function buildCourse(seed, { source, mouth, course, crossings }) {
       points.push({ u, v, x, z, along: previous.along + Math.hypot(x - previous.x, z - previous.z) });
     }
   }
-  crossings ??= findCrossings(points, seed, source, mouth);
+  crossings ??= findCrossings(points, seed, source, mouth, closedRoad);
   if (!crossings) return null;
   const outlet = points.findLast(p => reservoirDistance(p.u, p.v, source, seed) < 0.93).along;
   const inlet = points.find(p => reservoirDistance(p.u, p.v, mouth, seed) < 0.93).along;
@@ -168,7 +212,7 @@ function buildCourse(seed, { source, mouth, course, crossings }) {
     minU: Math.min(...points.map(p => p.u)), maxU: Math.max(...points.map(p => p.u)),
     minV: Math.min(...points.map(p => p.v)), maxV: Math.max(...points.map(p => p.v)),
   };
-  return { points, bounds, source, mouth, crossings, index };
+  return { points, bounds, source, mouth, crossings, closedRoad, index };
 }
 
 export function riverAt(x, z, seed) {

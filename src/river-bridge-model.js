@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { heightAt } from './terrain.js?v=rivers-5';
-import { railSpan } from './road-vehicles.js?v=rivers-5';
-import { riverBridges } from './river-bridge.js?v=rivers-5';
+import { heightAt } from './terrain.js?v=rivers-6';
+import { railSpan } from './road-vehicles.js?v=rivers-6';
+import { riverBridges } from './river-bridge.js?v=rivers-6';
 
 export function addRiverBridges(scene, seed) {
   const bridges = riverBridges(seed);

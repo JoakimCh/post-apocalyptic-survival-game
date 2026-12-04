@@ -1,5 +1,5 @@
-import { riverRoadClosed } from './river-road-layout.js?v=rivers-5';
-import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=rivers-5';
+import { riverClosesRoad } from './river-plan.js?v=rivers-6';
+import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=rivers-6';
 
 export const DISTRICT_SIZE = 3;
 const MERGED = 1;
@@ -129,7 +129,11 @@ export function mosaicCellAt(u, v, seed) {
 }
 
 export function mosaicRoadOpen(u, v, acrossX, seed) {
-  if (riverRoadClosed(u, v, acrossX, seed)) return false;
+  return mosaicBaseRoadOpen(u, v, acrossX, seed) && !riverClosesRoad(u, v, acrossX, seed);
+}
+
+// River planning reads the pre-existing network before assigning any closures.
+export function mosaicBaseRoadOpen(u, v, acrossX, seed) {
   const cell = mosaicCellAt(u, v, seed);
   return cell.pass?.acrossX === acrossX ||
     (acrossX ? Math.round(v) !== cell.missingV : Math.round(u) !== cell.missingU);

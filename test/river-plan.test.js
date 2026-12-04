@@ -127,3 +127,16 @@ test('the default and alternate worlds use distinct lakes for each river', () =>
     }
   }
 });
+
+test('a generated river can take over a highway while leaving a connected detour', () => {
+  const seed = 20261202;
+  const { closedRoad } = riverPlans(seed).find(river => river.closedRoad);
+  const { lane, start } = closedRoad;
+  assert.equal(mosaicRoadOpen(lane, start + 0.5, false, seed), false);
+  const { x, z } = worldAtRegion(lane, start + 0.5, seed);
+  assert.ok(terrainAt(x, z, seed, createWorldDefinition(seed)).submerged);
+  const end = { u: lane, v: start + 1 };
+  const route = planRoadRoute(nearestRoad({ u: lane, v: start }, seed), waypointRoads(end, seed), seed);
+  assert.deepEqual(route.at(-1), end);
+  assert.ok(route.some(point => point.u !== lane));
+});
