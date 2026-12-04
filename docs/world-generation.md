@@ -32,7 +32,7 @@ A future creator format can supply this same world definition with a selected se
 6. Generate reusable material textures (asphalt, soil, rock, concrete, metal, wood) with seeded algorithms.
 7. Stream local detail by chunk while keeping regional features consistent across boundaries.
 
-Tunnels, bunkers, interiors, simulated historical decay, and persistent player modifications are longer-term proposals. Cave representation and generation parameters remain open.
+Rail tunnels use openings and a separate interior mesh. Bunkers, natural caves, simulated historical decay, and persistent player modifications remain longer-term proposals.
 
 ## First milestone acceptance
 - Launch in a browser and fly around a generated landscape.
