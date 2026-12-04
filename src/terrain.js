@@ -1,15 +1,15 @@
-import { bridgeAtRegion } from './river-bridge.js?v=hairpin-5';
-import { riverAt, riverClosesRoad } from './river-plan.js?v=hairpin-5';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=hairpin-5';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=hairpin-5';
-import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=hairpin-5';
-import { projectRidgeRoad, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=hairpin-5';
-import { pointToStreet } from './city-plan.js?v=hairpin-5';
-import { citiesNear } from './world-definition.js?v=hairpin-5';
+import { bridgeAtRegion } from './river-bridge.js?v=hairpin-6';
+import { riverAt, riverClosesRoad } from './river-plan.js?v=hairpin-6';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=hairpin-6';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=hairpin-6';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=hairpin-6';
+import { projectRidgeRoad, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=hairpin-6';
+import { pointToStreet } from './city-plan.js?v=hairpin-6';
+import { citiesNear } from './world-definition.js?v=hairpin-6';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
-export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=hairpin-5';
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=hairpin-6';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;
@@ -467,6 +467,12 @@ export function heightAt(x, z, seed, region) {
   return terrainAt(x, z, seed, region).height;
 }
 
+// Steep ground right beside a road: the bank blasted out of the slope when the road was built,
+// or the rubble pushed over its edge. Both are fresh rock, not yet weathered or varnished.
+function roadCut(terrain, steepness) {
+  return (1 - blend(ROAD_BED_HALF_WIDTH + 4, ROAD_BED_HALF_WIDTH + 16, terrain.roadDistance)) * blend(0.2, 0.42, steepness);
+}
+
 export function surfaceAt(x, z, seed, terrain, normalY) {
   const grain = noise(x / 148, z / 148, seed ^ 0x83921);
   const patch = noise(x / 39, z / 39, seed ^ 0x140fc);
@@ -474,7 +480,7 @@ export function surfaceAt(x, z, seed, terrain, normalY) {
   // Bare rock on steep faces, in broken outcrops rather than one clean threshold.
   const outcrop = blend(0.3, 0.75, noise(x / 23, z / 31, seed ^ 0x4d2b9));
   const rock = Math.max(blend(0.035 - 0.02 * outcrop, 0.19 - 0.04 * outcrop, steepness),
-    blend(0.44, 0.81, terrain.upland) * blend(0.29, 0.67, grain));
+    blend(0.44, 0.81, terrain.upland) * blend(0.29, 0.67, grain), 0.8 * roadCut(terrain, steepness));
   const talus = blend(0.18, 0.53, terrain.upland) * (1 - blend(0.60, 0.90, terrain.upland)) *
     blend(0.42, 0.74, patch) * 0.6;
   // Wind-blown sand only settles on the flats. A mountainside sheds it, and its slopes are stony
@@ -531,11 +537,15 @@ export function groundColor(x, z, seed, terrain, normalY, out, offset = 0, norma
     const along = x * downX + z * downZ;
     varnish = blend(0.5, 0.78, noise(across / 15, along / 95, seed ^ 0x6a3d5)) * blend(0.1, 0.3, 1 - normalY);
   }
-  const rockShade = (0.82 + 0.36 * noise(x / 47, z / 53, seed ^ 0x1f7c4)) * (1 - 0.42 * varnish);
+  const fresh = roadCut(terrain, 1 - normalY);
+  varnish *= 1 - fresh;
+  const rockShade = (0.82 + 0.36 * noise(x / 47, z / 53, seed ^ 0x1f7c4)) * (1 - 0.42 * varnish) * (1 + 0.16 * fresh);
   // Stony slopes vary too: fresher, paler scree below the cliffs and older, darker cover elsewhere.
   const stoneShade = 0.82 + 0.34 * noise(x / 38, z / 41, seed ^ 0x58e12);
   for (let channel = 0; channel < 3; channel++) {
-    const rockTint = mix(mix(1, [1.28, 0.96, 0.78][channel], red), [0.62, 0.6, 0.6][channel], dark);
+    // A fresh cut shows the paler stone under the weathered skin.
+    const rockTint = mix(mix(mix(1, [1.28, 0.96, 0.78][channel], red), [0.62, 0.6, 0.6][channel], dark),
+      [1.06, 1.0, 0.9][channel], 0.55 * fresh);
     out[offset + channel] = tone * (openGround * mix(palette.hardpan[channel], palette.sand[channel], looseSand) +
       gravel * stoneShade * palette.gravel[channel] +
       rock * bedTone * rockTint * rockShade * palette.rock[channel] + scrub * palette.scrub[channel]);

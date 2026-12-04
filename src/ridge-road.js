@@ -1,5 +1,5 @@
-import { mountainRelief, saltedRandom } from './terrain-noise.js?v=hairpin-5';
-import { REGION_SIZE, reliefStyleAt, worldAtRegion } from './region-warp.js?v=hairpin-5';
+import { mountainRelief, saltedRandom } from './terrain-noise.js?v=hairpin-6';
+import { REGION_SIZE, reliefStyleAt, worldAtRegion } from './region-warp.js?v=hairpin-6';
 
 const plans = new WeakMap();
 const lerp = (a, b, t) => a + (b - a) * t;

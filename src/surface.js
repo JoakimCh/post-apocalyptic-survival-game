@@ -1,10 +1,10 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=hairpin-5';
-import { applyLantern } from './lantern.js?v=hairpin-5';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=hairpin-6';
+import { applyLantern } from './lantern.js?v=hairpin-6';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=hairpin-5';
-import { terrainDistanceFade } from './terrain-fade.js?v=hairpin-5';
-import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=hairpin-5';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=hairpin-5';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=hairpin-6';
+import { terrainDistanceFade } from './terrain-fade.js?v=hairpin-6';
+import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=hairpin-6';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=hairpin-6';
 
 function createSurfacePattern(seed, variant) {
   const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);
@@ -152,11 +152,12 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
           // Full width, or one lane: lateral runs from the centre line out across the patched lane.
           float lateral = repairSide < 0.33 ? abs(across) : across * (repairSide < 0.66 ? 1.0 : -1.0);
           float alongAA = clamp(fwidth(along), 0.04, 1.4);
-          float repair = roadRandom(repairKey) < 0.30 && junctionClearance > 9.0
+          float repair = roadRandom(repairKey) < 0.22 && junctionClearance > 9.0
             ? smoothstep(-alongAA, alongAA, repairAlong) * (1.0 - smoothstep(repairLength - alongAA, repairLength + alongAA, repairAlong)) *
               smoothstep(-0.15 - edgeAA, -0.15 + edgeAA, lateral) * (1.0 - smoothstep(3.85 - edgeAA, 3.85 + edgeAA, lateral))
             : 0.0;
-          pavement = mix(pavement, vec3(0.098, 0.094, 0.089) + vec3((aggregate - 0.5) * 0.03), repair);
+          // A patch is darker than the worn road round it, but has greyed in the sun too.
+          pavement = mix(pavement, pavement * 0.84 + vec3((aggregate - 0.5) * 0.03), repair);
 
           // Thermal cracks across the road every dozen metres or so, some sealed with tar, and a
           // crack that follows the centre joint in places. They fade before they could shimmer.

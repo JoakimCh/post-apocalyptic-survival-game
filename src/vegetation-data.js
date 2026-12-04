@@ -1,6 +1,6 @@
-import { roadsideClearing } from './roadside-sites.js?v=hairpin-5';
-import { scatterGroundCover } from './ground-cover.js?v=hairpin-5';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=hairpin-5';
+import { roadsideClearing } from './roadside-sites.js?v=hairpin-6';
+import { scatterGroundCover } from './ground-cover.js?v=hairpin-6';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=hairpin-6';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
@@ -48,7 +48,7 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
       const slopeFoot = smoothstep(0.03, 0.12, terrain.upland) * (1 - smoothstep(0.4, 0.65, terrain.upland));
       const boulderChance = (0.004 + 0.10 * rock + 0.13 * slopeFoot + 0.05 * gravel * slopeFoot) *
         (1 - terrain.site) * (1 - terrain.wash);
-      if (sample(0x95269) < 0.035 + 0.53 * gravel + 0.44 * rock * (1 - rock) + 0.3 * washBed) {
+      if (sample(0x95269) < 0.035 + 0.53 * gravel + 0.44 * rock * (1 - rock) + 0.3 * washBed + 0.18 * slopeFoot) {
         const sizeRoll = sample(0x61b56);
         const scale = sample(0x851de) < boulderChance
           ? 2.8 + 3.8 * sizeRoll
