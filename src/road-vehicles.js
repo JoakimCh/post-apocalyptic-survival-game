@@ -1,13 +1,13 @@
-import { bridgeAtRegion, bridgeDeckHeight } from './river-bridge.js?v=rail-route-4';
-import { roadsideBlocksMove } from './roadside-sites.js?v=rail-route-4';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=rail-route-4';
-import { ridgeRoadPlan, ridgeRoadPointAt } from './ridge-road.js?v=rail-route-4';
+import { bridgeAtRegion, bridgeDeckHeight } from './river-bridge.js?v=crossing-5';
+import { roadsideBlocksMove } from './roadside-sites.js?v=crossing-5';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=crossing-5';
+import { ridgeRoadPlan, ridgeRoadPointAt } from './ridge-road.js?v=crossing-5';
 import {
   CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, heightAt,
   raisedRoad, randomAt, regionAtWorld, worldAtRegion,
-} from './terrain.js?v=rail-route-4';
+} from './terrain.js?v=crossing-5';
 
-import { TOP_SPEED } from './drivetrain.js?v=rail-route-4';
+import { TOP_SPEED } from './drivetrain.js?v=crossing-5';
 
 const SLOTS_PER_ROAD = 8;
 export const CAR_WIDTH = 1.8;

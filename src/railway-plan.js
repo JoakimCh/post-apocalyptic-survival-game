@@ -1,7 +1,7 @@
-import { randomAt } from './terrain-noise.js?v=rail-route-4';
-import { railPose, railwayIndex } from './railway-layout.js?v=rail-route-4';
-import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=rail-route-4';
-import { worldCities } from './world-definition.js?v=rail-route-4';
+import { randomAt } from './terrain-noise.js?v=crossing-5';
+import { railPose, railwayIndex } from './railway-layout.js?v=crossing-5';
+import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=crossing-5';
+import { worldCities } from './world-definition.js?v=crossing-5';
 
 const PLATFORM_HALF = 58;
 export const RAIL_MAX_GRADE = 0.025;
@@ -266,6 +266,25 @@ function keepClearOfRoads(points, seed) {
   return filled.map((p, i) => ({ ...p, s: i ? along += distance(filled[i - 1], p) : 0 }));
 }
 
+// Whether a road crossing lies near a junction of any kind: grid crossroads, a side road or a
+// ramp joining. Round a plain crossing a circle meets the road twice; round a junction three
+// or more times.
+function nearJunction(center, sample) {
+  for (let radius = 40; radius <= JUNCTION_CLEARANCE; radius += 65) {
+    const count = Math.ceil(2 * Math.PI * radius / 9);
+    let roads = 0;
+    let previous = sample(pointFrom(center, radius, 0)).roadDistance < 5.5;
+    for (let k = 1; k <= count; k++) {
+      const angle = 2 * Math.PI * k / count;
+      const onRoad = sample(pointFrom(center, radius * Math.cos(angle), radius * Math.sin(angle))).roadDistance < 5.5;
+      if (onRoad && !previous) roads++;
+      previous = onRoad;
+    }
+    if (roads >= 3) return true;
+  }
+  return false;
+}
+
 function setProfile(points, sample, stations) {
   const terrain = points.map(sample);
   const target = points.map((point, i) => {
@@ -325,38 +344,57 @@ function setProfile(points, sample, stations) {
   // stays up and bridges it, with the road passing underneath untouched. Near the road's level it
   // comes down to cross flush, so the road keeps its own grade instead of being lifted to the
   // track. Far below the road it passes under in a short bore.
+  const roads = [];
   for (let i = 0; i < points.length; i++) {
     if (terrain[i].roadDistance >= 9 || terrain[i].submerged) continue;
     let last = i;
     while (last + 1 < points.length && terrain[last + 1].roadDistance < 9 && !terrain[last + 1].submerged) last++;
-    let above = -Infinity, below = Infinity, road = -Infinity;
+    let above = -Infinity, below = Infinity, top = -Infinity;
     for (let j = i; j <= last; j++) {
       const rise = free[j] - terrain[j].height;
       above = Math.max(above, rise);
       below = Math.min(below, rise);
-      road = Math.max(road, terrain[j].height);
+      top = Math.max(top, terrain[j].height);
     }
     // A level crossing beside a junction would leave drivers waiting for trains in the middle
     // of the junction, so there the line is carried over the road on a bank, as a planned line is.
-    let junction = Infinity;
-    for (let j = i; j <= last; j++) {
-      const { u, v } = terrain[j];
-      junction = Math.min(junction, Math.hypot(u - Math.round(u), v - Math.round(v)) * REGION_SIZE);
-    }
     const street = terrain.slice(i, last + 1).some(ground => ground.street);
-    const lift = above > 2.5 || (!street && junction < JUNCTION_CLEARANCE && below > -5.8);
-    for (let j = i; j <= last; j++) {
-      if (points[j].station) continue;
-      if (lift) required[j] = Math.max(required[j], road + 6.8);
-      else if (below > -5.8) {
-        required[j] = Math.max(required[j], terrain[j].height - 0.15);
-        ceiling[j] = terrain[j].height + 0.15;
-        target[j] = terrain[j].height;
-      }
-    }
+    const lift = above > 2.5 || (!street && below > -5.8 && nearJunction(points[(i + last) >> 1], sample));
+    roads.push({ first: i, last, top, lift, flush: !lift && below > -5.8 });
     i = last;
   }
-  const heights = solve(required, ceiling);
+  const baseTarget = [...target];
+  let heights = free;
+  for (let round = 0; round < 4; round++) {
+    const floor = [...required], cap = [...ceiling];
+    for (const road of roads) {
+      for (let j = road.first; j <= road.last; j++) {
+        if (points[j].station) continue;
+        target[j] = baseTarget[j];
+        if (road.lift) floor[j] = Math.max(floor[j], road.top + 6.8);
+        else if (road.flush) {
+          floor[j] = Math.max(floor[j], terrain[j].height - 0.15);
+          cap[j] = terrain[j].height + 0.15;
+          target[j] = terrain[j].height;
+        }
+      }
+    }
+    heights = solve(floor, cap);
+    // A crossing the grade limit could not bring down to the road, because a bridge or a river
+    // nearby holds the line up, is bridged too rather than lifting the road to the track.
+    let changed = false;
+    for (const road of roads) {
+      if (!road.flush) continue;
+      let rise = -Infinity;
+      for (let j = road.first; j <= road.last; j++) rise = Math.max(rise, heights[j] - terrain[j].height);
+      if (rise > 1) {
+        road.flush = false;
+        road.lift = true;
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
   for (const [i, point] of points.entries()) {
     const ground = terrain[i];
     point.y = heights[i];
@@ -474,6 +512,19 @@ function railwayBridges(seed, points, sample) {
   return spans;
 }
 
+function streetHeading(center, sample) {
+  const count = 48, radius = 13;
+  const onRoad = Array.from({ length: count }, (_, k) => {
+    const angle = 2 * Math.PI * k / count;
+    return sample(pointFrom(center, radius * Math.sin(angle), radius * Math.cos(angle))).roadDistance < 3;
+  });
+  const start = onRoad.findIndex((road, k) => road && !onRoad[(k + count - 1) % count]);
+  if (start < 0) return null;
+  let end = start;
+  while (onRoad[(end + 1) % count] && end - start < count) end++;
+  return 2 * Math.PI * ((start + end) / 2) / count;
+}
+
 export function planRailway(world) {
   const { seed } = world;
   const sampled = new Map();
@@ -521,7 +572,15 @@ export function planRailway(world) {
       const next = points[++i], ground = sample(next);
       if (ground.roadDistance < land.roadDistance) { best = next; land = ground; }
     }
-    if (land.street || land.roadDistance > 3.1 || !land.openU && !land.openV) continue;
+    if (land.roadDistance > 3.1) continue;
+    if (land.street) {
+      // Town streets do not follow the highway grid: find the street's direction from where it
+      // leaves a small circle round the crossing.
+      const yaw = streetHeading(best, sample);
+      if (yaw !== null) crossings.push({ x: best.x, z: best.z, yaw, street: true });
+      continue;
+    }
+    if (!land.openU && !land.openV) continue;
     const { u, v, openU, openV } = land;
     const acrossX = openV && (!openU || Math.abs(v - Math.round(v)) < Math.abs(u - Math.round(u)));
     const du = acrossX ? 12 / REGION_SIZE : 0, dv = acrossX ? 0 : 12 / REGION_SIZE;

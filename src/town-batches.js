@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=rail-route-4';
-import { buildingFinishes, createModularBuilding } from './modular-building.js?v=rail-route-4';
-import { masonryTints, shade } from './roadside-models.js?v=rail-route-4';
-import { roadsideBuildingHeight, sitePoint } from './roadside-sites.js?v=rail-route-4';
-import { randomAt } from './terrain-noise.js?v=rail-route-4';
-import { HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=rail-route-4';
+import { buildingSurfaceMaterial } from './building-textures.js?v=crossing-5';
+import { buildingFinishes, createModularBuilding } from './modular-building.js?v=crossing-5';
+import { masonryTints, shade } from './roadside-models.js?v=crossing-5';
+import { roadsideBuildingHeight, sitePoint } from './roadside-sites.js?v=crossing-5';
+import { randomAt } from './terrain-noise.js?v=crossing-5';
+import { HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=crossing-5';
 
 // The buildings of each settlement, drawn as one BatchedMesh per surface material. Each design
 // (a shared pool design, or a one-off building) is stored once and drawn as a copy per lot, with

@@ -1,5 +1,5 @@
-import { createGamepadControls } from './gamepad-controls.js?v=rail-route-4';
-import { createTouchStick } from './touch-stick.js?v=rail-route-4';
+import { createGamepadControls } from './gamepad-controls.js?v=crossing-5';
+import { createTouchStick } from './touch-stick.js?v=crossing-5';
 
 // Combines keyboard, on-screen buttons, the touch stick, pointer look, and gamepads. Keys are
 // read through the player's bindings (`keys`, src/key-bindings.js) as actions.

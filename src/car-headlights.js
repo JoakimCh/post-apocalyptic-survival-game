@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { smoothstep } from './world-time.js?v=rail-route-4';
+import { smoothstep } from './world-time.js?v=crossing-5';
 
 export function headlightStrength(sunY, driving) {
   return driving ? 1 - smoothstep(-0.20, 0.065, sunY) : 0;

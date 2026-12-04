@@ -1,6 +1,6 @@
-import { roadsideClearing } from './roadside-sites.js?v=rail-route-4';
-import { scatterGroundCover } from './ground-cover.js?v=rail-route-4';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=rail-route-4';
+import { roadsideClearing } from './roadside-sites.js?v=crossing-5';
+import { scatterGroundCover } from './ground-cover.js?v=crossing-5';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=crossing-5';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;

@@ -1,7 +1,7 @@
-import { bridgePoint, masonryArch, throughTruss } from './bridge-structures.js?v=rail-route-4';
+import { bridgePoint, masonryArch, throughTruss } from './bridge-structures.js?v=crossing-5';
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE, stationPlatformSide } from './railway-layout.js?v=rail-route-4';
+import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE, stationPlatformSide } from './railway-layout.js?v=crossing-5';
 
 const SECTION_LENGTH = 230;
 const SLEEPER_SPACING = 0.72;
@@ -312,7 +312,7 @@ export function createRailwayScene(scene, plan, groundAt, prepare) {
     }
     // Faded paint on the road: a stop line on each approach and the warning cross before it.
     const paint = 0xcfc8b4;
-    for (const approach of [-1, 1]) {
+    for (const approach of crossing.street ? [] : [-1, 1]) {
       const mark = (along, side, w, d, turn = 0) => {
         const x = crossing.x + Math.cos(crossing.yaw) * side + Math.sin(crossing.yaw) * along;
         const z = crossing.z - Math.sin(crossing.yaw) * side + Math.cos(crossing.yaw) * along;

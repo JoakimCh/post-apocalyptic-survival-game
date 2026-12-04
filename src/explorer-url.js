@@ -1,4 +1,4 @@
-import { PRESETS } from './world-time.js?v=rail-route-4';
+import { PRESETS } from './world-time.js?v=crossing-5';
 
 export const MIN_DRAW_RADIUS = 2;
 export const MAX_DRAW_RADIUS = 24;

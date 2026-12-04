@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=rail-route-4';
-import { buildingFinishes, createModularBuilding, modularStoreyHeights, STOREY_HEIGHT } from './modular-building.js?v=rail-route-4';
-import { randomAt } from './terrain-noise.js?v=rail-route-4';
+import { buildingSurfaceMaterial } from './building-textures.js?v=crossing-5';
+import { buildingFinishes, createModularBuilding, modularStoreyHeights, STOREY_HEIGHT } from './modular-building.js?v=crossing-5';
+import { randomAt } from './terrain-noise.js?v=crossing-5';
 
 // A standalone benchmark for drawing a town of modular buildings on flat ground, with no world.
 // The same buildings are drawn in several ways and the camera flies one fixed route for each:
