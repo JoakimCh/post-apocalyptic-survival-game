@@ -244,6 +244,15 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 }
 #photo-link[hidden] { display: none; }
 #photo-status:not(:empty) { display: block; margin-top: 4px; }
+#photo-place:not(:empty) {
+  display: block;
+  max-width: 34em;
+  margin-top: 4px;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  opacity: 0.85;
+  user-select: text;
+}
 #benchmark-panel { padding: 8px 12px; }
 #benchmark-status { margin: 0 0 6px; }
 #benchmark-progress, #benchmark-report {

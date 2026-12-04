@@ -1,17 +1,17 @@
-import { railwayAt } from './railway-layout.js?v=horizon-1';
-import { railGround } from './railway-terrain.js?v=horizon-1';
-import { bridgeAtRegion } from './river-bridge.js?v=horizon-1';
-import { RIVER_SURFACE_OVERLAP, riverAt, riverClosesRoad } from './river-plan.js?v=horizon-1';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=horizon-1';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=horizon-1';
-import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=horizon-1';
-import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=horizon-1';
-import { pointToStreet } from './city-plan.js?v=horizon-1';
-import { citiesNear } from './world-definition.js?v=horizon-1';
+import { railwayAt } from './railway-layout.js?v=horizon-2';
+import { railGround } from './railway-terrain.js?v=horizon-2';
+import { bridgeAtRegion } from './river-bridge.js?v=horizon-2';
+import { RIVER_SURFACE_OVERLAP, riverAt, riverClosesRoad } from './river-plan.js?v=horizon-2';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=horizon-2';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=horizon-2';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=horizon-2';
+import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=horizon-2';
+import { pointToStreet } from './city-plan.js?v=horizon-2';
+import { citiesNear } from './world-definition.js?v=horizon-2';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
-export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=horizon-1';
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=horizon-2';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;

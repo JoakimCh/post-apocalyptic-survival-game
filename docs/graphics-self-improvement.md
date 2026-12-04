@@ -1,41 +1,45 @@
 # Graphics self-improvement loop
 
-When Joakim says **“try the self-improvement loop”**, run a visual review of the current game build. Find something concrete worth improving, explain what you saw, and discuss what to change with him. The loop also starts when he shares a screenshot or an explorer link for graphics feedback.
+A visual review of the current build: look at the game, find something concrete that looks wrong or could look better, fix it or bring it to Joakim, and check the result. It starts when Joakim asks for a self-improvement pass, or shares a screenshot or explorer link for graphics feedback.
 
-## Start from the game or a shared view
+Visual improvements that cost little can go straight in, with a report afterwards. Ask first only when a change would make the graphics worse somewhere, or cost performance through heavy or unnecessary work.
+
+## Start from what Joakim sees
 
 | Starting point | First action |
 | --- | --- |
-| “Try the self-improvement loop” | Open the current explorer, pick relevant viewpoints, and capture the screenshots yourself. Look at more than one angle or distance before drawing a conclusion. |
-| Explorer link | Reproduce the linked view first. Use it as the reference while checking nearby angles or settings to isolate what causes the visible issue. |
-| Screenshot | Review the image as supplied. Call out observations you can make from the image and which possible causes you still need to verify in-game. Recreate the view when the scene and settings can be identified. |
+| A request for a pass | Capture your own views: several places, angles and distances, at ground level as well as from the air. |
+| Explorer link | Open the link exactly, with its draw distance, before trying other angles. |
+| Screenshot | Read the place line in the photo controls (below), or the map's cell label, and recreate the view. Say what you can see in the image and what you still need to check in the game. |
 
-Use the current GitHub Pages build when reviewing what Joakim sees on his phone. Use a local browser session for a branch or a before-and-after comparison. The explorer already restores the seed, camera position and angle, time, weather, and both draw distances from its URL. On a clean review run, wait for the terrain around the view to load and check for rendering errors before capturing. When investigating a loading artifact, capture the transition as well as the settled view.
+Joakim plays on a phone, often with a short terrain distance. A link with a position but no `draw` uses 4 chunks (512 m), and the first visit with no link uses 16 (2 km). Review at the short distances too: much of what a phone shows comes from the distant layers beyond the streamed terrain.
 
-## Capture a small, varied set
+## Check the camera before judging a frame
 
-Keep a few repeatable reference views and add a fresh viewpoint or seed as needed. Start with views like these.
+A photo-mode camera can sit inside a hill, and the inside of the terrain looks broken: long beams of ground across the sky, floating sheets, sheer walls. Before calling anything a bug, check that the camera is above the ground. The place line gives the height over the ground. In scripts, compare the camera's `y` with `terrainAt(x, z, seed, region).height`.
+
+The opposite mistake is worse. If Joakim says something looks broken, believe it and find the cause rather than explaining it away. Something can be "by design" and still look wrong: a flat brown distant layer was the design until sharper mountains made it stand out.
+
+## Photo mode
+
+**Photo mode** (in the menu) freezes the camera and time and hides the flight HUD. Its controls show a place line: position, height over the ground, heading, map cell, terrain distance, seed and build. A screenshot that includes the controls can be replayed from that line. **Copy link** copies a link to the frozen view. **Hide controls** clears the screen for a clean picture; tap the landscape or press Escape to bring the controls back.
+
+## Captures
+
+Render views in a local browser with Playwright through the local server, as in [the test pages note](../AGENTS.md). Wait for the terrain to load, and stop any old server first so it does not serve stale files. Useful views:
 
 | View | Look for |
 | --- | --- |
-| Valley wash from low altitude | Distinct sand and gravel, sensible scrub placement, visible texture repetition |
-| Rocky hillside from the front and at a glancing angle | Overly regular ledges, unnatural silhouettes, stretched textures |
-| Ridge and horizon at short and long terrain distances | White gaps, coarse mesh transitions, sudden changes in colour or silhouette |
-| Fast flight across a chunk boundary | Visible seams, objects appearing suddenly, brief holes or frame-time spikes |
+| Ground level beside a road or river | Ground colours and textures, scrub and rocks, how the water meets its banks |
+| A mountain face, front-on and at a glancing angle | Regular ledges, stretched textures, unnatural silhouettes |
+| A range across the draw distance, at 512 m and 2 km | Seams where streamed terrain meets the distant layers, colour or shape that changes at a line |
+| Fast flight across chunk boundaries | Holes, popping objects, frame-time spikes |
 
-Record the build or commit, view URL, viewport, and browser for a finding worth sharing. For comparisons, match the seed, camera, time, weather, terrain and object distances, viewport, and pixel ratio. Light motion or streaming artifacts may need a short sequence of frames. Use desktop or headless results to verify rendering behaviour. Record phone performance separately when measurements are available.
+Record the build, view link, viewport and draw distance for anything worth sharing. For a before-and-after, match all of them, and put the two images side by side.
 
-Two starting viewpoints are the [valley wash](https://joakimch.github.io/post-apocalyptic-survival-game/?x=358.79&z=64.14&y=85&pitch=-0.18&yaw=-1.72&time=12&weather=clear) and the [layered hillside](https://joakimch.github.io/post-apocalyptic-survival-game/?x=430&z=248&y=240&pitch=-0.17&yaw=-2.75&time=12&weather=clear).
+## Inspect, change, verify
 
-## Inspect, discuss, and recheck
-
-1. **Describe what is visible.** Name the feature and where it appears in the image. Separate the observation from your explanation. If nothing stands out, say so.
-2. **Check the likely cause.** Change one factor at a time, such as angle, time of day, object distance, or terrain distance. Check the relevant code or an available diagnostic view. For example, repeated stair-step ledges across a hillside can be baked into the terrain geometry. A glancing view or a wireframe can help distinguish them from fine bump shading.
-3. **Make the change, or ask first when it costs something.** Improvements that cost little can go straight in. Ask Joakim first only when a change would make the graphics worse somewhere or cost performance through heavy or unnecessary work. Then bring the strongest finding or two, a screenshot or replayable view, the likely cause, and what it could cost on a phone.
-4. **Verify the change.** Capture the same view again, compare it side by side, then check a second angle or seed for regressions. For streaming or FPS changes, also repeat a short flight. Report what improved and what still stands out. Keep useful views for the next pass.
-
-## Photo mode and repeatable captures
-
-Open **Photo mode** to freeze the camera and time and hide the flight HUD. **Copy link** shares the frozen view with its original framing. **Hide controls** clears the rest of the screen. Tap the landscape or press Escape to restore the controls.
-
-Use frozen links as repeatable references for agent-driven captures and before-and-after reviews. A future browser capture script could open saved views, wait for terrain readiness, and record a screenshot with the build and view URL.
+1. **Describe what is visible**: the feature and where it is in the image, kept apart from your guess at the cause.
+2. **Find the cause**: change one thing at a time (angle, time, draw distance, object distance). To find which object draws a pixel, hide the scene's children one at a time and watch the pixel; raycasts miss geometry the shader moves.
+3. **Make the change**, or ask first if it costs something.
+4. **Verify**: the same view again, side by side, then another place or seed for regressions. Measure the cost of anything that adds work (chunk build time, worker time, frame time).
