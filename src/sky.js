@@ -1,7 +1,7 @@
-import { useEmptyPixels } from './foreground.js?v=keys-1';
+import { useEmptyPixels } from './foreground.js?v=valleys-5';
 import * as THREE from 'three';
-import { noise } from './terrain.js?v=keys-1';
-import { skyState } from './world-time.js?v=keys-1';
+import { noise } from './terrain.js?v=valleys-5';
+import { skyState } from './world-time.js?v=valleys-5';
 
 const vertexShader = deferred => /* glsl */ `
   varying vec3 vDirection;

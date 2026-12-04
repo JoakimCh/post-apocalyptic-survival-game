@@ -1,17 +1,17 @@
-import { railwayAt } from './railway-layout.js?v=keys-1';
-import { railGround } from './railway-terrain.js?v=keys-1';
-import { bridgeAtRegion } from './river-bridge.js?v=keys-1';
-import { RIVER_SURFACE_OVERLAP, riverAt, riverClosesRoad } from './river-plan.js?v=keys-1';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=keys-1';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=keys-1';
-import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=keys-1';
-import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=keys-1';
-import { pointToStreet } from './city-plan.js?v=keys-1';
-import { citiesNear } from './world-definition.js?v=keys-1';
+import { railwayAt } from './railway-layout.js?v=valleys-5';
+import { railGround } from './railway-terrain.js?v=valleys-5';
+import { bridgeAtRegion } from './river-bridge.js?v=valleys-5';
+import { RIVER_SURFACE_OVERLAP, riverAt, riverClosesRoad } from './river-plan.js?v=valleys-5';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=valleys-5';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=valleys-5';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=valleys-5';
+import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=valleys-5';
+import { pointToStreet } from './city-plan.js?v=valleys-5';
+import { citiesNear } from './world-definition.js?v=valleys-5';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
-export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=keys-1';
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=valleys-5';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;
@@ -313,6 +313,17 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     // In high ground, grade the foot of the slope over a wider area. Preserve the pavement
     // and fade the extra cut out as the channel passes into a lake.
     const room = blend(ROAD_BED_HALF_WIDTH + 4, 52, roadDistance) * (1 - cityBlend);
+    // The river has worn its own valley: within a few hundred metres the ground may stand no
+    // higher than slopes rising from a narrow floor, steepening away from the water. Mountains
+    // then fall towards the river instead of walling it into a slot, on the map as in the
+    // world. A mountain river keeps steeper sides for its gorge.
+    const away = Math.max(0, river.distance - (river.mountain ? 28 : 45));
+    const valleySide = bankHeight + 1.5 + away * (river.mountain ? 0.62 : 0.28) * (1 + away / 520);
+    // Unlike the channel cut, this carries on to the lakes, so the river leaves a lake through a
+    // valley rather than a notch in its rim. It never lowers ground below the water. A mountain
+    // river's summit lake keeps the massif standing round it.
+    const worn = (1 - blend(300, 415, river.distance)) * room * (river.mountain ? river.flow : 1);
+    height = Math.min(height, mix(height, valleySide, worn));
     const rise = blend(4, 35, height - bankHeight);
     const valleyCut = (1 - blend(24, mix(88, 128, bar), river.distance)) * river.flow * room * rise;
     // Tie the stepped mountain bed into its flanks while preserving the neighboring ridge

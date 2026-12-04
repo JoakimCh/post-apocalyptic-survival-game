@@ -1,9 +1,9 @@
-import { masonryArch, roadBridgeStyle, throughTruss } from './bridge-structures.js?v=keys-1';
+import { masonryArch, roadBridgeStyle, throughTruss } from './bridge-structures.js?v=valleys-5';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { heightAt } from './terrain.js?v=keys-1';
-import { railSpan } from './road-vehicles.js?v=keys-1';
-import { riverBridges } from './river-bridge.js?v=keys-1';
+import { heightAt } from './terrain.js?v=valleys-5';
+import { railSpan } from './road-vehicles.js?v=valleys-5';
+import { riverBridges } from './river-bridge.js?v=valleys-5';
 
 // Builds every river bridge in the world once. `prepare(material)` lets the caller adjust the
 // materials (the lantern's light, the stencil). Returns `update(x, z, range)`, which shows only the

@@ -1,12 +1,14 @@
-import { MOUNTAIN_RIVER_COURSE, MOUNTAIN_RIVER_CROSSINGS, MOUNTAIN_RIVER_DISTRICT, MOUNTAIN_RIVER_PROFILE, MOUNTAIN_RIVER_SEED, MOUNTAIN_WATERFALLS } from './mountain-river-layout.js?v=keys-1';
-import { mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=keys-1';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=keys-1';
-import { noise, saltedRandom } from './terrain-noise.js?v=keys-1';
-import { PILOT_BRIDGE_CROSSINGS, PILOT_CLOSED_ROAD, PILOT_RIVER_SEED } from './river-road-layout.js?v=keys-1';
-const INDEX_SIZE = 256;
+import { MOUNTAIN_RIVER_COURSE, MOUNTAIN_RIVER_CROSSINGS, MOUNTAIN_RIVER_DISTRICT, MOUNTAIN_RIVER_PROFILE, MOUNTAIN_RIVER_SEED, MOUNTAIN_WATERFALLS } from './mountain-river-layout.js?v=valleys-5';
+import { mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=valleys-5';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=valleys-5';
+import { noise, saltedRandom } from './terrain-noise.js?v=valleys-5';
+import { PILOT_BRIDGE_CROSSINGS, PILOT_CLOSED_ROAD, PILOT_RIVER_SEED } from './river-road-layout.js?v=valleys-5';
+const INDEX_SIZE = 64;
 const COURSE_CLEARANCE = 420;
 const MAX_RIVERS = 2;
-const CHANNEL_REACH = 128;
+// How far from the water a river shapes the ground: its channel and banks, and the valley it has
+// worn between the mountains.
+const CHANNEL_REACH = 420;
 export const RIVER_SURFACE_OVERLAP = 1.3;
 export const RIVER_HALF_WIDTH = 17;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -303,6 +305,24 @@ function buildCourse(seed, { source, mouth, course, crossings, closedRoad = null
         index.get(key).push(segment);
       }
     }
+  }
+  // Keep in each tile only the segments that can be nearest somewhere in it: a segment farther
+  // from the whole tile than another is from all of it never wins. The wide valley reach would
+  // otherwise leave a long list to search at every sample.
+  const segmentDistance = ({ a, dx, dz, squaredLength }, x, z) => {
+    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / squaredLength));
+    return Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+  };
+  for (const [key, segments] of index) {
+    const [tx, tz] = key.split(',').map(Number);
+    const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cz]) => [(tx + cx) * INDEX_SIZE, (tz + cz) * INDEX_SIZE]);
+    const centre = [(tx + 0.5) * INDEX_SIZE, (tz + 0.5) * INDEX_SIZE];
+    const halfDiagonal = INDEX_SIZE * Math.SQRT1_2;
+    // The segment nearest the tile's centre bounds how far the nearest one can be anywhere in it.
+    const fromCentre = segments.map(segment => segmentDistance(segment, ...centre));
+    const nearest = segments[fromCentre.indexOf(Math.min(...fromCentre))];
+    const bound = Math.max(...corners.map(([x, z]) => segmentDistance(nearest, x, z)));
+    index.set(key, segments.filter((_, i) => fromCentre[i] - halfDiagonal <= Math.min(bound, CHANNEL_REACH)));
   }
   const bounds = {
     left: Math.min(...points.map(p => p.x)), right: Math.max(...points.map(p => p.x)),

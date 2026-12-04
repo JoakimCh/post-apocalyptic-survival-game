@@ -1,7 +1,7 @@
-import { randomAt } from './terrain-noise.js?v=keys-1';
-import { railPose, railwayIndex } from './railway-layout.js?v=keys-1';
-import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=keys-1';
-import { worldCities } from './world-definition.js?v=keys-1';
+import { randomAt } from './terrain-noise.js?v=valleys-5';
+import { railPose, railwayIndex } from './railway-layout.js?v=valleys-5';
+import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=valleys-5';
+import { worldCities } from './world-definition.js?v=valleys-5';
 
 const PLATFORM_HALF = 58;
 export const RAIL_MAX_GRADE = 0.025;
@@ -281,6 +281,11 @@ function setProfile(points, sample, stations) {
     const end = i - 1;
     const coversRoad = terrain.slice(start, end + 1).some(ground => ground.roadDistance < 6);
     if (points[end].s - points[start].s < (coversRoad ? 34 : 86)) continue;
+    // Under a low, broad rise a railway is dug as an open cutting. A tunnel needs a real hill
+    // over it, or its portal stands alone on the plain.
+    let deepest = 0;
+    for (let j = start; j <= end; j++) deepest = Math.max(deepest, cover(j));
+    if (!coversRoad && deepest < 18) continue;
     tunnels.push({ start: points[start].s, end: points[end].s, first: start, last: end });
   }
   for (let i = 0; i < terrain.length; i++) {

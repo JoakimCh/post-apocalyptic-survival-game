@@ -1,37 +1,61 @@
-import { bridgePoint, masonryArch, throughTruss } from './bridge-structures.js?v=keys-1';
+import { bridgePoint, masonryArch, throughTruss } from './bridge-structures.js?v=valleys-5';
 import * as THREE from 'three';
-import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE, stationPlatformSide } from './railway-layout.js?v=keys-1';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE, stationPlatformSide } from './railway-layout.js?v=valleys-5';
 
 const SECTION_LENGTH = 230;
 const SLEEPER_SPACING = 0.72;
 const PORTAL_COLOR = 0x96866e;
 
-function addRibbon(out, a, b, crossSection, endSection = crossSection) {
-  const va = crossSection.map(([offset, height]) => [
-    a.x + offset * Math.cos(a.yaw), a.y + height, a.z - offset * Math.sin(a.yaw),
-  ]);
-  const vb = endSection.map(([offset, height]) => [
-    b.x + offset * Math.cos(b.yaw), b.y + height, b.z - offset * Math.sin(b.yaw),
-  ]);
-  for (let i = 1; i < va.length; i++) out.push(...va[i - 1], ...vb[i - 1], ...va[i], ...va[i], ...vb[i - 1], ...vb[i]);
+// A strip along the track from a to b with the given cross-section ([offset, height] pairs).
+// Each vertex also gets a colour: the point's `shade` (dark deep inside a tunnel), times `tint`
+// (offset, point) where given, for weathering that varies across and along the strip.
+function addRibbon(out, a, b, crossSection, endSection = crossSection, tint = null) {
+  out.colors ??= [];
+  const ends = [[a, crossSection], [b, endSection]].map(([point, section]) => section.map(([offset, height]) => {
+    const shade = point.shade ?? 1;
+    const [r, g, bl] = tint ? tint(offset, point) : [1, 1, 1];
+    return { at: [point.x + offset * Math.cos(point.yaw), point.y + height, point.z - offset * Math.sin(point.yaw)],
+      color: [r * shade, g * shade, bl * shade] };
+  }));
+  const [va, vb] = ends;
+  for (let i = 1; i < va.length; i++) {
+    for (const v of [va[i - 1], vb[i - 1], va[i], va[i], vb[i - 1], vb[i]]) {
+      out.push(...v.at);
+      out.colors.push(...v.color);
+    }
+  }
 }
 
-function mesh(vertices, material) {
-  const geometry = new THREE.BufferGeometry();
+// `smooth` shares normals across the cross-section, for curved surfaces such as a tunnel lining,
+// which would otherwise show each facet as a band of light or shadow.
+function mesh(vertices, material, smooth = false) {
+  let geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  const colors = vertices.colors ?? [];
+  while (colors.length < vertices.length) colors.push(1);
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  if (smooth) geometry = mergeVertices(geometry, 1e-3);
   geometry.computeVertexNormals();
   return new THREE.Mesh(geometry, material);
 }
 
+// A repeatable 0-1 value for a number, for weathering that stays put between visits.
+const hash = n => {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
 export function createRailwayScene(scene, plan, groundAt, prepare) {
   if (!plan) return () => {};
   const materials = {
-    masonry: new THREE.MeshLambertMaterial({ color: 0x9d866a, side: THREE.DoubleSide }),
-    gravel: new THREE.MeshLambertMaterial({ color: 0x635b4f, side: THREE.DoubleSide }),
-    panels: new THREE.MeshLambertMaterial({ color: 0x817d73, side: THREE.DoubleSide }),
-    rails: new THREE.MeshLambertMaterial({ color: 0x958275, side: THREE.DoubleSide }),
-    joints: new THREE.MeshLambertMaterial({ color: 0x766b58, side: THREE.DoubleSide }),
-    lining: new THREE.MeshLambertMaterial({ color: 0x5c5145, side: THREE.DoubleSide }),
+    masonry: new THREE.MeshLambertMaterial({ color: 0x9d866a, side: THREE.DoubleSide, vertexColors: true }),
+    gravel: new THREE.MeshLambertMaterial({ color: 0x635b4f, side: THREE.DoubleSide, vertexColors: true }),
+    panels: new THREE.MeshLambertMaterial({ color: 0x817d73, side: THREE.DoubleSide, vertexColors: true }),
+    // Years without traffic have rusted the rails brown.
+    rails: new THREE.MeshLambertMaterial({ color: 0x86604a, side: THREE.DoubleSide, vertexColors: true }),
+    joints: new THREE.MeshLambertMaterial({ color: 0x766b58, side: THREE.DoubleSide, vertexColors: true }),
+    lining: new THREE.MeshLambertMaterial({ color: 0x5c5145, side: THREE.DoubleSide, vertexColors: true }),
     boxes: new THREE.MeshLambertMaterial(),
     signs: new THREE.MeshBasicMaterial({ transparent: true }),
   };
@@ -49,7 +73,7 @@ export function createRailwayScene(scene, plan, groundAt, prepare) {
       transform.scale.set(b.w, b.h, b.d);
       transform.updateMatrix();
       instances.setMatrixAt(i, transform.matrix);
-      instances.setColorAt(i, color.setHex(b.color));
+      instances.setColorAt(i, color.setHex(b.color).multiplyScalar(b.shade ?? 1));
     }
     instances.computeBoundingSphere();
     group.add(instances);
@@ -57,10 +81,33 @@ export function createRailwayScene(scene, plan, groundAt, prepare) {
   };
 
   const pose = s => railPose(plan.points, s);
+  // Daylight reaches only a little way into a tunnel: the track, lining and sleepers darken over
+  // the first 45 m from each portal.
+  const tunnelShade = s => {
+    const bore = plan.tunnels.find(tunnel => s > tunnel.start && s < tunnel.end);
+    if (!bore) return 1;
+    const depth = Math.min(s - bore.start, bore.end - s);
+    const t = Math.max(0, Math.min(1, (depth - 3) / 42));
+    return 1 - 0.74 * t * t * (3 - 2 * t);
+  };
   const planes = plan.points.map((point, i, points) => {
     const from = points[i - 1] ?? point, to = points[i + 1] ?? point;
-    return { ...point, yaw: Math.atan2(to.x - from.x, to.z - from.z) };
+    return { ...point, yaw: Math.atan2(to.x - from.x, to.z - from.z), shade: tunnelShade(point.s) };
   });
+  const shaded = s => ({ ...pose(s), shade: tunnelShade(s) });
+  // Rust varies along each rail, a little redder or darker from one length to the next.
+  const railRust = side => (offset, point) => {
+    const v = 0.84 + 0.3 * hash(Math.floor(point.s / 11.9) * 2 + side);
+    return [v * 1.04, v, v * 0.94];
+  };
+  // Ballast: darker and oil-stained between the rails, dusty with drifted sand towards its
+  // shoulders, and patchy along the line. Not in tunnels, where no sand blows.
+  const ballastTint = (offset, point) => {
+    const patch = 0.88 + 0.24 * hash(Math.floor(point.s / 7.5) + 0.37 * Math.sign(offset));
+    const sand = point.bore ? 0 : Math.max(0, Math.min(1, (Math.abs(offset) - 1.2) / 1.3)) * (0.55 + 0.45 * hash(point.s * 0.21));
+    const middle = Math.abs(offset) < 1 ? 0.9 : 1;
+    return [patch * middle * (1 + 0.42 * sand), patch * middle * (1 + 0.32 * sand), patch * middle * (1 + 0.12 * sand)];
+  };
   const sections = [];
   const lining = Array.from({ length: 13 }, (_, i) => {
     const angle = Math.PI * i / 12;
@@ -82,7 +129,7 @@ export function createRailwayScene(scene, plan, groundAt, prepare) {
         : [[-RAIL_BED_HALF_WIDTH, point.bridge ? -0.8 : -0.21], [-1.6, 0.018], [1.6, 0.018],
           [RAIL_BED_HALF_WIDTH, point.bridge ? -0.8 : -0.21]];
       const crossing = a.crossing || b.crossing;
-      addRibbon(crossing ? roadPanels : ballast, a, b, bedProfile(a), bedProfile(b));
+      addRibbon(crossing ? roadPanels : ballast, a, b, bedProfile(a), bedProfile(b), crossing ? null : ballastTint);
       if (a.bridge && b.bridge) {
         for (const side of [-1, 1]) {
           const edge = side * 2.93;
@@ -94,17 +141,18 @@ export function createRailwayScene(scene, plan, groundAt, prepare) {
         const railProfile = point => point.crossing
           ? [[offset - 0.062, 0.092], [offset - 0.045, 0.118], [offset + 0.045, 0.118], [offset + 0.062, 0.092]]
           : [[offset - 0.042, 0.11], [offset - 0.035, 0.245], [offset + 0.035, 0.245], [offset + 0.042, 0.11]];
-        addRibbon(rails, a, b, railProfile(a), railProfile(b));
+        addRibbon(rails, a, b, railProfile(a), railProfile(b), railRust(side));
       }
       if (a.bore && a.s >= a.bore.start - 4 && b.s <= a.bore.end + 4) {
         addRibbon(roof, a, b, lining);
         const frame = Math.floor(a.s / 13.5) * 13.5 + 13.5;
         if (frame < b.s) {
           const lip = lining.map(([x, y]) => [x * 0.982, y * 0.99]);
-          addRibbon(joints, pose(frame - 0.08), pose(frame + 0.09), lip);
+          addRibbon(joints, shaded(frame - 0.08), shaded(frame + 0.09), lip);
           const at = pose(frame);
+          const shade = tunnelShade(frame);
           for (const side of [-1, 1]) {
-            boxes.push({ ...position(at, side * 3.61, 0.9), w: 0.1, h: 0.12, d: 0.36, color: 0x9a8058 });
+            boxes.push({ ...position(at, side * 3.61, 0.9), w: 0.1, h: 0.12, d: 0.36, color: 0x9a8058, shade });
           }
         }
       }
@@ -114,14 +162,21 @@ export function createRailwayScene(scene, plan, groundAt, prepare) {
     for (let s = Math.ceil(start / SLEEPER_SPACING) * SLEEPER_SPACING; s < end; s += SLEEPER_SPACING) {
       while (planes[segment + 1].s < s) segment++;
       if (planes[segment].crossing || planes[segment + 1].crossing) continue;
+      // Old sleepers: weathered to different greys and browns, a few knocked askew or gone.
+      const n = Math.round(s / SLEEPER_SPACING);
+      const bridge = planes[segment].bridge;
+      if (!bridge && hash(n) < 0.035) continue;
       const at = pose(s);
-      sleepers.push({ ...position(at, 0, 0.07), w: 2.56, h: 0.13, d: 0.235,
-        color: Math.floor(s / SLEEPER_SPACING) % 5 < 2 ? 0x4e3b2e : 0x594639 });
+      const wear = hash(n + 0.5);
+      const color = new THREE.Color(0x4e3b2e).lerp(new THREE.Color(0x6e6458), wear * wear * 0.8);
+      const askew = (hash(n + 0.25) - 0.5) * (hash(n + 0.75) < 0.12 ? 0.22 : 0.05);
+      sleepers.push({ ...position(at, (hash(n + 0.9) - 0.5) * 0.08, 0.07), yaw: at.yaw + askew, w: 2.56, h: 0.13, d: 0.235,
+        color: color.getHex(), shade: tunnelShade(s) });
     }
     if (ballast.length) group.add(mesh(ballast, materials.gravel));
     if (roadPanels.length) group.add(mesh(roadPanels, materials.panels));
     if (rails.length) group.add(mesh(rails, materials.rails));
-    if (roof.length) group.add(mesh(roof, materials.lining));
+    if (roof.length) group.add(mesh(roof, materials.lining, true));
     if (joints.length) group.add(mesh(joints, materials.joints));
     addBoxes(group, boxes);
     return { group, sleepers: addBoxes(group, sleepers) };
