@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { createCityLampSelector, createCityLampUniforms } from './city-lamps.js?v=hairpin-6';
-import { modularStoreyHeights } from './modular-building.js?v=hairpin-6';
-import { smoothstep } from './world-time.js?v=hairpin-6';
-import { CITY_LIGHTING_MODES } from './graphics-settings.js?v=hairpin-6';
+import { createCityLampSelector, createCityLampUniforms } from './city-lamps.js?v=summit-4';
+import { modularStoreyHeights } from './modular-building.js?v=summit-4';
+import { smoothstep } from './world-time.js?v=summit-4';
+import { CITY_LIGHTING_MODES } from './graphics-settings.js?v=summit-4';
 
 const ACTIVE_LIGHTS = 8;
 const FADE_SECONDS = 0.26;

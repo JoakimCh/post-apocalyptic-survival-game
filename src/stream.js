@@ -1,4 +1,4 @@
-import { CHUNK_SIZE } from './terrain.js?v=hairpin-6';
+import { CHUNK_SIZE } from './terrain.js?v=summit-4';
 
 const chunkKey = (x, z) => `${x},${z}`;
 // 0 detailed, 1 coarse, 2 coarse with props, 3 coarse with trees only (for distant stand-ins).

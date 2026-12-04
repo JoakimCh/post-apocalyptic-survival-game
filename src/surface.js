@@ -1,10 +1,10 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=hairpin-6';
-import { applyLantern } from './lantern.js?v=hairpin-6';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=summit-4';
+import { applyLantern } from './lantern.js?v=summit-4';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=hairpin-6';
-import { terrainDistanceFade } from './terrain-fade.js?v=hairpin-6';
-import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=hairpin-6';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=hairpin-6';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=summit-4';
+import { terrainDistanceFade } from './terrain-fade.js?v=summit-4';
+import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=summit-4';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=summit-4';
 
 function createSurfacePattern(seed, variant) {
   const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);

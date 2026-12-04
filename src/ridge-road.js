@@ -1,5 +1,5 @@
-import { mountainRelief, saltedRandom } from './terrain-noise.js?v=hairpin-6';
-import { REGION_SIZE, reliefStyleAt, worldAtRegion } from './region-warp.js?v=hairpin-6';
+import { mountainRelief, saltedRandom } from './terrain-noise.js?v=summit-4';
+import { REGION_SIZE, cellUplift, reliefStyleAt, worldAtRegion } from './region-warp.js?v=summit-4';
 
 const plans = new WeakMap();
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -11,23 +11,41 @@ const FIELD_STEP = 6;
 const ROW_STEP = 8;
 const GRID_CELL = 40;
 
+// How a mountain's road climbs. Steep walls take short legs and many tight turns, as on the
+// alpine passes; long gentle climbs swing wide across broad slopes with few turns. `grade` is the
+// steepest the road may climb, which with the road's length caps the mountain's height.
+// Ranges are [least, spread]: a value runs from least to least + spread.
+export const CLIMB_STYLES = {
+  steep: { count: [12, 5], apex: [70, 55], radius: [12.5, 3], gap: [36, 16], lead: [110, 60], grade: 0.145 },
+  standard: { count: [6, 4], apex: [115, 85], radius: [12, 6], gap: [44, 36], lead: [150, 90], grade: 0.125 },
+  gentle: { count: [4, 2], apex: [230, 80], radius: [16, 6], gap: [70, 40], lead: [200, 80], grade: 0.09 },
+};
+
+// What waits at the top. An open saddle keeps its peaks back so both valleys show; a ridge-top
+// run follows a narrow crest with the ground falling away on both sides; a lookout drops away
+// steeply on one side, its peaks on the other; a notch threads a rock cut between two buttresses
+// and opens onto the far side all at once.
+export const SUMMIT_TYPES = ['saddle', 'ridge', 'lookout', 'notch'];
+
 // One side's climb, as real mountain roads take a steep face: a ladder of hairpins, each a tight
-// turn of 12 to 18 m radius at the end of a leg that runs nearly level across the slope, the
-// legs stacked a few dozen metres apart up the face. Ladders differ in their number of turns,
-// leg lengths and where they sit across the mountain, and some break once for a long traverse.
-// Each turn is a circle the road wraps round: its outer edge (the apex) on side ±1.
-function ladder(roll, salt, budget) {
-  const count = 6 + Math.floor(5 * roll(salt));
+// turn at the end of a leg that runs nearly level across the slope, the legs stacked up the face.
+// Ladders differ in their number of turns, leg lengths and where they sit across the mountain,
+// and some break once for a long traverse. Each turn is a circle the road wraps round: its outer
+// edge (the apex) on side \u00b11.
+function ladder(roll, salt, budget, style) {
+  const range = ([least, spread], r) => least + spread * r;
+  const count = style.count[0] + Math.floor((style.count[1] + 1) * roll(salt) * 0.9999);
   const centre = 80 * (roll(salt + 1) - 0.5);
   const first = roll(salt + 2) < 0.5 ? 1 : -1;
-  const lead = 150 + 90 * roll(salt + 3);
+  const lead = range(style.lead, roll(salt + 3));
   const breakAt = roll(salt + 4) < 0.55 ? 1 + Math.floor((count - 2) * roll(salt + 5)) : -1;
   const turns = Array.from({ length: count }, (_, i) => {
-    const radius = 12 + 6 * roll(salt + 10 + i);
+    const radius = range(style.radius, roll(salt + 10 + i));
     return {
       side: first * (-1) ** i, radius,
-      apex: centre + first * (-1) ** i * (115 + 85 * roll(salt + 30 + i)),
-      gap: i === count - 1 ? 0 : Math.max(2 * radius + 16, 44 + 36 * roll(salt + 50 + i) + (i === breakAt ? 95 : 0)),
+      apex: centre + first * (-1) ** i * range(style.apex, roll(salt + 30 + i)),
+      gap: i === count - 1 ? 0
+        : Math.max(2 * radius + 16, range(style.gap, roll(salt + 50 + i)) + (i === breakAt ? 95 : 0)),
     };
   });
   // Fit the ladder into the slope below the summit section.
@@ -42,7 +60,16 @@ function ladder(roll, salt, budget) {
 }
 
 // The crest between the two ladders: one or two easy bends over the summit.
-function crestBends(roll) {
+function crestBends(roll, summit, view) {
+  // A ridge-top run and a notch keep to a nearly straight line along the crest.
+  if (summit === 'ridge' || summit === 'notch') {
+    return [{ along: SPAN * (0.48 + 0.04 * roll(82)), side: roll(81) < 0.5 ? 1 : -1, apex: 0, radius: 260 }]
+      .map(bend => ({ ...bend, apex: bend.side * (8 + 10 * roll(85)) }));
+  }
+  // A lookout swings out in one bend towards its open side, to the edge of the drop.
+  if (summit === 'lookout') {
+    return [{ along: SPAN * (0.48 + 0.04 * roll(82)), side: view, apex: view * (60 + 30 * roll(85)), radius: 70 + 30 * roll(87) }];
+  }
   const count = roll(80) < 0.5 ? 1 : 2;
   const side = roll(81) < 0.5 ? 1 : -1;
   return Array.from({ length: count }, (_, i) => ({
@@ -67,12 +94,12 @@ function tangent(c1, r1, s1, c2, r2, s2) {
 }
 
 // Circles to wrap, junction to junction, and the A-C polyline round them.
-function layout(roll) {
+function layout(roll, style, summit, view) {
   const budget = SPAN * 0.45 - 40;
-  const climb = ladder(roll, 10, budget);
-  const descent = ladder(roll, 110, budget).map(turn => ({ ...turn, along: SPAN - turn.along }));
+  const climb = ladder(roll, 10, budget, style);
+  const descent = ladder(roll, 1110, budget, style).map(turn => ({ ...turn, along: SPAN - turn.along }));
   descent.reverse();
-  const nodes = [...climb, ...crestBends(roll), ...descent].map(turn => ({
+  const nodes = [...climb, ...crestBends(roll, summit, view), ...descent].map(turn => ({
     // Travelling up the pair, the road wraps an apex on the +C side clockwise.
     centre: [turn.along, turn.apex - turn.side * turn.radius], radius: turn.radius, turn: -turn.side,
   }));
@@ -127,10 +154,15 @@ function wrap(nodes) {
 }
 
 const TAU = 2 * Math.PI;
+// The rocky peaks beside the crest road, placed by the summit type: kept back from the summit
+// on an open saddle, off the ridge-top, on the far side from a lookout's drop, and close beside
+// the road where a notch cuts through.
 function findCrestPeaks(plan, roll, seed) {
+  const { summit } = plan;
   const peaks = [];
   const candidates = [];
   for (const side of [-1, 1]) {
+    if (summit === 'lookout' && side === plan.view) continue;
     for (let row = 0; row < 6; row++) {
       for (let col = 0; col < 4; col++) {
         const i = row * 4 + col + (side > 0 ? 24 : 0);
@@ -139,25 +171,62 @@ function findCrestPeaks(plan, roll, seed) {
         const cross = plan.flank + 0.5 + side * (0.095 + (col + 0.22 + 0.53 * roll(200 + i)) * 0.055);
         const [u, v] = plan.acrossX ? [along, cross] : [cross, along];
         const progress = ridgeRoadProgressAt(plan, u, v);
-        if (progress < 0.37 || progress > 0.63) continue;
+        const climb = ridgeRoadClimb(plan, progress);
+        if (climb < 0.37 || climb > 0.63) continue;
+        const fromTop = Math.abs(climb - 0.5);
+        // Off the summit itself, except at a lookout, whose peaks frame the view.
+        if (summit !== 'lookout' && fromTop < (summit === 'ridge' ? 0.08 : 0.055)) continue;
         const { x, z } = worldAtRegion(u, v, seed);
         const distance = projectRidgeRoad(plan, x, z, u, v, 32)?.distance ?? Infinity;
         if (distance < 112) continue;
-        const score = Math.min(distance, 225) - 280 * Math.abs(progress - 0.5) + 62 * roll(300 + i);
+        const score = Math.min(distance, 225) - 280 * Math.abs(fromTop - (summit === 'lookout' ? 0 : 0.085)) + 62 * roll(300 + i);
         candidates.push({ side, score, u, v, x, z, radiusAlong: 0.14 + 0.19 * roll(400 + i),
           radiusCross: 0.10 + 0.095 * roll(500 + i), rise: 55 + 62 * roll(600 + i) });
       }
     }
   }
   candidates.sort((a, b) => b.score - a.score);
-  const count = roll(701) < 0.38 ? 3 : 2;
+  const count = summit === 'ridge' ? Math.floor(2 * roll(701))
+    : summit === 'notch' ? Math.floor(2 * roll(701)) : roll(701) < 0.38 ? 3 : 2;
   for (const candidate of candidates) {
-    if (peaks.length < 2 && peaks.some(peak => peak.side === candidate.side)) continue;
+    if (peaks.length === count) break;
+    if (summit !== 'lookout' && peaks.length < 2 && peaks.some(peak => peak.side === candidate.side)) continue;
     if (peaks.some(peak => Math.hypot(peak.x - candidate.x, peak.z - candidate.z) < 237)) continue;
     peaks.push(candidate);
-    if (peaks.length === count) break;
+  }
+  if (summit === 'notch') {
+    // Two buttresses either side of the road at the top, close enough to wall in a rock cut.
+    const top = ridgeRoadPointAt(plan, plan.length * plan.crest);
+    for (const side of [-1, 1]) {
+      const reach = 62 + 14 * roll(710 + side);
+      const x = top.x - top.dz * side * reach;
+      const z = top.z + top.dx * side * reach;
+      const { u, v } = nearestRegion(plan, x, z);
+      peaks.push({ side, u, v, x, z, near: true, radiusAlong: 0.05 + 0.02 * roll(712 + side),
+        radiusCross: 0.035 + 0.01 * roll(714 + side), rise: 45 + 30 * roll(716 + side) });
+    }
   }
   return peaks;
+}
+
+// Region coordinates of a world point near the road, from the nearest road point and its
+// local scale: the pair is small enough that the warp is nearly even across a few dozen metres.
+function nearestRegion(plan, x, z) {
+  const i = plan.points.reduce((best, p, j) =>
+    (p.x - x) ** 2 + (p.z - z) ** 2 < (plan.points[best].x - x) ** 2 + (plan.points[best].z - z) ** 2 ? j : best, 0);
+  const a = plan.points[Math.max(0, i - 1)];
+  const b = plan.points[Math.min(plan.points.length - 1, i + 1)];
+  const p = plan.points[i];
+  // Solve the local 2x2 map from region to world along the road and across it.
+  const du = b.u - a.u;
+  const dv = b.v - a.v;
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  const scale = Math.hypot(dx, dz) / Math.hypot(du, dv);
+  const turn = Math.atan2(dz, dx) - Math.atan2(dv, du);
+  const ox = (x - p.x) / scale;
+  const oz = (z - p.z) / scale;
+  return { u: p.u + ox * Math.cos(-turn) - oz * Math.sin(-turn), v: p.v + ox * Math.sin(-turn) + oz * Math.cos(-turn) };
 }
 
 export function ridgeRoadPlan(traverse, seed) {
@@ -165,7 +234,15 @@ export function ridgeRoadPlan(traverse, seed) {
   if (existing) return existing;
   const { acrossX, start, end, flank, phase } = traverse;
   const roll = salt => saltedRandom(start ^ 0x513b, flank ^ 0x764d, seed ^ Number(acrossX), 0x2fb13 + salt);
-  const path = layout(roll);
+  // High country favours steep walls, the basins long gentle climbs.
+  const uplift = 0.5 * (cellUplift(acrossX ? start : flank, acrossX ? flank : start, seed) +
+    cellUplift(acrossX ? start + 1 : flank, acrossX ? flank : start + 1, seed));
+  const pick = roll(900);
+  const styleName = pick < 0.2 + 0.3 * uplift ? 'steep' : pick > 0.65 + 0.25 * uplift ? 'gentle' : 'standard';
+  const style = CLIMB_STYLES[styleName];
+  const summit = SUMMIT_TYPES[Math.floor(roll(901) * SUMMIT_TYPES.length * 0.9999)];
+  const view = roll(902) < 0.5 ? 1 : -1;
+  const path = layout(roll, style, summit, view);
   const points = [];
   let length = 0;
   let mapLength = 0;
@@ -182,9 +259,16 @@ export function ridgeRoadPlan(traverse, seed) {
     }
     points.push({ ...p, along: length, mapAlong: mapLength });
   }
-  // Give longer roads room for a taller crest while limiting the grade.
-  const rise = Math.min(266 + 32 * (0.5 + 0.5 * Math.cos(phase)), 0.064 * length);
-  const plan = { acrossX, start, end, points, length, mapLength, rise, flank, phase };
+  // The mountain stands as high as its country (240 to 560 m above the valleys), unless the road
+  // is too short to climb that far within its style's grade: the climb ramps in and out over
+  // about two thirds of each side, so the steepest stretch is three times the average.
+  const height = 240 + 320 * uplift + 30 * Math.cos(phase);
+  // The crest's middle, as a share of the road: the two ladders seldom match in length, so the
+  // top of the climb lies wherever the road reaches the middle of the pair.
+  const crest = alongAtA(points, length, SPAN / 2) / length;
+  const rise = Math.min(height, style.grade * 2 * Math.min(crest, 1 - crest) * length / 3);
+  const plan = { acrossX, start, end, points, length, mapLength, rise, flank, phase, style: styleName, summit, crest,
+    view };
   plan.envelope = roadEnvelope(points);
   plan.field = progressField(points, length);
   plan.grid = segmentGrid(points);
@@ -356,6 +440,12 @@ function segmentGrid(points) {
     }
   }
   return { x0, z0, columns, rows, cells, clear };
+}
+
+// Progress along the road rescaled about the crest's middle: 0.5 at the top, 0 and 1 at the
+// junctions, so each side climbs over its own length.
+export function ridgeRoadClimb(plan, progress) {
+  return progress < plan.crest ? 0.5 * progress / plan.crest : 0.5 + 0.5 * (progress - plan.crest) / (1 - plan.crest);
 }
 
 // The road's progress (0 at the first junction, 1 at the second) that the mountain stands at.

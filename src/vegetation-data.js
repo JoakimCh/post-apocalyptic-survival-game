@@ -1,6 +1,6 @@
-import { roadsideClearing } from './roadside-sites.js?v=hairpin-6';
-import { scatterGroundCover } from './ground-cover.js?v=hairpin-6';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=hairpin-6';
+import { roadsideClearing } from './roadside-sites.js?v=summit-4';
+import { scatterGroundCover } from './ground-cover.js?v=summit-4';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=summit-4';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;

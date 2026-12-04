@@ -1,6 +1,6 @@
-import { ADOBE_STOREYS } from './modular-building.js?v=hairpin-6';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=hairpin-6';
-import { worldCities } from './world-definition.js?v=hairpin-6';
+import { ADOBE_STOREYS } from './modular-building.js?v=summit-4';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=summit-4';
+import { worldCities } from './world-definition.js?v=summit-4';
 
 // Lots and buildings along each settlement's streets (step 3 of docs/city-plan.md). Worker-safe.
 //

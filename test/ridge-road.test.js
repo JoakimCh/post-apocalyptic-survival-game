@@ -39,14 +39,17 @@ test('ridge roads cross two cells between opposite valleys and meet both highway
     const valley = Math.max(height(entry), height(exit));
     const summit = height(center);
     assert.ok(summit > valley + 230);
-    // The high road belongs to a broad mountain crest, rather than a deep narrow cut.
+    // The high road belongs to a broad mountain crest, rather than a deep narrow cut, except where
+    // the summit type drops it away: a ridge-top on both sides, a lookout on its open side.
     for (const offset of [-0.041, 0.041]) {
+      if (plan.summit === 'ridge' || (plan.summit === 'lookout' && Math.sign(offset) === plan.view)) continue;
       const nearby = worldAtRegion(center.u + (plan.acrossX ? 0 : offset),
         center.v + (plan.acrossX ? offset : 0), seed);
       assert.ok(Math.abs(height(nearby) - summit) < 24);
     }
     const roadTop = Math.max(...points.map(height));
-    assert.ok(plan.peaks.length >= 2);
+    // Saddles and lookouts have peaks beside the crest; a ridge-top or a notch may have none.
+    if (plan.summit === 'saddle' || plan.summit === 'lookout') assert.ok(plan.peaks.length >= 1);
     for (const peak of plan.peaks) {
       const hit = projectRidgeRoad(plan, peak.x, peak.z, peak.u, peak.v, 32);
       assert.ok(hit.distance > 110);
@@ -67,8 +70,11 @@ test('ridge roads cross two cells between opposite valleys and meet both highway
         const key = `${cx},${cz}`;
         if (!meshes.has(key)) meshes.set(key, buildChunk(cx, cz, seed, false, world).positions);
         const y = meshHeight(meshes.get(key), x - cx * CHUNK_SIZE, z - cz * CHUNK_SIZE);
-        if (previous) assert.ok(Math.abs(y - previous.y) < 0.26 * Math.hypot(x - previous.x, z - previous.z));
-        previous = { x, z, y };
+        // Compare points at least 2 m apart: across the tight hairpins the samples crowd closer
+        // than the mesh's 4 m grid, where the facets alone would read as steep.
+        const apart = previous ? Math.hypot(x - previous.x, z - previous.z) : Infinity;
+        if (previous && apart >= 2) assert.ok(Math.abs(y - previous.y) < 0.26 * apart);
+        if (!previous || apart >= 2) previous = { x, z, y };
       }
     }
   }
@@ -108,4 +114,29 @@ test('different ridges use different turn positions along the mountain', () => {
   const shapes = [[1, 0], [1, 1], [-1, -1]].map(([dx, dz]) =>
     turningPositions(ridgeRoadPlan(mosaicDistrictAt(dx, dz, seed).traverse, seed)).join(','));
   assert.equal(new Set(shapes).size, shapes.length);
+});
+
+test('switchback mountains vary in how steeply they climb and what waits at the top', () => {
+  const plans = [];
+  for (let dz = -4; dz <= 4; dz++) {
+    for (let dx = -4; dx <= 4; dx++) {
+      const { traverse } = mosaicDistrictAt(dx, dz, seed);
+      if (traverse) plans.push(ridgeRoadPlan(traverse, seed));
+    }
+  }
+  assert.ok(new Set(plans.map(plan => plan.style)).size >= 2);
+  assert.ok(new Set(plans.map(plan => plan.summit)).size >= 3);
+  // Steep walls climb at a steeper average grade than the long gentle roads.
+  const grade = style => {
+    const chosen = plans.filter(plan => plan.style === style);
+    return chosen.reduce((sum, plan) => sum + plan.rise / plan.length, 0) / chosen.length;
+  };
+  const styles = new Set(plans.map(plan => plan.style));
+  if (styles.has('steep') && styles.has('standard')) assert.ok(grade('steep') > grade('standard'));
+  if (styles.has('gentle') && styles.has('standard')) assert.ok(grade('gentle') < grade('standard'));
+  for (const plan of plans) {
+    // A notch has its two buttresses right beside the road at the top.
+    if (plan.summit === 'notch') assert.equal(plan.peaks.filter(peak => peak.near).length, 2);
+    if (plan.summit === 'lookout') assert.ok(plan.peaks.every(peak => peak.side !== plan.view));
+  }
 });

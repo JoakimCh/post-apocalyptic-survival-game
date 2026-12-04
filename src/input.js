@@ -1,5 +1,5 @@
-import { createGamepadControls } from './gamepad-controls.js?v=hairpin-6';
-import { createTouchStick } from './touch-stick.js?v=hairpin-6';
+import { createGamepadControls } from './gamepad-controls.js?v=summit-4';
+import { createTouchStick } from './touch-stick.js?v=summit-4';
 
 const MOVEMENT_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE',

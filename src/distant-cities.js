@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { useEmptyPixels } from './foreground.js?v=hairpin-6';
-import { buildingFinishes } from './modular-building.js?v=hairpin-6';
-import { masonryTints, shade } from './roadside-models.js?v=hairpin-6';
-import { farRoof } from './town-batches.js?v=hairpin-6';
-import { HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=hairpin-6';
-import { worldCities } from './world-definition.js?v=hairpin-6';
+import { useEmptyPixels } from './foreground.js?v=summit-4';
+import { buildingFinishes } from './modular-building.js?v=summit-4';
+import { masonryTints, shade } from './roadside-models.js?v=summit-4';
+import { farRoof } from './town-batches.js?v=summit-4';
+import { HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=summit-4';
+import { worldCities } from './world-definition.js?v=summit-4';
 
 // Settlements beyond the streamed terrain. A town's buildings arrive with its terrain chunks, so
 // past the draw distance a city used to vanish while the hills round it stayed on the horizon.

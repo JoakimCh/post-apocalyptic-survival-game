@@ -1,8 +1,8 @@
-import { useEmptyPixels } from './foreground.js?v=hairpin-6';
+import { useEmptyPixels } from './foreground.js?v=summit-4';
 import * as THREE from 'three';
-import { HORIZON_GRID_STEP } from './terrain.js?v=hairpin-6';
-import { terrainDistanceFade } from './terrain-fade.js?v=hairpin-6';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=hairpin-6';
+import { HORIZON_GRID_STEP } from './terrain.js?v=summit-4';
+import { terrainDistanceFade } from './terrain-fade.js?v=summit-4';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=summit-4';
 
 // Two layers stand beyond the streamed terrain. The near one, on a 64 m grid, reaches 3.8 km.
 // The far one, on a 256 m grid, carries the ranges' skyline out to about 15 km so the big

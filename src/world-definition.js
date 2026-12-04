@@ -1,8 +1,8 @@
-import { nearRiver } from './river-plan.js?v=hairpin-6';
-import { planCity, planTown } from './city-plan.js?v=hairpin-6';
-import { mosaicCellAt, mosaicRoadOpen } from './mosaic-layout.js?v=hairpin-6';
-import { REGION_SIZE, regionAtWorld } from './region-warp.js?v=hairpin-6';
-import { randomAt } from './terrain-noise.js?v=hairpin-6';
+import { nearRiver } from './river-plan.js?v=summit-4';
+import { planCity, planTown } from './city-plan.js?v=summit-4';
+import { mosaicCellAt, mosaicRoadOpen } from './mosaic-layout.js?v=summit-4';
+import { REGION_SIZE, regionAtWorld } from './region-warp.js?v=summit-4';
+import { randomAt } from './terrain-noise.js?v=summit-4';
 
 // Each state rolls one of its region names; its cities take names from the list in turn.
 const names = [
