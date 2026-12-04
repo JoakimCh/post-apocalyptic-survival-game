@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { CHUNK_SIZE } from './terrain.js?v=drive-5';
-import { tubeGeometry } from './plant-mesh.js?v=drive-5';
-import { plantShape } from './vegetation-shapes.js?v=drive-5';
-import { leafyGeometry } from './leafy-plants.js?v=drive-5';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=drive-5';
-import { LEAFY_TREE, SNAG } from './vegetation-data.js?v=drive-5';
+import { CHUNK_SIZE } from './terrain.js?v=hairpin-5';
+import { tubeGeometry } from './plant-mesh.js?v=hairpin-5';
+import { plantShape } from './vegetation-shapes.js?v=hairpin-5';
+import { leafyGeometry } from './leafy-plants.js?v=hairpin-5';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=hairpin-5';
+import { LEAFY_TREE, SNAG } from './vegetation-data.js?v=hairpin-5';
 
 // Distant trees as flat stand-ins ("impostors"): a picture of each tree variant, rendered once
 // into a small atlas, drawn on a card that turns to face the camera. They take over from the

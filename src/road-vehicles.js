@@ -1,12 +1,13 @@
-import { bridgeAtRegion, bridgeDeckHeight } from './river-bridge.js?v=drive-5';
-import { roadsideBlocksMove } from './roadside-sites.js?v=drive-5';
-import { mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=drive-5';
+import { bridgeAtRegion, bridgeDeckHeight } from './river-bridge.js?v=hairpin-5';
+import { roadsideBlocksMove } from './roadside-sites.js?v=hairpin-5';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=hairpin-5';
+import { ridgeRoadPlan, ridgeRoadPointAt } from './ridge-road.js?v=hairpin-5';
 import {
   CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, heightAt,
   raisedRoad, randomAt, regionAtWorld, worldAtRegion,
-} from './terrain.js?v=drive-5';
+} from './terrain.js?v=hairpin-5';
 
-import { TOP_SPEED } from './drivetrain.js?v=drive-5';
+import { TOP_SPEED } from './drivetrain.js?v=hairpin-5';
 
 const SLOTS_PER_ROAD = 8;
 export const CAR_WIDTH = 1.8;
@@ -42,6 +43,10 @@ export function wrecksForChunk(cx, cz, seed, region) {
       const offset = side * shoulder;
       if (guardedRoad(distance * REGION_SIZE, lane, acrossX, side, seed)) continue;
       const { x, z } = roadPoint(distance * REGION_SIZE, lane, acrossX, offset * REGION_SIZE, seed);
+      // Not beside a guardrail over a drop.
+      if (region && fallsAway(roadPoint(distance * REGION_SIZE, lane, acrossX, side * RAIL_OFFSET, seed),
+        roadPoint(distance * REGION_SIZE, lane, acrossX, side * (RAIL_OFFSET + 6), seed),
+        roadPoint(distance * REGION_SIZE, lane, acrossX, side * (RAIL_OFFSET + 12), seed), seed, region)) continue;
       if (x < left || x >= left + CHUNK_SIZE || z < top || z >= top + CHUNK_SIZE) continue;
       const angle = randomAt(slot, lane, salt ^ 0x280ac);
       const ahead = roadPoint(distance * REGION_SIZE + 2, lane, acrossX, offset * REGION_SIZE, seed);
@@ -67,40 +72,135 @@ function guardedRoad(along, lane, acrossX, side, seed) {
   return hill.height > 8 && Math.abs(hill.bank) > 0.35 && side === hill.side;
 }
 
+// Which way a positive cross offset lies from a highway running up its along coordinate: to the
+// left of travel (1) or the right (-1), in the world's x-z plane.
+const laneSide = acrossX => acrossX ? 1 : -1;
+
+const RAIL_OFFSET = ROAD_HALF_WIDTH + ROAD_SHOULDER + 0.55;
+
+// Whether the ground falls away beyond a shoulder steeply enough to call for a guardrail: at
+// least 3 m within 12 m of the rail line, and already falling 6 m out.
+function fallsAway(rail, near, far, seed, region) {
+  const top = heightAt(rail.x, rail.z, seed, region);
+  return top - heightAt(far.x, far.z, seed, region) > 3 && top - heightAt(near.x, near.z, seed, region) > 0.2;
+}
+
+// Every sharp bend has a rail round its outside, drop or not: 1 or -1 for the side (as in
+// `side * cross` offsets from a road whose positive side lies to the left of travel), or 0.
+// A bend counts as sharp below a radius of about 80 m, judged over 20 m either way.
+const SHARP_BEND = 0.25;
+function outsideOfBend(before, here, after) {
+  const ax = here.x - before.x;
+  const az = here.z - before.z;
+  const bx = after.x - here.x;
+  const bz = after.z - here.z;
+  const turn = Math.atan2(ax * bz - az * bx, ax * bx + az * bz);
+  return Math.abs(turn) > SHARP_BEND ? -Math.sign(turn) : 0;
+}
+
+// Rails come in runs: a single slot missing from a run is filled, and a lone slot is dropped.
+function railRuns(needs) {
+  return needs.map((need, i) => {
+    const before = needs[i - 1] ?? false;
+    const after = needs[i + 1] ?? false;
+    return need ? before || after : before && after;
+  });
+}
+
+// Guardrails where a road runs above a drop: on embankments over the valleys, along the open
+// side of a pass, and round the switchbacks, on whichever side the ground falls away.
 export function guardrailsForChunk(cx, cz, seed, region) {
   const left = cx * CHUNK_SIZE;
   const top = cz * CHUNK_SIZE;
+  const inside = ({ x, z }) => x >= left && x < left + CHUNK_SIZE && z >= top && z < top + CHUNK_SIZE;
   const { u, v } = regionAtWorld(left + CHUNK_SIZE / 2, top + CHUNK_SIZE / 2, seed);
   const rails = [];
+  const place = (a, b) => rails.push({
+    a: { ...a, y: heightAt(a.x, a.z, seed, region) },
+    b: { ...b, y: heightAt(b.x, b.z, seed, region) },
+  });
   for (const acrossX of [true, false]) {
     const along = (acrossX ? u : v) * REGION_SIZE;
     const across = acrossX ? v : u;
     const lane = Math.round(across);
     if (Math.abs(across - lane) > 0.13) continue;
     const reach = CHUNK_SIZE * 0.95;
-    for (let slot = Math.floor((along - reach) / RAIL_STEP); slot <= Math.ceil((along + reach) / RAIL_STEP); slot++) {
-      const middle = (slot + 0.5) * RAIL_STEP;
-      if (region?.kind === 'mosaic' &&
-          !mosaicRoadOpen(acrossX ? middle / REGION_SIZE : lane, acrossX ? lane : middle / REGION_SIZE, acrossX, seed)) continue;
-      const bridge = bridgeAtRegion(acrossX ? middle / REGION_SIZE : lane,
-        acrossX ? lane : middle / REGION_SIZE, seed);
-      if (bridge && bridge.along < bridge.bridge.halfSpan + 8) continue;
-      const side = raisedRoad(middle, lane, acrossX, seed).side;
-      if (!guardedRoad(middle, lane, acrossX, side, seed)) continue;
-      const cross = side * (ROAD_HALF_WIDTH + ROAD_SHOULDER + 0.55);
-      const center = roadPoint(middle, lane, acrossX, cross, seed);
-      if (center.x < left || center.x >= left + CHUNK_SIZE || center.z < top || center.z >= top + CHUNK_SIZE) continue;
-      const below = roadPoint(middle, lane, acrossX, cross + side * 13, seed);
-      if (heightAt(center.x, center.z, seed, region) - heightAt(below.x, below.z, seed, region) < 2.3) continue;
-      const a = roadPoint(slot * RAIL_STEP, lane, acrossX, cross, seed);
-      const b = roadPoint((slot + 1) * RAIL_STEP, lane, acrossX, cross, seed);
-      rails.push({
-        a: { ...a, y: heightAt(a.x, a.z, seed, region) },
-        b: { ...b, y: heightAt(b.x, b.z, seed, region) },
+    const first = Math.floor((along - reach) / RAIL_STEP) - 1;
+    const last = Math.ceil((along + reach) / RAIL_STEP) + 1;
+    for (const side of [-1, 1]) {
+      const needs = [];
+      for (let slot = first; slot <= last; slot++) {
+        const middle = (slot + 0.5) * RAIL_STEP;
+        const junction = Math.abs(middle - Math.round(middle / REGION_SIZE) * REGION_SIZE);
+        let need = junction > 60;
+        if (need && region?.kind === 'mosaic') {
+          need = mosaicRoadOpen(acrossX ? middle / REGION_SIZE : lane, acrossX ? lane : middle / REGION_SIZE, acrossX, seed);
+        }
+        const bridge = need && bridgeAtRegion(acrossX ? middle / REGION_SIZE : lane,
+          acrossX ? lane : middle / REGION_SIZE, seed);
+        if (bridge && bridge.along < bridge.bridge.halfSpan + 8) need = false;
+        if (need) {
+          const bend = outsideOfBend(roadPoint(middle - 20, lane, acrossX, 0, seed), roadPoint(middle, lane, acrossX, 0, seed),
+            roadPoint(middle + 20, lane, acrossX, 0, seed));
+          need = guardedRoad(middle, lane, acrossX, side, seed) || bend === laneSide(acrossX) * side ||
+            fallsAway(roadPoint(middle, lane, acrossX, side * RAIL_OFFSET, seed),
+              roadPoint(middle, lane, acrossX, side * (RAIL_OFFSET + 6), seed),
+              roadPoint(middle, lane, acrossX, side * (RAIL_OFFSET + 12), seed), seed, region);
+        }
+        needs.push(need);
+      }
+      railRuns(needs).forEach((need, i) => {
+        if (!need) return;
+        const slot = first + i;
+        const cross = side * RAIL_OFFSET;
+        if (!inside(roadPoint((slot + 0.5) * RAIL_STEP, lane, acrossX, cross, seed))) return;
+        place(roadPoint(slot * RAIL_STEP, lane, acrossX, cross, seed), roadPoint((slot + 1) * RAIL_STEP, lane, acrossX, cross, seed));
       });
     }
   }
+  if (region?.kind === 'mosaic') {
+    for (let dz = Math.floor(v / DISTRICT_SIZE) - 1; dz <= Math.floor(v / DISTRICT_SIZE) + 1; dz++) {
+      for (let dx = Math.floor(u / DISTRICT_SIZE) - 1; dx <= Math.floor(u / DISTRICT_SIZE) + 1; dx++) {
+        const { traverse } = mosaicDistrictAt(dx, dz, seed);
+        if (traverse) switchbackRails(ridgeRoadPlan(traverse, seed), left, top, seed, region, inside, place);
+      }
+    }
+  }
   return rails;
+}
+
+function switchbackRails(plan, left, top, seed, region, inside, place) {
+  // The stretch of road that passes near this chunk.
+  const margin = 12;
+  let from = Infinity;
+  let to = -Infinity;
+  for (const p of plan.points) {
+    if (p.x < left - margin || p.x > left + CHUNK_SIZE + margin || p.z < top - margin || p.z > top + CHUNK_SIZE + margin) continue;
+    from = Math.min(from, p.along);
+    to = Math.max(to, p.along);
+  }
+  if (from > to) return;
+  const first = Math.max(0, Math.floor((from - 30) / RAIL_STEP) - 1);
+  const last = Math.min(Math.floor(plan.length / RAIL_STEP) - 1, Math.ceil((to + 30) / RAIL_STEP) + 1);
+  const offset = (along, cross) => {
+    const p = ridgeRoadPointAt(plan, along);
+    return { x: p.x - p.dz * cross, z: p.z + p.dx * cross };
+  };
+  for (const side of [-1, 1]) {
+    const needs = [];
+    for (let slot = first; slot <= last; slot++) {
+      const middle = (slot + 0.5) * RAIL_STEP;
+      const bend = outsideOfBend(offset(middle - 20, 0), offset(middle, 0), offset(middle + 20, 0));
+      needs.push(middle > 45 && middle < plan.length - 45 && (bend === side || fallsAway(offset(middle, side * RAIL_OFFSET),
+        offset(middle, side * (RAIL_OFFSET + 6)), offset(middle, side * (RAIL_OFFSET + 12)), seed, region)));
+    }
+    railRuns(needs).forEach((need, i) => {
+      if (!need) return;
+      const slot = first + i;
+      if (!inside(offset((slot + 0.5) * RAIL_STEP, side * RAIL_OFFSET))) return;
+      place(offset(slot * RAIL_STEP, side * RAIL_OFFSET), offset((slot + 1) * RAIL_STEP, side * RAIL_OFFSET));
+    });
+  }
 }
 
 export const RAIL_HEIGHT = 0.31;

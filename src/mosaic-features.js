@@ -1,8 +1,8 @@
-import { riverPlans } from './river-plan.js?v=drive-5';
+import { riverPlans } from './river-plan.js?v=hairpin-5';
 import * as THREE from 'three';
-import { DISTRICT_SIZE, mosaicDistrictAt } from './mosaic-layout.js?v=drive-5';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=drive-5';
-import { createWaterMaterial } from './water-material.js?v=drive-5';
+import { DISTRICT_SIZE, mosaicDistrictAt } from './mosaic-layout.js?v=hairpin-5';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=hairpin-5';
+import { createWaterMaterial } from './water-material.js?v=hairpin-5';
 
 function reservoirMesh(lake, seed, material) {
   const segments = 72;

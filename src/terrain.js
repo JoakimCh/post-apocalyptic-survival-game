@@ -1,15 +1,15 @@
-import { bridgeAtRegion } from './river-bridge.js?v=drive-5';
-import { riverAt, riverClosesRoad } from './river-plan.js?v=drive-5';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=drive-5';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=drive-5';
-import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=drive-5';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadEnvelopeAt, ridgeRoadPlan } from './ridge-road.js?v=drive-5';
-import { pointToStreet } from './city-plan.js?v=drive-5';
-import { citiesNear } from './world-definition.js?v=drive-5';
+import { bridgeAtRegion } from './river-bridge.js?v=hairpin-5';
+import { riverAt, riverClosesRoad } from './river-plan.js?v=hairpin-5';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=hairpin-5';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=hairpin-5';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=hairpin-5';
+import { projectRidgeRoad, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=hairpin-5';
+import { pointToStreet } from './city-plan.js?v=hairpin-5';
+import { citiesNear } from './world-definition.js?v=hairpin-5';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
-export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=drive-5';
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=hairpin-5';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;
@@ -211,7 +211,8 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     const [entry, exit] = ridgeRoadGrades(plan, seed, region);
     const along = plan.acrossX ? u : v;
     const cross = (plan.acrossX ? v : u) - plan.flank;
-    const progress = ridgeRoadAlongAt(plan, along) / plan.length;
+    // Between the legs of a ladder the face rises evenly from one leg to the next.
+    const progress = ridgeRoadProgressAt(plan, u, v);
     const lift = switchbackLift(plan, progress);
 
     // Inside the band the switchbacks cover, the mountain stands at road height. Outside it the
@@ -234,7 +235,7 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     // Away from the road the cell's own mountain style cuts the slopes into spurs and gullies.
     const texture = 31 * (noise(x / 205, z / 205, seed ^ 0x2b174) - 0.5) + 10 * (detail - 0.625);
     const ridges = 0.42 * (ordinaryRelief - 85 * noise(x / 610, z / 610, seed) - 90) / Math.max(1, reliefStyle.height);
-    const roughness = blend(15, 104, lift) * (texture + ridges * awayFromBench);
+    const roughness = blend(15, 104, lift) * (texture * (0.35 + 0.65 * awayFromBench) + ridges * awayFromBench);
     const summits = switchbackPeaks(plan, u, v, x, z, seed);
     const peaks = summits.height * awayFromBench * (0.8 + 0.3 * reliefStyle.uplift);
     const valleyFloor = mix(entry, exit, blend(0, 1, progress));
@@ -246,7 +247,10 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     if (ridgeRoad && ridgeRoad.distance < 40) {
       const roadProgress = ridgeRoad.along / plan.length;
       const grade = mix(entry, exit, blend(0, 1, roadProgress)) + switchbackLift(plan, roadProgress);
-      const bench = 1 - blend(ROAD_BED_HALF_WIDTH + 2, 40, ridgeRoad.distance);
+      // The face between the legs already stands at road height, so the road needs only a narrow
+      // shelf: a cut bank rises from the uphill shoulder and a fill slope drops from the other,
+      // as on a real mountain road, rather than a broad terrace.
+      const bench = 1 - blend(ROAD_BED_HALF_WIDTH + 1, ROAD_BED_HALF_WIDTH + 13, ridgeRoad.distance);
       const junction = blend(ROAD_HALF_WIDTH, ROAD_BED_HALF_WIDTH + 2, valleyDistance);
       height = mix(height, grade, bench * junction);
     }

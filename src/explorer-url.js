@@ -1,4 +1,4 @@
-import { PRESETS } from './world-time.js?v=drive-5';
+import { PRESETS } from './world-time.js?v=hairpin-5';
 
 export const MIN_DRAW_RADIUS = 2;
 export const MAX_DRAW_RADIUS = 24;
