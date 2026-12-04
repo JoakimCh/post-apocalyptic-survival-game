@@ -1,6 +1,7 @@
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=light-1';
-import { ridgeRoadPlan } from './ridge-road.js?v=light-1';
-import { REGION_SIZE, worldAtRegion } from './terrain.js?v=light-1';
+import { RIVER_HALF_WIDTH, riverPlans } from './river-plan.js?v=mosaic-merge-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=mosaic-merge-1';
+import { ridgeRoadPlan } from './ridge-road.js?v=mosaic-merge-1';
+import { REGION_SIZE, worldAtRegion } from './terrain.js?v=mosaic-merge-1';
 
 const RANGE = 675;
 const GOLD = '#ffc96e';
@@ -72,6 +73,15 @@ export function createMinimap(canvas, seed, gallery) {
         ctx.fillStyle = '#40777c';
         ctx.fill();
       }
+    }
+    for (const river of riverPlans(seed)) {
+      const { minU, maxU, minV, maxV } = river.bounds;
+      if (maxU < left || minU > right || maxV < top || minV > bottom) continue;
+      ctx.beginPath();
+      trace(river.points);
+      ctx.lineWidth = Math.max(1.5, 2 * RIVER_HALF_WIDTH * scale);
+      ctx.strokeStyle = '#40777c';
+      ctx.stroke();
     }
     ctx.beginPath();
     for (let v = top; v <= bottom; v++) {

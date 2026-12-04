@@ -1,67 +1,68 @@
-import { createCityLighting } from './city-lighting.js?v=light-1';
-import { createCityLampUniforms } from './city-lamps.js?v=light-1';
-import { cityGallery } from './city-gallery.js?v=light-1';
-import { Foreground } from './foreground.js?v=light-1';
-import { createCarHeadlights } from './car-headlights.js?v=light-1';
-import { createWorldDefinition } from './world-definition.js?v=light-1';
-import { createWorldMap } from './world-map.js?v=light-1';
-import { createRoadsideModels } from './roadside-models.js?v=light-1';
-import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=light-1';
-import { createMosaicWater } from './mosaic-features.js?v=light-1';
+import { addRiverBridges } from './river-bridge-model.js?v=mosaic-merge-1';
+import { createCityLighting } from './city-lighting.js?v=mosaic-merge-1';
+import { createCityLampUniforms } from './city-lamps.js?v=mosaic-merge-1';
+import { cityGallery } from './city-gallery.js?v=mosaic-merge-1';
+import { Foreground } from './foreground.js?v=mosaic-merge-1';
+import { createCarHeadlights } from './car-headlights.js?v=mosaic-merge-1';
+import { createWorldDefinition } from './world-definition.js?v=mosaic-merge-1';
+import { createWorldMap } from './world-map.js?v=mosaic-merge-1';
+import { createRoadsideModels } from './roadside-models.js?v=mosaic-merge-1';
+import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=mosaic-merge-1';
+import { createMosaicWater } from './mosaic-features.js?v=mosaic-merge-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=light-1';
-import { createTerrainMaterials } from './surface.js?v=light-1';
-import { createVegetation } from './vegetation.js?v=light-1';
-import { createAtmosphere } from './sky.js?v=light-1';
-import { createDistantTerrain } from './distant-terrain.js?v=light-1';
-import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=light-1';
-import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=light-1';
-import { createVehicleModels } from './vehicle-models.js?v=light-1';
-import { createCarAudio } from './car-audio.js?v=light-1';
-import { createDrivetrain } from './drivetrain.js?v=light-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=light-1';
-import { createTerrainScene } from './terrain-scene.js?v=light-1';
-import { createExplorerInput } from './input.js?v=light-1';
-import { createGamepadMapper } from './gamepad-mapping.js?v=light-1';
-import { createGamepadMenu } from './gamepad-menu.js?v=light-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=light-1';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=light-1';
-import { createBlobShadow } from './blob-shadows.js?v=light-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=light-1';
-import { createSurvivor } from './survivor-model.js?v=light-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=light-1';
-import { createSurvivorController } from './survivor-controller.js?v=light-1';
-import { createDog } from './dog-model.js?v=light-1';
-import { createDogAnimator } from './dog-animation.js?v=light-1';
-import { createDogController } from './dog-controller.js?v=light-1';
-import { createSkeletons } from './skeletons.js?v=light-1';
-import { createScavengerBirds } from './scavenger-birds.js?v=light-1';
-import { createTumbleweeds } from './tumbleweeds.js?v=light-1';
-import { createTyreMarks } from './tyre-marks.js?v=light-1';
-import { createCarDust } from './car-dust.js?v=light-1';
-import { createTreeImpostors } from './tree-impostors.js?v=light-1';
-import { applyLantern, createFlashlightModel, createLanternModel, lanternStrength } from './lantern.js?v=light-1';
-import { burnLight, hasSupply, loadInventory, refuelLight, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=light-1';
-import { createHealth, fallDamage, TREATMENTS } from './health.js?v=light-1';
-import { createInjuries } from './injury-models.js?v=light-1';
-import { createBloodDrops } from './blood-drops.js?v=light-1';
-import { createFeralDogs } from './feral-dogs.js?v=light-1';
-import { createFeralDogView } from './feral-dog-view.js?v=light-1';
-import { createDogGear, createSurvivorGear } from './gear-models.js?v=light-1';
-import { createInventoryPanel } from './inventory-panel.js?v=light-1';
-import { createWeapons, WEAPONS } from './weapons.js?v=light-1';
-import { createWeaponRig } from './weapon-rig.js?v=light-1';
-import { rollLoot, wreckId } from './wreck-loot.js?v=light-1';
-import { createSoundEffects } from './sound-effects.js?v=light-1';
-import { createShootingRanges } from './shooting-range.js?v=light-1';
-import { createShotEffects } from './shot-effects.js?v=light-1';
-import { findCarSpot } from './car-summon.js?v=light-1';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=light-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=light-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=mosaic-merge-1';
+import { createTerrainMaterials } from './surface.js?v=mosaic-merge-1';
+import { createVegetation } from './vegetation.js?v=mosaic-merge-1';
+import { createAtmosphere } from './sky.js?v=mosaic-merge-1';
+import { createDistantTerrain } from './distant-terrain.js?v=mosaic-merge-1';
+import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=mosaic-merge-1';
+import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=mosaic-merge-1';
+import { createVehicleModels } from './vehicle-models.js?v=mosaic-merge-1';
+import { createCarAudio } from './car-audio.js?v=mosaic-merge-1';
+import { createDrivetrain } from './drivetrain.js?v=mosaic-merge-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=mosaic-merge-1';
+import { createTerrainScene } from './terrain-scene.js?v=mosaic-merge-1';
+import { createExplorerInput } from './input.js?v=mosaic-merge-1';
+import { createGamepadMapper } from './gamepad-mapping.js?v=mosaic-merge-1';
+import { createGamepadMenu } from './gamepad-menu.js?v=mosaic-merge-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=mosaic-merge-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=mosaic-merge-1';
+import { createBlobShadow } from './blob-shadows.js?v=mosaic-merge-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=mosaic-merge-1';
+import { createSurvivor } from './survivor-model.js?v=mosaic-merge-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=mosaic-merge-1';
+import { createSurvivorController } from './survivor-controller.js?v=mosaic-merge-1';
+import { createDog } from './dog-model.js?v=mosaic-merge-1';
+import { createDogAnimator } from './dog-animation.js?v=mosaic-merge-1';
+import { createDogController } from './dog-controller.js?v=mosaic-merge-1';
+import { createSkeletons } from './skeletons.js?v=mosaic-merge-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=mosaic-merge-1';
+import { createTumbleweeds } from './tumbleweeds.js?v=mosaic-merge-1';
+import { createTyreMarks } from './tyre-marks.js?v=mosaic-merge-1';
+import { createCarDust } from './car-dust.js?v=mosaic-merge-1';
+import { createTreeImpostors } from './tree-impostors.js?v=mosaic-merge-1';
+import { applyLantern, createFlashlightModel, createLanternModel, lanternStrength } from './lantern.js?v=mosaic-merge-1';
+import { burnLight, hasSupply, loadInventory, refuelLight, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=mosaic-merge-1';
+import { createHealth, fallDamage, TREATMENTS } from './health.js?v=mosaic-merge-1';
+import { createInjuries } from './injury-models.js?v=mosaic-merge-1';
+import { createBloodDrops } from './blood-drops.js?v=mosaic-merge-1';
+import { createFeralDogs } from './feral-dogs.js?v=mosaic-merge-1';
+import { createFeralDogView } from './feral-dog-view.js?v=mosaic-merge-1';
+import { createDogGear, createSurvivorGear } from './gear-models.js?v=mosaic-merge-1';
+import { createInventoryPanel } from './inventory-panel.js?v=mosaic-merge-1';
+import { createWeapons, WEAPONS } from './weapons.js?v=mosaic-merge-1';
+import { createWeaponRig } from './weapon-rig.js?v=mosaic-merge-1';
+import { rollLoot, wreckId } from './wreck-loot.js?v=mosaic-merge-1';
+import { createSoundEffects } from './sound-effects.js?v=mosaic-merge-1';
+import { createShootingRanges } from './shooting-range.js?v=mosaic-merge-1';
+import { createShotEffects } from './shot-effects.js?v=mosaic-merge-1';
+import { findCarSpot } from './car-summon.js?v=mosaic-merge-1';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=mosaic-merge-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=mosaic-merge-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=light-1';
+} from './explorer-url.js?v=mosaic-merge-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -120,7 +121,8 @@ function start() {
   scene.add(foreground);
   const horizonColor = new THREE.Color();
   const updateAtmosphere = createAtmosphere(seed, scene, horizonColor, deferredBackground);
-  const updateMosaicWater = createMosaicWater(foreground, seed, drawDistance);
+  const updateMosaicWater = createMosaicWater(foreground, seed, drawDistance, horizonColor);
+  addRiverBridges(foreground, seed);
 
   const camera = new THREE.PerspectiveCamera(57, 1, 0.5, 6000);
   camera.rotation.order = 'YXZ';
@@ -203,8 +205,8 @@ function start() {
   let carGreen = 0;
   let nextGreen = 0;
   let lastCar = null;
-  // The birds' own clock, which stops while a photo is framed.
-  let birdTime = 0;
+  // Wildlife and water motion pause while a photo is framed.
+  let ambientTime = 0;
   const vehicleModel = createVehicleModels();
   let terrain;
   try {
@@ -367,10 +369,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=light-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=mosaic-merge-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=light-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=light-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=mosaic-merge-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=mosaic-merge-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -2318,8 +2320,8 @@ function start() {
     const windTime = flight?.cityLighting ? flight.run.progress(now) * flight.run.durationMs : now;
     updateVegetation.setWind(windTime / 1000, graphics.sway ? 1 : 0);
     skeletons.update(x, z, graphics.wildlife ? effectiveObjectDistance : 0, groundAt, now);
-    if (!inPhoto() && !paused) birdTime += frameMs / 1000;
-    birds.update(x, z, birdTime, graphics.wildlife);
+    if (!inPhoto() && !paused) ambientTime += frameMs / 1000;
+    birds.update(x, z, ambientTime, graphics.wildlife);
     shotEffects.update(inPhoto() || paused ? 0 : delta);
     bloodDrops.update(inPhoto() || paused ? 0 : delta);
     sounds.setVisible(!document.hidden && !paused && !map.open && !inPhoto() && !flight);
@@ -2338,7 +2340,7 @@ function start() {
     carShadow.place({ x: car.x, y: carMesh.position.y + 0.3, z: car.z, yaw: car.yaw, ground: groundAt,
       enabled: graphics.shadows && carMesh.visible });
     distantTerrain.update(x, z);
-    updateMosaicWater(x, z);
+    updateMosaicWater(x, z, ambientTime);
     if (!flight && !inPhoto()) map.update(now);
     const worldHour = flight?.hour ?? worldHourAt(now);
     const sunY = updateAtmosphere(worldHour, flight ? 'clear' : weather.value, camera);

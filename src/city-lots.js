@@ -1,6 +1,6 @@
-import { ADOBE_STOREYS } from './modular-building.js?v=light-1';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=light-1';
-import { worldCities } from './world-definition.js?v=light-1';
+import { ADOBE_STOREYS } from './modular-building.js?v=mosaic-merge-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=mosaic-merge-1';
+import { worldCities } from './world-definition.js?v=mosaic-merge-1';
 
 // Lots and buildings along each settlement's streets (step 3 of docs/city-plan.md). Worker-safe.
 //

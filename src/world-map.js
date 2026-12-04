@@ -1,16 +1,17 @@
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=light-1';
-import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=light-1';
-import { createMinimap } from './minimap.js?v=light-1';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=light-1';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=light-1';
-import { ridgeRoadPlan } from './ridge-road.js?v=light-1';
-import { roadsideStopAt } from './roadside-sites.js?v=light-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=light-1';
-import { stateAt, worldCities } from './world-definition.js?v=light-1';
+import { RIVER_HALF_WIDTH, riverPlans } from './river-plan.js?v=mosaic-merge-1';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=mosaic-merge-1';
+import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=mosaic-merge-1';
+import { createMinimap } from './minimap.js?v=mosaic-merge-1';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=mosaic-merge-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=mosaic-merge-1';
+import { ridgeRoadPlan } from './ridge-road.js?v=mosaic-merge-1';
+import { roadsideStopAt } from './roadside-sites.js?v=mosaic-merge-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=mosaic-merge-1';
+import { stateAt, worldCities } from './world-definition.js?v=mosaic-merge-1';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
-const RELIEF_WORKER = new URL('./map-worker.js?v=light-1', import.meta.url);
+const RELIEF_WORKER = new URL('./map-worker.js?v=mosaic-merge-1', import.meta.url);
 // Relief tiles are built in a worker and kept, so panning back is instant.
 const MIN_LEVEL = -2;
 const MAX_LEVEL = 4;
@@ -217,6 +218,18 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
       for (let v = top; v <= bottom; v++) { context.moveTo(0, py(v)); context.lineTo(width, py(v)); }
       context.strokeStyle = colors.grid;
       context.lineWidth = 1;
+      context.stroke();
+    }
+    for (const river of riverPlans(seed)) {
+      const { minU, maxU, minV, maxV } = river.bounds;
+      if (maxU < left || minU > right || maxV < top || minV > bottom) continue;
+      context.beginPath();
+      for (const [i, { u, v }] of river.points.entries()) {
+        if (i) context.lineTo(px(u), py(v));
+        else context.moveTo(px(u), py(v));
+      }
+      context.lineWidth = Math.max(1.5, 2 * RIVER_HALF_WIDTH * zoom / REGION_SIZE);
+      context.strokeStyle = '#528f92';
       context.stroke();
     }
     context.beginPath();

@@ -1,11 +1,12 @@
-import { roadsideBlocksMove } from './roadside-sites.js?v=light-1';
-import { mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=light-1';
+import { bridgeAtRegion, bridgeDeckHeight } from './river-bridge.js?v=mosaic-merge-1';
+import { roadsideBlocksMove } from './roadside-sites.js?v=mosaic-merge-1';
+import { mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=mosaic-merge-1';
 import {
   CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, heightAt,
   raisedRoad, randomAt, regionAtWorld, worldAtRegion,
-} from './terrain.js?v=light-1';
+} from './terrain.js?v=mosaic-merge-1';
 
-import { TOP_SPEED } from './drivetrain.js?v=light-1';
+import { TOP_SPEED } from './drivetrain.js?v=mosaic-merge-1';
 
 const SLOTS_PER_ROAD = 8;
 export const CAR_WIDTH = 1.8;
@@ -36,6 +37,8 @@ export function wrecksForChunk(cx, cz, seed, region) {
       const side = randomAt(slot, lane, salt ^ 0x9f0f1) > 0.5 ? 1 : -1;
       if (region?.kind === 'mosaic' &&
           !mosaicRoadOpen(acrossX ? distance : lane, acrossX ? lane : distance, acrossX, seed)) continue;
+      const bridge = bridgeAtRegion(acrossX ? distance : lane, acrossX ? lane : distance, seed);
+      if (bridge && bridge.along < bridge.bridge.halfSpan + 12) continue;
       const offset = side * shoulder;
       if (guardedRoad(distance * REGION_SIZE, lane, acrossX, side, seed)) continue;
       const { x, z } = roadPoint(distance * REGION_SIZE, lane, acrossX, offset * REGION_SIZE, seed);
@@ -79,6 +82,9 @@ export function guardrailsForChunk(cx, cz, seed, region) {
       const middle = (slot + 0.5) * RAIL_STEP;
       if (region?.kind === 'mosaic' &&
           !mosaicRoadOpen(acrossX ? middle / REGION_SIZE : lane, acrossX ? lane : middle / REGION_SIZE, acrossX, seed)) continue;
+      const bridge = bridgeAtRegion(acrossX ? middle / REGION_SIZE : lane,
+        acrossX ? lane : middle / REGION_SIZE, seed);
+      if (bridge && bridge.along < bridge.bridge.halfSpan + 8) continue;
       const side = raisedRoad(middle, lane, acrossX, seed).side;
       if (!guardedRoad(middle, lane, acrossX, side, seed)) continue;
       const cross = side * (ROAD_HALF_WIDTH + ROAD_SHOULDER + 0.55);
@@ -153,7 +159,15 @@ export function advanceCar(car, delta, throttle, steer, seed, wrecks, region, ob
   const z = car.z - Math.cos(car.yaw) * car.speed * delta;
   const distance = Math.abs(car.speed) * delta;
   if (distance === 0) return;
-  const climb = heightAt(x, z, seed, region) - heightAt(car.x, car.z, seed, region);
+  const support = (px, pz) => {
+    if (region?.kind === 'mosaic') {
+      const { u, v } = regionAtWorld(px, pz, seed);
+      const deck = bridgeDeckHeight(u, v, seed);
+      if (deck !== undefined) return deck;
+    }
+    return heightAt(px, pz, seed, region);
+  };
+  const climb = support(x, z) - support(car.x, car.z);
   const hitsWreck = wrecks.some(wreck => {
     const next = Math.hypot(wreck.x - x, wreck.z - z);
     return next < 2.65 && next < Math.hypot(wreck.x - car.x, wreck.z - car.z);

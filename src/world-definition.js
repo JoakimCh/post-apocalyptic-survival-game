@@ -1,7 +1,8 @@
-import { planCity, planTown } from './city-plan.js?v=light-1';
-import { mosaicCellAt, mosaicRoadOpen } from './mosaic-layout.js?v=light-1';
-import { REGION_SIZE, regionAtWorld } from './region-warp.js?v=light-1';
-import { randomAt } from './terrain-noise.js?v=light-1';
+import { nearRiver } from './river-plan.js?v=mosaic-merge-1';
+import { planCity, planTown } from './city-plan.js?v=mosaic-merge-1';
+import { mosaicCellAt, mosaicRoadOpen } from './mosaic-layout.js?v=mosaic-merge-1';
+import { REGION_SIZE, regionAtWorld } from './region-warp.js?v=mosaic-merge-1';
+import { randomAt } from './terrain-noise.js?v=mosaic-merge-1';
 
 // Each state rolls one of its region names; its cities take names from the list in turn.
 const names = [
@@ -33,7 +34,8 @@ export function createWorldDefinition(seed) {
     for (let v = top; v < bottom; v++) {
       for (let u = left; u < right; u++) {
         const cell = mosaicCellAt(u + 0.5, v + 0.5, seed);
-        if (cell.reservoir || cell.missingU !== null || cell.missingV !== null) continue;
+        if (cell.reservoir || cell.missingU !== null || cell.missingV !== null ||
+            nearRiver(u + 0.5, v + 0.5, seed, 0.56)) continue;
         candidates.push({ u, v, score: (cell.plain ? 2 : 0) + randomAt(u, v, seed ^ 0x5a247) });
       }
     }
@@ -130,7 +132,8 @@ function townSites(seed, left, top, right, bottom) {
     for (let u = left; u <= right; u++) {
       const open = [[0.5, 0, true], [-0.5, 0, true], [0, 0.5, false], [0, -0.5, false]]
         .filter(([du, dv, acrossX]) => mosaicRoadOpen(u + du, v + dv, acrossX, seed)).length;
-      if (open >= 3 && dry(u, v) && dry(u - 1, v) && dry(u, v - 1) && dry(u - 1, v - 1)) {
+      if (open >= 3 && dry(u, v) && dry(u - 1, v) && dry(u, v - 1) && dry(u - 1, v - 1) &&
+          !nearRiver(u, v, seed, 0.39)) {
         sites.push({ kind: 'junction', u, v, score: randomAt(u, v, seed ^ 0x6c2e1) * 0.7 });
       }
       for (const acrossX of [true, false]) {
@@ -138,7 +141,10 @@ function townSites(seed, left, top, right, bottom) {
         if (!mosaicRoadOpen(u + (acrossX ? 0.5 : 0), v + (acrossX ? 0 : 0.5), acrossX, seed)) continue;
         if (!dry(u, v) || !(acrossX ? dry(u, v - 1) : dry(u - 1, v))) continue;
         const t = 0.3 + 0.4 * randomAt(u * 2 + Number(acrossX), v, seed ^ 0x2a7d5);
-        sites.push({ kind: 'roadside', acrossX, u: acrossX ? u + t : u, v: acrossX ? v : v + t,
+        const alongU = acrossX ? u + t : u;
+        const alongV = acrossX ? v : v + t;
+        if (nearRiver(alongU, alongV, seed, 0.39)) continue;
+        sites.push({ kind: 'roadside', acrossX, u: alongU, v: alongV,
           score: randomAt(u * 2 + Number(acrossX), v, seed ^ 0x3b0f9) });
       }
     }

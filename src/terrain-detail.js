@@ -1,4 +1,4 @@
-import { CHUNK_SIZE } from './terrain.js?v=light-1';
+import { CHUNK_SIZE } from './terrain.js?v=mosaic-merge-1';
 
 export const TERRAIN_DETAIL_END = 380;
 
