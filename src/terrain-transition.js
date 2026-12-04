@@ -10,4 +10,11 @@ export const HORIZON_TRANSITION_GLSL = `
   float horizonHaze(float distanceToCamera) {
     return mix(0.18, 1.0, smoothstep(600.0, 3400.0, distanceToCamera));
   }
+
+  // The haze of the terrain under a point: the streamed terrain's own, turning into the horizon's
+  // towards the draw distance. Objects standing on the ground use it to match their surroundings.
+  float groundHaze(float distanceToCamera, float limit) {
+    return mix(smoothstep(1500.0, 3400.0, distanceToCamera) * 0.88, horizonHaze(distanceToCamera),
+      horizonBlend(distanceToCamera, limit));
+  }
 `;

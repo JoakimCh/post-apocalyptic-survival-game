@@ -1,15 +1,15 @@
-import { bridgeDeckHeight, bridgeDecksForChunk, riverBridges } from './river-bridge.js?v=river-qa-1';
-import { galleryPropColliders } from './city-gallery.js?v=river-qa-1';
-import { createCityStreet } from './city-street.js?v=river-qa-1';
+import { bridgeDeckHeight, bridgeDecksForChunk, riverBridges } from './river-bridge.js?v=far-city-2';
+import { galleryPropColliders } from './city-gallery.js?v=far-city-2';
+import { createCityStreet } from './city-street.js?v=far-city-2';
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=river-qa-1';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=river-qa-1';
-import { createTownBatches } from './town-batches.js?v=river-qa-1';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight, regionAtWorld } from './terrain.js?v=river-qa-1';
-import { ChunkStream } from './stream.js?v=river-qa-1';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=river-qa-1';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=far-city-2';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=far-city-2';
+import { createTownBatches } from './town-batches.js?v=far-city-2';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight, regionAtWorld } from './terrain.js?v=far-city-2';
+import { ChunkStream } from './stream.js?v=far-city-2';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=far-city-2';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=river-qa-1', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=far-city-2', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.
@@ -61,7 +61,7 @@ function createCoarseBatch(material, foreground) {
   };
 }
 
-export function createTerrainScene({ seed, region, foreground, materials, vehicleModel, roadsideModel, radius, pavementLight, cityLamps, onFailure }) {
+export function createTerrainScene({ seed, region, foreground, materials, vehicleModel, roadsideModel, radius, pavementLight, cityLamps, horizonColor, drawDistance, onFailure }) {
   const bridges = riverBridges(seed);
   const objectChunks = new Set();
   const detailedChunks = new Set();
@@ -73,8 +73,9 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
   const railTransform = new THREE.Object3D();
   railTransform.rotation.order = 'YXZ';
   const coarseBatch = createCoarseBatch(materials.coarse, foreground);
-  const townBatches = createTownBatches(foreground);
+  const townBatches = createTownBatches(foreground, { horizonColor, drawDistance });
   let horizonListener = () => {};
+  let cityListener = () => {};
 
   function buildRails(guardrails, originX, originZ) {
     const rails = new THREE.InstancedMesh(railBox, railMaterial, guardrails.length * 2);
@@ -232,7 +233,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
   });
   for (let i = 0; i < count; i++) workers.push(startWorker(data => arrivals.push(data)));
   // A separate worker keeps the horizon grid cache and never waits behind chunk jobs.
-  const horizonWorker = startWorker(data => horizonListener(data));
+  const horizonWorker = startWorker(data => (data.type === 'city-boxes' ? cityListener : horizonListener)(data));
 
   return {
     stream,
@@ -242,6 +243,13 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
       horizonWorker.postMessage({ type: 'horizon', seed, left, top, stride });
     },
     onHorizon(listener) { horizonListener = listener; },
+    // A settlement's buildings as boxes, for its distant stand-in; the horizon worker builds them.
+    requestCityBoxes(id) {
+      horizonWorker.postMessage({ type: 'city-boxes', id });
+    },
+    onCityBoxes(listener) { cityListener = listener; },
+    // Whether a chunk (by "cx,cz") is loaded, with its real buildings.
+    hasChunk(key) { return stream.active.has(key); },
 
     // Turn worker results into scene objects within a per-frame time budget.
     processArrivals(budgetMs) {

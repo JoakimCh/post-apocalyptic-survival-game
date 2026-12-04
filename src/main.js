@@ -1,69 +1,70 @@
-import { addRiverBridges } from './river-bridge-model.js?v=river-qa-1';
-import { createWaterRipples } from './water-ripples.js?v=river-qa-1';
-import { createCityLighting } from './city-lighting.js?v=river-qa-1';
-import { createCityLampUniforms } from './city-lamps.js?v=river-qa-1';
-import { cityGallery } from './city-gallery.js?v=river-qa-1';
-import { Foreground } from './foreground.js?v=river-qa-1';
-import { createCarHeadlights } from './car-headlights.js?v=river-qa-1';
-import { createWorldDefinition } from './world-definition.js?v=river-qa-1';
-import { createWorldMap } from './world-map.js?v=river-qa-1';
-import { createRoadsideModels } from './roadside-models.js?v=river-qa-1';
-import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=river-qa-1';
-import { createMosaicWater } from './mosaic-features.js?v=river-qa-1';
+import { addRiverBridges } from './river-bridge-model.js?v=far-city-2';
+import { createWaterRipples } from './water-ripples.js?v=far-city-2';
+import { createCityLighting } from './city-lighting.js?v=far-city-2';
+import { createCityLampUniforms } from './city-lamps.js?v=far-city-2';
+import { cityGallery } from './city-gallery.js?v=far-city-2';
+import { Foreground } from './foreground.js?v=far-city-2';
+import { createCarHeadlights } from './car-headlights.js?v=far-city-2';
+import { createWorldDefinition } from './world-definition.js?v=far-city-2';
+import { createWorldMap } from './world-map.js?v=far-city-2';
+import { createRoadsideModels } from './roadside-models.js?v=far-city-2';
+import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=far-city-2';
+import { createMosaicWater } from './mosaic-features.js?v=far-city-2';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=river-qa-1';
-import { createTerrainMaterials } from './surface.js?v=river-qa-1';
-import { createVegetation } from './vegetation.js?v=river-qa-1';
-import { createAtmosphere } from './sky.js?v=river-qa-1';
-import { createDistantTerrain } from './distant-terrain.js?v=river-qa-1';
-import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=river-qa-1';
-import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=river-qa-1';
-import { createVehicleModels } from './vehicle-models.js?v=river-qa-1';
-import { createCarAudio } from './car-audio.js?v=river-qa-1';
-import { createDrivetrain } from './drivetrain.js?v=river-qa-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=river-qa-1';
-import { createTerrainScene } from './terrain-scene.js?v=river-qa-1';
-import { createExplorerInput } from './input.js?v=river-qa-1';
-import { createGamepadMapper } from './gamepad-mapping.js?v=river-qa-1';
-import { createGamepadMenu } from './gamepad-menu.js?v=river-qa-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=river-qa-1';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=river-qa-1';
-import { createBlobShadow } from './blob-shadows.js?v=river-qa-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=river-qa-1';
-import { createSurvivor } from './survivor-model.js?v=river-qa-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=river-qa-1';
-import { createSurvivorController } from './survivor-controller.js?v=river-qa-1';
-import { createDog } from './dog-model.js?v=river-qa-1';
-import { createDogAnimator } from './dog-animation.js?v=river-qa-1';
-import { createDogController } from './dog-controller.js?v=river-qa-1';
-import { createSkeletons } from './skeletons.js?v=river-qa-1';
-import { createScavengerBirds } from './scavenger-birds.js?v=river-qa-1';
-import { createTumbleweeds } from './tumbleweeds.js?v=river-qa-1';
-import { createTyreMarks } from './tyre-marks.js?v=river-qa-1';
-import { createCarDust } from './car-dust.js?v=river-qa-1';
-import { createTreeImpostors } from './tree-impostors.js?v=river-qa-1';
-import { applyLantern, createFlashlightModel, createLanternModel, lanternStrength } from './lantern.js?v=river-qa-1';
-import { burnLight, hasSupply, loadInventory, refuelLight, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=river-qa-1';
-import { createHealth, fallDamage, TREATMENTS } from './health.js?v=river-qa-1';
-import { createInjuries } from './injury-models.js?v=river-qa-1';
-import { createBloodDrops } from './blood-drops.js?v=river-qa-1';
-import { createFeralDogs } from './feral-dogs.js?v=river-qa-1';
-import { createFeralDogView } from './feral-dog-view.js?v=river-qa-1';
-import { createDogGear, createSurvivorGear } from './gear-models.js?v=river-qa-1';
-import { createInventoryPanel } from './inventory-panel.js?v=river-qa-1';
-import { createWeapons, WEAPONS } from './weapons.js?v=river-qa-1';
-import { createWeaponRig } from './weapon-rig.js?v=river-qa-1';
-import { rollLoot, wreckId } from './wreck-loot.js?v=river-qa-1';
-import { createSoundEffects } from './sound-effects.js?v=river-qa-1';
-import { createShootingRanges } from './shooting-range.js?v=river-qa-1';
-import { createShotEffects } from './shot-effects.js?v=river-qa-1';
-import { findCarSpot } from './car-summon.js?v=river-qa-1';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=river-qa-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=river-qa-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=far-city-2';
+import { createTerrainMaterials } from './surface.js?v=far-city-2';
+import { createVegetation } from './vegetation.js?v=far-city-2';
+import { createAtmosphere } from './sky.js?v=far-city-2';
+import { createDistantCities } from './distant-cities.js?v=far-city-2';
+import { createDistantTerrain } from './distant-terrain.js?v=far-city-2';
+import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=far-city-2';
+import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=far-city-2';
+import { createVehicleModels } from './vehicle-models.js?v=far-city-2';
+import { createCarAudio } from './car-audio.js?v=far-city-2';
+import { createDrivetrain } from './drivetrain.js?v=far-city-2';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=far-city-2';
+import { createTerrainScene } from './terrain-scene.js?v=far-city-2';
+import { createExplorerInput } from './input.js?v=far-city-2';
+import { createGamepadMapper } from './gamepad-mapping.js?v=far-city-2';
+import { createGamepadMenu } from './gamepad-menu.js?v=far-city-2';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=far-city-2';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=far-city-2';
+import { createBlobShadow } from './blob-shadows.js?v=far-city-2';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=far-city-2';
+import { createSurvivor } from './survivor-model.js?v=far-city-2';
+import { createSurvivorAnimator } from './survivor-animation.js?v=far-city-2';
+import { createSurvivorController } from './survivor-controller.js?v=far-city-2';
+import { createDog } from './dog-model.js?v=far-city-2';
+import { createDogAnimator } from './dog-animation.js?v=far-city-2';
+import { createDogController } from './dog-controller.js?v=far-city-2';
+import { createSkeletons } from './skeletons.js?v=far-city-2';
+import { createScavengerBirds } from './scavenger-birds.js?v=far-city-2';
+import { createTumbleweeds } from './tumbleweeds.js?v=far-city-2';
+import { createTyreMarks } from './tyre-marks.js?v=far-city-2';
+import { createCarDust } from './car-dust.js?v=far-city-2';
+import { createTreeImpostors } from './tree-impostors.js?v=far-city-2';
+import { applyLantern, createFlashlightModel, createLanternModel, lanternStrength } from './lantern.js?v=far-city-2';
+import { burnLight, hasSupply, loadInventory, refuelLight, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=far-city-2';
+import { createHealth, fallDamage, TREATMENTS } from './health.js?v=far-city-2';
+import { createInjuries } from './injury-models.js?v=far-city-2';
+import { createBloodDrops } from './blood-drops.js?v=far-city-2';
+import { createFeralDogs } from './feral-dogs.js?v=far-city-2';
+import { createFeralDogView } from './feral-dog-view.js?v=far-city-2';
+import { createDogGear, createSurvivorGear } from './gear-models.js?v=far-city-2';
+import { createInventoryPanel } from './inventory-panel.js?v=far-city-2';
+import { createWeapons, WEAPONS } from './weapons.js?v=far-city-2';
+import { createWeaponRig } from './weapon-rig.js?v=far-city-2';
+import { rollLoot, wreckId } from './wreck-loot.js?v=far-city-2';
+import { createSoundEffects } from './sound-effects.js?v=far-city-2';
+import { createShootingRanges } from './shooting-range.js?v=far-city-2';
+import { createShotEffects } from './shot-effects.js?v=far-city-2';
+import { findCarSpot } from './car-summon.js?v=far-city-2';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=far-city-2';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=far-city-2';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=river-qa-1';
+} from './explorer-url.js?v=far-city-2';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -216,7 +217,7 @@ function start() {
   let terrain;
   try {
     terrain = createTerrainScene({
-      seed, region, foreground, materials, vehicleModel, radius: drawRadius, pavementLight, cityLamps,
+      seed, region, foreground, materials, vehicleModel, radius: drawRadius, pavementLight, cityLamps, horizonColor, drawDistance,
       roadsideModel: createRoadsideModels(cityLamps),
       onFailure: message => fail(message),
     });
@@ -228,6 +229,10 @@ function start() {
   const groundAt = (x, z) => terrain.groundAt(x, z);
   const distantTerrain = createDistantTerrain(scene, horizonColor, terrain.requestHorizon, deferredBackground, drawDistance);
   terrain.onHorizon(data => distantTerrain.receive(data));
+  const distantCities = createDistantCities(scene, { world: region, requestBoxes: terrain.requestCityBoxes,
+    onBoxes: terrain.onCityBoxes, hasChunk: terrain.hasChunk, horizonColor, drawDistance, deferredBackground });
+  globalThis.wastelandDebug ??= {};
+  globalThis.wastelandDebug.distantCities = distantCities;
 
   const map = createWorldMap(region, () => driving
     ? { x: car.x, z: car.z, yaw: car.yaw, driving: true }
@@ -377,10 +382,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=river-qa-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=far-city-2');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=river-qa-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=river-qa-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=far-city-2');
+    const { plantColliders } = await import('./plant-colliders.js?v=far-city-2');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -2440,6 +2445,7 @@ function start() {
     carShadow.place({ x: car.x, y: carMesh.position.y + 0.3, z: car.z, yaw: car.yaw, ground: groundAt,
       enabled: graphics.shadows && carMesh.visible });
     distantTerrain.update(x, z);
+    distantCities.update(x, z, now / 1000);
     updateMosaicWater(x, z, ambientTime);
     updateBridges(camera.position.x, camera.position.z, drawDistance.value);
     if (!flight && !inPhoto()) map.update(now);

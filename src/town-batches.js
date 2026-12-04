@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=river-qa-1';
-import { buildingFinishes, createModularBuilding } from './modular-building.js?v=river-qa-1';
-import { masonryTints, shade } from './roadside-models.js?v=river-qa-1';
-import { roadsideBuildingHeight, sitePoint } from './roadside-sites.js?v=river-qa-1';
-import { randomAt } from './terrain-noise.js?v=river-qa-1';
+import { buildingSurfaceMaterial } from './building-textures.js?v=far-city-2';
+import { buildingFinishes, createModularBuilding } from './modular-building.js?v=far-city-2';
+import { masonryTints, shade } from './roadside-models.js?v=far-city-2';
+import { roadsideBuildingHeight, sitePoint } from './roadside-sites.js?v=far-city-2';
+import { randomAt } from './terrain-noise.js?v=far-city-2';
+import { HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=far-city-2';
 
 // The buildings of each settlement, drawn as one BatchedMesh per surface material. Each design
 // (a shared pool design, or a one-off building) is stored once and drawn as a copy per lot, with
@@ -15,6 +16,24 @@ const FAR_DISTANCE = 240;
 const SURFACE = { floor: 'flooring', roof: 'roof', foundation: 'concrete', door: 'timber', board: 'timber', damage: 'broken' };
 const cube = new THREE.BoxGeometry();
 const materials = new Map();
+// The far boxes take the haze of the terrain round them (set by createTownBatches).
+const haze = { horizonColor: { value: new THREE.Color(0xb9c4c8) }, drawDistance: { value: 1e5 } };
+
+function hazeFarBoxes(material) {
+  material.onBeforeCompile = shader => {
+    shader.uniforms.horizonColor = haze.horizonColor;
+    shader.uniforms.drawDistance = haze.drawDistance;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 farWorld;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        farWorld = (modelMatrix * batchingMatrix * vec4(transformed, 1.0)).xyz;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 farWorld;\nuniform vec3 horizonColor;\nuniform float drawDistance;\n${HORIZON_TRANSITION_GLSL}`)
+      .replace('#include <tonemapping_fragment>', `
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, horizonColor, groundHaze(distance(farWorld.xz, cameraPosition.xz), drawDistance));
+        #include <tonemapping_fragment>`);
+  };
+}
 
 // Textured materials take colours per vertex (baked into the design) times per instance (the tint).
 function materialFor(key) {
@@ -22,6 +41,7 @@ function materialFor(key) {
     const material = key === 'boxes' || key === 'far' ? new THREE.MeshLambertMaterial()
       : buildingSurfaceMaterial(key.replace('-worn', ''), key.endsWith('-worn'));
     material.vertexColors = key !== 'far';
+    if (key === 'far') hazeFarBoxes(material);
     materials.set(key, material);
   }
   return materials.get(key);
@@ -139,7 +159,9 @@ function growingBatch(key, parent) {
   };
 }
 
-export function createTownBatches(parent) {
+export function createTownBatches(parent, { horizonColor, drawDistance } = {}) {
+  if (horizonColor) haze.horizonColor.value = horizonColor;
+  if (drawDistance) haze.drawDistance = drawDistance;
   const towns = new Map();
   const matrix = new THREE.Matrix4();
   const lift = new THREE.Matrix4();

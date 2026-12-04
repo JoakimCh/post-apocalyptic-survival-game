@@ -1,10 +1,11 @@
-import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=river-qa-1';
-import { cityLotClearing, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=river-qa-1';
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=river-qa-1';
-import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=river-qa-1';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=river-qa-1';
-import { createHorizonGrid } from './horizon-grid.js?v=river-qa-1';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=river-qa-1';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=far-city-2';
+import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=far-city-2';
+import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=far-city-2';
+import { worldCities } from './world-definition.js?v=far-city-2';
+import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=far-city-2';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=far-city-2';
+import { createHorizonGrid } from './horizon-grid.js?v=far-city-2';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=far-city-2';
 
 let region;
 let horizon;
@@ -56,8 +57,31 @@ function buildTerrainChunk({ x, z, seed, coarse, coarseProps, coarseTrees }) {
   transfer);
 }
 
+// A settlement's buildings as plain boxes, for its stand-in beyond the streamed terrain
+// (distant-cities.js). Each box keeps the chunk that draws the real building.
+function buildCityBoxes({ id }) {
+  const city = worldCities(region).find(other => other.id === id);
+  const sites = [];
+  if (city?.profile.layout === 'gallery') {
+    for (const site of cityGallery(region)?.buildings ?? []) sites.push([`${Math.floor(site.x / CHUNK_SIZE)},${Math.floor(site.z / CHUNK_SIZE)}`, site]);
+  } else if (city) {
+    for (const [chunk, list] of cityLots(region, city)) for (const site of list) sites.push([chunk, site]);
+  }
+  const boxes = [];
+  for (const [chunk, site] of sites) {
+    for (const building of site.buildings) {
+      if (!building.modular) continue;
+      const centre = sitePoint(site, building.along, building.depth);
+      boxes.push({ chunk, x: centre.x, y: building.y, z: centre.z, yaw: site.yaw, width: building.width, length: building.length,
+        height: roadsideBuildingHeight(building), foundation: building.foundation, style: building.modular.style, variant: building.variant });
+    }
+  }
+  self.postMessage({ type: 'city-boxes', id, boxes });
+}
+
 self.onmessage = ({ data }) => {
   if (data.region) region = data.region;
   else if (data.type === 'horizon') buildHorizon(data);
+  else if (data.type === 'city-boxes') buildCityBoxes(data);
   else buildTerrainChunk(data);
 };

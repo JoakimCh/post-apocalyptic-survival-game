@@ -1,7 +1,7 @@
-import { mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=river-qa-1';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=river-qa-1';
-import { noise, saltedRandom } from './terrain-noise.js?v=river-qa-1';
-import { PILOT_BRIDGE_CROSSINGS, PILOT_CLOSED_ROAD, PILOT_RIVER_SEED } from './river-road-layout.js?v=river-qa-1';
+import { mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=far-city-2';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=far-city-2';
+import { noise, saltedRandom } from './terrain-noise.js?v=far-city-2';
+import { PILOT_BRIDGE_CROSSINGS, PILOT_CLOSED_ROAD, PILOT_RIVER_SEED } from './river-road-layout.js?v=far-city-2';
 const INDEX_SIZE = 256;
 const COURSE_CLEARANCE = 420;
 const MAX_RIVERS = 2;
