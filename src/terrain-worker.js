@@ -1,19 +1,38 @@
-import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=terrain-3';
-import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=terrain-3';
-import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=terrain-3';
-import { worldCities } from './world-definition.js?v=terrain-3';
-import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=terrain-3';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=terrain-3';
-import { createHorizonGrid } from './horizon-grid.js?v=terrain-3';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=terrain-3';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=terrain-5';
+import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=terrain-5';
+import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=terrain-5';
+import { worldCities } from './world-definition.js?v=terrain-5';
+import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=terrain-5';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=terrain-5';
+import { createHorizonGrid } from './horizon-grid.js?v=terrain-5';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=terrain-5';
 
 let region;
-let horizon;
+const horizons = new Map();
 
-function buildHorizon({ seed, left, top, stride }) {
+// A coarse grid misses most summits between its samples, so the far layer takes the higher of
+// a few nearby heights to keep the ranges' skyline.
+function skylineHeight(x, z, seed, step) {
+  const reach = step * 0.35;
+  let highest = -Infinity;
+  let total = 0;
+  for (const [dx, dz] of [[0, 0], [-reach, -reach], [reach, -reach], [-reach, reach], [reach, reach]]) {
+    const h = heightAt(x + dx, z + dz, seed, region);
+    highest = Math.max(highest, h);
+    total += h;
+  }
+  return 0.5 * highest + 0.1 * total;
+}
+
+function buildHorizon({ seed, left, top, stride, step, layer = 'near' }) {
   // The grid keeps its previous samples, so a shift only evaluates the newly exposed rows and columns.
+  let horizon = horizons.get(layer);
   if (horizon?.stride !== stride || horizon.seed !== seed) {
-    horizon = { stride, seed, update: createHorizonGrid(stride, (x, z) => heightAt(x, z, seed, region)) };
+    const sample = layer === 'far'
+      ? (x, z) => skylineHeight(x, z, seed, step)
+      : (x, z) => heightAt(x, z, seed, region);
+    horizon = { stride, seed, update: createHorizonGrid(stride, sample, step) };
+    horizons.set(layer, horizon);
   }
   const heights = new Float32Array(stride ** 2);
   const normals = new Float32Array(stride ** 2 * 3);
@@ -22,7 +41,7 @@ function buildHorizon({ seed, left, top, stride }) {
     normals[i * 3 + 1] = y;
     normals[i * 3 + 2] = z;
   });
-  self.postMessage({ type: 'horizon', left, top, heights, normals }, [heights.buffer, normals.buffer]);
+  self.postMessage({ type: 'horizon', layer, left, top, heights, normals }, [heights.buffer, normals.buffer]);
 }
 
 function buildTerrainChunk({ x, z, seed, coarse, coarseProps, coarseTrees }) {

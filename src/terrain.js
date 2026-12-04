@@ -1,11 +1,11 @@
-import { bridgeAtRegion } from './river-bridge.js?v=terrain-3';
-import { riverAt, riverClosesRoad } from './river-plan.js?v=terrain-3';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=terrain-3';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=terrain-3';
-import { REGION_SIZE, regionAtWorld, reliefStyleAt, worldAtRegion } from './region-warp.js?v=terrain-3';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadEnvelopeAt, ridgeRoadPlan } from './ridge-road.js?v=terrain-3';
-import { pointToStreet } from './city-plan.js?v=terrain-3';
-import { citiesNear } from './world-definition.js?v=terrain-3';
+import { bridgeAtRegion } from './river-bridge.js?v=terrain-5';
+import { riverAt, riverClosesRoad } from './river-plan.js?v=terrain-5';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=terrain-5';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=terrain-5';
+import { REGION_SIZE, regionAtWorld, reliefStyleAt, worldAtRegion } from './region-warp.js?v=terrain-5';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadEnvelopeAt, ridgeRoadPlan } from './ridge-road.js?v=terrain-5';
+import { pointToStreet } from './city-plan.js?v=terrain-5';
+import { citiesNear } from './world-definition.js?v=terrain-5';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
@@ -109,7 +109,8 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   const reliefStyle = reliefStyleAt(x, z, seed);
   const ordinaryRelief = mountainRelief(x, z, seed, reliefStyle);
   const relief = cell?.massif
-    ? mix(ordinaryRelief, massifRelief(u, v, cell.massif, seed), blend(45, 450, valleyDistance))
+    // The cell's own spurs and gullies carry on up the big peak's flanks.
+    ? mix(ordinaryRelief, massifRelief(u, v, cell.massif, seed) + 0.4 * (ordinaryRelief - 150), blend(45, 450, valleyDistance))
     : ordinaryRelief * (pass ? 1 - 0.28 * blend(65, 420, valleyDistance) : 1);
   const detail = noise(x / 67, z / 67, seed ^ 0x70291) +
     0.25 * noise(x / 23, z / 23, seed ^ 0x6a527);
@@ -135,10 +136,18 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   // Mesa country keeps its beds nearly level, as in real tablelands.
   const beddingHeight = base - structure * (1 - 0.85 * reliefStyle.mesa);
   const thickness = 12 + 14 * noise(x / 1300, z / 1300, seed ^ 0x2c55d);
-  const spacing = 0.9 * thickness * (noise(beddingHeight / 48, (x - z) / 135, seed ^ 0x749a2) - 0.5);
+  // Neighbouring beds differ: thin partings between thick sandstones, so no slope shows an even rhythm.
+  const spacing = thickness * (0.9 * (noise(beddingHeight / 48, (x - z) / 135, seed ^ 0x749a2) - 0.5) +
+    1.4 * (noise(beddingHeight / (1.7 * thickness), (x + z) / 610, seed ^ 0x3d6e1) - 0.5));
   const beds = (beddingHeight + spacing) / thickness;
   const bed = beds - Math.floor(beds);
-  const bedEdge = blend(0.48, 0.73, bed) * (1 - blend(0.83, 1, bed));
+  // Beds show only where the rock is bare: elsewhere scree and soil hide them, so ledges come in
+  // patches over a slope instead of ringing every hill in even stripes.
+  // Bare rock is commonest in sharp, rugged ranges and on mesas; rounded hills keep their mantle.
+  const rockiness = Math.max(reliefStyle.mesa, blend(2, 3.3, reliefStyle.sharpness));
+  const bedsShowing = (0.3 + 0.7 * rockiness) *
+    blend(0.42, 0.62, noise(x / 430, z / 430, seed ^ 0x5be17) + 0.25 * (noise(x / 140, z / 140, seed ^ 0x2a9d3) - 0.5));
+  const bedEdge = blend(0.48, 0.73, bed) * (1 - blend(0.83, 1, bed)) * bedsShowing;
   const exposure = blend(0.34, 0.83, upland);
   let outcrop = 0;
   if (exposure > 0) {
@@ -150,7 +159,7 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     const channelX = x * 0.91 + z * 0.41 + 29 * (weathering - 0.5);
     const drainage = noise(channelX / 49, z / 245, seed ^ 0x2958d);
     const gully = 1 - blend(0.025, 0.15, Math.abs(drainage - 0.43));
-    const ledge = (5 * bedEdge - 1.8) * blend(0.24, 0.68, 0.48 * weathering + 0.52 * bedStrength) *
+    const ledge = (5 * bedEdge - 1.8 * bedsShowing) * blend(0.24, 0.68, 0.48 * weathering + 0.52 * bedStrength) *
       (1 - 0.87 * gully);
     outcrop = exposure * (ledge + 6.5 * (joint - 0.5) + 4 * (weathering - 0.5) - 7 * gully);
   }
@@ -290,16 +299,22 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
 }
 
 function massifRelief(u, v, massif, seed) {
-  // Build a continuous ridge across the four cells, with a dominant summit,
-  // an offset shoulder and steep gullies where runoff cuts the flanks.
+  // The region's big summits. A continuous ridge crosses the four cells to a dominant peak and an
+  // offset shoulder. The peak is a pyramid rather than a dome: its slopes steepen towards the top
+  // and three arêtes run down from it with hollows between, as glaciers and frost leave them.
   const x = u - massif.cellU - 1 + 0.26 * (noise(u * 2.7, v * 2.7, seed ^ 0x6f4b1) - 0.5);
   const z = v - massif.cellV - 1 + 0.24 * (noise(u * 2.2, v * 2.2, seed ^ 0x2c07e) - 0.5);
   const along = x * massif.cos - z * massif.sin;
   const across = x * massif.sin + z * massif.cos;
-  const summit = Math.exp(-(((along - 0.13) * 1.65) ** 2 + ((across + 0.05) * 3.45) ** 2));
+  const peakAlong = (along - 0.13) * 1.5;
+  const peakAcross = (across + 0.05) * 2.7;
+  const arete = 1 + 0.22 * Math.cos(3 * Math.atan2(peakAcross, peakAlong) + 7 * massif.sin);
+  const reach = Math.sqrt((peakAlong ** 2 + peakAcross ** 2) * arete * arete + 0.015);
+  const summit = Math.exp(-1.45 * (reach - Math.sqrt(0.015)));
+  const ridge = Math.exp(-(((across + 0.05) * 3.1) ** 2)) * Math.exp(-((along * 1.2) ** 4));
   const shoulder = Math.exp(-(((along + 0.43) * 2.35) ** 2 + ((across - 0.16) * 2.5) ** 2));
   const folds = noise(u * 6.4, v * 7.1, seed ^ 0x3cf95);
-  return massif.relief * (175 + 383 * summit + 141 * shoulder + 80 * (folds - 0.5));
+  return massif.relief * (150 + 640 * summit + 120 * ridge + 150 * shoulder + 80 * (folds - 0.5));
 }
 
 // The rocky peaks beside the crest road, and how far the mountain's body holds up under them:
@@ -535,9 +550,20 @@ export function buildChunk(cx, cz, seed, coarse = false, region) {
     const worldZ = originZ + z;
     const terrain = terrainAt(worldX, worldZ, seed, region);
     heights[(row + 1) * sampleStride + col + 1] = terrain.height;
-    const nx = sampleHeight(col - 1, row) - sampleHeight(col + 1, row);
-    const nz = sampleHeight(col, row - 1) - sampleHeight(col, row + 1);
-    const ny = 2 * STEP;
+    let nx = sampleHeight(col - 1, row) - sampleHeight(col + 1, row);
+    let nz = sampleHeight(col, row - 1) - sampleHeight(col, row + 1);
+    let ny = 2 * STEP;
+    if (coarse && col % SEGMENTS && row % SEGMENTS) {
+      // A coarse vertex stands for 16 m of ground. Rock ledges a few metres apart would alias in
+      // its normal and shade far slopes in broad, even stripes; average the slope over the
+      // vertex's own span instead. Edge vertices keep the fine normal shared with neighbours.
+      for (const reach of [2, 4]) {
+        if (Math.min(col, row) - reach < -1 || Math.max(col, row) + reach > SEGMENTS + 1) continue;
+        nx += sampleHeight(col - reach, row) - sampleHeight(col + reach, row);
+        nz += sampleHeight(col, row - reach) - sampleHeight(col, row + reach);
+        ny += 2 * reach * STEP;
+      }
+    }
     const length = Math.hypot(nx, ny, nz);
     const { rock, gravel, scrub } = groundColor(worldX, worldZ, seed, terrain, ny / length, colors, index);
     positions.set([x, terrain.height, z], index);
@@ -598,8 +624,7 @@ export function meshHeight(positions, x, z, coarse = false) {
   return positions[b + 3] * (u + v - 1) + positions[b] * (1 - u) + positions[a + 3] * (1 - v);
 }
 
-export function horizonVertex(x, z, heights) {
-  const step = HORIZON_GRID_STEP;
+export function horizonVertex(x, z, heights, step = HORIZON_GRID_STEP) {
   const height = heights(x, z);
   const nx = heights(x - step, z) - heights(x + step, z);
   const nz = heights(x, z - step) - heights(x, z + step);

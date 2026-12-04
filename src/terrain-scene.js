@@ -1,15 +1,15 @@
-import { bridgeDeckHeight, bridgeDecksForChunk, riverBridges } from './river-bridge.js?v=terrain-3';
-import { galleryPropColliders } from './city-gallery.js?v=terrain-3';
-import { createCityStreet } from './city-street.js?v=terrain-3';
+import { bridgeDeckHeight, bridgeDecksForChunk, riverBridges } from './river-bridge.js?v=terrain-5';
+import { galleryPropColliders } from './city-gallery.js?v=terrain-5';
+import { createCityStreet } from './city-street.js?v=terrain-5';
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=terrain-3';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=terrain-3';
-import { createTownBatches } from './town-batches.js?v=terrain-3';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight, regionAtWorld } from './terrain.js?v=terrain-3';
-import { ChunkStream } from './stream.js?v=terrain-3';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=terrain-3';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=terrain-5';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=terrain-5';
+import { createTownBatches } from './town-batches.js?v=terrain-5';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight, regionAtWorld } from './terrain.js?v=terrain-5';
+import { ChunkStream } from './stream.js?v=terrain-5';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=terrain-5';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=terrain-3', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=terrain-5', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.
@@ -239,8 +239,8 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     stream,
     objectChunks,
     get queued() { return arrivals.length; },
-    requestHorizon(left, top, stride) {
-      horizonWorker.postMessage({ type: 'horizon', seed, left, top, stride });
+    requestHorizon(left, top, stride, step, layer) {
+      horizonWorker.postMessage({ type: 'horizon', seed, left, top, stride, step, layer });
     },
     onHorizon(listener) { horizonListener = listener; },
     // A settlement's buildings as boxes, for its distant stand-in; the horizon worker builds them.

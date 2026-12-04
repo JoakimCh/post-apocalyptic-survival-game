@@ -1,6 +1,6 @@
-import { HORIZON_GRID_STEP as STEP, horizonVertex } from './terrain.js?v=terrain-3';
+import { HORIZON_GRID_STEP, horizonVertex } from './terrain.js?v=terrain-5';
 
-export function createHorizonGrid(stride, sampleHeight) {
+export function createHorizonGrid(stride, sampleHeight, STEP = HORIZON_GRID_STEP) {
   let previous = new Float32Array(stride ** 2);
   let next = new Float32Array(stride ** 2);
   let previousLeft;
@@ -31,7 +31,7 @@ export function createHorizonGrid(stride, sampleHeight) {
     // Boundary normals use clamped neighbors, so recompute them against the new window.
     for (let row = 0, i = 0; row < stride; row++) {
       for (let col = 0; col < stride; col++, i++) {
-        const [, nx, ny, nz] = horizonVertex(left + col * STEP, top + row * STEP, height);
+        const [, nx, ny, nz] = horizonVertex(left + col * STEP, top + row * STEP, height, STEP);
         setNormal(i, nx, ny, nz);
       }
     }

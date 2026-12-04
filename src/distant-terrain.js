@@ -1,15 +1,23 @@
-import { useEmptyPixels } from './foreground.js?v=terrain-3';
+import { useEmptyPixels } from './foreground.js?v=terrain-5';
 import * as THREE from 'three';
-import { HORIZON_GRID_STEP } from './terrain.js?v=terrain-3';
-import { terrainDistanceFade } from './terrain-fade.js?v=terrain-3';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=terrain-3';
+import { HORIZON_GRID_STEP } from './terrain.js?v=terrain-5';
+import { terrainDistanceFade } from './terrain-fade.js?v=terrain-5';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=terrain-5';
 
-const GRID_STEP = HORIZON_GRID_STEP;
-const HALF_WIDTH = 4096;
-const ANCHOR_STEP = 512;
+// Two layers stand beyond the streamed terrain. The near one, on a 64 m grid, reaches 3.8 km.
+// The far one, on a 256 m grid, carries the ranges' skyline out to about 15 km so the big
+// summits stay in view across the basins, paling with distance.
+const LAYERS = {
+  near: { step: HORIZON_GRID_STEP, halfWidth: 4096, anchorStep: 512 },
+  far: { step: 256, halfWidth: 16384, anchorStep: 2048 },
+};
+const NEAR_LIMIT = 3800;
+const FAR_LIMIT = 15500;
 
 // The horizon heights come from the terrain worker. `requestGrid` asks it for a new window.
-export function createDistantTerrain(scene, horizonColor, requestGrid, deferredBackground = false, drawDistance = { value: 1e5 }) {
+export function createDistantTerrain(scene, horizonColor, requestGrid, deferredBackground = false, drawDistance = { value: 1e5 }, layer = 'near') {
+  const { step: GRID_STEP, halfWidth: HALF_WIDTH, anchorStep: ANCHOR_STEP } = LAYERS[layer];
+  const far = layer === 'far';
   const width = HALF_WIDTH * 2;
   const segments = width / GRID_STEP;
   const geometry = new THREE.PlaneGeometry(width, width, segments, segments).rotateX(-Math.PI / 2);
@@ -23,19 +31,23 @@ export function createDistantTerrain(scene, horizonColor, requestGrid, deferredB
     shader.uniforms.drawDistance = drawDistance;
     // Inside the streamed terrain the coarse grid can bridge over valleys and rise above the real
     // ground, where it would show as a flat wall against the sky. Sink it there; it only needs to
-    // appear beyond the draw distance or in a gap that has not loaded yet.
+    // appear beyond the draw distance or in a gap that has not loaded yet. The far layer likewise
+    // sinks under the near one, which covers the ground out to 3.8 km.
+    const limit = far ? `${NEAR_LIMIT - 300}.0` : 'drawDistance';
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float drawDistance;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         float backdropDistance = distance((modelMatrix * vec4(transformed, 1.0)).xz, cameraPosition.xz);
-        float transition = max(96.0, drawDistance * 0.07);
-        transformed.y -= 60.0 * (1.0 - smoothstep(drawDistance - 2.5 * transition, drawDistance - transition, backdropDistance));`);
-    terrainDistanceFade(shader, `uniform vec3 horizonColor; ${HORIZON_TRANSITION_GLSL}`, `
-      // The horizon haze already reaches the sky colour before the mesh ends.
-      if (terrainDistance > 3800.0) discard;
+        float limit = ${limit};
+        float transition = max(96.0, limit * 0.07);
+        transformed.y -= 60.0 * (1.0 - smoothstep(limit - 2.5 * transition, limit - transition, backdropDistance));`);
+    terrainDistanceFade(shader, `uniform vec3 horizonColor; ${HORIZON_TRANSITION_GLSL}`, far ? `
+      if (terrainDistance < ${NEAR_LIMIT - 800}.0 || terrainDistance > ${FAR_LIMIT}.0) discard;
+    ` : `
+      if (terrainDistance > ${NEAR_LIMIT}.0) discard;
     `);
     shader.fragmentShader = shader.fragmentShader.replace('#include <tonemapping_fragment>', `
-      float haze = horizonHaze(terrainDistance);
+      float haze = max(horizonHaze(terrainDistance), smoothstep(${FAR_LIMIT - 3500}.0, ${FAR_LIMIT}.0, terrainDistance));
       gl_FragColor.rgb = mix(gl_FragColor.rgb, horizonColor, haze);
       #include <tonemapping_fragment>
     `);
@@ -45,11 +57,12 @@ export function createDistantTerrain(scene, horizonColor, requestGrid, deferredB
   backdrop.frustumCulled = false;
   if (deferredBackground) {
     // Keep the horizon's self-occlusion, but shade only pixels the world left untouched.
-    backdrop.renderOrder = 90;
+    backdrop.renderOrder = far ? 92 : 90;
     useEmptyPixels(material);
   } else {
-    backdrop.renderOrder = -90;
-    backdrop.onAfterRender = renderer => renderer.clearDepth();
+    // The far layer draws first; the near one covers it and then clears depth for the world.
+    backdrop.renderOrder = far ? -95 : -90;
+    if (!far) backdrop.onAfterRender = renderer => renderer.clearDepth();
   }
   scene.add(backdrop);
 
@@ -64,7 +77,7 @@ export function createDistantTerrain(scene, horizonColor, requestGrid, deferredB
   function send() {
     if (waiting || !requested) return;
     waiting = true;
-    requestGrid(requested.x - HALF_WIDTH, requested.z - HALF_WIDTH, stride);
+    requestGrid(requested.x - HALF_WIDTH, requested.z - HALF_WIDTH, stride, GRID_STEP, layer);
   }
 
   return {

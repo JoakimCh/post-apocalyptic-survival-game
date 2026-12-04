@@ -7,14 +7,19 @@ export const HORIZON_TRANSITION_GLSL = `
     return smoothstep(limit - width, limit - width * 0.30, distanceToCamera);
   }
 
-  float horizonHaze(float distanceToCamera) {
-    return mix(0.18, 1.0, smoothstep(600.0, 3400.0, distanceToCamera));
+  // Aerial perspective: the air between the eye and a far slope scatters the sky's light into
+  // it, so ranges pale gradually with distance instead of vanishing in a wall of haze. Desert air
+  // is clear, and ranges stay visible as layered silhouettes far beyond the streamed terrain.
+  float aerialHaze(float distanceToCamera) {
+    return 1.0 - exp(-max(distanceToCamera - 250.0, 0.0) / 7000.0);
   }
 
-  // The haze of the terrain under a point: the streamed terrain's own, turning into the horizon's
-  // towards the draw distance. Objects standing on the ground use it to match their surroundings.
+  float horizonHaze(float distanceToCamera) {
+    return aerialHaze(distanceToCamera);
+  }
+
+  // The haze of the terrain under a point; objects standing on the ground use it to match.
   float groundHaze(float distanceToCamera, float limit) {
-    return mix(smoothstep(1500.0, 3400.0, distanceToCamera) * 0.88, horizonHaze(distanceToCamera),
-      horizonBlend(distanceToCamera, limit));
+    return aerialHaze(distanceToCamera);
   }
 `;

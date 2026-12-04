@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { useEmptyPixels } from './foreground.js?v=terrain-3';
-import { buildingFinishes } from './modular-building.js?v=terrain-3';
-import { masonryTints, shade } from './roadside-models.js?v=terrain-3';
-import { farRoof } from './town-batches.js?v=terrain-3';
-import { HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=terrain-3';
-import { worldCities } from './world-definition.js?v=terrain-3';
+import { useEmptyPixels } from './foreground.js?v=terrain-5';
+import { buildingFinishes } from './modular-building.js?v=terrain-5';
+import { masonryTints, shade } from './roadside-models.js?v=terrain-5';
+import { farRoof } from './town-batches.js?v=terrain-5';
+import { HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=terrain-5';
+import { worldCities } from './world-definition.js?v=terrain-5';
 
 // Settlements beyond the streamed terrain. A town's buildings arrive with its terrain chunks, so
 // past the draw distance a city used to vanish while the hills round it stayed on the horizon.
@@ -12,8 +12,9 @@ import { worldCities } from './world-definition.js?v=terrain-3';
 // beyond 240 m, drawn over the distant terrain with its haze, and a site's boxes give way to the
 // real buildings as soon as the chunk that holds them loads. One instanced mesh draws them all.
 
-// The distant terrain is gone in haze by 3800 m; a settlement's far edge can reach past its centre.
-const REACH = 3800;
+// Towns stay in view across the basins, paling with the far ranges; past about 9 km a town is a
+// few pixels of haze. A settlement's far edge can reach past its centre.
+const REACH = 9000;
 const REQUEST_REACH = REACH + 700;
 // Unit cube from y = 0 up, so a box scales from its base.
 const cube = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);

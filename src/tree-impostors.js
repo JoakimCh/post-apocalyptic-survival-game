@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { CHUNK_SIZE } from './terrain.js?v=terrain-3';
-import { tubeGeometry } from './plant-mesh.js?v=terrain-3';
-import { plantShape } from './vegetation-shapes.js?v=terrain-3';
-import { leafyGeometry } from './leafy-plants.js?v=terrain-3';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=terrain-3';
-import { LEAFY_TREE, SNAG } from './vegetation-data.js?v=terrain-3';
+import { CHUNK_SIZE } from './terrain.js?v=terrain-5';
+import { tubeGeometry } from './plant-mesh.js?v=terrain-5';
+import { plantShape } from './vegetation-shapes.js?v=terrain-5';
+import { leafyGeometry } from './leafy-plants.js?v=terrain-5';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=terrain-5';
+import { LEAFY_TREE, SNAG } from './vegetation-data.js?v=terrain-5';
 
 // Distant trees as flat stand-ins ("impostors"): a picture of each tree variant, rendered once
 // into a small atlas, drawn on a card that turns to face the camera. They take over from the
@@ -103,7 +103,7 @@ export function createTreeImpostors(scene, renderer, seed, { objectDistance, dra
         if (smoothstep(max(0.0, range - max(38.0, range * 0.14)), range, impostorDistance) <= cardNoise) discard;
         if (smoothstep(drawDistance * 0.88, drawDistance * 0.97, impostorDistance) > cardNoise) discard;`)
       .replace('#include <tonemapping_fragment>', `
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, horizonColor, smoothstep(1500.0, 3400.0, impostorDistance) * 0.88);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, horizonColor, (1.0 - exp(-max(impostorDistance - 250.0, 0.0) / 7000.0)));
         #include <tonemapping_fragment>`);
   };
 

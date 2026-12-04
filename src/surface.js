@@ -1,10 +1,10 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=terrain-3';
-import { applyLantern } from './lantern.js?v=terrain-3';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=terrain-5';
+import { applyLantern } from './lantern.js?v=terrain-5';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=terrain-3';
-import { terrainDistanceFade } from './terrain-fade.js?v=terrain-3';
-import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=terrain-3';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=terrain-3';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=terrain-5';
+import { terrainDistanceFade } from './terrain-fade.js?v=terrain-5';
+import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=terrain-5';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=terrain-5';
 
 function createSurfacePattern(seed, variant) {
   const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);
@@ -230,8 +230,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
           ${mosaic ? 'terrainCity = cityRoad;' : ''}
         `);
       shader.fragmentShader = shader.fragmentShader.replace('#include <tonemapping_fragment>', `
-        float terrainHaze = smoothstep(1500.0, 3400.0, terrainDistance) * 0.88;
-        float haze = mix(terrainHaze, horizonHaze(terrainDistance), terrainLod);
+        float haze = aerialHaze(terrainDistance);
         gl_FragColor.rgb = mix(gl_FragColor.rgb, horizonColor, haze);
         #include <tonemapping_fragment>
       `);

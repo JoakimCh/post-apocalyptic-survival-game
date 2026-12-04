@@ -1,5 +1,5 @@
-import { mountainRelief, saltedRandom } from './terrain-noise.js?v=terrain-3';
-import { REGION_SIZE, reliefStyleAt, worldAtRegion } from './region-warp.js?v=terrain-3';
+import { mountainRelief, saltedRandom } from './terrain-noise.js?v=terrain-5';
+import { REGION_SIZE, reliefStyleAt, worldAtRegion } from './region-warp.js?v=terrain-5';
 
 const SEGMENTS = 192;
 const plans = new WeakMap();
