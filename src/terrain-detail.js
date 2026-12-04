@@ -1,4 +1,4 @@
-import { CHUNK_SIZE } from './terrain.js?v=terrain-2';
+import { CHUNK_SIZE } from './terrain.js?v=terrain-3';
 
 export const TERRAIN_DETAIL_END = 380;
 

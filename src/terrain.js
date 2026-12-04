@@ -1,11 +1,11 @@
-import { bridgeAtRegion } from './river-bridge.js?v=terrain-2';
-import { riverAt, riverClosesRoad } from './river-plan.js?v=terrain-2';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=terrain-2';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=terrain-2';
-import { REGION_SIZE, regionAtWorld, reliefStyleAt, worldAtRegion } from './region-warp.js?v=terrain-2';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=terrain-2';
-import { pointToStreet } from './city-plan.js?v=terrain-2';
-import { citiesNear } from './world-definition.js?v=terrain-2';
+import { bridgeAtRegion } from './river-bridge.js?v=terrain-3';
+import { riverAt, riverClosesRoad } from './river-plan.js?v=terrain-3';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=terrain-3';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=terrain-3';
+import { REGION_SIZE, regionAtWorld, reliefStyleAt, worldAtRegion } from './region-warp.js?v=terrain-3';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadEnvelopeAt, ridgeRoadPlan } from './ridge-road.js?v=terrain-3';
+import { pointToStreet } from './city-plan.js?v=terrain-3';
+import { citiesNear } from './world-definition.js?v=terrain-3';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
@@ -199,23 +199,33 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     const progress = ridgeRoadAlongAt(plan, along) / plan.length;
     const lift = switchbackLift(plan, progress);
 
-    // Taper the shoulders unevenly into the valleys. Larger outcrops sit beyond
-    // the road's bench so the switchbacks retain their smooth grade.
+    // Inside the band the switchbacks cover, the mountain stands at road height. Outside it the
+    // flanks fall to the valleys on each side with a rounded shoulder and a spreading foot, over
+    // whatever room the bends leave, along an edge that wanders and puts out spurs.
     const rightFlank = cross >= 0.5;
     const side = rightFlank ? 1 - cross : cross;
     const edge = blend(13, 90, valleyDistance) * (1 - cityBlend);
     const spur = noise((along - plan.start) * 3.4, rightFlank ? 2.7 : 0.4, seed ^ 0x574c7);
-    const flankWidth = 0.142 + 0.126 * spur;
     const roadClearance = ridgeRoad?.distance ?? Infinity;
     const awayFromBench = blend(30, 119, roadClearance);
-    const flank = mix(blend(0, Math.min(flankWidth, 0.179), side), blend(0, flankWidth, side), awayFromBench);
+    const [low, high] = ridgeRoadEnvelopeAt(plan, along);
+    const band = rightFlank ? 1 - high : low;
+    const wander = 0.07 * (noise(x / 240, z / 240, seed ^ 0x4c1d3) - 0.5) + 0.1 * (noise(x / 520, z / 520, seed ^ 0x1b9e5) - 0.5) +
+      0.05 * (spur - 0.5);
+    const fall = Math.max(0, Math.min(1, (band - side + wander) / Math.max(0.12, band - 0.03)));
+    const flank = 1 - blend(0.04, 1, fall);
     const tilt = 0.062 * (2 * cross - 1) * (2 * spur - 1);
     const shoulder = 0.11 * (1 - 2 * side) ** 2;
+    // Away from the road the cell's own mountain style cuts the slopes into spurs and gullies.
     const texture = 31 * (noise(x / 205, z / 205, seed ^ 0x2b174) - 0.5) + 10 * (detail - 0.625);
-    const roughness = blend(15, 104, lift) * texture;
-    const peaks = switchbackPeaks(plan, u, v, x, z, seed) * awayFromBench;
+    const ridges = 0.42 * (ordinaryRelief - 85 * noise(x / 610, z / 610, seed) - 90);
+    const roughness = blend(15, 104, lift) * (texture + ridges * awayFromBench);
+    const summits = switchbackPeaks(plan, u, v, x, z, seed);
+    const peaks = summits.height * awayFromBench;
     const valleyFloor = mix(entry, exit, blend(0, 1, progress));
-    const massif = mix(floor, valleyFloor + (1 + (tilt - shoulder) * awayFromBench) * lift + roughness + peaks, flank);
+    // The summit peaks stand on the crest's own shoulders rather than on the falling flank.
+    const holding = Math.max(flank, summits.support);
+    const massif = mix(floor, valleyFloor + (1 + (tilt - shoulder) * awayFromBench) * lift + roughness + peaks, holding);
     height = mix(height, massif, edge);
 
     if (ridgeRoad && ridgeRoad.distance < 40) {
@@ -292,18 +302,23 @@ function massifRelief(u, v, massif, seed) {
   return massif.relief * (175 + 383 * summit + 141 * shoulder + 80 * (folds - 0.5));
 }
 
+// The rocky peaks beside the crest road, and how far the mountain's body holds up under them:
+// a broad spur reaching out from the crest, so a peak does not stand alone on the falling flank.
 function switchbackPeaks(plan, u, v, x, z, seed) {
   let height = 0;
+  let support = 0;
   for (const peak of plan.peaks) {
     const along = (plan.acrossX ? u - peak.u : v - peak.v) / peak.radiusAlong;
     const cross = (plan.acrossX ? v - peak.v : u - peak.u) / peak.radiusCross;
     const distance = along * along + cross * cross;
+    if (distance > 6) continue;
+    support = Math.max(support, 1 - blend(0.5, 2.45, Math.sqrt(distance)));
     if (distance > 1.28) continue;
     const rock = noise(x / 55, z / 55, seed ^ 0x136bf);
     const shape = Math.max(0, 1 - distance * (0.85 + 0.29 * rock));
     height += peak.rise * shape ** 1.55 * (0.91 + 0.17 * rock);
   }
-  return height;
+  return { height, support };
 }
 
 function switchbackLift(plan, progress) {

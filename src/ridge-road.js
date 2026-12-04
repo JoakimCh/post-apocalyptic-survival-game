@@ -1,5 +1,5 @@
-import { mountainRelief, saltedRandom } from './terrain-noise.js?v=terrain-2';
-import { REGION_SIZE, reliefStyleAt, worldAtRegion } from './region-warp.js?v=terrain-2';
+import { mountainRelief, saltedRandom } from './terrain-noise.js?v=terrain-3';
+import { REGION_SIZE, reliefStyleAt, worldAtRegion } from './region-warp.js?v=terrain-3';
 
 const SEGMENTS = 192;
 const plans = new WeakMap();
@@ -102,10 +102,51 @@ export function ridgeRoadPlan(traverse, seed) {
   }
   // Give longer approaches room for a taller crest while limiting the road's grade.
   const rise = Math.min(266 + 32 * (0.5 + 0.5 * Math.cos(phase)), 0.064 * length);
-  const plan = { acrossX, start, end, points, length, mapLength, rise, flank, phase };
+  const plan = { acrossX, start, end, points, length, mapLength, rise, flank, phase,
+    envelope: roadEnvelope(points, acrossX, flank) };
   plan.peaks = findCrestPeaks(plan, roll, seed);
   plans.set(traverse, plan);
   return plan;
+}
+
+// How far across the cell the switchbacks reach near each point along it: the road's widest
+// swing within about one leg of the zigzag, smoothed. The mountain stays at road height inside
+// this band and falls away to the valleys outside it, so it narrows towards the summit where the
+// bends are tighter and puts out spurs under the outer hairpins.
+function roadEnvelope(points, acrossX, flank) {
+  const cross = points.map(p => (acrossX ? p.v : p.u) - flank);
+  const reach = 14;
+  const raw = cross.map((_, i) => {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let j = Math.max(0, i - reach); j <= Math.min(cross.length - 1, i + reach); j++) {
+      lo = Math.min(lo, cross[j]);
+      hi = Math.max(hi, cross[j]);
+    }
+    return [lo, hi];
+  });
+  const smooth = 6;
+  return raw.map((_, i) => {
+    let lo = 0;
+    let hi = 0;
+    let count = 0;
+    for (let j = Math.max(0, i - smooth); j <= Math.min(raw.length - 1, i + smooth); j++) {
+      lo += raw[j][0];
+      hi += raw[j][1];
+      count++;
+    }
+    return [lo / count, hi / count];
+  });
+}
+
+// The band across the cell that the switchbacks cover at a coordinate along it.
+export function ridgeRoadEnvelopeAt(plan, coordinate) {
+  const index = Math.max(0, Math.min(SEGMENTS, (coordinate - plan.start) / (plan.end - plan.start) * SEGMENTS));
+  const i = Math.min(SEGMENTS - 1, Math.floor(index));
+  const t = index - i;
+  const [loA, hiA] = plan.envelope[i];
+  const [loB, hiB] = plan.envelope[i + 1];
+  return [lerp(loA, loB, t), lerp(hiA, hiB, t)];
 }
 
 export function ridgeRoadAlongAt(plan, coordinate) {

@@ -1,5 +1,5 @@
-import { createGamepadControls } from './gamepad-controls.js?v=terrain-2';
-import { createTouchStick } from './touch-stick.js?v=terrain-2';
+import { createGamepadControls } from './gamepad-controls.js?v=terrain-3';
+import { createTouchStick } from './touch-stick.js?v=terrain-3';
 
 const MOVEMENT_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE',

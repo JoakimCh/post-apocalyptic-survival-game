@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { randomAt, terrainAt } from './terrain.js?v=terrain-2';
+import { randomAt, terrainAt } from './terrain.js?v=terrain-3';
 
 // Vultures circling over the wasteland. Thermals sit at seeded spots on a coarse grid. A few
 // birds ride each one in slow, banked circles and mostly glide, with a burst of wingbeats now
