@@ -1,17 +1,17 @@
-import { railwayAt } from './railway-layout.js?v=railway-5';
-import { railGround } from './railway-terrain.js?v=railway-5';
-import { bridgeAtRegion } from './river-bridge.js?v=railway-5';
-import { riverAt, riverClosesRoad } from './river-plan.js?v=railway-5';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=railway-5';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=railway-5';
-import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=railway-5';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadEnvelopeAt, ridgeRoadPlan } from './ridge-road.js?v=railway-5';
-import { pointToStreet } from './city-plan.js?v=railway-5';
-import { citiesNear } from './world-definition.js?v=railway-5';
+import { railwayAt } from './railway-layout.js?v=mountain-river-1';
+import { railGround } from './railway-terrain.js?v=mountain-river-1';
+import { bridgeAtRegion } from './river-bridge.js?v=mountain-river-1';
+import { RIVER_SURFACE_OVERLAP, riverAt, riverClosesRoad } from './river-plan.js?v=mountain-river-1';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=mountain-river-1';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=mountain-river-1';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=mountain-river-1';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadEnvelopeAt, ridgeRoadPlan } from './ridge-road.js?v=mountain-river-1';
+import { pointToStreet } from './city-plan.js?v=mountain-river-1';
+import { citiesNear } from './world-definition.js?v=mountain-river-1';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
-export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=railway-5';
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=mountain-river-1';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;
@@ -258,11 +258,18 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   let waterLevel = null;
   // Damp ground along a reservoir's edge, fading out about 100 m from the water.
   let shore = 0;
-  const lake = cell?.lake;
+  const summitLake = cell?.massif?.summitLake;
+  const lake = cell?.lake ?? summitLake;
   if (lake) {
     const distance = reservoirDistance(u, v, lake, seed);
     const bed = lake.level - 22 + 22 * blend(0.15, 0.91, distance) + 16 * blend(0.88, 1.25, distance);
-    height = mix(bed, height, blend(0.93, 1.37, distance));
+    if (summitLake) {
+      // Form a bowl below the rim, blending the rock back into the natural peaks across the shoulders.
+      const rim = bed + 43 * blend(0.95, 1.55, distance);
+      height = mix(rim, height, blend(0.99, 1.65, distance));
+    } else {
+      height = mix(bed, height, blend(0.93, 1.37, distance));
+    }
     submerged = height < lake.level + 0.18 && distance < 1;
     shore = 1 - blend(0.98, 1.38, distance);
     if (distance < 1.1) waterLevel = lake.level;
@@ -272,16 +279,27 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   const river = cell && riverAt(x, z, seed);
   if (river) {
     const cross = river.distance / river.halfWidth;
-    const bed = river.level - river.depth * (1 - blend(0.28, 1, cross));
-    // Gravel bars emerge on the wider side of a run. On the other side the bank rises sooner.
-    const bar = blend(0.18, 0.78, river.bar);
-    const bank = mix(4.8, 2.3, bar) * blend(1, mix(1.49, 1.86, bar), cross);
-    const shaped = mix(bed + bank, height, blend(1.45, 3.08, cross));
-    riverBank = blend(0.98, 1.23, cross) * (1 - blend(1.55, 2.25, cross));
-    riverGravel = (0.35 + bar * 0.65) * blend(0.87, 1.14, cross) * (1 - blend(1.34, 1.9, cross));
+    const bar = blend(0.12, 0.75, river.bar);
+    // A point bar shelves into the channel. Deep water still connects down its centre.
+    const bed = river.level - river.depth * (1 - blend(mix(0.28, 0.04, bar), 1, cross));
+    const bank = mix(4.8, 1.8, bar) * blend(1, mix(1.52, 2.06, bar), cross);
+    const bankHeight = bed + bank;
+    const inner = 1 - blend(1.45, 3.08, cross);
+    // In high ground, grade the foot of the slope over a wider area. Preserve the pavement
+    // and fade the extra cut out as the channel passes into a lake.
+    const room = blend(ROAD_BED_HALF_WIDTH + 4, 52, roadDistance) * (1 - cityBlend);
+    const rise = blend(4, 35, height - bankHeight);
+    const valleyCut = (1 - blend(24, mix(88, 128, bar), river.distance)) * river.flow * room * rise;
+    // Tie the stepped mountain bed into its flanks while preserving the neighboring ridge
+    // and highway. The lowered shoulders also expose the water from across the gorge.
+    const gorgeCut = river.mountain
+      ? (1 - blend(21, 126, river.distance)) * river.flow * room * blend(12, 70, height - bankHeight) : 0;
+    const shaped = mix(height, bankHeight, Math.max(inner, valleyCut, gorgeCut));
+    riverBank = blend(0.98, 1.23, cross) * (1 - blend(1.65, 2.4, cross));
+    riverGravel = (0.3 + bar * 0.7) * blend(0.87, 1.11, cross) * (1 - blend(1.38, 2.06, cross));
     height = submerged ? Math.min(height, shaped) : shaped;
     submerged ||= cross < 1;
-    if (cross < 1.3) waterLevel = Math.max(waterLevel ?? -Infinity, river.level);
+    if (cross < RIVER_SURFACE_OVERLAP) waterLevel = Math.max(waterLevel ?? -Infinity, river.level);
     shore = Math.max(shore, 1 - blend(0.98, 2.2, cross));
   }
   const bridgeHit = cell && bridgeAtRegion(u, v, seed);

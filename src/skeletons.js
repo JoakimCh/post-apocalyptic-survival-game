@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { randomAt, ROAD_HALF_WIDTH, terrainAt } from './terrain.js?v=railway-5';
-import { thermalsNear } from './scavenger-birds.js?v=railway-5';
-import { applyLantern } from './lantern.js?v=railway-5';
+import { randomAt, ROAD_HALF_WIDTH, terrainAt } from './terrain.js?v=mountain-river-1';
+import { thermalsNear } from './scavenger-birds.js?v=mountain-river-1';
+import { applyLantern } from './lantern.js?v=mountain-river-1';
 
 // Bleached animal skeletons lying out in the open: cattle, horses, coyotes, a lone horned skull
 // and half-buried ribcages. They are seeded on a grid like the plants, kept off roads, water and

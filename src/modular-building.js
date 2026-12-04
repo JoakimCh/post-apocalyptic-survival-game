@@ -1,4 +1,4 @@
-import { randomAt } from './terrain-noise.js?v=railway-5';
+import { randomAt } from './terrain-noise.js?v=mountain-river-1';
 // Structural positions are in metres, relative to the front-left grid intersection.
 export const STOREY_HEIGHT = 2.8;
 export const WALL = 0.22;

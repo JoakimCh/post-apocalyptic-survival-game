@@ -1,5 +1,6 @@
-import { riverClosesRoad } from './river-plan.js?v=railway-5';
-import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=railway-5';
+import { MOUNTAIN_RIVER_DISTRICT, MOUNTAIN_RIVER_SEED } from './mountain-river-layout.js?v=mountain-river-1';
+import { riverClosesRoad } from './river-plan.js?v=mountain-river-1';
+import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=mountain-river-1';
 
 export const DISTRICT_SIZE = 3;
 const MERGED = 1;
@@ -88,6 +89,12 @@ export function mosaicDistrictAt(dx, dz, seed) {
     const index = free[Math.floor(pick(0x2b51a) * free.length)];
     types[index] = RESERVOIR;
     lake = reservoirAt(originU + index % DISTRICT_SIZE, originV + Math.floor(index / DISTRICT_SIZE), seed);
+  }
+  if (seed === MOUNTAIN_RIVER_SEED && dx === MOUNTAIN_RIVER_DISTRICT[0] && dz === MOUNTAIN_RIVER_DISTRICT[1]) {
+    massif.summitLake = {
+      cellU: massif.cellU, cellV: massif.cellV, spanU: 2, spanV: 2,
+      u: 2.28, v: -0.87, radiusU: 0.22, radiusV: 0.20, level: 375,
+    };
   }
   const district = { types, alongU, pass, traverse, ridge, ridgeU, ridgeV, massif, lake };
   if (districts.size >= 512) districts.delete(districts.keys().next().value);

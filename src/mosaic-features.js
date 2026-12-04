@@ -1,8 +1,8 @@
-import { riverPlans } from './river-plan.js?v=railway-5';
+import { RIVER_SURFACE_OVERLAP, riverPlans } from './river-plan.js?v=mountain-river-1';
 import * as THREE from 'three';
-import { DISTRICT_SIZE, mosaicDistrictAt } from './mosaic-layout.js?v=railway-5';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=railway-5';
-import { createWaterMaterial } from './water-material.js?v=railway-5';
+import { DISTRICT_SIZE, mosaicDistrictAt } from './mosaic-layout.js?v=mountain-river-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=mountain-river-1';
+import { createWaterMaterial } from './water-material.js?v=mountain-river-1';
 
 function reservoirMesh(lake, seed, material) {
   const segments = 72;
@@ -29,8 +29,8 @@ function riverMesh({ points }, material) {
   const positions = [];
   const indices = [];
   const profiles = [];
-  const flow = [];
-  const bankOverlap = 1.30;
+  const surface = [];
+  const bankOverlap = RIVER_SURFACE_OVERLAP;
   for (const [i, point] of points.entries()) {
     const a = points[Math.max(0, i - 1)];
     const b = points[Math.min(points.length - 1, i + 1)];
@@ -43,7 +43,7 @@ function riverMesh({ points }, material) {
       point.x, y, point.z,
       point.x + dz * point.rightWidth * scale, y, point.z - dx * point.rightWidth * scale);
     for (const cross of [-bankOverlap, 0, bankOverlap]) profiles.push(point.along, cross, point.depth, point.riffle);
-    flow.push(point.flow, point.flow, point.flow);
+    for (let column = 0; column < 3; column++) surface.push(point.flow, point.barSide, point.fall, point.foam);
     if (i > 0) {
       for (const side of [0, 1]) {
         const start = 3 * (i - 1) + side;
@@ -54,10 +54,57 @@ function riverMesh({ points }, material) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('riverProfile', new THREE.Float32BufferAttribute(profiles, 4));
-  geometry.setAttribute('riverFlow', new THREE.Float32BufferAttribute(flow, 1));
+  geometry.setAttribute('riverSurface', new THREE.Float32BufferAttribute(surface, 4));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return new THREE.Mesh(geometry, material);
+}
+
+function waterfallSpray(points, clock) {
+  const lip = points.findLast(point => point.fall > 0.85);
+  if (!lip) return null;
+  const pool = points.find(point => point.along > lip.along + 17);
+  const heading = new THREE.Vector2(pool.x - lip.x, pool.z - lip.z).normalize();
+  const count = 36;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+  geometry.setAttribute('phase', new THREE.Float32BufferAttribute(Array.from({ length: count }, (_, i) => i / count), 1));
+  const material = new THREE.ShaderMaterial({
+    uniforms: { clock, heading: { value: heading } },
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+      uniform float clock;
+      uniform vec2 heading;
+      attribute float phase;
+      varying float opacity;
+      void main() {
+        float skew = fract(phase * 31.618);
+        float age = fract(phase + clock / (2.8 + 2.1 * skew));
+        float cross = (skew - 0.5) * (12.0 + 21.0 * age);
+        vec2 drift = heading * (25.0 * age) + vec2(-heading.y, heading.x) * cross;
+        vec4 view = modelViewMatrix * vec4(drift.x, 1.0 + (8.0 + 13.0 * skew) * age, drift.y, 1.0);
+        gl_Position = projectionMatrix * view;
+        gl_PointSize = clamp(1850.0 * (0.85 + 2.3 * age) / max(3.0, -view.z), 1.0, 48.0);
+        opacity = 0.36 * smoothstep(0.0, 0.14, age) * (1.0 - smoothstep(0.30, 1.0, age))
+          * (1.0 - smoothstep(360.0, 750.0, -view.z));
+      }
+    `,
+    fragmentShader: `
+      varying float opacity;
+      void main() {
+        vec2 centered = 2.0 * gl_PointCoord - 1.0;
+        float edge = 1.0 - smoothstep(0.0, 1.0, dot(centered, centered));
+        gl_FragColor = vec4(0.59, 0.70, 0.71, edge * edge * opacity);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const spray = new THREE.Points(geometry, material);
+  spray.position.set(pool.x, pool.level, pool.z);
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 10, 0), 48);
+  return spray;
 }
 
 export function createMosaicWater(scene, seed, drawDistance, horizonColor) {
@@ -67,15 +114,21 @@ export function createMosaicWater(scene, seed, drawDistance, horizonColor) {
   const lakes = new Map();
   const watercourses = riverPlans(seed).map(river => {
     const mesh = riverMesh(river, riverMaterial);
+    const spray = river.mountain ? waterfallSpray(river.points, flowClock) : null;
     scene.add(mesh);
-    return { bounds: river.bounds, mesh };
+    if (spray) scene.add(spray);
+    return { bounds: river.bounds, mesh, spray };
   });
   let previous;
   return (x, z, seconds) => {
     flowClock.value = seconds;
     const range = drawDistance.value + 70;
-    for (const { bounds: { left, right, top, bottom }, mesh } of watercourses) {
+    for (const { bounds: { left, right, top, bottom }, mesh, spray } of watercourses) {
       mesh.visible = x >= left - range && x <= right + range && z >= top - range && z <= bottom + range;
+      if (spray) {
+        const reach = Math.min(range, 750);
+        spray.visible = (x - spray.position.x) ** 2 + (z - spray.position.z) ** 2 < reach ** 2;
+      }
     }
     const { u, v } = regionAtWorld(x, z, seed);
     // Allow for the grid warp when testing which districts are in range.
@@ -90,14 +143,16 @@ export function createMosaicWater(scene, seed, drawDistance, horizonColor) {
     const wanted = new Set();
     for (let dz = top; dz <= bottom; dz++) {
       for (let dx = left; dx <= right; dx++) {
-        const { lake } = mosaicDistrictAt(dx, dz, seed);
-        if (!lake) continue;
-        const id = `${dx},${dz}`;
-        wanted.add(id);
-        if (lakes.has(id)) continue;
-        const mesh = reservoirMesh(lake, seed, material);
-        scene.add(mesh);
-        lakes.set(id, mesh);
+        const { lake, massif } = mosaicDistrictAt(dx, dz, seed);
+        for (const water of [lake, massif?.summitLake]) {
+          if (!water) continue;
+          const id = `${water.cellU},${water.cellV}`;
+          wanted.add(id);
+          if (lakes.has(id)) continue;
+          const mesh = reservoirMesh(water, seed, material);
+          scene.add(mesh);
+          lakes.set(id, mesh);
+        }
       }
     }
     for (const [id, mesh] of lakes) {

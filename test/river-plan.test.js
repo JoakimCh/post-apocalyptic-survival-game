@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import { bridgeDeckHeight, bridgeDecksForChunk, riverBridges } from '../src/river-bridge.js';
 import { createPhysicsWorld, loadRapier, PHYSICS_STEP } from '../src/physics-world.js';
 import { riverAt, riverPlans } from '../src/river-plan.js';
-import { mosaicRoadOpen } from '../src/mosaic-layout.js';
+import { mosaicCellAt, mosaicRoadOpen } from '../src/mosaic-layout.js';
+import { planRailway } from '../src/railway-plan.js';
 import { nearestRoad, planRoadRoute, waypointRoads } from '../src/road-navigation.js';
 import { CHUNK_SIZE, REGION_SIZE, buildChunk, terrainAt, worldAtRegion } from '../src/terrain.js';
 import { createWorldDefinition } from '../src/world-definition.js';
@@ -23,6 +24,30 @@ test('the pilot river joins its lakes with continuous water and a downhill surfa
     assert.ok(ground.submerged && ground.height < water.level - 0.02);
   }
   assert.equal(riverAt(0, 0, seed), null);
+});
+
+test('the pilot river grades the steep valley side back from the channel', () => {
+  const world = createWorldDefinition(seed);
+  const { points } = riverPlans(seed)[0];
+  const point = points[76];
+  const next = points[77];
+  const dx = next.x - point.x;
+  const dz = next.z - point.z;
+  const length = Math.hypot(dx, dz);
+  const groundAt = distance => terrainAt(
+    point.x + dz / length * distance,
+    point.z - dx / length * distance,
+    seed, world,
+  );
+  assert.ok(groundAt(0).submerged);
+  let previous = groundAt(22);
+  assert.equal(previous.waterLevel, null);
+  for (let distance = 26; distance <= 82; distance += 4) {
+    const ground = groundAt(distance);
+    assert.equal(ground.waterLevel, null);
+    assert.ok(Math.abs(ground.height - previous.height) < 4.8, `bank slope at ${distance} m`);
+    previous = ground;
+  }
 });
 
 test('the river replaces a valley highway and leaves the neighboring riverside road dry', () => {
@@ -111,9 +136,9 @@ test('another seed finds its own downhill river and places bridges clear of the 
 test('the default and alternate worlds use distinct lakes for each river', () => {
   for (const seed of [20261201, 20261202]) {
     const rivers = riverPlans(seed);
-    assert.equal(rivers.length, 2);
+    assert.equal(rivers.filter(river => !river.mountain).length, 2);
     const lakes = rivers.flatMap(({ source, mouth }) => [source, mouth]);
-    assert.equal(new Set(lakes.map(lake => `${lake.cellU},${lake.cellV}`)).size, 4);
+    assert.equal(new Set(lakes.map(lake => `${lake.cellU},${lake.cellV}`)).size, lakes.length);
     assert.equal(riverBridges(seed).length, rivers.reduce((count, river) => count + river.crossings.length, 0));
     const world = createWorldDefinition(seed);
     for (const { points, source, mouth } of rivers) {
@@ -125,6 +150,39 @@ test('the default and alternate worlds use distinct lakes for each river', () =>
         assert.ok(terrainAt(point.x, point.z, seed, world).submerged);
       }
     }
+  }
+});
+
+test('the summit lake drains over a major ledge and reaches the downstream road and rail bridges', () => {
+  const world = createWorldDefinition(seed);
+  const river = riverPlans(seed).find(course => course.mountain);
+  const { source, mouth, points } = river;
+  const { massif } = mosaicCellAt(source.u, source.v, seed);
+  assert.deepEqual(massif.summitLake, source);
+  assert.deepEqual([massif.spanU, massif.spanV], [2, 2]);
+  assert.ok(source.level - mouth.level > 250);
+  let previous = points[0];
+  let steepest = 0;
+  for (const point of points.slice(1)) {
+    assert.ok(point.level <= previous.level);
+    const ground = terrainAt(point.x, point.z, seed, world);
+    assert.ok(Math.abs(ground.waterLevel - point.level) < 0.03);
+    steepest = Math.max(steepest, (previous.level - point.level) / (point.along - previous.along));
+    previous = point;
+  }
+  assert.ok(steepest > 4);
+  const bridges = riverBridges(seed).filter(bridge => bridge.u > 2 && bridge.u < 3 && bridge.lane >= 0 && bridge.lane <= 2);
+  assert.equal(bridges.length, 3);
+  for (const { center, level } of bridges) {
+    const water = terrainAt(center.x, center.z, seed, world).waterLevel;
+    assert.ok(water !== null && level - water >= 6.49);
+  }
+  world.railway = planRailway(world);
+  const crossing = world.railway.points.filter(p => p.wet);
+  assert.ok(crossing.length > 3);
+  for (const point of crossing) {
+    const ground = terrainAt(point.x, point.z, seed, world);
+    assert.ok(point.bridge && ground.waterLevel !== null && point.y - ground.waterLevel >= 4.35);
   }
 });
 

@@ -1,11 +1,13 @@
-import { mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=railway-5';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=railway-5';
-import { noise, saltedRandom } from './terrain-noise.js?v=railway-5';
-import { PILOT_BRIDGE_CROSSINGS, PILOT_CLOSED_ROAD, PILOT_RIVER_SEED } from './river-road-layout.js?v=railway-5';
+import { MOUNTAIN_RIVER_COURSE, MOUNTAIN_RIVER_CROSSINGS, MOUNTAIN_RIVER_DISTRICT, MOUNTAIN_RIVER_PROFILE, MOUNTAIN_RIVER_SEED } from './mountain-river-layout.js?v=mountain-river-1';
+import { mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=mountain-river-1';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=mountain-river-1';
+import { noise, saltedRandom } from './terrain-noise.js?v=mountain-river-1';
+import { PILOT_BRIDGE_CROSSINGS, PILOT_CLOSED_ROAD, PILOT_RIVER_SEED } from './river-road-layout.js?v=mountain-river-1';
 const INDEX_SIZE = 256;
 const COURSE_CLEARANCE = 420;
 const MAX_RIVERS = 2;
-const CHANNEL_REACH = 72;
+const CHANNEL_REACH = 128;
+export const RIVER_SURFACE_OVERLAP = 1.3;
 export const RIVER_HALF_WIDTH = 17;
 const mix = (a, b, t) => a + (b - a) * t;
 const tile = value => Math.floor(value / INDEX_SIZE);
@@ -39,6 +41,13 @@ export function riverPlans(seed) {
         nearbyRoadClosure(river.closedRoad, candidate.closedRoad))) continue;
     const route = buildCourse(seed, candidate);
     if (route && !rivers.some(river => coursesOverlap(river, route))) rivers.push(route);
+  }
+  if (seed === MOUNTAIN_RIVER_SEED) {
+    const { massif } = mosaicDistrictAt(...MOUNTAIN_RIVER_DISTRICT, seed);
+    rivers.push(buildCourse(seed, {
+      source: massif.summitLake, mouth: mosaicDistrictAt(0, 0, seed).lake,
+      course: MOUNTAIN_RIVER_COURSE, crossings: MOUNTAIN_RIVER_CROSSINGS, profile: MOUNTAIN_RIVER_PROFILE,
+    }));
   }
   if (plans.size >= 12) plans.delete(plans.keys().next().value);
   plans.set(seed, rivers);
@@ -185,7 +194,15 @@ function findCrossings(points, seed, source, mouth, closedRoad, alongU) {
   return crossings.length ? crossings : null;
 }
 
-function buildCourse(seed, { source, mouth, course, crossings, closedRoad = null, alongU = false }) {
+function mountainDrop(v, inlet, profile) {
+  const next = profile.findIndex(([at]) => at > v);
+  if (next === 0) return 0;
+  const [start, low] = profile[next < 0 ? profile.length - 1 : next - 1];
+  const [end, high] = next < 0 ? [inlet, 1] : profile[next];
+  return mix(low, high, Math.min(1, (v - start) / (end - start)));
+}
+
+function buildCourse(seed, { source, mouth, course, crossings, closedRoad = null, alongU = false, profile = null }) {
   const guides = [[source.u, source.v], ...course, [mouth.u, mouth.v]];
   const points = [{ u: source.u, v: source.v, ...worldAtRegion(source.u, source.v, seed), along: 0 }];
   function curve(a, b, c, d, t) {
@@ -196,7 +213,7 @@ function buildCourse(seed, { source, mouth, course, crossings, closedRoad = null
     const b = guides[i];
     const c = guides[i + 1];
     const d = guides[Math.min(guides.length - 1, i + 2)];
-    const steps = Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) * REGION_SIZE / 14);
+    const steps = Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) * REGION_SIZE / (profile ? 8 : 14));
     for (let step = 1; step <= steps; step++) {
       const t = step / steps;
       const u = curve(a[0], b[0], c[0], d[0], t);
@@ -209,18 +226,28 @@ function buildCourse(seed, { source, mouth, course, crossings, closedRoad = null
   crossings ??= findCrossings(points, seed, source, mouth, closedRoad, alongU);
   if (!crossings) return null;
   const outlet = points.findLast(p => reservoirDistance(p.u, p.v, source, seed) < 0.93).along;
-  const inlet = points.find(p => reservoirDistance(p.u, p.v, mouth, seed) < 0.93).along;
+  const mouthEntry = points.find(p => reservoirDistance(p.u, p.v, mouth, seed) < 0.93);
+  const inlet = mouthEntry.along;
   const index = new Map();
-  for (const point of points) {
+  for (const [i, point] of points.entries()) {
+    const before = points[Math.max(0, i - 3)];
+    const after = points[Math.min(points.length - 1, i + 3)];
+    const ax = point.x - before.x, az = point.z - before.z;
+    const bx = after.x - point.x, bz = after.z - point.z;
+    const turn = (ax * bz - az * bx) / (Math.hypot(ax, az) * Math.hypot(bx, bz) || 1);
+    // Build shallows and deposits on the inside of turns. Smaller bars break up straight runs.
+    const deposition = noise(point.along / 95, mouth.v, seed ^ 0x29a71);
+    point.barSide = Math.max(-1, Math.min(1, 2.6 * turn + 0.8 * (deposition - 0.5)));
     // Alternating pools and shallower runs broaden and narrow the water gradually.
     const pool = noise(point.along / 185, source.u, seed ^ 0x2f91d);
     const shore = noise(point.along / 54, source.v, seed ^ 0x9a187);
     const side = 2 * noise(point.along / 110, mouth.u, seed ^ 0x2a43b) - 1;
-    const width = 12.5 + 8 * pool + 2.4 * shore;
+    const gorge = profile ? Math.max(0, Math.min(1, (0.04 - point.v) / 0.37)) : 0;
+    const plunge = profile ? Math.exp(-(((point.v + 0.404) / 0.017) ** 2)) : 0;
+    const width = (12.5 + 8 * pool + 2.4 * shore) * (1 - 0.37 * gorge) + 7 * plunge;
     point.leftWidth = width + 3.2 * side;
     point.rightWidth = width - 3.2 * side;
-    point.depth = 2.65 + 2.4 * pool;
-    point.barSide = side;
+    point.depth = 2.65 + 2.4 * pool + 2.6 * plunge;
     point.riffle = (1 - pool) ** 2;
     const fromLake = Math.max(0, Math.min(1, Math.min(point.along - outlet, inlet - point.along) / 85));
     point.flow = fromLake * fromLake * (3 - 2 * fromLake);
@@ -237,7 +264,17 @@ function buildCourse(seed, { source, mouth, course, crossings, closedRoad = null
     elevations.push(descent);
   }
   for (const [i, point] of points.entries()) {
-    point.level = mix(source.level, mouth.level, elevations[i] / descent);
+    const drop = profile ? mountainDrop(point.v, mouthEntry.v, profile) : elevations[i] / descent;
+    point.level = drop === 1 ? mouth.level : mix(source.level, mouth.level, drop);
+  }
+  let foam = 0;
+  for (const [i, point] of points.entries()) {
+    const before = points[Math.max(0, i - 1)];
+    const after = points[Math.min(points.length - 1, i + 1)];
+    const grade = (before.level - after.level) / (after.along - before.along);
+    point.fall = profile ? Math.max(0, Math.min(1, (grade - 0.38) / 1.3)) : 0;
+    foam = Math.max(point.fall, foam * Math.exp(-(point.along - before.along) / 30));
+    point.foam = foam;
   }
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1];
@@ -259,7 +296,7 @@ function buildCourse(seed, { source, mouth, course, crossings, closedRoad = null
     minU: Math.min(...points.map(p => p.u)), maxU: Math.max(...points.map(p => p.u)),
     minV: Math.min(...points.map(p => p.v)), maxV: Math.max(...points.map(p => p.v)),
   };
-  return { points, bounds, source, mouth, crossings, closedRoad, index };
+  return { points, bounds, source, mouth, crossings, closedRoad, index, mountain: Boolean(profile) };
 }
 
 export function riverAt(x, z, seed) {
@@ -294,7 +331,7 @@ function sampleRiver(river, x, z) {
   return {
     distance: Math.sqrt(best), level: mix(a.level, b.level, t),
     halfWidth: mix(a[shore], b[shore], t), depth: mix(a.depth, b.depth, t),
-    bar: Math.max(0, bar),
+    bar: Math.max(0, bar), flow: mix(a.flow, b.flow, t), mountain: river.mountain,
   };
 }
 

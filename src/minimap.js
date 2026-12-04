@@ -1,7 +1,7 @@
-import { RIVER_HALF_WIDTH, riverPlans } from './river-plan.js?v=railway-5';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=railway-5';
-import { ridgeRoadPlan } from './ridge-road.js?v=railway-5';
-import { REGION_SIZE, worldAtRegion } from './terrain.js?v=railway-5';
+import { RIVER_HALF_WIDTH, riverPlans } from './river-plan.js?v=mountain-river-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=mountain-river-1';
+import { ridgeRoadPlan } from './ridge-road.js?v=mountain-river-1';
+import { REGION_SIZE, worldAtRegion } from './terrain.js?v=mountain-river-1';
 
 const RANGE = 675;
 const GOLD = '#ffc96e';
@@ -70,16 +70,18 @@ export function createMinimap(canvas, seed, gallery, railway) {
     const ridgeRoads = [];
     for (let v = Math.floor(top / DISTRICT_SIZE); v <= Math.floor(bottom / DISTRICT_SIZE); v++) {
       for (let u = Math.floor(left / DISTRICT_SIZE); u <= Math.floor(right / DISTRICT_SIZE); u++) {
-        const { lake, traverse } = mosaicDistrictAt(u, v, seed);
+        const { lake, massif, traverse } = mosaicDistrictAt(u, v, seed);
         if (traverse) ridgeRoads.push(ridgeRoadPlan(traverse, seed).points);
-        if (!lake) continue;
-        const outline = cached(`lake:${lake.cellU},${lake.cellV}`, () =>
-          reservoirOutline(lake, seed, 36).map(world));
-        ctx.beginPath();
-        trace(outline);
-        ctx.closePath();
-        ctx.fillStyle = '#40777c';
-        ctx.fill();
+        for (const water of [lake, massif?.summitLake]) {
+          if (!water) continue;
+          const outline = cached(`lake:${water.cellU},${water.cellV}`, () =>
+            reservoirOutline(water, seed, 36).map(world));
+          ctx.beginPath();
+          trace(outline);
+          ctx.closePath();
+          ctx.fillStyle = '#40777c';
+          ctx.fill();
+        }
       }
     }
     for (const river of riverPlans(seed)) {

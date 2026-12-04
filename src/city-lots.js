@@ -1,6 +1,6 @@
-import { ADOBE_STOREYS } from './modular-building.js?v=railway-5';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=railway-5';
-import { worldCities } from './world-definition.js?v=railway-5';
+import { ADOBE_STOREYS } from './modular-building.js?v=mountain-river-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=mountain-river-1';
+import { worldCities } from './world-definition.js?v=mountain-river-1';
 
 // Lots and buildings along each settlement's streets (step 3 of docs/city-plan.md). Worker-safe.
 //
