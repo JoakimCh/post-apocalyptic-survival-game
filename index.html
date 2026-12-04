@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=rail-merge-1">
+  <link rel="stylesheet" href="./src/style.css?v=keys-1">
   <script type="importmap">
     {
       "imports": {
@@ -39,7 +39,7 @@
         <button type="button" id="open-inventory" class="photo-button" aria-haspopup="dialog" aria-keyshortcuts="I">Gear</button>
         <button type="button" id="toggle-flight" class="photo-button" aria-keyshortcuts="G">Land</button>
         <button type="button" id="station-travel" class="photo-button" aria-haspopup="dialog" aria-keyshortcuts="F" hidden>Travel by train</button>
-        <button type="button" id="toggle-drive" class="photo-button" aria-keyshortcuts="F C">Call car</button>
+        <button type="button" id="toggle-drive" class="photo-button" aria-keyshortcuts="F">Call car</button>
         <button type="button" id="sleep" class="photo-button" aria-keyshortcuts="Z" hidden>Sleep</button>
         <button type="button" id="touch-light" class="photo-button" aria-keyshortcuts="L" aria-pressed="true" hidden>Light</button>
         <output id="action-hint" hidden></output>
@@ -64,10 +64,10 @@
         </div>
       </div>
       <div class="altitude">
-        <button data-key="KeyE" aria-label="Ascend">+</button>
-        <button data-key="KeyQ" aria-label="Descend">−</button>
+        <button data-action="flyUp" aria-label="Ascend">+</button>
+        <button data-action="flyDown" aria-label="Descend">−</button>
       </div>
-      <button type="button" id="touch-handbrake" data-key="Space" hidden>Handbrake</button>
+      <button type="button" id="touch-handbrake" data-action="jump" hidden>Handbrake</button>
       <div class="weapon-controls" role="group" aria-label="Weapon controls">
         <button type="button" id="touch-fire" hidden>Fire</button>
         <button type="button" id="touch-aim" aria-pressed="false" hidden>Aim</button>
@@ -92,10 +92,11 @@
       </header>
       <div class="menu-body">
         <output id="stats">Starting explorer…</output>
-        <p id="gamepad-hint" hidden>Pad · Left stick: move · Right stick: look · A: jump · Y: fly · B: call car · LT: aim · RT: fire · RB: next gun · LB: reload · L3: heal · R3: light · Start: get in · Select: map · Controller tab to change buttons</p>
+        <p id="gamepad-hint" hidden>Pad · Left stick: move · Right stick: look · A: jump · Y: fly · B: call car · LT: aim · RT: fire · RB: next gun · LB: reload · L3: heal · R3: light · X or Start: interact · Select: map · Controller tab to change buttons</p>
         <div class="menu-tabs" role="tablist" aria-label="Menu sections">
           <button type="button" role="tab" id="tab-world" aria-selected="true" aria-controls="panel-world">World</button>
           <button type="button" role="tab" id="tab-graphics" aria-selected="false" aria-controls="panel-graphics" tabindex="-1">Graphics</button>
+          <button type="button" role="tab" id="tab-keyboard" aria-selected="false" aria-controls="panel-keyboard" tabindex="-1">Keyboard</button>
           <button type="button" role="tab" id="tab-controller" aria-selected="false" aria-controls="panel-controller" tabindex="-1">Controller</button>
         </div>
         <div id="panel-world" role="tabpanel" aria-labelledby="tab-world">
@@ -209,6 +210,17 @@
           <button type="button" id="compare-gpu" class="photo-button">Compare GPU settings</button>
           <button type="button" id="compare-city-lights" class="photo-button" hidden>Compare city lighting</button>
         </div>
+        <div id="panel-keyboard" role="tabpanel" aria-labelledby="tab-keyboard" hidden>
+          <p class="pad-status">Click a key to change it, then press the new key. Each action takes two keys.</p>
+          <div class="pad-actions">
+            <button type="button" id="key-reset" class="photo-button">Reset to default</button>
+          </div>
+          <p id="key-status" class="pad-prompt key-status" role="status"></p>
+          <table class="pad-slots key-slots">
+            <thead><tr><th scope="col">Action</th><th scope="col">Key</th><th scope="col">Other key</th></tr></thead>
+            <tbody id="key-slots"></tbody>
+          </table>
+        </div>
         <div id="panel-controller" role="tabpanel" aria-labelledby="tab-controller" hidden>
           <p id="pad-status" class="pad-status">No controller found.</p>
           <pre id="pad-live" class="pad-live" aria-label="Raw controller input"></pre>
@@ -321,6 +333,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=rail-merge-1"></script>
+  <script type="module" src="./src/main.js?v=keys-1"></script>
 </body>
 </html>

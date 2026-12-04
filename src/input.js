@@ -1,25 +1,22 @@
-import { createGamepadControls } from './gamepad-controls.js?v=rail-merge-1';
-import { createTouchStick } from './touch-stick.js?v=rail-merge-1';
+import { createGamepadControls } from './gamepad-controls.js?v=keys-1';
+import { createTouchStick } from './touch-stick.js?v=keys-1';
 
-const MOVEMENT_KEYS = new Set([
-  'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE',
-  'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight',
-]);
-
-// Combines keyboard, on-screen buttons, the touch stick, pointer look, and gamepads.
-export function createExplorerInput({ canvas, stickElement, gamepadHint, canLook, look, gamepadMapper = null }) {
+// Combines keyboard, on-screen buttons, the touch stick, pointer look, and gamepads. Keys are
+// read through the player's bindings (`keys`, src/key-bindings.js) as actions.
+export function createExplorerInput({ canvas, stickElement, gamepadHint, canLook, look, keys, gamepadMapper = null }) {
   const keyboard = new Set();
+  // On-screen buttons hold actions directly ("flyUp", "jump"), whatever keys are bound.
   const touch = new Map();
   const stick = createTouchStick(stickElement);
   const readPad = createGamepadControls(gamepadMapper);
   // While the menu sets up a controller, its buttons do nothing in the game.
   let padPaused = false;
   let gamepadAvailable = typeof navigator.getGamepads === 'function';
-  const held = (...codes) => codes.some(code => keyboard.has(code) || touch.has(code));
-  const axis = (plus, minus) => Number(held(...plus)) - Number(held(...minus));
+  const held = (...actions) => actions.some(action => touch.has(action) || keys.keys(action).some(code => code && keyboard.has(code)));
+  const axis = (plus, minus) => Number(held(plus)) - Number(held(minus));
 
-  for (const button of document.querySelectorAll('[data-key]')) {
-    const code = button.dataset.key;
+  for (const button of document.querySelectorAll('[data-action]')) {
+    const code = button.dataset.action;
     button.addEventListener('pointerdown', event => {
       event.preventDefault();
       if (touch.has(code)) return;
@@ -51,9 +48,9 @@ export function createExplorerInput({ canvas, stickElement, gamepadHint, canLook
 
   return {
     held,
-    // Returns true when the key is one the explorer tracks while held.
+    // Returns true when the key does an action the explorer tracks while held.
     press(code) {
-      if (!MOVEMENT_KEYS.has(code) && code !== 'Space') return false;
+      if (!keys.isHold(code)) return false;
       keyboard.add(code);
       return true;
     },
@@ -79,15 +76,15 @@ export function createExplorerInput({ canvas, stickElement, gamepadHint, canLook
     },
     // On foot: walk with keys (Shift runs) or the stick. In flight the same keys and stick fly.
     walk(pad) {
-      const keysX = axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']);
-      const keysZ = axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']);
+      const keysX = axis('right', 'left');
+      const keysZ = axis('back', 'forward');
       const analog = !keysX && !keysZ;
       const flight = this.flight(pad);
       return {
         x: keysX || stick.axes.x || pad.moveX,
         z: keysZ || stick.axes.y || pad.moveZ,
         analog,
-        run: held('ShiftLeft', 'ShiftRight'),
+        run: held('run'),
         fast: flight.fast,
         boost: flight.boost,
         rise: flight.y,
@@ -97,10 +94,10 @@ export function createExplorerInput({ canvas, stickElement, gamepadHint, canLook
       // The last quarter of stick travel ramps from cruising up to top speed.
       const t = Math.max(0, Math.min(1, (Math.hypot(stick.axes.x, stick.axes.y) - 0.75) / 0.25));
       return {
-        x: axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']) || stick.axes.x || pad.moveX,
-        y: axis(['KeyE'], ['KeyQ']) || pad.climb,
-        z: axis(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']) || stick.axes.y || pad.moveZ,
-        fast: held('ShiftLeft', 'ShiftRight') || pad.fast,
+        x: axis('right', 'left') || stick.axes.x || pad.moveX,
+        y: axis('flyUp', 'flyDown') || pad.climb,
+        z: axis('back', 'forward') || stick.axes.y || pad.moveZ,
+        fast: held('run') || pad.fast,
         boost: t * t * (3 - 2 * t),
       };
     },
@@ -110,15 +107,15 @@ export function createExplorerInput({ canvas, stickElement, gamepadHint, canLook
     },
     drive(pad) {
       return {
-        forward: axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']) || -stick.axes.y || pad.drive,
-        steer: axis(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']) || stick.axes.x || pad.steer,
-        handbrake: held('Space') || pad.handbrake,
+        forward: axis('forward', 'back') || -stick.axes.y || pad.drive,
+        steer: axis('right', 'left') || stick.axes.x || pad.steer,
+        handbrake: held('jump') || pad.handbrake,
       };
     },
     clear() {
       keyboard.clear();
-      for (const button of document.querySelectorAll('[data-key]')) {
-        const pointer = touch.get(button.dataset.key);
+      for (const button of document.querySelectorAll('[data-action]')) {
+        const pointer = touch.get(button.dataset.action);
         if (pointer !== undefined && button.hasPointerCapture(pointer)) button.releasePointerCapture(pointer);
       }
       touch.clear();

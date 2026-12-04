@@ -503,6 +503,11 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 .pad-slots .pad-source { white-space: nowrap; opacity: 0.85; }
 .pad-slots .photo-button { min-height: 28px; padding: 0 8px; margin: 0; }
 .pad-slots tr.pad-active { background: #4a4226; }
+.key-status:empty { display: none; }
+.key-slots .key-group th { padding-top: 10px; font-weight: 600; opacity: 0.75; border-bottom: 1px solid #99917b; }
+.key-slots tbody th { white-space: normal; }
+.key-slots .key-button { min-width: 72px; }
+.key-slots .key-button.key-waiting { background: #4a4226; }
 
 .railway-trip-hud {
   position: absolute;

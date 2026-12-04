@@ -11,7 +11,7 @@ function stick(x, y) {
 }
 
 const idle = Object.freeze({
-  connected: false, jump: false, flyToggle: false, summon: false, toggleDrive: false, toggleMap: false, mapBack: false, mapCenter: false, mapZoom: 0, drive: 0, steer: 0, handbrake: false,
+  connected: false, jump: false, flyToggle: false, summon: false, interact: false, toggleMap: false, mapBack: false, mapCenter: false, mapZoom: 0, drive: 0, steer: 0, handbrake: false,
   moveX: 0, moveZ: 0, climb: 0, lookX: 0, lookY: 0, fast: false, aim: false, fire: false, cycleWeapon: false, reload: false, heal: false, toggleLight: false,
 });
 
@@ -29,6 +29,10 @@ export function createGamepadControls(mapper = null) {
   let wasRT = false;
   let wasL3 = false;
   let wasR3 = false;
+  // A tap of X interacts; holding it (with the D-pad) looks around instead. When X went down,
+  // and whether the D-pad was used while it was held.
+  let xSince = null;
+  let xLooked = false;
   const state = { ...idle };
 
   return (pads, active = true) => {
@@ -47,6 +51,7 @@ export function createGamepadControls(mapper = null) {
     if (!pad || !active) {
       lastPadIndex = undefined;
       wasStart = wasSelect = wasA = wasB = wasY = wasLB = wasRB = wasRT = wasL3 = wasR3 = false;
+      xSince = null;
       return idle;
     }
 
@@ -72,7 +77,20 @@ export function createGamepadControls(mapper = null) {
     const lookModifier = pressed(pad, x);
 
     state.connected = true;
-    state.toggleDrive = samePad && start && !wasStart;
+    // Interact: Start, or a quick tap of X with no looking in between.
+    const now = performance.now();
+    let tapX = false;
+    if (lookModifier) {
+      if (xSince === null) {
+        xSince = now;
+        xLooked = !samePad;
+      }
+      if (dpadX || dpadY) xLooked = true;
+    } else if (xSince !== null) {
+      tapX = !xLooked && now - xSince < 350;
+      xSince = null;
+    }
+    state.interact = samePad && ((start && !wasStart) || tapX);
     state.toggleMap = samePad && select && !wasSelect;
     state.mapBack = samePad && bDown && !wasB;
     state.mapCenter = samePad && aDown && !wasA;

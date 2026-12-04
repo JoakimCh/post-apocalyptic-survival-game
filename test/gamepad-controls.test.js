@@ -49,18 +49,18 @@ test('D-pad axes work in basic mode and Nintendo uses its printed face-button po
   assert.equal(read([nintendo]).drive, -1);
 });
 
-test('Start toggles once, and disconnecting or losing focus clears controller input', () => {
+test('Start interacts once, and disconnecting or losing focus clears controller input', () => {
   const pad = gamepad();
   const read = createGamepadControls();
   set(pad, 9);
-  assert.equal(read([pad]).toggleDrive, false);
+  assert.equal(read([pad]).interact, false);
   set(pad, 9, false);
   read([pad]);
   set(pad, 9);
-  assert.equal(read([pad]).toggleDrive, true);
-  assert.equal(read([pad]).toggleDrive, false);
+  assert.equal(read([pad]).interact, true);
+  assert.equal(read([pad]).interact, false);
   assert.equal(read([pad], false).connected, false);
-  assert.equal(read([pad]).toggleDrive, false);
+  assert.equal(read([pad]).interact, false);
   pad.connected = false;
   assert.equal(read([pad]).drive, 0);
   assert.equal(read([pad]).handbrake, false);
@@ -103,4 +103,22 @@ test('flight uses both sticks and an X look modifier works with a D-pad-only con
   assert.equal(looking.lookX, -1);
   assert.equal(looking.moveX, 0);
   assert.equal(looking.steer, -1);
+});
+
+test('A quick tap of X interacts, but holding it to look with the D-pad does not', () => {
+  const pad = gamepad();
+  const read = createGamepadControls();
+  read([pad]);
+  set(pad, 2);
+  assert.equal(read([pad]).interact, false);
+  set(pad, 2, false);
+  assert.equal(read([pad]).interact, true);
+  assert.equal(read([pad]).interact, false);
+  set(pad, 2);
+  read([pad]);
+  set(pad, 15);
+  assert.equal(read([pad]).lookX, 1);
+  set(pad, 15, false);
+  set(pad, 2, false);
+  assert.equal(read([pad]).interact, false);
 });

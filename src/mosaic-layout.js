@@ -1,6 +1,6 @@
-import { MOUNTAIN_RIVER_DISTRICT, MOUNTAIN_RIVER_SEED } from './mountain-river-layout.js?v=rail-merge-1';
-import { riverClosesRoad } from './river-plan.js?v=rail-merge-1';
-import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=rail-merge-1';
+import { MOUNTAIN_RIVER_DISTRICT, MOUNTAIN_RIVER_SEED } from './mountain-river-layout.js?v=keys-1';
+import { riverClosesRoad } from './river-plan.js?v=keys-1';
+import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=keys-1';
 
 export const DISTRICT_SIZE = 3;
 const MERGED = 1;

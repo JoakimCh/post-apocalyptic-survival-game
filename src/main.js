@@ -1,76 +1,79 @@
-import { riverAt, riverPlans } from './river-plan.js?v=rail-merge-1';
-import { createStationTravel } from './station-travel.js?v=rail-merge-1';
-import { createInspectionCar } from './railway-vehicle.js?v=rail-merge-1';
-import { railPose, railwayAt, railwayLanding, stationAtPlatform } from './railway-layout.js?v=rail-merge-1';
-import { createRailwayRide } from './railway-ride.js?v=rail-merge-1';
-import { createRailwayScene } from './railway-scene.js?v=rail-merge-1';
-import { addRiverBridges } from './river-bridge-model.js?v=rail-merge-1';
-import { createWaterRipples } from './water-ripples.js?v=rail-merge-1';
-import { createCityLighting } from './city-lighting.js?v=rail-merge-1';
-import { createCityLampUniforms } from './city-lamps.js?v=rail-merge-1';
-import { cityGallery } from './city-gallery.js?v=rail-merge-1';
-import { Foreground } from './foreground.js?v=rail-merge-1';
-import { createCarHeadlights } from './car-headlights.js?v=rail-merge-1';
-import { createWorldDefinition } from './world-definition.js?v=rail-merge-1';
-import { createWorldMap } from './world-map.js?v=rail-merge-1';
-import { createRoadsideModels } from './roadside-models.js?v=rail-merge-1';
-import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=rail-merge-1';
-import { createMosaicWater } from './mosaic-features.js?v=rail-merge-1';
+import { riverAt, riverPlans } from './river-plan.js?v=keys-1';
+import { createStationTravel } from './station-travel.js?v=keys-1';
+import { createInspectionCar } from './railway-vehicle.js?v=keys-1';
+import { railPose, railwayAt, railwayLanding, stationAtPlatform } from './railway-layout.js?v=keys-1';
+import { createRailwayRide } from './railway-ride.js?v=keys-1';
+import { createRailwayScene } from './railway-scene.js?v=keys-1';
+import { addRiverBridges } from './river-bridge-model.js?v=keys-1';
+import { createWaterRipples } from './water-ripples.js?v=keys-1';
+import { createCityLighting } from './city-lighting.js?v=keys-1';
+import { createCityLampUniforms } from './city-lamps.js?v=keys-1';
+import { cityGallery } from './city-gallery.js?v=keys-1';
+import { Foreground } from './foreground.js?v=keys-1';
+import { createCarHeadlights } from './car-headlights.js?v=keys-1';
+import { createWorldDefinition } from './world-definition.js?v=keys-1';
+import { createWorldMap } from './world-map.js?v=keys-1';
+import { createRoadsideModels } from './roadside-models.js?v=keys-1';
+import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=keys-1';
+import { createMosaicWater } from './mosaic-features.js?v=keys-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, reliefSettingName, setReliefSetting, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=rail-merge-1';
-import { createTerrainMaterials } from './surface.js?v=rail-merge-1';
-import { createVegetation } from './vegetation.js?v=rail-merge-1';
-import { createAtmosphere } from './sky.js?v=rail-merge-1';
-import { createDistantCities } from './distant-cities.js?v=rail-merge-1';
-import { createDistantTerrain } from './distant-terrain.js?v=rail-merge-1';
-import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=rail-merge-1';
-import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=rail-merge-1';
-import { createVehicleModels } from './vehicle-models.js?v=rail-merge-1';
-import { createCarAudio } from './car-audio.js?v=rail-merge-1';
-import { createDrivetrain } from './drivetrain.js?v=rail-merge-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=rail-merge-1';
-import { createTerrainScene } from './terrain-scene.js?v=rail-merge-1';
-import { createExplorerInput } from './input.js?v=rail-merge-1';
-import { createGamepadMapper } from './gamepad-mapping.js?v=rail-merge-1';
-import { createGamepadMenu } from './gamepad-menu.js?v=rail-merge-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=rail-merge-1';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=rail-merge-1';
-import { createBlobShadow } from './blob-shadows.js?v=rail-merge-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=rail-merge-1';
-import { createSurvivor } from './survivor-model.js?v=rail-merge-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=rail-merge-1';
-import { createSurvivorController } from './survivor-controller.js?v=rail-merge-1';
-import { createDog } from './dog-model.js?v=rail-merge-1';
-import { createDogAnimator } from './dog-animation.js?v=rail-merge-1';
-import { createDogController } from './dog-controller.js?v=rail-merge-1';
-import { createSkeletons } from './skeletons.js?v=rail-merge-1';
-import { createScavengerBirds } from './scavenger-birds.js?v=rail-merge-1';
-import { createTumbleweeds } from './tumbleweeds.js?v=rail-merge-1';
-import { createTyreMarks } from './tyre-marks.js?v=rail-merge-1';
-import { createCarDust } from './car-dust.js?v=rail-merge-1';
-import { createTreeImpostors } from './tree-impostors.js?v=rail-merge-1';
-import { applyLantern, createFlashlightModel, createLanternModel, lanternStrength } from './lantern.js?v=rail-merge-1';
-import { burnLight, hasSupply, loadInventory, refuelLight, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=rail-merge-1';
-import { createHealth, fallDamage, TREATMENTS } from './health.js?v=rail-merge-1';
-import { createInjuries } from './injury-models.js?v=rail-merge-1';
-import { createBloodDrops } from './blood-drops.js?v=rail-merge-1';
-import { createFeralDogs } from './feral-dogs.js?v=rail-merge-1';
-import { createFeralDogView } from './feral-dog-view.js?v=rail-merge-1';
-import { createDogGear, createSurvivorGear } from './gear-models.js?v=rail-merge-1';
-import { createInventoryPanel } from './inventory-panel.js?v=rail-merge-1';
-import { createWeapons, WEAPONS } from './weapons.js?v=rail-merge-1';
-import { createWeaponRig } from './weapon-rig.js?v=rail-merge-1';
-import { rollLoot, wreckId } from './wreck-loot.js?v=rail-merge-1';
-import { createSoundEffects } from './sound-effects.js?v=rail-merge-1';
-import { createShootingRanges } from './shooting-range.js?v=rail-merge-1';
-import { createShotEffects } from './shot-effects.js?v=rail-merge-1';
-import { findCarSpot } from './car-summon.js?v=rail-merge-1';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=rail-merge-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=rail-merge-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, reliefSettingName, setReliefSetting, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=keys-1';
+import { createTerrainMaterials } from './surface.js?v=keys-1';
+import { createVegetation } from './vegetation.js?v=keys-1';
+import { createAtmosphere } from './sky.js?v=keys-1';
+import { createDistantCities } from './distant-cities.js?v=keys-1';
+import { createDistantTerrain } from './distant-terrain.js?v=keys-1';
+import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=keys-1';
+import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=keys-1';
+import { createVehicleModels } from './vehicle-models.js?v=keys-1';
+import { createCarAudio } from './car-audio.js?v=keys-1';
+import { createDrivetrain } from './drivetrain.js?v=keys-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=keys-1';
+import { createTerrainScene } from './terrain-scene.js?v=keys-1';
+import { createExplorerInput } from './input.js?v=keys-1';
+import { createGamepadMapper } from './gamepad-mapping.js?v=keys-1';
+import { createGamepadMenu } from './gamepad-menu.js?v=keys-1';
+import { createKeyBindings } from './key-bindings.js?v=keys-1';
+import { createKeyboardMenu } from './keyboard-menu.js?v=keys-1';
+import { chooseInteraction } from './interactions.js?v=keys-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=keys-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=keys-1';
+import { createBlobShadow } from './blob-shadows.js?v=keys-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=keys-1';
+import { createSurvivor } from './survivor-model.js?v=keys-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=keys-1';
+import { createSurvivorController } from './survivor-controller.js?v=keys-1';
+import { createDog } from './dog-model.js?v=keys-1';
+import { createDogAnimator } from './dog-animation.js?v=keys-1';
+import { createDogController } from './dog-controller.js?v=keys-1';
+import { createSkeletons } from './skeletons.js?v=keys-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=keys-1';
+import { createTumbleweeds } from './tumbleweeds.js?v=keys-1';
+import { createTyreMarks } from './tyre-marks.js?v=keys-1';
+import { createCarDust } from './car-dust.js?v=keys-1';
+import { createTreeImpostors } from './tree-impostors.js?v=keys-1';
+import { applyLantern, createFlashlightModel, createLanternModel, lanternStrength } from './lantern.js?v=keys-1';
+import { burnLight, hasSupply, loadInventory, refuelLight, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=keys-1';
+import { createHealth, fallDamage, TREATMENTS } from './health.js?v=keys-1';
+import { createInjuries } from './injury-models.js?v=keys-1';
+import { createBloodDrops } from './blood-drops.js?v=keys-1';
+import { createFeralDogs } from './feral-dogs.js?v=keys-1';
+import { createFeralDogView } from './feral-dog-view.js?v=keys-1';
+import { createDogGear, createSurvivorGear } from './gear-models.js?v=keys-1';
+import { createInventoryPanel } from './inventory-panel.js?v=keys-1';
+import { createWeapons, WEAPONS } from './weapons.js?v=keys-1';
+import { createWeaponRig } from './weapon-rig.js?v=keys-1';
+import { rollLoot, wreckId } from './wreck-loot.js?v=keys-1';
+import { createSoundEffects } from './sound-effects.js?v=keys-1';
+import { createShootingRanges } from './shooting-range.js?v=keys-1';
+import { createShotEffects } from './shot-effects.js?v=keys-1';
+import { findCarSpot } from './car-summon.js?v=keys-1';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=keys-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=keys-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=rail-merge-1';
+} from './explorer-url.js?v=keys-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -91,7 +94,7 @@ function showError(message) {
 
 function loadRailway(region) {
   return new Promise(resolve => {
-    const worker = new Worker(new URL('./railway-worker.js?v=rail-merge-1', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./railway-worker.js?v=keys-1', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { worker.terminate(); resolve(data); };
     worker.onerror = error => {
       worker.terminate();
@@ -497,10 +500,10 @@ async function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=rail-merge-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=keys-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=rail-merge-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=rail-merge-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=keys-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=keys-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -513,8 +516,10 @@ async function start() {
   const gamepadHint = $('#gamepad-hint');
   const flightPadHint = gamepadHint.textContent;
   const gamepadMapper = createGamepadMapper();
+  const keys = createKeyBindings();
   const input = createExplorerInput({
     canvas,
+    keys,
     gamepadMapper,
     stickElement: $('#movement-stick'),
     gamepadHint,
@@ -580,21 +585,24 @@ async function start() {
   const menuButton = $('#open-menu');
   const isField = target => target instanceof HTMLInputElement || target instanceof HTMLSelectElement;
 
+  // Keys are read as actions through the player's bindings (src/key-bindings.js); Escape is fixed.
   addEventListener('keydown', event => {
     const modified = event.altKey || event.ctrlKey || event.metaKey;
     if (menuDialog.open || stationTravel.open) return;
+    const action = keys.action(event.code);
+    const once = !event.repeat && !modified;
     if (inventoryDialog.open) {
-      if (event.code === 'KeyI' && !event.repeat && !modified) {
+      if (action === 'gear' && once) {
         event.preventDefault();
         closeInventory();
       }
       return;
     }
-    if (event.code === 'KeyI' && !event.repeat && !modified && !isField(event.target) && !map.open) {
+    if (action === 'gear' && once && !isField(event.target) && !map.open) {
       if (openInventory()) event.preventDefault();
       return;
     }
-    if (event.code === 'KeyM' && !event.repeat && !modified && !isField(event.target)) {
+    if (action === 'map' && once && !isField(event.target)) {
       if (toggleMap()) event.preventDefault();
       return;
     }
@@ -618,51 +626,20 @@ async function start() {
       openMenu();
       return;
     }
-    if (ridingRailway) {
-      if (event.code === 'KeyM' && !event.repeat) toggleMap();
-      return;
-    }
-    if (isField(event.target)) return;
-    if (event.code === 'KeyF' || event.code === 'KeyG' || event.code === 'KeyC') {
+    if (ridingRailway || isField(event.target)) return;
+    // Leave Space and Enter alone on focused buttons so they still press them.
+    if ((event.code === 'Space' || event.code === 'Enter') && event.target instanceof HTMLButtonElement) return;
+    const presses = {
+      interact: act, flight: toggleFlight, summon: summonCar, reload: reloadGun, sleep,
+      light: toggleLight, heal: startTreatment,
+      pistol: () => drawWeapon('pistol'), rifle: () => drawWeapon('rifle'),
+    };
+    if (presses[action]) {
       event.preventDefault();
-      if (event.repeat) return;
-      if (event.code === 'KeyF') {
-        if (openStationTravel()) return;
-        if (wreckFirst()) searchNearWreck();
-        else toggleDrive();
-      }
-      else if (event.code === 'KeyG') toggleFlight();
-      else summonCar();
+      if (!event.repeat) presses[action]();
       return;
     }
-    if ((event.code === 'Digit1' || event.code === 'Digit2') && !event.repeat) {
-      event.preventDefault();
-      drawWeapon(event.code === 'Digit1' ? 'pistol' : 'rifle');
-      return;
-    }
-    if (event.code === 'KeyR' && !event.repeat) {
-      event.preventDefault();
-      reloadGun();
-      return;
-    }
-    if (event.code === 'KeyZ' && !event.repeat) {
-      event.preventDefault();
-      sleep();
-      return;
-    }
-    if (event.code === 'KeyL' && !event.repeat) {
-      event.preventDefault();
-      toggleLight();
-      return;
-    }
-    if (event.code === 'KeyH' && !event.repeat) {
-      event.preventDefault();
-      startTreatment();
-      return;
-    }
-    if (event.code === 'Space' && !event.repeat && !driving) jumpRequested = true;
-    // Leave Space alone on focused buttons so it still activates them.
-    if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
+    if (action === 'jump' && !event.repeat && !driving) jumpRequested = true;
     if (input.press(event.code)) event.preventDefault();
   });
   addEventListener('keyup', event => input.release(event.code));
@@ -776,7 +753,22 @@ async function start() {
   const drivingDash = $('#driving-dash');
   const carSpeed = $('#car-speed');
   const desktopHelp = $('.desktop-controls');
-  const flightHelp = desktopHelp.textContent;
+  // The keyboard help line, written from the player's key bindings.
+  function updateKeyHelp() {
+    const k = id => keys.label(id);
+    const move = ['forward', 'left', 'back', 'right'].map(k);
+    const moveKeys = move.every(label => label.length === 1) ? move.join('') : move.join('/');
+    desktopHelp.textContent = driving
+      ? `${k('forward')} accelerate · ${k('back')} brake or reverse · ${k('left')}/${k('right')} steer · ${k('jump')} handbrake · ` +
+        `${k('interact')} exit · ${k('map')} map`
+      : `${moveKeys} to move · Drag to look · ${k('jump')} jump or climb · ${k('run')} run or fly faster · ` +
+        `${k('flyDown')}/${k('flyUp')} down/up in flight · ${k('flight')} fly or land · ${k('interact')} interact (search, get in, board) · ` +
+        `${k('summon')} call car · ${k('map')} map · ${k('gear')} gear · ${k('pistol')} pistol · ${k('rifle')} rifle · Right mouse aim · ` +
+        `Click fire (reloads when empty) · ${k('reload')} reload · ${k('heal')} heal (bandage or medkit) · ${k('light')} light on or off · ` +
+        `${k('sleep')} sleep in the car at night · Menu › Keyboard to change keys`;
+  }
+  updateKeyHelp();
+  keys.onChange(updateKeyHelp);
   const touchControls = $('.touch-controls');
   const movementStick = $('#movement-stick');
   const touchHandbrake = $('#touch-handbrake');
@@ -825,6 +817,13 @@ async function start() {
     mapper: gamepadMapper,
     pausePad: paused => input.pausePad(paused),
     isVisible: () => menuDialog.open && !$('#panel-controller').hidden,
+  });
+
+  // Keyboard tab: set any action's two keys (src/keyboard-menu.js).
+  createKeyboardMenu({
+    panel: $('#panel-keyboard'),
+    keys,
+    isVisible: () => menuDialog.open && !$('#panel-keyboard').hidden,
   });
 
   // Graphics settings: applied at once and remembered on this device. Antialiasing needs a reload.
@@ -1744,9 +1743,6 @@ async function start() {
       openWrecks.delete(id);
     }
   }
-  // Whether the action button searches a wreck: one is within reach and nearer than the car.
-  const wreckFirst = () => !driving && !!nearWreck &&
-    (!nearCar() || nearWreck.centre < Math.hypot(survivor.state.x - car.x, survivor.state.z - car.z));
   function searchNearWreck() {
     if (!nearWreck || sceneLocked() || map.open) return;
     const { wreck, id } = nearWreck;
@@ -1840,10 +1836,9 @@ async function start() {
     movementStick.setAttribute('aria-label', driving ? 'Analog steering, throttle, and brake' : 'Analog movement');
     touchHandbrake.hidden = !driving;
     gamepadHint.textContent = driving
-      ? 'Pad · A: accelerate · B: brake/reverse · Y: handbrake · Start: exit · Select: map · Menu › Controller to change buttons'
+      ? 'Pad · A: accelerate · B: brake/reverse · Y: handbrake · X or Start: exit · Select: map · Menu › Controller to change buttons'
       : flightPadHint;
-    desktopHelp.textContent = driving
-      ? 'W/↑ accelerate · S/↓ brake or reverse · A/D or ←/→ steer · Space handbrake · F exit · M for map' : flightHelp;
+    updateKeyHelp();
     enterPhoto.disabled = driving;
     runBenchmark.disabled = driving;
     compareGpu.disabled = driving;
@@ -1907,7 +1902,7 @@ async function start() {
     const flying = survivor.state.mode === 'fly';
     const next = {
       station: Boolean(availableStation()),
-      drive: driving ? 'Exit car' : wreckFirst() ? 'Search wreck' : nearCar() ? 'Get in car' : 'Call car',
+      drive: interaction().label,
       flight: flying ? 'Land' : 'Fly',
       jump: !driving && !flying,
       altitude: !driving && flying,
@@ -1923,12 +1918,23 @@ async function start() {
     if (next.flightDisabled !== actionState.flightDisabled) flightButton.disabled = next.flightDisabled;
     Object.assign(actionState, next);
   }
-  // One action button (and F): the nearest thing to do. Search a wreck, get in or out of the car,
-  // or call it.
+  // The one Interact action (the action button, F or the pad's X or Start): the nearest thing to
+  // do. Board a train from a platform, search a wreck, get in or out of the car, or else call it.
+  function interaction() {
+    if (driving) return { id: 'exit', label: 'Exit car', distance: 0, run: toggleDrive };
+    const { x, z } = survivor.state;
+    const onFoot = survivor.state.mode !== 'fly';
+    return chooseInteraction([
+      availableStation() && { id: 'station', label: 'Travel by train', distance: 1, run: openStationTravel },
+      onFoot && nearWreck && { id: 'wreck', label: 'Search wreck', distance: nearWreck.centre, run: searchNearWreck },
+      nearCar() && { id: 'car', label: 'Get in car', distance: Math.hypot(x - car.x, z - car.z), run: toggleDrive },
+      { id: 'call', label: 'Call car', distance: Infinity, fallback: true, run: summonCar },
+    ]);
+  }
   function act() {
-    if (wreckFirst()) searchNearWreck();
-    else if (!driving && !nearCar()) summonCar();
-    else toggleDrive();
+    if (map.open || sceneLocked()) return;
+    interaction()?.run();
+    updateActionButtons();
   }
   driveButton.addEventListener('click', act);
   flightButton.addEventListener('click', toggleFlight);
@@ -2574,7 +2580,7 @@ async function start() {
       if (pad.drive >= 0) blockPadBack = false;
       else pad = { ...pad, drive: 0, climb: Math.max(0, pad.climb) };
     }
-    if (pad.toggleDrive && !flight && !inPhoto() && !benchmarkOpen() && !openStationTravel()) toggleDrive();
+    if (pad.interact && !flight && !inPhoto() && !benchmarkOpen()) act();
     if (ridingRailway && !flight) {
       const trainPose = train.update(paused || inPhoto() ? 0 : delta);
       const { x, y, z, yaw, pitch, s, direction } = trainPose;
