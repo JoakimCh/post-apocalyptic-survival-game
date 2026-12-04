@@ -1,17 +1,15 @@
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=rivers-4';
-import { noise } from './terrain-noise.js?v=rivers-4';
-import { riverPlan } from './river-plan.js?v=rivers-4';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=rivers-5';
+import { noise } from './terrain-noise.js?v=rivers-5';
+import { riverPlans } from './river-plan.js?v=rivers-5';
 
 export const BRIDGE_HALF_WIDTH = 5.8;
 const mix = (a, b, t) => a + (b - a) * t;
-const NO_BRIDGES = [];
 const plans = new WeakMap();
 
 export function riverBridges(seed) {
-  const river = riverPlan(seed);
-  if (!river) return NO_BRIDGES;
-  if (plans.has(river)) return plans.get(river);
-  const bridges = river.crossings.map(({ lane, start, halfSpan, approach }) => {
+  const rivers = riverPlans(seed);
+  if (plans.has(rivers)) return plans.get(rivers);
+  const bridges = rivers.flatMap(river => river.crossings.map(({ lane, start, halfSpan, approach }) => {
     const i = river.points.findIndex((b, i, points) => {
       const a = points[i - 1];
       return a && a.v < lane && b.v >= lane && b.u >= start && b.u < start + 1;
@@ -44,15 +42,17 @@ export function riverBridges(seed) {
     }
     return { u, lane, halfSpan, approach, level, center, rails, rows,
       positions: Float32Array.from(positions), indices: Uint32Array.from(indices) };
-  });
-  plans.set(river, bridges);
+  }));
+  plans.set(rivers, bridges);
   return bridges;
 }
 
 export function bridgeAtRegion(u, v, seed) {
+  const lane = Math.round(v);
+  const cross = Math.abs(v - lane) * REGION_SIZE;
+  if (cross >= 25) return null;
   for (const bridge of riverBridges(seed)) {
-    const cross = Math.abs(v - bridge.lane) * REGION_SIZE;
-    if (cross >= 25) continue;
+    if (bridge.lane !== lane) continue;
     const along = Math.abs(u - bridge.u) * REGION_SIZE;
     if (along <= bridge.halfSpan + bridge.approach) return { bridge, along, cross };
   }

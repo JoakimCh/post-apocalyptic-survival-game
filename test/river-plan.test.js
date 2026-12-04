@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bridgeDeckHeight, bridgeDecksForChunk, riverBridges } from '../src/river-bridge.js';
 import { createPhysicsWorld, loadRapier, PHYSICS_STEP } from '../src/physics-world.js';
-import { riverAt, riverPlan } from '../src/river-plan.js';
+import { riverAt, riverPlans } from '../src/river-plan.js';
 import { mosaicRoadOpen } from '../src/mosaic-layout.js';
 import { nearestRoad, planRoadRoute, waypointRoads } from '../src/road-navigation.js';
 import { CHUNK_SIZE, REGION_SIZE, buildChunk, terrainAt, worldAtRegion } from '../src/terrain.js';
@@ -12,7 +12,7 @@ const seed = 20261201;
 
 test('the pilot river joins its lakes with continuous water and a downhill surface', () => {
   const world = createWorldDefinition(seed);
-  const { source, mouth, points } = riverPlan(seed);
+  const { source, mouth, points } = riverPlans(seed)[0];
   assert.equal(points[0].level, source.level);
   assert.equal(points.at(-1).level, mouth.level);
   assert.ok(source.level > mouth.level);
@@ -48,7 +48,7 @@ test('the river replaces a valley highway and leaves the neighboring riverside r
 test('both bridge decks carry road traffic above the riverbed and join their approaches', async () => {
   await loadRapier();
   const world = createWorldDefinition(seed);
-  const bridges = riverBridges(seed);
+  const bridges = riverBridges(seed).filter(bridge => bridge.lane === -10 || bridge.lane === -9);
   assert.equal(bridges.length, 2);
   for (const bridge of bridges) {
     const { center, lane, u, level, halfSpan } = bridge;
@@ -90,8 +90,8 @@ test('both bridge decks carry road traffic above the riverbed and join their app
 test('another seed finds its own downhill river and places bridges clear of the road junctions', () => {
   const seed = 20261202;
   const world = createWorldDefinition(seed);
-  const river = riverPlan(seed);
-  assert.notEqual(river.source.u, riverPlan(20261201).source.u);
+  const river = riverPlans(seed)[0];
+  assert.notEqual(river.source.u, riverPlans(20261201)[0].source.u);
   assert.ok(river.source.level - river.mouth.level >= 4);
   for (const [i, point] of river.points.entries()) {
     const ground = terrainAt(point.x, point.z, seed, world);
@@ -104,6 +104,26 @@ test('another seed finds its own downhill river and places bridges clear of the 
     for (let offset = -bridge.halfSpan + 4; offset < bridge.halfSpan - 4; offset += 4) {
       const { x, z } = worldAtRegion(bridge.u + offset / REGION_SIZE, bridge.lane, seed);
       assert.ok(terrainAt(x, z, seed, world).height < bridge.level);
+    }
+  }
+});
+
+test('the default and alternate worlds use distinct lakes for each river', () => {
+  for (const seed of [20261201, 20261202]) {
+    const rivers = riverPlans(seed);
+    assert.equal(rivers.length, 2);
+    const lakes = rivers.flatMap(({ source, mouth }) => [source, mouth]);
+    assert.equal(new Set(lakes.map(lake => `${lake.cellU},${lake.cellV}`)).size, 4);
+    assert.equal(riverBridges(seed).length, rivers.reduce((count, river) => count + river.crossings.length, 0));
+    const world = createWorldDefinition(seed);
+    for (const { points, source, mouth } of rivers) {
+      assert.equal(points[0].level, source.level);
+      assert.equal(points.at(-1).level, mouth.level);
+      for (const point of points) {
+        const river = riverAt(point.x, point.z, seed);
+        assert.ok(Math.abs(river.level - point.level) < 1e-6);
+        assert.ok(terrainAt(point.x, point.z, seed, world).submerged);
+      }
     }
   }
 });

@@ -1,9 +1,10 @@
-import { mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirDistance } from './mosaic-layout.js?v=rivers-4';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=rivers-4';
-import { noise } from './terrain-noise.js?v=rivers-4';
-
-import { PILOT_BRIDGE_CROSSINGS, PILOT_RIVER_SEED } from './river-road-layout.js?v=rivers-4';
+import { mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen, reservoirDistance } from './mosaic-layout.js?v=rivers-5';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=rivers-5';
+import { noise } from './terrain-noise.js?v=rivers-5';
+import { PILOT_BRIDGE_CROSSINGS, PILOT_RIVER_SEED } from './river-road-layout.js?v=rivers-5';
 const INDEX_SIZE = 256;
+const COURSE_CLEARANCE = 420;
+const MAX_RIVERS = 2;
 const CHANNEL_REACH = 72;
 export const RIVER_HALF_WIDTH = 17;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -19,20 +20,44 @@ const pilotCourse = [
 ];
 
 const plans = new Map();
-export function riverPlan(seed) {
+export function riverPlans(seed) {
   if (plans.has(seed)) return plans.get(seed);
-  const planned = seed === PILOT_RIVER_SEED ? buildCourse(seed, {
-    source: mosaicDistrictAt(4, -4, seed).lake,
-    mouth: mosaicDistrictAt(3, -3, seed).lake,
-    course: pilotCourse,
-    crossings: PILOT_BRIDGE_CROSSINGS,
-  }) : findCourse(seed);
+
+  const rivers = [];
+  if (seed === PILOT_RIVER_SEED) {
+    rivers.push(buildCourse(seed, {
+      source: mosaicDistrictAt(4, -4, seed).lake,
+      mouth: mosaicDistrictAt(3, -3, seed).lake,
+      course: pilotCourse,
+      crossings: PILOT_BRIDGE_CROSSINGS,
+    }));
+  }
+  for (const candidate of courseCandidates(seed)) {
+    if (rivers.length >= MAX_RIVERS) break;
+    if (rivers.some(river => usesLake(river, candidate.source) || usesLake(river, candidate.mouth))) continue;
+    const route = buildCourse(seed, candidate);
+    if (route && !rivers.some(river => coursesOverlap(river, route))) rivers.push(route);
+  }
   if (plans.size >= 12) plans.delete(plans.keys().next().value);
-  plans.set(seed, planned);
-  return planned;
+  plans.set(seed, rivers);
+  return rivers;
 }
 
-function findCourse(seed) {
+function usesLake({ source, mouth }, lake) {
+  return [source, mouth].some(({ cellU, cellV }) => cellU === lake.cellU && cellV === lake.cellV);
+}
+
+function coursesOverlap(a, b) {
+  const { left, right, top, bottom } = b.bounds;
+  const close = p => {
+    if (p.x < left - COURSE_CLEARANCE || p.x > right + COURSE_CLEARANCE ||
+        p.z < top - COURSE_CLEARANCE || p.z > bottom + COURSE_CLEARANCE) return false;
+    return b.points.some(q => (p.x - q.x) ** 2 + (p.z - q.z) ** 2 < COURSE_CLEARANCE ** 2);
+  };
+  return a.points.some(close);
+}
+
+function courseCandidates(seed) {
   const lakes = [];
   for (let v = -4; v <= 4; v++) {
     for (let u = -4; u <= 4; u++) {
@@ -67,12 +92,7 @@ function findCourse(seed) {
       }
     }
   }
-  candidates.sort((a, b) => a.score - b.score);
-  for (const candidate of candidates) {
-    const route = buildCourse(seed, candidate);
-    if (route) return route;
-  }
-  return null;
+  return candidates.sort((a, b) => a.score - b.score);
 }
 
 function findCrossings(points, seed, source, mouth) {
@@ -152,8 +172,14 @@ function buildCourse(seed, { source, mouth, course, crossings }) {
 }
 
 export function riverAt(x, z, seed) {
-  const river = riverPlan(seed);
-  if (!river) return null;
+  for (const river of riverPlans(seed)) {
+    const hit = sampleRiver(river, x, z);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function sampleRiver(river, x, z) {
   const { left, right, top, bottom } = river.bounds;
   if (x < left - CHANNEL_REACH || x > right + CHANNEL_REACH ||
       z < top - CHANNEL_REACH || z > bottom + CHANNEL_REACH) return null;
@@ -177,9 +203,9 @@ export function riverAt(x, z, seed) {
 
 // Allow for shelves and local roads when choosing settlement sites.
 export function nearRiver(u, v, seed, reach) {
-  const river = riverPlan(seed);
-  if (!river) return false;
-  const { minU, maxU, minV, maxV } = river.bounds;
-  if (u < minU - reach || u > maxU + reach || v < minV - reach || v > maxV + reach) return false;
-  return river.points.some(p => (p.u - u) ** 2 + (p.v - v) ** 2 < reach ** 2);
+  return riverPlans(seed).some(river => {
+    const { minU, maxU, minV, maxV } = river.bounds;
+    if (u < minU - reach || u > maxU + reach || v < minV - reach || v > maxV + reach) return false;
+    return river.points.some(p => (p.u - u) ** 2 + (p.v - v) ** 2 < reach ** 2);
+  });
 }

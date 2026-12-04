@@ -1,8 +1,8 @@
-import { riverPlan } from './river-plan.js?v=rivers-4';
+import { riverPlans } from './river-plan.js?v=rivers-5';
 import * as THREE from 'three';
-import { DISTRICT_SIZE, mosaicDistrictAt } from './mosaic-layout.js?v=rivers-4';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=rivers-4';
-import { createWaterMaterial } from './water-material.js?v=rivers-4';
+import { DISTRICT_SIZE, mosaicDistrictAt } from './mosaic-layout.js?v=rivers-5';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=rivers-5';
+import { createWaterMaterial } from './water-material.js?v=rivers-5';
 
 function reservoirMesh(lake, seed, material) {
   const segments = 72;
@@ -53,15 +53,16 @@ function riverMesh({ points }, material) {
 export function createMosaicWater(scene, seed, drawDistance) {
   const material = createWaterMaterial(drawDistance);
   const lakes = new Map();
-  const river = riverPlan(seed);
-  const watercourse = river && riverMesh(river, material);
-  if (watercourse) scene.add(watercourse);
+  const watercourses = riverPlans(seed).map(river => {
+    const mesh = riverMesh(river, material);
+    scene.add(mesh);
+    return { bounds: river.bounds, mesh };
+  });
   let previous;
   return (x, z) => {
-    if (watercourse) {
-      const { left, right, top, bottom } = river.bounds;
-      const range = drawDistance.value + 70;
-      watercourse.visible = x >= left - range && x <= right + range && z >= top - range && z <= bottom + range;
+    const range = drawDistance.value + 70;
+    for (const { bounds: { left, right, top, bottom }, mesh } of watercourses) {
+      mesh.visible = x >= left - range && x <= right + range && z >= top - range && z <= bottom + range;
     }
     const { u, v } = regionAtWorld(x, z, seed);
     // Allow for the grid warp when testing which districts are in range.
