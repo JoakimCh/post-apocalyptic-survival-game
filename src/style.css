@@ -90,6 +90,7 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 }
 .sky-controls input { width: 100%; accent-color: #c9aa73; }
 #object-limit { grid-column: 1 / -1; font-size: 0.87rem; }
+.setting-note { grid-column: 1 / -1; font-size: 0.87rem; opacity: 0.8; }
 /* The time of day: its own full-width row, with hour marks and the night shaded underneath. */
 .time-head, .time-slider { grid-column: 1 / -1; }
 .time-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=states-1">
+  <link rel="stylesheet" href="./src/style.css?v=lod-1">
   <script type="importmap">
     {
       "imports": {
@@ -142,6 +142,9 @@
             <label for="object-distance">Object distance <output id="object-range" for="object-distance">160 m</output></label>
             <input id="object-distance" type="range" min="64" max="1024" step="32" value="160" aria-describedby="object-limit">
             <output id="object-limit" for="draw-distance object-distance" hidden></output>
+            <label for="terrain-detail">Terrain detail distance <output id="terrain-detail-range" for="terrain-detail">384 m</output></label>
+            <input id="terrain-detail" type="range" min="256" max="2048" step="128" value="384" aria-describedby="terrain-detail-note">
+            <small id="terrain-detail-note" class="setting-note">Full-detail ground out to here, coarse beyond. Farther costs chunk building, worst on mobile.</small>
             <label for="render-resolution">Resolution</label>
             <select id="render-resolution">
               <option value="auto">Automatic</option>
@@ -334,6 +337,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=states-1"></script>
+  <script type="module" src="./src/main.js?v=lod-1"></script>
 </body>
 </html>

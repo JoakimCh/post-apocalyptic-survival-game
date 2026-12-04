@@ -1,7 +1,7 @@
-import { bridgePoint, masonryArch, throughTruss } from './bridge-structures.js?v=states-1';
+import { bridgePoint, masonryArch, throughTruss } from './bridge-structures.js?v=lod-1';
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE, stationPlatformSide } from './railway-layout.js?v=states-1';
+import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE, stationPlatformSide } from './railway-layout.js?v=lod-1';
 
 const SECTION_LENGTH = 230;
 const SLEEPER_SPACING = 0.72;
