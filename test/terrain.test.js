@@ -217,8 +217,8 @@ test('vegetation regenerates inside its owning chunk and sits on the rendered te
   assert.deepEqual(scatterVegetation(1, 0, seed, positions), plants);
   assert.ok(plants.scrub.length > 0);
   assert.ok(plants.rocks.length > 0);
-  const cactusPatch = buildChunk(3, 0, seed);
-  const patch = scatterVegetation(3, 0, seed, cactusPatch.positions);
+  const cactusPatch = buildChunk(8, 3, seed);
+  const patch = scatterVegetation(8, 3, seed, cactusPatch.positions);
   assert.ok(patch.cacti.length >= 3 * PLANT_STRIDE);
   const rockField = buildChunk(4, 1, seed);
   const { rocks } = scatterVegetation(4, 1, seed, rockField.positions);
@@ -227,8 +227,8 @@ test('vegetation regenerates inside its owning chunk and sits on the rendered te
     const [x, y, z] = patch.cacti.subarray(i, i + PLANT_STRIDE);
     assert.ok(Math.abs(y - (meshHeight(cactusPatch.positions, x, z) - 0.035)) < 0.0001);
   }
-  const coarse = buildChunk(4, 0, seed, true);
-  const distant = scatterVegetation(3, 0, seed, coarse.positions, true);
+  const coarse = buildChunk(9, 3, seed, true);
+  const distant = scatterVegetation(8, 3, seed, coarse.positions, true);
   const locations = data => Array.from({ length: data.length / PLANT_STRIDE }, (_, i) => {
     const offset = i * PLANT_STRIDE;
     return [data[offset], data[offset + 2]];

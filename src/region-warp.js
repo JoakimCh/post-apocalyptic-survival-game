@@ -1,5 +1,5 @@
-import { mountainPassAt } from './mosaic-layout.js?v=roadside-1';
-import { mountainRelief, noise } from './terrain-noise.js?v=roadside-1';
+import { mountainPassAt } from './mosaic-layout.js?v=terrain-2';
+import { RELIEF_STYLES, mountainRelief, noise, randomAt } from './terrain-noise.js?v=terrain-2';
 
 // The warp between world space and the Mosaic's region space. In region space the highways run
 // along whole numbers of REGION_SIZE; in the world they wind, and regions drift and bend.
@@ -20,6 +20,40 @@ function offsetU(x, z, seed) {
 
 function offsetV(x, z, seed) {
   return regionOffset(x, z, seed ^ 0x934b5) + corridorBend(x, seed ^ 0x9bea1);
+}
+
+// The kind of mountain round a world point. Each region cell rolls one style; its settings blend
+// between neighbouring cells' centres so a range changes character gradually. It uses the
+// region warp without the pass bends, which themselves depend on the mountains.
+const STYLE_ODDS = [['ranges', 0.38], ['rugged', 0.2], ['hills', 0.24], ['mesas', 0.18]];
+export function cellReliefStyle(cellU, cellV, seed) {
+  let roll = randomAt(cellU, cellV, seed ^ 0x3e11a);
+  for (const [name, odds] of STYLE_ODDS) {
+    roll -= odds;
+    if (roll < 0) return name;
+  }
+  return 'ranges';
+}
+const KEYS = Object.keys(RELIEF_STYLES.ranges);
+export function reliefStyleAt(x, z, seed) {
+  const u = (x + offsetU(x, z, seed)) / REGION_SIZE - 0.5;
+  const v = (z + offsetV(x, z, seed)) / REGION_SIZE - 0.5;
+  const iu = Math.floor(u);
+  const iv = Math.floor(v);
+  // Hold each cell's own style over its middle, then blend across its edges.
+  const ease = t => {
+    const s = Math.max(0, Math.min(1, (t - 0.3) / 0.4));
+    return s * s * (3 - 2 * s);
+  };
+  const tu = ease(u - iu);
+  const tv = ease(v - iv);
+  const style = Object.fromEntries(KEYS.map(key => [key, 0]));
+  for (const [du, dv, weight] of [[0, 0, (1 - tu) * (1 - tv)], [1, 0, tu * (1 - tv)], [0, 1, (1 - tu) * tv], [1, 1, tu * tv]]) {
+    if (!weight) continue;
+    const kind = RELIEF_STYLES[cellReliefStyle(iu + du, iv + dv, seed)];
+    for (const key of KEYS) style[key] += kind[key] * weight;
+  }
+  return style;
 }
 
 export function regionAtWorld(x, z, seed) {
@@ -48,7 +82,7 @@ function passBend(along, pass, seed) {
         const a = pass.start + start + (end - start) * fraction;
         const b = pass.lane + offset;
         const { x, z } = unwarp(pass.acrossX ? a : b, pass.acrossX ? b : a, seed);
-        return mountainRelief(x, z, seed);
+        return mountainRelief(x, z, seed, reliefStyleAt(x, z, seed));
       };
       // Let the road sweep wider on rougher terrain. Score both sides using the rock
       // heights along the candidate bend, giving high spurs the strongest penalty.

@@ -1,5 +1,5 @@
-import { mountainRelief, saltedRandom } from './terrain-noise.js?v=roadside-1';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=roadside-1';
+import { mountainRelief, saltedRandom } from './terrain-noise.js?v=terrain-2';
+import { REGION_SIZE, reliefStyleAt, worldAtRegion } from './region-warp.js?v=terrain-2';
 
 const SEGMENTS = 192;
 const plans = new WeakMap();
@@ -82,7 +82,7 @@ export function ridgeRoadPlan(traverse, seed) {
       for (const [t] of turns.slice(1, -1)) {
         const { x, z } = point(t, side, scale);
         const target = 100 + 46 * Math.sin(Math.PI * t);
-        score += (mountainRelief(x, z, seed) - target) ** 2;
+        score += (mountainRelief(x, z, seed, reliefStyleAt(x, z, seed)) - target) ** 2;
       }
       score *= 1 + 0.06 * Math.cos(phase) * side;
       if (!best || score < best.score) best = { side, scale, score };

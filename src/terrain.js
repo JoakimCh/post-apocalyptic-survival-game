@@ -1,11 +1,11 @@
-import { bridgeAtRegion } from './river-bridge.js?v=roadside-1';
-import { riverAt, riverClosesRoad } from './river-plan.js?v=roadside-1';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=roadside-1';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=roadside-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=roadside-1';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=roadside-1';
-import { pointToStreet } from './city-plan.js?v=roadside-1';
-import { citiesNear } from './world-definition.js?v=roadside-1';
+import { bridgeAtRegion } from './river-bridge.js?v=terrain-2';
+import { riverAt, riverClosesRoad } from './river-plan.js?v=terrain-2';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=terrain-2';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=terrain-2';
+import { REGION_SIZE, regionAtWorld, reliefStyleAt, worldAtRegion } from './region-warp.js?v=terrain-2';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=terrain-2';
+import { pointToStreet } from './city-plan.js?v=terrain-2';
+import { citiesNear } from './world-definition.js?v=terrain-2';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
@@ -27,6 +27,12 @@ const blend = (from, to, value) => {
   return t * t * (3 - 2 * t);
 };
 const TAU = 2 * Math.PI;
+// A minimum without a crease where the two values cross: within `k` of each other it dips a little
+// below both (by at most k / 4).
+function smoothMin(a, b, k) {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.min(a, b) - h * h * k / 4;
+}
 export function raisedRoad(along, lane, acrossX, seed) {
   const phase = randomAt(lane, Number(acrossX), seed ^ 0x4ea113) * TAU;
   const hill = 0.5 + 0.5 * Math.cos(along * TAU / 635 + phase);
@@ -85,7 +91,11 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     const hit = nearestStreet(other, x, z);
     if (hit && (!street || hit.distance < street.distance)) street = hit;
   }
-  const valley = street ? Math.min(valleyDistance, street.distance) : valleyDistance;
+  // The land rises away from the nearer valley. A plain minimum of the two distances folds along
+  // the diagonal through each crossing, a straight crease up the hills; a smooth one rounds it.
+  // Roads keep the exact distance.
+  const landValley = !footprint && valleyU && valleyV ? smoothMin(dx, dz, 150) : valleyDistance;
+  const valley = street ? smoothMin(landValley, street.distance, 60) : landValley;
   const traverse = includeTraverse && cell?.traverse;
   const plan = traverse ? ridgeRoadPlan(traverse, seed) : null;
   const ridgeRoad = plan ? projectRidgeRoad(plan, x, z, u, v, 15) : null;
@@ -96,7 +106,8 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     (cell?.plain ? 0.075 : cell?.reservoir ? 0.32 : 1);
   const floor = 17 + 35 * mix(noise(u / 3, v / 3, seed ^ 0x2fc14),
     noise(ix / 3, iz / 3, seed ^ 0x2fc14), site);
-  const ordinaryRelief = mountainRelief(x, z, seed);
+  const reliefStyle = reliefStyleAt(x, z, seed);
+  const ordinaryRelief = mountainRelief(x, z, seed, reliefStyle);
   const relief = cell?.massif
     ? mix(ordinaryRelief, massifRelief(u, v, cell.massif, seed), blend(45, 450, valleyDistance))
     : ordinaryRelief * (pass ? 1 - 0.28 * blend(65, 420, valleyDistance) : 1);
@@ -116,11 +127,16 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     (1 - blend(94, 172, valley)) *
     blend(0.40, 0.66, noise(x / 325, z / 325, seed ^ 0x9872c));
   const base = floor + upland * relief;
-  // Fold the beds gradually and break the ledges where the rock weathers faster.
-  const fold = 25 * (noise(x / 157, z / 157, seed ^ 0x381c7) - 0.5);
-  const beddingHeight = base + 0.15 * x - 0.09 * z + fold;
-  const spacing = 19 * (noise(beddingHeight / 48, (x - z) / 135, seed ^ 0x749a2) - 0.5);
-  const beds = (beddingHeight + spacing) / 18;
+  // The beds are folded: a broad structural surface tilts them by up to about 30 degrees, in a
+  // direction that turns from one range to the next, so their ledges run across a mountain's
+  // slopes at an angle instead of ringing it at one height. Smaller folds bend them locally,
+  // and the beds thicken and thin from place to place. Ledges break where the rock weathers faster.
+  const structure = 330 * noise(x / 760, z / 760, seed ^ 0x6f3a1) + 70 * noise(x / 230, z / 230, seed ^ 0x381c7);
+  // Mesa country keeps its beds nearly level, as in real tablelands.
+  const beddingHeight = base - structure * (1 - 0.85 * reliefStyle.mesa);
+  const thickness = 12 + 14 * noise(x / 1300, z / 1300, seed ^ 0x2c55d);
+  const spacing = 0.9 * thickness * (noise(beddingHeight / 48, (x - z) / 135, seed ^ 0x749a2) - 0.5);
+  const beds = (beddingHeight + spacing) / thickness;
   const bed = beds - Math.floor(beds);
   const bedEdge = blend(0.48, 0.73, bed) * (1 - blend(0.83, 1, bed));
   const exposure = blend(0.34, 0.83, upland);
