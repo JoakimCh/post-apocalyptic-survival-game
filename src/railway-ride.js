@@ -1,4 +1,4 @@
-import { railPose } from './railway-layout.js?v=valleys-5';
+import { railPose } from './railway-layout.js?v=valleys-6';
 
 const CRUISE_SPEED = 24;
 const ACCELERATION = 0.72;

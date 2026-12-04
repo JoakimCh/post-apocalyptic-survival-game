@@ -1,8 +1,8 @@
-import { MOUNTAIN_RIVER_COURSE, MOUNTAIN_RIVER_CROSSINGS, MOUNTAIN_RIVER_DISTRICT, MOUNTAIN_RIVER_PROFILE, MOUNTAIN_RIVER_SEED, MOUNTAIN_WATERFALLS } from './mountain-river-layout.js?v=valleys-5';
-import { mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=valleys-5';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=valleys-5';
-import { noise, saltedRandom } from './terrain-noise.js?v=valleys-5';
-import { PILOT_BRIDGE_CROSSINGS, PILOT_CLOSED_ROAD, PILOT_RIVER_SEED } from './river-road-layout.js?v=valleys-5';
+import { MOUNTAIN_RIVER_COURSE, MOUNTAIN_RIVER_CROSSINGS, MOUNTAIN_RIVER_DISTRICT, MOUNTAIN_RIVER_PROFILE, MOUNTAIN_RIVER_SEED, MOUNTAIN_WATERFALLS } from './mountain-river-layout.js?v=valleys-6';
+import { mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=valleys-6';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=valleys-6';
+import { noise, saltedRandom } from './terrain-noise.js?v=valleys-6';
+import { PILOT_BRIDGE_CROSSINGS, PILOT_CLOSED_ROAD, PILOT_RIVER_SEED } from './river-road-layout.js?v=valleys-6';
 const INDEX_SIZE = 64;
 const COURSE_CLEARANCE = 420;
 const MAX_RIVERS = 2;
