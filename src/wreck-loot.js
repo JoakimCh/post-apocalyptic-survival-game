@@ -1,4 +1,4 @@
-import { ITEMS, createItem } from './inventory.js?v=railway-2';
+import { ITEMS, createItem } from './inventory.js?v=railway-3';
 
 // What a wreck holds when he first searches it: a roll of the dice on a loot table, the same
 // roll every time for the same wreck in the same world (seeded by the world seed and the wreck's

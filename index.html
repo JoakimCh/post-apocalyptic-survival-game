@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=railway-2">
+  <link rel="stylesheet" href="./src/style.css?v=railway-3">
   <script type="importmap">
     {
       "imports": {
@@ -20,7 +20,10 @@
   <main id="world" aria-label="Interactive 3D landscape"></main>
   <div id="flight-hud" class="overlay">
     <div id="hurt-vignette" aria-hidden="true" hidden></div>
-    <output id="railway-ride-status" class="railway-ride-status" hidden></output>
+    <div id="railway-trip-hud" class="railway-trip-hud" hidden>
+      <output id="railway-ride-status" class="railway-ride-status"></output>
+      <button type="button" id="railway-skip" class="photo-button">Skip to destination</button>
+    </div>
     <div id="hit-flash" aria-hidden="true" hidden></div>
     <div id="blackout" aria-hidden="true" hidden></div>
     <div class="hud-top">
@@ -120,6 +123,9 @@
             </select>
           </div>
           <button type="button" id="enter-photo" class="photo-button">Photo mode</button>
+          <label id="railway-destination-label" hidden>Railway destination
+            <select id="railway-destination"></select>
+          </label>
           <button type="button" id="ride-railway" class="photo-button" hidden>Ride the railway</button>
           <button type="button" id="railway-view" class="photo-button" hidden>Use exterior view</button>
           <div class="world-links">
@@ -297,6 +303,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=railway-2"></script>
+  <script type="module" src="./src/main.js?v=railway-3"></script>
 </body>
 </html>

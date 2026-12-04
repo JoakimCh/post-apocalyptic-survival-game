@@ -1,8 +1,9 @@
+import { masonryArch, roadBridgeStyle, throughTruss } from './bridge-structures.js?v=railway-3';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { heightAt } from './terrain.js?v=railway-2';
-import { railSpan } from './road-vehicles.js?v=railway-2';
-import { riverBridges } from './river-bridge.js?v=railway-2';
+import { heightAt } from './terrain.js?v=railway-3';
+import { railSpan } from './road-vehicles.js?v=railway-3';
+import { riverBridges } from './river-bridge.js?v=railway-3';
 
 // Builds every river bridge in the world once. `prepare(material)` lets the caller adjust the
 // materials (the lantern's light, the stencil). Returns `update(x, z, range)`, which shows only the
@@ -22,12 +23,24 @@ export function addRiverBridges(scene, seed, prepare = () => {}) {
   const metal = new THREE.MeshLambertMaterial({ color: 0x746d61 });
   const box = new THREE.BoxGeometry();
   const column = new THREE.CylinderGeometry(0.83, 1.08, 1, 8);
+  const masonry = new THREE.MeshLambertMaterial({ color: 0x98836a, side: THREE.DoubleSide });
   const concreteTone = new THREE.Color();
   const concreteMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
-  for (const material of [asphalt, concrete, painted, metal, concreteMaterial]) prepare(material);
+  for (const material of [asphalt, concrete, painted, metal, masonry, concreteMaterial]) prepare(material);
   const transform = new THREE.Object3D();
   transform.rotation.order = 'YXZ';
-  for (const { center, positions, indices, rows, rails } of bridges) {
+  for (const bridge of bridges) {
+    const { center, positions, indices, rows, rails } = bridge;
+    const style = roadBridgeStyle(seed, bridge);
+    const length = 2 * (bridge.halfSpan + 2);
+    const centers = rows.map(([a, b]) => ({ x: (a.x + b.x) / 2, y: a.y, z: (a.z + b.z) / 2 }));
+    const pose = metres => {
+      const t = Math.max(0, Math.min(1, metres / length)) * (centers.length - 1);
+      const i = Math.min(Math.floor(t), centers.length - 2), f = t - i;
+      const a = centers[i], b = centers[i + 1];
+      return { x: a.x + (b.x - a.x) * f, y: a.y, z: a.z + (b.z - a.z) * f,
+        yaw: Math.atan2(b.x - a.x, b.z - a.z) };
+    };
     const group = new THREE.Group();
     group.position.set(center.x, 0.025, center.z);
     const top = new THREE.BufferGeometry();
@@ -75,9 +88,25 @@ export function addRiverBridges(scene, seed, prepare = () => {}) {
     paint.computeVertexNormals();
     group.add(new THREE.Mesh(paint, painted));
     const supports = [];
-    function support(geometry, x, y, z, yaw, width, height, length, tint) {
+    if (style === 'arch') {
+      const stones = [];
+      const openings = Math.max(3, Math.round(length / 24));
+      for (let i = 0; i < openings; i++) {
+        stones.push(...masonryArch(length * i / openings, length * (i + 1) / openings, pose,
+          { width: 5.68, rise: 4.1 }));
+      }
+      for (let i = 1; i < stones.length; i += 3) {
+        stones[i - 1] -= center.x;
+        stones[i + 1] -= center.z;
+      }
+      const arches = new THREE.BufferGeometry();
+      arches.setAttribute('position', new THREE.Float32BufferAttribute(stones, 3));
+      arches.computeVertexNormals();
+      group.add(new THREE.Mesh(arches, masonry));
+    }
+    function support(geometry, x, y, z, yaw, width, height, length, tint, pitch = 0) {
       transform.position.set(x - center.x, y, z - center.z);
-      transform.rotation.set(0, yaw, 0);
+      transform.rotation.set(pitch, yaw, 0);
       transform.scale.set(width, height, length);
       transform.updateMatrix();
       const part = geometry.clone().applyMatrix4(transform.matrix);
@@ -90,7 +119,22 @@ export function addRiverBridges(scene, seed, prepare = () => {}) {
       part.setAttribute('color', new THREE.BufferAttribute(colours, 3));
       supports.push(part);
     }
-    for (const fraction of [0.035, 0.34, 0.66, 0.965]) {
+    if (style === 'truss') {
+      for (const part of throughTruss(2, length - 2, pose, { edge: 5.51, rise: 6.05, size: 0.37, color: 0x655e56 })) {
+        support(box, part.x, part.y, part.z, part.yaw, part.w, part.h, part.d, part.color, part.pitch);
+      }
+    }
+    const openings = Math.max(3, Math.round(length / 24));
+    const supportsAt = style === 'arch' ? Array.from({ length: openings - 1 }, (_, i) => (i + 1) / openings)
+      : style === 'girder' ? [0.34, 0.66] : [];
+    for (const fraction of [0.035, ...supportsAt, 0.965]) {
+      if (style === 'arch' && fraction >= 0.1 && fraction <= 0.9) {
+        const at = pose(fraction * length);
+        const bottom = heightAt(at.x, at.z, seed, { kind: 'mosaic' }) - 1;
+        const height = Math.max(0.5, at.y - 4.6 - bottom);
+        support(box, at.x, at.y - 4.6 - height / 2, at.z, at.yaw, 11.35, height, 2.85, 0x97836a);
+        continue;
+      }
       const row = Math.round((rows.length - 1) * fraction);
       const [a, b] = rows[row];
       const x = (a.x + b.x) / 2;

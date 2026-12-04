@@ -1,6 +1,7 @@
-import { railwayIndex } from './railway-layout.js?v=railway-2';
-import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=railway-2';
-import { worldCities } from './world-definition.js?v=railway-2';
+import { randomAt } from './terrain-noise.js?v=railway-3';
+import { railPose, railwayIndex } from './railway-layout.js?v=railway-3';
+import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=railway-3';
+import { worldCities } from './world-definition.js?v=railway-3';
 
 const PLATFORM_HALF = 58;
 export const RAIL_MAX_GRADE = 0.025;
@@ -332,6 +333,32 @@ function setProfile(points, sample, stations) {
   return merged;
 }
 
+function railwayBridges(seed, points, sample) {
+  const spans = [];
+  for (let i = 0; i < points.length; i++) {
+    if (!points[i].bridge) continue;
+    const first = i;
+    let wet = false, crossesRoad = false;
+    while (points[i + 1]?.bridge) i++;
+    const a = points[first], b = points[i];
+    const length = b.s - a.s;
+    if (length < 5) continue;
+    for (let j = first; j <= i; j++) {
+      wet ||= points[j].wet;
+      crossesRoad ||= sample(points[j]).roadDistance < 12;
+    }
+    const middle = railPose(points, (a.s + b.s) / 2);
+    const roll = randomAt(Math.round(middle.x), Math.round(middle.z), seed ^ 0x14af31);
+    const straight = distance(a, b) / length >= 0.995;
+    const high = middle.y - sample(middle).height > 6.2;
+    let style = 'girder';
+    if (straight && length >= 33 && length <= 138 && (wet || roll < 0.30)) style = 'truss';
+    else if (!crossesRoad && length >= 42 && high && roll < 0.72) style = 'arch';
+    spans.push({ start: a.s, end: b.s, style });
+  }
+  return spans;
+}
+
 export function planRailway(world) {
   const { seed } = world;
   const sampled = new Map();
@@ -385,5 +412,6 @@ export function planRailway(world) {
     const ahead = worldAtRegion((acrossX ? u : Math.round(u)) + du, (acrossX ? Math.round(v) : v) + dv, seed);
     crossings.push({ ...center, yaw: Math.atan2(ahead.x - center.x, ahead.z - center.z) });
   }
-  return { stations, points, tunnels, crossings, portalTiles, tiles: railwayIndex(points), length: points.at(-1).s };
+  const bridges = railwayBridges(seed, points, sample);
+  return { stations, points, tunnels, crossings, bridges, portalTiles, tiles: railwayIndex(points), length: points.at(-1).s };
 }

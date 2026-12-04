@@ -88,6 +88,18 @@ export function createSurvivorController({ x, y, z, yaw = 0, flying = true, grou
     body.setNextKinematicTranslation(p);
   }
 
+  // Shared by disembarking from the car and arriving by rail.
+  function placeOnFoot(x, y, z, yaw) {
+    if (state.mode === 'swim') controller?.enableSnapToGround(0.35);
+    jumpQueued = false;
+    wish.x = wish.z = 0;
+    Object.assign(state, { x, y, z, yaw, vx: 0, vy: 0, vz: 0, depth: 0, splash: 0,
+      landed: 0, landTime: 0, climb: null, coyote: 0, softLanding: false, mode: 'air', grounded: false });
+    Object.assign(previous, { x, y, z });
+    setColliderEnabled(true);
+    placeBody();
+  }
+
   // Look for a ledge in front: a wall at chest or head height with a walkable top within reach.
   function findLedge() {
     if (!physics) return null;
@@ -393,13 +405,8 @@ export function createSurvivorController({ x, y, z, yaw = 0, flying = true, grou
       setColliderEnabled(false);
     },
 
-    // Step out at a world position (feet), facing `yaw`.
-    exitCar(x, y, z, yaw) {
-      Object.assign(state, { x, y, z, yaw, vx: 0, vy: 0, vz: 0, mode: 'air', grounded: false });
-      Object.assign(previous, { x, y, z });
-      setColliderEnabled(true);
-      placeBody();
-    },
+    placeOnFoot,
+    exitCar: placeOnFoot,
 
     // True when a standing capsule fits at a world position (feet).
     fits(x, y, z) {

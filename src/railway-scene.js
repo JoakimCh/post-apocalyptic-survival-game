@@ -1,5 +1,6 @@
+import { bridgePoint, masonryArch, throughTruss } from './bridge-structures.js?v=railway-3';
 import * as THREE from 'three';
-import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE } from './railway-layout.js?v=railway-2';
+import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE, stationPlatformSide } from './railway-layout.js?v=railway-3';
 
 const SECTION_LENGTH = 230;
 const SLEEPER_SPACING = 0.72;
@@ -22,9 +23,10 @@ function mesh(vertices, material) {
   return new THREE.Mesh(geometry, material);
 }
 
-export function createRailwayScene(scene, plan, heightAt, prepare) {
+export function createRailwayScene(scene, plan, groundAt, prepare) {
   if (!plan) return () => {};
   const materials = {
+    masonry: new THREE.MeshLambertMaterial({ color: 0x9d866a, side: THREE.DoubleSide }),
     gravel: new THREE.MeshLambertMaterial({ color: 0x635b4f, side: THREE.DoubleSide }),
     panels: new THREE.MeshLambertMaterial({ color: 0x817d73, side: THREE.DoubleSide }),
     rails: new THREE.MeshLambertMaterial({ color: 0x958275, side: THREE.DoubleSide }),
@@ -85,15 +87,6 @@ export function createRailwayScene(scene, plan, heightAt, prepare) {
         for (const side of [-1, 1]) {
           const edge = side * 2.93;
           addRibbon(rails, a, b, [[edge, -0.62], [edge, 0.78], [edge + side * 0.16, 0.78]]);
-          if (a.wet || b.wet) {
-            addRibbon(rails, a, b, [[edge + side * 0.15, 1.95], [edge, 1.95], [edge, 2.15]]);
-            const top = position(a, edge, 2.04), foot = position(b, edge, 0.34);
-            const span = Math.hypot(foot.x - top.x, foot.z - top.z);
-            boxes.push({ x: (top.x + foot.x) * 0.5, y: (top.y + foot.y) * 0.5, z: (top.z + foot.z) * 0.5,
-              yaw: Math.atan2(foot.x - top.x, foot.z - top.z), pitch: Math.atan2(top.y - foot.y, span),
-              w: 0.18, h: 0.24, d: Math.hypot(span, top.y - foot.y), color: 0x554a44 });
-            boxes.push({ ...position(b, edge, 1.26), w: 0.19, h: 1.9, d: 0.24, color: 0x64564c });
-          }
         }
       }
       for (const side of [-1, 1]) {
@@ -113,14 +106,6 @@ export function createRailwayScene(scene, plan, heightAt, prepare) {
           for (const side of [-1, 1]) {
             boxes.push({ ...position(at, side * 3.61, 0.9), w: 0.1, h: 0.12, d: 0.36, color: 0x9a8058 });
           }
-        }
-      }
-      if (a.bridge && b.bridge && Math.floor(a.s / 24) !== Math.floor(b.s / 24)) {
-        const ground = heightAt(b.x, b.z);
-        const height = b.y - ground;
-        if (height > 1) {
-          boxes.push({ ...position(b, 0, -height / 2), w: 3.1, h: height, d: 2.1, color: 0x887e6d },
-            { ...position(b, 0, -0.85), w: 5.05, h: 0.55, d: 2.3, color: 0x9b8e75 });
         }
       }
     }
@@ -148,6 +133,69 @@ export function createRailwayScene(scene, plan, heightAt, prepare) {
     const { x, z } = planes[(first + last) >> 1];
     sections.push({ x, z, first, last, object: null });
     first = last;
+  }
+
+  function buildRailBridge(span, from, to, divisions, first, last) {
+    const group = new THREE.Group();
+    const boxes = [];
+    const arches = [];
+    const start = span.start, end = span.end;
+    if (span.style === 'truss') {
+      boxes.push(...throughTruss(start, end, pose, { edge: 2.79, rise: 5.35, size: 0.24, color: 0x624b40 }));
+    }
+    function pier(s, width, depth, top, tint, shift) {
+      for (const offset of shift) {
+        const at = pose(Math.min(end, Math.max(start, s + offset)));
+        const land = groundAt(at.x, at.z);
+        const height = at.y + top - land.height + 0.65;
+        if (land.roadDistance < 12 || height <= 0.85) continue;
+        boxes.push({ ...bridgePoint(at, 0, top - height / 2), w: width, h: height, d: depth, color: tint });
+        if (span.style === 'girder') boxes.push({ ...bridgePoint(at, 0, -0.85),
+          w: 5.05, h: 0.55, d: 2.7, color: 0x9b8e75 });
+        return;
+      }
+    }
+    if (span.style === 'arch') {
+      for (let i = first; i < last; i++) {
+        const a = start + i * (end - start) / divisions, b = start + (i + 1) * (end - start) / divisions;
+        const center = pose((a + b) / 2);
+        const depth = center.y - groundAt(center.x, center.z).height;
+        const rise = Math.min(7.8, Math.max(2.4, depth * 0.58));
+        arches.push(...masonryArch(a, b, pose, { width: 2.66, rise }));
+        pier(a, 5.32, 1.95, -1.95, 0x978269, [0]);
+      }
+    } else if (span.style === 'girder') {
+      const deck = [];
+      for (let i = first; i < last; i++) {
+        const a = start + i * (end - start) / divisions, b = start + (i + 1) * (end - start) / divisions;
+        // Shallow steel girders preserve the road clearance provided by the rail profile.
+        for (let s = a; s < b; s += 6) {
+          const pa = pose(s), pb = pose(Math.min(s + 6, b));
+          for (const side of [-1, 1]) {
+            const edge = side * 2.62;
+            addRibbon(deck, pa, pb, [[edge, -0.46], [edge, -0.87], [edge - side * 0.18, -0.87]]);
+          }
+        }
+        if (i) pier(a, 3.1, 2.1, -1.06, 0x887e6d, [0, -9, 9, -14, 14]);
+      }
+      if (deck.length) group.add(mesh(deck, materials.rails));
+    }
+    if (first === 0) pier(from, 5.4, 2.6, -0.72, 0x958573, [0]);
+    if (last === divisions) pier(to, 5.4, 2.6, -0.72, 0x958573, [0]);
+    if (arches.length) group.add(mesh(arches, materials.masonry));
+    addBoxes(group, boxes);
+    return group;
+  }
+
+  for (const span of plan.bridges) {
+    const length = span.end - span.start;
+    const divisions = span.style === 'truss' ? 1 : Math.max(1, Math.round(length / 22));
+    for (let first = 0; first < divisions; first += 7) {
+      const last = Math.min(first + 7, divisions);
+      const from = span.start + length * first / divisions, to = span.start + length * last / divisions;
+      const { x, z } = pose((from + to) / 2);
+      sections.push({ x, z, build: () => ({ group: buildRailBridge(span, from, to, divisions, first, last) }), object: null });
+    }
   }
 
   function portal(s, inward) {
@@ -189,7 +237,7 @@ export function createRailwayScene(scene, plan, heightAt, prepare) {
       const along = 11 * approach;
       const x = crossing.x + Math.cos(crossing.yaw) * side + Math.sin(crossing.yaw) * along;
       const z = crossing.z - Math.sin(crossing.yaw) * side + Math.cos(crossing.yaw) * along;
-      const y = heightAt(x, z);
+      const y = groundAt(x, z).height;
       boxes.push({ x, y: y + 1.31, z, yaw: crossing.yaw, w: 0.11, h: 2.62, d: 0.13, color: 0x70685b });
       for (const roll of [-0.58, 0.58]) {
         boxes.push({ x, y: y + 2.56, z, yaw: crossing.yaw, roll, w: 0.94, h: 0.14, d: 0.075, color: 0xc5bba4 });
@@ -228,8 +276,7 @@ export function createRailwayScene(scene, plan, heightAt, prepare) {
   }
   function makeStation(station) {
     const group = new THREE.Group();
-    const ox = Math.cos(station.yaw), oz = -Math.sin(station.yaw);
-    const side = ox * station.access.dx + oz * station.access.dz > 0 ? -1 : 1;
+    const side = stationPlatformSide(station);
     const along = (offset, height, run) => position({
       ...station, x: station.x + Math.sin(station.yaw) * run, z: station.z + Math.cos(station.yaw) * run,
     }, side * offset, height);

@@ -504,20 +504,28 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 .pad-slots .photo-button { min-height: 28px; padding: 0 8px; margin: 0; }
 .pad-slots tr.pad-active { background: #4a4226; }
 
-.railway-ride-status {
+.railway-trip-hud {
   position: absolute;
   top: 1rem;
   left: 50%;
   transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  max-width: min(60vw, 28rem);
+}
+.railway-trip-hud[hidden] { display: none; }
+.railway-ride-status {
   background: #20211be8;
   color: #f1dfc5;
   padding: 0.45rem 0.75rem;
   border: 1px solid #a79570;
   border-radius: 0.3rem;
   font-size: 0.9rem;
-  white-space: nowrap;
+  text-align: center;
   pointer-events: none;
 }
+.railway-trip-hud button { pointer-events: auto; }
 
 .riding-railway .touch-controls,
 .riding-railway #open-inventory,

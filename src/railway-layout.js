@@ -62,6 +62,17 @@ export function railPose(points, metres) {
     yaw: Math.atan2(b.x - a.x, b.z - a.z), pitch: Math.atan2(a.y - b.y, b.s - a.s) };
 }
 
+export function stationPlatformSide(station) {
+  return Math.cos(station.yaw) * station.access.dx - Math.sin(station.yaw) * station.access.dz > 0 ? -1 : 1;
+}
+
+export function railwayLanding(station) {
+  const side = stationPlatformSide(station);
+  const dx = Math.sin(station.yaw), dz = Math.cos(station.yaw);
+  return { x: station.x + dx * 27 + side * dz * 4.65, y: station.y + 0.84,
+    z: station.z + dz * 27 - side * dx * 4.65, yaw: station.yaw + Math.PI };
+}
+
 export function railwaySupport(plan, chunkX, chunkZ) {
   const segments = plan?.tiles.get(key(chunkX, chunkZ));
   if (!plan) return null;
@@ -95,7 +106,7 @@ export function railwaySupport(plan, chunkX, chunkZ) {
   for (const station of plan.stations) {
     if (station.x < chunkX || station.x >= chunkX + INDEX_SIZE || station.z < chunkZ || station.z >= chunkZ + INDEX_SIZE) continue;
     const dx = Math.sin(station.yaw), dz = Math.cos(station.yaw);
-    const side = dz * station.access.dx - dx * station.access.dz > 0 ? -1 : 1;
+    const side = stationPlatformSide(station);
     const point = (s, cross) => ({
       x: station.x + s * dx + side * cross * dz, y: station.y, z: station.z + s * dz - side * cross * dx,
     });

@@ -90,12 +90,12 @@ export function createDogController({ x, y, z, yaw = 0, groundAt, seed = 1 }) {
   }
 
   // Reappear a step behind the survivor, as if it had caught up out of sight.
-  function catchUp(owner) {
+  function catchUp(owner, platformHeight) {
     const backX = Math.sin(owner.yaw) * 1.6 + Math.cos(owner.yaw) * 0.7;
     const backZ = Math.cos(owner.yaw) * 1.6 - Math.sin(owner.yaw) * 0.7;
     const px = owner.x + backX;
     const pz = owner.z + backZ;
-    Object.assign(state, { x: px, y: surfaceAt(px, owner.y, pz), z: pz, vx: 0, vy: 0, vz: 0, mode: 'air', grounded: false });
+    Object.assign(state, { x: px, y: platformHeight ?? surfaceAt(px, owner.y, pz), z: pz, vx: 0, vy: 0, vz: 0, mode: 'air', grounded: false });
     hopping = false;
     Object.assign(previous, { x: state.x, y: state.y, z: state.z });
     collider?.setEnabled(false);
@@ -400,6 +400,14 @@ export function createDogController({ x, y, z, yaw = 0, groundAt, seed = 1 }) {
       setActivity('stand');
       state.following = false;
       boarding = { from: { x: state.x, y: state.y, z: state.z }, door, time: 0 };
+    },
+
+    rejoin(owner, platformHeight) {
+      boarding = null;
+      wish.x = wish.z = 0;
+      state.yaw = owner.yaw;
+      setActivity('stand');
+      catchUp(owner, platformHeight);
     },
 
     // Hop out of the door at `from` and land at `to` (world positions, feet).

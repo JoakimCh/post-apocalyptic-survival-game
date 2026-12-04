@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createPhysicsWorld, loadRapier, PHYSICS_STEP } from '../src/physics-world.js';
-import { railPose, railwayAt, railwaySupport } from '../src/railway-layout.js';
+import { railPose, railwayAt, railwayLanding, railwaySupport } from '../src/railway-layout.js';
 import { planRailway, RAIL_MAX_GRADE } from '../src/railway-plan.js';
 import { createRailwayRide } from '../src/railway-ride.js';
 import { tunnelTerrainIndices } from '../src/railway-terrain.js';
 import { buildChunk, CHUNK_SIZE, indices, terrainAt, setReliefSetting } from '../src/terrain.js';
+import { roadBridgeStyle, throughTruss } from '../src/bridge-structures.js';
+import { riverBridges } from '../src/river-bridge.js';
 import { createWorldDefinition } from '../src/world-definition.js';
 
 const seed = 20261201;
@@ -110,4 +112,60 @@ test('relief presets keep the five railway connections available', () => {
       assert.equal(planRailway(createWorldDefinition(seed)).stations.length, 5);
     }
   } finally { setReliefSetting('normal'); }
+});
+
+test('a destination trip can run backward, pass intermediate stops, and finish at the chosen station', () => {
+  const plan = planRailway(createWorldDefinition(seed));
+  const ride = createRailwayRide(plan);
+  const destination = plan.stations[0];
+  const origin = plan.stations[2];
+  const intermediate = plan.stations[1];
+  ride.start(origin.x, origin.z, undefined, destination.id);
+  assert.equal(ride.destination, destination);
+  assert.equal(ride.update(0).direction, -1);
+  let stoppedAtIntermediate = false;
+  let final;
+  for (let i = 0; i < 12000; i++) {
+    final = ride.update(0.25);
+    if (final.s === intermediate.s && final.speed === 0) stoppedAtIntermediate = true;
+    if (final.arrived) break;
+  }
+  assert.ok(stoppedAtIntermediate);
+  assert.equal(final.arrived, destination);
+  assert.equal(final.speed, 0);
+  assert.equal(final.s, destination.s);
+  assert.equal(ride.update(30).s, final.s);
+});
+
+test('the arrival point stands on the platform alongside the train', async () => {
+  await loadRapier();
+  const plan = planRailway(createWorldDefinition(seed));
+  for (const station of plan.stations) {
+    const feet = railwayLanding(station);
+    assert.ok(Math.abs(feet.y - station.y - 0.84) < 1e-8);
+    const ownerX = Math.floor(station.x / CHUNK_SIZE), ownerZ = Math.floor(station.z / CHUNK_SIZE);
+    const x = ownerX * CHUNK_SIZE, z = ownerZ * CHUNK_SIZE;
+    const support = railwaySupport(plan, x, z);
+    assert.ok(support);
+    const physics = createPhysicsWorld({ origin: feet });
+    try {
+      const { positions } = buildChunk(ownerX, ownerZ, seed, false, createWorldDefinition(seed));
+      physics.sync([feet], new Map([[`${ownerX},${ownerZ}`, { x, z, positions, railwaySupport: support }]]));
+      physics.step(PHYSICS_STEP);
+      const deck = physics.castDown(feet.x, feet.y + 1.6, feet.z, 2.2);
+      assert.ok(deck && Math.abs(deck.y - feet.y) < 0.02);
+    } finally { physics.dispose(); }
+  }
+});
+
+test('the default roads and railway generate a mix of girder, arch and steel truss structures', () => {
+  const plan = planRailway(createWorldDefinition(seed));
+  const styles = ['arch', 'girder', 'truss'];
+  assert.deepEqual([...new Set(riverBridges(seed).map(bridge => roadBridgeStyle(seed, bridge)))].sort(), styles);
+  assert.deepEqual([...new Set(plan.bridges.map(bridge => bridge.style))].sort(), styles);
+  assert.ok(plan.bridges.every(({ start, end }, i, all) => end > start && (!i || start > all[i - 1].end)));
+  const parts = throughTruss(0, 90, s => ({ x: 0, y: 5, z: s, yaw: 0 }),
+    { edge: 5.51, rise: 6.05, size: 0.37, color: 0x655e56 });
+  const overhead = parts.filter(part => part.x === 0);
+  assert.ok(overhead.length && overhead.every(part => part.y - part.h / 2 > 10.5));
 });
