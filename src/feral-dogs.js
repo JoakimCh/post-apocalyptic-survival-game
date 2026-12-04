@@ -158,7 +158,7 @@ export function createFeralDogs({ seed, groundAt, site, probe = null, random = M
     const dx = tx - dog.x;
     const dz = tz - dog.z;
     const far = Math.hypot(dx, dz);
-    const want = far < 0.3 ? 0 : Math.min(speed, far * 2.5);
+    let want = far < 0.3 ? 0 : Math.min(speed, far * 2.5);
     const k = 1 - Math.exp(-delta / 0.25);
     let ux = far > 0.05 ? dx / far : 0;
     let uz = far > 0.05 ? dz / far : 0;
@@ -179,6 +179,13 @@ export function createFeralDogs({ seed, groundAt, site, probe = null, random = M
         [ux, uz] = [ux * Math.cos(turn) - uz * Math.sin(turn), ux * Math.sin(turn) + uz * Math.cos(turn)];
       }
     }
+    // They will not go into deep water: a swimmer is out of their reach, and they wait on the bank.
+    if (want > 0.3 && clock >= (dog.wetAt ?? 0)) {
+      dog.wetAt = clock + 0.2;
+      const ahead = site(dog.x + ux * 1.5, dog.z + uz * 1.5);
+      dog.bank = ahead.waterLevel != null && ahead.waterLevel - ahead.height > 0.45;
+    }
+    if (dog.bank && want > 0.3) want = 0;
     const heading = far > 0.05 ? Math.atan2(-ux, -uz) : dog.yaw;
     const wx = ux * want;
     const wz = uz * want;

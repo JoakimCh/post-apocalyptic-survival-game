@@ -157,3 +157,30 @@ test('the player car passes 130 km/h on a flat straight of sand, which drags at 
     drive.dispose();
   }
 });
+
+test('driven into a deep river, the car is dragged to a stop and its engine floods', async () => {
+  await loadRapier();
+  const region = { kind: 'mosaic' };
+  const chunks = new Map();
+  // On the east bank of the default seed's pilot river, facing west across it.
+  const car = { x: 13965, z: -11465, yaw: Math.PI / 2 };
+  for (let cz = -91; cz <= -89; cz++) {
+    for (let cx = 108; cx <= 109; cx++) {
+      const { positions } = buildChunk(cx, cz, seed, false, region);
+      chunks.set(`${cx},${cz}`, { x: cx * CHUNK_SIZE, z: cz * CHUNK_SIZE, positions, wrecks: [] });
+    }
+  }
+  const home = chunks.get('109,-90');
+  const drive = createRapierDrive(car, meshHeight(home.positions, car.x - home.x, car.z - home.z), wheels, seed, region);
+  try {
+    let pose = advance(drive, chunks, 60, 1);
+    assert.equal(pose.wading, 0);
+    pose = advance(drive, chunks, 600, 1);
+    assert.ok(pose.x > 13880, `stopped in the river at x ${pose.x}`);
+    assert.ok(pose.wading > 1, `in ${pose.wading} m of water`);
+    assert.ok(pose.flooded > 0.99);
+    assert.ok(pose.speed < 0.3, `still moving at ${pose.speed} m/s`);
+  } finally {
+    drive.dispose();
+  }
+});

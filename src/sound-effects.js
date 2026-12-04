@@ -183,6 +183,24 @@ export function createSoundEffects() {
     noiseSource(start + 0.02, 0.3).connect(filter('bandpass', 2500, 0.8)).connect(envelope(start + 0.02, 0.08, 0.01, 0.08, 0.3)).connect(out);
   }
 
+  // Hitting the water: a low thump, then a spray of hiss that falls away; `size` 0-1.
+  function splash(out, start, { size = 0.6 } = {}) {
+    const level = 0.25 + 0.45 * size;
+    noiseSource(start, 0.5).connect(filter('lowpass', 420, 0.9)).connect(envelope(start, level, 0.004, 0.07, 0.5)).connect(out);
+    noiseSource(start + 0.01, 1.1).connect(filter('bandpass', 1800, 0.6)).connect(envelope(start + 0.01, level * 0.5, 0.02, 0.18 + 0.2 * size, 1.1)).connect(out);
+    for (let i = 0; i < 3 + Math.round(4 * size); i++) {
+      const at = start + 0.12 + Math.random() * (0.3 + 0.4 * size);
+      noiseSource(at, 0.08).connect(filter('bandpass', 2400 + Math.random() * 2500, 4)).connect(envelope(at, 0.06, 0.002, 0.02, 0.08)).connect(out);
+    }
+  }
+  // A stroke or a step through water: a soft swirl.
+  function paddle(out, start, { level = 0.5 } = {}) {
+    const swirl = filter('bandpass', 700 + Math.random() * 500, 1.4);
+    swirl.frequency.setTargetAtTime(1500 + Math.random() * 600, start, 0.12);
+    noiseSource(start, 0.45).connect(swirl).connect(envelope(start, 0.12 * level, 0.08, 0.1, 0.45)).connect(out);
+    noiseSource(start + 0.05, 0.3).connect(filter('highpass', 3500)).connect(envelope(start + 0.05, 0.025 * level, 0.04, 0.06, 0.3)).connect(out);
+  }
+
   // The movie hawk: a harsh, rasping "kee-eeee-arr" that swoops up, then falls away.
   function hawk(out, start) {
     const length = 1.5 + Math.random() * 0.5;
@@ -490,6 +508,8 @@ export function createSoundEffects() {
     whimper: whimper,
     bite: bite,
     howl: howl,
+    splash: splash,
+    paddle: paddle,
   };
   const PLACEMENT = {
     pistol: { reference: 25, echoSend: 0.35 }, rifle: { reference: 35, echoSend: 0.45 },
@@ -497,6 +517,7 @@ export function createSoundEffects() {
     can: { reference: 10 }, dirt: { reference: 6 },
     growl: { reference: 7 }, snarl: { reference: 12 }, yelp: { reference: 30, echoSend: 0.15 }, whimper: { reference: 10 },
     bite: { reference: 3 }, howl: { reference: 150, echoSend: 0.6 },
+    splash: { reference: 12, echoSend: 0.1 }, paddle: { reference: 4 },
   };
 
   return {

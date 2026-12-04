@@ -1,10 +1,10 @@
-import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=mosaic-merge-1';
-import { cityLotClearing, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=mosaic-merge-1';
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=mosaic-merge-1';
-import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=mosaic-merge-1';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=mosaic-merge-1';
-import { createHorizonGrid } from './horizon-grid.js?v=mosaic-merge-1';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=mosaic-merge-1';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=river-qa-1';
+import { cityLotClearing, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=river-qa-1';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=river-qa-1';
+import { CHUNK_SIZE, buildChunk, heightAt } from './terrain.js?v=river-qa-1';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=river-qa-1';
+import { createHorizonGrid } from './horizon-grid.js?v=river-qa-1';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=river-qa-1';
 
 let region;
 let horizon;

@@ -132,3 +132,21 @@ test('they go round something solid in the way', () => {
   }
   assert.equal(crossedThrough, false, crossedThrough);
 });
+
+test('they stop at the bank of deep water and wait there', () => {
+  const den = findDen();
+  // A deep river runs north-south a few metres short of where he swims.
+  const riverX = den.x + 14;
+  const site = (x, z) => (x > riverX ? { ...open(), height: 0, waterLevel: 2 } : { ...open(), height: 0 });
+  const ferals = createFeralDogs({ seed: 11, groundAt: flat, site, random: seeded() });
+  const me = player(riverX + 6, den.z);
+  let bites = 0;
+  let deepest = -Infinity;
+  for (let t = 0; t < 30; t += 1 / 30) {
+    bites += ferals.update(1 / 30, me, false).filter(e => e.type === 'bite').length;
+    // Only the pack from this den: another may rest across the river.
+    for (const dog of ferals.dogs) if (Math.abs(dog.z - den.z) < 30) deepest = Math.max(deepest, dog.x - riverX);
+  }
+  assert.equal(bites, 0, 'none reach him');
+  assert.ok(deepest < 1.5, `they stay on the bank (furthest ${deepest.toFixed(2)} m in)`);
+});

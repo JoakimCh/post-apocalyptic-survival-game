@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { FERAL_COATS, createDog } from './dog-model.js?v=mosaic-merge-1';
-import { createDogAnimator } from './dog-animation.js?v=mosaic-merge-1';
-import { createBlobShadow } from './blob-shadows.js?v=mosaic-merge-1';
+import { FERAL_COATS, createDog } from './dog-model.js?v=river-qa-1';
+import { createDogAnimator } from './dog-animation.js?v=river-qa-1';
+import { createBlobShadow } from './blob-shadows.js?v=river-qa-1';
 
 // Draws the feral dogs (src/feral-dogs.js): the same skinned body as his dog in a mangier coat
 // and no collar, a little leaner, each with its own animator and a soft shadow. Bodies are made

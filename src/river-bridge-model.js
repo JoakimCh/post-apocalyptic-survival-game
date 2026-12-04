@@ -1,12 +1,21 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { heightAt } from './terrain.js?v=mosaic-merge-1';
-import { railSpan } from './road-vehicles.js?v=mosaic-merge-1';
-import { riverBridges } from './river-bridge.js?v=mosaic-merge-1';
+import { heightAt } from './terrain.js?v=river-qa-1';
+import { railSpan } from './road-vehicles.js?v=river-qa-1';
+import { riverBridges } from './river-bridge.js?v=river-qa-1';
 
-export function addRiverBridges(scene, seed) {
+// Builds every river bridge in the world once. `prepare(material)` lets the caller adjust the
+// materials (the lantern's light, the stencil). Returns `update(x, z, range)`, which shows only the
+// bridges within `range` metres, so none hangs in the air beyond the loaded terrain.
+export function addRiverBridges(scene, seed, prepare = () => {}) {
   const bridges = riverBridges(seed);
-  if (!bridges.length) return;
+  const groups = [];
+  const update = (x, z, range) => {
+    for (const group of groups) {
+      group.visible = Math.hypot(group.position.x - x, group.position.z - z) < range + 60;
+    }
+  };
+  if (!bridges.length) return update;
   const asphalt = new THREE.MeshLambertMaterial({ color: 0x53514b });
   const concrete = new THREE.MeshLambertMaterial({ color: 0x8b8576, side: THREE.DoubleSide });
   const painted = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -15,6 +24,7 @@ export function addRiverBridges(scene, seed) {
   const column = new THREE.CylinderGeometry(0.83, 1.08, 1, 8);
   const concreteTone = new THREE.Color();
   const concreteMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
+  for (const material of [asphalt, concrete, painted, metal, concreteMaterial]) prepare(material);
   const transform = new THREE.Object3D();
   transform.rotation.order = 'YXZ';
   for (const { center, positions, indices, rows, rails } of bridges) {
@@ -121,6 +131,8 @@ export function addRiverBridges(scene, seed) {
     guard.computeBoundingSphere();
     group.add(guard);
     scene.add(group);
+    groups.push(group);
   }
   column.dispose();
+  return update;
 }

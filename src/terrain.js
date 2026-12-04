@@ -1,11 +1,11 @@
-import { bridgeAtRegion } from './river-bridge.js?v=mosaic-merge-1';
-import { riverAt, riverClosesRoad } from './river-plan.js?v=mosaic-merge-1';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=mosaic-merge-1';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=mosaic-merge-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=mosaic-merge-1';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=mosaic-merge-1';
-import { pointToStreet } from './city-plan.js?v=mosaic-merge-1';
-import { citiesNear } from './world-definition.js?v=mosaic-merge-1';
+import { bridgeAtRegion } from './river-bridge.js?v=river-qa-1';
+import { riverAt, riverClosesRoad } from './river-plan.js?v=river-qa-1';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=river-qa-1';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=river-qa-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=river-qa-1';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=river-qa-1';
+import { pointToStreet } from './city-plan.js?v=river-qa-1';
+import { citiesNear } from './world-definition.js?v=river-qa-1';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
@@ -211,6 +211,8 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     }
   }
   let submerged = false;
+  // The water surface over this spot (a reservoir or a river), or null on dry ground.
+  let waterLevel = null;
   // Damp ground along a reservoir's edge, fading out about 100 m from the water.
   let shore = 0;
   const lake = cell?.lake;
@@ -220,6 +222,7 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     height = mix(bed, height, blend(0.93, 1.37, distance));
     submerged = height < lake.level + 0.18 && distance < 1;
     shore = 1 - blend(0.98, 1.38, distance);
+    if (distance < 1.1) waterLevel = lake.level;
   }
   let riverGravel = 0;
   let riverBank = 0;
@@ -235,6 +238,7 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     riverGravel = (0.35 + bar * 0.65) * blend(0.87, 1.14, cross) * (1 - blend(1.34, 1.9, cross));
     height = submerged ? Math.min(height, shaped) : shaped;
     submerged ||= cross < 1;
+    if (cross < 1.3) waterLevel = Math.max(waterLevel ?? -Infinity, river.level);
     shore = Math.max(shore, 1 - blend(0.98, 2.2, cross));
   }
   const bridgeHit = cell && bridgeAtRegion(u, v, seed);
@@ -254,6 +258,7 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   return { height, site: Math.max(site, cityBlend), city, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance,
     openU: openU && !(deck && !bridgeHit.bridge.acrossX),
     openV: openV && !(deck && bridgeHit.bridge.acrossX), submerged, shore, riverGravel, riverBank,
+    waterLevel: waterLevel !== null && waterLevel > height ? waterLevel : null,
     street: ridgeRoad && (!street || ridgeRoad.distance < street.distance)
       ? { ...ridgeRoad, half: ROAD_HALF_WIDTH, lined: true } : street };
 }
@@ -349,6 +354,11 @@ function cityGrade(city, seed) {
     grades.set(city, grade);
   }
   return grade;
+}
+
+// The water surface at a point (a reservoir or a river), or null where it is dry.
+export function waterLevelAt(x, z, seed, region) {
+  return terrainAt(x, z, seed, region).waterLevel;
 }
 
 export function heightAt(x, z, seed, region) {

@@ -1,6 +1,8 @@
 // Moves the survivor. Flight is free movement above the terrain. On foot he is a Rapier
 // kinematic capsule driven by the character controller: walking, running, jumping, falling,
 // landing and pulling himself up onto ledges. Positions are in world metres at his feet.
+// In water (`waterAt`, src/terrain.js) he wades, slower the deeper it is, and past chest depth
+// swims: he floats with his head out, moves slowly and cannot jump.
 
 export const SURVIVOR = {
   radius: 0.3,
@@ -17,7 +19,19 @@ export const SURVIVOR = {
   climbMax: 2.3,
   climbSeconds: 1.15,
   heavyLanding: 13,
+  // Water deeper than this at his feet floats him (his chest at the surface); he stands again
+  // where it is shallower than `standDepth`.
+  swimDepth: 1.35,
+  standDepth: 1.15,
+  floatDepth: 1.3,
+  swimSpeed: 1.3,
+  fastSwimSpeed: 2.1,
 };
+// How much water slows him while he wades, by depth at his feet: hardly at all at the ankles,
+// to about three-quarters of his pace at the knee and two-fifths at the chest.
+export function wadeFactor(depth) {
+  return 1 - 0.6 * smooth(Math.min(1, Math.max(0, (depth - 0.15) / 1.0)));
+}
 // Flight is slow near the ground, where there is detail to see and things to hit, and speeds up
 // with height: about a running pace at head height, full speed from 120 m up.
 export function flightSpeedAt(height, intent = {}) {
@@ -33,9 +47,12 @@ const dampAngle = (current, target, seconds, delta) =>
   current + Math.atan2(Math.sin(target - current), Math.cos(target - current)) * (1 - Math.exp(-delta / seconds));
 const smooth = t => t * t * (3 - 2 * t);
 
-export function createSurvivorController({ x, y, z, yaw = 0, flying = true, groundAt }) {
+export function createSurvivorController({ x, y, z, yaw = 0, flying = true, groundAt, waterAt = () => null }) {
   const state = {
-    mode: flying ? 'fly' : 'air', // fly, ground, air, land, climb, car
+    mode: flying ? 'fly' : 'air', // fly, ground, air, land, climb, car, swim
+    // Water depth at his feet (0 on dry ground), and a splash's strength when he hits the water.
+    depth: 0,
+    splash: 0,
     x, y, z, yaw,
     vx: 0, vy: 0, vz: 0,
     grounded: false,
@@ -52,11 +69,12 @@ export function createSurvivorController({ x, y, z, yaw = 0, flying = true, grou
   let collider;
   let controller;
   let jumpQueued = false;
+  let swimTime = 0;
   // Horizontal velocity he is trying to reach on foot, set from input each frame.
   const wish = { x: 0, z: 0 };
 
   function physicalMode() {
-    return state.mode === 'ground' || state.mode === 'air' || state.mode === 'land';
+    return state.mode === 'ground' || state.mode === 'air' || state.mode === 'land' || state.mode === 'swim';
   }
 
   function setColliderEnabled(enabled) {
@@ -112,6 +130,50 @@ export function createSurvivorController({ x, y, z, yaw = 0, flying = true, grou
     beforeStep(step) {
       if (!physicalMode()) return;
       Object.assign(previous, { x: state.x, y: state.y, z: state.z });
+      const water = waterAt(state.x, state.z);
+      const wasDepth = state.depth;
+      // How deep the water is here, to the bottom, and how far under it his feet are.
+      const bed = water === null ? 0 : Math.max(0, water - groundAt(state.x, state.z));
+      const under = water === null ? 0 : Math.max(0, water - state.y);
+      const swimming = state.mode === 'swim';
+      state.depth = swimming ? bed : under;
+      swimTime += step;
+      if (!swimming && bed > SURVIVOR.swimDepth && under > SURVIVOR.floatDepth - 0.2) {
+        // Into deep water: it breaks a fall, and he floats.
+        state.splash = Math.max(state.splash, Math.min(1, 0.25 + Math.max(0, -state.vy) / 14));
+        state.mode = 'swim';
+        state.vy *= 0.25;
+        state.grounded = false;
+        state.softLanding = true;
+        controller.disableSnapToGround();
+      } else if (swimming && bed < SURVIVOR.standDepth) {
+        state.mode = 'ground';
+        controller.enableSnapToGround(0.35);
+      } else if (!swimming && wasDepth < 0.05 && state.depth > 0.3 && state.vy < -4) {
+        state.splash = Math.max(state.splash, Math.min(1, -state.vy / 14));
+      }
+      if (state.mode === 'swim') {
+        // Floating: drawn to where his chest is at the surface, slowly, with a gentle bob.
+        jumpQueued = false;
+        const target = Math.max(groundAt(state.x, state.z) + 0.02, water - SURVIVOR.floatDepth + 0.04 * Math.sin(swimTime * 1.7));
+        state.vy = damp(state.vy, (target - state.y) * 2.5, 0.25, step);
+        state.vx = damp(state.vx, wish.x, 0.5, step);
+        state.vz = damp(state.vz, wish.z, 0.5, step);
+        const desired = { x: state.vx * step, y: state.vy * step, z: state.vz * step };
+        controller.computeColliderMovement(collider, desired);
+        const moved = controller.computedMovement();
+        const p = body.translation();
+        const next = { x: p.x + moved.x, y: p.y + moved.y, z: p.z + moved.z };
+        body.setNextKinematicTranslation(next);
+        const world = physics.toWorld(next);
+        state.distance += Math.hypot(world.x - state.x, world.z - state.z);
+        state.x = world.x;
+        state.y = next.y - CENTER;
+        state.z = world.z;
+        state.grounded = false;
+        state.coyote = 0;
+        return;
+      }
       const onGround = state.grounded;
       const control = state.mode === 'land' ? 0 : 1;
       const response = onGround ? 0.09 : 0.45;
@@ -251,11 +313,24 @@ export function createSurvivorController({ x, y, z, yaw = 0, flying = true, grou
         : !intent.analog ? SURVIVOR.walkSpeed
           : amount <= 0.65 ? SURVIVOR.walkSpeed * amount / 0.65
             : SURVIVOR.walkSpeed + (SURVIVOR.runSpeed - SURVIVOR.walkSpeed) * (amount - 0.65) / 0.35;
-      // Hurt badly, he cannot run (src/health.js).
-      const limited = intent.maxSpeed ? Math.min(speed, intent.maxSpeed) : speed;
+      // Hurt badly, he cannot run (src/health.js). Water slows him; deep, he swims.
+      let limited = intent.maxSpeed ? Math.min(speed, intent.maxSpeed) : speed;
+      if (state.mode === 'swim') {
+        limited = Math.min(limited, intent.run ? SURVIVOR.fastSwimSpeed : SURVIVOR.swimSpeed * (intent.analog ? Math.min(1, amount / 0.65) : 1));
+      } else limited *= wadeFactor(state.depth);
       wish.x = amount > 0.05 ? ix / amount * limited : 0;
       wish.z = amount > 0.05 ? iz / amount * limited : 0;
-      if (intent.jump) {
+      if (intent.jump && state.mode === 'swim') {
+        // Climbing out onto a bank or a jetty works from the water; jumping does not.
+        const ledge = findLedge();
+        if (ledge) {
+          state.mode = 'climb';
+          state.climb = ledge;
+          state.vx = state.vy = state.vz = 0;
+          setColliderEnabled(false);
+          controller.enableSnapToGround(0.35);
+        }
+      } else if (intent.jump) {
         const ledge = findLedge();
         if (ledge) {
           state.mode = 'climb';
@@ -295,6 +370,7 @@ export function createSurvivorController({ x, y, z, yaw = 0, flying = true, grou
 
     // Take off from the ground, or drop out of flight under gravity.
     toggleFlight() {
+      if (state.mode === 'swim') controller.enableSnapToGround(0.35);
       if (state.mode === 'fly') {
         state.mode = 'air';
         state.grounded = false;
@@ -312,6 +388,7 @@ export function createSurvivorController({ x, y, z, yaw = 0, flying = true, grou
     },
 
     enterCar() {
+      if (state.mode === 'swim') controller?.enableSnapToGround(0.35);
       state.mode = 'car';
       setColliderEnabled(false);
     },
@@ -351,6 +428,7 @@ export function createSurvivorController({ x, y, z, yaw = 0, flying = true, grou
       if (mode === 'climb') return { mode: 'climb', progress: Math.min(1, state.climb.time), speed: 0 };
       if (mode === 'land') return { mode: 'land', progress: state.landTime / 0.55, speed: 0 };
       if (mode === 'air') return { mode: state.vy > 0 ? 'jump' : 'fall', vertical: state.vy, speed };
+      if (mode === 'swim') return { mode: 'swim', speed, distance: state.distance };
       return { mode: speed > 0.25 ? (speed > 3.6 ? 'run' : 'walk') : 'idle', speed, distance: state.distance };
     },
   };

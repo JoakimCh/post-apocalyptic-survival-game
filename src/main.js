@@ -1,68 +1,69 @@
-import { addRiverBridges } from './river-bridge-model.js?v=mosaic-merge-1';
-import { createCityLighting } from './city-lighting.js?v=mosaic-merge-1';
-import { createCityLampUniforms } from './city-lamps.js?v=mosaic-merge-1';
-import { cityGallery } from './city-gallery.js?v=mosaic-merge-1';
-import { Foreground } from './foreground.js?v=mosaic-merge-1';
-import { createCarHeadlights } from './car-headlights.js?v=mosaic-merge-1';
-import { createWorldDefinition } from './world-definition.js?v=mosaic-merge-1';
-import { createWorldMap } from './world-map.js?v=mosaic-merge-1';
-import { createRoadsideModels } from './roadside-models.js?v=mosaic-merge-1';
-import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=mosaic-merge-1';
-import { createMosaicWater } from './mosaic-features.js?v=mosaic-merge-1';
+import { addRiverBridges } from './river-bridge-model.js?v=river-qa-1';
+import { createWaterRipples } from './water-ripples.js?v=river-qa-1';
+import { createCityLighting } from './city-lighting.js?v=river-qa-1';
+import { createCityLampUniforms } from './city-lamps.js?v=river-qa-1';
+import { cityGallery } from './city-gallery.js?v=river-qa-1';
+import { Foreground } from './foreground.js?v=river-qa-1';
+import { createCarHeadlights } from './car-headlights.js?v=river-qa-1';
+import { createWorldDefinition } from './world-definition.js?v=river-qa-1';
+import { createWorldMap } from './world-map.js?v=river-qa-1';
+import { createRoadsideModels } from './roadside-models.js?v=river-qa-1';
+import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=river-qa-1';
+import { createMosaicWater } from './mosaic-features.js?v=river-qa-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=mosaic-merge-1';
-import { createTerrainMaterials } from './surface.js?v=mosaic-merge-1';
-import { createVegetation } from './vegetation.js?v=mosaic-merge-1';
-import { createAtmosphere } from './sky.js?v=mosaic-merge-1';
-import { createDistantTerrain } from './distant-terrain.js?v=mosaic-merge-1';
-import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=mosaic-merge-1';
-import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=mosaic-merge-1';
-import { createVehicleModels } from './vehicle-models.js?v=mosaic-merge-1';
-import { createCarAudio } from './car-audio.js?v=mosaic-merge-1';
-import { createDrivetrain } from './drivetrain.js?v=mosaic-merge-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=mosaic-merge-1';
-import { createTerrainScene } from './terrain-scene.js?v=mosaic-merge-1';
-import { createExplorerInput } from './input.js?v=mosaic-merge-1';
-import { createGamepadMapper } from './gamepad-mapping.js?v=mosaic-merge-1';
-import { createGamepadMenu } from './gamepad-menu.js?v=mosaic-merge-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=mosaic-merge-1';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=mosaic-merge-1';
-import { createBlobShadow } from './blob-shadows.js?v=mosaic-merge-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=mosaic-merge-1';
-import { createSurvivor } from './survivor-model.js?v=mosaic-merge-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=mosaic-merge-1';
-import { createSurvivorController } from './survivor-controller.js?v=mosaic-merge-1';
-import { createDog } from './dog-model.js?v=mosaic-merge-1';
-import { createDogAnimator } from './dog-animation.js?v=mosaic-merge-1';
-import { createDogController } from './dog-controller.js?v=mosaic-merge-1';
-import { createSkeletons } from './skeletons.js?v=mosaic-merge-1';
-import { createScavengerBirds } from './scavenger-birds.js?v=mosaic-merge-1';
-import { createTumbleweeds } from './tumbleweeds.js?v=mosaic-merge-1';
-import { createTyreMarks } from './tyre-marks.js?v=mosaic-merge-1';
-import { createCarDust } from './car-dust.js?v=mosaic-merge-1';
-import { createTreeImpostors } from './tree-impostors.js?v=mosaic-merge-1';
-import { applyLantern, createFlashlightModel, createLanternModel, lanternStrength } from './lantern.js?v=mosaic-merge-1';
-import { burnLight, hasSupply, loadInventory, refuelLight, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=mosaic-merge-1';
-import { createHealth, fallDamage, TREATMENTS } from './health.js?v=mosaic-merge-1';
-import { createInjuries } from './injury-models.js?v=mosaic-merge-1';
-import { createBloodDrops } from './blood-drops.js?v=mosaic-merge-1';
-import { createFeralDogs } from './feral-dogs.js?v=mosaic-merge-1';
-import { createFeralDogView } from './feral-dog-view.js?v=mosaic-merge-1';
-import { createDogGear, createSurvivorGear } from './gear-models.js?v=mosaic-merge-1';
-import { createInventoryPanel } from './inventory-panel.js?v=mosaic-merge-1';
-import { createWeapons, WEAPONS } from './weapons.js?v=mosaic-merge-1';
-import { createWeaponRig } from './weapon-rig.js?v=mosaic-merge-1';
-import { rollLoot, wreckId } from './wreck-loot.js?v=mosaic-merge-1';
-import { createSoundEffects } from './sound-effects.js?v=mosaic-merge-1';
-import { createShootingRanges } from './shooting-range.js?v=mosaic-merge-1';
-import { createShotEffects } from './shot-effects.js?v=mosaic-merge-1';
-import { findCarSpot } from './car-summon.js?v=mosaic-merge-1';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=mosaic-merge-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=mosaic-merge-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=river-qa-1';
+import { createTerrainMaterials } from './surface.js?v=river-qa-1';
+import { createVegetation } from './vegetation.js?v=river-qa-1';
+import { createAtmosphere } from './sky.js?v=river-qa-1';
+import { createDistantTerrain } from './distant-terrain.js?v=river-qa-1';
+import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=river-qa-1';
+import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=river-qa-1';
+import { createVehicleModels } from './vehicle-models.js?v=river-qa-1';
+import { createCarAudio } from './car-audio.js?v=river-qa-1';
+import { createDrivetrain } from './drivetrain.js?v=river-qa-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=river-qa-1';
+import { createTerrainScene } from './terrain-scene.js?v=river-qa-1';
+import { createExplorerInput } from './input.js?v=river-qa-1';
+import { createGamepadMapper } from './gamepad-mapping.js?v=river-qa-1';
+import { createGamepadMenu } from './gamepad-menu.js?v=river-qa-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=river-qa-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=river-qa-1';
+import { createBlobShadow } from './blob-shadows.js?v=river-qa-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=river-qa-1';
+import { createSurvivor } from './survivor-model.js?v=river-qa-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=river-qa-1';
+import { createSurvivorController } from './survivor-controller.js?v=river-qa-1';
+import { createDog } from './dog-model.js?v=river-qa-1';
+import { createDogAnimator } from './dog-animation.js?v=river-qa-1';
+import { createDogController } from './dog-controller.js?v=river-qa-1';
+import { createSkeletons } from './skeletons.js?v=river-qa-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=river-qa-1';
+import { createTumbleweeds } from './tumbleweeds.js?v=river-qa-1';
+import { createTyreMarks } from './tyre-marks.js?v=river-qa-1';
+import { createCarDust } from './car-dust.js?v=river-qa-1';
+import { createTreeImpostors } from './tree-impostors.js?v=river-qa-1';
+import { applyLantern, createFlashlightModel, createLanternModel, lanternStrength } from './lantern.js?v=river-qa-1';
+import { burnLight, hasSupply, loadInventory, refuelLight, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=river-qa-1';
+import { createHealth, fallDamage, TREATMENTS } from './health.js?v=river-qa-1';
+import { createInjuries } from './injury-models.js?v=river-qa-1';
+import { createBloodDrops } from './blood-drops.js?v=river-qa-1';
+import { createFeralDogs } from './feral-dogs.js?v=river-qa-1';
+import { createFeralDogView } from './feral-dog-view.js?v=river-qa-1';
+import { createDogGear, createSurvivorGear } from './gear-models.js?v=river-qa-1';
+import { createInventoryPanel } from './inventory-panel.js?v=river-qa-1';
+import { createWeapons, WEAPONS } from './weapons.js?v=river-qa-1';
+import { createWeaponRig } from './weapon-rig.js?v=river-qa-1';
+import { rollLoot, wreckId } from './wreck-loot.js?v=river-qa-1';
+import { createSoundEffects } from './sound-effects.js?v=river-qa-1';
+import { createShootingRanges } from './shooting-range.js?v=river-qa-1';
+import { createShotEffects } from './shot-effects.js?v=river-qa-1';
+import { findCarSpot } from './car-summon.js?v=river-qa-1';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=river-qa-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=river-qa-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=mosaic-merge-1';
+} from './explorer-url.js?v=river-qa-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -122,7 +123,11 @@ function start() {
   const horizonColor = new THREE.Color();
   const updateAtmosphere = createAtmosphere(seed, scene, horizonColor, deferredBackground);
   const updateMosaicWater = createMosaicWater(foreground, seed, drawDistance, horizonColor);
-  addRiverBridges(foreground, seed);
+  // Bridges catch his lantern and flashlight, and show only as far as the terrain reaches.
+  const updateBridges = addRiverBridges(foreground, seed, material => {
+    applyLantern(material);
+    foreground.prepare(material);
+  });
 
   const camera = new THREE.PerspectiveCamera(57, 1, 0.5, 6000);
   camera.rotation.order = 'YXZ';
@@ -241,7 +246,8 @@ function start() {
   let physics;
   let carBody;
   let vehiclePhysics;
-  const followCamera = createFollowCamera(camera, (x, z) => groundAt(x, z));
+  // The camera stays above water as well as ground.
+  const followCamera = createFollowCamera(camera, (x, z) => Math.max(groundAt(x, z), waterAt(x, z) ?? -Infinity));
   let nextDashUpdate = 0;
   const carAudio = createCarAudio();
   let basicDrivetrain = createDrivetrain();
@@ -287,9 +293,11 @@ function start() {
   applyLantern(survivorModel.mesh.material);
   const savedSurvivor = saved.photo && params.has('px')
     ? { x: Number(params.get('px')), y: Number(params.get('py')), z: Number(params.get('pz')) } : null;
+  // The water surface at a point (a reservoir or a river), or null: he wades and swims in it.
+  const waterAt = (x, z) => terrainAt(x, z, seed, region).waterLevel;
   const survivor = createSurvivorController({
     ...(savedSurvivor ?? { x: startX, y: startY, z: startZ }),
-    yaw: cameraYaw, flying: !startOnGround, groundAt: (x, z) => groundAt(x, z),
+    yaw: cameraYaw, flying: !startOnGround, groundAt: (x, z) => groundAt(x, z), waterAt,
   });
   survivorRoot.position.set(survivor.state.x, survivor.state.y, survivor.state.z);
   survivorRoot.rotation.y = survivor.state.yaw;
@@ -351,7 +359,7 @@ function start() {
   const feralView = createFeralDogView(foreground, applyLantern);
   // For the developer console and test scripts.
   globalThis.wastelandDebug ??= {};
-  Object.assign(globalThis.wastelandDebug, { ferals, health, inventory });
+  Object.assign(globalThis.wastelandDebug, { ferals, health, inventory, survivor });
   const ranges = createShootingRanges({
     scene: foreground,
     prepare: prepareGear,
@@ -369,10 +377,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=mosaic-merge-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=river-qa-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=mosaic-merge-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=mosaic-merge-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=river-qa-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=river-qa-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -899,7 +907,7 @@ function start() {
   let aimToggled = false;
   let fireRequested = false;
   const canUseWeapons = () => !driving && survivorRoot.visible && !sceneLocked() && !knockedOut &&
-    survivor.state.mode !== 'fly' && survivor.state.mode !== 'climb';
+    survivor.state.mode !== 'fly' && survivor.state.mode !== 'climb' && survivor.state.mode !== 'swim';
   function drawWeapon(kind) {
     // Drawing a gun puts the bandage down.
     if (treatment) stopTreatment();
@@ -1146,7 +1154,8 @@ function start() {
     lantern.group.visible = !!item && model === lantern;
     flashlight.group.visible = !!item && model === flashlight;
     const dark = lanternStrength(sunY, true);
-    const onFoot = !flight && survivorRoot.visible && !knockedOut;
+    // Swimming, the light goes on his belt, out.
+    const onFoot = !flight && survivorRoot.visible && !knockedOut && survivor.state.mode !== 'swim';
     const showButton = !!item && onFoot && dark > 0.02 && !sceneLocked();
     if (lightButton.hidden === showButton) lightButton.hidden = !showButton;
     lightButton.setAttribute('aria-pressed', String(!lightOff));
@@ -1203,6 +1212,10 @@ function start() {
   }
   function startTreatment() {
     if (treatment || knockedOut || driving || !survivorRoot.visible || sceneLocked()) return;
+    if (survivor.state.mode === 'swim') {
+      hint('Get out of the water first');
+      return;
+    }
     if (survivor.state.mode !== 'ground') return;
     if (!health.needs('bandage')) {
       hint('Not hurt');
@@ -1681,6 +1694,10 @@ function start() {
       hint('Land first, then call the car');
       return;
     }
+    if (survivor.state.mode === 'swim') {
+      hint('Swim to the bank first, then call the car');
+      return;
+    }
     const spot = findCarSpot(survivor.state, survivor.state.yaw, {
       groundAt, terrainAt: (x, z) => terrainAt(x, z, seed, region), physics,
     });
@@ -2041,6 +2058,77 @@ function start() {
   // Place the car mesh from the blended physics pose.
   let carTelemetry;
   let carSlide = 0;
+  // Rings on the water and its sounds round him, the dog and the car (src/water-ripples.js).
+  const ripples = createWaterRipples(foreground);
+  const waterTimers = { survivor: 0, stroke: 0, dog: 0, car: 0, carSound: 0 };
+  let floodTold = false;
+  function updateWaterEffects(delta) {
+    ripples.update(delta);
+    if (!delta) return;
+    const { state } = survivor;
+    const onFoot = !driving && survivorRoot.visible && state.mode !== 'fly' && state.mode !== 'car';
+    const speed = Math.hypot(state.vx, state.vz);
+    const surface = onFoot && state.depth > 0.08 ? waterAt(state.x, state.z) : null;
+    if (state.splash > 0) {
+      if (surface !== null) {
+        ripples.splash(state.x, surface, state.z, state.splash);
+        sounds.play('splash', { x: state.x, y: surface, z: state.z }, { size: state.splash });
+      }
+      state.splash = 0;
+    }
+    if (surface !== null) {
+      const swimming = state.mode === 'swim';
+      waterTimers.survivor -= delta;
+      if (waterTimers.survivor <= 0) {
+        // Round his legs as he wades, a wake as he swims, slow rings while he treads water.
+        const moving = speed > 0.3;
+        waterTimers.survivor = swimming ? (moving ? 0.45 : 1.1) : moving ? Math.max(0.22, 0.5 - speed * 0.05) : 1.3;
+        const size = swimming ? (moving ? 1.6 : 1.0) : 0.6 + Math.min(1, state.depth) * (moving ? 0.9 : 0.4);
+        ripples.spawn(state.x, surface, state.z, size, swimming || moving ? 0.55 : 0.3, swimming ? 1.9 : 1.4);
+      }
+      waterTimers.stroke -= delta;
+      if (waterTimers.stroke <= 0 && (swimming || speed > 0.3)) {
+        waterTimers.stroke = swimming ? (speed > 0.3 ? 1.15 : 1.6) : Math.max(0.3, 0.75 - speed * 0.08);
+        sounds.play('paddle', { x: state.x, y: surface, z: state.z }, { level: swimming ? 0.8 : Math.min(1, 0.3 + state.depth) });
+      }
+    }
+    if (dogRoot.visible && dogDepth > 0.08 && dogWaterLevel !== null) {
+      waterTimers.dog -= delta;
+      const moving = Math.hypot(dog.state.vx, dog.state.vz) > 0.3;
+      if (waterTimers.dog <= 0) {
+        waterTimers.dog = moving ? 0.35 : 1.2;
+        ripples.spawn(dogRoot.position.x, dogWaterLevel, dogRoot.position.z, dogDepth > 0.5 ? 1.1 : 0.6, moving ? 0.45 : 0.25, 1.5);
+        if (moving && dogDepth > 0.5 && Math.random() < 0.4) sounds.play('paddle', { x: dogRoot.position.x, y: dogWaterLevel, z: dogRoot.position.z }, { level: 0.5 });
+      }
+    }
+    const wading = carBody?.pose.wading ?? 0;
+    if (carMesh.visible && wading > 0.05) {
+      const level = waterAt(car.x, car.z);
+      if (level !== null && Math.abs(car.speed) > 0.6) {
+        waterTimers.car -= delta;
+        if (waterTimers.car <= 0) {
+          waterTimers.car = Math.max(0.08, 0.3 - Math.abs(car.speed) * 0.02);
+          // A bow wave off the front corners.
+          for (const side of [-1, 1]) {
+            const ax = car.x - Math.sin(car.yaw) * 1.9 + Math.cos(car.yaw) * 0.8 * side;
+            const az = car.z - Math.cos(car.yaw) * 1.9 - Math.sin(car.yaw) * 0.8 * side;
+            ripples.spawn(ax, level, az, 1.5 + Math.abs(car.speed) * 0.35, 0.6, 1.8);
+          }
+        }
+        waterTimers.carSound -= delta;
+        if (waterTimers.carSound <= 0) {
+          waterTimers.carSound = 0.45;
+          sounds.play(Math.abs(car.speed) > 3 ? 'splash' : 'paddle', { x: car.x, y: level, z: car.z },
+            { size: Math.min(1, Math.abs(car.speed) / 10), level: 1 });
+        }
+      }
+      if (driving && carBody.pose.flooded > 0.9 && !floodTold) {
+        floodTold = true;
+        hint('The engine has drowned. Get out, wade to the bank and call the car');
+      }
+    } else if (wading < 0.3) floodTold = false;
+  }
+
   function showCarPose(alpha) {
     const pose = carBody.render(alpha);
     car.x = pose.x;
@@ -2104,6 +2192,8 @@ function start() {
     cameraYaw += behind * (1 - Math.exp(-delta * rate));
   }
 
+  let dogDepth = 0;
+  let dogWaterLevel = null;
   function showDog(delta, alpha) {
     dogRoot.visible = dog.state.mode !== 'car';
     if (!dogRoot.visible) {
@@ -2114,13 +2204,22 @@ function start() {
     dogRoot.position.set(pose.x, pose.y, pose.z);
     dogRoot.rotation.y = dog.state.yaw;
     const threatLook = companionThreat(performance.now());
-    const calm = dog.animation();
+    let calm = dog.animation();
+    // In deep water it swims: held up with its back at the surface, paddling. (Its physics
+    // body keeps to the bottom, out of sight.)
+    const dogWater = dog.state.mode === 'ground' || dog.state.mode === 'air' ? waterAt(pose.x, pose.z) : null;
+    dogDepth = dogWater === null ? 0 : Math.max(0, dogWater - pose.y);
+    if (dogDepth > 0.5) {
+      dogRoot.position.y = dogWater - 0.5;
+      calm = { ...calm, mode: 'swim' };
+    }
+    dogWaterLevel = dogWater;
     // Facing a threat he gets up from sitting or lying.
     const braced = threatLook && ['sit', 'lie', 'lick', 'scratch'].includes(calm.mode) ? { ...calm, mode: 'stand' } : calm;
     animateDog.update(delta, threatLook ? { ...braced, look: threatLook, hostile: 1 } : calm);
     const below = physics?.castDown(pose.x, pose.y + 0.4, pose.z, 10, survivor.collider);
     dogShadow.place({ x: pose.x, y: pose.y, z: pose.z, yaw: dog.state.yaw, ground: groundAt,
-      surfaceY: below && !below.terrain ? below.y : null, enabled: graphics.shadows });
+      surfaceY: below && !below.terrain ? below.y : null, enabled: graphics.shadows && dogDepth < 0.3 });
   }
 
   // One frame of play: controls, a shared physics step for the survivor and the car, then poses and camera.
@@ -2219,7 +2318,7 @@ function start() {
     // His shadow falls on whatever is below him: a rock, the car, or the ground.
     const below = physics?.castDown(pose.x, pose.y + 0.5, pose.z, 12, survivor.collider);
     survivorShadow.place({ x: pose.x, y: pose.y, z: pose.z, yaw: survivor.state.yaw, ground: groundAt,
-      surfaceY: below && !below.terrain ? below.y : null, enabled: graphics.shadows });
+      surfaceY: below && !below.terrain ? below.y : null, enabled: graphics.shadows && survivor.state.depth < 0.5 });
     const flying = survivor.state.mode === 'fly';
     followCamera.update(delta, pose, cameraYaw, flying ? FLY_CAMERA : walkCamera(weapons.state.aim), cameraPitch, flying ? undefined : physics?.cameraClearance);
     camera.getWorldDirection(shotDirection);
@@ -2324,6 +2423,7 @@ function start() {
     birds.update(x, z, ambientTime, graphics.wildlife);
     shotEffects.update(inPhoto() || paused ? 0 : delta);
     bloodDrops.update(inPhoto() || paused ? 0 : delta);
+    updateWaterEffects(inPhoto() || paused ? 0 : delta);
     sounds.setVisible(!document.hidden && !paused && !map.open && !inPhoto() && !flight);
     camera.getWorldDirection(lookTarget);
     sounds.setListener(camera.position.x, camera.position.y, camera.position.z, Math.atan2(-lookTarget.x, -lookTarget.z));
@@ -2341,6 +2441,7 @@ function start() {
       enabled: graphics.shadows && carMesh.visible });
     distantTerrain.update(x, z);
     updateMosaicWater(x, z, ambientTime);
+    updateBridges(camera.position.x, camera.position.z, drawDistance.value);
     if (!flight && !inPhoto()) map.update(now);
     const worldHour = flight?.hour ?? worldHourAt(now);
     const sunY = updateAtmosphere(worldHour, flight ? 'clear' : weather.value, camera);

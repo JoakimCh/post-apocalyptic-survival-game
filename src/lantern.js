@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { smoothstep } from './world-time.js?v=mosaic-merge-1';
-import { contactShadowTexture } from './vegetation.js?v=mosaic-merge-1';
+import { smoothstep } from './world-time.js?v=river-qa-1';
+import { contactShadowTexture } from './vegetation.js?v=river-qa-1';
 
 // The survivor's lantern. Like the city's "lit surfaces" it uses no three.js light: a real point
 // light is evaluated for every lit pixel on screen and recompiles the shaders when it comes and
@@ -151,6 +151,8 @@ export function createLanternModel() {
     hide() {
       lanternLight.value.w = 0;
       light.intensity = 0;
+      halo.visible = false;
+      glass.color.copy(unlit);
     },
   };
 }

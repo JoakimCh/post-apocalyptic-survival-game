@@ -1,7 +1,7 @@
-import { applyCityLamps } from './city-lamps.js?v=mosaic-merge-1';
+import { applyCityLamps } from './city-lamps.js?v=river-qa-1';
 import * as THREE from 'three';
-import { cityLightFixtures } from './city-lighting.js?v=mosaic-merge-1';
-import { randomAt } from './terrain-noise.js?v=mosaic-merge-1';
+import { cityLightFixtures } from './city-lighting.js?v=river-qa-1';
+import { randomAt } from './terrain-noise.js?v=river-qa-1';
 
 export function createCityStreet(gallery, originX, originZ, pavementLight = { value: 0 }, cityLamps = null) {
   const lamps = cityLightFixtures(gallery).filter(fixture => fixture.kind !== 'ceiling');

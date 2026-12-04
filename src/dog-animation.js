@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DOG_BONES } from './dog-model.js?v=mosaic-merge-1';
+import { DOG_BONES } from './dog-model.js?v=river-qa-1';
 
 // Procedural animation for the dog, built like the survivor's: each state makes a target pose
 // (bone Euler angles plus a pelvis offset, body pitch and how far the tongue hangs out, `tongueOut`) and the
@@ -321,7 +321,30 @@ function dead(pose, time, state) {
   pose.tongueOut = 0.6 * fall;
 }
 
-const POSES = { stand, sit, lie, lick, scratch, air, hover: flight, fly: flight, lunge, bite, flinch, dead };
+// Paddling in deep water: front legs churn in turn, back legs kick, head held high, tail out
+// behind. Only its head and back show above the surface.
+function swim(pose, time, state) {
+  const moving = clamp((state.speed ?? 0) / 1.5, 0, 1);
+  const t = time * (4.5 + 2.5 * moving);
+  for (const [side, offset] of [['R', 0], ['L', Math.PI]]) {
+    const s = Math.sin(t + offset);
+    pose[`frontUpper${side}`][0] = 0.55 + 0.45 * s;
+    pose[`frontLower${side}`][0] = -0.9 - 0.6 * Math.max(0, Math.cos(t + offset));
+    pose[`frontPaw${side}`][0] = -0.5;
+    pose[`rearUpper${side}`][0] = -0.25 + 0.35 * Math.sin(t * 0.8 + offset + 1);
+    pose[`rearLower${side}`][0] = -0.3;
+    pose[`rearFoot${side}`][0] = 0.6;
+  }
+  pose.pitch = -0.12;
+  pose.neck[0] = -0.45;
+  pose.head[0] = 0.3 + 0.04 * Math.sin(t);
+  pose.tail1[0] = -0.15;
+  pose.tail1[1] = 0.12 * Math.sin(time * 2);
+  pose.earR[0] = pose.earL[0] = 0.35;
+  look(pose, state.look, 0.4);
+}
+
+const POSES = { swim, stand, sit, lie, lick, scratch, air, hover: flight, fly: flight, lunge, bite, flinch, dead };
 
 // `state.hostile` (0-1) and `state.limp` (0-1) are for feral dogs.
 export function dogPose(state, pose = basePose()) {

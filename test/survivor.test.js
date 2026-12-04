@@ -22,14 +22,14 @@ function flatChunk(cx, cz, plants = []) {
   return { x: cx * 128, z: cz * 128, positions, wrecks: [], plants };
 }
 
-async function setup({ plants = [], x = 64, z = 64, flying = false } = {}) {
+async function setup({ plants = [], x = 64, z = 64, flying = false, waterAt } = {}) {
   await loadRapier();
   const chunks = new Map();
   for (let cz = -1; cz <= 1; cz++) {
     for (let cx = -1; cx <= 1; cx++) chunks.set(`${cx},${cz}`, flatChunk(cx, cz, cx === 0 && cz === 0 ? plants : []));
   }
   const physics = createPhysicsWorld({ origin: { x: 0, z: 0 }, extraColliders: plantColliders(seed) });
-  const survivor = createSurvivorController({ x, y: flying ? 20 : 0.05, z, flying, groundAt: () => 0 });
+  const survivor = createSurvivorController({ x, y: flying ? 20 : 0.05, z, flying, groundAt: () => 0, waterAt });
   survivor.attachPhysics(physics);
   physics.sync([survivor.state], chunks);
   const run = (seconds, intent = {}, focuses = [survivor.state]) => {
@@ -125,6 +125,37 @@ test('hurt, he walks slower', async () => {
   assert.ok(moved < 2.3, `moved ${moved} m in a second`);
 });
 
+test('water slows him as he wades; deep, he swims with his chest at the surface and cannot jump', async () => {
+  // Dry ground, then knee-deep water from x = 74, then 2 m deep from x = 84 (the ground is flat at 0).
+  const waterAt = x => (x > 84 ? 2 : x > 74 ? 0.6 : null);
+  const { survivor, run } = await setup({ waterAt });
+  run(1, { x: 1 });
+  let start = survivor.state.x;
+  run(1, { x: 1 });
+  const dry = survivor.state.x - start;
+  run(4.5, { x: 1 });
+  assert.ok(survivor.state.x > 74.5 && survivor.state.x < 84, `wading at ${survivor.state.x}`);
+  assert.equal(survivor.state.mode, 'ground');
+  start = survivor.state.x;
+  run(1, { x: 1 });
+  const wade = survivor.state.x - start;
+  assert.ok(wade < dry * 0.85, `wading ${wade} m/s against ${dry} on dry ground`);
+  run(8, { x: 1 });
+  assert.equal(survivor.state.mode, 'swim');
+  assert.ok(Math.abs(survivor.state.y - (2 - 1.3)) < 0.15, `floats with his feet at ${survivor.state.y}`);
+  start = survivor.state.x;
+  run(1, { x: 1, run: true });
+  const swim = survivor.state.x - start;
+  assert.ok(swim > 1.2 && swim < 2.4, `swims ${swim} m/s`);
+  const y = survivor.state.y;
+  run(0.5, { jump: true });
+  assert.ok(survivor.state.y < y + 0.2, 'no jumping out of deep water');
+  // Back to the shallows, he stands and walks again.
+  run(12, { x: -1 });
+  assert.equal(survivor.state.mode, 'ground');
+  assert.ok(survivor.state.y < 0.1);
+});
+
 test('he pulls himself up onto a tall boulder but not onto a high wall', async () => {
   const { survivor, run, box } = await setup();
   box(64, 59, 6, 4, 1.7);
@@ -188,7 +219,7 @@ test('the survivor model is one skinned low-poly mesh and every animation state 
   assert.ok(triangles > 500 && triangles < 1500, `${triangles} triangles`);
   assert.ok(survivor.mesh.isSkinnedMesh);
   const animate = createSurvivorAnimator(survivor);
-  for (const mode of ['idle', 'walk', 'run', 'jump', 'fall', 'land', 'climb', 'hover', 'fly']) {
+  for (const mode of ['idle', 'walk', 'run', 'jump', 'fall', 'land', 'climb', 'hover', 'fly', 'swim']) {
     const pose = survivorPose({ mode, speed: 5, progress: 0.5, vertical: -5, time: 1, phase: 1 });
     for (const value of Object.values(pose).flat()) assert.ok(Number.isFinite(value), mode);
     animate.update(1 / 60, { mode, speed: 5, progress: 0.5, distance: 0.1 });

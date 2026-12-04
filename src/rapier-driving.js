@@ -1,8 +1,8 @@
-import { cityGallery, galleryPavement } from './city-gallery.js?v=mosaic-merge-1';
-import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=mosaic-merge-1';
-import { ROAD_HALF_WIDTH, surfaceAt, terrainAt } from './terrain.js?v=mosaic-merge-1';
-import { createDrivetrain } from './drivetrain.js?v=mosaic-merge-1';
-import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=mosaic-merge-1';
+import { cityGallery, galleryPavement } from './city-gallery.js?v=river-qa-1';
+import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=river-qa-1';
+import { ROAD_HALF_WIDTH, surfaceAt, terrainAt } from './terrain.js?v=river-qa-1';
+import { createDrivetrain } from './drivetrain.js?v=river-qa-1';
+import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=river-qa-1';
 
 export { loadRapier };
 
@@ -16,6 +16,11 @@ const LOOSE_BRAKE = 0.29;
 // Rolling drag of each wheel in loose sand (newtons): about 0.09 g for the car on open sand, less
 // on gravel and grass, little on bare rock, none on the road.
 const SAND_DRAG = 250;
+// Water at the wheels (src/terrain.js waterLevel): it drags at the car, more the deeper and
+// faster, and past `DROWN_DEPTH` (about the air intake) the engine floods and stops pulling.
+const WATER_DRAG = 2600;
+const DROWN_DEPTH = 0.55;
+const DROWNED_DEPTH = 0.9;
 
 function slerp(a, b, t, out) {
   let { x, y, z, w } = b;
@@ -70,6 +75,8 @@ export function createCarBody(physics, car, groundY, wheelLayout, seed, region) 
   const controls = { throttle: 0, steer: 0, handbrake: false, driving: false };
   let steering = 0;
   let active = true;
+  // 0-1: how far water has stopped the engine (see WATER_DRAG).
+  let flooded = 0;
   const updateDrivetrain = createDrivetrain();
   const wheelState = () => wheelLayout.map(() => ({ y: WHEEL_RADIUS, rotation: 0, steer: 0 }));
   // Per wheel, for tyre marks, dust and smoke: where it touches the ground (world coordinates, or
@@ -175,6 +182,7 @@ export function createCarBody(physics, car, groundY, wheelLayout, seed, region) 
       steering += (steerTarget - steering) * (1 - Math.exp(-step / (steer === 0 ? 0.14 : 0.20)));
       pose.slide = Math.min(1, Math.abs(x * forwardZ - z * forwardX) / 5);
       let totalDrag = 0;
+      let wading = 0;
       for (const [i, wheel] of wheelLayout.entries()) {
         const hit = vehicle.wheelIsInContact(i) ? vehicle.wheelContactPoint(i, contact) : null;
         const worldX = hit && hit.x + physics.offset.x;
@@ -182,6 +190,8 @@ export function createCarBody(physics, car, groundY, wheelLayout, seed, region) 
         const terrain = hit && terrainAt(worldX, worldZ, seed, region);
         const paved = hit && (galleryPavement(cityGallery(region), worldX, worldZ) || terrain.roadDistance <= ROAD_HALF_WIDTH);
         const drag = hit && !paved ? groundDrag(i, worldX, worldZ, terrain) : 0;
+        const water = hit && terrain.waterLevel !== null ? Math.max(0, terrain.waterLevel - hit.y) : 0;
+        wading = Math.max(wading, water);
         const rearLocked = handbrake && !wheel.front;
         // A parked car holds all four wheels.
         const parked = !controls.driving;
@@ -192,13 +202,20 @@ export function createCarBody(physics, car, groundY, wheelLayout, seed, region) 
         vehicle.setWheelFrictionSlip(i, parked ? 1.85 : slip);
         vehicle.setWheelSideFrictionStiffness(i, parked ? 1.12 : sideGrip);
         vehicle.setWheelSteering(i, wheel.front ? steering : 0);
-        vehicle.setWheelEngineForce(i, handbrake ? 0 : drivetrain.force * (wheel.front ? 0.20 : 0.30));
+        vehicle.setWheelEngineForce(i, handbrake ? 0 : drivetrain.force * (wheel.front ? 0.20 : 0.30) * (1 - flooded));
         // Full braking stops at about 1 g on asphalt and 0.75 g on sand and gravel.
         const surfaceBrake = drivetrain.braking ? (paved ? PAVED_BRAKE : LOOSE_BRAKE) : 1;
         const serviceBrake = drivetrain.brake * surfaceBrake * (wheel.front ? 1.14 : 0.86);
         vehicle.setWheelBrake(i, parked ? 220 : rearLocked ? Math.max(145, serviceBrake) : serviceBrake);
         totalDrag += drag;
       }
+      // Water: drag grows with depth and speed; deep enough, the engine floods (next step).
+      const wet = Math.min(1, wading / 0.8);
+      if (wet > 0) totalDrag += WATER_DRAG * wet * (1 + speed / 3);
+      const drown = Math.min(1, Math.max(0, (wading - DROWN_DEPTH) / (DROWNED_DEPTH - DROWN_DEPTH)));
+      flooded = drown * drown * (3 - 2 * drown);
+      pose.wading = wading;
+      pose.flooded = flooded;
       // Sand drags at the wheels whether or not the engine pulls. Rapier ignores a wheel's brake
       // under power, so push back on the chassis instead, never past a standstill.
       if (totalDrag > 0 && speed > 0.05) {
@@ -274,6 +291,8 @@ export function createCarBody(physics, car, groundY, wheelLayout, seed, region) 
       blended.speed = pose.speed;
       blended.drivetrain = pose.drivetrain;
       blended.slide = pose.slide;
+      blended.wading = pose.wading ?? 0;
+      blended.flooded = pose.flooded ?? 0;
       return blended;
     },
     // Place the car upright at a new spot, at rest.

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BONE_NAMES } from './survivor-model.js?v=mosaic-merge-1';
+import { BONE_NAMES } from './survivor-model.js?v=river-qa-1';
 
 // Procedural animation for the survivor. Each state builds a target pose from code (bone Euler
 // angles plus a hips offset and body pitch); the animator eases every bone towards it, so
@@ -7,7 +7,7 @@ import { BONE_NAMES } from './survivor-model.js?v=mosaic-merge-1';
 //
 // Conventions (he faces -Z): positive X rotation swings a hanging limb forward and bends a
 // forearm up; negative X rotation bends a shin back and leans the torso forward.
-// States: idle, walk, run, jump, fall, land, climb, hover, fly.
+// States: idle, walk, run, jump, fall, land, climb, hover, fly, swim.
 
 const TAU = Math.PI * 2;
 const smooth = t => t * t * (3 - 2 * t);
@@ -136,6 +136,42 @@ function flight(pose, time, speed, climbRate) {
   pose.forearmR[0] = 0.3 * (1 - forward);
   pose.head[0] = -0.75 * forward;
   pose.roll = 0.05 * Math.sin(time * 1.1) * (1 - forward);
+}
+
+// In deep water. Still, he treads water upright, sculling with his hands and cycling his legs.
+// Moving, he leans forward into a breaststroke: arms reach ahead and sweep round, legs kick, head
+// up out of the water.
+function swim(pose, time, speed) {
+  const moving = smooth(clamp01((speed - 0.15) / 0.9));
+  const t = time * (2.1 + 1.1 * moving);
+  const s = Math.sin(t);
+  const c = Math.cos(t);
+  pose.pitch = -0.85 * moving;
+  pose.hipsY = 0.02 * Math.sin(time * 1.7) * (1 - moving);
+  pose.spine[0] = 0.12 * moving;
+  pose.neck[0] = 0.2 * moving;
+  pose.head[0] = 0.6 * moving + 0.03 * s;
+  const reach = Math.max(0, s);
+  const sweep = Math.max(0, -s);
+  for (const [side, sign] of [['R', 1], ['L', -1]]) {
+    // Treading: forearms out in front, hands sculling in and out.
+    const treadUpper = [0.45, 0, sign * (0.55 + 0.12 * s)];
+    const treadFore = [0.85, -sign * 0.25 * c, 0];
+    // Stroke: reach forward (overhead once he leans), then sweep out and back to the chest.
+    const strokeUpper = [1.25 + 0.95 * reach - 0.4 * sweep, 0, sign * (0.15 + 0.75 * sweep)];
+    const strokeFore = [0.25 + 1.1 * sweep, 0, 0];
+    for (let i = 0; i < 3; i++) {
+      pose[`upperArm${side}`][i] = mix(treadUpper[i], strokeUpper[i], moving);
+      pose[`forearm${side}`][i] = mix(treadFore[i], strokeFore[i], moving);
+    }
+    // Legs: cycling under him, or a frog kick behind as he moves.
+    const p = t + (sign > 0 ? 0 : Math.PI);
+    const cycle = Math.sin(p);
+    pose[`thigh${side}`][0] = mix(0.35 + 0.3 * cycle, 0.15 + 0.55 * Math.max(0, c), moving);
+    pose[`thigh${side}`][2] = mix(0, sign * 0.25 * Math.max(0, c), moving);
+    pose[`shin${side}`][0] = mix(-0.6 - 0.45 * Math.max(0, Math.cos(p)), -0.2 - 1.3 * Math.max(0, c), moving);
+    pose[`foot${side}`][0] = mix(0.3, -0.6, moving);
+  }
 }
 
 // A gun in his hands replaces the arm swing. `weapon`: { kind: 'pistol' | 'rifle', aim (0-1),
@@ -293,9 +329,10 @@ export function survivorPose(state, pose = basePose()) {
   else if (mode === 'land') land(pose, progress);
   else if (mode === 'climb') climb(pose, progress);
   else if (mode === 'hover' || mode === 'fly') flight(pose, time, speed, vertical);
-  if (weapon && mode !== 'climb' && mode !== 'hover' && mode !== 'fly') holdWeapon(pose, weapon);
+  else if (mode === 'swim') swim(pose, time, speed);
+  if (weapon && mode !== 'climb' && mode !== 'hover' && mode !== 'fly' && mode !== 'swim') holdWeapon(pose, weapon);
   else if (torch > 0) holdTorch(pose, torch, mode, time);
-  if (injury && mode !== 'hover' && mode !== 'fly') injured(pose, injury, mode, phase, time, weapon);
+  if (injury && mode !== 'hover' && mode !== 'fly' && mode !== 'swim') injured(pose, injury, mode, phase, time, weapon);
   if (treat > 0) treating(pose, treat, time);
   return pose;
 }

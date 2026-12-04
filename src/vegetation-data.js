@@ -1,6 +1,6 @@
-import { roadsideClearing } from './roadside-sites.js?v=mosaic-merge-1';
-import { scatterGroundCover } from './ground-cover.js?v=mosaic-merge-1';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=mosaic-merge-1';
+import { roadsideClearing } from './roadside-sites.js?v=river-qa-1';
+import { scatterGroundCover } from './ground-cover.js?v=river-qa-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=river-qa-1';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
