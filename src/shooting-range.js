@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { RANGE_CANS, rangeCanSpots, sitePoint } from './roadside-sites.js?v=terrain-5';
+import { RANGE_CANS, rangeCanSpots, sitePoint } from './roadside-sites.js?v=terrain-6';
 
 // Tin cans on the plank at every fuel station's practice range (the plank, barrels and shack are
 // part of the station: rangeParts in src/roadside-sites.js). Near a range the cans become light

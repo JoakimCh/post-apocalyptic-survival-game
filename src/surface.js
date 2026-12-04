@@ -1,10 +1,10 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=terrain-5';
-import { applyLantern } from './lantern.js?v=terrain-5';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=terrain-6';
+import { applyLantern } from './lantern.js?v=terrain-6';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=terrain-5';
-import { terrainDistanceFade } from './terrain-fade.js?v=terrain-5';
-import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=terrain-5';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=terrain-5';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=terrain-6';
+import { terrainDistanceFade } from './terrain-fade.js?v=terrain-6';
+import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=terrain-6';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=terrain-6';
 
 function createSurfacePattern(seed, variant) {
   const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);
@@ -39,6 +39,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
         uniform float drawDistance;
         uniform vec3 horizonColor;
         uniform vec3 horizonTint;
+        varying float horizonUp;
         uniform sampler2D roadPattern;
         uniform float roadSeed;
         varying ${roadType} terrainRoad;
@@ -199,7 +200,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(pavement, sand, max(washout, edgeSand * 0.9)), asphalt);
           #endif
         }
-        diffuseColor.rgb = mix(diffuseColor.rgb, horizonTint, terrainLod);
+        diffuseColor.rgb = mix(diffuseColor.rgb, horizonGround(horizonTint, horizonUp), terrainLod);
       `, '(TERRAIN_MODEL * vec4(transformed, 1.0)).xyz');
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `
@@ -214,6 +215,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
           #endif
           attribute ${roadType} roadCoordinates;
           varying ${roadType} terrainRoad;
+          varying float horizonUp;
           ${mosaic ? 'attribute vec4 cityRoad;\n          varying vec4 terrainCity;' : ''}
           ${HORIZON_TRANSITION_GLSL}
         `)
@@ -226,6 +228,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
         .replace('#include <begin_vertex>', `
           #include <begin_vertex>
           transformed.y = mix(transformed.y, horizon.x, terrainLod);
+          horizonUp = horizon.z;
           terrainRoad = roadCoordinates;
           ${mosaic ? 'terrainCity = cityRoad;' : ''}
         `);

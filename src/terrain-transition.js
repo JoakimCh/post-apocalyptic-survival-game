@@ -2,6 +2,13 @@
 export const HORIZON_TINT = 0x78614d;
 
 export const HORIZON_TRANSITION_GLSL = `
+  // The distant ground's colour: bare rock darker and greyer on steep faces, the fans and flats
+  // paler. Both distant layers and the streamed terrain's far edge use it, so they meet unseen.
+  vec3 horizonGround(vec3 tint, float up) {
+    float steep = 1.0 - smoothstep(0.68, 0.93, up);
+    return tint * mix(vec3(1.12, 1.07, 1.0), vec3(0.7, 0.72, 0.76), steep);
+  }
+
   float horizonBlend(float distanceToCamera, float limit) {
     float width = max(96.0, limit * 0.07);
     return smoothstep(limit - width, limit - width * 0.30, distanceToCamera);

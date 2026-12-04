@@ -31,7 +31,7 @@ export const RELIEF_STYLES = {
   // Branching ranges with spurs: the common kind.
   ranges: { height: 1, sharpness: 2.6, spurs: 1, gullies: 1, mesa: 0 },
   // Higher and sharper, deeply cut: the dramatic ranges.
-  rugged: { height: 1.45, sharpness: 3.3, spurs: 1.5, gullies: 1.9, mesa: 0 },
+  rugged: { height: 1.75, sharpness: 3.3, spurs: 1.5, gullies: 1.9, mesa: 0 },
   // Low, broad and rounded hills.
   hills: { height: 0.5, sharpness: 1.6, spurs: 0.45, gullies: 0.3, mesa: 0 },
   // Tablelands: flat tops and buttes standing on cliffs, with level rock beds.

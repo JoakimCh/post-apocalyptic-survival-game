@@ -1,4 +1,4 @@
-import { PRESETS } from './world-time.js?v=terrain-5';
+import { PRESETS } from './world-time.js?v=terrain-6';
 
 export const MIN_DRAW_RADIUS = 2;
 export const MAX_DRAW_RADIUS = 24;

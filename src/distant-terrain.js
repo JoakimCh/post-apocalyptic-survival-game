@@ -1,8 +1,8 @@
-import { useEmptyPixels } from './foreground.js?v=terrain-5';
+import { useEmptyPixels } from './foreground.js?v=terrain-6';
 import * as THREE from 'three';
-import { HORIZON_GRID_STEP } from './terrain.js?v=terrain-5';
-import { terrainDistanceFade } from './terrain-fade.js?v=terrain-5';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=terrain-5';
+import { HORIZON_GRID_STEP } from './terrain.js?v=terrain-6';
+import { terrainDistanceFade } from './terrain-fade.js?v=terrain-6';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=terrain-6';
 
 // Two layers stand beyond the streamed terrain. The near one, on a 64 m grid, reaches 3.8 km.
 // The far one, on a 256 m grid, carries the ranges' skyline out to about 15 km so the big
@@ -35,12 +35,17 @@ export function createDistantTerrain(scene, horizonColor, requestGrid, deferredB
     // sinks under the near one, which covers the ground out to 3.8 km.
     const limit = far ? `${NEAR_LIMIT - 300}.0` : 'drawDistance';
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float drawDistance;')
+      .replace('#include <common>', '#include <common>\nuniform float drawDistance;\nvarying float horizonUp;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
+        horizonUp = normal.y;
         float backdropDistance = distance((modelMatrix * vec4(transformed, 1.0)).xz, cameraPosition.xz);
         float limit = ${limit};
         float transition = max(96.0, limit * 0.07);
         transformed.y -= 60.0 * (1.0 - smoothstep(limit - 2.5 * transition, limit - transition, backdropDistance));`);
+    shader.uniforms.horizonTint = { value: material.color };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 horizonTint;\nvarying float horizonUp;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n      diffuseColor.rgb = horizonGround(horizonTint, horizonUp);');
     terrainDistanceFade(shader, `uniform vec3 horizonColor; ${HORIZON_TRANSITION_GLSL}`, far ? `
       if (terrainDistance < ${NEAR_LIMIT - 800}.0 || terrainDistance > ${FAR_LIMIT}.0) discard;
     ` : `

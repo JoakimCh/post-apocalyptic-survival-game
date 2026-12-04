@@ -1,11 +1,11 @@
-import { bridgeAtRegion } from './river-bridge.js?v=terrain-5';
-import { riverAt, riverClosesRoad } from './river-plan.js?v=terrain-5';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=terrain-5';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=terrain-5';
-import { REGION_SIZE, regionAtWorld, reliefStyleAt, worldAtRegion } from './region-warp.js?v=terrain-5';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadEnvelopeAt, ridgeRoadPlan } from './ridge-road.js?v=terrain-5';
-import { pointToStreet } from './city-plan.js?v=terrain-5';
-import { citiesNear } from './world-definition.js?v=terrain-5';
+import { bridgeAtRegion } from './river-bridge.js?v=terrain-6';
+import { riverAt, riverClosesRoad } from './river-plan.js?v=terrain-6';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=terrain-6';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=terrain-6';
+import { REGION_SIZE, regionAtWorld, reliefStyleAt, worldAtRegion } from './region-warp.js?v=terrain-6';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadEnvelopeAt, ridgeRoadPlan } from './ridge-road.js?v=terrain-6';
+import { pointToStreet } from './city-plan.js?v=terrain-6';
+import { citiesNear } from './world-definition.js?v=terrain-6';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
@@ -110,7 +110,7 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   const ordinaryRelief = mountainRelief(x, z, seed, reliefStyle);
   const relief = cell?.massif
     // The cell's own spurs and gullies carry on up the big peak's flanks.
-    ? mix(ordinaryRelief, massifRelief(u, v, cell.massif, seed) + 0.4 * (ordinaryRelief - 150), blend(45, 450, valleyDistance))
+    ? mix(ordinaryRelief, massifRelief(u, v, cell.massif, seed) + 0.4 * (ordinaryRelief - 150) / Math.max(1, reliefStyle.height), blend(45, 450, valleyDistance))
     : ordinaryRelief * (pass ? 1 - 0.28 * blend(65, 420, valleyDistance) : 1);
   const detail = noise(x / 67, z / 67, seed ^ 0x70291) +
     0.25 * noise(x / 23, z / 23, seed ^ 0x6a527);
