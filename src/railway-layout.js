@@ -66,6 +66,20 @@ export function stationPlatformSide(station) {
   return Math.cos(station.yaw) * station.access.dx - Math.sin(station.yaw) * station.access.dz > 0 ? -1 : 1;
 }
 
+export function stationAtPlatform(plan, position) {
+  for (const station of plan?.stations ?? []) {
+    const { x, y, z } = position;
+    if (Math.abs(y - station.y) > 3.2) continue;
+    const dx = x - station.x, dz = z - station.z;
+    const sin = Math.sin(station.yaw), cos = Math.cos(station.yaw);
+    const along = dx * sin + dz * cos;
+    const across = (dx * cos - dz * sin) * stationPlatformSide(station);
+    // Include the platform, the station building, and the immediate approaches at either end.
+    if (Math.abs(along) <= 53 && across >= 1.8 && across <= 15) return station;
+  }
+  return null;
+}
+
 export function railwayLanding(station) {
   const side = stationPlatformSide(station);
   const dx = Math.sin(station.yaw), dz = Math.cos(station.yaw);

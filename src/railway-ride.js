@@ -1,9 +1,34 @@
-import { railPose } from './railway-layout.js?v=railway-3';
+import { railPose } from './railway-layout.js?v=railway-4';
 
 const CRUISE_SPEED = 24;
 const ACCELERATION = 0.72;
 const BRAKING = 1;
 const DWELL = 5;
+
+export function railwayTripDetails(plan, origin, destination) {
+  const from = plan.stations.indexOf(origin), to = plan.stations.indexOf(destination);
+  if (from < 0 || to < 0 || from === to) return null;
+  const direction = Math.sign(to - from);
+  let seconds = 1.5;
+  for (let i = from; i !== to; i += direction) {
+    const a = plan.stations[i].s, b = plan.stations[i + direction].s;
+    const points = plan.points.filter(point => point.s >= Math.min(a, b) && point.s <= Math.max(a, b));
+    if (direction < 0) points.reverse();
+    const speeds = points.map(point => Math.min(CRUISE_SPEED, point.speedLimit));
+    speeds[0] = speeds[speeds.length - 1] = 0;
+    for (let j = 1; j < speeds.length; j++) {
+      const step = Math.abs(points[j].s - points[j - 1].s);
+      speeds[j] = Math.min(speeds[j], Math.sqrt(speeds[j - 1] ** 2 + 2 * ACCELERATION * step));
+    }
+    for (let j = speeds.length - 2; j >= 0; j--) {
+      const step = Math.abs(points[j + 1].s - points[j].s);
+      speeds[j] = Math.min(speeds[j], Math.sqrt(speeds[j + 1] ** 2 + 2 * BRAKING * step));
+      seconds += 2 * step / Math.max(1, speeds[j + 1] + speeds[j]);
+    }
+    if (i + direction !== to) seconds += DWELL;
+  }
+  return { distance: Math.abs(destination.s - origin.s), stops: Math.abs(to - from) - 1, seconds };
+}
 
 export function createRailwayRide(plan) {
   if (!plan) return null;

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createPhysicsWorld, loadRapier, PHYSICS_STEP } from '../src/physics-world.js';
-import { railPose, railwayAt, railwayLanding, railwaySupport } from '../src/railway-layout.js';
+import { railPose, railwayAt, railwayLanding, railwaySupport, stationAtPlatform } from '../src/railway-layout.js';
 import { planRailway, RAIL_MAX_GRADE } from '../src/railway-plan.js';
-import { createRailwayRide } from '../src/railway-ride.js';
+import { createRailwayRide, railwayTripDetails } from '../src/railway-ride.js';
 import { tunnelTerrainIndices } from '../src/railway-terrain.js';
 import { buildChunk, CHUNK_SIZE, indices, terrainAt, setReliefSetting } from '../src/terrain.js';
 import { roadBridgeStyle, throughTruss } from '../src/bridge-structures.js';
@@ -168,4 +168,36 @@ test('the default roads and railway generate a mix of girder, arch and steel tru
     { edge: 5.51, rise: 6.05, size: 0.37, color: 0x655e56 });
   const overhead = parts.filter(part => part.x === 0);
   assert.ok(overhead.length && overhead.every(part => part.y - part.h / 2 > 10.5));
+});
+
+test('station interaction covers the platform without reaching across the tracks or through the air', () => {
+  const plan = planRailway(createWorldDefinition(seed));
+  for (const station of plan.stations) {
+    const landing = railwayLanding(station);
+    assert.equal(stationAtPlatform(plan, landing), station);
+    assert.equal(stationAtPlatform(plan, { ...landing, y: landing.y + 12 }), null);
+    assert.equal(stationAtPlatform(plan, station), null);
+    const opposite = { x: 2 * station.x - landing.x, y: landing.y, z: 2 * station.z - landing.z };
+    assert.equal(stationAtPlatform(plan, opposite), null);
+  }
+});
+
+test('station trip details use rail distance, intermediate stops and the train speed profile', () => {
+  const plan = planRailway(createWorldDefinition(seed));
+  const [origin, next,, destination] = plan.stations;
+  const direct = railwayTripDetails(plan, origin, next);
+  assert.equal(direct.stops, 0);
+  assert.equal(direct.distance, next.s - origin.s);
+  assert.ok(direct.seconds > direct.distance / 24);
+  const trip = railwayTripDetails(plan, destination, origin);
+  assert.equal(trip.distance, destination.s - origin.s);
+  assert.equal(trip.stops, 2);
+  assert.equal(railwayTripDetails(plan, origin, origin), null);
+  const ride = createRailwayRide(plan);
+  ride.start(destination.x, destination.z, undefined, origin.id);
+  let elapsed = 0;
+  for (; elapsed < trip.seconds * 2; elapsed += 0.25) {
+    if (ride.update(0.25).arrived) break;
+  }
+  assert.ok(Math.abs(elapsed - trip.seconds) / trip.seconds < 0.15);
 });

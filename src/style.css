@@ -343,7 +343,7 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   .touch-controls #touch-handbrake, .touch-controls #touch-jump { width: auto; min-width: 64px; padding: 0 10px; font: inherit; }
 }
 
-#map-dialog, #menu-dialog, #inventory-dialog {
+#map-dialog, #menu-dialog, #inventory-dialog, #station-travel-dialog {
   width: min(960px, calc(100vw - 28px));
   max-width: none;
   height: min(710px, calc(100dvh - 28px));
@@ -536,3 +536,42 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 .riding-railway #bottom-centre {
   display: none;
 }
+
+#station-travel-dialog {
+  width: min(490px, calc(100vw - 24px));
+  height: auto;
+  max-height: calc(100dvh - 24px);
+}
+#station-travel-dialog::backdrop { background: #10140e99; }
+#station-travel-form {
+  height: auto;
+  max-height: calc(100dvh - 26px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+#station-travel-close { margin-left: auto; }
+.station-destinations {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin: 10px 0 0;
+  padding: 8px 0 0;
+  border: 0;
+}
+.station-destinations legend { color: #d8cfb6; }
+.station-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 49px;
+  padding: 6px 10px;
+  border: 1px solid #625f50;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.station-option:has(:checked) { background: #3b4030; border-color: #c4aa73; }
+.station-option input { margin: 0; accent-color: #dbc18a; }
+.station-option > span { display: grid; gap: 2px; }
+.station-option small { color: #d8cfb6; }
+.station-board { justify-content: flex-end; border-top: 1px solid #595a4e; }
+.riding-railway #station-travel { display: none; }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=railway-3">
+  <link rel="stylesheet" href="./src/style.css?v=railway-4">
   <script type="importmap">
     {
       "imports": {
@@ -38,6 +38,7 @@
         <button type="button" id="open-map" class="photo-button" aria-haspopup="dialog" aria-keyshortcuts="M">Map</button>
         <button type="button" id="open-inventory" class="photo-button" aria-haspopup="dialog" aria-keyshortcuts="I">Gear</button>
         <button type="button" id="toggle-flight" class="photo-button" aria-keyshortcuts="G">Land</button>
+        <button type="button" id="station-travel" class="photo-button" aria-haspopup="dialog" aria-keyshortcuts="F" hidden>Travel by train</button>
         <button type="button" id="toggle-drive" class="photo-button" aria-keyshortcuts="F C">Call car</button>
         <button type="button" id="sleep" class="photo-button" aria-keyshortcuts="Z" hidden>Sleep</button>
         <button type="button" id="touch-light" class="photo-button" aria-keyshortcuts="L" aria-pressed="true" hidden>Light</button>
@@ -225,6 +226,22 @@
       </div>
     </div>
   </dialog>
+  <dialog id="station-travel-dialog" aria-labelledby="station-travel-title">
+    <form class="dialog-layout" id="station-travel-form">
+      <header class="dialog-toolbar">
+        <h2 id="station-travel-title"></h2>
+        <button type="button" id="station-travel-close" class="photo-button">Close</button>
+      </header>
+      <div class="menu-body">
+        <fieldset class="station-destinations" id="station-destinations">
+          <legend>Choose a destination</legend>
+        </fieldset>
+      </div>
+      <footer class="dialog-toolbar station-board">
+        <button type="submit" class="photo-button" id="station-board" disabled>Board train</button>
+      </footer>
+    </form>
+  </dialog>
   <dialog id="inventory-dialog" aria-labelledby="inventory-title">
     <div class="dialog-layout">
       <header class="dialog-toolbar">
@@ -303,6 +320,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=railway-3"></script>
+  <script type="module" src="./src/main.js?v=railway-4"></script>
 </body>
 </html>

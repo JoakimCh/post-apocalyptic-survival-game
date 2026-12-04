@@ -1,7 +1,7 @@
-import { mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=railway-3';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=railway-3';
-import { noise, saltedRandom } from './terrain-noise.js?v=railway-3';
-import { PILOT_BRIDGE_CROSSINGS, PILOT_CLOSED_ROAD, PILOT_RIVER_SEED } from './river-road-layout.js?v=railway-3';
+import { mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=railway-4';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=railway-4';
+import { noise, saltedRandom } from './terrain-noise.js?v=railway-4';
+import { PILOT_BRIDGE_CROSSINGS, PILOT_CLOSED_ROAD, PILOT_RIVER_SEED } from './river-road-layout.js?v=railway-4';
 const INDEX_SIZE = 256;
 const COURSE_CLEARANCE = 420;
 const MAX_RIVERS = 2;
