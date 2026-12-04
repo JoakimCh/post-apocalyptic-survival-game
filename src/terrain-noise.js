@@ -36,6 +36,8 @@ export const RELIEF_STYLES = {
   hills: { height: 0.5, sharpness: 1.6, spurs: 0.45, gullies: 0.3, mesa: 0 },
   // Tablelands: flat tops and buttes standing on cliffs, with level rock beds.
   mesas: { height: 0.9, sharpness: 1.3, spurs: 0.5, gullies: 0.6, mesa: 1 },
+  // High country only: knife-edged crests, horn peaks where the spurs meet, and deep couloirs.
+  alpine: { height: 1.35, sharpness: 3.4, spurs: 1.6, gullies: 2.3, mesa: 0 },
 };
 
 const rim = (value, edge, width) => {
@@ -57,7 +59,11 @@ export function mountainRelief(x, z, seed, style = RELIEF_STYLES.ranges) {
   const gully = crest(noise((0.6 * wx - 0.8 * wz) / 74, (0.6 * wz + 0.8 * wx) / 74, seed ^ 0x7c3e9));
   const high = main * main;
   const spurs = 0.38 * style.spurs;
-  const ridge = main ** style.sharpness * (1 - spurs + spurs * spur) +
+  // Taller ranges stand on broader bases, as big mountains do, so their height does not come
+  // from ever narrower needles: part of the crest's profile widens with the range's height.
+  const broad = Math.min(0.55, 0.45 * Math.max(0, style.height - 1));
+  const body = main ** style.sharpness + broad * (main ** 1.5 - main ** style.sharpness);
+  const ridge = body * (1 - spurs + spurs * spur) +
     0.22 * style.spurs * high * spur ** 3 * (0.6 + 0.4 * gully) + 0.06 * style.gullies * high * gully ** 2;
   const relief = 175 * style.height * ridge;
   let shaped = relief;

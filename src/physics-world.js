@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CHUNK_SIZE, indices } from './terrain.js?v=terrain-6';
-import { RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=terrain-6';
+import { CHUNK_SIZE, indices } from './terrain.js?v=terrain-10';
+import { RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=terrain-10';
 
 export const PHYSICS_STEP = 1 / 60;
 const TRIANGLES = Uint32Array.from(indices);

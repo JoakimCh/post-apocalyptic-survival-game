@@ -1,5 +1,5 @@
-import { riverClosesRoad } from './river-plan.js?v=terrain-6';
-import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=terrain-6';
+import { riverClosesRoad } from './river-plan.js?v=terrain-10';
+import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=terrain-10';
 
 export const DISTRICT_SIZE = 3;
 const MERGED = 1;
@@ -36,6 +36,18 @@ export function mosaicDistrictAt(dx, dz, seed) {
     flank: alongU ? ridgeV : ridgeU,
     phase: pick(0xa7bd6) * 2 * Math.PI,
   } : null;
+  // Without a road over it, the two-cell range is one long ridge with its own summits.
+  let ridge = null;
+  if (!pass && !traverse) {
+    const count = 1 + Math.floor(3 * pick(0x2d7e1) ** 1.4);
+    const peaks = Array.from({ length: count }, (_, i) => ({
+      along: count === 1 ? 0.75 + 0.5 * pick(0x41c90) : 0.38 + (1.24 * (i + 0.15 + 0.7 * pick(0x41c90 + i))) / count,
+      height: i === 0 || pick(0x6f2a3 + i) < 0.4 ? 0.85 + 0.25 * pick(0x13b77 + i) : 0.55 + 0.25 * pick(0x13b77 + i),
+      cross: 0.1 * (pick(0x5e0d4 + i) - 0.5),
+      turn: pick(0x7aa61 + i) * 2 * Math.PI,
+    }));
+    ridge = { cellU: ridgeU, cellV: ridgeV, alongU, peaks, phase: pick(0x3f5c8) * 2 * Math.PI };
+  }
   const originU = dx * DISTRICT_SIZE;
   const originV = dz * DISTRICT_SIZE;
   const isStartDistrict = dx === 0 && dz === 0;
@@ -77,7 +89,7 @@ export function mosaicDistrictAt(dx, dz, seed) {
     types[index] = RESERVOIR;
     lake = reservoirAt(originU + index % DISTRICT_SIZE, originV + Math.floor(index / DISTRICT_SIZE), seed);
   }
-  const district = { types, alongU, pass, traverse, ridgeU, ridgeV, massif, lake };
+  const district = { types, alongU, pass, traverse, ridge, ridgeU, ridgeV, massif, lake };
   if (districts.size >= 512) districts.delete(districts.keys().next().value);
   districts.set(key, district);
   return district;
@@ -120,6 +132,7 @@ export function mosaicCellAt(u, v, seed) {
   return {
     pass: merged ? district.pass : null,
     traverse: merged ? district.traverse : null,
+    ridge: merged ? district.ridge : null,
     plain: kind === PLAIN,
     reservoir: Boolean(lake),
     massif, lake,

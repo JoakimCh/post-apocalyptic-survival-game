@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=terrain-6">
+  <link rel="stylesheet" href="./src/style.css?v=terrain-10">
   <script type="importmap">
     {
       "imports": {
@@ -110,6 +110,12 @@
               <option value="wispy">Wispy clouds</option>
               <option value="scattered">Scattered clouds</option>
               <option value="overcast">Overcast</option>
+            </select>
+            <label for="relief">Mountains (reloads the world)</label>
+            <select id="relief">
+              <option value="flat">Flat: low hills, few big peaks</option>
+              <option value="normal">Normal: basins and high country</option>
+              <option value="dramatic">Dramatic: tall ranges everywhere</option>
             </select>
           </div>
           <button type="button" id="enter-photo" class="photo-button">Photo mode</button>
@@ -288,6 +294,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=terrain-6"></script>
+  <script type="module" src="./src/main.js?v=terrain-10"></script>
 </body>
 </html>

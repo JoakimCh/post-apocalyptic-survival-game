@@ -1,14 +1,15 @@
-import { bridgeAtRegion } from './river-bridge.js?v=terrain-6';
-import { riverAt, riverClosesRoad } from './river-plan.js?v=terrain-6';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=terrain-6';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=terrain-6';
-import { REGION_SIZE, regionAtWorld, reliefStyleAt, worldAtRegion } from './region-warp.js?v=terrain-6';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadEnvelopeAt, ridgeRoadPlan } from './ridge-road.js?v=terrain-6';
-import { pointToStreet } from './city-plan.js?v=terrain-6';
-import { citiesNear } from './world-definition.js?v=terrain-6';
+import { bridgeAtRegion } from './river-bridge.js?v=terrain-10';
+import { riverAt, riverClosesRoad } from './river-plan.js?v=terrain-10';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=terrain-10';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=terrain-10';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=terrain-10';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadEnvelopeAt, ridgeRoadPlan } from './ridge-road.js?v=terrain-10';
+import { pointToStreet } from './city-plan.js?v=terrain-10';
+import { citiesNear } from './world-definition.js?v=terrain-10';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=terrain-10';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;
@@ -102,16 +103,21 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   const highwayDistance = closedU || closedV
     ? Math.min(openU ? dx : Infinity, openV ? dz : Infinity) : valleyDistance;
   const roadDistance = Math.min(highwayDistance, street?.distance ?? Infinity, passCross, ridgeRoad?.distance ?? Infinity);
-  const upland = (1 - cityBlend * (levelled ? 1 : 0.4)) * blend(35, 415, valley) * (1 - site) *
+  const reliefStyle = reliefStyleAt(x, z, seed);
+  // In high country the slopes start sooner from the valley floor, leaving the taller mountains
+  // room to rise without walls; the flat floor along the road keeps its width.
+  const upland = (1 - cityBlend * (levelled ? 1 : 0.4)) * blend(35, 415 - 80 * reliefStyle.uplift, valley) * (1 - site) *
     (cell?.plain ? 0.075 : cell?.reservoir ? 0.32 : 1);
   const floor = 17 + 35 * mix(noise(u / 3, v / 3, seed ^ 0x2fc14),
     noise(ix / 3, iz / 3, seed ^ 0x2fc14), site);
-  const reliefStyle = reliefStyleAt(x, z, seed);
   const ordinaryRelief = mountainRelief(x, z, seed, reliefStyle);
+  // The cell's own spurs and gullies carry on up a big mountain's flanks.
+  const cellDetail = 0.4 * (ordinaryRelief - 150) / Math.max(1, reliefStyle.height);
   const relief = cell?.massif
-    // The cell's own spurs and gullies carry on up the big peak's flanks.
-    ? mix(ordinaryRelief, massifRelief(u, v, cell.massif, seed) + 0.4 * (ordinaryRelief - 150) / Math.max(1, reliefStyle.height), blend(45, 450, valleyDistance))
-    : ordinaryRelief * (pass ? 1 - 0.28 * blend(65, 420, valleyDistance) : 1);
+    ? mix(ordinaryRelief, massifRelief(u, v, cell.massif, seed) + cellDetail, blend(45, 450, valleyDistance))
+    : cell?.ridge
+      ? mix(ordinaryRelief, ridgeRelief(u, v, cell.ridge, seed) + cellDetail, blend(45, 450, valleyDistance))
+      : ordinaryRelief * (pass ? 1 - 0.28 * blend(65, 420, valleyDistance) : 1);
   const detail = noise(x / 67, z / 67, seed ^ 0x70291) +
     0.25 * noise(x / 23, z / 23, seed ^ 0x6a527);
   const washOffset = 24 * (noise(x / 260, z / 260, seed ^ 0x1673f) - 0.5);
@@ -227,10 +233,10 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     const shoulder = 0.11 * (1 - 2 * side) ** 2;
     // Away from the road the cell's own mountain style cuts the slopes into spurs and gullies.
     const texture = 31 * (noise(x / 205, z / 205, seed ^ 0x2b174) - 0.5) + 10 * (detail - 0.625);
-    const ridges = 0.42 * (ordinaryRelief - 85 * noise(x / 610, z / 610, seed) - 90);
+    const ridges = 0.42 * (ordinaryRelief - 85 * noise(x / 610, z / 610, seed) - 90) / Math.max(1, reliefStyle.height);
     const roughness = blend(15, 104, lift) * (texture + ridges * awayFromBench);
     const summits = switchbackPeaks(plan, u, v, x, z, seed);
-    const peaks = summits.height * awayFromBench;
+    const peaks = summits.height * awayFromBench * (0.8 + 0.3 * reliefStyle.uplift);
     const valleyFloor = mix(entry, exit, blend(0, 1, progress));
     // The summit peaks stand on the crest's own shoulders rather than on the falling flank.
     const holding = Math.max(flank, summits.support);
@@ -298,23 +304,68 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
       ? { ...ridgeRoad, half: ROAD_HALF_WIDTH, lined: true } : street };
 }
 
+// A pyramid peak: its slopes steepen towards the top, and three arêtes run down from it with
+// hollows between, as glaciers and frost leave them. `along` and `across` are already scaled to
+// the peak's footprint; returns 1 at the summit falling towards 0.
+function hornPeak(along, across, turn) {
+  const arete = 1 + 0.22 * Math.cos(3 * Math.atan2(across, along) + turn);
+  const squared = (along * along + across * across) * arete * arete;
+  // A cone for the steep summit pyramid over a fuller dome for the shoulders, so it stands as a
+  // mountain rather than a needle.
+  const cone = Math.exp(-1.45 * (Math.sqrt(squared + 0.04) - 0.2));
+  return 0.55 * cone + 0.45 * Math.exp(-1.3 * squared);
+}
+
+// How high a big mountain rises for the country it stands in: modest in the basins, towering in
+// high country. Averaged over the mountain's cells so it is one mountain, not a patchwork.
+const mountainScales = new WeakMap();
+function mountainScale(footprint, spanU, spanV, seed) {
+  const setting = reliefSettingName();
+  let scale = mountainScales.get(footprint)?.[setting];
+  if (scale === undefined) {
+    let uplift = 0;
+    for (let i = 0; i < spanU; i++) {
+      for (let j = 0; j < spanV; j++) uplift += cellUplift(footprint.cellU + i, footprint.cellV + j, seed);
+    }
+    scale = uplift / (spanU * spanV);
+    mountainScales.set(footprint, { ...mountainScales.get(footprint), [setting]: scale });
+  }
+  return scale;
+}
+
 function massifRelief(u, v, massif, seed) {
-  // The region's big summits. A continuous ridge crosses the four cells to a dominant peak and an
-  // offset shoulder. The peak is a pyramid rather than a dome: its slopes steepen towards the top
-  // and three arêtes run down from it with hollows between, as glaciers and frost leave them.
+  // The region's big summits. A continuous ridge crosses the four cells to a dominant horn peak and
+  // an offset shoulder.
   const x = u - massif.cellU - 1 + 0.26 * (noise(u * 2.7, v * 2.7, seed ^ 0x6f4b1) - 0.5);
   const z = v - massif.cellV - 1 + 0.24 * (noise(u * 2.2, v * 2.2, seed ^ 0x2c07e) - 0.5);
   const along = x * massif.cos - z * massif.sin;
   const across = x * massif.sin + z * massif.cos;
-  const peakAlong = (along - 0.13) * 1.5;
-  const peakAcross = (across + 0.05) * 2.7;
-  const arete = 1 + 0.22 * Math.cos(3 * Math.atan2(peakAcross, peakAlong) + 7 * massif.sin);
-  const reach = Math.sqrt((peakAlong ** 2 + peakAcross ** 2) * arete * arete + 0.015);
-  const summit = Math.exp(-1.45 * (reach - Math.sqrt(0.015)));
+  const summit = hornPeak((along - 0.13) * 1.5, (across + 0.05) * 2.7, 7 * massif.sin);
   const ridge = Math.exp(-(((across + 0.05) * 3.1) ** 2)) * Math.exp(-((along * 1.2) ** 4));
   const shoulder = Math.exp(-(((along + 0.43) * 2.35) ** 2 + ((across - 0.16) * 2.5) ** 2));
   const folds = noise(u * 6.4, v * 7.1, seed ^ 0x3cf95);
-  return massif.relief * (150 + 640 * summit + 120 * ridge + 150 * shoulder + 80 * (folds - 0.5));
+  const height = 0.6 + 0.75 * mountainScale(massif, 2, 2, seed);
+  return massif.relief * (150 + 640 * height * summit + 120 * ridge + 150 * shoulder + 80 * (folds - 0.5));
+}
+
+// A two-cell range with no road over it: one long crest down the pair, rising to one, two or three
+// horn summits with saddles between, its line wandering from side to side.
+function ridgeRelief(u, v, ridge, seed) {
+  const warpU = 0.12 * (noise(u * 2.4, v * 2.4, seed ^ 0x2b9d1) - 0.5);
+  const warpV = 0.12 * (noise(u * 2.4, v * 2.4, seed ^ 0x6e143) - 0.5);
+  const along = (ridge.alongU ? u - ridge.cellU : v - ridge.cellV) + (ridge.alongU ? warpU : warpV);
+  const across = (ridge.alongU ? v - ridge.cellV : u - ridge.cellU) + (ridge.alongU ? warpV : warpU);
+  const crestLine = 0.5 + 0.07 * Math.sin(along * 2.2 + ridge.phase);
+  const offset = across - crestLine;
+  const height = 220 + 400 * mountainScale(ridge, ridge.alongU ? 2 : 1, ridge.alongU ? 1 : 2, seed);
+  let peaks = 0;
+  for (const peak of ridge.peaks) {
+    peaks = Math.max(peaks, peak.height * hornPeak((along - peak.along) * 1.9, (offset - peak.cross) * 3, peak.turn));
+  }
+  // The crest between the summits, dying out at the ends of the pair.
+  const crest = Math.exp(-((offset * 3.4) ** 2)) * blend(0.05, 0.45, Math.min(along, 2 - along));
+  const folds = noise(u * 6.1, v * 6.6, seed ^ 0x5d8a3);
+  return 110 + height * (peaks + 0.3 * crest * (1 - peaks)) + 70 * (folds - 0.5);
 }
 
 // The rocky peaks beside the crest road, and how far the mountain's body holds up under them:
@@ -323,8 +374,9 @@ function switchbackPeaks(plan, u, v, x, z, seed) {
   let height = 0;
   let support = 0;
   for (const peak of plan.peaks) {
-    const along = (plan.acrossX ? u - peak.u : v - peak.v) / peak.radiusAlong;
-    const cross = (plan.acrossX ? v - peak.v : u - peak.u) / peak.radiusCross;
+    // Broad enough that a peak reads as a mountain top, not a pinnacle.
+    const along = (plan.acrossX ? u - peak.u : v - peak.v) / (1.3 * peak.radiusAlong);
+    const cross = (plan.acrossX ? v - peak.v : u - peak.u) / (1.4 * peak.radiusCross);
     const distance = along * along + cross * cross;
     if (distance > 6) continue;
     support = Math.max(support, 1 - blend(0.5, 2.45, Math.sqrt(distance)));

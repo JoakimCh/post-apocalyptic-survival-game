@@ -1,5 +1,5 @@
-import { mountainPassAt } from './mosaic-layout.js?v=terrain-6';
-import { RELIEF_STYLES, mountainRelief, noise, randomAt } from './terrain-noise.js?v=terrain-6';
+import { mosaicCellAt, mountainPassAt } from './mosaic-layout.js?v=terrain-10';
+import { RELIEF_STYLES, mountainRelief, noise, randomAt } from './terrain-noise.js?v=terrain-10';
 
 // The warp between world space and the Mosaic's region space. In region space the highways run
 // along whole numbers of REGION_SIZE; in the world they wind, and regions drift and bend.
@@ -22,14 +22,76 @@ function offsetV(x, z, seed) {
   return regionOffset(x, z, seed ^ 0x934b5) + corridorBend(x, seed ^ 0x9bea1);
 }
 
-// The kind of mountain round a world point. Each region cell rolls one style; its settings blend
-// between neighbouring cells' centres so a range changes character gradually. It uses the
+// How mountainous the land is, from 0 (open basins, low hills) to 1 (high country). It varies
+// over a few districts, so a drive crosses flat basins and big ranges, and the country round the
+// player's starting point is always high. Every relief algorithm reads it: the ordinary ranges'
+// height and style, the massifs' summits, the two-cell ridges and the switchback peaks.
+// `setReliefSetting` scales it for the whole world, from the developer console.
+const HOME = [2.5, 3.2];
+const smooth01 = t => {
+  const s = Math.max(0, Math.min(1, t));
+  return s * s * (3 - 2 * s);
+};
+let reliefSetting = 'normal';
+export const RELIEF_SETTINGS = ['flat', 'normal', 'dramatic'];
+export function setReliefSetting(setting) {
+  const next = RELIEF_SETTINGS.includes(setting) ? setting : 'normal';
+  if (next === reliefSetting) return;
+  reliefSetting = next;
+  cellCache.clear();
+}
+
+const cellCache = new Map();
+let cacheSeed;
+function cellRelief(cellU, cellV, seed) {
+  if (seed !== cacheSeed) {
+    cellCache.clear();
+    cacheSeed = seed;
+  }
+  const key = (cellU + 32768) * 65536 + cellV + 32768;
+  let cell = cellCache.get(key);
+  if (cell) return cell;
+  const cu = cellU + 0.5;
+  const cv = cellV + 0.5;
+  const broad = noise(cu / 7 + 3.1, cv / 7 - 1.7, seed ^ 0x6c3b5);
+  const finer = noise(cu / 2.6, cv / 2.6, seed ^ 0x19ae7);
+  let uplift = smooth01((0.78 * broad + 0.22 * finer - 0.29) / 0.43);
+  uplift = Math.max(uplift, 1 - smooth01((Math.hypot(cu - HOME[0], cv - HOME[1]) - 3.5) / 3));
+  if (reliefSetting === 'flat') uplift *= 0.35;
+  else if (reliefSetting === 'dramatic') uplift = 0.45 + 0.55 * uplift;
+  // A pass road keeps to a modest saddle, so its ridge stays moderate.
+  if (mosaicCellAt(cu, cv, seed).pass) uplift = Math.min(uplift, 0.5);
+  const name = cellReliefStyle(cellU, cellV, seed, uplift);
+  const kind = RELIEF_STYLES[name];
+  cell = { name, uplift, style: { ...kind, height: kind.height * (0.5 + 0.9 * uplift) } };
+  if (cellCache.size > 4096) cellCache.clear();
+  cellCache.set(key, cell);
+  return cell;
+}
+
+export function reliefSettingName() {
+  return reliefSetting;
+}
+
+export function cellUplift(cellU, cellV, seed) {
+  return cellRelief(cellU, cellV, seed).uplift;
+}
+
+// The kind of mountain round a world point. Each region cell rolls one style, with odds set by its
+// uplift: basins favour hills and mesas, high country rugged and alpine ranges. The settings
+// blend between neighbouring cells' centres so a range changes character gradually. It uses the
 // region warp without the pass bends, which themselves depend on the mountains.
-const STYLE_ODDS = [['ranges', 0.38], ['rugged', 0.2], ['hills', 0.24], ['mesas', 0.18]];
-export function cellReliefStyle(cellU, cellV, seed) {
-  let roll = randomAt(cellU, cellV, seed ^ 0x3e11a);
-  for (const [name, odds] of STYLE_ODDS) {
-    roll -= odds;
+export function cellReliefStyle(cellU, cellV, seed, uplift = cellUplift(cellU, cellV, seed)) {
+  const odds = [
+    ['ranges', 0.38],
+    ['rugged', 0.2 * (0.3 + 1.4 * uplift)],
+    ['hills', 0.24 * (1.7 - 1.5 * uplift)],
+    ['mesas', 0.18 * (1.4 - uplift)],
+    ['alpine', 0.45 * smooth01((uplift - 0.5) / 0.5)],
+  ];
+  let roll = randomAt(cellU, cellV, seed ^ 0x3e11a) * odds.reduce((sum, [, chance]) => sum + chance, 0);
+  for (const [name, chance] of odds) {
+    roll -= chance;
     if (roll < 0) return name;
   }
   return 'ranges';
@@ -41,17 +103,16 @@ export function reliefStyleAt(x, z, seed) {
   const iu = Math.floor(u);
   const iv = Math.floor(v);
   // Hold each cell's own style over its middle, then blend across its edges.
-  const ease = t => {
-    const s = Math.max(0, Math.min(1, (t - 0.3) / 0.4));
-    return s * s * (3 - 2 * s);
-  };
+  const ease = t => smooth01((t - 0.3) / 0.4);
   const tu = ease(u - iu);
   const tv = ease(v - iv);
   const style = Object.fromEntries(KEYS.map(key => [key, 0]));
+  style.uplift = 0;
   for (const [du, dv, weight] of [[0, 0, (1 - tu) * (1 - tv)], [1, 0, tu * (1 - tv)], [0, 1, (1 - tu) * tv], [1, 1, tu * tv]]) {
     if (!weight) continue;
-    const kind = RELIEF_STYLES[cellReliefStyle(iu + du, iv + dv, seed)];
-    for (const key of KEYS) style[key] += kind[key] * weight;
+    const cell = cellRelief(iu + du, iv + dv, seed);
+    for (const key of KEYS) style[key] += cell.style[key] * weight;
+    style.uplift += cell.uplift * weight;
   }
   return style;
 }
