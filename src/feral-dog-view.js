@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { FERAL_COATS, createDog } from './dog-model.js?v=rail-route-2';
-import { createDogAnimator } from './dog-animation.js?v=rail-route-2';
-import { createBlobShadow } from './blob-shadows.js?v=rail-route-2';
+import { FERAL_COATS, createDog } from './dog-model.js?v=rail-route-4';
+import { createDogAnimator } from './dog-animation.js?v=rail-route-4';
+import { createBlobShadow } from './blob-shadows.js?v=rail-route-4';
 
 // Draws the feral dogs (src/feral-dogs.js): the same skinned body as his dog in a mangier coat
 // and no collar, a little leaner, each with its own animator and a soft shadow. Bodies are made

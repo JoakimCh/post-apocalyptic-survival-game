@@ -1,7 +1,7 @@
-import { randomAt } from './terrain-noise.js?v=rail-route-2';
-import { railPose, railwayIndex } from './railway-layout.js?v=rail-route-2';
-import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=rail-route-2';
-import { worldCities } from './world-definition.js?v=rail-route-2';
+import { randomAt } from './terrain-noise.js?v=rail-route-4';
+import { railPose, railwayIndex } from './railway-layout.js?v=rail-route-4';
+import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=rail-route-4';
+import { worldCities } from './world-definition.js?v=rail-route-4';
 
 const PLATFORM_HALF = 58;
 export const RAIL_MAX_GRADE = 0.025;
@@ -11,6 +11,9 @@ const SIDE_STEP = 95;
 const SIDE_BINS = 18;
 const MOVES = [0, -1, 1, -2, 2];
 const ROAD_CROSSING_COST = 900;
+const JUNCTION_CLEARANCE = 170;
+// Up to this height a line runs on a bank; higher, or over a road or water, it goes on a bridge.
+const BANK_HEIGHT = 9.5;
 // The line keeps a field's width from a road it runs beside, rather than hugging the shoulder.
 const roadPenalty = roadDistance => 160 * (1 - Math.max(0, Math.min(1, (roadDistance - 14) / 56)));
 const distance = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
@@ -213,6 +216,56 @@ function roundedCourse(controls) {
   return smoothed.map((p, i) => ({ ...p, s: i ? s += distance(smoothed[i - 1], p) : 0 }));
 }
 
+// The search grid is too coarse to hold the line a set distance from a highway, so the smoothed
+// course is eased away from any highway closer than ROAD_CLEARANCE, keeping to the side it is on.
+// A line that shares a valley with the road then runs along its own side of the floor, as one
+// built with care would, and where it must cross a road the push from both sides turns the
+// crossing square to the road, clear of the junctions. Platforms and their approaches stay put.
+const ROAD_CLEARANCE = 62;
+function keepClearOfRoads(points, seed) {
+  const strength = points.map((p, i) => {
+    if (p.station || !i || i === points.length - 1) return 0;
+    let weight = 1;
+    for (let j = Math.max(0, i - 30); j <= Math.min(points.length - 1, i + 30); j++) {
+      if (points[j].station) weight = Math.min(weight, Math.max(0, Math.abs(i - j) - 6) / 24);
+    }
+    return weight;
+  });
+  let course = points.map(p => ({ ...p }));
+  for (let pass = 0; pass < 36; pass++) {
+    for (const [i, p] of course.entries()) {
+      if (!strength[i]) continue;
+      const { u, v } = regionAtWorld(p.x, p.z, seed);
+      const du = u - Math.round(u), dv = v - Math.round(v);
+      const gapU = Math.abs(du) * REGION_SIZE, gapV = Math.abs(dv) * REGION_SIZE;
+      // Only where the line runs along the road: a push where it crosses would tear it apart.
+      const a = course[i - 1], b = course[i + 1];
+      const length = Math.max(0.01, distance(a, b));
+      const alongZ = ((b.z - a.z) / length) ** 4, alongX = ((b.x - a.x) / length) ** 4;
+      // Ease out by a share of the shortfall: x widens the gap to a line of constant u, z to one of v.
+      if (gapU < ROAD_CLEARANCE) p.x += Math.sign(du || 1) * (ROAD_CLEARANCE - gapU) * 0.3 * strength[i] * alongZ;
+      if (gapV < ROAD_CLEARANCE) p.z += Math.sign(dv || 1) * (ROAD_CLEARANCE - gapV) * 0.3 * strength[i] * alongX;
+    }
+    for (let smooth = 0; smooth < 2; smooth++) {
+      course = course.map((p, i) => {
+        if (!strength[i]) return p;
+        const a = course[i - 1], b = course[i + 1], weight = strength[i] * 0.3;
+        return { ...p, x: p.x + weight * (a.x + b.x - 2 * p.x), z: p.z + weight * (a.z + b.z - 2 * p.z) };
+      });
+    }
+  }
+  // Where the course was stretched, fill in points so the profile still samples every road.
+  const filled = [course[0]];
+  for (let i = 1; i < course.length; i++) {
+    const a = course[i - 1], b = course[i];
+    const steps = Math.ceil(distance(a, b) / SAMPLE_STEP);
+    for (let k = 1; k < steps; k++) filled.push({ x: lerp(a.x, b.x, k / steps), z: lerp(a.z, b.z, k / steps) });
+    filled.push(b);
+  }
+  let along = 0;
+  return filled.map((p, i) => ({ ...p, s: i ? along += distance(filled[i - 1], p) : 0 }));
+}
+
 function setProfile(points, sample, stations) {
   const terrain = points.map(sample);
   const target = points.map((point, i) => {
@@ -283,9 +336,18 @@ function setProfile(points, sample, stations) {
       below = Math.min(below, rise);
       road = Math.max(road, terrain[j].height);
     }
+    // A level crossing beside a junction would leave drivers waiting for trains in the middle
+    // of the junction, so there the line is carried over the road on a bank, as a planned line is.
+    let junction = Infinity;
+    for (let j = i; j <= last; j++) {
+      const { u, v } = terrain[j];
+      junction = Math.min(junction, Math.hypot(u - Math.round(u), v - Math.round(v)) * REGION_SIZE);
+    }
+    const street = terrain.slice(i, last + 1).some(ground => ground.street);
+    const lift = above > 2.5 || (!street && junction < JUNCTION_CLEARANCE && below > -5.8);
     for (let j = i; j <= last; j++) {
       if (points[j].station) continue;
-      if (above > 2.5) required[j] = Math.max(required[j], road + 6.8);
+      if (lift) required[j] = Math.max(required[j], road + 6.8);
       else if (below > -5.8) {
         required[j] = Math.max(required[j], terrain[j].height - 0.15);
         ceiling[j] = terrain[j].height + 0.15;
@@ -301,7 +363,19 @@ function setProfile(points, sample, stations) {
     const cut = ground.height - point.y;
     point.crossing = ground.roadDistance < 5.6 && !ground.submerged && cut < 5.8 && cut > -4.6;
     point.wet = ground.submerged;
-    point.bridge = !point.crossing && !point.station && (ground.submerged || point.y > ground.height + 4.6);
+    const rise = point.y - ground.height;
+    point.bridge = !point.crossing && !point.station &&
+      (ground.submerged || rise > BANK_HEIGHT || (rise > 4.6 && ground.roadDistance < 14));
+  }
+  // A span shorter than a girder over dry, open ground would be a stub of bridge sitting on its
+  // own bank: build the bank through instead.
+  for (let i = 0; i < points.length; i++) {
+    if (!points[i].bridge) continue;
+    let last = i;
+    while (last + 1 < points.length && points[last + 1].bridge) last++;
+    const needed = terrain.slice(i, last + 1).some(ground => ground.submerged || ground.roadDistance < 14);
+    if (!needed && points[last].s - points[i].s < 30) for (let j = i; j <= last; j++) points[j].bridge = false;
+    i = last;
   }
   // Keep wet spans supported at both ends, including narrow rivers between samples.
   for (const [i, ground] of terrain.entries()) {
@@ -429,7 +503,7 @@ export function planRailway(world) {
     controls.push(...ends.map(end => ({ ...end, platform: station.id, tangent })));
     if (next) controls.push({ ...exit, tangent });
   }
-  const points = roundedCourse(controls);
+  const points = keepClearOfRoads(roundedCourse(controls), seed);
   const tunnels = setProfile(points, sample, stations);
   for (const point of points) Object.assign(point, regionAtWorld(point.x, point.z, seed));
   const portalTiles = new Set();

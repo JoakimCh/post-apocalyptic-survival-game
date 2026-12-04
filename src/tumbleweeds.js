@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { tubeGeometry } from './plant-mesh.js?v=rail-route-2';
-import { randomAt, surfaceAt, terrainAt } from './terrain.js?v=rail-route-2';
-import { applyLantern } from './lantern.js?v=rail-route-2';
+import { tubeGeometry } from './plant-mesh.js?v=rail-route-4';
+import { randomAt, surfaceAt, terrainAt } from './terrain.js?v=rail-route-4';
+import { applyLantern } from './lantern.js?v=rail-route-4';
 
 // A few tumbleweeds rolling with the wind on open, dry ground near the camera. They follow the
 // same wind direction and gust fronts as the plant shader, bounce over the ground, and start

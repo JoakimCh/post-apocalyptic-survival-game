@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { createCityLampSelector, createCityLampUniforms } from './city-lamps.js?v=rail-route-2';
-import { modularStoreyHeights } from './modular-building.js?v=rail-route-2';
-import { smoothstep } from './world-time.js?v=rail-route-2';
-import { CITY_LIGHTING_MODES } from './graphics-settings.js?v=rail-route-2';
+import { createCityLampSelector, createCityLampUniforms } from './city-lamps.js?v=rail-route-4';
+import { modularStoreyHeights } from './modular-building.js?v=rail-route-4';
+import { smoothstep } from './world-time.js?v=rail-route-4';
+import { CITY_LIGHTING_MODES } from './graphics-settings.js?v=rail-route-4';
 
 const ACTIVE_LIGHTS = 8;
 const FADE_SECONDS = 0.26;
