@@ -1,4 +1,4 @@
-import { SLOTS, describeSource, detectSource } from './gamepad-mapping.js?v=fixes-1';
+import { SLOTS, describeSource, detectSource } from './gamepad-mapping.js?v=fixes-2';
 
 // The menu's Controller tab: which controller is connected and how the game reads it, a live
 // view of its raw buttons and sticks, and a list of the game's controls, each of which can be

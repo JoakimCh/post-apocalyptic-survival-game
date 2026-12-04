@@ -1,7 +1,7 @@
-import { randomAt } from './terrain-noise.js?v=fixes-1';
-import { railPose, railwayIndex } from './railway-layout.js?v=fixes-1';
-import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=fixes-1';
-import { worldCities } from './world-definition.js?v=fixes-1';
+import { randomAt } from './terrain-noise.js?v=fixes-2';
+import { railPose, railwayIndex } from './railway-layout.js?v=fixes-2';
+import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=fixes-2';
+import { worldCities } from './world-definition.js?v=fixes-2';
 
 const PLATFORM_HALF = 58;
 export const RAIL_MAX_GRADE = 0.025;
@@ -36,6 +36,21 @@ function chooseStations(world, sample) {
     const heading = Math.atan2((reference.z - incoming.z) / approach + (outgoing.z - reference.z) / departure,
       (reference.x - incoming.x) / approach + (outgoing.x - reference.x) / departure);
     const reach = city?.shelf.flat ?? 40;
+    // The line reaches the platform straight along its axis, so a platform whose approaches run
+    // through a settlement would carry the line across its streets. Count the approach points that
+    // fall inside one, and whether the straight run from the neighbouring stations does.
+    const settlements = worldCities(world).filter(town => distance(town, reference) < 3500);
+    const inside = (p, margin = 40) => settlements.some(town => distance(p, town) < town.shelf.flat + margin);
+    // The last 1.5 km of the way in from a neighbouring station, which depends on the platform's place.
+    const crossesTown = (from, center) => {
+      const length = distance(from, center);
+      let count = 0;
+      for (let run = 120; run < Math.min(1500, length); run += 120) {
+        const t = run / length;
+        if (inside({ x: lerp(center.x, from.x, t), z: lerp(center.z, from.z, t) }, 0)) count++;
+      }
+      return count;
+    };
     let best;
     for (const offset of [35, 100, 180, 310, 500, 760, 1050]) {
       if (best && offset * 0.013 > best.score) break;
@@ -54,8 +69,14 @@ function chooseStations(world, sample) {
           const terrain = ends.map(sample);
           if (terrain.some(p => p.submerged || p.roadDistance < 13)) continue;
           let roughness = Math.max(...terrain.map(p => Math.abs(p.height - ground.height)));
+          let through = 0;
+          for (let run = 160; run <= 760; run += 120) {
+            for (const way of [-1, 1]) if (inside(pointFrom(center, tx * run * way, tz * run * way))) through++;
+          }
+          if (incoming !== reference) through += 0.5 * crossesTown(incoming, center);
+          if (outgoing !== reference) through += 0.5 * crossesTown(outgoing, center);
           const score = () => offset * 0.013 + roughness * 1.45 + ground.height * 0.012 +
-            Math.min(ground.roadDistance, 160) * 0.026 + 11 * Math.abs(turn);
+            Math.min(ground.roadDistance, 160) * 0.026 + 11 * Math.abs(turn) + 6 * through;
           if (best && score() >= best.score) continue;
           const accessSide = nx * dx + nz * dz > 0 ? -1 : 1;
           let clear = true;

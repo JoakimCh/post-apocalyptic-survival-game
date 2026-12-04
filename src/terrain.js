@@ -1,17 +1,17 @@
-import { railwayAt } from './railway-layout.js?v=fixes-1';
-import { railGround } from './railway-terrain.js?v=fixes-1';
-import { bridgeAtRegion } from './river-bridge.js?v=fixes-1';
-import { RIVER_SURFACE_OVERLAP, riverAt, riverClosesRoad } from './river-plan.js?v=fixes-1';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=fixes-1';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=fixes-1';
-import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=fixes-1';
-import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=fixes-1';
-import { pointToStreet } from './city-plan.js?v=fixes-1';
-import { citiesNear } from './world-definition.js?v=fixes-1';
+import { railwayAt } from './railway-layout.js?v=fixes-2';
+import { railGround } from './railway-terrain.js?v=fixes-2';
+import { bridgeAtRegion } from './river-bridge.js?v=fixes-2';
+import { RIVER_SURFACE_OVERLAP, riverAt, riverClosesRoad } from './river-plan.js?v=fixes-2';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=fixes-2';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=fixes-2';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=fixes-2';
+import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=fixes-2';
+import { pointToStreet } from './city-plan.js?v=fixes-2';
+import { citiesNear } from './world-definition.js?v=fixes-2';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
-export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=fixes-1';
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=fixes-2';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;
@@ -359,7 +359,11 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     const road = 1 - blend(ROAD_BED_HALF_WIDTH, 25, cross);
     // Clear the underside of the deck and grade the dry approaches around it.
     if (end < 0) {
-      const ceiling = bridge.level - 1.35 * (1 - blend(-10, 0, end));
+      // The approach fill runs on under the deck to the river's banks, so the span opens only over
+      // the channel instead of over deep gaps between the embankment and the banks.
+      const fill = (1 - blend(0.05, 0.4, shore)) * road;
+      height = mix(height, Math.max(height, bridge.level - 0.3), fill);
+      const ceiling = bridge.level - (0.3 + 1.05 * (1 - fill)) * (1 - blend(-10, 0, end));
       height = mix(height, Math.min(height, ceiling), road);
     }
     const approach = blend(-8, 0, end) * (1 - blend(0, bridge.approach, end));
