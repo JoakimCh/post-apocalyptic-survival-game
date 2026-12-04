@@ -1,17 +1,17 @@
-import { railwayAt } from './railway-layout.js?v=rail-cascade-1';
-import { railGround } from './railway-terrain.js?v=rail-cascade-1';
-import { bridgeAtRegion } from './river-bridge.js?v=rail-cascade-1';
-import { RIVER_SURFACE_OVERLAP, riverAt, riverClosesRoad } from './river-plan.js?v=rail-cascade-1';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=rail-cascade-1';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=rail-cascade-1';
-import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=rail-cascade-1';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadEnvelopeAt, ridgeRoadPlan } from './ridge-road.js?v=rail-cascade-1';
-import { pointToStreet } from './city-plan.js?v=rail-cascade-1';
-import { citiesNear } from './world-definition.js?v=rail-cascade-1';
+import { railwayAt } from './railway-layout.js?v=rail-merge-1';
+import { railGround } from './railway-terrain.js?v=rail-merge-1';
+import { bridgeAtRegion } from './river-bridge.js?v=rail-merge-1';
+import { RIVER_SURFACE_OVERLAP, riverAt, riverClosesRoad } from './river-plan.js?v=rail-merge-1';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=rail-merge-1';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=rail-merge-1';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=rail-merge-1';
+import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=rail-merge-1';
+import { pointToStreet } from './city-plan.js?v=rail-merge-1';
+import { citiesNear } from './world-definition.js?v=rail-merge-1';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
-export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=rail-cascade-1';
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=rail-merge-1';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;
@@ -213,7 +213,8 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     const [entry, exit] = ridgeRoadGrades(plan, seed, region);
     const along = plan.acrossX ? u : v;
     const cross = (plan.acrossX ? v : u) - plan.flank;
-    const progress = ridgeRoadAlongAt(plan, along) / plan.length;
+    // Between the legs of a ladder the face rises evenly from one leg to the next.
+    const progress = ridgeRoadProgressAt(plan, u, v);
     const lift = switchbackLift(plan, progress);
 
     // Inside the band the switchbacks cover, the mountain stands at road height. Outside it the
@@ -229,26 +230,50 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     const band = rightFlank ? 1 - high : low;
     const wander = 0.07 * (noise(x / 240, z / 240, seed ^ 0x4c1d3) - 0.5) + 0.1 * (noise(x / 520, z / 520, seed ^ 0x1b9e5) - 0.5) +
       0.05 * (spur - 0.5);
-    const fall = Math.max(0, Math.min(1, (band - side + wander) / Math.max(0.12, band - 0.03)));
+    // Over a ridge-top run, and on a lookout's open side, the summit's flanks fall steeply from
+    // just beyond the road, so nothing near stands above it.
+    const summitness = 1 - blend(0.04, 0.12, Math.abs(ridgeRoadClimb(plan, progress) - 0.5));
+    const exposed = summitness * (plan.summit === 'ridge' ? 1
+      : plan.summit === 'lookout' && (rightFlank ? 1 : -1) === plan.view ? 1 : 0);
+    const fall = Math.max(0, Math.min(1, (band - side + wander * (1 - 0.7 * exposed)) /
+      mix(Math.max(0.12, band - 0.03), 0.1, exposed)));
     const flank = 1 - blend(0.04, 1, fall);
     const tilt = 0.062 * (2 * cross - 1) * (2 * spur - 1);
     const shoulder = 0.11 * (1 - 2 * side) ** 2;
     // Away from the road the cell's own mountain style cuts the slopes into spurs and gullies.
     const texture = 31 * (noise(x / 205, z / 205, seed ^ 0x2b174) - 0.5) + 10 * (detail - 0.625);
     const ridges = 0.42 * (ordinaryRelief - 85 * noise(x / 610, z / 610, seed) - 90) / Math.max(1, reliefStyle.height);
-    const roughness = blend(15, 104, lift) * (texture + ridges * awayFromBench);
+    // Round the summit the spurs and gullies settle, so the view opens where the summit type
+    // means it to: all round a saddle or ridge-top, on a lookout's open side, less at a notch.
+    // Which side of the summit road this is (+1 towards the pair's +C flank), judged from the road
+    // itself where it is near: at the top the road can lie well off the pair's middle line.
+    const roadSide = ridgeRoad ? Math.sign(ridgeRoad.across) || 1 : rightFlank ? 1 : -1;
+    const opening = summitness * (plan.summit === 'notch' ? 0.35
+      : plan.summit === 'lookout' ? (roadSide === plan.view ? 1 : 0.35) : 1);
+    const roughness = blend(15, 104, lift) * (1 - 0.8 * opening) *
+      (texture * (0.35 + 0.65 * awayFromBench) + ridges * awayFromBench * (1 - 0.7 * exposed));
     const summits = switchbackPeaks(plan, u, v, x, z, seed);
-    const peaks = summits.height * awayFromBench * (0.8 + 0.3 * reliefStyle.uplift);
+    const peaks = (summits.height * awayFromBench + summits.near * blend(9, 32, roadClearance)) * (0.8 + 0.3 * reliefStyle.uplift);
     const valleyFloor = mix(entry, exit, blend(0, 1, progress));
     // The summit peaks stand on the crest's own shoulders rather than on the falling flank.
     const holding = Math.max(flank, summits.support);
-    const massif = mix(floor, valleyFloor + (1 + (tilt - shoulder) * awayFromBench) * lift + roughness + peaks, holding);
+    // The top is crowned: the ground falls away from the summit road, so it looks down into the
+    // valleys instead of across a level plateau. Most on a lookout's open side and a ridge-top.
+    const crownSlope = plan.summit === 'notch' ? 0 : plan.summit === 'ridge' ? 0.3
+      : plan.summit === 'lookout' ? (roadSide === plan.view ? 0.38 : 0.12) : 0.2;
+    // Peaks keep their footing: the crown falls away between them, not under them.
+    const crown = summitness * crownSlope * (1 - summits.support) *
+      Math.min(240, Math.max(0, roadClearance - ROAD_BED_HALF_WIDTH - 3));
+    const massif = mix(floor, valleyFloor + (1 + (tilt - shoulder) * awayFromBench) * lift + roughness + peaks - crown, holding);
     height = mix(height, massif, edge);
 
     if (ridgeRoad && ridgeRoad.distance < 40) {
       const roadProgress = ridgeRoad.along / plan.length;
       const grade = mix(entry, exit, blend(0, 1, roadProgress)) + switchbackLift(plan, roadProgress);
-      const bench = 1 - blend(ROAD_BED_HALF_WIDTH + 2, 40, ridgeRoad.distance);
+      // The face between the legs already stands at road height, so the road needs only a narrow
+      // shelf: a cut bank rises from the uphill shoulder and a fill slope drops from the other,
+      // as on a real mountain road, rather than a broad terrace.
+      const bench = 1 - blend(ROAD_BED_HALF_WIDTH + 1, ROAD_BED_HALF_WIDTH + 13, ridgeRoad.distance);
       const junction = blend(ROAD_HALF_WIDTH, ROAD_BED_HALF_WIDTH + 2, valleyDistance);
       height = mix(height, grade, bench * junction);
     }
@@ -394,6 +419,8 @@ function ridgeRelief(u, v, ridge, seed) {
 // a broad spur reaching out from the crest, so a peak does not stand alone on the falling flank.
 function switchbackPeaks(plan, u, v, x, z, seed) {
   let height = 0;
+  // The buttresses of a notch stand right beside the road, apart from the peaks set back from it.
+  let near = 0;
   let support = 0;
   for (const peak of plan.peaks) {
     // Broad enough that a peak reads as a mountain top, not a pinnacle.
@@ -402,17 +429,33 @@ function switchbackPeaks(plan, u, v, x, z, seed) {
     const distance = along * along + cross * cross;
     if (distance > 6) continue;
     support = Math.max(support, 1 - blend(0.5, 2.45, Math.sqrt(distance)));
+    if (peak.kind === 'knoll') {
+      // A knoll in a crest bend: a lobed outline, steep sides and a broken top, like a rock
+      // outcrop the road was laid round, rather than a smooth dome.
+      const lobes = noise(x / 38, z / 38, seed ^ 0x2a7d1);
+      const reach = Math.sqrt(distance) * (0.78 + 0.44 * lobes);
+      if (reach >= 1) continue;
+      const crag = noise(x / 13, z / 13, seed ^ 0x61e3b);
+      near += peak.rise * Math.min(1, 1.6 * (1 - reach)) ** 1.3 * (0.78 + 0.4 * crag);
+      continue;
+    }
     if (distance > 1.28) continue;
     const rock = noise(x / 55, z / 55, seed ^ 0x136bf);
     const shape = Math.max(0, 1 - distance * (0.85 + 0.29 * rock));
-    height += peak.rise * shape ** 1.55 * (0.91 + 0.17 * rock);
+    const rise = peak.rise * shape ** 1.55 * (0.91 + 0.17 * rock);
+    if (peak.near) near += rise;
+    else height += rise;
   }
-  return { height, support };
+  return { height, near, support };
 }
 
 function switchbackLift(plan, progress) {
-  const crest = climbRamp((Math.min(progress, 1 - progress) - 0.02) / 0.445);
-  return crest * (plan.rise + 5 * Math.sin(TAU * 2.3 * progress + plan.phase));
+  const climb = ridgeRoadClimb(plan, progress);
+  const crest = climbRamp((Math.min(climb, 1 - climb) - 0.02) / 0.445);
+  // Across the top the road rolls over rises and down into dips, rather than running level.
+  const top = 1 - blend(0.03, 0.16, Math.abs(climb - 0.5));
+  const roll = top * 6 * Math.sin(TAU * progress * plan.length / 270 + 1.7 * plan.phase);
+  return crest * (plan.rise + 5 * Math.sin(TAU * 2.3 * progress + plan.phase)) + roll;
 }
 
 const ridgeGrades = new WeakMap();
@@ -485,14 +528,26 @@ export function heightAt(x, z, seed, region) {
   return terrainAt(x, z, seed, region).height;
 }
 
+// Steep ground right beside a road: the bank blasted out of the slope when the road was built,
+// or the rubble pushed over its edge. Both are fresh rock, not yet weathered or varnished.
+function roadCut(terrain, steepness) {
+  return (1 - blend(ROAD_BED_HALF_WIDTH + 4, ROAD_BED_HALF_WIDTH + 16, terrain.roadDistance)) * blend(0.2, 0.42, steepness);
+}
+
 export function surfaceAt(x, z, seed, terrain, normalY) {
   const grain = noise(x / 148, z / 148, seed ^ 0x83921);
   const patch = noise(x / 39, z / 39, seed ^ 0x140fc);
-  const rock = Math.max(blend(0.045, 0.23, 1 - normalY),
-    blend(0.44, 0.81, terrain.upland) * blend(0.29, 0.67, grain));
+  const steepness = 1 - normalY;
+  // Bare rock on steep faces, in broken outcrops rather than one clean threshold.
+  const outcrop = blend(0.3, 0.75, noise(x / 23, z / 31, seed ^ 0x4d2b9));
+  const rock = Math.max(blend(0.035 - 0.02 * outcrop, 0.19 - 0.04 * outcrop, steepness),
+    blend(0.44, 0.81, terrain.upland) * blend(0.29, 0.67, grain), 0.8 * roadCut(terrain, steepness));
   const talus = blend(0.18, 0.53, terrain.upland) * (1 - blend(0.60, 0.90, terrain.upland)) *
     blend(0.42, 0.74, patch) * 0.6;
-  const gravel = (1 - rock) * Math.min(1, terrain.fan * 0.9 + terrain.gravelBar * 0.62 + talus +
+  // Wind-blown sand only settles on the flats. A mountainside sheds it, and its slopes are stony
+  // colluvium: weathered rock creeping down from the outcrops above.
+  const colluvium = blend(0.012, 0.06, steepness) * (0.75 + 0.25 * patch) + 0.6 * blend(0.1, 0.45, terrain.upland);
+  const gravel = (1 - rock) * Math.min(1, terrain.fan * 0.9 + terrain.gravelBar * 0.62 + talus + colluvium +
     blend(0.06, 0.32, terrain.upland) * (1 - blend(0.42, 0.85, terrain.upland)) * patch +
     (terrain.riverGravel ?? 0) * (0.35 + 0.55 * patch));
   // Green follows the water: wash banks, reservoir shores and the foot of slopes, where runoff
@@ -520,17 +575,41 @@ const palette = {
 };
 
 // The ground's linear colour at a point, written to `out` at `offset`. Returns the surface mix.
-export function groundColor(x, z, seed, terrain, normalY, out, offset = 0) {
+export function groundColor(x, z, seed, terrain, normalY, out, offset = 0, normalX = 0, normalZ = 0) {
   const surface = surfaceAt(x, z, seed, terrain, normalY);
   const { rock, gravel, scrub } = surface;
   const tone = 0.82 + 0.27 * noise(x / 112, z / 112, seed ^ 0x7282b);
   const openGround = 1 - rock - gravel - scrub;
   const looseSand = Math.max(terrain.wash, 0.15 + 0.56 * noise(x / 93, z / 93, seed ^ 0x76b04));
   const bedTone = 0.79 + 0.27 * terrain.bedEdge;
+  // Each range has its own rock: grey limestone, red sandstone, or dark, varnished volcanic
+  // stone. The colour shifts over a few hundred metres, with bands where the beds change.
+  const geology = noise(x / 900, z / 900, seed ^ 0x2e6f1) + 0.25 * (terrain.bedEdge - 0.3);
+  const red = blend(0.52, 0.72, geology);
+  const dark = 1 - blend(0.25, 0.42, geology);
+  // Desert varnish: dark streaks down the rock faces where water runs after rain, drawn along
+  // the fall line, and a patchwork of darker and paler stone across a face.
+  const level = Math.hypot(normalX, normalZ);
+  let varnish = 0;
+  if (rock > 0.05 && level > 0.08) {
+    const downX = normalX / level;
+    const downZ = normalZ / level;
+    const across = z * downX - x * downZ;
+    const along = x * downX + z * downZ;
+    varnish = blend(0.5, 0.78, noise(across / 15, along / 95, seed ^ 0x6a3d5)) * blend(0.1, 0.3, 1 - normalY);
+  }
+  const fresh = roadCut(terrain, 1 - normalY);
+  varnish *= 1 - fresh;
+  const rockShade = (0.82 + 0.36 * noise(x / 47, z / 53, seed ^ 0x1f7c4)) * (1 - 0.42 * varnish) * (1 + 0.16 * fresh);
+  // Stony slopes vary too: fresher, paler scree below the cliffs and older, darker cover elsewhere.
+  const stoneShade = 0.82 + 0.34 * noise(x / 38, z / 41, seed ^ 0x58e12);
   for (let channel = 0; channel < 3; channel++) {
+    // A fresh cut shows the paler stone under the weathered skin.
+    const rockTint = mix(mix(mix(1, [1.28, 0.96, 0.78][channel], red), [0.62, 0.6, 0.6][channel], dark),
+      [1.06, 1.0, 0.9][channel], 0.55 * fresh);
     out[offset + channel] = tone * (openGround * mix(palette.hardpan[channel], palette.sand[channel], looseSand) +
-      gravel * palette.gravel[channel] +
-      rock * bedTone * palette.rock[channel] + scrub * palette.scrub[channel]);
+      gravel * stoneShade * palette.gravel[channel] +
+      rock * bedTone * rockTint * rockShade * palette.rock[channel] + scrub * palette.scrub[channel]);
   }
   return surface;
 }
@@ -639,7 +718,8 @@ export function buildChunk(cx, cz, seed, coarse = false, region) {
       }
     }
     const length = Math.hypot(nx, ny, nz);
-    const { rock, gravel, scrub } = groundColor(worldX, worldZ, seed, terrain, ny / length, colors, index);
+    const { rock, gravel, scrub } = groundColor(worldX, worldZ, seed, terrain, ny / length, colors, index,
+      nx / length, nz / length);
     positions.set([x, terrain.height, z], index);
     if (region?.kind === 'mosaic') {
       roadCoordinates.set([terrain.u * REGION_SIZE, terrain.v * REGION_SIZE, Number(terrain.openU), Number(terrain.openV)], i * 2);

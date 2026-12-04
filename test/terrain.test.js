@@ -220,8 +220,8 @@ test('vegetation regenerates inside its owning chunk and sits on the rendered te
   const cactusPatch = buildChunk(8, 7, seed);
   const patch = scatterVegetation(8, 7, seed, cactusPatch.positions);
   assert.ok(patch.cacti.length >= 3 * PLANT_STRIDE);
-  const rockField = buildChunk(0, -2, seed);
-  const { rocks } = scatterVegetation(0, -2, seed, rockField.positions);
+  const rockField = buildChunk(1, -3, seed);
+  const { rocks } = scatterVegetation(1, -3, seed, rockField.positions);
   assert.ok(rocks.some((value, i) => i % PLANT_STRIDE === 4 && value >= 2.8));
   for (let i = 0; i < patch.cacti.length; i += PLANT_STRIDE) {
     const [x, y, z] = patch.cacti.subarray(i, i + PLANT_STRIDE);

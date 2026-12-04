@@ -1,4 +1,4 @@
-import { railPose } from './railway-layout.js?v=rail-cascade-1';
+import { railPose } from './railway-layout.js?v=rail-merge-1';
 
 const CRUISE_SPEED = 24;
 const ACCELERATION = 0.72;

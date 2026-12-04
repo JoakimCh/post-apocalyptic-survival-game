@@ -1,10 +1,10 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=rail-cascade-1';
-import { applyLantern } from './lantern.js?v=rail-cascade-1';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=rail-merge-1';
+import { applyLantern } from './lantern.js?v=rail-merge-1';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=rail-cascade-1';
-import { terrainDistanceFade } from './terrain-fade.js?v=rail-cascade-1';
-import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=rail-cascade-1';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=rail-cascade-1';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=rail-merge-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=rail-merge-1';
+import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=rail-merge-1';
+import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=rail-merge-1';
 
 function createSurfacePattern(seed, variant) {
   const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);
@@ -152,11 +152,12 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
           // Full width, or one lane: lateral runs from the centre line out across the patched lane.
           float lateral = repairSide < 0.33 ? abs(across) : across * (repairSide < 0.66 ? 1.0 : -1.0);
           float alongAA = clamp(fwidth(along), 0.04, 1.4);
-          float repair = roadRandom(repairKey) < 0.30 && junctionClearance > 9.0
+          float repair = roadRandom(repairKey) < 0.22 && junctionClearance > 9.0
             ? smoothstep(-alongAA, alongAA, repairAlong) * (1.0 - smoothstep(repairLength - alongAA, repairLength + alongAA, repairAlong)) *
               smoothstep(-0.15 - edgeAA, -0.15 + edgeAA, lateral) * (1.0 - smoothstep(3.85 - edgeAA, 3.85 + edgeAA, lateral))
             : 0.0;
-          pavement = mix(pavement, vec3(0.098, 0.094, 0.089) + vec3((aggregate - 0.5) * 0.03), repair);
+          // A patch is darker than the worn road round it, but has greyed in the sun too.
+          pavement = mix(pavement, pavement * 0.84 + vec3((aggregate - 0.5) * 0.03), repair);
 
           // Thermal cracks across the road every dozen metres or so, some sealed with tar, and a
           // crack that follows the centre joint in places. They fade before they could shimmer.
@@ -306,15 +307,36 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
           if (terrainVariant < 0.99) surface += (1.0 - terrainVariant) * sampleSurface(surfacePattern, topUV, sideX, sideZ, projection);
           if (terrainVariant > 0.01) surface += terrainVariant * sampleSurface(surfaceVariant, topUV, sideX, sideZ, projection);
           float sandWeight = 1.0 - dot(surfaceMix, vec3(1.0));
-          float detail = dot(vec4(surfaceMix, sandWeight), vec4(surface.b, surface.g, surface.a, surface.r));
+          // Wind ripples lie on level sand only: on a mountainside they would be stretched across the
+          // slope, so there the sand keeps just a faint, even grain.
+          float sandDetail = mix(0.5 + 0.25 * (surface.g - 0.5), surface.r, smoothstep(0.8, 0.95, normalize(terrainNormal).y));
+          float detail = dot(vec4(surfaceMix, sandWeight), vec4(surface.b, surface.g, surface.a, sandDetail));
           float strength = 1.0 - smoothstep(100.0, ${TERRAIN_DETAIL_END}.0, length(vViewPosition));
           diffuseColor.rgb *= mix(1.0, 0.64 + 0.69 * detail, strength);
+          // The same patterns again at about eight times the scale, on rock and stony ground only:
+          // beds and blocks a few metres across on the faces beside a mountain road, and patches
+          // of scree on its slopes, where the fine detail alone would leave them smooth.
+          float macroWeight = (surfaceMix.x + 0.55 * surfaceMix.y) * (1.0 - smoothstep(250.0, ${TERRAIN_DETAIL_END}.0, length(vViewPosition)));
+          if (macroWeight > 0.02) {
+            SurfaceUV macroTop = surfaceUV(terrainWorld.xz * 0.021);
+            SurfaceUV macroX = surfaceUV(terrainWorld.zy * vec2(0.024, 0.06));
+            SurfaceUV macroZ = surfaceUV(terrainWorld.xy * vec2(0.024, 0.06));
+            vec4 macro = terrainVariant < 0.5
+              ? sampleSurface(surfaceVariant, macroTop, macroX, macroZ, projection)
+              : sampleSurface(surfacePattern, macroTop, macroX, macroZ, projection);
+            float macroDetail = (surfaceMix.x * macro.b + 0.55 * surfaceMix.y * macro.g) / max(surfaceMix.x + 0.55 * surfaceMix.y, 1e-3);
+            diffuseColor.rgb *= mix(1.0, 0.6 + 0.8 * macroDetail, macroWeight);
+          }
         `)
         .replace('#include <normal_fragment_maps>', `
           #include <normal_fragment_maps>
           // A little surface relief on the rock and gravel without a separate normal texture.
           float microHeight = (detail - 0.5) * strength * (1.0 - terrainLod) *
             dot(surfaceMix, vec3(0.12, 0.07, 0.02));
+          // Once a pixel spans many texels (far off, or a slope seen edge-on), the slope of the detail
+          // differs from one 2x2 pixel block to the next and the relief turns into a checkered shimmer.
+          vec3 footprint = fwidth(terrainWorld);
+          microHeight *= 1.0 - smoothstep(0.03, 0.16, max(footprint.x, max(footprint.y, footprint.z)));
           vec3 east = dFdx(-vViewPosition);
           vec3 north = dFdy(-vViewPosition);
           vec3 gradX = cross(north, normal);

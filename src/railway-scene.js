@@ -1,6 +1,6 @@
-import { bridgePoint, masonryArch, throughTruss } from './bridge-structures.js?v=rail-cascade-1';
+import { bridgePoint, masonryArch, throughTruss } from './bridge-structures.js?v=rail-merge-1';
 import * as THREE from 'three';
-import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE, stationPlatformSide } from './railway-layout.js?v=rail-cascade-1';
+import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE, stationPlatformSide } from './railway-layout.js?v=rail-merge-1';
 
 const SECTION_LENGTH = 230;
 const SLEEPER_SPACING = 0.72;

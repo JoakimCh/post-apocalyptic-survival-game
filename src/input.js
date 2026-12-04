@@ -1,5 +1,5 @@
-import { createGamepadControls } from './gamepad-controls.js?v=rail-cascade-1';
-import { createTouchStick } from './touch-stick.js?v=rail-cascade-1';
+import { createGamepadControls } from './gamepad-controls.js?v=rail-merge-1';
+import { createTouchStick } from './touch-stick.js?v=rail-merge-1';
 
 const MOVEMENT_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE',
