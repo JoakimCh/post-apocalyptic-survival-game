@@ -1,4 +1,4 @@
-import { PRESETS } from './world-time.js?v=rivers-8';
+import { PRESETS } from './world-time.js?v=rivers-9';
 
 export const MIN_DRAW_RADIUS = 2;
 export const MAX_DRAW_RADIUS = 24;

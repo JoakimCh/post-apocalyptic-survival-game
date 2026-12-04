@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { heightAt } from './terrain.js?v=rivers-8';
-import { railSpan } from './road-vehicles.js?v=rivers-8';
-import { riverBridges } from './river-bridge.js?v=rivers-8';
+import { heightAt } from './terrain.js?v=rivers-9';
+import { railSpan } from './road-vehicles.js?v=rivers-9';
+import { riverBridges } from './river-bridge.js?v=rivers-9';
 
 export function addRiverBridges(scene, seed) {
   const bridges = riverBridges(seed);

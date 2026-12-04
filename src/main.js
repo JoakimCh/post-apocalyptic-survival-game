@@ -1,52 +1,52 @@
-import { addRiverBridges } from './river-bridge-model.js?v=rivers-8';
-import { createCityLighting } from './city-lighting.js?v=rivers-8';
-import { createCityLampUniforms } from './city-lamps.js?v=rivers-8';
-import { cityGallery } from './city-gallery.js?v=rivers-8';
-import { Foreground } from './foreground.js?v=rivers-8';
-import { createCarHeadlights } from './car-headlights.js?v=rivers-8';
-import { createWorldDefinition } from './world-definition.js?v=rivers-8';
-import { createWorldMap } from './world-map.js?v=rivers-8';
-import { createRoadsideModels } from './roadside-models.js?v=rivers-8';
-import { roadsideStopAt } from './roadside-sites.js?v=rivers-8';
-import { createMosaicWater } from './mosaic-features.js?v=rivers-8';
+import { addRiverBridges } from './river-bridge-model.js?v=rivers-9';
+import { createCityLighting } from './city-lighting.js?v=rivers-9';
+import { createCityLampUniforms } from './city-lamps.js?v=rivers-9';
+import { cityGallery } from './city-gallery.js?v=rivers-9';
+import { Foreground } from './foreground.js?v=rivers-9';
+import { createCarHeadlights } from './car-headlights.js?v=rivers-9';
+import { createWorldDefinition } from './world-definition.js?v=rivers-9';
+import { createWorldMap } from './world-map.js?v=rivers-9';
+import { createRoadsideModels } from './roadside-models.js?v=rivers-9';
+import { roadsideStopAt } from './roadside-sites.js?v=rivers-9';
+import { createMosaicWater } from './mosaic-features.js?v=rivers-9';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=rivers-8';
-import { createTerrainMaterials } from './surface.js?v=rivers-8';
-import { createVegetation } from './vegetation.js?v=rivers-8';
-import { createAtmosphere } from './sky.js?v=rivers-8';
-import { createDistantTerrain } from './distant-terrain.js?v=rivers-8';
-import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=rivers-8';
-import { advanceCar, parkedCar } from './road-vehicles.js?v=rivers-8';
-import { createVehicleModels } from './vehicle-models.js?v=rivers-8';
-import { createCarAudio } from './car-audio.js?v=rivers-8';
-import { createDrivetrain } from './drivetrain.js?v=rivers-8';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=rivers-8';
-import { createTerrainScene } from './terrain-scene.js?v=rivers-8';
-import { createExplorerInput } from './input.js?v=rivers-8';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=rivers-8';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=rivers-8';
-import { createBlobShadow } from './blob-shadows.js?v=rivers-8';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=rivers-8';
-import { createSurvivor } from './survivor-model.js?v=rivers-8';
-import { createSurvivorAnimator } from './survivor-animation.js?v=rivers-8';
-import { createSurvivorController } from './survivor-controller.js?v=rivers-8';
-import { createDog } from './dog-model.js?v=rivers-8';
-import { createDogAnimator } from './dog-animation.js?v=rivers-8';
-import { createDogController } from './dog-controller.js?v=rivers-8';
-import { createSkeletons } from './skeletons.js?v=rivers-8';
-import { createScavengerBirds } from './scavenger-birds.js?v=rivers-8';
-import { createTumbleweeds } from './tumbleweeds.js?v=rivers-8';
-import { createTyreMarks } from './tyre-marks.js?v=rivers-8';
-import { createCarDust } from './car-dust.js?v=rivers-8';
-import { createTreeImpostors } from './tree-impostors.js?v=rivers-8';
-import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=rivers-8';
-import { findCarSpot } from './car-summon.js?v=rivers-8';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=rivers-8';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=rivers-8';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=rivers-9';
+import { createTerrainMaterials } from './surface.js?v=rivers-9';
+import { createVegetation } from './vegetation.js?v=rivers-9';
+import { createAtmosphere } from './sky.js?v=rivers-9';
+import { createDistantTerrain } from './distant-terrain.js?v=rivers-9';
+import { clockLabel, hourOfDay, REAL_MS_PER_DAY } from './world-time.js?v=rivers-9';
+import { advanceCar, parkedCar } from './road-vehicles.js?v=rivers-9';
+import { createVehicleModels } from './vehicle-models.js?v=rivers-9';
+import { createCarAudio } from './car-audio.js?v=rivers-9';
+import { createDrivetrain } from './drivetrain.js?v=rivers-9';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=rivers-9';
+import { createTerrainScene } from './terrain-scene.js?v=rivers-9';
+import { createExplorerInput } from './input.js?v=rivers-9';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=rivers-9';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=rivers-9';
+import { createBlobShadow } from './blob-shadows.js?v=rivers-9';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=rivers-9';
+import { createSurvivor } from './survivor-model.js?v=rivers-9';
+import { createSurvivorAnimator } from './survivor-animation.js?v=rivers-9';
+import { createSurvivorController } from './survivor-controller.js?v=rivers-9';
+import { createDog } from './dog-model.js?v=rivers-9';
+import { createDogAnimator } from './dog-animation.js?v=rivers-9';
+import { createDogController } from './dog-controller.js?v=rivers-9';
+import { createSkeletons } from './skeletons.js?v=rivers-9';
+import { createScavengerBirds } from './scavenger-birds.js?v=rivers-9';
+import { createTumbleweeds } from './tumbleweeds.js?v=rivers-9';
+import { createTyreMarks } from './tyre-marks.js?v=rivers-9';
+import { createCarDust } from './car-dust.js?v=rivers-9';
+import { createTreeImpostors } from './tree-impostors.js?v=rivers-9';
+import { applyLantern, createLanternModel, lanternStrength } from './lantern.js?v=rivers-9';
+import { findCarSpot } from './car-summon.js?v=rivers-9';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=rivers-9';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=rivers-9';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=rivers-8';
+} from './explorer-url.js?v=rivers-9';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -189,8 +189,8 @@ function start() {
   let carGreen = 0;
   let nextGreen = 0;
   let lastCar = null;
-  // The birds' own clock, which stops while a photo is framed.
-  let birdTime = 0;
+  // Wildlife and water motion pause while a photo is framed.
+  let ambientTime = 0;
   const vehicleModel = createVehicleModels();
   let terrain;
   try {
@@ -289,10 +289,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=rivers-8');
+    vehiclePhysics = await import('./rapier-driving.js?v=rivers-9');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=rivers-8');
-    const { plantColliders } = await import('./plant-colliders.js?v=rivers-8');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=rivers-9');
+    const { plantColliders } = await import('./plant-colliders.js?v=rivers-9');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -1400,13 +1400,13 @@ function start() {
     const windTime = flight?.cityLighting ? flight.run.progress(now) * flight.run.durationMs : now;
     updateVegetation.setWind(windTime / 1000, graphics.sway ? 1 : 0);
     skeletons.update(x, z, graphics.wildlife ? effectiveObjectDistance : 0, groundAt, now);
-    if (!inPhoto() && !paused) birdTime += frameMs / 1000;
-    birds.update(x, z, birdTime, graphics.wildlife);
+    if (!inPhoto() && !paused) ambientTime += frameMs / 1000;
+    birds.update(x, z, ambientTime, graphics.wildlife);
     tumbleweeds.update(x, z, inPhoto() || paused ? 0 : delta, windTime / 1000, groundAt, graphics.wildlife);
     carShadow.place({ x: car.x, y: carMesh.position.y + 0.3, z: car.z, yaw: car.yaw, ground: groundAt,
       enabled: graphics.shadows && carMesh.visible });
     distantTerrain.update(x, z);
-    updateMosaicWater(x, z, birdTime);
+    updateMosaicWater(x, z, ambientTime);
     if (!flight && !inPhoto()) map.update(now);
     const worldHour = flight?.hour ?? worldHourAt(now);
     const sunY = updateAtmosphere(worldHour, flight ? 'clear' : weather.value, camera);

@@ -1,8 +1,8 @@
-import { riverPlans } from './river-plan.js?v=rivers-8';
+import { riverPlans } from './river-plan.js?v=rivers-9';
 import * as THREE from 'three';
-import { DISTRICT_SIZE, mosaicDistrictAt } from './mosaic-layout.js?v=rivers-8';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=rivers-8';
-import { createWaterMaterial } from './water-material.js?v=rivers-8';
+import { DISTRICT_SIZE, mosaicDistrictAt } from './mosaic-layout.js?v=rivers-9';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=rivers-9';
+import { createWaterMaterial } from './water-material.js?v=rivers-9';
 
 function reservoirMesh(lake, seed, material) {
   const segments = 72;

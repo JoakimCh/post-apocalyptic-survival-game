@@ -1,8 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CACTUS, LEAFY_TREE, ROCK, SNAG } from './vegetation-data.js?v=rivers-8';
-import { leafyTrunk } from './leafy-plants.js?v=rivers-8';
-import { rockShape } from './vegetation.js?v=rivers-8';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=rivers-8';
+import { CACTUS, LEAFY_TREE, ROCK, SNAG } from './vegetation-data.js?v=rivers-9';
+import { leafyTrunk } from './leafy-plants.js?v=rivers-9';
+import { rockShape } from './vegetation.js?v=rivers-9';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=rivers-9';
 
 // Solid plants for the physics world: boulders as convex hulls he can climb, and upright
 // capsules for tree trunks (dead and living) and cactus stems. Shrubs, bushes and small pebbles stay walk-through.

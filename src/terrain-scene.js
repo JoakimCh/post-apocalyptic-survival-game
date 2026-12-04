@@ -1,14 +1,14 @@
-import { bridgeDeckHeight, bridgeDecksForChunk, riverBridges } from './river-bridge.js?v=rivers-8';
-import { galleryPropColliders } from './city-gallery.js?v=rivers-8';
-import { createCityStreet } from './city-street.js?v=rivers-8';
+import { bridgeDeckHeight, bridgeDecksForChunk, riverBridges } from './river-bridge.js?v=rivers-9';
+import { galleryPropColliders } from './city-gallery.js?v=rivers-9';
+import { createCityStreet } from './city-street.js?v=rivers-9';
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=rivers-8';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=rivers-8';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight, regionAtWorld } from './terrain.js?v=rivers-8';
-import { ChunkStream } from './stream.js?v=rivers-8';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=rivers-8';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=rivers-9';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=rivers-9';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight, regionAtWorld } from './terrain.js?v=rivers-9';
+import { ChunkStream } from './stream.js?v=rivers-9';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=rivers-9';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=rivers-8', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=rivers-9', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.

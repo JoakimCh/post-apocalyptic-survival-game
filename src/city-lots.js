@@ -1,5 +1,5 @@
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=rivers-8';
-import { worldCities } from './world-definition.js?v=rivers-8';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=rivers-9';
+import { worldCities } from './world-definition.js?v=rivers-9';
 
 // Lots and buildings along each settlement's streets (step 3 of docs/city-plan.md). Worker-safe.
 //

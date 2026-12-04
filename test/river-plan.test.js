@@ -140,3 +140,51 @@ test('a generated river can take over a highway while leaving a connected detour
   assert.deepEqual(route.at(-1), end);
   assert.ok(route.some(point => point.u !== lane));
 });
+
+test('an east–west channel keeps its north–south bridges and its road detour connected', async () => {
+  await loadRapier();
+  const seed = 3;
+  const world = createWorldDefinition(seed);
+  const river = riverPlans(seed).find(r => r.closedRoad?.acrossX);
+  const { lane, start } = river.closedRoad;
+  const first = { u: start, v: lane };
+  const last = { u: start + 1, v: lane };
+  assert.equal(mosaicRoadOpen(start + 0.5, lane, true, seed), false);
+  const route = planRoadRoute(nearestRoad(first, seed), waypointRoads(last, seed), seed);
+  assert.deepEqual(route.at(-1), last);
+  assert.ok(route.some(point => point.v !== lane));
+
+  const bridge = riverBridges(seed).find(b => !b.acrossX && river.crossings.some(crossing => crossing.lane === b.lane));
+  assert.ok(mosaicRoadOpen(bridge.u, bridge.v, false, seed));
+  assert.ok(terrainAt(bridge.center.x, bridge.center.z, seed, world).submerged);
+  const cx = Math.floor(bridge.center.x / CHUNK_SIZE);
+  const cz = Math.floor(bridge.center.z / CHUNK_SIZE);
+  const { positions } = buildChunk(cx, cz, seed, false, world);
+  const chunks = new Map([[`${cx},${cz}`, {
+    x: cx * CHUNK_SIZE, z: cz * CHUNK_SIZE, positions, bridgeDecks: [bridge],
+  }]]);
+  const physics = createPhysicsWorld({ origin: bridge.center });
+  try {
+    physics.sync([bridge.center], chunks);
+    physics.step(PHYSICS_STEP);
+    const hit = physics.castDown(bridge.center.x, bridge.level + 2, bridge.center.z, 15);
+    assert.ok(hit && Math.abs(hit.y - bridge.level) < 0.02);
+  } finally {
+    physics.dispose();
+  }
+});
+
+test('high bridge decks use room in the valley for longer approaches', () => {
+  const seed = 105;
+  const world = createWorldDefinition(seed);
+  const bridge = riverBridges(seed).find(bridge => bridge.acrossX && bridge.lane === 3 && bridge.u < 0);
+  assert.ok(bridge.approach > 125);
+  let previous;
+  for (let step = -bridge.halfSpan - bridge.approach; step <= bridge.halfSpan + bridge.approach; step += 2) {
+    const { x, z } = worldAtRegion(bridge.u + step / REGION_SIZE, bridge.v, seed);
+    const ground = terrainAt(x, z, seed, world);
+    const y = bridgeDeckHeight(bridge.u + step / REGION_SIZE, bridge.v, seed) ?? ground.height;
+    if (previous) assert.ok(Math.abs(y - previous.y) < 0.235 * Math.hypot(x - previous.x, z - previous.z));
+    previous = { x, z, y };
+  }
+});

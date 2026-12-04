@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { CHUNK_SIZE } from './terrain.js?v=rivers-8';
-import { tubeGeometry } from './plant-mesh.js?v=rivers-8';
-import { plantShape } from './vegetation-shapes.js?v=rivers-8';
-import { leafyGeometry } from './leafy-plants.js?v=rivers-8';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=rivers-8';
-import { LEAFY_TREE, SNAG } from './vegetation-data.js?v=rivers-8';
+import { CHUNK_SIZE } from './terrain.js?v=rivers-9';
+import { tubeGeometry } from './plant-mesh.js?v=rivers-9';
+import { plantShape } from './vegetation-shapes.js?v=rivers-9';
+import { leafyGeometry } from './leafy-plants.js?v=rivers-9';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=rivers-9';
+import { LEAFY_TREE, SNAG } from './vegetation-data.js?v=rivers-9';
 
 // Distant trees as flat stand-ins ("impostors"): a picture of each tree variant, rendered once
 // into a small atlas, drawn on a card that turns to face the camera. They take over from the
