@@ -10,7 +10,7 @@ There are three kinds (`world-definition.js`). Each one is a record with a profi
 - **Junction towns** (`kind: 'junction'`). These sit where three or four highways cross, at the corner of four cells. Each open highway is an arm with short side streets, like four small hamlets around the crossing.
 - **Cities** (`planCity`). Only the big ones keep a Mosaic cell of their own, with a street grid in the middle and spokes out to the highways. A state has one or two.
 
-Each state has its cities and a few towns. Up to 32 more towns are scattered through the open country around the states, about two cells apart. Towns stay off cells with a reservoir, a mountain pass or a ridge road, and away from the starting area.
+Each state has its cities and a few towns. Up to 32 more towns are scattered through the open country around and between the states, about two cells apart, so the long stretches between states are mostly empty. Towns stay off cells with a reservoir, a mountain pass or a ridge road, and away from the starting area.
 
 - **Ground.** Most settlements keep the shape of the land (`ground: 'natural'`). The hills are softened by about 40% through town, and the highway's rolling hills settle out. Streets still cut level across like the highways. About one city in three levels a flat shelf for itself (`ground: 'levelled'`), as all cities did before. Towns are always natural.
 - **Finding the settlement at a point.** `citiesNear(world, u, v)` indexes settlements by the cells their streets and edge reach, so the terrain checks only the few nearby. A town that spans four cells is found from each of them.
