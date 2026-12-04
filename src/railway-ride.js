@@ -1,4 +1,4 @@
-import { railPose } from './railway-layout.js?v=railway-1';
+import { railPose } from './railway-layout.js?v=railway-2';
 
 const CRUISE_SPEED = 24;
 const ACCELERATION = 0.72;
@@ -31,7 +31,11 @@ export function createRailwayRide(plan) {
       else {
         const distance = Math.abs(s - target.s);
         const brakingSpeed = Math.sqrt(2 * BRAKING * distance);
-        const desired = Math.min(CRUISE_SPEED, Math.max(1, brakingSpeed));
+        let desired = Math.min(CRUISE_SPEED, Math.max(1, brakingSpeed), railPose(points, s).speedLimit);
+        for (let ahead = 20; ahead <= 240 && ahead < distance; ahead += 20) {
+          const restriction = railPose(points, s + direction * ahead).speedLimit;
+          desired = Math.min(desired, Math.sqrt(restriction ** 2 + 2 * BRAKING * ahead));
+        }
         speed = Math.max(speed - dt * BRAKING, Math.min(desired, speed + dt * ACCELERATION));
         const travel = speed * dt;
         if (travel >= distance && dt > 0) {

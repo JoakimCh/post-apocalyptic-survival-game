@@ -1,14 +1,22 @@
-import { RIVER_HALF_WIDTH, riverPlans } from './river-plan.js?v=railway-1';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=railway-1';
-import { ridgeRoadPlan } from './ridge-road.js?v=railway-1';
-import { REGION_SIZE, worldAtRegion } from './terrain.js?v=railway-1';
+import { RIVER_HALF_WIDTH, riverPlans } from './river-plan.js?v=railway-2';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=railway-2';
+import { ridgeRoadPlan } from './ridge-road.js?v=railway-2';
+import { REGION_SIZE, worldAtRegion } from './terrain.js?v=railway-2';
 
 const RANGE = 675;
 const GOLD = '#ffc96e';
 
-export function createMinimap(canvas, seed, gallery) {
+export function createMinimap(canvas, seed, gallery, railway) {
   const ctx = canvas.getContext('2d');
   const geometry = new Map();
+  const tracks = [];
+  for (let start = 0; start < (railway?.points.length ?? 0) - 1; start += 48) {
+    const points = railway.points.slice(start, start + 49);
+    tracks.push({ points,
+      left: Math.min(...points.map(p => p.x)), right: Math.max(...points.map(p => p.x)),
+      top: Math.min(...points.map(p => p.z)), bottom: Math.max(...points.map(p => p.z)),
+    });
+  }
   const world = point => worldAtRegion(point.u, point.v, seed);
   function cached(key, build) {
     if (geometry.has(key)) return geometry.get(key);
@@ -116,6 +124,24 @@ export function createMinimap(canvas, seed, gallery) {
         ]);
         ctx.closePath();
         ctx.fill();
+      }
+    }
+
+    if (tracks.length) {
+      ctx.beginPath();
+      for (const track of tracks) {
+        if (track.left > player.x + range || track.right < player.x - range ||
+            track.top > player.z + range || track.bottom < player.z - range) continue;
+        trace(track.points);
+      }
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#dd987a';
+      ctx.stroke();
+      ctx.fillStyle = '#f0b69b';
+      for (const station of railway.stations) {
+        if (Math.hypot(player.x - station.x, player.z - station.z) > range) continue;
+        const { x, y } = project(station);
+        ctx.fillRect(x - 2.5, y - 2.5, 5, 5);
       }
     }
 

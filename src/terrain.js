@@ -1,17 +1,17 @@
-import { railwayAt } from './railway-layout.js?v=railway-1';
-import { railGround } from './railway-terrain.js?v=railway-1';
-import { bridgeAtRegion } from './river-bridge.js?v=railway-1';
-import { riverAt, riverClosesRoad } from './river-plan.js?v=railway-1';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=railway-1';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=railway-1';
-import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=railway-1';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadEnvelopeAt, ridgeRoadPlan } from './ridge-road.js?v=railway-1';
-import { pointToStreet } from './city-plan.js?v=railway-1';
-import { citiesNear } from './world-definition.js?v=railway-1';
+import { railwayAt } from './railway-layout.js?v=railway-2';
+import { railGround } from './railway-terrain.js?v=railway-2';
+import { bridgeAtRegion } from './river-bridge.js?v=railway-2';
+import { riverAt, riverClosesRoad } from './river-plan.js?v=railway-2';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=railway-2';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=railway-2';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=railway-2';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadEnvelopeAt, ridgeRoadPlan } from './ridge-road.js?v=railway-2';
+import { pointToStreet } from './city-plan.js?v=railway-2';
+import { citiesNear } from './world-definition.js?v=railway-2';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
-export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=railway-1';
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=railway-2';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;

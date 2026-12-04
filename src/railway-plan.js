@@ -1,6 +1,6 @@
-import { railwayIndex } from './railway-layout.js?v=railway-1';
-import { CHUNK_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=railway-1';
-import { worldCities } from './world-definition.js?v=railway-1';
+import { railwayIndex } from './railway-layout.js?v=railway-2';
+import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=railway-2';
+import { worldCities } from './world-definition.js?v=railway-2';
 
 const PLATFORM_HALF = 58;
 export const RAIL_MAX_GRADE = 0.025;
@@ -263,6 +263,7 @@ function setProfile(points, sample, stations) {
     point.y = heights[i];
     const cut = ground.height - point.y;
     point.crossing = ground.roadDistance < 6.5 && !ground.submerged && cut < 5.8 && cut > -4.6;
+    point.wet = ground.submerged;
     point.bridge = !point.crossing && !point.station && (ground.submerged || point.y > ground.height + 4.6);
   }
   // Keep wet spans supported at both ends, including narrow rivers between samples.
@@ -284,20 +285,40 @@ function setProfile(points, sample, stations) {
   for (let i = 0; i < terrain.length; i++) {
     const road = terrain[i];
     if (road.roadDistance >= 4.5 || road.height - points[i].y < 5.8 || points[i].bridge || points[i].station) continue;
-    if (tunnels.some(tunnel => i >= tunnel.first && i <= tunnel.last)) continue;
+    if (tunnels.some(tunnel => points[i].s > tunnel.start + 16 && points[i].s < tunnel.end - 16)) continue;
     let first = i, last = i;
     while (first > 0 && points[i].s - points[first].s < 20) first--;
     while (last < points.length - 1 && points[last].s - points[i].s < 20) last++;
-    if (tunnels.some(tunnel => first <= tunnel.last + 4 && last >= tunnel.first - 4)) continue;
     tunnels.push({ start: points[first].s, end: points[last].s, first, last });
   }
   tunnels.sort((a, b) => a.start - b.start);
+  const merged = [];
   for (const tunnel of tunnels) {
+    const previous = merged.at(-1);
+    if (previous && tunnel.start < previous.end + 18) {
+      previous.end = Math.max(previous.end, tunnel.end);
+      previous.last = Math.max(previous.last, tunnel.last);
+    } else merged.push(tunnel);
+  }
+  for (const tunnel of merged) {
     const { first: start, last: end } = tunnel;
     for (let k = Math.max(0, start - 3); k <= Math.min(points.length - 1, end + 3); k++) {
       points[k].bore = tunnel;
-      points[k].crossing = false;
+      if (k >= start && k <= end) points[k].crossing = false;
     }
+  }
+  for (const [i, point] of points.entries()) {
+    // Blend into the crossing over the approaches and avoid imposing a rail grade on parallel roads.
+    let distanceToCrossing = Infinity;
+    for (let j = Math.max(0, i - 7); j <= Math.min(points.length - 1, i + 7); j++) {
+      if (points[j].crossing) distanceToCrossing = Math.min(distanceToCrossing, Math.abs(points[j].s - point.s));
+    }
+    point.crossingBlend = Math.max(0, 1 - distanceToCrossing / 32);
+    const a = points[Math.max(0, i - 2)], b = points[Math.min(points.length - 1, i + 2)];
+    const dx = point.x - a.x, dz = point.z - a.z, ex = b.x - point.x, ez = b.z - point.z;
+    const angle = Math.abs(Math.atan2(dx * ez - dz * ex, dx * ex + dz * ez));
+    const radius = (b.s - a.s) / 2 / Math.max(0.0001, angle);
+    point.speedLimit = Math.max(7, Math.min(24, Math.sqrt(0.8 * radius), point.bore ? 20 : 24));
   }
   for (const station of stations) {
     const at = points.filter(point => point.station === station.id);
@@ -308,7 +329,7 @@ function setProfile(points, sample, stations) {
     station.y = middle.y;
     station.yaw = Math.atan2(at.at(-1).x - at[0].x, at.at(-1).z - at[0].z);
   }
-  return tunnels;
+  return merged;
 }
 
 export function planRailway(world) {
@@ -348,5 +369,21 @@ export function planRailway(world) {
       portalTiles.add(`${Math.floor((point.x + dx) / CHUNK_SIZE)},${Math.floor((point.z + dz) / CHUNK_SIZE)}`);
     }
   }
-  return { stations, points, tunnels, portalTiles, tiles: railwayIndex(points), length: points.at(-1).s };
+  const crossings = [];
+  for (let i = 0; i < points.length; i++) {
+    if (!points[i].crossing) continue;
+    let best = points[i], land = sample(best);
+    while (points[i + 1]?.crossing) {
+      const next = points[++i], ground = sample(next);
+      if (ground.roadDistance < land.roadDistance) { best = next; land = ground; }
+    }
+    if (land.street || land.roadDistance > 3.1 || !land.openU && !land.openV) continue;
+    const { u, v, openU, openV } = land;
+    const acrossX = openV && (!openU || Math.abs(v - Math.round(v)) < Math.abs(u - Math.round(u)));
+    const du = acrossX ? 12 / REGION_SIZE : 0, dv = acrossX ? 0 : 12 / REGION_SIZE;
+    const center = worldAtRegion(acrossX ? u : Math.round(u), acrossX ? Math.round(v) : v, seed);
+    const ahead = worldAtRegion((acrossX ? u : Math.round(u)) + du, (acrossX ? Math.round(v) : v) + dv, seed);
+    crossings.push({ ...center, yaw: Math.atan2(ahead.x - center.x, ahead.z - center.z) });
+  }
+  return { stations, points, tunnels, crossings, portalTiles, tiles: railwayIndex(points), length: points.at(-1).s };
 }

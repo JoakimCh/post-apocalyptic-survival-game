@@ -518,3 +518,13 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   white-space: nowrap;
   pointer-events: none;
 }
+
+.riding-railway .touch-controls,
+.riding-railway #open-inventory,
+.riding-railway #toggle-flight,
+.riding-railway #toggle-drive,
+.riding-railway #sleep,
+.riding-railway #touch-light,
+.riding-railway #bottom-centre {
+  display: none;
+}

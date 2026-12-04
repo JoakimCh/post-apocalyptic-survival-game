@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE } from './railway-layout.js?v=railway-1';
+import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE } from './railway-layout.js?v=railway-2';
 
 const SECTION_LENGTH = 230;
 const SLEEPER_SPACING = 0.72;
@@ -28,6 +28,7 @@ export function createRailwayScene(scene, plan, heightAt, prepare) {
     gravel: new THREE.MeshLambertMaterial({ color: 0x635b4f, side: THREE.DoubleSide }),
     panels: new THREE.MeshLambertMaterial({ color: 0x817d73, side: THREE.DoubleSide }),
     rails: new THREE.MeshLambertMaterial({ color: 0x958275, side: THREE.DoubleSide }),
+    joints: new THREE.MeshLambertMaterial({ color: 0x766b58, side: THREE.DoubleSide }),
     lining: new THREE.MeshLambertMaterial({ color: 0x5c5145, side: THREE.DoubleSide }),
     boxes: new THREE.MeshLambertMaterial(),
     signs: new THREE.MeshBasicMaterial({ transparent: true }),
@@ -71,34 +72,54 @@ export function createRailwayScene(scene, plan, heightAt, prepare) {
 
   function makeTrack(first, last) {
     const group = new THREE.Group();
-    const ballast = [], rails = [], roadPanels = [], roof = [], boxes = [], sleepers = [];
+    const ballast = [], rails = [], roadPanels = [], roof = [], joints = [], boxes = [], sleepers = [];
     for (let i = first + 1; i <= last; i++) {
       const a = planes[i - 1], b = planes[i];
       const bedProfile = point => point.crossing
-        ? [[-2.05, 0.026], [-1.6, 0.026], [1.6, 0.026], [2.05, 0.026]]
+        ? [[-2.05, 0.082], [-1.6, 0.082], [1.6, 0.082], [2.05, 0.082]]
         : [[-RAIL_BED_HALF_WIDTH, point.bridge ? -0.8 : -0.21], [-1.6, 0.018], [1.6, 0.018],
           [RAIL_BED_HALF_WIDTH, point.bridge ? -0.8 : -0.21]];
       const crossing = a.crossing || b.crossing;
       addRibbon(crossing ? roadPanels : ballast, a, b, bedProfile(a), bedProfile(b));
       if (a.bridge && b.bridge) {
         for (const side of [-1, 1]) {
-          const edge = side * 3.05;
-          addRibbon(rails, a, b, [[edge, -0.62], [edge, 0.95], [edge + side * 0.1, 0.95]]);
+          const edge = side * 2.93;
+          addRibbon(rails, a, b, [[edge, -0.62], [edge, 0.78], [edge + side * 0.16, 0.78]]);
+          if (a.wet || b.wet) {
+            addRibbon(rails, a, b, [[edge + side * 0.15, 1.95], [edge, 1.95], [edge, 2.15]]);
+            const top = position(a, edge, 2.04), foot = position(b, edge, 0.34);
+            const span = Math.hypot(foot.x - top.x, foot.z - top.z);
+            boxes.push({ x: (top.x + foot.x) * 0.5, y: (top.y + foot.y) * 0.5, z: (top.z + foot.z) * 0.5,
+              yaw: Math.atan2(foot.x - top.x, foot.z - top.z), pitch: Math.atan2(top.y - foot.y, span),
+              w: 0.18, h: 0.24, d: Math.hypot(span, top.y - foot.y), color: 0x554a44 });
+            boxes.push({ ...position(b, edge, 1.26), w: 0.19, h: 1.9, d: 0.24, color: 0x64564c });
+          }
         }
       }
       for (const side of [-1, 1]) {
         const offset = side * RAIL_GAUGE / 2;
         const railProfile = point => point.crossing
-          ? [[offset - 0.04, 0.038], [offset - 0.036, 0.046], [offset + 0.036, 0.046], [offset + 0.04, 0.038]]
+          ? [[offset - 0.062, 0.092], [offset - 0.045, 0.118], [offset + 0.045, 0.118], [offset + 0.062, 0.092]]
           : [[offset - 0.042, 0.11], [offset - 0.035, 0.245], [offset + 0.035, 0.245], [offset + 0.042, 0.11]];
         addRibbon(rails, a, b, railProfile(a), railProfile(b));
       }
-      if (a.bore && a.s >= a.bore.start - 4 && b.s <= a.bore.end + 4) addRibbon(roof, a, b, lining);
+      if (a.bore && a.s >= a.bore.start - 4 && b.s <= a.bore.end + 4) {
+        addRibbon(roof, a, b, lining);
+        const frame = Math.floor(a.s / 13.5) * 13.5 + 13.5;
+        if (frame < b.s) {
+          const lip = lining.map(([x, y]) => [x * 0.982, y * 0.99]);
+          addRibbon(joints, pose(frame - 0.08), pose(frame + 0.09), lip);
+          const at = pose(frame);
+          for (const side of [-1, 1]) {
+            boxes.push({ ...position(at, side * 3.61, 0.9), w: 0.1, h: 0.12, d: 0.36, color: 0x9a8058 });
+          }
+        }
+      }
       if (a.bridge && b.bridge && Math.floor(a.s / 24) !== Math.floor(b.s / 24)) {
         const ground = heightAt(b.x, b.z);
         const height = b.y - ground;
         if (height > 1) {
-          boxes.push({ ...position(b, 0, -height / 2), w: 2.45, h: height, d: 1.55, color: 0x887e6d },
+          boxes.push({ ...position(b, 0, -height / 2), w: 3.1, h: height, d: 2.1, color: 0x887e6d },
             { ...position(b, 0, -0.85), w: 5.05, h: 0.55, d: 2.3, color: 0x9b8e75 });
         }
       }
@@ -116,6 +137,7 @@ export function createRailwayScene(scene, plan, heightAt, prepare) {
     if (roadPanels.length) group.add(mesh(roadPanels, materials.panels));
     if (rails.length) group.add(mesh(rails, materials.rails));
     if (roof.length) group.add(mesh(roof, materials.lining));
+    if (joints.length) group.add(mesh(joints, materials.joints));
     addBoxes(group, boxes);
     return { group, sleepers: addBoxes(group, sleepers) };
   }
@@ -159,6 +181,27 @@ export function createRailwayScene(scene, plan, heightAt, prepare) {
     }
   }
 
+  function crossingSigns(crossing) {
+    const group = new THREE.Group();
+    const boxes = [];
+    for (const approach of [-1, 1]) {
+      const side = 7.1 * approach;
+      const along = 11 * approach;
+      const x = crossing.x + Math.cos(crossing.yaw) * side + Math.sin(crossing.yaw) * along;
+      const z = crossing.z - Math.sin(crossing.yaw) * side + Math.cos(crossing.yaw) * along;
+      const y = heightAt(x, z);
+      boxes.push({ x, y: y + 1.31, z, yaw: crossing.yaw, w: 0.11, h: 2.62, d: 0.13, color: 0x70685b });
+      for (const roll of [-0.58, 0.58]) {
+        boxes.push({ x, y: y + 2.56, z, yaw: crossing.yaw, roll, w: 0.94, h: 0.14, d: 0.075, color: 0xc5bba4 });
+      }
+    }
+    addBoxes(group, boxes);
+    return group;
+  }
+  for (const crossing of plan.crossings) sections.push({
+    x: crossing.x, z: crossing.z, build: () => ({ group: crossingSigns(crossing) }), object: null,
+  });
+
   function stationSign(station) {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
@@ -197,6 +240,10 @@ export function createRailwayScene(scene, plan, heightAt, prepare) {
     add(4.75, -0.55, 0, 5.4, 2.55, 88, 0x807a68);
     add(4.65, 0.76, 0, 5.15, 0.17, 88, 0xa49b85);
     add(2.22, 0.86, 0, 0.14, 0.04, 88, 0xb99a58);
+    for (const end of [-1, 1]) {
+      boxes.push({ ...along(4.75, 0.38, end * 46.5), pitch: end * 0.155,
+        w: 5.06, h: 0.18, d: 5.06, color: 0x9a907d });
+    }
     add(9.9, 2.12, -5, 4.8, 4.3, 16, 0x9a8063);
     add(9.9, 4.43, -5, 5.6, 0.45, 17.2, 0x594c42);
     add(5.5, 3.47, -5, 6.9, 0.22, 23, 0x655448);

@@ -1,4 +1,4 @@
-import { RAIL_BED_HALF_WIDTH, railwayAt } from './railway-layout.js?v=railway-1';
+import { RAIL_BED_HALF_WIDTH, railwayAt } from './railway-layout.js?v=railway-2';
 
 const blend = (a, b, t) => {
   const f = Math.max(0, Math.min(1, (t - a) / (b - a)));
@@ -7,13 +7,17 @@ const blend = (a, b, t) => {
 
 export function railGround(hit, height, roadDistance) {
   if (!hit || hit.bridge) return height;
-  if (hit.bore && hit.s >= hit.bore.start && hit.s <= hit.bore.end) return height;
+  if (hit.bore && hit.s >= hit.bore.start && hit.s <= hit.bore.end) {
+    const cover = Math.max(0, hit.y + 6.1 - height);
+    return height + cover * (1 - blend(4.4, 13, hit.distance));
+  }
   const difference = hit.y - height;
-  const reach = hit.crossing ? 16 : Math.min(22, 7 + Math.abs(difference) * 1.4);
+  const crossing = hit.crossingBlend;
+  const reach = Math.min(22, Math.max(7 + Math.abs(difference) * 1.4, 21 * crossing));
   const feather = 1 - blend(RAIL_BED_HALF_WIDTH + 1.9, reach, hit.distance);
   // A crossing is poured flush into the roadway. Preserve a nearby parallel road.
-  const pavement = hit.crossing ? 1 : blend(5, 14, roadDistance);
-  return height + (difference - (hit.crossing ? 0 : 0.19)) * feather * pavement;
+  const pavement = Math.max(crossing, blend(5, 14, roadDistance));
+  return height + (difference - (1 - crossing) * 0.22) * feather * pavement;
 }
 
 // The rectangular portal opening sits between the cut approach and the untouched roof.
