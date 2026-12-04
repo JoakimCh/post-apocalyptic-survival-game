@@ -1,7 +1,7 @@
 // Shared by the regional planner, the terrain workers, and the scene.
 export const RAIL_GAUGE = 1.435;
 export const RAIL_BED_HALF_WIDTH = 2.65;
-export const RAIL_EARTHWORK_REACH = 22;
+export const RAIL_EARTHWORK_REACH = 32;
 const INDEX_SIZE = 128;
 const key = (x, z) => `${Math.floor(x / INDEX_SIZE)},${Math.floor(z / INDEX_SIZE)}`;
 

@@ -1,17 +1,17 @@
-import { railwayAt } from './railway-layout.js?v=lod-1';
-import { railGround } from './railway-terrain.js?v=lod-1';
-import { bridgeAtRegion } from './river-bridge.js?v=lod-1';
-import { RIVER_SURFACE_OVERLAP, riverAt, riverClosesRoad } from './river-plan.js?v=lod-1';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=lod-1';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=lod-1';
-import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=lod-1';
-import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=lod-1';
-import { pointToStreet } from './city-plan.js?v=lod-1';
-import { citiesNear } from './world-definition.js?v=lod-1';
+import { railwayAt } from './railway-layout.js?v=rail-route-2';
+import { railGround } from './railway-terrain.js?v=rail-route-2';
+import { bridgeAtRegion } from './river-bridge.js?v=rail-route-2';
+import { RIVER_SURFACE_OVERLAP, riverAt, riverClosesRoad } from './river-plan.js?v=rail-route-2';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=rail-route-2';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=rail-route-2';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=rail-route-2';
+import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=rail-route-2';
+import { pointToStreet } from './city-plan.js?v=rail-route-2';
+import { citiesNear } from './world-definition.js?v=rail-route-2';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
-export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=lod-1';
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=rail-route-2';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;
@@ -417,7 +417,9 @@ function massifRelief(u, v, massif, seed) {
   const shoulder = Math.exp(-(((along + 0.43) * 2.35) ** 2 + ((across - 0.16) * 2.5) ** 2));
   const folds = noise(u * 6.4, v * 7.1, seed ^ 0x3cf95);
   const height = 0.6 + 0.75 * mountainScale(massif, 2, 2, seed);
-  return massif.relief * (150 + 640 * height * summit + 120 * ridge + 150 * shoulder + 80 * (folds - 0.5));
+  // The summit lake's mountain keeps its old height, which its lake and falls are set into.
+  const peak = massif.summitLake ? 640 : 540;
+  return massif.relief * (150 + peak * height * summit + 120 * ridge + 150 * shoulder + 80 * (folds - 0.5));
 }
 
 // A two-cell range with no road over it: one long crest down the pair, rising to one, two or three
@@ -429,7 +431,7 @@ function ridgeRelief(u, v, ridge, seed) {
   const across = (ridge.alongU ? v - ridge.cellV : u - ridge.cellU) + (ridge.alongU ? warpV : warpU);
   const crestLine = 0.5 + 0.07 * Math.sin(along * 2.2 + ridge.phase);
   const offset = across - crestLine;
-  const height = 220 + 400 * mountainScale(ridge, ridge.alongU ? 2 : 1, ridge.alongU ? 1 : 2, seed);
+  const height = 195 + 335 * mountainScale(ridge, ridge.alongU ? 2 : 1, ridge.alongU ? 1 : 2, seed);
   let peaks = 0;
   for (const peak of ridge.peaks) {
     peaks = Math.max(peaks, peak.height * hornPeak((along - peak.along) * 1.9, (offset - peak.cross) * 3, peak.turn));

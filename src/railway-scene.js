@@ -1,7 +1,7 @@
-import { bridgePoint, masonryArch, throughTruss } from './bridge-structures.js?v=lod-1';
+import { bridgePoint, masonryArch, throughTruss } from './bridge-structures.js?v=rail-route-2';
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE, stationPlatformSide } from './railway-layout.js?v=lod-1';
+import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE, stationPlatformSide } from './railway-layout.js?v=rail-route-2';
 
 const SECTION_LENGTH = 230;
 const SLEEPER_SPACING = 0.72;
@@ -51,7 +51,7 @@ export function createRailwayScene(scene, plan, groundAt, prepare) {
   const materials = {
     masonry: new THREE.MeshLambertMaterial({ color: 0x9d866a, side: THREE.DoubleSide, vertexColors: true }),
     gravel: new THREE.MeshLambertMaterial({ color: 0x635b4f, side: THREE.DoubleSide, vertexColors: true }),
-    panels: new THREE.MeshLambertMaterial({ color: 0x817d73, side: THREE.DoubleSide, vertexColors: true }),
+    panels: new THREE.MeshLambertMaterial({ color: 0x3f3b37, side: THREE.DoubleSide, vertexColors: true }),
     // Years without traffic have rusted the rails brown.
     rails: new THREE.MeshLambertMaterial({ color: 0x86604a, side: THREE.DoubleSide, vertexColors: true }),
     joints: new THREE.MeshLambertMaterial({ color: 0x766b58, side: THREE.DoubleSide, vertexColors: true }),
@@ -161,7 +161,19 @@ export function createRailwayScene(scene, plan, groundAt, prepare) {
     const start = planes[first].s, end = planes[last].s;
     for (let s = Math.ceil(start / SLEEPER_SPACING) * SLEEPER_SPACING; s < end; s += SLEEPER_SPACING) {
       while (planes[segment + 1].s < s) segment++;
-      if (planes[segment].crossing || planes[segment + 1].crossing) continue;
+      if (planes[segment].crossing || planes[segment + 1].crossing) {
+        // A crossing is decked with heavy timber planks, worn grey, laid either side of each rail
+        // with a flangeway left open for the wheels.
+        const n = Math.round(s / SLEEPER_SPACING);
+        const at = pose(s);
+        for (const [offset, width] of [[-1.42, 1.18], [0, 1.25], [1.42, 1.18]]) {
+          const wear = hash(n * 3 + offset + 0.31);
+          const color = new THREE.Color(0x5d5247).lerp(new THREE.Color(0x8a8072), wear);
+          boxes.push({ ...position(at, offset, 0.07), w: width, h: 0.1, d: SLEEPER_SPACING - 0.07,
+            color: color.getHex(), yaw: at.yaw + (hash(n + offset) - 0.5) * 0.012 });
+        }
+        continue;
+      }
       // Old sleepers: weathered to different greys and browns, a few knocked askew or gone.
       const n = Math.round(s / SLEEPER_SPACING);
       const bridge = planes[segment].bridge;
@@ -297,6 +309,18 @@ export function createRailwayScene(scene, plan, groundAt, prepare) {
       for (const roll of [-0.58, 0.58]) {
         boxes.push({ x, y: y + 2.56, z, yaw: crossing.yaw, roll, w: 0.94, h: 0.14, d: 0.075, color: 0xc5bba4 });
       }
+    }
+    // Faded paint on the road: a stop line on each approach and the warning cross before it.
+    const paint = 0xcfc8b4;
+    for (const approach of [-1, 1]) {
+      const mark = (along, side, w, d, turn = 0) => {
+        const x = crossing.x + Math.cos(crossing.yaw) * side + Math.sin(crossing.yaw) * along;
+        const z = crossing.z - Math.sin(crossing.yaw) * side + Math.cos(crossing.yaw) * along;
+        boxes.push({ x, y: groundAt(x, z).height + 0.05, z, yaw: crossing.yaw + turn, w, h: 0.03, d, color: paint });
+      };
+      const lane = -approach * 2.05;
+      mark(approach * 9.5, lane, 3.5, 0.42);
+      for (const turn of [-0.42, 0.42]) mark(approach * 19, lane, 0.32, 5.6, turn);
     }
     addBoxes(group, boxes);
     return group;

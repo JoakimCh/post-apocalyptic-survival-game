@@ -182,7 +182,9 @@ test('the summit lake drains over a major ledge and reaches the downstream road 
   assert.ok(crossing.length > 3);
   const { lip, pool } = river.waterfalls[1];
   assert.ok(lip.level - pool.level > 4);
-  assert.ok(crossing.some(point => Math.hypot(point.x - pool.x, point.z - pool.z) < 145));
+  // The line bridges this river.
+  assert.ok(crossing.some(point =>
+    points.some(course => Math.hypot(point.x - course.x, point.z - course.z) < 40)));
   const current = riverAt(lip.x, lip.z, seed, true);
   assert.ok(current.currentZ > 2.5);
   const lakeCurrent = riverAt(points[0].x, points[0].z, seed, true);

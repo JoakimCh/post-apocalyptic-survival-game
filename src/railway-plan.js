@@ -1,7 +1,7 @@
-import { randomAt } from './terrain-noise.js?v=lod-1';
-import { railPose, railwayIndex } from './railway-layout.js?v=lod-1';
-import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=lod-1';
-import { worldCities } from './world-definition.js?v=lod-1';
+import { randomAt } from './terrain-noise.js?v=rail-route-2';
+import { railPose, railwayIndex } from './railway-layout.js?v=rail-route-2';
+import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=rail-route-2';
+import { worldCities } from './world-definition.js?v=rail-route-2';
 
 const PLATFORM_HALF = 58;
 export const RAIL_MAX_GRADE = 0.025;
@@ -10,6 +10,9 @@ const ROW_STEP = 135;
 const SIDE_STEP = 95;
 const SIDE_BINS = 18;
 const MOVES = [0, -1, 1, -2, 2];
+const ROAD_CROSSING_COST = 900;
+// The line keeps a field's width from a road it runs beside, rather than hugging the shoulder.
+const roadPenalty = roadDistance => 160 * (1 - Math.max(0, Math.min(1, (roadDistance - 14) / 56)));
 const distance = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
 const lerp = (a, b, t) => a + (b - a) * t;
 const pointFrom = (a, dx, dz) => ({ x: a.x + dx, z: a.z + dz });
@@ -121,7 +124,7 @@ function corridor(start, finish, sample, towns, exitDirection) {
       const settlementPenalty = towns.some(town => distance(point, town) < town.shelf.flat) ? 580 : 0;
       const waterPenalty = land.lake && land.submerged ? 4300 : land.submerged ? 75 : 0;
       const landCost = 2.8 * Math.max(0, land.height - elevation - 8) +
-        1.1 * Math.max(0, elevation - land.height - 12) + waterPenalty + settlementPenalty + (land.roadDistance < 18 ? 70 : 0);
+        1.1 * Math.max(0, elevation - land.height - 12) + waterPenalty + settlementPenalty + roadPenalty(land.roadDistance);
       for (const [direction, move] of MOVES.entries()) {
         const prior = side - move;
         if (Math.abs(prior) > SIDE_BINS) continue;
@@ -133,7 +136,10 @@ function corridor(start, finish, sample, towns, exitDirection) {
         const span = distance(from, point);
         const align = row === 1 ? start.tangent : row === rows ? exitDirection : null;
         const headingCost = align ? 600 * (1 - ((point.x - from.x) * align.x + (point.z - from.z) * align.z) / span) : 0;
-        const step = span + landCost + wet + grade + Math.abs(side) * 1.1 + headingCost;
+        // Each highway crossed costs a long detour's worth, so the line crosses only those it
+        // must between two states instead of weaving over the road it follows.
+        const crossings = Math.abs(Math.floor(ground.u) - Math.floor(land.u)) + Math.abs(Math.floor(ground.v) - Math.floor(land.v));
+        const step = span + landCost + wet + grade + Math.abs(side) * 1.1 + headingCost + ROAD_CROSSING_COST * crossings;
         for (const [preceding, previousMove] of MOVES.entries()) {
           const source = id(prior, preceding);
           const score = costs[source] + step + (move - previousMove) ** 2 * 43;
@@ -217,53 +223,83 @@ function setProfile(points, sample, stations) {
     local.sort((a, b) => a - b);
     return ground.submerged ? (ground.waterLevel ?? ground.height) + 4.6 : local[Math.floor(local.length * 0.4)];
   });
-  const required = terrain.map(g => g.submerged ? (g.waterLevel ?? g.height) + 4.4 : -Infinity);
-  const lower = [...required];
-  for (let i = 1; i < points.length; i++) lower[i] = Math.max(lower[i], lower[i - 1] - RAIL_MAX_GRADE * (points[i].s - points[i - 1].s));
-  for (let i = points.length - 2; i >= 0; i--) lower[i] = Math.max(lower[i], lower[i + 1] - RAIL_MAX_GRADE * (points[i + 1].s - points[i].s));
   const stationsById = new Map(stations.map(station => [station.id, station]));
-  const plateau = new Map();
-  for (const [i, point] of points.entries()) {
-    if (point.station) plateau.set(point.station, Math.max(plateau.get(point.station) ?? stationsById.get(point.station).y, lower[i]));
-  }
-  const upper = points.map(point => point.station ? plateau.get(point.station) : Infinity);
-  for (const [i, point] of points.entries()) {
-    if (point.station) lower[i] = upper[i];
-    else if (terrain[i].roadDistance < 4 && !terrain[i].submerged &&
-             Math.abs(terrain[i].height - target[i]) < 5) target[i] = terrain[i].height;
-  }
-  for (const [i, point] of points.entries()) {
-    if (!i) continue;
-    const step = RAIL_MAX_GRADE * (point.s - points[i - 1].s);
-    lower[i] = Math.max(lower[i], lower[i - 1] - step);
-    upper[i] = Math.min(upper[i], upper[i - 1] + step);
-  }
-  for (let i = points.length - 2; i >= 0; i--) {
-    const step = RAIL_MAX_GRADE * (points[i + 1].s - points[i].s);
-    lower[i] = Math.max(lower[i], lower[i + 1] - step);
-    upper[i] = Math.min(upper[i], upper[i + 1] + step);
-  }
-  const constrain = (i, y) => Math.max(lower[i], Math.min(upper[i], y));
-  // Repeated symmetric smoothing spreads grade changes over several rows, followed by a
-  // forward/backward grade bound, keeping the station platforms level.
-  let heights = target.map((y, i) => constrain(i, y));
-  for (let step = 0; step < 16; step++) {
-    heights = heights.map((y, i) => i && i < points.length - 1
-      ? constrain(i, 0.2 * heights[i - 1] + 0.6 * y + 0.2 * heights[i + 1]) : y);
-    for (let i = 1; i < points.length; i++) {
-      const limit = RAIL_MAX_GRADE * (points[i].s - points[i - 1].s);
-      heights[i] = Math.max(lower[i], heights[i - 1] - limit, Math.min(heights[i - 1] + limit, heights[i]));
+  // The line's heights under per-point floors and ceilings, within the grade limit, with the
+  // station platforms level.
+  function solve(required, ceiling) {
+    const lower = [...required];
+    for (let i = 1; i < points.length; i++) lower[i] = Math.max(lower[i], lower[i - 1] - RAIL_MAX_GRADE * (points[i].s - points[i - 1].s));
+    for (let i = points.length - 2; i >= 0; i--) lower[i] = Math.max(lower[i], lower[i + 1] - RAIL_MAX_GRADE * (points[i + 1].s - points[i].s));
+    const plateau = new Map();
+    for (const [i, point] of points.entries()) {
+      if (point.station) plateau.set(point.station, Math.max(plateau.get(point.station) ?? stationsById.get(point.station).y, lower[i]));
+    }
+    const upper = points.map((point, i) => point.station ? plateau.get(point.station) : ceiling[i]);
+    for (const [i, point] of points.entries()) if (point.station) lower[i] = upper[i];
+    for (const [i, point] of points.entries()) {
+      if (!i) continue;
+      const step = RAIL_MAX_GRADE * (point.s - points[i - 1].s);
+      lower[i] = Math.max(lower[i], lower[i - 1] - step);
+      upper[i] = Math.min(upper[i], upper[i - 1] + step);
     }
     for (let i = points.length - 2; i >= 0; i--) {
-      const limit = RAIL_MAX_GRADE * (points[i + 1].s - points[i].s);
-      heights[i] = Math.max(lower[i], heights[i + 1] - limit, Math.min(heights[i + 1] + limit, heights[i]));
+      const step = RAIL_MAX_GRADE * (points[i + 1].s - points[i].s);
+      lower[i] = Math.max(lower[i], lower[i + 1] - step);
+      upper[i] = Math.min(upper[i], upper[i + 1] + step);
     }
+    const constrain = (i, y) => Math.max(lower[i], Math.min(upper[i], y));
+    // Repeated symmetric smoothing spreads grade changes over several rows, followed by a
+    // forward/backward grade bound.
+    let heights = target.map((y, i) => constrain(i, y));
+    for (let step = 0; step < 16; step++) {
+      heights = heights.map((y, i) => i && i < points.length - 1
+        ? constrain(i, 0.2 * heights[i - 1] + 0.6 * y + 0.2 * heights[i + 1]) : y);
+      for (let i = 1; i < points.length; i++) {
+        const limit = RAIL_MAX_GRADE * (points[i].s - points[i - 1].s);
+        heights[i] = Math.max(lower[i], heights[i - 1] - limit, Math.min(heights[i - 1] + limit, heights[i]));
+      }
+      for (let i = points.length - 2; i >= 0; i--) {
+        const limit = RAIL_MAX_GRADE * (points[i + 1].s - points[i].s);
+        heights[i] = Math.max(lower[i], heights[i + 1] - limit, Math.min(heights[i + 1] + limit, heights[i]));
+      }
+    }
+    return heights;
   }
+  const required = terrain.map(g => g.submerged ? (g.waterLevel ?? g.height) + 4.4 : -Infinity);
+  const ceiling = points.map(() => Infinity);
+  const free = solve(required, ceiling);
+  // Then settle each road the line meets. Where the line already runs well above the road it
+  // stays up and bridges it, with the road passing underneath untouched. Near the road's level it
+  // comes down to cross flush, so the road keeps its own grade instead of being lifted to the
+  // track. Far below the road it passes under in a short bore.
+  for (let i = 0; i < points.length; i++) {
+    if (terrain[i].roadDistance >= 9 || terrain[i].submerged) continue;
+    let last = i;
+    while (last + 1 < points.length && terrain[last + 1].roadDistance < 9 && !terrain[last + 1].submerged) last++;
+    let above = -Infinity, below = Infinity, road = -Infinity;
+    for (let j = i; j <= last; j++) {
+      const rise = free[j] - terrain[j].height;
+      above = Math.max(above, rise);
+      below = Math.min(below, rise);
+      road = Math.max(road, terrain[j].height);
+    }
+    for (let j = i; j <= last; j++) {
+      if (points[j].station) continue;
+      if (above > 2.5) required[j] = Math.max(required[j], road + 6.8);
+      else if (below > -5.8) {
+        required[j] = Math.max(required[j], terrain[j].height - 0.15);
+        ceiling[j] = terrain[j].height + 0.15;
+        target[j] = terrain[j].height;
+      }
+    }
+    i = last;
+  }
+  const heights = solve(required, ceiling);
   for (const [i, point] of points.entries()) {
     const ground = terrain[i];
     point.y = heights[i];
     const cut = ground.height - point.y;
-    point.crossing = ground.roadDistance < 6.5 && !ground.submerged && cut < 5.8 && cut > -4.6;
+    point.crossing = ground.roadDistance < 5.6 && !ground.submerged && cut < 5.8 && cut > -4.6;
     point.wet = ground.submerged;
     point.bridge = !point.crossing && !point.station && (ground.submerged || point.y > ground.height + 4.6);
   }

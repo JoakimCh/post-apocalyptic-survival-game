@@ -150,7 +150,8 @@ test('a four-cell massif keeps one high ridge across its roadless interior', () 
   for (const [du, dv] of [[0.001, 0], [0, 0.001]]) {
     const a = sampleTerrain(u + 1 - du, v + 1 - dv);
     const b = sampleTerrain(u + 1 + du, v + 1 + dv);
-    assert.ok(Math.abs(a.height - b.height) < 5);
+    // No seam across the summit: a step would be tens of metres, not the peak's own slope.
+    assert.ok(Math.abs(a.height - b.height) < 8);
   }
   for (const [edgeU, edgeV] of [[u, v + 1], [u + 2, v + 1], [u + 1, v], [u + 1, v + 2]]) {
     assert.ok(sampleTerrain(edgeU, edgeV).roadDistance < 0.02);

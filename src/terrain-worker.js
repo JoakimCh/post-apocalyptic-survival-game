@@ -1,13 +1,13 @@
-import { railwayAt } from './railway-layout.js?v=lod-1';
-import { tunnelTerrainIndices } from './railway-terrain.js?v=lod-1';
-import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=lod-1';
-import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=lod-1';
-import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=lod-1';
-import { worldCities } from './world-definition.js?v=lod-1';
-import { CHUNK_SIZE, buildChunk, coarseIndices, groundColor, heightAt, indices, setReliefSetting, terrainAt } from './terrain.js?v=lod-1';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=lod-1';
-import { createHorizonGrid } from './horizon-grid.js?v=lod-1';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=lod-1';
+import { railwayAt } from './railway-layout.js?v=rail-route-2';
+import { tunnelTerrainIndices } from './railway-terrain.js?v=rail-route-2';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=rail-route-2';
+import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=rail-route-2';
+import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=rail-route-2';
+import { worldCities } from './world-definition.js?v=rail-route-2';
+import { CHUNK_SIZE, buildChunk, coarseIndices, groundColor, heightAt, indices, setReliefSetting, terrainAt } from './terrain.js?v=rail-route-2';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=rail-route-2';
+import { createHorizonGrid } from './horizon-grid.js?v=rail-route-2';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=rail-route-2';
 
 let region;
 const horizons = new Map();
@@ -61,7 +61,7 @@ function buildHorizon({ seed, left, top, stride, step, layer = 'near' }) {
 
 function buildTerrainChunk({ x, z, seed, coarse, coarseProps, coarseTrees }) {
   const { positions, normals, colors, weights, horizon, roadCoordinates, cityRoads } = buildChunk(x, z, seed, coarse, region);
-  const terrainIndices = tunnelTerrainIndices(region.railway, positions, coarse ? coarseIndices : indices, x * CHUNK_SIZE, z * CHUNK_SIZE);
+  const terrainIndices = tunnelTerrainIndices(region.railway, positions, coarse ? coarseIndices : indices, x * CHUNK_SIZE, z * CHUNK_SIZE, coarse);
   const hasProps = !coarse || coarseProps;
   const nearby = roadsideStopsNearChunk(x, z, seed, region);
   const gallery = cityGallery(region);

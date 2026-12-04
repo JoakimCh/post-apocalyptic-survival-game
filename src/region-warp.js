@@ -1,5 +1,5 @@
-import { mosaicCellAt, mountainPassAt } from './mosaic-layout.js?v=lod-1';
-import { RELIEF_STYLES, mountainRelief, noise, randomAt } from './terrain-noise.js?v=lod-1';
+import { mosaicCellAt, mountainPassAt } from './mosaic-layout.js?v=rail-route-2';
+import { RELIEF_STYLES, mountainRelief, noise, randomAt } from './terrain-noise.js?v=rail-route-2';
 
 // The warp between world space and the Mosaic's region space. In region space the highways run
 // along whole numbers of REGION_SIZE; in the world they wind, and regions drift and bend.
@@ -63,7 +63,7 @@ function cellRelief(cellU, cellV, seed) {
   if (mosaicCellAt(cu, cv, seed).pass) uplift = Math.min(uplift, 0.5);
   const name = cellReliefStyle(cellU, cellV, seed, uplift);
   const kind = RELIEF_STYLES[name];
-  cell = { name, uplift, style: { ...kind, height: kind.height * (0.5 + 0.9 * uplift) } };
+  cell = { name, uplift, style: { ...kind, height: kind.height * (0.45 + 0.78 * uplift) } };
   if (cellCache.size > 4096) cellCache.clear();
   cellCache.set(key, cell);
   return cell;
