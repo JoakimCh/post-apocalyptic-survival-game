@@ -1,5 +1,5 @@
-import { createGamepadControls } from './gamepad-controls.js?v=map-labels-1';
-import { createTouchStick } from './touch-stick.js?v=map-labels-1';
+import { createGamepadControls } from './gamepad-controls.js?v=roadside-1';
+import { createTouchStick } from './touch-stick.js?v=roadside-1';
 
 const MOVEMENT_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE',

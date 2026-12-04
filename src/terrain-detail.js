@@ -1,4 +1,4 @@
-import { CHUNK_SIZE } from './terrain.js?v=map-labels-1';
+import { CHUNK_SIZE } from './terrain.js?v=roadside-1';
 
 export const TERRAIN_DETAIL_END = 380;
 

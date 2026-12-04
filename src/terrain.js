@@ -1,11 +1,11 @@
-import { bridgeAtRegion } from './river-bridge.js?v=map-labels-1';
-import { riverAt, riverClosesRoad } from './river-plan.js?v=map-labels-1';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=map-labels-1';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=map-labels-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=map-labels-1';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=map-labels-1';
-import { pointToStreet } from './city-plan.js?v=map-labels-1';
-import { citiesNear } from './world-definition.js?v=map-labels-1';
+import { bridgeAtRegion } from './river-bridge.js?v=roadside-1';
+import { riverAt, riverClosesRoad } from './river-plan.js?v=roadside-1';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=roadside-1';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=roadside-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=roadside-1';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadPlan } from './ridge-road.js?v=roadside-1';
+import { pointToStreet } from './city-plan.js?v=roadside-1';
+import { citiesNear } from './world-definition.js?v=roadside-1';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };

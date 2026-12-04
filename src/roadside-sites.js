@@ -1,6 +1,6 @@
-import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=map-labels-1';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=map-labels-1';
-import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=map-labels-1';
+import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=roadside-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=roadside-1';
+import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=roadside-1';
 
 const CACHE_LIMIT = 384;
 const plans = new Map();
@@ -86,16 +86,22 @@ function placeStop(u, v, acrossX, side, seed, region, roll, types) {
   const buildings = types.map((type, i) => {
     const w = width[type] * (0.9 + 0.25 * roll(20 + i));
     const l = length[type] * (0.9 + 0.2 * roll(24 + i));
-    const modular = type === 'fuel' ? {
+    // Every roadside building is stacked from the same modules as the towns', so it has walls with
+    // windows, an inside and a door. Fuel stops keep their original rolls; motels and diners may
+    // also be timber.
+    const styleRoll = roll(154 + i);
+    const modular = {
       door: Math.min(3 + Math.floor(roll(148 + i) * (Math.round(w) - 6)), Math.round(w) - 5),
-      style: roll(154 + i) < 0.5 ? 'brick' : 'concrete',
+      style: type !== 'fuel' && (type === 'motel' || type === 'diner') && styleRoll < 0.25 ? 'timber'
+        : styleRoll < (type === 'fuel' ? 0.5 : 0.62) ? 'brick' : 'concrete',
       damaged: roll(160 + i) < 0.55,
-    } : null;
+    };
+    const storeys = type === 'motel' ? (roll(170 + i) < 0.5 ? 1 : 2) : undefined;
     return fitBuilding({
       type, along: (types.length === 1 ? 0 : i === 0 ? -15 : 14) + (roll(12 + i) - 0.5) * 4,
       depth: 33 + (roll(16 + i) - 0.5) * 3,
-      width: modular ? Math.round(w) : w, length: modular ? Math.round(l) : l,
-      variant: Math.floor(roll(28 + i) * 4), detail: roll(32 + i), ...(modular && { modular }),
+      width: Math.round(w), length: Math.round(l), ...(storeys && { storeys }),
+      variant: Math.floor(roll(28 + i) * 4), detail: roll(32 + i), modular,
     }, height);
   }).filter(Boolean);
   if (!buildings.length || buildings[0].type !== types[0]) return null;
