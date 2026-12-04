@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=far-city-2';
-import { buildingFinishes, createModularBuilding } from './modular-building.js?v=far-city-2';
-import { masonryTints, shade } from './roadside-models.js?v=far-city-2';
-import { roadsideBuildingHeight, sitePoint } from './roadside-sites.js?v=far-city-2';
-import { randomAt } from './terrain-noise.js?v=far-city-2';
-import { HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=far-city-2';
+import { buildingSurfaceMaterial } from './building-textures.js?v=far-city-3';
+import { buildingFinishes, createModularBuilding } from './modular-building.js?v=far-city-3';
+import { masonryTints, shade } from './roadside-models.js?v=far-city-3';
+import { roadsideBuildingHeight, sitePoint } from './roadside-sites.js?v=far-city-3';
+import { randomAt } from './terrain-noise.js?v=far-city-3';
+import { HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=far-city-3';
 
 // The buildings of each settlement, drawn as one BatchedMesh per surface material. Each design
 // (a shared pool design, or a one-off building) is stored once and drawn as a copy per lot, with
@@ -13,6 +13,8 @@ import { HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=far-city-2';
 // models. See docs/building-performance.md.
 
 const FAR_DISTANCE = 240;
+// The roof texture darkens its colour to about 0.6: a plain far roof slab matches it at that shade.
+export const farRoof = hex => shade(hex, 0.6);
 const SURFACE = { floor: 'flooring', roof: 'roof', foundation: 'concrete', door: 'timber', board: 'timber', damage: 'broken' };
 const cube = new THREE.BoxGeometry();
 const materials = new Map();
@@ -224,7 +226,7 @@ export function createTownBatches(parent, { horizonColor, drawDistance } = {}) {
           rotation.identity(), scale.set(building.width + 0.2, 0.2, building.length + 0.2)));
         const palette = buildingFinishes[style];
         const shells = [far.addInstance(town.farGeometry, body, color.setHex(shade(masonryTints[style][building.variant].wall, 0.74))),
-          far.addInstance(town.farGeometry, roof, color.setHex(palette.roof))];
+          far.addInstance(town.farGeometry, roof, color.setHex(farRoof(palette.roof)))];
         for (const id of shells) far.mesh.setVisibleAt(id, false);
         const entry = { x: centre.x, z: centre.z, near, shells, close: true };
         town.buildings.add(entry);

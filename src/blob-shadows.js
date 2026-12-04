@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { contactShadowGeometry, contactShadowMaterial } from './vegetation.js?v=far-city-2';
+import { contactShadowGeometry, contactShadowMaterial } from './vegetation.js?v=far-city-3';
 
 // A soft contact shadow under a moving object (the survivor or the car). It lies on the ground
 // below, tilts with the slope, and fades and spreads as the object rises.
