@@ -1,8 +1,8 @@
-import { useEmptyPixels } from './foreground.js?v=horizon-2';
+import { useEmptyPixels } from './foreground.js?v=horizon-3';
 import * as THREE from 'three';
-import { HORIZON_GRID_STEP } from './terrain.js?v=horizon-2';
-import { terrainDistanceFade } from './terrain-fade.js?v=horizon-2';
-import { HORIZON_GEOLOGY_GLSL, HORIZON_TINT, HORIZON_TRANSITION_GLSL, geologySeed } from './terrain-transition.js?v=horizon-2';
+import { HORIZON_GRID_STEP } from './terrain.js?v=horizon-3';
+import { terrainDistanceFade } from './terrain-fade.js?v=horizon-3';
+import { HORIZON_GEOLOGY_GLSL, HORIZON_TINT, HORIZON_TRANSITION_GLSL, geologySeed } from './terrain-transition.js?v=horizon-3';
 
 // Two layers stand beyond the streamed terrain. The near one, on a 64 m grid, reaches 3.8 km.
 // The far one, on a 256 m grid, carries the ranges' skyline out to about 15 km so the big
@@ -40,7 +40,7 @@ export function createDistantTerrain(scene, horizonColor, requestGrid, deferredB
     // Inside the streamed terrain the coarse grid can bridge over valleys and rise above the real
     // ground, where it would show as a flat wall against the sky. Sink it there; it only needs to
     // appear beyond the draw distance or in a gap that has not loaded yet. The far layer likewise
-    // sinks under the near one, which covers the ground out to 3.8 km.
+    // sinks under the near one, which covers the ground out to 3.8 km (and is drawn over it).
     const limit = far ? `${NEAR_LIMIT - 300}.0` : 'drawDistance';
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float drawDistance;\nvarying float horizonUp;')
@@ -74,11 +74,16 @@ export function createDistantTerrain(scene, horizonColor, requestGrid, deferredB
   if (deferredBackground) {
     // Keep the horizon's self-occlusion, but shade only pixels the world left untouched.
     backdrop.renderOrder = far ? 92 : 90;
-    useEmptyPixels(material);
+    // The near layer marks its pixels and the far one keeps off them. The far layer lifts each
+    // point towards the highest ground near it, to keep the summits on its coarse grid, so where
+    // the two overlap it would otherwise stand in front of the true ground: a wall across a
+    // valley, patches stuck on a mountain face.
+    useEmptyPixels(material, far ? { avoidMarked: true } : { mark: true });
   } else {
-    // The far layer draws first; the near one covers it and then clears depth for the world.
+    // The far layer draws first and clears depth, so the near one covers it wherever it has ground
+    // (see above), then clears depth again for the world.
     backdrop.renderOrder = far ? -95 : -90;
-    if (!far) backdrop.onAfterRender = renderer => renderer.clearDepth();
+    backdrop.onAfterRender = renderer => renderer.clearDepth();
   }
   scene.add(backdrop);
 

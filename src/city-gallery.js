@@ -1,6 +1,6 @@
-import { createCityOutdoors } from './city-outdoors.js?v=horizon-2';
-import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=horizon-2';
-import { worldCities } from './world-definition.js?v=horizon-2';
+import { createCityOutdoors } from './city-outdoors.js?v=horizon-3';
+import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from './terrain.js?v=horizon-3';
+import { worldCities } from './world-definition.js?v=horizon-3';
 
 const byWorld = new WeakMap();
 const lots = [

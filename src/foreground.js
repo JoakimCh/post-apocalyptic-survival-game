@@ -27,10 +27,16 @@ export class Foreground extends THREE.Group {
   }
 }
 
-export function useEmptyPixels(material) {
+// Draw only on pixels the world left empty. With `mark`, the material also sets stencil bit 2
+// where it draws (the near distant terrain does), and with `marked: false` it keeps off those
+// pixels too (the far distant terrain does), so a coarser layer behind never covers a finer one
+// in front, however its heights compare.
+export const NEAR_BACKDROP_BIT = 2;
+export function useEmptyPixels(material, { mark = false, avoidMarked = false } = {}) {
   material.stencilWrite = true;
-  material.stencilWriteMask = 0;
+  material.stencilWriteMask = mark ? NEAR_BACKDROP_BIT : 0;
   material.stencilFunc = THREE.EqualStencilFunc;
-  material.stencilRef = 0;
-  material.stencilFuncMask = 1;
+  material.stencilRef = mark ? NEAR_BACKDROP_BIT : 0;
+  material.stencilFuncMask = avoidMarked ? 1 | NEAR_BACKDROP_BIT : 1;
+  if (mark) material.stencilZPass = THREE.ReplaceStencilOp;
 }

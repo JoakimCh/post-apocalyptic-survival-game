@@ -85,4 +85,15 @@ test('opaque foreground marks coverage and background only tests it', () => {
   assert.equal(horizon.stencilFunc, THREE.EqualStencilFunc);
   assert.equal(horizon.stencilRef, 0);
   assert.equal(new Foreground(false).add(new THREE.Mesh()).children[0].material.stencilWrite, false);
+  // The near distant layer marks its pixels; the far one keeps off both the world and the near layer.
+  const nearLayer = new THREE.MeshLambertMaterial();
+  useEmptyPixels(nearLayer, { mark: true });
+  assert.equal(nearLayer.stencilWriteMask, 2);
+  assert.equal(nearLayer.stencilRef & nearLayer.stencilFuncMask, 0);
+  assert.equal(nearLayer.stencilZPass, THREE.ReplaceStencilOp);
+  const farLayer = new THREE.MeshLambertMaterial();
+  useEmptyPixels(farLayer, { avoidMarked: true });
+  assert.equal(farLayer.stencilWriteMask, 0);
+  assert.equal(farLayer.stencilFuncMask, 3);
+  assert.equal(farLayer.stencilRef, 0);
 });
