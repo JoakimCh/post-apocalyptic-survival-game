@@ -1,8 +1,8 @@
-import { useEmptyPixels } from './foreground.js?v=valleys-6';
+import { useEmptyPixels } from './foreground.js?v=horizon-1';
 import * as THREE from 'three';
-import { HORIZON_GRID_STEP } from './terrain.js?v=valleys-6';
-import { terrainDistanceFade } from './terrain-fade.js?v=valleys-6';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=valleys-6';
+import { HORIZON_GRID_STEP } from './terrain.js?v=horizon-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=horizon-1';
+import { HORIZON_GEOLOGY_GLSL, HORIZON_TINT, HORIZON_TRANSITION_GLSL, geologySeed } from './terrain-transition.js?v=horizon-1';
 
 // Two layers stand beyond the streamed terrain. The near one, on a 64 m grid, reaches 3.8 km.
 // The far one, on a 256 m grid, carries the ranges' skyline out to about 15 km so the big
@@ -15,7 +15,7 @@ const NEAR_LIMIT = 3800;
 const FAR_LIMIT = 15500;
 
 // The horizon heights come from the terrain worker. `requestGrid` asks it for a new window.
-export function createDistantTerrain(scene, horizonColor, requestGrid, deferredBackground = false, drawDistance = { value: 1e5 }, layer = 'near') {
+export function createDistantTerrain(scene, horizonColor, requestGrid, deferredBackground = false, drawDistance = { value: 1e5 }, layer = 'near', seed = 0) {
   const { step: GRID_STEP, halfWidth: HALF_WIDTH, anchorStep: ANCHOR_STEP } = LAYERS[layer];
   const far = layer === 'far';
   const width = HALF_WIDTH * 2;
@@ -25,7 +25,15 @@ export function createDistantTerrain(scene, horizonColor, requestGrid, deferredB
   positions.setUsage(THREE.DynamicDrawUsage);
   const normals = geometry.getAttribute('normal');
   normals.setUsage(THREE.DynamicDrawUsage);
-  const material = new THREE.MeshLambertMaterial({ color: HORIZON_TINT, fog: false });
+  // The near layer carries the ground's own colours from the terrain worker.
+  let colors = null;
+  if (!far) {
+    colors = new THREE.BufferAttribute(new Float32Array(positions.count * 3), 3);
+    colors.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute('color', colors);
+  }
+  // The near layer's base colour is white, so its vertex colours come through unchanged.
+  const material = new THREE.MeshLambertMaterial({ color: far ? HORIZON_TINT : 0xffffff, fog: false, vertexColors: !far });
   material.onBeforeCompile = shader => {
     shader.uniforms.horizonColor = { value: horizonColor };
     shader.uniforms.drawDistance = drawDistance;
@@ -42,11 +50,14 @@ export function createDistantTerrain(scene, horizonColor, requestGrid, deferredB
         float limit = ${limit};
         float transition = max(96.0, limit * 0.07);
         transformed.y -= 60.0 * (1.0 - smoothstep(limit - 2.5 * transition, limit - transition, backdropDistance));`);
-    shader.uniforms.horizonTint = { value: material.color };
+    shader.uniforms.horizonTint = { value: new THREE.Color(HORIZON_TINT) };
+    shader.uniforms.geologySeed = { value: geologySeed(seed) };
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 horizonTint;\nvarying float horizonUp;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\n      diffuseColor.rgb = horizonGround(horizonTint, horizonUp);');
-    terrainDistanceFade(shader, `uniform vec3 horizonColor; ${HORIZON_TRANSITION_GLSL}`, far ? `
+      .replace('#include <color_fragment>', far ? '#include <color_fragment>\n      diffuseColor.rgb = horizonGroundAt(horizonTint, horizonUp, fadePosition.xz);' : `#include <color_fragment>
+      diffuseColor.rgb = mix(diffuseColor.rgb, horizonGroundAt(horizonTint, horizonUp, fadePosition.xz),
+        horizonColourFade(distance(fadePosition.xz, cameraPosition.xz)));`);
+    terrainDistanceFade(shader, `uniform vec3 horizonColor; ${HORIZON_TRANSITION_GLSL} ${HORIZON_GEOLOGY_GLSL}`, far ? `
       if (terrainDistance < ${NEAR_LIMIT - 800}.0 || terrainDistance > ${FAR_LIMIT}.0) discard;
     ` : `
       if (terrainDistance > ${NEAR_LIMIT}.0) discard;
@@ -95,7 +106,7 @@ export function createDistantTerrain(scene, horizonColor, requestGrid, deferredB
       requested = { x, z };
       send();
     },
-    receive({ left, top, heights, normals: gridNormals }) {
+    receive({ left, top, heights, normals: gridNormals, colors: gridColors }) {
       waiting = false;
       // Keep the mesh at the window the heights belong to until a newer window arrives.
       backdrop.position.set(left + HALF_WIDTH, 0, top + HALF_WIDTH);
@@ -103,6 +114,10 @@ export function createDistantTerrain(scene, horizonColor, requestGrid, deferredB
       normals.array.set(gridNormals);
       positions.needsUpdate = true;
       normals.needsUpdate = true;
+      if (colors && gridColors) {
+        colors.array.set(gridColors);
+        colors.needsUpdate = true;
+      }
       backdrop.visible = true;
       if (requested.x - HALF_WIDTH === left && requested.z - HALF_WIDTH === top) requested = null;
       else send();

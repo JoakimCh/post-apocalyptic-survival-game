@@ -36,6 +36,29 @@ test('horizon scrolling only samples new heights and preserves every normal', ()
   }
 });
 
+test('horizon colours are worked out once per vertex and scroll with it', () => {
+  const stride = 9;
+  let shaded = 0;
+  // A colour that depends on the position only, so a vertex keeps it wherever it lies in the window.
+  const colourAt = (x, z) => [x / 1000, z / 1000, (x + z) / 2000];
+  const scroll = createHorizonGrid(stride, (x, z) => ({ height: x / 50 + z / 70 }), step, (x, z, sample, nx, ny, nz, out, offset) => {
+    shaded++;
+    assert.equal(sample.height, x / 50 + z / 70);
+    out.set(colourAt(x, z), offset);
+  });
+  for (const [left, top, expectedShaded] of [[0, 0, 81], [step, 0, 9], [step, 2 * step, 18], [20 * step, 0, 81]]) {
+    shaded = 0;
+    let colours = null;
+    scroll(left, top, () => {}, () => {}, grid => { colours = grid.slice(); });
+    assert.equal(shaded, expectedShaded);
+    for (let row = 0, i = 0; row < stride; row++) {
+      for (let col = 0; col < stride; col++, i++) {
+        assert.deepEqual(colours.subarray(i * 3, i * 3 + 3), Float32Array.from(colourAt(left + col * step, top + row * step)));
+      }
+    }
+  }
+});
+
 test('detail stays enabled if any morphed terrain can still be within range', () => {
   const positions = Float32Array.of(0, 70, 0, 128, 80, 128);
   const horizon = Float32Array.of(10, 0, 1, 0, 150, 0, 1, 0);

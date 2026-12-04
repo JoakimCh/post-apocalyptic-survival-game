@@ -1,10 +1,10 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=valleys-6';
-import { applyLantern } from './lantern.js?v=valleys-6';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=horizon-1';
+import { applyLantern } from './lantern.js?v=horizon-1';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=valleys-6';
-import { terrainDistanceFade } from './terrain-fade.js?v=valleys-6';
-import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=valleys-6';
-import { HORIZON_TINT, HORIZON_TRANSITION_GLSL } from './terrain-transition.js?v=valleys-6';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=horizon-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=horizon-1';
+import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=horizon-1';
+import { HORIZON_GEOLOGY_GLSL, HORIZON_TINT, HORIZON_TRANSITION_GLSL, geologySeed } from './terrain-transition.js?v=horizon-1';
 
 function createSurfacePattern(seed, variant) {
   const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);
@@ -35,6 +35,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
       shader.uniforms.horizonTint = { value: horizonTint };
       shader.uniforms.roadPattern = { value: pattern };
       shader.uniforms.roadSeed = { value: (seed >>> 0) % 4093 };
+      shader.uniforms.geologySeed = { value: geologySeed(seed) };
       terrainDistanceFade(shader, `
         uniform float drawDistance;
         uniform vec3 horizonColor;
@@ -50,6 +51,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
           return fract((hash.x + hash.y) * hash.z);
         }
         ${HORIZON_TRANSITION_GLSL}
+        ${HORIZON_GEOLOGY_GLSL}
       `, `
         if (terrainDistance > drawDistance) discard;
         float terrainLod = horizonBlend(terrainDistance, drawDistance);
@@ -201,7 +203,10 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(pavement, sand, max(washout, edgeSand * 0.9)), asphalt);
           #endif
         }
-        diffuseColor.rgb = mix(diffuseColor.rgb, horizonGround(horizonTint, horizonUp), terrainLod);
+        // The near distant layer has the ground's real colours, so the edge keeps its own until
+        // that layer gives way to the tinted rock.
+        float tintBlend = terrainLod * horizonColourFade(terrainDistance);
+        if (tintBlend > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, horizonGroundAt(horizonTint, horizonUp, fadePosition.xz), tintBlend);
       `, '(TERRAIN_MODEL * vec4(transformed, 1.0)).xyz');
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `

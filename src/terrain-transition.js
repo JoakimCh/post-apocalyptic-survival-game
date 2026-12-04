@@ -30,3 +30,44 @@ export const HORIZON_TRANSITION_GLSL = `
     return aerialHaze(distanceToCamera);
   }
 `;
+
+// The salt of the rock-colour noise in groundColor (terrain.js), so the far ranges show the
+// same rock as the streamed terrain.
+export const GEOLOGY_SALT = 0x2e6f1;
+export const geologySeed = seed => ((seed ^ GEOLOGY_SALT) >>> 0);
+
+// The distant ground with the near terrain's rock colours: grey limestone, red sandstone, or dark
+// volcanic stone, changing over a few hundred metres. A fragment shader that includes this needs
+// HORIZON_TRANSITION_GLSL, a geologySeed uniform and the fragment's world position. The noise
+// is an exact port of terrain-noise.js, so a range keeps its colour as it moves out of the
+// streamed terrain into the distance.
+export const HORIZON_GEOLOGY_GLSL = `
+  uniform uint geologySeed;
+  float geologyRandom(ivec2 cell) {
+    uint value = (uint(cell.x) * 0x45d9f3bu) ^ (uint(cell.y) * 0x27d4eb2du) ^ geologySeed;
+    value = (value ^ (value >> 16u)) * 0x45d9f3bu;
+    return float(value ^ (value >> 16u)) / 4294967296.0;
+  }
+  float geologyNoise(vec2 p) {
+    vec2 cell = floor(p);
+    vec2 t = p - cell;
+    t = t * t * (3.0 - 2.0 * t);
+    ivec2 c = ivec2(cell);
+    return mix(mix(geologyRandom(c), geologyRandom(c + ivec2(1, 0)), t.x),
+      mix(geologyRandom(c + ivec2(0, 1)), geologyRandom(c + ivec2(1, 1)), t.x), t.y);
+  }
+  // The near distant layer carries the ground's real colours; from about 2.9 km they give way to
+  // the tinted rock above, which the far layer shows beyond 3.8 km.
+  float horizonColourFade(float distanceToCamera) {
+    return smoothstep(2900.0, 3700.0, distanceToCamera);
+  }
+  vec3 horizonGroundAt(vec3 tint, float up, vec2 world) {
+    float geology = geologyNoise(world / 900.0);
+    float red = smoothstep(0.52, 0.72, geology);
+    float dark = 1.0 - smoothstep(0.25, 0.42, geology);
+    // Relative to the average rock, which the plain tint stands for.
+    vec3 rock = mix(mix(vec3(1.0), vec3(1.28, 0.96, 0.78), red), vec3(0.62, 0.6, 0.6), dark) / vec3(0.94, 0.86, 0.81);
+    float steep = 1.0 - smoothstep(0.68, 0.93, up);
+    return tint * mix(vec3(1.12, 1.07, 1.0), vec3(0.7, 0.72, 0.76) * rock, steep);
+  }
+`;

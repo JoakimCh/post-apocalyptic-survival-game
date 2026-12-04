@@ -1,13 +1,13 @@
-import { railwayAt } from './railway-layout.js?v=valleys-6';
-import { tunnelTerrainIndices } from './railway-terrain.js?v=valleys-6';
-import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=valleys-6';
-import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=valleys-6';
-import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=valleys-6';
-import { worldCities } from './world-definition.js?v=valleys-6';
-import { CHUNK_SIZE, buildChunk, coarseIndices, heightAt, indices, setReliefSetting } from './terrain.js?v=valleys-6';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=valleys-6';
-import { createHorizonGrid } from './horizon-grid.js?v=valleys-6';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=valleys-6';
+import { railwayAt } from './railway-layout.js?v=horizon-1';
+import { tunnelTerrainIndices } from './railway-terrain.js?v=horizon-1';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=horizon-1';
+import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=horizon-1';
+import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=horizon-1';
+import { worldCities } from './world-definition.js?v=horizon-1';
+import { CHUNK_SIZE, buildChunk, coarseIndices, groundColor, heightAt, indices, setReliefSetting, terrainAt } from './terrain.js?v=horizon-1';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=horizon-1';
+import { createHorizonGrid } from './horizon-grid.js?v=horizon-1';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=horizon-1';
 
 let region;
 const horizons = new Map();
@@ -26,24 +26,37 @@ function skylineHeight(x, z, seed, step) {
   return 0.5 * highest + 0.1 * total;
 }
 
+// The near layer's ground colour, the same as the streamed terrain's. Lakes show as water.
+const LAKE_COLOR = [0.036, 0.135, 0.14];
+function horizonShade(seed) {
+  return (x, z, terrain, nx, ny, nz, out, offset) => {
+    if (terrain.lake && terrain.submerged) out.set(LAKE_COLOR, offset);
+    else groundColor(x, z, seed, terrain, ny, out, offset, nx, nz);
+  };
+}
+
 function buildHorizon({ seed, left, top, stride, step, layer = 'near' }) {
   // The grid keeps its previous samples, so a shift only evaluates the newly exposed rows and columns.
   let horizon = horizons.get(layer);
   if (horizon?.stride !== stride || horizon.seed !== seed) {
-    const sample = layer === 'far'
+    const far = layer === 'far';
+    const sample = far
       ? (x, z) => skylineHeight(x, z, seed, step)
-      : (x, z) => heightAt(x, z, seed, region);
-    horizon = { stride, seed, update: createHorizonGrid(stride, sample, step) };
+      : (x, z) => terrainAt(x, z, seed, region);
+    horizon = { stride, seed, update: createHorizonGrid(stride, sample, step, far ? null : horizonShade(seed)) };
     horizons.set(layer, horizon);
   }
   const heights = new Float32Array(stride ** 2);
   const normals = new Float32Array(stride ** 2 * 3);
+  let colors = null;
   horizon.update(left, top, (i, y) => { heights[i] = y; }, (i, x, y, z) => {
     normals[i * 3] = x;
     normals[i * 3 + 1] = y;
     normals[i * 3 + 2] = z;
-  });
-  self.postMessage({ type: 'horizon', layer, left, top, heights, normals }, [heights.buffer, normals.buffer]);
+  }, grid => { colors = new Float32Array(grid); });
+  const transfer = [heights.buffer, normals.buffer];
+  if (colors) transfer.push(colors.buffer);
+  self.postMessage({ type: 'horizon', layer, left, top, heights, normals, colors }, transfer);
 }
 
 function buildTerrainChunk({ x, z, seed, coarse, coarseProps, coarseTrees }) {
