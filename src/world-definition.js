@@ -1,8 +1,8 @@
-import { nearRiver } from './river-plan.js?v=faster-1';
-import { planCity, planTown } from './city-plan.js?v=faster-1';
-import { mosaicCellAt, mosaicRoadOpen } from './mosaic-layout.js?v=faster-1';
-import { REGION_SIZE, regionAtWorld } from './region-warp.js?v=faster-1';
-import { randomAt } from './terrain-noise.js?v=faster-1';
+import { nearRiver } from './river-plan.js?v=states-1';
+import { planCity, planTown } from './city-plan.js?v=states-1';
+import { mosaicCellAt, mosaicRoadOpen } from './mosaic-layout.js?v=states-1';
+import { REGION_SIZE, regionAtWorld } from './region-warp.js?v=states-1';
+import { randomAt } from './terrain-noise.js?v=states-1';
 
 // Each state rolls one of its region names; its cities take names from the list in turn.
 const names = [
@@ -15,13 +15,15 @@ const names = [
 
 export function createWorldDefinition(seed) {
   const roll = key => randomAt(key, 21, seed ^ 0x186a4);
+  // Five states round the start, each five or six cells across, with four to six cells of open
+  // country between neighbours: a long drive from one to the next.
   const sectors = [
-    { left: -1 - Math.floor(2 * roll(1)), top: -1 + Math.floor(2 * roll(2)), width: 3, depth: 3 },
-    { left: 3 + Math.floor(2 * roll(3)), top: -2 + Math.floor(3 * roll(4)), width: 3, depth: 2 + Math.floor(2 * roll(5)) },
-    { left: -2 + Math.floor(3 * roll(6)), top: 4 + Math.floor(2 * roll(7)), width: 3, depth: 3 },
+    { left: -3 - Math.floor(2 * roll(1)), top: -3 + Math.floor(2 * roll(2)), width: 5, depth: 5 },
+    { left: 7 + Math.floor(2 * roll(3)), top: -4 + Math.floor(3 * roll(4)), width: 5, depth: 4 + Math.floor(2 * roll(5)) },
+    { left: -3 + Math.floor(3 * roll(6)), top: 9 + Math.floor(2 * roll(7)), width: 5, depth: 5 },
     // Two larger states, with two cities each.
-    { left: 4 + Math.floor(2 * roll(8)), top: 3 + Math.floor(2 * roll(9)), width: 4, depth: 3 + Math.floor(2 * roll(10)), cities: 2 },
-    { left: -6 - Math.floor(2 * roll(11)), top: -3 + Math.floor(2 * roll(30)), width: 4, depth: 4, cities: 2 },
+    { left: 9 + Math.floor(2 * roll(8)), top: 8 + Math.floor(2 * roll(9)), width: 6, depth: 5 + Math.floor(2 * roll(10)), cities: 2 },
+    { left: -16 - Math.floor(2 * roll(11)), top: -5 + Math.floor(2 * roll(30)), width: 6, depth: 6, cities: 2 },
   ];
   const states = sectors.map(({ left, top, width, depth, cities: wanted = 1 }, index) => {
     const right = left + width;
@@ -56,7 +58,8 @@ export function createWorldDefinition(seed) {
         cellU: u, cellV: v, ...centre, ...plan,
       };
     });
-    return { id, name: names[index].regions[name], left, top, right, bottom, cities, wanted };
+    const towns = wanted + 1;
+    return { id, name: names[index].regions[name], left, top, right, bottom, cities, towns };
   });
 
   // Towns on the highways: a few in each state, and more scattered through the open country
@@ -76,13 +79,13 @@ export function createWorldDefinition(seed) {
       .sort((p, q) => p.score - q.score);
     let made = 0;
     for (const site of sites) {
-      if (made >= state.wanted + 1) break;
+      if (made >= state.towns) break;
       // Strictly inside, so a town on the border belongs to no one.
       if (site.u <= state.left || site.u >= state.right || site.v <= state.top || site.v >= state.bottom) continue;
       if (!clear(site.u, site.v)) continue;
       state.cities.push(addTown(site, `state-${index + 1}-town-${++made}`));
     }
-    delete state.wanted;
+    delete state.towns;
   }
   const left = Math.min(...states.map(state => state.left)) - 3;
   const right = Math.max(...states.map(state => state.right)) + 3;

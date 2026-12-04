@@ -1,7 +1,7 @@
-import { randomAt } from './terrain-noise.js?v=faster-1';
-import { railPose, railwayIndex } from './railway-layout.js?v=faster-1';
-import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=faster-1';
-import { worldCities } from './world-definition.js?v=faster-1';
+import { randomAt } from './terrain-noise.js?v=states-1';
+import { railPose, railwayIndex } from './railway-layout.js?v=states-1';
+import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=states-1';
+import { worldCities } from './world-definition.js?v=states-1';
 
 const PLATFORM_HALF = 58;
 export const RAIL_MAX_GRADE = 0.025;
@@ -367,10 +367,12 @@ function railwayBridges(seed, points, sample) {
 export function planRailway(world) {
   const { seed } = world;
   const sampled = new Map();
+  // Keyed to the centimetre by a number: the line samples tens of thousands of points.
   const sample = ({ x, z }) => {
-    const key = `${x.toFixed(2)},${z.toFixed(2)}`;
-    if (!sampled.has(key)) sampled.set(key, terrainAt(x, z, seed, world));
-    return sampled.get(key);
+    const key = (Math.round(x * 100) + 4e6) * 8e6 + Math.round(z * 100) + 4e6;
+    let ground = sampled.get(key);
+    if (!ground) sampled.set(key, ground = terrainAt(x, z, seed, world));
+    return ground;
   };
   const stations = chooseStations(world, sample);
   if (stations.length < 2) return null;
