@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { heightAt } from './terrain.js?v=terrain-10';
-import { railSpan } from './road-vehicles.js?v=terrain-10';
-import { riverBridges } from './river-bridge.js?v=terrain-10';
+import { heightAt } from './terrain.js?v=railway-1';
+import { railSpan } from './road-vehicles.js?v=railway-1';
+import { riverBridges } from './river-bridge.js?v=railway-1';
 
 // Builds every river bridge in the world once. `prepare(material)` lets the caller adjust the
 // materials (the lantern's light, the stencil). Returns `update(x, z, range)`, which shows only the

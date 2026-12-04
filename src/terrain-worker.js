@@ -1,11 +1,13 @@
-import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=terrain-10';
-import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=terrain-10';
-import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=terrain-10';
-import { worldCities } from './world-definition.js?v=terrain-10';
-import { CHUNK_SIZE, buildChunk, heightAt, setReliefSetting } from './terrain.js?v=terrain-10';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=terrain-10';
-import { createHorizonGrid } from './horizon-grid.js?v=terrain-10';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=terrain-10';
+import { railwayAt } from './railway-layout.js?v=railway-1';
+import { tunnelTerrainIndices } from './railway-terrain.js?v=railway-1';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=railway-1';
+import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=railway-1';
+import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=railway-1';
+import { worldCities } from './world-definition.js?v=railway-1';
+import { CHUNK_SIZE, buildChunk, coarseIndices, heightAt, indices, setReliefSetting } from './terrain.js?v=railway-1';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=railway-1';
+import { createHorizonGrid } from './horizon-grid.js?v=railway-1';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=railway-1';
 
 let region;
 const horizons = new Map();
@@ -46,6 +48,7 @@ function buildHorizon({ seed, left, top, stride, step, layer = 'near' }) {
 
 function buildTerrainChunk({ x, z, seed, coarse, coarseProps, coarseTrees }) {
   const { positions, normals, colors, weights, horizon, roadCoordinates, cityRoads } = buildChunk(x, z, seed, coarse, region);
+  const terrainIndices = tunnelTerrainIndices(region.railway, positions, coarse ? coarseIndices : indices, x * CHUNK_SIZE, z * CHUNK_SIZE);
   const hasProps = !coarse || coarseProps;
   const nearby = roadsideStopsNearChunk(x, z, seed, region);
   const gallery = cityGallery(region);
@@ -54,7 +57,11 @@ function buildTerrainChunk({ x, z, seed, coarse, coarseProps, coarseTrees }) {
   const townSites = cityLotsNearChunk(region, x, z);
   const cityStreet = gallery && Math.floor(gallery.x / CHUNK_SIZE) === x && Math.floor(gallery.z / CHUNK_SIZE) === z
     ? gallery : null;
-  const clearOfTowns = (x, z) => !galleryClearing(gallery, x, z) && !cityLotClearing(townSites, x, z);
+  const clearOfTowns = (x, z) => {
+    const track = railwayAt(region.railway, x, z, 6);
+    return (!track || track.bore && track.s > track.bore.start + 14 && track.s < track.bore.end - 14) &&
+      !galleryClearing(gallery, x, z) && !cityLotClearing(townSites, x, z);
+  };
   const clearOfStops = ({ x, z }) => clearOfTowns(x, z) &&
     !nearby.some(site => roadsideClearing(site, x, z) || roadsideAccessClear(site, x, z));
   let plants = [];
@@ -65,11 +72,12 @@ function buildTerrainChunk({ x, z, seed, coarse, coarseProps, coarseTrees }) {
     plants = plantInstances({ scrub: new Float32Array(), snags, leafyTrees }, true, positions);
   }
   const transfer = [positions.buffer, normals.buffer, colors.buffer, horizon.buffer, roadCoordinates.buffer];
+  if (terrainIndices) transfer.push(terrainIndices.buffer);
   if (cityRoads) transfer.push(cityRoads.buffer);
   if (!coarse) transfer.push(weights.buffer);
   for (const { matrices, colors, sizes } of plants) transfer.push(matrices.buffer, colors.buffer, sizes.buffer);
   self.postMessage({ type: 'chunk', x, z, coarse, coarseProps, coarseTrees, positions, normals, colors, horizon, roadCoordinates, cityRoads,
-    weights: coarse ? null : weights, stops, plants, cityStreet,
+    terrainIndices, weights: coarse ? null : weights, stops, plants, cityStreet,
     wrecks: hasProps ? [...wrecksForChunk(x, z, seed, region).filter(clearOfStops),
       ...(cityStreet ? galleryWrecks(cityStreet) : [])] : [],
     guardrails: hasProps ? guardrailsForChunk(x, z, seed, region).filter(rail => clearOfStops(rail.a) && clearOfStops(rail.b)) : [] },

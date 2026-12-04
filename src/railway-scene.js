@@ -1,0 +1,271 @@
+import * as THREE from 'three';
+import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE } from './railway-layout.js?v=railway-1';
+
+const SECTION_LENGTH = 230;
+const SLEEPER_SPACING = 0.72;
+const PORTAL_COLOR = 0x96866e;
+
+function addRibbon(out, a, b, crossSection, endSection = crossSection) {
+  const va = crossSection.map(([offset, height]) => [
+    a.x + offset * Math.cos(a.yaw), a.y + height, a.z - offset * Math.sin(a.yaw),
+  ]);
+  const vb = endSection.map(([offset, height]) => [
+    b.x + offset * Math.cos(b.yaw), b.y + height, b.z - offset * Math.sin(b.yaw),
+  ]);
+  for (let i = 1; i < va.length; i++) out.push(...va[i - 1], ...vb[i - 1], ...va[i], ...va[i], ...vb[i - 1], ...vb[i]);
+}
+
+function mesh(vertices, material) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.computeVertexNormals();
+  return new THREE.Mesh(geometry, material);
+}
+
+export function createRailwayScene(scene, plan, heightAt, prepare) {
+  if (!plan) return () => {};
+  const materials = {
+    gravel: new THREE.MeshLambertMaterial({ color: 0x635b4f, side: THREE.DoubleSide }),
+    panels: new THREE.MeshLambertMaterial({ color: 0x817d73, side: THREE.DoubleSide }),
+    rails: new THREE.MeshLambertMaterial({ color: 0x958275, side: THREE.DoubleSide }),
+    lining: new THREE.MeshLambertMaterial({ color: 0x5c5145, side: THREE.DoubleSide }),
+    boxes: new THREE.MeshLambertMaterial(),
+    signs: new THREE.MeshBasicMaterial({ transparent: true }),
+  };
+  for (const material of Object.values(materials)) prepare(material);
+  const box = new THREE.BoxGeometry();
+  const transform = new THREE.Object3D();
+  transform.rotation.order = 'YXZ';
+  const color = new THREE.Color();
+  const addBoxes = (group, boxes) => {
+    if (!boxes.length) return;
+    const instances = new THREE.InstancedMesh(box, materials.boxes, boxes.length);
+    for (const [i, b] of boxes.entries()) {
+      transform.position.set(b.x, b.y, b.z);
+      transform.rotation.set(b.pitch ?? 0, b.yaw ?? 0, b.roll ?? 0);
+      transform.scale.set(b.w, b.h, b.d);
+      transform.updateMatrix();
+      instances.setMatrixAt(i, transform.matrix);
+      instances.setColorAt(i, color.setHex(b.color));
+    }
+    instances.computeBoundingSphere();
+    group.add(instances);
+    return instances;
+  };
+
+  const pose = s => railPose(plan.points, s);
+  const planes = plan.points.map((point, i, points) => {
+    const from = points[i - 1] ?? point, to = points[i + 1] ?? point;
+    return { ...point, yaw: Math.atan2(to.x - from.x, to.z - from.z) };
+  });
+  const sections = [];
+  const lining = Array.from({ length: 13 }, (_, i) => {
+    const angle = Math.PI * i / 12;
+    return [3.75 * Math.cos(angle), 1.65 + 4 * Math.sin(angle)];
+  });
+  lining.unshift([3.75, -0.35]);
+  lining.push([-3.75, -0.35]);
+  const position = (at, offset, height) => ({
+    x: at.x + Math.cos(at.yaw) * offset, z: at.z - Math.sin(at.yaw) * offset, y: at.y + height, yaw: at.yaw,
+  });
+
+  function makeTrack(first, last) {
+    const group = new THREE.Group();
+    const ballast = [], rails = [], roadPanels = [], roof = [], boxes = [], sleepers = [];
+    for (let i = first + 1; i <= last; i++) {
+      const a = planes[i - 1], b = planes[i];
+      const bedProfile = point => point.crossing
+        ? [[-2.05, 0.026], [-1.6, 0.026], [1.6, 0.026], [2.05, 0.026]]
+        : [[-RAIL_BED_HALF_WIDTH, point.bridge ? -0.8 : -0.21], [-1.6, 0.018], [1.6, 0.018],
+          [RAIL_BED_HALF_WIDTH, point.bridge ? -0.8 : -0.21]];
+      const crossing = a.crossing || b.crossing;
+      addRibbon(crossing ? roadPanels : ballast, a, b, bedProfile(a), bedProfile(b));
+      if (a.bridge && b.bridge) {
+        for (const side of [-1, 1]) {
+          const edge = side * 3.05;
+          addRibbon(rails, a, b, [[edge, -0.62], [edge, 0.95], [edge + side * 0.1, 0.95]]);
+        }
+      }
+      for (const side of [-1, 1]) {
+        const offset = side * RAIL_GAUGE / 2;
+        const railProfile = point => point.crossing
+          ? [[offset - 0.04, 0.038], [offset - 0.036, 0.046], [offset + 0.036, 0.046], [offset + 0.04, 0.038]]
+          : [[offset - 0.042, 0.11], [offset - 0.035, 0.245], [offset + 0.035, 0.245], [offset + 0.042, 0.11]];
+        addRibbon(rails, a, b, railProfile(a), railProfile(b));
+      }
+      if (a.bore && a.s >= a.bore.start - 4 && b.s <= a.bore.end + 4) addRibbon(roof, a, b, lining);
+      if (a.bridge && b.bridge && Math.floor(a.s / 24) !== Math.floor(b.s / 24)) {
+        const ground = heightAt(b.x, b.z);
+        const height = b.y - ground;
+        if (height > 1) {
+          boxes.push({ ...position(b, 0, -height / 2), w: 2.45, h: height, d: 1.55, color: 0x887e6d },
+            { ...position(b, 0, -0.85), w: 5.05, h: 0.55, d: 2.3, color: 0x9b8e75 });
+        }
+      }
+    }
+    let segment = first;
+    const start = planes[first].s, end = planes[last].s;
+    for (let s = Math.ceil(start / SLEEPER_SPACING) * SLEEPER_SPACING; s < end; s += SLEEPER_SPACING) {
+      while (planes[segment + 1].s < s) segment++;
+      if (planes[segment].crossing || planes[segment + 1].crossing) continue;
+      const at = pose(s);
+      sleepers.push({ ...position(at, 0, 0.07), w: 2.56, h: 0.13, d: 0.235,
+        color: Math.floor(s / SLEEPER_SPACING) % 5 < 2 ? 0x4e3b2e : 0x594639 });
+    }
+    if (ballast.length) group.add(mesh(ballast, materials.gravel));
+    if (roadPanels.length) group.add(mesh(roadPanels, materials.panels));
+    if (rails.length) group.add(mesh(rails, materials.rails));
+    if (roof.length) group.add(mesh(roof, materials.lining));
+    addBoxes(group, boxes);
+    return { group, sleepers: addBoxes(group, sleepers) };
+  }
+
+  for (let first = 0; first < planes.length - 1;) {
+    let last = first + 1;
+    while (last < planes.length - 1 && planes[last].s < planes[first].s + SECTION_LENGTH) last++;
+    const { x, z } = planes[(first + last) >> 1];
+    sections.push({ x, z, first, last, object: null });
+    first = last;
+  }
+
+  function portal(s, inward) {
+    const group = new THREE.Group();
+    const at = pose(s);
+    const boxes = [];
+    for (const side of [-1, 1]) {
+      boxes.push({ ...position(at, side * 4.25, 2.8), w: 1.05, h: 6.25, d: 1.55, color: PORTAL_COLOR },
+        { ...position(at, side * 6.45, 1.25), w: 3.7, h: 3.1, d: 1.8, color: 0x7c705e });
+    }
+    boxes.push({ ...position(at, 0, 6.14), w: 9.55, h: 0.9, d: 2.05, color: PORTAL_COLOR });
+    for (let i = 1; i < lining.length - 2; i++) {
+      const [x0, y0] = lining[i], [x1, y1] = lining[i + 1];
+      const length = Math.hypot(x1 - x0, y1 - y0);
+      boxes.push({ ...position(at, (x0 + x1) / 2 * 1.07, (y0 + y1) / 2 + 0.22),
+        w: length + 0.07, h: 0.58, d: 2.1, roll: Math.atan2(y1 - y0, x1 - x0),
+        color: i % 3 === 0 ? 0xa99778 : PORTAL_COLOR });
+    }
+    addBoxes(group, boxes);
+    const sill = pose(s - inward * 2);
+    const cut = [];
+    addRibbon(cut, sill, at, lining.map(([x, y]) => [x * 1.035, y + 0.10]));
+    group.add(mesh(cut, materials.lining));
+    return group;
+  }
+
+  for (const { start, end } of plan.tunnels) {
+    for (const [s, inward] of [[start, 1], [end, -1]]) {
+      const { x, z } = pose(s);
+      sections.push({ x, z, build: () => ({ group: portal(s, inward) }), object: null });
+    }
+  }
+
+  function stationSign(station) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 96;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#293638';
+    ctx.fillRect(0, 0, 512, 96);
+    ctx.strokeStyle = '#b2a68e';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(6, 6, 500, 84);
+    ctx.fillStyle = '#e6d8ba';
+    ctx.font = 'bold 39px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(station.name, 256, 50, 484);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const material = materials.signs.clone();
+    material.map = texture;
+    material.side = THREE.DoubleSide;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.2), material);
+    sign.userData.ownedMaterial = true;
+    return sign;
+  }
+  function makeStation(station) {
+    const group = new THREE.Group();
+    const ox = Math.cos(station.yaw), oz = -Math.sin(station.yaw);
+    const side = ox * station.access.dx + oz * station.access.dz > 0 ? -1 : 1;
+    const along = (offset, height, run) => position({
+      ...station, x: station.x + Math.sin(station.yaw) * run, z: station.z + Math.cos(station.yaw) * run,
+    }, side * offset, height);
+    const boxes = [];
+    const add = (offset, height, run, w, h, d, color) => boxes.push({
+      ...along(offset, height, run), w, h, d, color,
+    });
+    add(4.75, -0.55, 0, 5.4, 2.55, 88, 0x807a68);
+    add(4.65, 0.76, 0, 5.15, 0.17, 88, 0xa49b85);
+    add(2.22, 0.86, 0, 0.14, 0.04, 88, 0xb99a58);
+    add(9.9, 2.12, -5, 4.8, 4.3, 16, 0x9a8063);
+    add(9.9, 4.43, -5, 5.6, 0.45, 17.2, 0x594c42);
+    add(5.5, 3.47, -5, 6.9, 0.22, 23, 0x655448);
+    for (const run of [-14, -5, 4]) {
+      add(3, 2.06, run, 0.16, 2.6, 0.16, 0x675548);
+      add(7.43, 2.51, run, 0.15, 1.1, 1.55, 0xc3a48a);
+      add(7.34, 2.51, run, 0.10, 0.91, 1.36, 0x403f39);
+    }
+    for (const run of [-29, 21, 34]) {
+      add(6, 1.25, run, 0.56, 0.14, 1.95, 0x604b39);
+      add(6, 0.99, run, 0.45, 0.39, 0.21, 0x65584a);
+      add(6, 0.99, run + 0.7, 0.45, 0.39, 0.21, 0x65584a);
+    }
+    add(7.43, 1.82, -1.9, 0.13, 2.18, 1.05, 0x59463a);
+    add(7.35, 1.815, -2.15, 0.12, 2.15, 0.7, 0x746050);
+    add(10.65, 5.05, 0, 0.52, 1.2, 0.63, 0x756557);
+    for (const run of [-43, 43]) {
+      for (let i = 0; i < 4; i++) {
+        add(8.0 + i * 0.32, 0.58 - i * 0.16, run, 0.39, 0.22, 2.6, 0xa89a81);
+      }
+      add(6.6, 2.04, run * 0.8, 0.12, 2.75, 0.12, 0x686159);
+      add(6.6, 3.43, run * 0.8, 0.39, 0.15, 0.28, 0x8b8167);
+    }
+    addBoxes(group, boxes);
+    const sign = stationSign(station);
+    const p = along(2.87, 3.02, -5);
+    sign.position.set(p.x, p.y, p.z);
+    sign.rotation.y = station.yaw + Math.PI / 2;
+    group.add(sign);
+    return group;
+  }
+  for (const station of plan.stations) sections.push({
+    x: station.x, z: station.z, build: () => ({ group: makeStation(station) }), object: null,
+  });
+
+  let previousX = Infinity, previousZ = Infinity, previousRange, pending;
+  return (x, z, range) => {
+    if (!pending && range === previousRange && Math.hypot(x - previousX, z - previousZ) < 55) return;
+    previousX = x;
+    previousZ = z;
+    previousRange = range;
+    const arrivals = [];
+    for (const section of sections) {
+      const distance = Math.hypot(x - section.x, z - section.z);
+      if (distance < Math.min(range + 130, 4300) && !section.object) {
+        arrivals.push({ section, distance });
+      }
+      if (!section.object) continue;
+      section.object.group.visible = distance < range + 130;
+      if (section.object.sleepers) section.object.sleepers.visible = distance < 530;
+      if (distance < Math.min(range + 550, 4850)) continue;
+      section.object.group.removeFromParent();
+      section.object.group.traverse(object => {
+        if (object.geometry && object.geometry !== box) object.geometry.dispose();
+        if (object.userData.ownedMaterial) {
+          object.material.map.dispose();
+          object.material.dispose();
+        }
+        if (object.isInstancedMesh) object.dispose();
+      });
+      section.object = null;
+    }
+    arrivals.sort((a, b) => a.distance - b.distance);
+    pending = arrivals.length > 3;
+    for (const { section, distance } of arrivals.slice(0, 3)) {
+      const object = section.build ? section.build() : makeTrack(section.first, section.last);
+      section.object = object;
+      if (object.sleepers) object.sleepers.visible = distance < 530;
+      scene.add(object.group);
+    }
+  };
+}

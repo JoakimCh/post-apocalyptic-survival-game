@@ -1,15 +1,16 @@
-import { bridgeDeckHeight, bridgeDecksForChunk, riverBridges } from './river-bridge.js?v=terrain-10';
-import { galleryPropColliders } from './city-gallery.js?v=terrain-10';
-import { createCityStreet } from './city-street.js?v=terrain-10';
+import { railwaySupport } from './railway-layout.js?v=railway-1';
+import { bridgeDeckHeight, bridgeDecksForChunk, riverBridges } from './river-bridge.js?v=railway-1';
+import { galleryPropColliders } from './city-gallery.js?v=railway-1';
+import { createCityStreet } from './city-street.js?v=railway-1';
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=terrain-10';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=terrain-10';
-import { createTownBatches } from './town-batches.js?v=terrain-10';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight, regionAtWorld } from './terrain.js?v=terrain-10';
-import { ChunkStream } from './stream.js?v=terrain-10';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=terrain-10';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=railway-1';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=railway-1';
+import { createTownBatches } from './town-batches.js?v=railway-1';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight, regionAtWorld } from './terrain.js?v=railway-1';
+import { ChunkStream } from './stream.js?v=railway-1';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=railway-1';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=terrain-10', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=railway-1', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.
@@ -96,9 +97,9 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     return rails;
   }
 
-  function terrainGeometry({ positions, normals, colors, weights, horizon, roadCoordinates, cityRoads, coarse }) {
+  function terrainGeometry({ positions, normals, colors, weights, horizon, roadCoordinates, cityRoads, terrainIndices, coarse }) {
     const geometry = new THREE.BufferGeometry();
-    geometry.setIndex(new THREE.BufferAttribute(coarse ? coarseIndices : indices, 1));
+    geometry.setIndex(new THREE.BufferAttribute(terrainIndices ?? (coarse ? coarseIndices : indices), 1));
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -119,7 +120,8 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     const x = cx * CHUNK_SIZE;
     const z = cz * CHUNK_SIZE;
     const geometry = terrainGeometry(data);
-    const chunk = { x, z, coarse, coarseProps, coarseTrees, plants, positions, wrecks, guardrails };
+    const chunk = { x, z, coarse, coarseProps, coarseTrees, plants, positions, terrainIndices: data.terrainIndices, wrecks, guardrails };
+    if (!coarse && region.railway) chunk.railwaySupport = railwaySupport(region.railway, x, z);
     if (!coarse && bridges.length) {
       chunk.bridgeDecks = bridgeDecksForChunk(bridges, x, z, CHUNK_SIZE);
     }

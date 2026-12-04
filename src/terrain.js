@@ -1,15 +1,17 @@
-import { bridgeAtRegion } from './river-bridge.js?v=terrain-10';
-import { riverAt, riverClosesRoad } from './river-plan.js?v=terrain-10';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=terrain-10';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=terrain-10';
-import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=terrain-10';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadEnvelopeAt, ridgeRoadPlan } from './ridge-road.js?v=terrain-10';
-import { pointToStreet } from './city-plan.js?v=terrain-10';
-import { citiesNear } from './world-definition.js?v=terrain-10';
+import { railwayAt } from './railway-layout.js?v=railway-1';
+import { railGround } from './railway-terrain.js?v=railway-1';
+import { bridgeAtRegion } from './river-bridge.js?v=railway-1';
+import { riverAt, riverClosesRoad } from './river-plan.js?v=railway-1';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=railway-1';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=railway-1';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=railway-1';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadEnvelopeAt, ridgeRoadPlan } from './ridge-road.js?v=railway-1';
+import { pointToStreet } from './city-plan.js?v=railway-1';
+import { citiesNear } from './world-definition.js?v=railway-1';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
-export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=terrain-10';
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=railway-1';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;
@@ -295,10 +297,12 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     const approach = blend(-8, 0, end) * (1 - blend(0, bridge.approach, end));
     height = mix(height, bridge.level, approach * road);
   }
+  const railway = region?.railway && !submerged && !bridgeHit ? railwayAt(region.railway, x, z) : null;
+  height = railGround(railway, height, roadDistance);
   const deck = bridgeHit && bridgeHit.along < bridgeHit.bridge.halfSpan;
   return { height, site: Math.max(site, cityBlend), city, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance,
     openU: openU && !(deck && !bridgeHit.bridge.acrossX),
-    openV: openV && !(deck && bridgeHit.bridge.acrossX), submerged, shore, riverGravel, riverBank,
+    openV: openV && !(deck && bridgeHit.bridge.acrossX), submerged, lake, shore, riverGravel, riverBank,
     waterLevel: waterLevel !== null && waterLevel > height ? waterLevel : null,
     street: ridgeRoad && (!street || ridgeRoad.distance < street.distance)
       ? { ...ridgeRoad, half: ROAD_HALF_WIDTH, lined: true } : street };

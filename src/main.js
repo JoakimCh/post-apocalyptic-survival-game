@@ -1,70 +1,72 @@
-import { addRiverBridges } from './river-bridge-model.js?v=terrain-10';
-import { createWaterRipples } from './water-ripples.js?v=terrain-10';
-import { createCityLighting } from './city-lighting.js?v=terrain-10';
-import { createCityLampUniforms } from './city-lamps.js?v=terrain-10';
-import { cityGallery } from './city-gallery.js?v=terrain-10';
-import { Foreground } from './foreground.js?v=terrain-10';
-import { createCarHeadlights } from './car-headlights.js?v=terrain-10';
-import { createWorldDefinition } from './world-definition.js?v=terrain-10';
-import { createWorldMap } from './world-map.js?v=terrain-10';
-import { createRoadsideModels } from './roadside-models.js?v=terrain-10';
-import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=terrain-10';
-import { createMosaicWater } from './mosaic-features.js?v=terrain-10';
+import { createRailwayRide } from './railway-ride.js?v=railway-1';
+import { createRailwayScene } from './railway-scene.js?v=railway-1';
+import { addRiverBridges } from './river-bridge-model.js?v=railway-1';
+import { createWaterRipples } from './water-ripples.js?v=railway-1';
+import { createCityLighting } from './city-lighting.js?v=railway-1';
+import { createCityLampUniforms } from './city-lamps.js?v=railway-1';
+import { cityGallery } from './city-gallery.js?v=railway-1';
+import { Foreground } from './foreground.js?v=railway-1';
+import { createCarHeadlights } from './car-headlights.js?v=railway-1';
+import { createWorldDefinition } from './world-definition.js?v=railway-1';
+import { createWorldMap } from './world-map.js?v=railway-1';
+import { createRoadsideModels } from './roadside-models.js?v=railway-1';
+import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=railway-1';
+import { createMosaicWater } from './mosaic-features.js?v=railway-1';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, reliefSettingName, setReliefSetting, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=terrain-10';
-import { createTerrainMaterials } from './surface.js?v=terrain-10';
-import { createVegetation } from './vegetation.js?v=terrain-10';
-import { createAtmosphere } from './sky.js?v=terrain-10';
-import { createDistantCities } from './distant-cities.js?v=terrain-10';
-import { createDistantTerrain } from './distant-terrain.js?v=terrain-10';
-import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=terrain-10';
-import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=terrain-10';
-import { createVehicleModels } from './vehicle-models.js?v=terrain-10';
-import { createCarAudio } from './car-audio.js?v=terrain-10';
-import { createDrivetrain } from './drivetrain.js?v=terrain-10';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=terrain-10';
-import { createTerrainScene } from './terrain-scene.js?v=terrain-10';
-import { createExplorerInput } from './input.js?v=terrain-10';
-import { createGamepadMapper } from './gamepad-mapping.js?v=terrain-10';
-import { createGamepadMenu } from './gamepad-menu.js?v=terrain-10';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=terrain-10';
-import { loadGraphics, saveGraphics } from './graphics-settings.js?v=terrain-10';
-import { createBlobShadow } from './blob-shadows.js?v=terrain-10';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=terrain-10';
-import { createSurvivor } from './survivor-model.js?v=terrain-10';
-import { createSurvivorAnimator } from './survivor-animation.js?v=terrain-10';
-import { createSurvivorController } from './survivor-controller.js?v=terrain-10';
-import { createDog } from './dog-model.js?v=terrain-10';
-import { createDogAnimator } from './dog-animation.js?v=terrain-10';
-import { createDogController } from './dog-controller.js?v=terrain-10';
-import { createSkeletons } from './skeletons.js?v=terrain-10';
-import { createScavengerBirds } from './scavenger-birds.js?v=terrain-10';
-import { createTumbleweeds } from './tumbleweeds.js?v=terrain-10';
-import { createTyreMarks } from './tyre-marks.js?v=terrain-10';
-import { createCarDust } from './car-dust.js?v=terrain-10';
-import { createTreeImpostors } from './tree-impostors.js?v=terrain-10';
-import { applyLantern, createFlashlightModel, createLanternModel, lanternStrength } from './lantern.js?v=terrain-10';
-import { burnLight, hasSupply, loadInventory, refuelLight, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=terrain-10';
-import { createHealth, fallDamage, TREATMENTS } from './health.js?v=terrain-10';
-import { createInjuries } from './injury-models.js?v=terrain-10';
-import { createBloodDrops } from './blood-drops.js?v=terrain-10';
-import { createFeralDogs } from './feral-dogs.js?v=terrain-10';
-import { createFeralDogView } from './feral-dog-view.js?v=terrain-10';
-import { createDogGear, createSurvivorGear } from './gear-models.js?v=terrain-10';
-import { createInventoryPanel } from './inventory-panel.js?v=terrain-10';
-import { createWeapons, WEAPONS } from './weapons.js?v=terrain-10';
-import { createWeaponRig } from './weapon-rig.js?v=terrain-10';
-import { rollLoot, wreckId } from './wreck-loot.js?v=terrain-10';
-import { createSoundEffects } from './sound-effects.js?v=terrain-10';
-import { createShootingRanges } from './shooting-range.js?v=terrain-10';
-import { createShotEffects } from './shot-effects.js?v=terrain-10';
-import { findCarSpot } from './car-summon.js?v=terrain-10';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=terrain-10';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=terrain-10';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, reliefSettingName, setReliefSetting, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=railway-1';
+import { createTerrainMaterials } from './surface.js?v=railway-1';
+import { createVegetation } from './vegetation.js?v=railway-1';
+import { createAtmosphere } from './sky.js?v=railway-1';
+import { createDistantCities } from './distant-cities.js?v=railway-1';
+import { createDistantTerrain } from './distant-terrain.js?v=railway-1';
+import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=railway-1';
+import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=railway-1';
+import { createVehicleModels } from './vehicle-models.js?v=railway-1';
+import { createCarAudio } from './car-audio.js?v=railway-1';
+import { createDrivetrain } from './drivetrain.js?v=railway-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=railway-1';
+import { createTerrainScene } from './terrain-scene.js?v=railway-1';
+import { createExplorerInput } from './input.js?v=railway-1';
+import { createGamepadMapper } from './gamepad-mapping.js?v=railway-1';
+import { createGamepadMenu } from './gamepad-menu.js?v=railway-1';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=railway-1';
+import { loadGraphics, saveGraphics } from './graphics-settings.js?v=railway-1';
+import { createBlobShadow } from './blob-shadows.js?v=railway-1';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=railway-1';
+import { createSurvivor } from './survivor-model.js?v=railway-1';
+import { createSurvivorAnimator } from './survivor-animation.js?v=railway-1';
+import { createSurvivorController } from './survivor-controller.js?v=railway-1';
+import { createDog } from './dog-model.js?v=railway-1';
+import { createDogAnimator } from './dog-animation.js?v=railway-1';
+import { createDogController } from './dog-controller.js?v=railway-1';
+import { createSkeletons } from './skeletons.js?v=railway-1';
+import { createScavengerBirds } from './scavenger-birds.js?v=railway-1';
+import { createTumbleweeds } from './tumbleweeds.js?v=railway-1';
+import { createTyreMarks } from './tyre-marks.js?v=railway-1';
+import { createCarDust } from './car-dust.js?v=railway-1';
+import { createTreeImpostors } from './tree-impostors.js?v=railway-1';
+import { applyLantern, createFlashlightModel, createLanternModel, lanternStrength } from './lantern.js?v=railway-1';
+import { burnLight, hasSupply, loadInventory, refuelLight, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=railway-1';
+import { createHealth, fallDamage, TREATMENTS } from './health.js?v=railway-1';
+import { createInjuries } from './injury-models.js?v=railway-1';
+import { createBloodDrops } from './blood-drops.js?v=railway-1';
+import { createFeralDogs } from './feral-dogs.js?v=railway-1';
+import { createFeralDogView } from './feral-dog-view.js?v=railway-1';
+import { createDogGear, createSurvivorGear } from './gear-models.js?v=railway-1';
+import { createInventoryPanel } from './inventory-panel.js?v=railway-1';
+import { createWeapons, WEAPONS } from './weapons.js?v=railway-1';
+import { createWeaponRig } from './weapon-rig.js?v=railway-1';
+import { rollLoot, wreckId } from './wreck-loot.js?v=railway-1';
+import { createSoundEffects } from './sound-effects.js?v=railway-1';
+import { createShootingRanges } from './shooting-range.js?v=railway-1';
+import { createShotEffects } from './shot-effects.js?v=railway-1';
+import { findCarSpot } from './car-summon.js?v=railway-1';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=railway-1';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=railway-1';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=terrain-10';
+} from './explorer-url.js?v=railway-1';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -83,7 +85,20 @@ function showError(message) {
   error.hidden = false;
 }
 
-function start() {
+function loadRailway(region) {
+  return new Promise(resolve => {
+    const worker = new Worker(new URL('./railway-worker.js?v=railway-1', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }) => { worker.terminate(); resolve(data); };
+    worker.onerror = error => {
+      worker.terminate();
+      console.error('Railway planning failed', error.message);
+      resolve(null);
+    };
+    worker.postMessage(region);
+  });
+}
+
+async function start() {
   if (!error.hidden) return;
   const graphics = loadGraphics();
   let renderer;
@@ -106,6 +121,10 @@ function start() {
   // terrain workers take it with the world definition.
   setReliefSetting(params.get('relief') ?? 'normal');
   const region = { ...createWorldDefinition(seed), relief: reliefSettingName() };
+  if (params.get('rail') !== '0') {
+    stats.textContent = 'Planning the railway…';
+    region.railway = await loadRailway(region);
+  }
   const gallery = cityGallery(region);
   $('#alternate-seed').href = `?seed=${seed === DEFAULT_SEED ? DEFAULT_SEED + 1 : DEFAULT_SEED}&draw=18&time=12&weather=clear`;
   // Links from earlier versions keep their camera framing in Mosaic.
@@ -132,6 +151,12 @@ function start() {
     applyLantern(material);
     foreground.prepare(material);
   });
+
+  const updateRailway = createRailwayScene(foreground, region.railway,
+    (x, z) => terrainAt(x, z, seed, region).height, material => {
+      applyLantern(material);
+      foreground.prepare(material);
+    });
 
   const camera = new THREE.PerspectiveCamera(57, 1, 0.5, 20000);
   camera.rotation.order = 'YXZ';
@@ -163,6 +188,27 @@ function start() {
 
   // Modes: flight (default), driving, photo (frozen view), benchmark, and the map dialog.
   let driving = false;
+  const train = createRailwayRide(region.railway);
+  const railButton = $('#ride-railway');
+  const railStatus = $('#railway-ride-status');
+  const railTarget = new THREE.Vector3();
+  let ridingRailway = false;
+  railButton.hidden = !train;
+  function toggleRailway(location) {
+    ridingRailway = !ridingRailway;
+    railButton.textContent = ridingRailway ? 'Leave railway ride' : 'Ride the railway';
+    railStatus.hidden = !ridingRailway;
+    if (ridingRailway) train.start(camera.position.x, camera.position.z, location);
+    else input.clear();
+  }
+  railButton.addEventListener('click', () => {
+    toggleRailway();
+    closeMenu();
+  });
+  if (train && params.has('railride')) {
+    const location = params.get('railride');
+    toggleRailway(location ? Number(location) : undefined);
+  }
   let loadingDrive = false;
   let photoAspect = saved.photo ? (saved.photoAspect ?? window.innerWidth / window.innerHeight) : null;
   let benchmark = null;
@@ -171,7 +217,7 @@ function start() {
   const benchmarkOpen = () => !benchmarkPanel.hidden;
   const stopped = () => !error.hidden;
   // True while something other than free flight or driving owns the screen.
-  const sceneLocked = () => inPhoto() || benchmarkOpen() || stopped();
+  const sceneLocked = () => inPhoto() || benchmarkOpen() || stopped() || ridingRailway;
 
   function fail(message, benchmarkMessage) {
     renderer.setAnimationLoop(null);
@@ -386,10 +432,10 @@ function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=terrain-10');
+    vehiclePhysics = await import('./rapier-driving.js?v=railway-1');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=terrain-10');
-    const { plantColliders } = await import('./plant-colliders.js?v=terrain-10');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=railway-1');
+    const { plantColliders } = await import('./plant-colliders.js?v=railway-1');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -468,7 +514,7 @@ function start() {
       openMenu();
       return;
     }
-    if (isField(event.target)) return;
+    if (ridingRailway || isField(event.target)) return;
     if (event.code === 'KeyF' || event.code === 'KeyG' || event.code === 'KeyC') {
       event.preventDefault();
       if (event.repeat) return;
@@ -813,7 +859,7 @@ function start() {
   // The menu pauses the game: he, the car, the clock and the wildlife stand still while the
   // scene keeps drawing behind it, so time, weather and graphics changes show at once.
   function openMenu() {
-    if (menuDialog.open || inventoryDialog.open || map.open || loadingDrive || sceneLocked()) return;
+    if (menuDialog.open || inventoryDialog.open || map.open || loadingDrive || (sceneLocked() && !ridingRailway)) return;
     startHour = worldHourAt(performance.now());
     input.clear();
     menuDialog.showModal();
@@ -1631,6 +1677,7 @@ function start() {
   }
 
   async function toggleDrive() {
+    if (ridingRailway) return;
     if (map.open || loadingDrive || sceneLocked() || knockedOut) return;
     if (!driving) {
       if (!nearCar()) {
@@ -2398,7 +2445,14 @@ function start() {
       else pad = { ...pad, drive: 0, climb: Math.max(0, pad.climb) };
     }
     if (pad.toggleDrive && !flight && !inPhoto() && !benchmarkOpen()) toggleDrive();
-    if (flight) {
+    if (ridingRailway && !flight) {
+      const trainPose = train.update(paused || inPhoto() ? 0 : delta);
+      camera.position.set(trainPose.x, trainPose.y + 3.1, trainPose.z);
+      railTarget.set(trainPose.look.x, trainPose.look.y + 2.55, trainPose.look.z);
+      camera.lookAt(railTarget);
+      const status = `${Math.round(trainPose.speed * 3.6)} km/h · Next: ${trainPose.station.name}`;
+      if (railStatus.textContent !== status) railStatus.textContent = status;
+    } else if (flight) {
       const progress = flight.run.progress(now);
       if (flight.diner) {
         const { from, diner, doorX } = flight;
@@ -2458,6 +2512,7 @@ function start() {
     carShadow.place({ x: car.x, y: carMesh.position.y + 0.3, z: car.z, yaw: car.yaw, ground: groundAt,
       enabled: graphics.shadows && carMesh.visible });
     distantTerrain.update(x, z);
+    updateRailway(x, z, drawDistance.value);
     farRanges.update(x, z);
     distantCities.update(x, z, now / 1000);
     updateMosaicWater(x, z, ambientTime);
@@ -2509,7 +2564,7 @@ function start() {
         frames = 0;
         fpsStart = now;
       }
-      if (!flight && !driving && !inPhoto() && !benchmarkOpen() && now >= nextSave) {
+      if (!flight && !driving && !ridingRailway && !inPhoto() && !benchmarkOpen() && now >= nextSave) {
         nextSave = now + 500;
         saveView(now);
       }
@@ -2536,4 +2591,4 @@ function start() {
   });
 }
 
-start();
+start().catch(error => showError(error.message));

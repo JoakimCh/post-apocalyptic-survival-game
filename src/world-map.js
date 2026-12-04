@@ -1,24 +1,24 @@
-import { RIVER_HALF_WIDTH, riverPlans } from './river-plan.js?v=terrain-10';
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=terrain-10';
-import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=terrain-10';
-import { createMinimap } from './minimap.js?v=terrain-10';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=terrain-10';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=terrain-10';
-import { ridgeRoadPlan } from './ridge-road.js?v=terrain-10';
-import { roadsideStopAt } from './roadside-sites.js?v=terrain-10';
-import { REGION_SIZE, regionAtWorld, reliefSettingName, worldAtRegion } from './terrain.js?v=terrain-10';
-import { stateAt, worldCities } from './world-definition.js?v=terrain-10';
+import { RIVER_HALF_WIDTH, riverPlans } from './river-plan.js?v=railway-1';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=railway-1';
+import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=railway-1';
+import { createMinimap } from './minimap.js?v=railway-1';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=railway-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=railway-1';
+import { ridgeRoadPlan } from './ridge-road.js?v=railway-1';
+import { roadsideStopAt } from './roadside-sites.js?v=railway-1';
+import { REGION_SIZE, regionAtWorld, reliefSettingName, worldAtRegion } from './terrain.js?v=railway-1';
+import { stateAt, worldCities } from './world-definition.js?v=railway-1';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
-const RELIEF_WORKER = new URL('./map-worker.js?v=terrain-10', import.meta.url);
+const RELIEF_WORKER = new URL('./map-worker.js?v=railway-1', import.meta.url);
 // Relief tiles are built in a worker and kept, so panning back is instant.
 const MIN_LEVEL = -2;
 const MAX_LEVEL = 4;
 const KEPT_TILES = 600;
 const formatDistance = metres => metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${Math.round(metres / 5) * 5} m`;
 const label = { fuel: 'Fuel stop', motel: 'Motel', diner: 'Diner', works: 'Industrial site' };
-const colors = { grid: '#e8dcc017', road: '#b7a47c', city: '#e5b474', stop: '#cdd0b3' };
+const colors = { grid: '#e8dcc017', road: '#b7a47c', station: '#eeaf8d', city: '#e5b474', stop: '#cdd0b3' };
 
 export function createWorldMap(definition, playerPosition, { teleport } = {}) {
   const { seed, states } = definition;
@@ -74,6 +74,7 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
     for (const state of states) {
       for (const city of state.cities) destinations.add(new Option(`${state.name} · ${cityName(city)}`, city.id));
     }
+    for (const station of definition.railway?.stations ?? []) destinations.add(new Option(station.name, station.id));
     const towns = [...(definition.towns ?? [])].sort((p, q) => p.name.localeCompare(q.name));
     for (const town of towns) destinations.add(new Option(`Open country · ${town.name}`, town.id));
     destinations.value = waypoint?.id ?? '';
@@ -321,6 +322,31 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
         context.fillText(state.name, px(state.left) + 6, py(state.top) + 17);
       }
     }
+    if (definition.railway) {
+      const { points, stations } = definition.railway;
+      for (const underground of [false, true]) {
+        context.beginPath();
+        for (let i = 1; i < points.length; i++) {
+          const a = points[i - 1], b = points[i];
+          if (Boolean(a.bore && a.s >= a.bore.start && b.s <= a.bore.end) !== underground) continue;
+          if (!inside(a) && !inside(b)) continue;
+          context.moveTo(px(a.u), py(a.v));
+          context.lineTo(px(b.u), py(b.v));
+        }
+        context.strokeStyle = underground ? '#806b61' : '#e39b7b';
+        context.lineWidth = underground ? 1.35 : 2.1;
+        context.stroke();
+      }
+      for (const station of stations) {
+        if (!inside(station)) continue;
+        const x = px(station.u), y = py(station.v);
+        context.fillStyle = '#412d29';
+        context.fillRect(x - 5, y - 5, 10, 10);
+        context.fillStyle = '#eeaf8d';
+        context.fillRect(x - 3, y - 3, 6, 6);
+        hits.push({ ...station, type: 'station' });
+      }
+    }
     for (const city of worldCities(definition)) {
       if (inside(city)) hits.push({ ...city, name: `${cityName(city)} · ${city.profile.size}`, type: 'city' });
     }
@@ -349,7 +375,7 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
     }
     // Larger places are labelled first. Each label tries four spots round its marker and is left
     // out where it would cover one already placed, so neighbouring names never run together.
-    const rank = target => target.type !== 'city' ? 3 : { city: 0, town: 1, hamlet: 2 }[target.profile.size];
+    const rank = target => target.type === 'station' ? 1 : target.type !== 'city' ? 3 : { city: 0, town: 1, hamlet: 2 }[target.profile.size];
     const placed = [];
     context.font = '12px system-ui';
     for (const target of hits.filter(target => target.type !== 'water').sort((a, b) => rank(a) - rank(b))) {
@@ -484,7 +510,7 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
   document.querySelector('#map-center').addEventListener('click', centerOnPlayer);
   document.querySelector('#map-states').addEventListener('click', showStates);
   destinations.addEventListener('change', () => {
-    const city = worldCities(definition).find(site => site.id === destinations.value);
+    const city = [...worldCities(definition), ...(definition.railway?.stations ?? [])].find(site => site.id === destinations.value);
     if (city) {
       center = { u: city.u, v: city.v };
       setWaypoint({ ...city, name: cityName(city) });

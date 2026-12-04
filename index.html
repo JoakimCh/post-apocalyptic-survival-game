@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=terrain-10">
+  <link rel="stylesheet" href="./src/style.css?v=railway-1">
   <script type="importmap">
     {
       "imports": {
@@ -20,6 +20,7 @@
   <main id="world" aria-label="Interactive 3D landscape"></main>
   <div id="flight-hud" class="overlay">
     <div id="hurt-vignette" aria-hidden="true" hidden></div>
+    <output id="railway-ride-status" class="railway-ride-status" hidden></output>
     <div id="hit-flash" aria-hidden="true" hidden></div>
     <div id="blackout" aria-hidden="true" hidden></div>
     <div class="hud-top">
@@ -119,6 +120,7 @@
             </select>
           </div>
           <button type="button" id="enter-photo" class="photo-button">Photo mode</button>
+          <button type="button" id="ride-railway" class="photo-button" hidden>Ride the railway</button>
           <div class="world-links">
             <a id="alternate-seed" href="?seed=20261202&amp;draw=18&amp;time=12&amp;weather=clear">Try the other seed</a>
           </div>
@@ -294,6 +296,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=terrain-10"></script>
+  <script type="module" src="./src/main.js?v=railway-1"></script>
 </body>
 </html>

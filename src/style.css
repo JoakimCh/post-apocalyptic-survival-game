@@ -503,3 +503,18 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
 .pad-slots .pad-source { white-space: nowrap; opacity: 0.85; }
 .pad-slots .photo-button { min-height: 28px; padding: 0 8px; margin: 0; }
 .pad-slots tr.pad-active { background: #4a4226; }
+
+.railway-ride-status {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #20211be8;
+  color: #f1dfc5;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid #a79570;
+  border-radius: 0.3rem;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  pointer-events: none;
+}

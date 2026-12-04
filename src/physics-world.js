@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CHUNK_SIZE, indices } from './terrain.js?v=terrain-10';
-import { RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=terrain-10';
+import { CHUNK_SIZE, indices } from './terrain.js?v=railway-1';
+import { RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=railway-1';
 
 export const PHYSICS_STEP = 1 / 60;
 const TRIANGLES = Uint32Array.from(indices);
@@ -50,7 +50,7 @@ export function createPhysicsWorld({ origin = { x: 0, z: 0 }, extraColliders = (
       return collider;
     };
     const at = (x, y, z) => ({ x: x - offset.x, y, z: z - offset.z });
-    const terrain = RAPIER.ColliderDesc.trimesh(chunk.positions, TRIANGLES, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES);
+    const terrain = RAPIER.ColliderDesc.trimesh(chunk.positions, chunk.terrainIndices ? Uint32Array.from(chunk.terrainIndices) : TRIANGLES, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES);
     const corner = at(chunk.x, 0, chunk.z);
     add(terrain.setTranslation(corner.x, 0, corner.z).setFriction(0.75));
     terrainHandles.add(handles[0].handle);
@@ -70,6 +70,11 @@ export function createPhysicsWorld({ origin = { x: 0, z: 0 }, extraColliders = (
       const p = at(bridge.center.x, 0, bridge.center.z);
       const deck = RAPIER.ColliderDesc.trimesh(bridge.positions, bridge.indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES);
       add(deck.setTranslation(p.x, p.y, p.z).setFriction(0.8));
+    }
+    if (chunk.railwaySupport) {
+      const { positions, indices } = chunk.railwaySupport;
+      const deck = RAPIER.ColliderDesc.trimesh(positions, indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES);
+      add(deck.setTranslation(corner.x, 0, corner.z).setFriction(0.8));
     }
     const bridgeRails = chunk.bridgeDecks?.flatMap(bridge => bridge.rails) ?? [];
     for (const rail of [...(chunk.guardrails ?? []), ...bridgeRails]) {

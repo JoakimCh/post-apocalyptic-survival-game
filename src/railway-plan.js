@@ -1,0 +1,352 @@
+import { railwayIndex } from './railway-layout.js?v=railway-1';
+import { CHUNK_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=railway-1';
+import { worldCities } from './world-definition.js?v=railway-1';
+
+const PLATFORM_HALF = 58;
+export const RAIL_MAX_GRADE = 0.025;
+const SAMPLE_STEP = 6;
+const ROW_STEP = 135;
+const SIDE_STEP = 95;
+const SIDE_BINS = 18;
+const MOVES = [0, -1, 1, -2, 2];
+const distance = (a, b) => Math.hypot(b.x - a.x, b.z - a.z);
+const lerp = (a, b, t) => a + (b - a) * t;
+const pointFrom = (a, dx, dz) => ({ x: a.x + dx, z: a.z + dz });
+
+function chooseStations(world, sample) {
+  const { seed } = world;
+  const destinations = stationOrder(world.states.map(state => {
+    const city = state.cities[0];
+    const reference = city ?? worldAtRegion((state.left + state.right) / 2, (state.top + state.bottom) / 2, seed);
+    return { x: reference.x, z: reference.z, state, city };
+  }));
+  return destinations.map((reference, index) => {
+    const { state, city } = reference;
+    const incoming = destinations[index - 1] ?? reference;
+    const outgoing = destinations[index + 1] ?? reference;
+    const approach = Math.max(1, distance(incoming, reference));
+    const departure = Math.max(1, distance(reference, outgoing));
+    const heading = Math.atan2((reference.z - incoming.z) / approach + (outgoing.z - reference.z) / departure,
+      (reference.x - incoming.x) / approach + (outgoing.x - reference.x) / departure);
+    const reach = city?.shelf.flat ?? 40;
+    let best;
+    for (const offset of [35, 100, 180, 310, 500, 760, 1050]) {
+      if (best && offset * 0.013 > best.score) break;
+      for (let i = 0; i < 16; i++) {
+        const angle = (i + 0.5) * Math.PI / 8;
+        const dx = Math.cos(angle), dz = Math.sin(angle);
+        const center = pointFrom(reference, (reach + offset) * dx, (reach + offset) * dz);
+        const { u, v } = regionAtWorld(center.x, center.z, seed);
+        if (u < state.left || u >= state.right || v < state.top || v >= state.bottom) continue;
+        const ground = sample(center);
+        if (ground.submerged || ground.roadDistance < 15) continue;
+        for (const turn of [0, -0.21, 0.21, -0.42, 0.42, -0.63, 0.63]) {
+          const tx = Math.cos(heading + turn), tz = Math.sin(heading + turn);
+          const nx = -tz, nz = tx;
+          const ends = [-PLATFORM_HALF, PLATFORM_HALF].map(s => pointFrom(center, tx * s, tz * s));
+          const terrain = ends.map(sample);
+          if (terrain.some(p => p.submerged || p.roadDistance < 13)) continue;
+          let roughness = Math.max(...terrain.map(p => Math.abs(p.height - ground.height)));
+          const score = () => offset * 0.013 + roughness * 1.45 + ground.height * 0.012 +
+            Math.min(ground.roadDistance, 160) * 0.026 + 11 * Math.abs(turn);
+          if (best && score() >= best.score) continue;
+          const accessSide = nx * dx + nz * dz > 0 ? -1 : 1;
+          let clear = true;
+          for (const run of [-50, -35, -18, 0, 18, 35, 50]) {
+            for (const side of [-4, 1, 6, 13]) {
+              const g = sample(pointFrom(center, tx * run + nx * side * accessSide, tz * run + nz * side * accessSide));
+              if (g.submerged || g.roadDistance < 10 || Math.abs(g.height - ground.height) > 8) clear = false;
+              roughness = Math.max(roughness, Math.abs(g.height - ground.height));
+            }
+          }
+          if (clear && (!best || score() < best.score)) {
+            best = { ...center, u, v, score: score(), y: ground.height, ends, access: { dx, dz } };
+          }
+        }
+      }
+    }
+    if (!best) return null;
+    return { ...best, id: `${state.id}-station`, stateId: state.id, name: `${city?.name ?? state.name} Station` };
+  }).filter(Boolean);
+}
+
+// For the five states, check every ordering. Penalize sharp turns at the stations as well as distance.
+function stationOrder(stations) {
+  let best = [], cost = Infinity;
+  function order(path, remaining, length) {
+    if (!remaining.length) {
+      if (length < cost) { best = path; cost = length; }
+      return;
+    }
+    const last = path.at(-1), before = path.at(-2);
+    for (const next of remaining) {
+      const step = last ? distance(last, next) : 0;
+      const turn = before ? 1 - ((last.x - before.x) * (next.x - last.x) +
+        (last.z - before.z) * (next.z - last.z)) / (distance(before, last) * step) : 0;
+      order([...path, next], remaining.filter(station => station !== next), length + step + 1250 * turn);
+    }
+  }
+  order([], stations, 0);
+  return best;
+}
+
+// Each row advances toward the next state. A sideways step and its incoming heading are part
+// of the search state, so the route can skirt a spur without zigzagging between good samples.
+function corridor(start, finish, sample, towns, exitDirection) {
+  const length = distance(start, finish);
+  const ux = (finish.x - start.x) / length, uz = (finish.z - start.z) / length;
+  const rows = Math.max(2, Math.ceil(length / ROW_STEP));
+  const width = 2 * SIDE_BINS + 1;
+  const count = width * MOVES.length;
+  const id = (side, direction) => (side + SIDE_BINS) * MOVES.length + direction;
+  let costs = new Float64Array(count).fill(Infinity);
+  costs[id(0, 0)] = 0;
+  const back = [];
+  const endHeight = sample(finish).height;
+  const startHeight = sample(start).height;
+  function position(row, side) {
+    const along = length * row / rows, across = side * SIDE_STEP;
+    return { x: start.x + ux * along - uz * across, z: start.z + uz * along + ux * across };
+  }
+  for (let row = 1; row <= rows; row++) {
+    const next = new Float64Array(count).fill(Infinity);
+    const parent = new Int16Array(count).fill(-1);
+    back.push(parent);
+    const limit = Math.min(SIDE_BINS, 2 * Math.min(row, rows - row));
+    for (let side = -limit; side <= limit; side++) {
+      const point = position(row, side);
+      const land = sample(point);
+      const elevation = lerp(startHeight, endHeight, row / rows);
+      const settlementPenalty = towns.some(town => distance(point, town) < town.shelf.flat) ? 580 : 0;
+      const waterPenalty = land.lake && land.submerged ? 4300 : land.submerged ? 75 : 0;
+      const landCost = 2.8 * Math.max(0, land.height - elevation - 8) +
+        1.1 * Math.max(0, elevation - land.height - 12) + waterPenalty + settlementPenalty + (land.roadDistance < 18 ? 70 : 0);
+      for (const [direction, move] of MOVES.entries()) {
+        const prior = side - move;
+        if (Math.abs(prior) > SIDE_BINS) continue;
+        const from = position(row - 1, prior);
+        const ground = sample(from);
+        const mid = sample({ x: (from.x + point.x) * 0.5, z: (from.z + point.z) * 0.5 });
+        const wet = mid.lake && mid.submerged ? 3300 : mid.submerged ? 65 : 0;
+        const grade = Math.max(0, Math.abs(ground.height - land.height) - 7) * 3.4;
+        const span = distance(from, point);
+        const align = row === 1 ? start.tangent : row === rows ? exitDirection : null;
+        const headingCost = align ? 600 * (1 - ((point.x - from.x) * align.x + (point.z - from.z) * align.z) / span) : 0;
+        const step = span + landCost + wet + grade + Math.abs(side) * 1.1 + headingCost;
+        for (const [preceding, previousMove] of MOVES.entries()) {
+          const source = id(prior, preceding);
+          const score = costs[source] + step + (move - previousMove) ** 2 * 43;
+          const target = id(side, direction);
+          if (score < next[target]) { next[target] = score; parent[target] = source; }
+        }
+      }
+    }
+    costs = next;
+  }
+  let target = MOVES.map((move, i) => ({ key: id(0, i), score: costs[id(0, i)] + move ** 2 * 60 }))
+    .sort((a, b) => a.score - b.score)[0].key;
+  const route = [];
+  for (let row = rows; row > 0; row--) {
+    route.push(position(row, Math.floor(target / MOVES.length) - SIDE_BINS));
+    target = back[row - 1][target];
+  }
+  return [start, ...route.reverse()];
+}
+
+function roundedCourse(controls) {
+  const points = [];
+  const append = (x, z) => {
+    const previous = points.at(-1);
+    const along = previous ? Math.hypot(x - previous.x, z - previous.z) : 0;
+    if (!previous || along > 0.01) points.push({ x, z, s: (previous?.s ?? 0) + along });
+  };
+  for (let i = 1; i < controls.length; i++) {
+    const a = controls[i - 1], b = controls[i];
+    const prev = controls[i - 2] ?? a, next = controls[i + 1] ?? b;
+    const length = distance(a, b);
+    if (length < 0.01) continue;
+    const tangent = (p, q) => length * 0.8 / Math.max(1, distance(p, q));
+    const ta = tangent(prev, b), tb = tangent(a, next);
+    const count = Math.ceil(length / SAMPLE_STEP);
+    for (let j = 0; j < count; j++) {
+      const t = j / count, tt = t * t, ttt = tt * t;
+      const interpolate = axis => {
+        if (a.platform && a.platform === b.platform) return lerp(a[axis], b[axis], t);
+        const ma = a.tangent?.[axis] !== undefined ? a.tangent[axis] * length : (b[axis] - prev[axis]) * ta;
+        const mb = b.tangent?.[axis] !== undefined ? b.tangent[axis] * length : (next[axis] - a[axis]) * tb;
+        return (2 * ttt - 3 * tt + 1) * a[axis] + (ttt - 2 * tt + t) * ma +
+          (-2 * ttt + 3 * tt) * b[axis] + (ttt - tt) * mb;
+      };
+      append(interpolate('x'), interpolate('z'));
+      if (a.platform && a.platform === b.platform) points.at(-1).station = a.platform;
+    }
+  }
+  const end = controls.at(-1);
+  append(end.x, end.z);
+  points.at(-1).station = end.platform;
+  // Ease local curvature before measuring the actual ground under the alignment. Platform
+  // positions and their straight approaches stay fixed.
+  const strength = points.map((p, i) => {
+    if (p.station || !i || i === points.length - 1) return 0;
+    let weight = 1;
+    for (let j = Math.max(0, i - 12); j <= Math.min(points.length - 1, i + 12); j++) {
+      if (points[j].station) weight = Math.min(weight, Math.abs(i - j) / 12);
+    }
+    return weight;
+  });
+  let smoothed = points;
+  for (let pass = 0; pass < 48; pass++) {
+    smoothed = smoothed.map((p, i) => {
+      if (!strength[i]) return p;
+      const a = smoothed[i - 1], b = smoothed[i + 1], weight = strength[i] * 0.27;
+      return { ...p, x: p.x + weight * (a.x + b.x - 2 * p.x), z: p.z + weight * (a.z + b.z - 2 * p.z) };
+    });
+  }
+  let s = 0;
+  return smoothed.map((p, i) => ({ ...p, s: i ? s += distance(smoothed[i - 1], p) : 0 }));
+}
+
+function setProfile(points, sample, stations) {
+  const terrain = points.map(sample);
+  const target = points.map((point, i) => {
+    const ground = terrain[i];
+    const start = Math.max(0, i - 12), end = Math.min(points.length - 1, i + 12);
+    const local = [];
+    for (let j = start; j <= end; j++) local.push(terrain[j].height);
+    local.sort((a, b) => a - b);
+    return ground.submerged ? (ground.waterLevel ?? ground.height) + 4.6 : local[Math.floor(local.length * 0.4)];
+  });
+  const required = terrain.map(g => g.submerged ? (g.waterLevel ?? g.height) + 4.4 : -Infinity);
+  const lower = [...required];
+  for (let i = 1; i < points.length; i++) lower[i] = Math.max(lower[i], lower[i - 1] - RAIL_MAX_GRADE * (points[i].s - points[i - 1].s));
+  for (let i = points.length - 2; i >= 0; i--) lower[i] = Math.max(lower[i], lower[i + 1] - RAIL_MAX_GRADE * (points[i + 1].s - points[i].s));
+  const stationsById = new Map(stations.map(station => [station.id, station]));
+  const plateau = new Map();
+  for (const [i, point] of points.entries()) {
+    if (point.station) plateau.set(point.station, Math.max(plateau.get(point.station) ?? stationsById.get(point.station).y, lower[i]));
+  }
+  const upper = points.map(point => point.station ? plateau.get(point.station) : Infinity);
+  for (const [i, point] of points.entries()) {
+    if (point.station) lower[i] = upper[i];
+    else if (terrain[i].roadDistance < 4 && !terrain[i].submerged &&
+             Math.abs(terrain[i].height - target[i]) < 5) target[i] = terrain[i].height;
+  }
+  for (const [i, point] of points.entries()) {
+    if (!i) continue;
+    const step = RAIL_MAX_GRADE * (point.s - points[i - 1].s);
+    lower[i] = Math.max(lower[i], lower[i - 1] - step);
+    upper[i] = Math.min(upper[i], upper[i - 1] + step);
+  }
+  for (let i = points.length - 2; i >= 0; i--) {
+    const step = RAIL_MAX_GRADE * (points[i + 1].s - points[i].s);
+    lower[i] = Math.max(lower[i], lower[i + 1] - step);
+    upper[i] = Math.min(upper[i], upper[i + 1] + step);
+  }
+  const constrain = (i, y) => Math.max(lower[i], Math.min(upper[i], y));
+  // Repeated symmetric smoothing spreads grade changes over several rows, followed by a
+  // forward/backward grade bound, keeping the station platforms level.
+  let heights = target.map((y, i) => constrain(i, y));
+  for (let step = 0; step < 16; step++) {
+    heights = heights.map((y, i) => i && i < points.length - 1
+      ? constrain(i, 0.2 * heights[i - 1] + 0.6 * y + 0.2 * heights[i + 1]) : y);
+    for (let i = 1; i < points.length; i++) {
+      const limit = RAIL_MAX_GRADE * (points[i].s - points[i - 1].s);
+      heights[i] = Math.max(lower[i], heights[i - 1] - limit, Math.min(heights[i - 1] + limit, heights[i]));
+    }
+    for (let i = points.length - 2; i >= 0; i--) {
+      const limit = RAIL_MAX_GRADE * (points[i + 1].s - points[i].s);
+      heights[i] = Math.max(lower[i], heights[i + 1] - limit, Math.min(heights[i + 1] + limit, heights[i]));
+    }
+  }
+  for (const [i, point] of points.entries()) {
+    const ground = terrain[i];
+    point.y = heights[i];
+    const cut = ground.height - point.y;
+    point.crossing = ground.roadDistance < 6.5 && !ground.submerged && cut < 5.8 && cut > -4.6;
+    point.bridge = !point.crossing && !point.station && (ground.submerged || point.y > ground.height + 4.6);
+  }
+  // Keep wet spans supported at both ends, including narrow rivers between samples.
+  for (const [i, ground] of terrain.entries()) {
+    if (ground.submerged) for (let j = Math.max(0, i - 2); j <= Math.min(points.length - 1, i + 2); j++) points[j].bridge = true;
+  }
+  const tunnels = [];
+  for (let i = 1; i < points.length - 1; i++) {
+    const cover = j => terrain[j].height - points[j].y;
+    if (cover(i) < 8 || points[i].station || points[i].bridge) continue;
+    const start = i;
+    while (i < points.length - 1 && cover(i) >= 8 &&
+           !points[i].station && !points[i].bridge) i++;
+    const end = i - 1;
+    const coversRoad = terrain.slice(start, end + 1).some(ground => ground.roadDistance < 6);
+    if (points[end].s - points[start].s < (coversRoad ? 34 : 86)) continue;
+    tunnels.push({ start: points[start].s, end: points[end].s, first: start, last: end });
+  }
+  for (let i = 0; i < terrain.length; i++) {
+    const road = terrain[i];
+    if (road.roadDistance >= 4.5 || road.height - points[i].y < 5.8 || points[i].bridge || points[i].station) continue;
+    if (tunnels.some(tunnel => i >= tunnel.first && i <= tunnel.last)) continue;
+    let first = i, last = i;
+    while (first > 0 && points[i].s - points[first].s < 20) first--;
+    while (last < points.length - 1 && points[last].s - points[i].s < 20) last++;
+    if (tunnels.some(tunnel => first <= tunnel.last + 4 && last >= tunnel.first - 4)) continue;
+    tunnels.push({ start: points[first].s, end: points[last].s, first, last });
+  }
+  tunnels.sort((a, b) => a.start - b.start);
+  for (const tunnel of tunnels) {
+    const { first: start, last: end } = tunnel;
+    for (let k = Math.max(0, start - 3); k <= Math.min(points.length - 1, end + 3); k++) {
+      points[k].bore = tunnel;
+      points[k].crossing = false;
+    }
+  }
+  for (const station of stations) {
+    const at = points.filter(point => point.station === station.id);
+    const middle = at[Math.floor(at.length / 2)];
+    station.s = middle.s;
+    station.x = middle.x;
+    station.z = middle.z;
+    station.y = middle.y;
+    station.yaw = Math.atan2(at.at(-1).x - at[0].x, at.at(-1).z - at[0].z);
+  }
+  return tunnels;
+}
+
+export function planRailway(world) {
+  const { seed } = world;
+  const sampled = new Map();
+  const sample = ({ x, z }) => {
+    const key = `${x.toFixed(2)},${z.toFixed(2)}`;
+    if (!sampled.has(key)) sampled.set(key, terrainAt(x, z, seed, world));
+    return sampled.get(key);
+  };
+  const stations = chooseStations(world, sample);
+  if (stations.length < 2) return null;
+  const controls = [];
+  const towns = worldCities(world);
+  for (const [i, station] of stations.entries()) {
+    const previous = stations[i - 1], next = stations[i + 1];
+    const incoming = previous ?? station, outgoing = next ?? station;
+    const ends = [...station.ends];
+    if ((ends[1].x - ends[0].x) * (outgoing.x - incoming.x) +
+        (ends[1].z - ends[0].z) * (outgoing.z - incoming.z) < 0) ends.reverse();
+    const tangent = { x: (ends[1].x - ends[0].x) / (2 * PLATFORM_HALF),
+      z: (ends[1].z - ends[0].z) / (2 * PLATFORM_HALF) };
+    const enter = pointFrom(ends[0], -tangent.x * 150, -tangent.z * 150);
+    const exit = pointFrom(ends[1], tangent.x * 150, tangent.z * 150);
+    if (i) controls.push(...corridor(controls.at(-1), enter, sample, towns, tangent).slice(1));
+    if (i) controls.at(-1).tangent = tangent;
+    controls.push(...ends.map(end => ({ ...end, platform: station.id, tangent })));
+    if (next) controls.push({ ...exit, tangent });
+  }
+  const points = roundedCourse(controls);
+  const tunnels = setProfile(points, sample, stations);
+  for (const point of points) Object.assign(point, regionAtWorld(point.x, point.z, seed));
+  const portalTiles = new Set();
+  for (const point of points) {
+    if (!point.bore || Math.min(Math.abs(point.s - point.bore.start), Math.abs(point.s - point.bore.end)) > 28) continue;
+    for (const dx of [-22, 22]) for (const dz of [-22, 22]) {
+      portalTiles.add(`${Math.floor((point.x + dx) / CHUNK_SIZE)},${Math.floor((point.z + dz) / CHUNK_SIZE)}`);
+    }
+  }
+  return { stations, points, tunnels, portalTiles, tiles: railwayIndex(points), length: points.at(-1).s };
+}
