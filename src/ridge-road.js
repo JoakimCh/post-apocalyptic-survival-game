@@ -1,5 +1,5 @@
-import { mountainRelief, saltedRandom } from './terrain-noise.js?v=summit-4';
-import { REGION_SIZE, cellUplift, reliefStyleAt, worldAtRegion } from './region-warp.js?v=summit-4';
+import { mountainRelief, saltedRandom } from './terrain-noise.js?v=summit-6';
+import { REGION_SIZE, cellUplift, reliefStyleAt, worldAtRegion } from './region-warp.js?v=summit-6';
 
 const plans = new WeakMap();
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -59,25 +59,52 @@ function ladder(roll, salt, budget, style) {
   return turns;
 }
 
-// The crest between the two ladders: one or two easy bends over the summit.
-function crestBends(roll, summit, view) {
-  // A ridge-top run and a notch keep to a nearly straight line along the crest.
-  if (summit === 'ridge' || summit === 'notch') {
-    return [{ along: SPAN * (0.48 + 0.04 * roll(82)), side: roll(81) < 0.5 ? 1 : -1, apex: 0, radius: 260 }]
-      .map(bend => ({ ...bend, apex: bend.side * (8 + 10 * roll(85)) }));
+// The crest between the two ladders, from just past the last turn of the climb to just short of
+// the first turn of the descent. The road winds across it round knolls and rock towers on the
+// inside of its bends, as a real summit road threads the high ground rather than crossing a
+// plateau: easy swings over a saddle, short weaves between the towers of a ridge-top, a wide swing
+// out to a lookout's edge, and an approach past knolls to a notch's straight cut.
+function crestBends(roll, summit, view, from, to, enter, leave) {
+  const room = to - from;
+  const range = (least, spread, salt) => least + spread * roll(salt);
+  const knoll = (rise, salt) => ({ rise: rise[0] + rise[1] * roll(salt) });
+  // The bends swing to alternate sides, the first away from the side of the last hairpin below
+  // and the last away from the first hairpin of the descent, so the road never doubles back.
+  // A bend is added or left out to make the two ends agree.
+  const sides = (count, most) => {
+    if ((-enter * (-1) ** (count - 1)) !== -leave) count += count < most ? 1 : -1;
+    return Array.from({ length: count }, (_, i) => -enter * (-1) ** i);
+  };
+  const spaced = (count, i) => from + room * (i + 0.5) / count + 0.12 * room / count * (roll(83 + i) - 0.5);
+  if (summit === 'ridge') {
+    // Short weaves between towers that stand up from the narrow crest.
+    const turns = sides(Math.max(2, Math.min(5, Math.floor(room / 150))), Math.max(2, Math.floor(room / 120)));
+    return turns.map((side, i) => ({ along: spaced(turns.length, i), side, radius: range(34, 20, 87 + i),
+      apex: side * range(16, 18, 85 + i), knoll: knoll([30, 26], 120 + i) }));
   }
-  // A lookout swings out in one bend towards its open side, to the edge of the drop.
   if (summit === 'lookout') {
-    return [{ along: SPAN * (0.48 + 0.04 * roll(82)), side: view, apex: view * (60 + 30 * roll(85)), radius: 70 + 30 * roll(87) }];
+    // Round a knoll or two on the sheltered side, and once out to the edge of the drop.
+    const turns = sides(room > 420 ? 3 : 2, room > 300 ? 3 : 2);
+    const open = turns.flatMap((side, i) => side === view ? [i] : []);
+    const edge = open[Math.floor(open.length * roll(82) * 0.9999)];
+    return turns.map((side, i) => i === edge
+      ? { along: spaced(turns.length, i), side, apex: view * range(60, 30, 85), radius: range(60, 30, 87) }
+      : { along: spaced(turns.length, i), side, apex: side * range(35, 30, 85 + i), radius: range(42, 26, 87 + i),
+        knoll: knoll([24, 24], 120 + i) });
   }
-  const count = roll(80) < 0.5 ? 1 : 2;
-  const side = roll(81) < 0.5 ? 1 : -1;
-  return Array.from({ length: count }, (_, i) => ({
-    along: SPAN * (count === 1 ? 0.47 + 0.06 * roll(82) : 0.44 + 0.12 * i + 0.03 * (roll(83 + i) - 0.5)),
-    side: side * (-1) ** i,
-    apex: side * (-1) ** i * (35 + 40 * roll(85 + i)),
-    radius: 60 + 40 * roll(87 + i),
-  }));
+  if (summit === 'notch') {
+    // Knolls on the approaches; the cut itself runs straight between its buttresses.
+    if (room < 320) return [];
+    const turns = sides(room > 650 ? 2 : 1, room > 650 ? 2 : 1);
+    const reach = Math.min(0.3 * room, 260);
+    const ends = turns.length === 2 ? [from + reach, to - reach] : [roll(82) < 0.5 ? from + reach : to - reach];
+    return turns.map((side, i) => ({ along: ends[i], side, radius: range(40, 24, 87 + i),
+      apex: side * range(30, 30, 85 + i), knoll: knoll([24, 22], 120 + i) }));
+  }
+  // A saddle: broad swings to and fro across the open top.
+  const turns = sides(Math.max(2, Math.min(4, Math.floor(room / 190))), Math.max(2, Math.floor(room / 150)));
+  return turns.map((side, i) => ({ along: spaced(turns.length, i), side, radius: range(45, 30, 87 + i),
+    apex: side * range(40, 45, 85 + i), knoll: knoll([22, 26], 120 + i) }));
 }
 
 // The line leaving one circle and meeting the next, each travelled in its own turning direction
@@ -99,16 +126,21 @@ function layout(roll, style, summit, view) {
   const climb = ladder(roll, 10, budget, style);
   const descent = ladder(roll, 1110, budget, style).map(turn => ({ ...turn, along: SPAN - turn.along }));
   descent.reverse();
-  const nodes = [...climb, ...crestBends(roll, summit, view), ...descent].map(turn => ({
+  const top = climb.at(-1);
+  const down = descent[0];
+  const bends = crestBends(roll, summit, view, top.along + top.radius + 50, down.along - down.radius - 50,
+    top.side, down.side);
+  const nodes = [...climb, ...bends, ...descent].map(turn => ({
     // Travelling up the pair, the road wraps an apex on the +C side clockwise.
     centre: [turn.along, turn.apex - turn.side * turn.radius], radius: turn.radius, turn: -turn.side,
+    knoll: turn.knoll,
   }));
   // A bend that would send the road back down the pair (when the next turn lies behind it) is
   // left out and the road laid again.
   for (;;) {
     const { path, owner } = wrap(nodes);
     const bad = path.findIndex((point, i) => i > 0 && point[0] < path[i - 1][0] - 1e-6);
-    if (bad < 0) return path;
+    if (bad < 0) return { path, nodes };
     nodes.splice(owner[bad], 1);
   }
 }
@@ -180,7 +212,7 @@ function findCrestPeaks(plan, roll, seed) {
         const distance = projectRidgeRoad(plan, x, z, u, v, 32)?.distance ?? Infinity;
         if (distance < 112) continue;
         const score = Math.min(distance, 225) - 280 * Math.abs(fromTop - (summit === 'lookout' ? 0 : 0.085)) + 62 * roll(300 + i);
-        candidates.push({ side, score, u, v, x, z, radiusAlong: 0.14 + 0.19 * roll(400 + i),
+        candidates.push({ kind: 'peak', side, score, u, v, x, z, radiusAlong: 0.14 + 0.19 * roll(400 + i),
           radiusCross: 0.10 + 0.095 * roll(500 + i), rise: 55 + 62 * roll(600 + i) });
       }
     }
@@ -202,11 +234,25 @@ function findCrestPeaks(plan, roll, seed) {
       const x = top.x - top.dz * side * reach;
       const z = top.z + top.dx * side * reach;
       const { u, v } = nearestRegion(plan, x, z);
-      peaks.push({ side, u, v, x, z, near: true, radiusAlong: 0.05 + 0.02 * roll(712 + side),
+      peaks.push({ kind: 'buttress', side, u, v, x, z, near: true, radiusAlong: 0.05 + 0.02 * roll(712 + side),
         radiusCross: 0.035 + 0.01 * roll(714 + side), rise: 45 + 30 * roll(716 + side) });
     }
   }
   return peaks;
+}
+
+// The knolls and towers inside the crest bends, filling each bend's circle out to just short of
+// the road so the road wraps round their foot.
+function crestKnolls(plan, nodes, seed) {
+  return nodes.filter(node => node.knoll).map(node => {
+    const [A, C] = node.centre;
+    const along = plan.start + A / REGION_SIZE;
+    const cross = plan.flank + 0.5 + C / REGION_SIZE;
+    const [u, v] = plan.acrossX ? [along, cross] : [cross, along];
+    const reach = (node.radius * 1.05 + 8) / REGION_SIZE;
+    return { kind: 'knoll', side: Math.sign(C) || 1, u, v, ...worldAtRegion(u, v, seed), near: true,
+      radiusAlong: reach / 1.3, radiusCross: reach / 1.4, rise: node.knoll.rise };
+  });
 }
 
 // Region coordinates of a world point near the road, from the nearest road point and its
@@ -242,7 +288,7 @@ export function ridgeRoadPlan(traverse, seed) {
   const style = CLIMB_STYLES[styleName];
   const summit = SUMMIT_TYPES[Math.floor(roll(901) * SUMMIT_TYPES.length * 0.9999)];
   const view = roll(902) < 0.5 ? 1 : -1;
-  const path = layout(roll, style, summit, view);
+  const { path, nodes } = layout(roll, style, summit, view);
   const points = [];
   let length = 0;
   let mapLength = 0;
@@ -272,7 +318,7 @@ export function ridgeRoadPlan(traverse, seed) {
   plan.envelope = roadEnvelope(points);
   plan.field = progressField(points, length);
   plan.grid = segmentGrid(points);
-  plan.peaks = findCrestPeaks(plan, roll, seed);
+  plan.peaks = [...findCrestPeaks(plan, roll, seed), ...crestKnolls(plan, nodes, seed)];
   plans.set(traverse, plan);
   return plan;
 }

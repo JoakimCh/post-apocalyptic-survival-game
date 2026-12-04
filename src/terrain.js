@@ -1,15 +1,15 @@
-import { bridgeAtRegion } from './river-bridge.js?v=summit-4';
-import { riverAt, riverClosesRoad } from './river-plan.js?v=summit-4';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=summit-4';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=summit-4';
-import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=summit-4';
-import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=summit-4';
-import { pointToStreet } from './city-plan.js?v=summit-4';
-import { citiesNear } from './world-definition.js?v=summit-4';
+import { bridgeAtRegion } from './river-bridge.js?v=summit-6';
+import { riverAt, riverClosesRoad } from './river-plan.js?v=summit-6';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=summit-6';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=summit-6';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=summit-6';
+import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=summit-6';
+import { pointToStreet } from './city-plan.js?v=summit-6';
+import { citiesNear } from './world-definition.js?v=summit-6';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
-export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=summit-4';
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=summit-6';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;
@@ -407,6 +407,16 @@ function switchbackPeaks(plan, u, v, x, z, seed) {
     const distance = along * along + cross * cross;
     if (distance > 6) continue;
     support = Math.max(support, 1 - blend(0.5, 2.45, Math.sqrt(distance)));
+    if (peak.kind === 'knoll') {
+      // A knoll in a crest bend: a lobed outline, steep sides and a broken top, like a rock
+      // outcrop the road was laid round, rather than a smooth dome.
+      const lobes = noise(x / 38, z / 38, seed ^ 0x2a7d1);
+      const reach = Math.sqrt(distance) * (0.78 + 0.44 * lobes);
+      if (reach >= 1) continue;
+      const crag = noise(x / 13, z / 13, seed ^ 0x61e3b);
+      near += peak.rise * Math.min(1, 1.6 * (1 - reach)) ** 1.3 * (0.78 + 0.4 * crag);
+      continue;
+    }
     if (distance > 1.28) continue;
     const rock = noise(x / 55, z / 55, seed ^ 0x136bf);
     const shape = Math.max(0, 1 - distance * (0.85 + 0.29 * rock));
@@ -420,7 +430,10 @@ function switchbackPeaks(plan, u, v, x, z, seed) {
 function switchbackLift(plan, progress) {
   const climb = ridgeRoadClimb(plan, progress);
   const crest = climbRamp((Math.min(climb, 1 - climb) - 0.02) / 0.445);
-  return crest * (plan.rise + 5 * Math.sin(TAU * 2.3 * progress + plan.phase));
+  // Across the top the road rolls over rises and down into dips, rather than running level.
+  const top = 1 - blend(0.03, 0.16, Math.abs(climb - 0.5));
+  const roll = top * 6 * Math.sin(TAU * progress * plan.length / 270 + 1.7 * plan.phase);
+  return crest * (plan.rise + 5 * Math.sin(TAU * 2.3 * progress + plan.phase)) + roll;
 }
 
 const ridgeGrades = new WeakMap();

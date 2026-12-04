@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { BUSH, CACTUS, DEADWOOD, GRASS, LEAFY_TREE, SUCCULENT, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=summit-4';
-import { tubeGeometry } from './plant-mesh.js?v=summit-4';
-import { CHUNK_SIZE, randomAt } from './terrain.js?v=summit-4';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=summit-4';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=summit-4';
-import { terrainDistanceFade } from './terrain-fade.js?v=summit-4';
-import { applyLantern } from './lantern.js?v=summit-4';
-import { leafCardTexture, leafyGeometry, tuftGeometry } from './leafy-plants.js?v=summit-4';
-import { deadwoodGeometry, succulentGeometry } from './desert-plants.js?v=summit-4';
-import { GROUND_COVER_DISTANCE, GROUND_COVER_SHARE } from './ground-cover.js?v=summit-4';
+import { BUSH, CACTUS, DEADWOOD, GRASS, LEAFY_TREE, SUCCULENT, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=summit-6';
+import { tubeGeometry } from './plant-mesh.js?v=summit-6';
+import { CHUNK_SIZE, randomAt } from './terrain.js?v=summit-6';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=summit-6';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=summit-6';
+import { terrainDistanceFade } from './terrain-fade.js?v=summit-6';
+import { applyLantern } from './lantern.js?v=summit-6';
+import { leafCardTexture, leafyGeometry, tuftGeometry } from './leafy-plants.js?v=summit-6';
+import { deadwoodGeometry, succulentGeometry } from './desert-plants.js?v=summit-6';
+import { GROUND_COVER_DISTANCE, GROUND_COVER_SHARE } from './ground-cover.js?v=summit-6';
 
 // Plants switch to the mid shapes (no twigs, fewer sides) and then the far shapes (three-sided,
 // straightened side branches) at these distances from the camera's tile.

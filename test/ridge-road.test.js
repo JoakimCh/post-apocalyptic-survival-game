@@ -39,21 +39,24 @@ test('ridge roads cross two cells between opposite valleys and meet both highway
     const valley = Math.max(height(entry), height(exit));
     const summit = height(center);
     assert.ok(summit > valley + 230);
-    // The high road belongs to a broad mountain crest, rather than a deep narrow cut, except where
-    // the summit type drops it away: a ridge-top on both sides, a lookout on its open side.
-    for (const offset of [-0.041, 0.041]) {
-      if (plan.summit === 'ridge' || (plan.summit === 'lookout' && Math.sign(offset) === plan.view)) continue;
-      const nearby = worldAtRegion(center.u + (plan.acrossX ? 0 : offset),
-        center.v + (plan.acrossX ? offset : 0), seed);
-      assert.ok(Math.abs(height(nearby) - summit) < 24);
-    }
+    // Over the top the road winds round knolls, but it is not walled in on both sides as in a
+    // deep narrow cut, except where a notch means it to be.
+    const beside = [-0.041, 0.041].map(offset => height(worldAtRegion(center.u + (plan.acrossX ? 0 : offset),
+      center.v + (plan.acrossX ? offset : 0), seed)) - summit);
+    if (plan.summit !== 'notch') assert.ok(Math.min(...beside) < 24);
     const roadTop = Math.max(...points.map(height));
     // Saddles and lookouts have peaks beside the crest; a ridge-top or a notch may have none.
     if (plan.summit === 'saddle' || plan.summit === 'lookout') assert.ok(plan.peaks.length >= 1);
-    for (const peak of plan.peaks) {
+    for (const peak of plan.peaks.filter(peak => peak.kind === 'peak')) {
       const hit = projectRidgeRoad(plan, peak.x, peak.z, peak.u, peak.v, 32);
       assert.ok(hit.distance > 110);
       assert.ok(height(peak) > roadTop + 35);
+    }
+    // The knolls inside the crest bends stand well above the road that winds round them.
+    for (const knoll of plan.peaks.filter(peak => peak.kind === 'knoll')) {
+      const hit = projectRidgeRoad(plan, knoll.x, knoll.z, knoll.u, knoll.v, 32);
+      const road = height(plan.points.reduce((best, p) => Math.abs(p.along - hit.along) < Math.abs(best.along - hit.along) ? p : best));
+      assert.ok(height(knoll) > road + 15);
     }
     const meshes = new Map();
     let previous;
@@ -136,7 +139,7 @@ test('switchback mountains vary in how steeply they climb and what waits at the 
   if (styles.has('gentle') && styles.has('standard')) assert.ok(grade('gentle') < grade('standard'));
   for (const plan of plans) {
     // A notch has its two buttresses right beside the road at the top.
-    if (plan.summit === 'notch') assert.equal(plan.peaks.filter(peak => peak.near).length, 2);
-    if (plan.summit === 'lookout') assert.ok(plan.peaks.every(peak => peak.side !== plan.view));
+    if (plan.summit === 'notch') assert.equal(plan.peaks.filter(peak => peak.kind === 'buttress').length, 2);
+    if (plan.summit === 'lookout') assert.ok(plan.peaks.every(peak => peak.kind !== 'peak' || peak.side !== plan.view));
   }
 });
