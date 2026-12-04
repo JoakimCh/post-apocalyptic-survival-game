@@ -1,7 +1,7 @@
-import { RIVER_HALF_WIDTH, riverPlans } from './river-plan.js?v=terrain-10';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=terrain-10';
-import { ridgeRoadPlan } from './ridge-road.js?v=terrain-10';
-import { REGION_SIZE, worldAtRegion } from './terrain.js?v=terrain-10';
+import { RIVER_HALF_WIDTH, riverPlans } from './river-plan.js?v=drive-5';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=drive-5';
+import { ridgeRoadPlan } from './ridge-road.js?v=drive-5';
+import { REGION_SIZE, worldAtRegion } from './terrain.js?v=drive-5';
 
 const RANGE = 675;
 const GOLD = '#ffc96e';

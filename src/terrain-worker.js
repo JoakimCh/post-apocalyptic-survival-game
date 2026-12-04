@@ -1,11 +1,11 @@
-import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=terrain-10';
-import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=terrain-10';
-import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=terrain-10';
-import { worldCities } from './world-definition.js?v=terrain-10';
-import { CHUNK_SIZE, buildChunk, heightAt, setReliefSetting } from './terrain.js?v=terrain-10';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=terrain-10';
-import { createHorizonGrid } from './horizon-grid.js?v=terrain-10';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=terrain-10';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=drive-5';
+import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=drive-5';
+import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=drive-5';
+import { worldCities } from './world-definition.js?v=drive-5';
+import { CHUNK_SIZE, buildChunk, heightAt, setReliefSetting } from './terrain.js?v=drive-5';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=drive-5';
+import { createHorizonGrid } from './horizon-grid.js?v=drive-5';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=drive-5';
 
 let region;
 const horizons = new Map();

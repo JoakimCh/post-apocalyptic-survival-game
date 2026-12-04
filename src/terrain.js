@@ -1,15 +1,15 @@
-import { bridgeAtRegion } from './river-bridge.js?v=terrain-10';
-import { riverAt, riverClosesRoad } from './river-plan.js?v=terrain-10';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=terrain-10';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=terrain-10';
-import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=terrain-10';
-import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadEnvelopeAt, ridgeRoadPlan } from './ridge-road.js?v=terrain-10';
-import { pointToStreet } from './city-plan.js?v=terrain-10';
-import { citiesNear } from './world-definition.js?v=terrain-10';
+import { bridgeAtRegion } from './river-bridge.js?v=drive-5';
+import { riverAt, riverClosesRoad } from './river-plan.js?v=drive-5';
+import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=drive-5';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=drive-5';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=drive-5';
+import { projectRidgeRoad, ridgeRoadAlongAt, ridgeRoadEnvelopeAt, ridgeRoadPlan } from './ridge-road.js?v=drive-5';
+import { pointToStreet } from './city-plan.js?v=drive-5';
+import { citiesNear } from './world-definition.js?v=drive-5';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
-export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=terrain-10';
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=drive-5';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;
@@ -466,11 +466,17 @@ export function heightAt(x, z, seed, region) {
 export function surfaceAt(x, z, seed, terrain, normalY) {
   const grain = noise(x / 148, z / 148, seed ^ 0x83921);
   const patch = noise(x / 39, z / 39, seed ^ 0x140fc);
-  const rock = Math.max(blend(0.045, 0.23, 1 - normalY),
+  const steepness = 1 - normalY;
+  // Bare rock on steep faces, in broken outcrops rather than one clean threshold.
+  const outcrop = blend(0.3, 0.75, noise(x / 23, z / 31, seed ^ 0x4d2b9));
+  const rock = Math.max(blend(0.035 - 0.02 * outcrop, 0.19 - 0.04 * outcrop, steepness),
     blend(0.44, 0.81, terrain.upland) * blend(0.29, 0.67, grain));
   const talus = blend(0.18, 0.53, terrain.upland) * (1 - blend(0.60, 0.90, terrain.upland)) *
     blend(0.42, 0.74, patch) * 0.6;
-  const gravel = (1 - rock) * Math.min(1, terrain.fan * 0.9 + terrain.gravelBar * 0.62 + talus +
+  // Wind-blown sand only settles on the flats. A mountainside sheds it, and its slopes are stony
+  // colluvium: weathered rock creeping down from the outcrops above.
+  const colluvium = blend(0.012, 0.06, steepness) * (0.75 + 0.25 * patch) + 0.6 * blend(0.1, 0.45, terrain.upland);
+  const gravel = (1 - rock) * Math.min(1, terrain.fan * 0.9 + terrain.gravelBar * 0.62 + talus + colluvium +
     blend(0.06, 0.32, terrain.upland) * (1 - blend(0.42, 0.85, terrain.upland)) * patch +
     (terrain.riverGravel ?? 0) * (0.35 + 0.55 * patch));
   // Green follows the water: wash banks, reservoir shores and the foot of slopes, where runoff
@@ -498,17 +504,37 @@ const palette = {
 };
 
 // The ground's linear colour at a point, written to `out` at `offset`. Returns the surface mix.
-export function groundColor(x, z, seed, terrain, normalY, out, offset = 0) {
+export function groundColor(x, z, seed, terrain, normalY, out, offset = 0, normalX = 0, normalZ = 0) {
   const surface = surfaceAt(x, z, seed, terrain, normalY);
   const { rock, gravel, scrub } = surface;
   const tone = 0.82 + 0.27 * noise(x / 112, z / 112, seed ^ 0x7282b);
   const openGround = 1 - rock - gravel - scrub;
   const looseSand = Math.max(terrain.wash, 0.15 + 0.56 * noise(x / 93, z / 93, seed ^ 0x76b04));
   const bedTone = 0.79 + 0.27 * terrain.bedEdge;
+  // Each range has its own rock: grey limestone, red sandstone, or dark, varnished volcanic
+  // stone. The colour shifts over a few hundred metres, with bands where the beds change.
+  const geology = noise(x / 900, z / 900, seed ^ 0x2e6f1) + 0.25 * (terrain.bedEdge - 0.3);
+  const red = blend(0.52, 0.72, geology);
+  const dark = 1 - blend(0.25, 0.42, geology);
+  // Desert varnish: dark streaks down the rock faces where water runs after rain, drawn along
+  // the fall line, and a patchwork of darker and paler stone across a face.
+  const level = Math.hypot(normalX, normalZ);
+  let varnish = 0;
+  if (rock > 0.05 && level > 0.08) {
+    const downX = normalX / level;
+    const downZ = normalZ / level;
+    const across = z * downX - x * downZ;
+    const along = x * downX + z * downZ;
+    varnish = blend(0.5, 0.78, noise(across / 15, along / 95, seed ^ 0x6a3d5)) * blend(0.1, 0.3, 1 - normalY);
+  }
+  const rockShade = (0.82 + 0.36 * noise(x / 47, z / 53, seed ^ 0x1f7c4)) * (1 - 0.42 * varnish);
+  // Stony slopes vary too: fresher, paler scree below the cliffs and older, darker cover elsewhere.
+  const stoneShade = 0.82 + 0.34 * noise(x / 38, z / 41, seed ^ 0x58e12);
   for (let channel = 0; channel < 3; channel++) {
+    const rockTint = mix(mix(1, [1.28, 0.96, 0.78][channel], red), [0.62, 0.6, 0.6][channel], dark);
     out[offset + channel] = tone * (openGround * mix(palette.hardpan[channel], palette.sand[channel], looseSand) +
-      gravel * palette.gravel[channel] +
-      rock * bedTone * palette.rock[channel] + scrub * palette.scrub[channel]);
+      gravel * stoneShade * palette.gravel[channel] +
+      rock * bedTone * rockTint * rockShade * palette.rock[channel] + scrub * palette.scrub[channel]);
   }
   return surface;
 }
@@ -617,7 +643,8 @@ export function buildChunk(cx, cz, seed, coarse = false, region) {
       }
     }
     const length = Math.hypot(nx, ny, nz);
-    const { rock, gravel, scrub } = groundColor(worldX, worldZ, seed, terrain, ny / length, colors, index);
+    const { rock, gravel, scrub } = groundColor(worldX, worldZ, seed, terrain, ny / length, colors, index,
+      nx / length, nz / length);
     positions.set([x, terrain.height, z], index);
     if (region?.kind === 'mosaic') {
       roadCoordinates.set([terrain.u * REGION_SIZE, terrain.v * REGION_SIZE, Number(terrain.openU), Number(terrain.openV)], i * 2);
