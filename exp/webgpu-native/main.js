@@ -1,16 +1,17 @@
-import { TerrainMorph } from './terrain-morph.js?v=native-15';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-15';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-15';
-import { createRenderer, cameraBasis } from './renderer.js?v=native-15';
-import { TerrainStream } from './stream.js?v=native-15';
-import { HorizonStream } from './horizon.js?v=native-15';
-import { setupInput } from './input.js?v=native-15';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-16';
+import { TerrainMorph } from './terrain-morph.js?v=native-16';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-16';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-16';
+import { createRenderer, cameraBasis } from './renderer.js?v=native-16';
+import { TerrainStream } from './stream.js?v=native-16';
+import { HorizonStream } from './horizon.js?v=native-16';
+import { setupInput, touchFlightMultiplier } from './input.js?v=native-16';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../../src/benchmark.js?v=rails-1';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const seedParam = Number(params.get('seed'));
-const seed = params.has('seed') && Number.isInteger(seedParam) ? seedParam | 0 : 20261201;
+const seed = params.has('seed') && Number.isInteger(seedParam) ? seedParam | 0 : FLIGHT_REFERENCE_SEED;
 const canvas = $('world');
 const hud = $('hud');
 const dialog = $('result');
@@ -39,7 +40,7 @@ for (const tab of tabs) {
   });
 }
 
-const graphics = ['distance', 'horizon', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'surface', 'roadDetail', 'groundTexture', 'props', 'propDetail', 'shadows'];
+const graphics = ['distance', 'horizon', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'surface', 'roadDetail', 'groundTexture', 'props', 'propDetail', 'shadows', 'benchmarkRoute'];
 const controls = [...graphics, 'hour'];
 const sliders = new Map([...document.querySelectorAll('[data-metres], [data-stops]')]
   .map(control => [control.id, (control.dataset.metres ?? control.dataset.stops).split(' ')]));
@@ -163,6 +164,7 @@ for (const id of graphics) {
 
 const pollInput = setupInput(canvas, $('stick'), $('rise'), $('sink'));
 let flying = true;
+let flightGround = null;
 let reachedGround = params.has('y');
 let initialized = false;
 let metadata;
@@ -171,6 +173,7 @@ let lastMetrics;
 const move = (x, z, yaw = 0.4, pitch = -0.20) => {
   Object.assign(view, { x, y: 0, z, yaw, pitch });
   reachedGround = false;
+  flightGround = null;
   $('menu').open = false;
 };
 
@@ -201,10 +204,10 @@ $('share').addEventListener('click', async () => {
 function begin(kind) {
   if (!lastMetrics || !metadata || benchmark) return;
   const started = performance.now();
-  const { from, to } = metadata;
+  const route = kind === 'flight' ? flightRoute(options.benchmarkRoute, metadata) : null;
   const previous = { ...view };
   const settings = {
-    route: kind === 'flight' ? 'Mosaic flight v1' : 'Stationary view',
+    route: route?.name ?? 'Stationary view',
     experiment: build.replace(/^native-/, 'native-webgpu-'), renderer: 'native-webgpu',
     adapter: lastMetrics.adapterMode, seed, time: kind === 'flight' ? 12 : options.hour,
     terrainMetres: options.distance, mountainHorizonMetres: options.horizon, objectMetres: options.objects,
@@ -219,8 +222,12 @@ function begin(kind) {
     renderSize: [lastMetrics.width, lastMetrics.height], pixelRatio: options.scale,
     antialias: false, browser: navigator.userAgent,
   };
+  if (route) {
+    settings.flightPathMetres = Math.round(Math.hypot(route.to.x - route.from.x, route.to.z - route.from.z));
+    if (route.altitude !== undefined && seed === FLIGHT_REFERENCE_SEED) settings.flightAltitudeMetres = route.altitude;
+  }
   benchmark = {
-    kind, previous, from, to, settings, started, run: null, coverageSince: null,
+    kind, previous, route, settings, started, run: null, coverageSince: null,
     submit: [], tiles: 0, props: 0, detailFrames: 0, nearDetailFrames: 0, peakRefinementQueue: 0, horizonMissingFrames: 0,
   };
   $('menu').open = false;
@@ -235,6 +242,7 @@ $('still').addEventListener('click', () => begin('still'));
 function finish(report) {
   if (!benchmark) return;
   Object.assign(view, benchmark.previous);
+  flightGround = null;
   benchmark = null;
   if (report) {
     $('report').value = JSON.stringify(report, null, 2);
@@ -293,21 +301,26 @@ try {
     const moveInput = pollInput();
     const capture = benchmark;
     if (capture?.kind === 'flight') {
-      const { run, from, to } = capture;
+      const { run, route } = capture;
+      const { from, to, altitude, pitch } = route;
       const p = run?.progress(now) ?? 0;
       view.x = from.x + (to.x - from.x) * p;
       view.z = from.z + (to.z - from.z) * p;
       view.yaw = Math.atan2(from.x - to.x, from.z - to.z);
-      view.pitch = -0.21;
+      view.pitch = pitch;
+      if (altitude !== undefined) view.y = altitude;
     } else if (!capture && !$('menu').open && !dialog.open) {
       if (moveInput.toggle) toggleWalk();
       view.yaw -= moveInput.lookX * 0.004 + moveInput.padX * dt * 2.2;
       view.pitch = Math.max(-1.45, Math.min(1.45, view.pitch - moveInput.lookY * 0.004 - moveInput.padY * dt * 2));
       const speed = (flying ? (moveInput.fast ? 210 : 62) : (moveInput.fast ? 9 : 5)) * dt;
       const length = Math.max(1, Math.hypot(moveInput.x, moveInput.z));
+      const boost = flying && flightGround !== null ? touchFlightMultiplier(view.y - flightGround) - 1 : 0;
+      const dx = moveInput.x + moveInput.touchX * boost;
+      const dz = moveInput.z + moveInput.touchZ * boost;
       const basis = cameraBasis(view.yaw, 0);
-      const nextX = view.x + (basis.right[0] * moveInput.x - basis.forward[0] * moveInput.z) * speed / length;
-      const nextZ = view.z + (basis.right[2] * moveInput.x - basis.forward[2] * moveInput.z) * speed / length;
+      const nextX = view.x + (basis.right[0] * dx - basis.forward[0] * dz) * speed / length;
+      const nextZ = view.z + (basis.right[2] * dx - basis.forward[2] * dz) * speed / length;
       if (flying || stream.canWalk(nextX, view.z)) view.x = nextX;
       if (flying || stream.canWalk(view.x, nextZ)) view.z = nextZ;
       if (flying) view.y += moveInput.y * speed;
@@ -318,10 +331,16 @@ try {
     const transitions = terrainMorph.update(plan, now / 1000, options.lodSmooth === 'on');
     const underfoot = stream.tileAt(view.x, view.z);
     const ground = underfoot ? terrainMorph.heightAt(underfoot, view.x, view.z, now / 1000) : null;
+    flightGround = ground;
     if (ground !== null) {
       if (capture?.kind === 'flight') {
-        const target = ground + 48;
-        view.y = capture.run?.flightStarted == null ? target : view.y + (target - view.y) * Math.min(1, dt * 12);
+        if (capture.route.altitude === undefined) {
+          const target = ground + 48;
+          view.y = capture.run?.flightStarted == null ? target : view.y + (target - view.y) * Math.min(1, dt * 12);
+        } else if (seed !== FLIGHT_REFERENCE_SEED) {
+          // The fixed-altitude course was surveyed on the reference seed.
+          view.y = Math.max(view.y, ground + 48);
+        }
       } else if (!capture) {
         if (!reachedGround) view.y = ground + (flying ? 48 : 1.8);
         if (!flying) view.y = ground + 1.8;

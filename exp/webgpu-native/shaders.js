@@ -1,6 +1,6 @@
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-15';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-15';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-15';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-16';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-16';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-16';
 
 const camera = /* wgsl */ `
 struct View {
@@ -613,14 +613,14 @@ struct SkyOut { @builtin(position) position: vec4f, @location(0) screen: vec2f }
 `;
 
 export const mountainHorizon = camera + atmosphere + /* wgsl */ `
-@group(1) @binding(0) var mountainHeights: texture_2d<f32>;
+@group(1) @binding(0) var mountainSamples: texture_2d<u32>;
 struct MountainOut {
   @builtin(position) position: vec4f,
   @location(0) relative: vec3f,
   @location(1) rock: vec3f,
 }
 fn mountainHeight(uv: vec2i, limit: i32) -> f32 {
-  return textureLoad(mountainHeights, clamp(uv, vec2i(0), vec2i(limit)), 0).x;
+  return bitcast<f32>(textureLoad(mountainSamples, clamp(uv, vec2i(0), vec2i(limit)), 0).x);
 }
 @vertex fn horizonVertex(@builtin(vertex_index) i: u32) -> MountainOut {
   let stride = u32(view.mountainWindow.w);
@@ -629,7 +629,8 @@ fn mountainHeight(uv: vec2i, limit: i32) -> f32 {
   let step = view.mountainWindow.z;
   let horizontal = view.mountainWindow.xy + vec2f(cell) * step;
   let range = distance(horizontal, view.eye.xz);
-  let elevation = mountainHeight(cell, limit);
+  let sampled = textureLoad(mountainSamples, cell, 0);
+  let elevation = bitcast<f32>(sampled.x);
   let dx = mountainHeight(cell - vec2i(1, 0), limit) - mountainHeight(cell + vec2i(1, 0), limit);
   let dz = mountainHeight(cell - vec2i(0, 1), limit) - mountainHeight(cell + vec2i(0, 1), limit);
   let normal = normalize(vec3f(dx, 2.0 * step, dz));
@@ -641,13 +642,14 @@ fn mountainHeight(uv: vec2i, limit: i32) -> f32 {
   var out: MountainOut;
   out.position = vec4f(clip.xy, depth * clip.w, clip.w);
   out.relative = world - view.eye.xyz;
-  out.rock = mix(vec3f(0.22, 0.17, 0.12), vec3f(0.34, 0.29, 0.23),
-    smoothstep(100.0, 560.0, elevation)) * illumination(normal);
+  out.rock = rgb(sampled.y) * illumination(normal);
   return out;
 }
 @fragment fn horizonFragment(in: MountainOut) -> @location(0) vec4f {
   let range = length(in.relative.xz);
-  let haze = 1.0 - exp2(-range * 0.00018);
+  let farHaze = 1.0 - exp2(-range * 0.00018);
+  let handoff = smoothstep(view.quality.z, view.quality.z + 3600.0, range);
+  let haze = mix(distanceFog(length(in.relative)), farHaze, handoff);
   let fade = smoothstep(view.quality.w - 2800.0, view.quality.w, range);
   let terrain = mix(in.rock, view.horizon.rgb, haze);
   return displayColor(mix(terrain, skyColor(normalize(in.relative)), fade));

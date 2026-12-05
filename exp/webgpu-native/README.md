@@ -8,10 +8,13 @@ terrain stream, controls, render pipelines, and qualitative art choices.
   views. **Explore → Graphics** has distance sliders, render settings, and
   benchmarks. The browser saves changes to graphics settings. Settings
   specified in a shared view take precedence when you open that link.
-  Fly or walk with keyboard, touch, or gamepad.
-  The walker follows the rendered terrain and stops at simplified ruin footprints.
-- **Benchmark flight** follows the original Mosaic flight's seed coordinates,
-  altitude target and 12-second duration. **Benchmark this view** holds the current
+  Fly or walk with keyboard, touch, or gamepad. The touch stick keeps the
+  usual speed near the ground and gradually reaches four times that speed
+  at 800 m above it. The walker follows the rendered terrain and stops at simplified ruin footprints.
+- **Benchmark flight** defaults to **River valley flight v1**, a 12-second,
+  2.56 km run heading west over the river valley at a fixed altitude on seed
+  20261201. **Mosaic flight v1** is available from the route selector for
+  comparison with earlier reports. **Benchmark this view** holds the current
   camera still. Both wait for coarse coverage at the starting view. The flight
   gives refinements five seconds after coverage arrives and reports their
   status at the start of timing. The stationary run waits for all refinements
@@ -28,8 +31,9 @@ terrain stream, controls, render pipelines, and qualitative art choices.
 distant ridgelines from the same seeded terrain, independently of **Terrain
 distance**. A separate worker scales the sample spacing with the selected range
 (256 m at 16 km and 512 m at 32 km) and reuses overlapping samples as the window
-moves. The layer uses one indexed draw, with simple lighting and atmospheric
-haze. The benchmark waits for the horizon when enabled and reports any frames
+moves. The layer uses one indexed draw. Its worker packs the original terrain palette
+alongside the heights, including local rock colors, ground and water. Lighting
+and haze match streamed terrain at the handoff. The benchmark waits for the horizon when enabled and reports any frames
 where its window was unavailable.
 
 ## Ground and roads

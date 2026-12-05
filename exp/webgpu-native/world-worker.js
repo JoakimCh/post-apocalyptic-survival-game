@@ -1,16 +1,13 @@
 import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../../src/terrain.js?v=rails-1';
 import { createWorldDefinition, worldCities } from '../../src/world-definition.js?v=rails-1';
-import { fillRoadMaterial, packRoad } from './surface-data.js?v=native-15';
-import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-15';
-import { fillCoverageGrid, GRID, ROOT, sampleHeight, STRIDE } from './tiles.js?v=native-15';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-16';
+import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-16';
+import { fillCoverageGrid, GRID, ROOT, sampleHeight, STRIDE } from './tiles.js?v=native-16';
 
 let seed;
 let world;
 let settlements;
 const cache = new Map();
-const color = (r, g, b) => Math.round(Math.max(0, Math.min(1, r)) * 255)
-  | Math.round(Math.max(0, Math.min(1, g)) * 255) << 8
-  | Math.round(Math.max(0, Math.min(1, b)) * 255) << 16;
 const mix = (a, b, w) => a + (b - a) * w;
 const clamp = t => Math.max(0, Math.min(1, t));
 const smooth = t => clamp(t) ** 2 * (3 - 2 * clamp(t));
@@ -159,7 +156,7 @@ function build(t) {
       const i = index * 2;
       const j = index * 4;
       if (water) {
-        pixels[i + 1] = color(0.027, 0.135, 0.14) | 0xff000000;
+        pixels[i + 1] = color(...WATER_SURFACE_COLOR) | 0xff000000;
         material[j + 3] = pixels[i + 1];
       } else {
         const [r, g, b] = pigment;

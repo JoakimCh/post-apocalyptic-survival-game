@@ -1,11 +1,11 @@
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, terrainEdgeNeighbors } from './tiles.js?v=native-15';
-import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-15';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, terrainEdgeNeighbors } from './tiles.js?v=native-16';
+import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-16';
 
-import { patternLevels } from './surface-data.js?v=native-15';
+import { patternLevels } from './surface-data.js?v=native-16';
 
-import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-15';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-16';
 
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-15';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-16';
 
 const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PROP_WORDS = 12;
@@ -104,7 +104,7 @@ export async function createRenderer(canvas, seed, onFailure) {
     compiled(device, detailedProps, 'prop meshes'), compiled(device, contactShadows, 'contact shadows'),
   ]);
   const horizonLayout = device.createBindGroupLayout({
-    entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'unfilterable-float' } }],
+    entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } }],
   });
   const terrainLayout = device.createBindGroupLayout({
     entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } }],
@@ -296,11 +296,11 @@ export async function createRenderer(canvas, seed, onFailure) {
   }
 
   let backdrop;
-  function uploadHorizon(heights) {
+  function uploadHorizon(samples) {
     if (!backdrop) {
       const texture = device.createTexture({
-        size: [HORIZON_STRIDE, HORIZON_STRIDE], format: 'r32float',
-        usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING, label: 'Mountain heights',
+        size: [HORIZON_STRIDE, HORIZON_STRIDE], format: 'rg32uint',
+        usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING, label: 'Mountain heights and palette',
       });
       const indices = horizonIndices();
       const index = makeBuffer(indices.byteLength, GPUBufferUsage.INDEX, 'Mountain topology');
@@ -310,8 +310,8 @@ export async function createRenderer(canvas, seed, onFailure) {
       });
       backdrop = { texture, index, group, count: indices.length };
     }
-    device.queue.writeTexture({ texture: backdrop.texture }, heights,
-      { bytesPerRow: HORIZON_STRIDE * 4 }, [HORIZON_STRIDE, HORIZON_STRIDE, 1]);
+    device.queue.writeTexture({ texture: backdrop.texture }, samples,
+      { bytesPerRow: HORIZON_STRIDE * 8 }, [HORIZON_STRIDE, HORIZON_STRIDE, 1]);
   }
 
   function render(camera, options, plan, seconds, mountainWindow, transitions) {

@@ -9,7 +9,7 @@ test('one horizon window covers the camera while a neighboring window loads', t 
     constructor() { workers.push(this); }
     postMessage(data) { this.request = data; }
     terminate() { this.terminated = true; }
-    deliver(heights) { this.onmessage({ data: { ...this.request, heights } }); }
+    deliver(samples) { this.onmessage({ data: { ...this.request, samples } }); }
   };
   t.after(() => { globalThis.Worker = original; });
 
@@ -21,7 +21,7 @@ test('one horizon window covers the camera while a neighboring window loads', t 
   assert.equal(at(0), null);
   const [worker] = workers;
   assert.equal(worker.request.seed, 412);
-  const samples = new Float32Array(HORIZON_STRIDE ** 2);
+  const samples = new Uint32Array(HORIZON_STRIDE ** 2 * 2);
   worker.deliver(samples);
   assert.equal(uploads[0], samples);
   assert.equal(at(1000).x, 0);

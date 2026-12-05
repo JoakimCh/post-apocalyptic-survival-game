@@ -1,5 +1,12 @@
 import { PATTERN_SIZE, surfacePatternData } from '../../src/surface-patterns.js?v=rails-1';
 
+export const WATER_SURFACE_COLOR = [0.027, 0.135, 0.14];
+
+export function packSurfaceColor(r, g, b) {
+  const byte = value => Math.round(Math.max(0, Math.min(1, value)) * 255);
+  return byte(r) | byte(g) << 8 | byte(b) << 16;
+}
+
 // One additional texel per terrain vertex. City cross distance is signed and kept
 // within 32 m. The open flags distinguish highway corridors from closed mountain cells.
 export function packRoad(terrain) {
