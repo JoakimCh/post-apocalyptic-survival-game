@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1e231f">
+  <title>Wasteland Explorer · WebGPU experiment</title>
+</head>
+<body>
+  <p id="loading" role="status">Loading the WebGPU experiment…</p>
+  <noscript>The explorer needs JavaScript enabled.</noscript>
+  <template id="renderer-controls">
+    <div>
+      <label for="experimental-renderer">Renderer</label>
+      <select id="experimental-renderer">
+        <option value="webgpu">WebGPU</option>
+        <option value="node-webgl2">WebGL 2 · node materials</option>
+        <option value="classic">WebGL 2 · original</option>
+      </select>
+      <p id="renderer-status" role="status">Starting the renderer…</p>
+    </div>
+  </template>
+  <script src="./entry.js"></script>
+</body>
+</html>
