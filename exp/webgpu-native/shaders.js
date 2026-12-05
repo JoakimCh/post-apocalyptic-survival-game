@@ -1,6 +1,6 @@
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-14';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-14';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-14';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-15';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-15';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-15';
 
 const camera = /* wgsl */ `
 struct View {
@@ -319,7 +319,13 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
     rockTone = 1.0 + (bands - 0.48) * macroWeight * 0.95;
   }
   let baked = in.baked + in.ground.rgb * in.lighting.x * (1.0 - in.lighting.w) * (rockTone - 1.0);
-  if (!nearRoad && !groundTextured && range >= 780.0) { return displayColor(baked); }
+  // Keep the sharp reconstructed strip from sitting on top of the dark, baked road halo.
+  let cleanShoulder = select(0.0,
+    (1.0 - smoothstep(roadHalf + 5.0, roadHalf + 55.0, abs(cross))) *
+    (1.0 - smoothstep(roadRange * 0.77, roadRange, range)), open);
+  if (!nearRoad && !groundTextured && range >= 780.0 && cleanShoulder <= 0.0) {
+    return displayColor(baked);
+  }
   // Keep the asphalt grain independent of the ground texture control.
   let roadTextured = nearRoad && range <= 205.0;
   var grain = vec4f(0.5);
@@ -336,7 +342,7 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
   }
 
   let fog = in.lighting.w;
-  let groundStrength = 1.0 - smoothstep(590.0, max(780.0, groundTextureRange), range);
+  let groundStrength = max(cleanShoulder, 1.0 - smoothstep(590.0, max(780.0, groundTextureRange), range));
   let groundColor = mix(baked, mix(tone * in.lighting.x, view.horizon.rgb, fog), groundStrength);
   if (!nearRoad) { return displayColor(groundColor); }
 

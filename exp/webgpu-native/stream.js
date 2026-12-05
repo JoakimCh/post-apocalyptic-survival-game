@@ -1,4 +1,6 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, orderedRequests, sampleHeight } from './tiles.js?v=native-14';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, orderedRequests, sampleHeight } from './tiles.js?v=native-15';
+
+const UPLOAD_BATCH = 4;
 
 export class TerrainStream {
   constructor(renderer, seed, onFailure, workers = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1))) {
@@ -13,13 +15,18 @@ export class TerrainStream {
     this.tick = 0;
     this.inboxKeys = new Set();
     this.inbox = [];
+    this.queue = [];
+    this.queueIndex = 0;
+    this.inboxLimit = Math.max(UPLOAD_BATCH, workers * 3);
+    this.refinementUploads = 0;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-14', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-15', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
           slot.ready = true;
           slot.metadata = data;
+          this.dispatch(slot, false);
           return;
         }
         this.pending.delete(slot.key);
@@ -34,6 +41,7 @@ export class TerrainStream {
           if (errors === 2) onFailure(`Terrain tile failed: ${data.message}`);
           this.dirty = true;
         }
+        this.dispatch(slot, false);
       };
       worker.onerror = event => {
         slot.ready = false;
@@ -68,6 +76,7 @@ export class TerrainStream {
       this.available.delete(candidate.key);
       this.free.push(candidate.layer);
     }
+    if (this.plan.requested.get(data.key).phase === 'detail') this.refinementUploads++;
     const layer = this.free.pop();
     this.renderer.uploadTile(layer, data.buffer, data.material);
     this.available.set(data.key, {
@@ -101,7 +110,7 @@ export class TerrainStream {
       // Classify the new view before accepting worker results or deciding what can be evicted.
       // The active quadtree includes drawn parents and siblings already waiting for refinement.
       if (changed) this.plan = makePlan(view, distance, lodDistances, this.available, planning);
-      const completed = this.inbox.splice(0, 3);
+      const completed = this.inbox.splice(0, UPLOAD_BATCH);
       for (const result of completed) {
         this.inboxKeys.delete(result.key);
         this.store(result, view);
@@ -113,17 +122,25 @@ export class TerrainStream {
       }
       for (const item of this.plan.shown) item.used = this.tick;
       this.queue = orderedRequests(this.plan.requested);
+      this.queueIndex = 0;
       this.dirty = this.inbox.length > 0;
     }
-    for (const slot of this.workers) {
-      if (!slot.ready || slot.key !== null) continue;
-      const next = this.queue?.find(t => !this.pending.has(t.key) && !this.inboxKeys.has(t.key) && (this.errors.get(t.key) ?? 0) < 2);
-      if (!next) break;
+    for (const slot of this.workers) this.dispatch(slot, true);
+    return this.plan;
+  }
+
+  dispatch(slot, allowPrefetch) {
+    if (!slot.ready || slot.key !== null || this.inbox.length + this.pending.size >= this.inboxLimit) return;
+    while (this.queueIndex < this.queue.length) {
+      const next = this.queue[this.queueIndex];
+      if (!allowPrefetch && next.phase === 'prefetch') return;
+      this.queueIndex++;
+      if (this.pending.has(next.key) || this.inboxKeys.has(next.key) || (this.errors.get(next.key) ?? 0) >= 2) continue;
       this.pending.add(next.key);
       slot.key = next.key;
       slot.worker.postMessage({ type: 'tile', tile: next });
+      return;
     }
-    return this.plan;
   }
 
   tileAt(x, z) {

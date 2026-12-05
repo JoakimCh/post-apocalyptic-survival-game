@@ -1,10 +1,10 @@
-import { TerrainMorph } from './terrain-morph.js?v=native-14';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-14';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-14';
-import { createRenderer, cameraBasis } from './renderer.js?v=native-14';
-import { TerrainStream } from './stream.js?v=native-14';
-import { HorizonStream } from './horizon.js?v=native-14';
-import { setupInput } from './input.js?v=native-14';
+import { TerrainMorph } from './terrain-morph.js?v=native-15';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-15';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-15';
+import { createRenderer, cameraBasis } from './renderer.js?v=native-15';
+import { TerrainStream } from './stream.js?v=native-15';
+import { HorizonStream } from './horizon.js?v=native-15';
+import { setupInput } from './input.js?v=native-15';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../../src/benchmark.js?v=rails-1';
 
 const $ = id => document.getElementById(id);
@@ -221,7 +221,7 @@ function begin(kind) {
   };
   benchmark = {
     kind, previous, from, to, settings, started, run: null, coverageSince: null,
-    submit: [], tiles: 0, props: 0, detailFrames: 0, horizonMissingFrames: 0,
+    submit: [], tiles: 0, props: 0, detailFrames: 0, nearDetailFrames: 0, peakRefinementQueue: 0, horizonMissingFrames: 0,
   };
   $('menu').open = false;
   $('result-status').textContent = 'Loading terrain for the benchmark…';
@@ -385,12 +385,15 @@ try {
         capture.tiles = Math.max(capture.tiles, metrics.tiles);
         capture.props = Math.max(capture.props, metrics.propCandidates);
         if (plan.refinements) capture.detailFrames++;
+        if (plan.nearRefinements) capture.nearDetailFrames++;
+        capture.peakRefinementQueue = Math.max(capture.peakRefinementQueue, plan.refinements);
         if (waitingForHorizon) capture.horizonMissingFrames++;
       }
       const result = run.frame(now, plan.gaps, Boolean(readiness && !waitingForHorizon), { calls: metrics.drawCommands, triangles: 0 });
       if (result.status === 'flying') {
         run.settings.initialTerrainReadiness ??= readiness;
         run.settings.initialRefinementQueue ??= plan.refinements;
+        capture.initialRefinementUploads ??= stream.refinementUploads;
         $('result-status').textContent = `Measuring · ${Math.round(run.progress(now) * 100)}%`;
       }
       if (result.status === 'timeout') {
@@ -408,6 +411,9 @@ try {
         report.peakVisibleTiles = capture.tiles;
         report.peakPropCandidates = capture.props;
         report.framesAwaitingRefinement = capture.detailFrames;
+        report.framesAwaitingNearRefinement = capture.nearDetailFrames;
+        report.peakRefinementQueue = capture.peakRefinementQueue;
+        report.refinementTilesUploaded = stream.refinementUploads - (capture.initialRefinementUploads ?? stream.refinementUploads);
         if (capture.settings.mountainHorizonMetres) report.framesWithoutMountainHorizon = capture.horizonMissingFrames;
         report.tileUnit = '1024 m coarse coverage tiles; refinements counted separately';
         finish(report);

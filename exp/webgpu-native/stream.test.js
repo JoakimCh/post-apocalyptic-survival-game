@@ -22,13 +22,42 @@ test('stopping inside the same camera cell requests and displays newly eligible 
   update(stopped);
   assert.ok(patches.every(t => stream.plan.requested.get(t.key)?.phase === 'detail'));
 
-  for (const patch of patches) {
+  function receive(patch) {
     stream.inbox.push({ ...patch, buffer: new ArrayBuffer(STRIDE * STRIDE * 8) });
     stream.inboxKeys.add(patch.key);
+    stream.dirty = true;
   }
-  stream.dirty = true;
+  patches.slice(0, 3).forEach(receive);
   assert.ok(update(stopped).shown.some(t => t.key === parent.key));
+  receive(patches[3]);
   const refined = update(stopped);
   assert.ok(!refined.shown.some(t => t.key === parent.key));
   assert.ok(patches.every(patch => refined.shown.some(t => t.key === patch.key)));
+});
+
+
+test('a finished worker takes another coverage request before the next frame, within the backlog limit', t => {
+  const original = globalThis.Worker;
+  globalThis.Worker = class {
+    sent = [];
+    postMessage(data) { this.sent.push(data); }
+    complete(data) { this.onmessage({ data }); }
+  };
+  t.after(() => { globalThis.Worker = original; });
+  const stream = new TerrainStream({ uploadTile() {} }, 20261201, assert.fail, 1);
+  const { worker } = stream.workers[0];
+  worker.complete({ type: 'ready' });
+  const camera = { x: 128, z: 128, fx: 1, fz: 0 };
+  stream.update(camera, 3072, terrainLodDistances(0.57));
+  const unique = new Set();
+  for (let i = 0; i < stream.inboxLimit; i++) {
+    const { tile: request } = worker.sent.at(-1);
+    assert.equal(request.phase, 'coverage');
+    assert.ok(!unique.has(request.key));
+    unique.add(request.key);
+    worker.complete({ ...request, type: 'tile' });
+  }
+  assert.equal(stream.inbox.length, stream.inboxLimit);
+  assert.equal(stream.pending.size, 0);
+  assert.equal(worker.sent.length, stream.inboxLimit + 1);
 });

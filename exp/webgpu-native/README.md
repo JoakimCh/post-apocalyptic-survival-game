@@ -103,8 +103,10 @@ outside of the refinement band. The band moves with the camera, including
 when riding away from finer terrain.
 Fine edges use the neighboring coarse height and color, feathered over the
 first few vertices on the finer mesh. Skirts still provide coverage at the
-streaming boundary. The stream fills the entire coarse ring before
-refinements or prefetches.
+streaming boundary. The stream fills the entire coarse ring before refinements or prefetches.
+Terrain workers take another coverage or detail request as soon as they finish,
+within a bounded queue. Refinement prioritizes completing nearby and forward
+groups of four children so partially loaded groups become visible sooner.
 During flight, the streamer batches camera position updates into 16 m cells.
 When the camera stops it checks the exact position once so tiles that crossed
 a detail threshold within the last cell still refine.
@@ -129,3 +131,8 @@ ruins use simplified shapes. Train travel, vehicles, enterable buildings,
 inventory, and the other survival systems still live in the existing game.
 The native page offers a link to the existing WebGL 2 experiment if WebGPU
 is unavailable.
+
+The flight report includes the peak refinement queue, the number of refinement
+tiles uploaded during the run, and frames still waiting on a split near the
+camera. A pending refinement elsewhere can coexist with fully refined ground
+under the camera.

@@ -69,6 +69,7 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
   const retained = new Set();
   let gaps = 0;
   let refinements = 0;
+  let nearRefinements = 0;
   const wants = (t, phase, priority) => requested.set(t.key, { ...t, phase, priority });
   function visit(t, parent = null) {
     retained.add(t.key);
@@ -81,17 +82,24 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
     const canSplit = t.size > MIN_TILE && near < lodDistances[t.size / 2];
     if (canSplit) {
       const next = children(t);
-      const complete = next.every(child => available.has(child.key));
-      if (complete) {
+      const readyCount = next.filter(child => available.has(child.key)).length;
+      if (readyCount === next.length) {
         next.forEach(child => visit(child, available.get(t.key)));
         return;
       }
+      // A split only becomes visible once every sibling is ready. Finish the closest
+      // and forward-facing groups first, including their siblings behind the camera.
+      const dx = t.x + t.size / 2 - view.x;
+      const dz = t.z + t.size / 2 - view.z;
+      const behind = dx * view.fx + dz * view.fz < -t.size / 2 ? 320 : 0;
+      const priority = near * 2 + behind + t.size * 0.14 - readyCount * 96;
       for (const child of next) {
         retained.add(child.key);
         if (available.has(child.key)) continue;
         const d = distanceToTile(view.x, view.z, child);
-        wants(child, 'detail', d * 2 + t.size * 0.1);
+        wants(child, 'detail', priority + Math.min(1, d / t.size));
         refinements++;
+        if (near < lodDistances[MIN_TILE]) nearRefinements++;
       }
     }
     shown.push(available.get(t.key));
@@ -107,7 +115,7 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
     }
   }
   shown.sort((a, b) => distanceToTile(view.x, view.z, a) - distanceToTile(view.x, view.z, b));
-  return { shown, parents, requested, retained, gaps, refinements };
+  return { shown, parents, requested, retained, gaps, refinements, nearRefinements };
 }
 
 // With aligned powers-of-two tiles, one coarser neighbor covers a whole finer edge.
