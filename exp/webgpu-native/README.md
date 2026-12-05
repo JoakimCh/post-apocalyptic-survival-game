@@ -5,7 +5,9 @@ It uses the same Mosaic seed and terrain generator as the main game, with its ow
 terrain stream, controls, render pipelines, and qualitative art choices.
 
 - **Explore** has distance and resolution controls, time of day, seed, a city
-  jump, and links to shared views. Fly or walk with keyboard, touch, or gamepad.
+  jump, and links to shared views. The browser saves changes to graphics settings.
+  Settings specified in a shared view take precedence when you open that link.
+  Fly or walk with keyboard, touch, or gamepad.
   The walker follows the rendered terrain and stops at simplified ruin footprints.
 - **Benchmark flight** follows the original Mosaic flight's seed coordinates,
   altitude target and 12-second duration. **Benchmark this view** holds the current
@@ -18,6 +20,15 @@ terrain stream, controls, render pipelines, and qualitative art choices.
   native renderer uses a simpler scene and one sample per pixel. Compare the
   architectures as overall paths and use the stationary run to remove streaming
   from the comparison.
+
+## Mountain horizon
+
+**Mountain horizon** defaults to **16 km**. It draws distant ridgelines from
+the same seeded terrain, independently of **Terrain distance**. A separate
+worker samples heights every 256 m and reuses overlapping samples as the window
+moves. The layer uses one indexed draw, with simple lighting and atmospheric
+haze. The benchmark waits for the horizon when enabled and reports any frames
+where its window was unavailable.
 
 ## Ground and roads
 
@@ -69,9 +80,10 @@ The GPU culls simplified vegetation, rocks and ruins by distance, frustum and
 projected size. It writes a visible-index buffer and the instance count of an
 indirect draw for each mesh bucket. The CPU keeps the candidate list and does
 not read GPU culling results back during play. Terrain, props, contact shadows,
-and depth-tested sky share one render pass. Sketch mode with shadows off uses
-at most three draw commands. Detailed mode with shadows on uses at most ten. Lighting is per-vertex, with distance
-haze and water shading in the same pass.
+the mountain horizon, and depth-tested sky share one render pass. With the
+horizon off, sketch mode with shadows off uses at most three draw commands and
+detailed mode with shadows on uses at most ten. Lighting is per-vertex, with
+distance haze and water shading in the same pass.
 
 Benchmarks count missing **1,024 m coverage tiles** and frames waiting for
 **detail refinement** separately. These tile counts describe a different

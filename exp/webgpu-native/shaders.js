@@ -1,4 +1,4 @@
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-6';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-7';
 
 const camera = /* wgsl */ `
 struct View {
@@ -11,6 +11,7 @@ struct View {
   horizon: vec4f,
   limits: vec4f,
   quality: vec4f,
+  mountainWindow: vec4f,
 }
 @group(0) @binding(0) var<uniform> view: View;
 fn project(world: vec3f) -> vec4f {
@@ -408,7 +409,18 @@ struct Draw { vertices: u32, instances: atomic<u32>, firstVertex: u32, firstInst
 }
 `;
 
-export const sky = camera + /* wgsl */ `
+const atmosphere = /* wgsl */ `
+fn skyColor(dir: vec3f) -> vec3f {
+  let zenith = mix(vec3f(0.013, 0.022, 0.048), vec3f(0.12, 0.30, 0.52), view.sun.w);
+  let base = mix(view.horizon.rgb, zenith, pow(max(dir.y, 0.0), 0.55));
+  let towardSun = max(0.0, dot(dir, view.sun.xyz));
+  let disc = smoothstep(0.99945, 0.9998, towardSun);
+  let glow = pow(towardSun, 16.0) * 0.16;
+  return base + vec3f(1.0, 0.54, 0.21) * (disc + glow) * view.sun.w;
+}
+`;
+
+export const sky = camera + atmosphere + /* wgsl */ `
 struct SkyOut { @builtin(position) position: vec4f, @location(0) screen: vec2f }
 @vertex fn skyVertex(@builtin(vertex_index) i: u32) -> SkyOut {
   let p = array<vec2f, 3>(vec2f(-1,-1), vec2f(3,-1), vec2f(-1,3))[i];
@@ -420,11 +432,48 @@ struct SkyOut { @builtin(position) position: vec4f, @location(0) screen: vec2f }
 @fragment fn skyFragment(in: SkyOut) -> @location(0) vec4f {
   let dir = normalize(view.forward.xyz + view.right.xyz * in.screen.x / view.lens.x
     + view.up.xyz * in.screen.y / view.lens.y);
-  let zenith = mix(vec3f(0.013, 0.022, 0.048), vec3f(0.12, 0.30, 0.52), view.sun.w);
-  let base = mix(view.horizon.rgb, zenith, pow(max(dir.y, 0.0), 0.55));
-  let towardSun = max(0.0, dot(dir, view.sun.xyz));
-  let disc = smoothstep(0.99945, 0.9998, towardSun);
-  let glow = pow(towardSun, 16.0) * 0.16;
-  return displayColor(base + vec3f(1.0, 0.54, 0.21) * (disc + glow) * view.sun.w);
+  return displayColor(skyColor(dir));
+}
+`;
+
+export const mountainHorizon = camera + atmosphere + /* wgsl */ `
+@group(1) @binding(0) var mountainHeights: texture_2d<f32>;
+struct MountainOut {
+  @builtin(position) position: vec4f,
+  @location(0) relative: vec3f,
+  @location(1) rock: vec3f,
+}
+fn mountainHeight(uv: vec2i, limit: i32) -> f32 {
+  return textureLoad(mountainHeights, clamp(uv, vec2i(0), vec2i(limit)), 0).x;
+}
+@vertex fn horizonVertex(@builtin(vertex_index) i: u32) -> MountainOut {
+  let stride = u32(view.mountainWindow.w);
+  let cell = vec2i(i32(i % stride), i32(i / stride));
+  let limit = i32(stride) - 1;
+  let step = view.mountainWindow.z;
+  let horizontal = view.mountainWindow.xy + vec2f(cell) * step;
+  let range = distance(horizontal, view.eye.xz);
+  let elevation = mountainHeight(cell, limit);
+  let dx = mountainHeight(cell - vec2i(1, 0), limit) - mountainHeight(cell + vec2i(1, 0), limit);
+  let dz = mountainHeight(cell - vec2i(0, 1), limit) - mountainHeight(cell + vec2i(0, 1), limit);
+  let normal = normalize(vec3f(dx, 2.0 * step, dz));
+  let near = view.quality.z;
+  let overlap = 1.0 - smoothstep(near * 0.65, near + step, range);
+  let world = vec3f(horizontal.x, elevation - 80.0 * overlap, horizontal.y);
+  let clip = project(world);
+  let depth = 0.999 + 0.00085 * clamp(clip.w / (view.quality.w + 4000.0), 0.0, 1.0);
+  var out: MountainOut;
+  out.position = vec4f(clip.xy, depth * clip.w, clip.w);
+  out.relative = world - view.eye.xyz;
+  out.rock = mix(vec3f(0.22, 0.17, 0.12), vec3f(0.34, 0.29, 0.23),
+    smoothstep(100.0, 560.0, elevation)) * illumination(normal);
+  return out;
+}
+@fragment fn horizonFragment(in: MountainOut) -> @location(0) vec4f {
+  let range = length(in.relative.xz);
+  let haze = 1.0 - exp2(-range * 0.00018);
+  let fade = smoothstep(view.quality.w - 2800.0, view.quality.w, range);
+  let terrain = mix(in.rock, view.horizon.rgb, haze);
+  return displayColor(mix(terrain, skyColor(normalize(in.relative)), fade));
 }
 `;

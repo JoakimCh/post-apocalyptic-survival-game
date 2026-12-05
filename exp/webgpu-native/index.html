@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a201d">
   <title>Wasteland Explorer · Native WebGPU</title>
-  <link rel="stylesheet" href="./style.css?v=native-6">
+  <link rel="stylesheet" href="./style.css?v=native-7">
 </head>
 <body>
   <canvas id="world" aria-label="Interactive wasteland" tabindex="0"></canvas>
@@ -19,6 +19,12 @@
             <option value="1792" selected>1,792 m</option>
             <option value="3072">3,072 m</option>
             <option value="4096">4,096 m</option>
+          </select>
+        </label>
+        <label>Mountain horizon
+          <select id="horizon" title="Draw distant mountain silhouettes beyond the streamed terrain.">
+            <option value="0">Off</option>
+            <option value="16000" selected>16 km</option>
           </select>
         </label>
         <label>Object distance
@@ -116,6 +122,6 @@
       <button id="close" type="button">Stop</button>
     </div>
   </dialog>
-  <script type="module" src="./main.js?v=native-6"></script>
+  <script type="module" src="./main.js?v=native-7"></script>
 </body>
 </html>

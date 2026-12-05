@@ -1,7 +1,8 @@
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-6';
-import { createRenderer, cameraBasis } from './renderer.js?v=native-6';
-import { TerrainStream } from './stream.js?v=native-6';
-import { setupInput } from './input.js?v=native-6';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-7';
+import { createRenderer, cameraBasis } from './renderer.js?v=native-7';
+import { TerrainStream } from './stream.js?v=native-7';
+import { HorizonStream } from './horizon.js?v=native-7';
+import { setupInput } from './input.js?v=native-7';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../../src/benchmark.js?v=rails-1';
 
 const $ = id => document.getElementById(id);
@@ -11,14 +12,24 @@ const seed = params.has('seed') && Number.isInteger(seedParam) ? seedParam | 0 :
 const canvas = $('world');
 const hud = $('hud');
 const dialog = $('result');
-const controls = ['distance', 'objects', 'scale', 'detail', 'hour', 'surface', 'groundTexture', 'props', 'propDetail', 'shadows'];
-for (const id of controls) {
-  const control = $(id);
-  const choice = params.get(id);
-  if (choice !== null && (!control.options || [...control.options].some(o => o.value === choice))) {
-    control.value = choice;
-  }
+const graphics = ['distance', 'horizon', 'objects', 'scale', 'detail', 'surface', 'groundTexture', 'props', 'propDetail', 'shadows'];
+const controls = [...graphics, 'hour'];
+const graphicsKey = 'wasteland-native-graphics-v1';
+let preferences = {};
+try {
+  const saved = JSON.parse(localStorage.getItem(graphicsKey));
+  if (saved && typeof saved === 'object' && !Array.isArray(saved)) preferences = saved;
+} catch {
+  // The game can still use defaults and link parameters if browser storage is blocked.
 }
+for (const id of graphics) {
+  const control = $(id);
+  const valid = choice => [...control.options].some(option => option.value === choice);
+  const linked = params.get(id);
+  if (valid(linked)) control.value = linked;
+  else if (valid(preferences[id])) control.value = preferences[id];
+}
+if (params.has('hour')) $('hour').value = params.get('hour');
 $('seed').value = seed;
 $('seed').addEventListener('change', () => {
   const url = new URL(location.href);
@@ -44,7 +55,7 @@ const view = {
   x: getNumber('x', 0), z: getNumber('z', 0), y: getNumber('y', 0),
   yaw: getNumber('yaw', 0.4), pitch: Math.max(-1.45, Math.min(1.45, getNumber('pitch', -0.20))),
 };
-const numericOptions = new Set(['distance', 'objects', 'scale', 'detail', 'hour', 'groundTexture', 'propDetail']);
+const numericOptions = new Set(['distance', 'horizon', 'objects', 'scale', 'detail', 'hour', 'groundTexture', 'propDetail']);
 const optionValue = id => numericOptions.has(id) ? Number($(id).value) : $(id).value;
 const options = {};
 function syncControls() {
@@ -53,7 +64,22 @@ function syncControls() {
   $('propDetail').disabled = options.props !== 'detailed';
 }
 syncControls();
-for (const id of controls) $(id).addEventListener('input', syncControls);
+$('hour').addEventListener('input', syncControls);
+for (const id of graphics) {
+  $(id).addEventListener('input', () => {
+    syncControls();
+    const choice = $(id).value;
+    preferences[id] = choice;
+    try {
+      localStorage.setItem(graphicsKey, JSON.stringify(preferences));
+    } catch {}
+    const url = new URL(location.href);
+    if (url.searchParams.has(id)) {
+      url.searchParams.set(id, choice);
+      history.replaceState(history.state, '', url);
+    }
+  });
+}
 
 const pollInput = setupInput(canvas, $('stick'), $('rise'), $('sink'));
 let flying = true;
@@ -99,9 +125,9 @@ function begin(kind) {
   const previous = { ...view };
   const settings = {
     route: kind === 'flight' ? 'Mosaic flight v1' : 'Stationary view',
-    experiment: 'native-webgpu-6', renderer: 'native-webgpu',
+    experiment: 'native-webgpu-7', renderer: 'native-webgpu',
     adapter: lastMetrics.adapterMode, seed, time: kind === 'flight' ? 12 : options.hour,
-    terrainMetres: options.distance, objectMetres: options.objects,
+    terrainMetres: options.distance, mountainHorizonMetres: options.horizon, objectMetres: options.objects,
     terrainDetail: $('detail').selectedOptions[0].textContent, surface: options.surface,
     groundTextureMetres: options.surface === 'textured' ? options.groundTexture : 0,
     props: options.props, detailedObjectMetres: options.props === 'detailed' ? options.propDetail : 0,
@@ -111,7 +137,7 @@ function begin(kind) {
   };
   benchmark = {
     kind, previous, from, to, settings, started, run: null, coverageSince: null,
-    submit: [], tiles: 0, props: 0, detailFrames: 0,
+    submit: [], tiles: 0, props: 0, detailFrames: 0, horizonMissingFrames: 0,
   };
   $('menu').open = false;
   $('result-status').textContent = 'Loading terrain for the benchmark…';
@@ -154,6 +180,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError);
   const stream = new TerrainStream(renderer, seed, setError);
+  const horizon = new HorizonStream(seed, renderer.uploadHorizon);
   let previousTime = 0;
   let hudStart = performance.now();
   let frameCount = 0;
@@ -220,18 +247,21 @@ try {
     }
 
     const renderOptions = { ...options, hour: capture?.settings.time ?? options.hour };
+    const mountainWindow = horizon.update(view, options.horizon > 0, ground !== null && plan.gaps === 0);
     let metrics;
     try {
-      metrics = renderer.render(view, renderOptions, plan, now / 1000);
+      metrics = renderer.render(view, renderOptions, plan, now / 1000, mountainWindow);
     } catch (error) {
       setError(error.message);
       return;
     }
     lastMetrics = { ...metrics, adapterMode: renderer.adapterMode };
     frameCount++;
+    const horizonStatus = options.horizon === 0 || mountainWindow ? ''
+      : horizon.failed ? ' · horizon unavailable' : ' · loading horizon';
     if (now - hudStart > 500) {
       const fps = Math.round(frameCount * 1000 / (now - hudStart));
-      hud.textContent = `${fps} FPS · ${metrics.width}×${metrics.height} · ${metrics.drawCommands} draws · ${plan.gaps ? `${plan.gaps} coarse tiles loading` : `${metrics.tiles} tiles${plan.refinements ? ` · refining ${plan.refinements}` : ''}`}`;
+      hud.textContent = `${fps} FPS · ${metrics.width}×${metrics.height} · ${metrics.drawCommands} draws · ${plan.gaps ? `${plan.gaps} coarse tiles loading` : `${metrics.tiles} tiles${plan.refinements ? ` · refining ${plan.refinements}` : ''}`}${horizonStatus}`;
       frameCount = 0;
       hudStart = now;
     }
@@ -242,15 +272,22 @@ try {
       const pending = stream.pending.size + stream.inbox.length;
       const readiness = benchmarkReadiness(capture.kind, plan, ground !== null, pending,
         capture.coverageSince === null ? 0 : now - capture.coverageSince);
+      const waitingForHorizon = options.horizon > 0 && !mountainWindow;
       if (!capture.run) {
-        if (now - capture.started >= MAX_PREPARATION_MS) {
+        if (waitingForHorizon && horizon.failed) {
           finish();
-          $('result-status').textContent = `Preparation timed out. Coverage tiles left: ${plan.gaps}. Detail tiles queued: ${plan.refinements}.`;
+          $('result-status').textContent = 'The mountain horizon could not load. Switch it off to benchmark without it.';
           return;
         }
-        if (!readiness) {
+        if (now - capture.started >= MAX_PREPARATION_MS) {
+          finish();
+          $('result-status').textContent = `Preparation timed out. Coverage tiles left: ${plan.gaps}. Detail tiles queued: ${plan.refinements}.${horizonStatus}`;
+          return;
+        }
+        if (!readiness || waitingForHorizon) {
           $('result-status').textContent = plan.gaps ? `Loading coverage · ${plan.gaps} tiles left`
-            : plan.refinements ? `Refining terrain · ${plan.refinements} tiles queued` : 'Finishing terrain uploads…';
+            : readiness && waitingForHorizon ? 'Loading mountain horizon…'
+              : plan.refinements ? `Refining terrain · ${plan.refinements} tiles queued` : 'Finishing terrain uploads…';
           return;
         }
         capture.run = new FlightBenchmark(now, capture.settings, FLIGHT_DURATION_MS, 1000);
@@ -261,8 +298,9 @@ try {
         capture.tiles = Math.max(capture.tiles, metrics.tiles);
         capture.props = Math.max(capture.props, metrics.propCandidates);
         if (plan.refinements) capture.detailFrames++;
+        if (waitingForHorizon) capture.horizonMissingFrames++;
       }
-      const result = run.frame(now, plan.gaps, Boolean(readiness), { calls: metrics.drawCommands, triangles: 0 });
+      const result = run.frame(now, plan.gaps, Boolean(readiness && !waitingForHorizon), { calls: metrics.drawCommands, triangles: 0 });
       if (result.status === 'flying') {
         run.settings.initialTerrainReadiness ??= readiness;
         run.settings.initialRefinementQueue ??= plan.refinements;
@@ -283,6 +321,7 @@ try {
         report.peakVisibleTiles = capture.tiles;
         report.peakPropCandidates = capture.props;
         report.framesAwaitingRefinement = capture.detailFrames;
+        if (capture.settings.mountainHorizonMetres) report.framesWithoutMountainHorizon = capture.horizonMissingFrames;
         report.tileUnit = '1024 m coarse coverage tiles; refinements counted separately';
         finish(report);
       }

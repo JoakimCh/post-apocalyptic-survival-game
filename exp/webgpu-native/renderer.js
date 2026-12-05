@@ -1,14 +1,16 @@
-import { gridGeometry, STRIDE, MAX_TILES, distanceToTile } from './tiles.js?v=native-6';
-import { terrain, texturedTerrain, sky, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-6';
+import { gridGeometry, STRIDE, MAX_TILES, distanceToTile } from './tiles.js?v=native-7';
+import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-7';
 
-import { MATERIAL_TILE_LIMIT, patternLevels } from './surface-data.js?v=native-6';
+import { MATERIAL_TILE_LIMIT, patternLevels } from './surface-data.js?v=native-7';
 
-import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-6';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-7';
+
+import { HORIZON_STEP, HORIZON_STRIDE, horizonIndices } from './horizon.js?v=native-7';
 
 const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PROP_WORDS = 12;
 const DRAW_BYTES = 16;
-const VIEW_WORDS = 36;
+const VIEW_WORDS = 40;
 
 export function cameraBasis(yaw, pitch) {
   const sin = Math.sin(yaw);
@@ -99,6 +101,9 @@ export async function createRenderer(canvas, seed, onFailure) {
     compiled(device, propsDraw, 'props'), compiled(device, propsCull, 'prop culling'),
     compiled(device, detailedProps, 'prop meshes'), compiled(device, contactShadows, 'contact shadows'),
   ]);
+  const horizonLayout = device.createBindGroupLayout({
+    entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'unfilterable-float' } }],
+  });
   const terrainLayout = device.createBindGroupLayout({
     entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint', viewDimension: '2d-array' } }],
   });
@@ -139,7 +144,7 @@ export async function createRenderer(canvas, seed, onFailure) {
     { arrayStride: 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'uint8x4' }] },
     { arrayStride: 16, stepMode: 'instance', attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x4' }] },
   ];
-  const [terrainPipeline, surfacePipeline, skyPipeline, propPipeline, cullPipeline, meshPipeline, shadowPipeline] = await Promise.all([
+  const [terrainPipeline, surfacePipeline, skyPipeline, propPipeline, cullPipeline, meshPipeline, shadowPipeline, horizonPipeline] = await Promise.all([
     device.createRenderPipelineAsync({
       layout: layout(terrainLayout), label: 'Terrain grid',
       vertex: { module: terrainSource, entryPoint: 'terrainVertex', buffers: terrainBuffers },
@@ -189,6 +194,12 @@ export async function createRenderer(canvas, seed, onFailure) {
       } }] },
       depthStencil: { ...depth, depthWriteEnabled: false, depthCompare: 'less-equal' },
     }),
+    compiled(device, mountainHorizon, 'mountain horizon').then(module => device.createRenderPipelineAsync({
+      layout: layout(horizonLayout), label: 'Mountain horizon',
+      vertex: { module, entryPoint: 'horizonVertex' },
+      fragment: { module, entryPoint: 'horizonFragment', targets: [{ format }] },
+      depthStencil: depth,
+    })),
   ]);
 
   const frame = new Float32Array(VIEW_WORDS);
@@ -249,7 +260,26 @@ export async function createRenderer(canvas, seed, onFailure) {
     return true;
   }
 
-  function render(camera, options, plan, seconds) {
+  let backdrop;
+  function uploadHorizon(heights) {
+    if (!backdrop) {
+      const texture = device.createTexture({
+        size: [HORIZON_STRIDE, HORIZON_STRIDE], format: 'r32float',
+        usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING, label: 'Mountain heights',
+      });
+      const indices = horizonIndices();
+      const index = makeBuffer(indices.byteLength, GPUBufferUsage.INDEX, 'Mountain topology');
+      device.queue.writeBuffer(index, 0, indices);
+      const group = device.createBindGroup({
+        layout: horizonLayout, entries: [{ binding: 0, resource: texture.createView() }],
+      });
+      backdrop = { texture, index, group, count: indices.length };
+    }
+    device.queue.writeTexture({ texture: backdrop.texture }, heights,
+      { bytesPerRow: HORIZON_STRIDE * 4 }, [HORIZON_STRIDE, HORIZON_STRIDE, 1]);
+  }
+
+  function render(camera, options, plan, seconds, mountainWindow) {
     const started = performance.now();
     resize(options.scale);
     const aspect = width / height;
@@ -275,7 +305,9 @@ export async function createRenderer(canvas, seed, onFailure) {
     const propSettings = Number(detailed) | Number(shadows) << 1;
     frame.set([options.objects, propCount, FOCAL * height * 0.5, propSettings], 28);
     const propDetail = detailed ? options.propDetail : 0;
-    frame.set([options.groundTexture, propDetail], 32);
+    const hasHorizon = Boolean(backdrop && mountainWindow && options.horizon);
+    frame.set([options.groundTexture, propDetail, options.distance, options.horizon], 32);
+    if (hasHorizon) frame.set([mountainWindow.left, mountainWindow.top, HORIZON_STEP, HORIZON_STRIDE], 36);
     device.queue.writeBuffer(uniforms, 0, frame);
 
     const inView = plan.shown.filter(t => fitsView(t, camera, basis, aspect, options.distance));
@@ -308,6 +340,8 @@ export async function createRenderer(canvas, seed, onFailure) {
       depthStencilAttachment: { view: depthView, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' },
     });
     pass.setBindGroup(0, frameGroup);
+    // Keep foreground depth precision and assign the silhouettes their own band behind it.
+    if (hasHorizon) pass.setViewport(0, 0, width, height, 0, 0.998);
     if (inView.length) {
       const textured = options.surface === 'textured';
       pass.setPipeline(textured ? surfacePipeline : terrainPipeline);
@@ -340,14 +374,21 @@ export async function createRenderer(canvas, seed, onFailure) {
         }
       }
     }
+    if (hasHorizon) {
+      pass.setViewport(0, 0, width, height, 0, 1);
+      pass.setPipeline(horizonPipeline);
+      pass.setBindGroup(1, backdrop.group);
+      pass.setIndexBuffer(backdrop.index, 'uint16');
+      pass.drawIndexed(backdrop.count);
+    }
     pass.setPipeline(skyPipeline);
     pass.draw(3);
     pass.end();
     device.queue.submit([encoder.finish()]);
     return { submitMs: performance.now() - started, tiles: inView.length, width, height,
-      propCandidates: propCount, drawCommands: 1 + Number(inView.length > 0) + propDraws };
+      propCandidates: propCount, drawCommands: 1 + Number(inView.length > 0) + propDraws + Number(hasHorizon) };
   }
 
-  return { uploadTile, render, adapterMode: core ? 'core adapter' : 'compatibility adapter',
+  return { uploadTile, uploadHorizon, render, adapterMode: core ? 'core adapter' : 'compatibility adapter',
     dispose: () => device.destroy() };
 }
