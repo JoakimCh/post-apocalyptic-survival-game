@@ -1,10 +1,10 @@
 import { Color, MeshBasicNodeMaterial, MeshLambertNodeMaterial, PointsNodeMaterial } from 'three/webgpu';
 import {
-  Fn, attribute, cameraPosition, cameraWorldMatrix, normalView, positionLocal,
+  Fn, If, attribute, cameraPosition, cameraWorldMatrix, normalView, positionLocal,
   positionWorld, output, modelWorldMatrix, modelViewMatrix, modelViewProjection, screenCoordinate, uniform, uv,
   texture, float, vec2, vec3, vec4, mix, smoothstep, step, sin, asin, atan, mod,
 } from 'three/tsl';
-import { sharedModule } from './shared.js';
+import { sharedModule } from './shared.js?v=gpu-driven-1';
 
 const { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } = await sharedModule('terrain.js');
 
@@ -23,6 +23,7 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
   const detailedRoads = uniform(roads === 'detailed' ? 1 : 0);
   function create(coarse) {
     const material = new MeshLambertNodeMaterial();
+    material.userData.experimentalCoarse = coarse;
     const road = attribute('roadCoordinates', 'vec4');
     const city = attribute('cityRoad', 'vec4');
     const horizonHeight = attribute('horizon', 'vec4').x;
@@ -45,23 +46,25 @@ export function createTerrainMaterials(seed, drawDistance, horizonColor, region,
       const along = useCity.select(city.x, northSouth.select(road.y, road.x));
       const half = useCity.select(city.z, float(ROAD_HALF_WIDTH));
       const edge = across.abs();
-      const shoulder = smoothstep(half, half.add(ROAD_SHOULDER), edge).oneMinus();
-      const asphalt = smoothstep(half.sub(0.28), half.add(0.32), edge).oneMinus();
-      const distant = smoothstep(95, 450, distanceXZ()).oneMinus();
-      const fadedGrain = road.xy.mul(0.39).dot(vec2(127.1, 311.7)).sin().mul(43758.5453).fract()
-        .sub(0.5).mul(distant).mul(coarse ? 0 : 0.035);
-      const curb = smoothstep(0.045, 0.19, edge.sub(half.sub(0.58)).abs()).oneMinus()
-        .mul(distant).mul(detailedRoads);
-      const dash = mod(along, 9);
-      const stripe = smoothstep(0.055, 0.19, edge).oneMinus()
-        .mul(smoothstep(2.6, 2.85, dash)).mul(smoothstep(6.55, 6.8, dash).oneMinus())
-        .mul(distant).mul(useCity.select(step(0, city.w), float(1)));
-      // The road replaces the vertex color rather than multiplying its sand tint.
       const ground = attribute('color', 'vec3');
-      const sand = ground.mul(float(1).add(fadedGrain).sub(shoulder.mul(0.07)));
-      const pavement = rawColor(0.142, 0.136, 0.126).add(fadedGrain);
-      const paint = mix(mix(pavement, rawColor(0.50, 0.48, 0.43), curb), rawColor(0.56, 0.41, 0.085), stripe);
-      return mix(sand, paint, asphalt);
+      const color = ground.toVar();
+      // Most terrain fragments are nowhere near a road.
+      If(useCity.or(edges.x.min(edges.y).lessThan(9999)).and(edge.lessThan(half.add(ROAD_SHOULDER))), () => {
+        const shoulder = smoothstep(half, half.add(ROAD_SHOULDER), edge).oneMinus();
+        const asphalt = smoothstep(half.sub(0.28), half.add(0.32), edge).oneMinus();
+        const fade = smoothstep(95, 450, distanceXZ()).oneMinus();
+        const curb = smoothstep(0.045, 0.19, edge.sub(half.sub(0.58)).abs()).oneMinus()
+          .mul(fade).mul(detailedRoads);
+        const dash = mod(along, 9);
+        const stripe = smoothstep(0.055, 0.19, edge).oneMinus()
+          .mul(smoothstep(2.6, 2.85, dash)).mul(smoothstep(6.55, 6.8, dash).oneMinus())
+          .mul(fade).mul(useCity.select(step(0, city.w), float(1)));
+        const sand = ground.mul(shoulder.mul(-0.07).add(1));
+        const paint = mix(mix(rawColor(0.142, 0.136, 0.126), rawColor(0.50, 0.48, 0.43), curb),
+          rawColor(0.56, 0.41, 0.085), stripe);
+        color.assign(mix(sand, paint, asphalt));
+      });
+      return color;
     })();
     // Apply aerial perspective after the normal Lambert lighting.
     material.outputNode = vec4(mix(output.rgb, horizon, haze(distanceXZ())), output.a);
@@ -117,23 +120,27 @@ function sky(material, values, deferred) {
     color.addAssign(rawColor(1, 0.48, 0.17).mul(toSun.max(0).pow(12)).mul(0.16).mul(night.oneMinus()));
     color.addAssign(rawColor(1.4, 1.03, 0.66).mul(smoothstep(0.99954, 0.99977, toSun)));
     color.addAssign(rawColor(0.65, 0.74, 1).mul(smoothstep(0.99972, 0.99986, toSun.negate())).mul(night));
-    const grid = vec2(atan(direction.z, direction.x).div(Math.PI * 2), asin(direction.y.clamp(-1, 1)).div(Math.PI))
-      .mul(vec2(425, 225));
-    const cell = grid.floor();
-    const center = vec2(hash(cell.add(13.2)), hash(cell.add(27.3))).mul(0.52).add(0.24);
-    const stars = step(0.965, hash(cell)).mul(smoothstep(0.055, 0.24, grid.fract().distance(center)).oneMinus())
-      .mul(hash(cell.add(4.6))).mul(night).mul(cover.z.mul(0.98).oneMinus()).mul(smoothstep(0.02, 0.22, altitude));
-    color.addAssign(rawColor(0.58, 0.71, 1).mul(stars));
-
-    const p = direction.xz.div(altitude.add(0.14));
-    const low = cloudPattern.sample(p.mul(0.55).add(drift)).rgb;
-    const wisps = cloudPattern.sample(p.mul(vec2(0.35, 1.28)).add(drift.mul(0.72))).g;
-    const cumulus = smoothstep(0.57, 0.70, low.r).mul(cover.x);
-    const cirrus = smoothstep(0.47, 0.80, wisps).mul(cover.y);
-    const sheet = mix(0.89, 1, low.b).mul(cover.z);
-    const coverage = cumulus.oneMinus().mul(cirrus.oneMinus()).mul(sheet.oneMinus()).oneMinus();
-    const light = mix(0.64, 1.06, low.b).add(toSun.max(0).pow(9).mul(0.18));
-    return mix(color, live(values.cloudLight).mul(light), coverage.mul(smoothstep(0.005, 0.13, altitude)));
+    If(night.greaterThan(0), () => {
+      const grid = vec2(atan(direction.z, direction.x).div(Math.PI * 2), asin(direction.y.clamp(-1, 1)).div(Math.PI))
+        .mul(vec2(425, 225));
+      const cell = grid.floor();
+      const center = vec2(hash(cell.add(13.2)), hash(cell.add(27.3))).mul(0.52).add(0.24);
+      const stars = step(0.965, hash(cell)).mul(smoothstep(0.055, 0.24, grid.fract().distance(center)).oneMinus())
+        .mul(hash(cell.add(4.6))).mul(night).mul(cover.z.mul(0.98).oneMinus()).mul(smoothstep(0.02, 0.22, altitude));
+      color.addAssign(rawColor(0.58, 0.71, 1).mul(stars));
+    });
+    If(cover.x.add(cover.y).add(cover.z).greaterThan(0), () => {
+      const p = direction.xz.div(altitude.add(0.14));
+      const low = cloudPattern.sample(p.mul(0.55).add(drift)).rgb;
+      const wisps = cloudPattern.sample(p.mul(vec2(0.35, 1.28)).add(drift.mul(0.72))).g;
+      const cumulus = smoothstep(0.57, 0.70, low.r).mul(cover.x);
+      const cirrus = smoothstep(0.47, 0.80, wisps).mul(cover.y);
+      const sheet = mix(0.89, 1, low.b).mul(cover.z);
+      const coverage = cumulus.oneMinus().mul(cirrus.oneMinus()).mul(sheet.oneMinus()).oneMinus();
+      const light = mix(0.64, 1.06, low.b).add(toSun.max(0).pow(9).mul(0.18));
+      color.assign(mix(color, live(values.cloudLight).mul(light), coverage.mul(smoothstep(0.005, 0.13, altitude))));
+    });
+    return color;
   })();
   if (deferred) {
     const clip = modelViewProjection;

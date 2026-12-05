@@ -1,5 +1,5 @@
-import { sharedModule } from './shared.js';
-import { activeMode } from './renderer.js';
+import { sharedModule } from './shared.js?v=gpu-driven-1';
+import { activeMode } from './renderer.js?v=gpu-driven-1';
 
 const { createTreeImpostors: original } = await sharedModule('tree-impostors.js', true);
 

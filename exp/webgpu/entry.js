@@ -14,7 +14,7 @@
     const version = new URL(map.imports.three);
     Object.assign(map.imports, {
       'three/classic': version.href,
-      three: './three-bridge.js',
+      three: './three-bridge.js?v=gpu-driven-1',
       'three/webgpu': new URL('three.webgpu.js', version).href,
       'three/tsl': new URL('three.tsl.js', version).href,
     });
@@ -23,9 +23,19 @@
       ['surface.js', 'terrain-material.js'],
       ['water-material.js', 'water-material.js'],
       ['tree-impostors.js', 'tree-impostors.js'],
+      ['vegetation.js', 'vegetation.js'],
     ]) {
-      map.imports[new URL(original + main.search, main).href] = './' + override;
+      map.imports[new URL(original + main.search, main).href] = './' + override + '?v=gpu-driven-1';
     }
+    // Lantern and the original vegetation share material helpers. Keep that cycle within the
+    // original synchronous modules while the experimental wrapper selects its implementation.
+    const vegetation = new URL('vegetation.js' + main.search, main);
+    const originalVegetation = new URL(vegetation);
+    originalVegetation.searchParams.set('original', '1');
+    map.scopes ??= {};
+    map.scopes[new URL('lantern.js' + main.search, main).href] = {
+      [vegetation.href]: originalVegetation.href,
+    };
     const imports = document.createElement('script');
     imports.type = 'importmap';
     imports.textContent = JSON.stringify(map);
@@ -41,7 +51,7 @@
 
     const launch = document.createElement('script');
     launch.type = 'module';
-    launch.src = './launch.js';
+    launch.src = './launch.js?v=gpu-driven-1';
     launch.onerror = () => {
       const error = document.querySelector('#error');
       error.textContent = 'The experiment could not load its game files.';

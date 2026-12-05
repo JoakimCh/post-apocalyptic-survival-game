@@ -17,9 +17,24 @@
         <option value="node-webgl2">WebGL 2 · node materials</option>
         <option value="classic">WebGL 2 · original</option>
       </select>
+      <label for="experimental-vegetation">Vegetation rendering</label>
+      <select id="experimental-vegetation">
+        <option value="gpu">GPU culling and LOD</option>
+        <option value="cpu">CPU instancing</option>
+      </select>
+      <label for="experimental-lighting">Point and spot lights</label>
+      <select id="experimental-lighting">
+        <option value="standard">Standard</option>
+        <option value="clustered">Clustered lighting</option>
+      </select>
+      <label for="experimental-terrain">Far terrain submission</label>
+      <select id="experimental-terrain">
+        <option value="merged">Merged draw</option>
+        <option value="tiles">Separate tile draws</option>
+      </select>
       <p id="renderer-status" role="status">Starting the renderer…</p>
     </div>
   </template>
-  <script src="./entry.js"></script>
+  <script src="./entry.js?v=gpu-driven-1"></script>
 </body>
 </html>

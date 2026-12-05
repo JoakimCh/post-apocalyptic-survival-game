@@ -1,6 +1,6 @@
-import { sharedModule } from './shared.js';
-import { activeMode, initRenderer, rendererLabels } from './renderer.js';
-import { isolateStorage } from './storage.js';
+import { sharedModule } from './shared.js?v=gpu-driven-1';
+import { activeMode, initRenderer, performanceStats, rendererLabels } from './renderer.js?v=gpu-driven-1';
+import { isolateStorage } from './storage.js?v=gpu-driven-1';
 
 const selector = document.querySelector('#experimental-renderer');
 const status = document.querySelector('#renderer-status');
@@ -16,6 +16,20 @@ selector.addEventListener('change', () => {
   location.assign(url);
 });
 
+function rendererOption(id, name, initial) {
+  const control = document.querySelector(id);
+  control.value = initial;
+  control.addEventListener('change', () => {
+    const url = new URL(location.href);
+    url.searchParams.set(name, control.value);
+    location.assign(url);
+  });
+  return control;
+}
+const vegetation = rendererOption('#experimental-vegetation', 'plants', params.get('plants') === 'cpu' ? 'cpu' : 'gpu');
+const terrain = rendererOption('#experimental-terrain', 'terrainBatch', params.get('terrainBatch') === 'tiles' ? 'tiles' : 'merged');
+const lighting = rendererOption('#experimental-lighting', 'lights', params.get('lights') === 'clustered' ? 'clustered' : 'standard');
+
 try {
   isolateStorage('localStorage');
   isolateStorage('sessionStorage');
@@ -24,15 +38,19 @@ try {
   const attemptedMode = params.get('rendererAttempt');
   const fallback = await initRenderer(mode, {
     attemptedMode: reason && Object.hasOwn(rendererLabels, attemptedMode) ? attemptedMode : mode,
+    clustered: lighting.value === 'clustered',
     antialias: params.get('aa') !== '0' && loadGraphics().antialias,
   });
   document.documentElement.dataset.renderer = activeMode;
   const note = fallback ?? (reason === 'device-lost' ? 'WebGPU lost its device.'
     : reason === 'render-failed' ? 'The experimental renderer stopped while drawing.' : '');
-  status.textContent = [note, `Active: ${rendererLabels[activeMode]}`,
-    activeMode === 'classic' ? '' : 'Early shader port. Compare frame times between the two node-material modes.',
-  ].filter(Boolean).join(' ');
   await sharedModule('main.js');
+  lighting.disabled = activeMode !== 'webgpu';
+  terrain.disabled = activeMode !== 'webgpu';
+  vegetation.disabled = activeMode !== 'webgpu';
+  status.textContent = [note, `Active: ${rendererLabels[activeMode]}`,
+    activeMode === 'webgpu' ? `${performanceStats.vegetation === 'gpu-cull-indirect' ? 'GPU vegetation' : 'CPU vegetation'} · ${performanceStats.lighting} lighting` : '',
+  ].filter(Boolean).join(' ');
   document.querySelector('#build').textContent += ` · ${rendererLabels[activeMode]}`;
 } catch (error) {
   console.error(error);

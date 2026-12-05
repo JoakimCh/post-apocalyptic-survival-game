@@ -1,5 +1,5 @@
-import { sharedModule } from './shared.js';
-import { nodeMaterials } from './renderer.js';
+import { sharedModule } from './shared.js?v=gpu-driven-1';
+import { nodeMaterials } from './renderer.js?v=gpu-driven-1';
 
 const { createTerrainMaterials: original } = await sharedModule('surface.js', true);
 
