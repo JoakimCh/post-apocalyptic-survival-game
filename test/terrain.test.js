@@ -543,8 +543,9 @@ test('a trees-only coarse tile holds just dead and living trees', async () => {
   const { createWorldDefinition } = await import('../src/world-definition.js');
   const seed = 20261201;
   const region = createWorldDefinition(seed);
-  const { positions } = buildChunk(-2, 2, seed, true, region);
-  const { snags, leafyTrees } = scatterVegetation(-2, 2, seed, positions, true, region);
+  const { cx, cz } = greenChunk(seed, region);
+  const { positions } = buildChunk(cx, cz, seed, true, region);
+  const { snags, leafyTrees } = scatterVegetation(cx, cz, seed, positions, true, region);
   const entries = plantInstances({ scrub: new Float32Array(), snags, leafyTrees }, true, positions);
   assert.ok(entries.length > 0 && entries.every(entry => entry.kind === SNAG || entry.kind === LEAFY_TREE));
 });
@@ -588,9 +589,19 @@ test('grass stays off ground steep enough to show bare rock', async () => {
   const { createWorldDefinition } = await import('../src/world-definition.js');
   const seed = 20261201;
   const region = createWorldDefinition(seed);
-  // A mountainside that used to be covered in tufts.
-  const { positions } = buildChunk(-8, -4, seed, false, region);
-  const { grass } = scatterVegetation(-8, -4, seed, positions, false, region);
+  // A steep mountainside near the start, found from the terrain.
+  let steepest = null;
+  for (let cz = -30; cz <= 30; cz += 3) {
+    for (let cx = -30; cx <= 30; cx += 3) {
+      const x = (cx + 0.5) * CHUNK_SIZE, z = (cz + 0.5) * CHUNK_SIZE;
+      const h = (dx, dz) => terrainAt(x + dx, z + dz, seed, region).height;
+      const slope = Math.hypot(h(8, 0) - h(-8, 0), h(0, 8) - h(0, -8)) / 16 + Math.hypot(h(40, 20) - h(-40, 20), h(20, 40) - h(20, -40)) / 80;
+      if (!steepest || slope > steepest.slope) steepest = { cx, cz, slope };
+    }
+  }
+  const { cx, cz } = steepest;
+  const { positions } = buildChunk(cx, cz, seed, false, region);
+  const { grass } = scatterVegetation(cx, cz, seed, positions, false, region);
   const clamp = value => Math.min(CHUNK_SIZE - 0.01, Math.max(0.01, value));
   const at = (x, z) => meshHeight(positions, clamp(x), clamp(z));
   let steepGround = 0;

@@ -1,6 +1,6 @@
-import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=procedural-1';
-import { REGION_SIZE, cellUplift, worldAtRegion } from './region-warp.js?v=procedural-1';
-import { noise, saltedRandom } from './terrain-noise.js?v=procedural-1';
+import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=procedural-2';
+import { REGION_SIZE, cellUplift, worldAtRegion } from './region-warp.js?v=procedural-2';
+import { noise, saltedRandom } from './terrain-noise.js?v=procedural-2';
 
 // Rivers are planned from the cell layout alone, before the land is shaped, and the land is then
 // shaped round them. Each runs downhill from a source (a lake's outlet, a spring in the hills, or a
@@ -13,9 +13,6 @@ const INDEX_SIZE = 64;
 const CHANNEL_REACH = 420;
 export const RIVER_SURFACE_OVERLAP = 1.3;
 export const RIVER_HALF_WIDTH = 17;
-// Rivers are planned over this many districts each way from the start, enough for every state.
-const PLAN_REACH = 7;
-const MAX_RIVERS = 16;
 // The route search steps an eighth of a cell, about 144 m.
 const GRID = 8;
 const mix = (a, b, t) => a + (b - a) * t;
@@ -24,22 +21,96 @@ const tile = value => Math.floor(value / INDEX_SIZE);
 // The valley floor the land settles to, as in the terrain.
 const landFloor = (u, v, seed) => 17 + 35 * noise(u / 3, v / 3, seed ^ 0x2fc14);
 
-const plans = new Map();
-export function riverPlans(seed) {
-  if (plans.has(seed)) return plans.get(seed);
+// The world is planned in basins of 4×4 districts (12 cells, about 14 km). Each basin plans its
+// own rivers from its own layout, keeping them inside its borders, so a basin always comes out the
+// same whichever way the world is explored, and is planned only when something first asks about
+// it: the terrain ahead of the player, the map, or a town choosing its site.
+export const BASIN_CELLS = 4 * DISTRICT_SIZE;
+// Rivers keep this far (in cells) inside their basin's border, clear of the next basin's.
+const BASIN_MARGIN = 0.2;
+const MAX_BASIN_RIVERS = 6;
+// A chain links at most this many lakes: a lake's river may run on from the lake it fills.
+const MAX_CHAIN = 3;
+const basinsBySeed = new Map();
+
+export function basinRivers(bu, bv, seed) {
+  let basins = basinsBySeed.get(seed);
+  if (!basins) {
+    if (basinsBySeed.size >= 4) basinsBySeed.clear();
+    basins = new Map();
+    basinsBySeed.set(seed, basins);
+  }
+  const key = (bu + 32768) * 65536 + bv + 32768;
+  let rivers = basins.get(key);
+  if (!rivers) {
+    rivers = planBasin(bu, bv, seed);
+    if (basins.size >= 256) basins.delete(basins.keys().next().value);
+    basins.set(key, rivers);
+  }
+  return rivers;
+}
+
+// The rivers of every basin that reaches into a box of region space.
+export function riversInRegion(minU, minV, maxU, maxV, seed) {
   const rivers = [];
-  plans.set(seed, rivers);
-  const { lakes, sources } = waterSources(seed);
+  for (let bv = Math.floor(minV / BASIN_CELLS); bv <= Math.floor(maxV / BASIN_CELLS); bv++) {
+    for (let bu = Math.floor(minU / BASIN_CELLS); bu <= Math.floor(maxU / BASIN_CELLS); bu++) {
+      for (const river of basinRivers(bu, bv, seed)) {
+        const { minU: left, maxU: right, minV: top, maxV: bottom } = river.bounds;
+        if (right >= minU && left <= maxU && bottom >= minV && top <= maxV) rivers.push(river);
+      }
+    }
+  }
+  return rivers;
+}
+
+// The same, but only from basins already planned, for a map that must not stall: `missing` is
+// the basin nearest the middle of the box that still needs planning, for `basinRivers` to plan
+// when there is time.
+export function plannedRiversInRegion(minU, minV, maxU, maxV, seed) {
+  const basins = basinsBySeed.get(seed);
+  const rivers = [];
+  let missing = null;
+  let best = Infinity;
+  const midU = (minU + maxU) / 2 / BASIN_CELLS - 0.5, midV = (minV + maxV) / 2 / BASIN_CELLS - 0.5;
+  for (let bv = Math.floor(minV / BASIN_CELLS); bv <= Math.floor(maxV / BASIN_CELLS); bv++) {
+    for (let bu = Math.floor(minU / BASIN_CELLS); bu <= Math.floor(maxU / BASIN_CELLS); bu++) {
+      const planned = basins?.get((bu + 32768) * 65536 + bv + 32768);
+      if (planned) rivers.push(...planned);
+      else if (Math.hypot(bu - midU, bv - midV) < best) {
+        best = Math.hypot(bu - midU, bv - midV);
+        missing = [bu, bv];
+      }
+    }
+  }
+  return { rivers, missing };
+}
+
+// The rivers round the start, two basins each way: enough for the states and the tests.
+export function riverPlans(seed) {
+  return riversInRegion(-2 * BASIN_CELLS, -2 * BASIN_CELLS, 2 * BASIN_CELLS - 1e-9, 2 * BASIN_CELLS - 1e-9, seed);
+}
+
+function planBasin(bu, bv, seed) {
+  const rivers = [];
+  const box = {
+    minU: bu * BASIN_CELLS + BASIN_MARGIN, maxU: (bu + 1) * BASIN_CELLS - BASIN_MARGIN,
+    minV: bv * BASIN_CELLS + BASIN_MARGIN, maxV: (bv + 1) * BASIN_CELLS - BASIN_MARGIN,
+  };
+  const { lakes, sources } = waterSources(bu, bv, seed);
   const occupied = new Set();
+  // How many lakes the chain ending at each lake already links, and how many rivers fill it.
+  const chain = new Map(lakes.map(lake => [lake, 1]));
+  const inlets = new Map();
   const outlets = new Set();
   for (const source of sources) {
-    if (rivers.length >= MAX_RIVERS) break;
-    if (source.lake && outlets.has(source.lake)) continue;
+    if (rivers.length >= MAX_BASIN_RIVERS) break;
+    if (source.lake && (outlets.has(source.lake) || (chain.get(source.lake) ?? 1) >= MAX_CHAIN)) continue;
     const mouths = lakes
-      .filter(lake => lake !== source.lake && lake.level < source.level - 4)
+      .filter(lake => lake !== source.lake && lake.level < source.level - 4 && (inlets.get(lake) ?? 0) < 2)
       .map(lake => {
         const distance = Math.hypot(lake.u - source.u, lake.v - source.v);
-        const [near, far, best] = source.summit ? [1.6, 9, 4.5] : [2.5, 15, 9];
+        const [near, far, best] = source.summit ? [1.6, 6, 3.5] : [2, 8, 4.5];
         if (distance < near || distance > far) return null;
         return { lake, score: Math.abs(distance - best) + 2 * saltedRandom(lake.cellU, lake.cellV, seed, source.salt) };
       })
@@ -47,12 +118,14 @@ export function riverPlans(seed) {
       .sort((a, b) => a.score - b.score)
       .slice(0, 3);
     for (const { lake: mouth } of mouths) {
-      const path = routeRiver(seed, source, mouth, occupied);
+      const path = routeRiver(seed, source, mouth, occupied, box);
       if (!path) continue;
       const river = buildCourse(seed, source, mouth, path);
       if (!river) continue;
       rivers.push(river);
       if (source.lake) outlets.add(source.lake);
+      chain.set(mouth, Math.max(chain.get(mouth) ?? 1, (source.lake && !source.summit ? chain.get(source.lake) ?? 1 : 0) + 1));
+      inlets.set(mouth, (inlets.get(mouth) ?? 0) + 1);
       for (const point of river.points) {
         // Keep later rivers apart from this one, except where they share a lake.
         if (reservoirDistance(point.u, point.v, mouth, seed) < 1.6) continue;
@@ -63,28 +136,29 @@ export function riverPlans(seed) {
       break;
     }
   }
-  if (plans.size >= 12) plans.delete(plans.keys().next().value);
   return rivers;
 }
 
 // The lakes rivers can end in, and the places they can start: lake outlets, summit lakes and
-// springs, in the order they are tried. Summit lakes come first: they are the showpieces.
-function waterSources(seed) {
+// springs, inside one basin. Lakes are tried from the highest down, so a lake filled by one river
+// can send the next on down the chain.
+function waterSources(bu, bv, seed) {
   const lakes = [];
-  const summits = [];
-  const others = [];
-  for (let dz = -PLAN_REACH; dz < PLAN_REACH; dz++) {
-    for (let dx = -PLAN_REACH; dx < PLAN_REACH; dx++) {
+  const sources = [];
+  const inside = (u, v) => u > bu * BASIN_CELLS + 0.5 && u < (bu + 1) * BASIN_CELLS - 0.5 &&
+    v > bv * BASIN_CELLS + 0.5 && v < (bv + 1) * BASIN_CELLS - 0.5;
+  const districts = BASIN_CELLS / DISTRICT_SIZE;
+  for (let dz = bv * districts; dz < (bv + 1) * districts; dz++) {
+    for (let dx = bu * districts; dx < (bu + 1) * districts; dx++) {
       const { lake, massif, ridges, types } = mosaicDistrictAt(dx, dz, seed);
-      if (lake) {
+      if (lake && inside(lake.u, lake.v)) {
         lakes.push(lake);
-        others.push({ lake, u: lake.u, v: lake.v, level: lake.level, rank: saltedRandom(dx, dz, seed, 0x3a91c),
-          salt: 0x1b07 });
+        sources.push({ lake, u: lake.u, v: lake.v, level: lake.level, salt: 0x1b07 });
       }
-      if (massif?.summitLake) {
+      if (massif?.summitLake && inside(massif.summitLake.u, massif.summitLake.v)) {
         const summitLake = massif.summitLake;
-        summits.push({ lake: summitLake, massif, summit: true, u: summitLake.u, v: summitLake.v,
-          level: summitLake.level, rank: saltedRandom(dx, dz, seed, 0x52e7d), salt: 0x2c18 });
+        sources.push({ lake: summitLake, massif, summit: true, u: summitLake.u, v: summitLake.v,
+          level: summitLake.level, salt: 0x2c18 });
       }
       // Springs rise in the hills: a single hill or a two-cell ridge.
       for (let i = 0; i < types.length; i++) {
@@ -95,15 +169,17 @@ function waterSources(seed) {
         if (!hill || saltedRandom(cellU, cellV, seed, 0x6d4f2) >= 0.16) continue;
         const u = cellU + 0.3 + 0.4 * saltedRandom(cellU, cellV, seed, 0x1e5a3);
         const v = cellV + 0.3 + 0.4 * saltedRandom(cellU, cellV, seed, 0x4b2c9);
-        others.push({ spring: true, u, v, level: landFloor(u, v, seed) + 2 + 8 * cellUplift(cellU, cellV, seed),
-          rank: saltedRandom(cellU, cellV, seed, 0x7f3d1), salt: 0x3d29 });
+        if (!inside(u, v)) continue;
+        sources.push({ spring: true, u, v, level: landFloor(u, v, seed) + 2 + 8 * cellUplift(cellU, cellV, seed),
+          salt: 0x3d29 });
       }
     }
   }
-  const byDistance = (a, b) => Math.hypot(a.u, a.v) - Math.hypot(b.u, b.v);
-  summits.sort(byDistance);
-  others.sort((a, b) => a.rank - b.rank);
-  return { lakes, sources: [...summits, ...others] };
+  // Summit lakes, then the other lakes, then springs: linking the waters comes before new
+  // rivers from the hills.
+  const order = source => source.summit ? 0 : source.lake ? 1 : 2;
+  sources.sort((a, b) => order(a) - order(b) || b.level - a.level);
+  return { lakes, sources };
 }
 
 const nodeKey = (i, j) => (i + 32768) * 65536 + j + 32768;
@@ -111,12 +187,13 @@ const nodeKey = (i, j) => (i + 32768) * 65536 + j + 32768;
 // A cheapest path over a grid of eighth-cell steps. Rivers keep to the open valleys and low
 // country, stay off the big mountains, switchback roads and other lakes, and keep away from the
 // highways except to cross one square on, between its junctions.
-function routeRiver(seed, source, mouth, occupied) {
+function routeRiver(seed, source, mouth, occupied, box) {
+  // Within its basin, a little round the straight line from source to mouth.
   const pad = 3;
-  const minI = Math.floor((Math.min(source.u, mouth.u) - pad) * GRID);
-  const maxI = Math.ceil((Math.max(source.u, mouth.u) + pad) * GRID);
-  const minJ = Math.floor((Math.min(source.v, mouth.v) - pad) * GRID);
-  const maxJ = Math.ceil((Math.max(source.v, mouth.v) + pad) * GRID);
+  const minI = Math.ceil(Math.max(box.minU, Math.min(source.u, mouth.u) - pad) * GRID);
+  const maxI = Math.floor(Math.min(box.maxU, Math.max(source.u, mouth.u) + pad) * GRID) - 1;
+  const minJ = Math.ceil(Math.max(box.minV, Math.min(source.v, mouth.v) - pad) * GRID);
+  const maxJ = Math.floor(Math.min(box.maxV, Math.max(source.v, mouth.v) + pad) * GRID) - 1;
   const width = maxI - minI + 1;
   const count = width * (maxJ - minJ + 1);
   const index = (i, j) => (j - minJ) * width + (i - minI);
@@ -462,10 +539,25 @@ function mountainLevel(along, start, end, top, bottom, waterfalls) {
   return level;
 }
 
+// The rivers whose water or valley may reach a world point. Region space is the world over
+// REGION_SIZE, give or take the warp (under a fifth of a cell).
+const WORLD_REACH = 0.2 + CHANNEL_REACH / REGION_SIZE;
+const nearby = [];
+function riversNearWorld(x, z, seed) {
+  const u = x / REGION_SIZE, v = z / REGION_SIZE;
+  nearby.length = 0;
+  for (let bv = Math.floor((v - WORLD_REACH) / BASIN_CELLS); bv <= Math.floor((v + WORLD_REACH) / BASIN_CELLS); bv++) {
+    for (let bu = Math.floor((u - WORLD_REACH) / BASIN_CELLS); bu <= Math.floor((u + WORLD_REACH) / BASIN_CELLS); bu++) {
+      for (const river of basinRivers(bu, bv, seed)) nearby.push(river);
+    }
+  }
+  return nearby;
+}
+
 // The nearest river's water, where several reach a spot (two rivers meeting in one lake).
 export function riverAt(x, z, seed, includeCurrent = false) {
   let best = null;
-  for (const river of riverPlans(seed)) {
+  for (const river of riversNearWorld(x, z, seed)) {
     const hit = sampleRiver(river, x, z, includeCurrent);
     if (hit && (!best || hit.distance < best.distance)) best = hit;
   }
@@ -541,7 +633,7 @@ function sampleRiver(river, x, z, includeCurrent) {
 
 // Allow for shelves and local roads when choosing settlement sites.
 export function nearRiver(u, v, seed, reach) {
-  return riverPlans(seed).some(river => {
+  return riversInRegion(u - reach, v - reach, u + reach, v + reach, seed).some(river => {
     const { minU, maxU, minV, maxV } = river.bounds;
     if (u < minU - reach || u > maxU + reach || v < minV - reach || v > maxV + reach) return false;
     return river.points.some(p => (p.u - u) ** 2 + (p.v - v) ** 2 < reach ** 2);

@@ -1,13 +1,13 @@
-import { railwayAt } from './railway-layout.js?v=procedural-1';
-import { tunnelTerrainIndices } from './railway-terrain.js?v=procedural-1';
-import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=procedural-1';
-import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=procedural-1';
-import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=procedural-1';
-import { worldCities } from './world-definition.js?v=procedural-1';
-import { CHUNK_SIZE, buildChunk, coarseIndices, groundColor, heightAt, indices, setReliefSetting, terrainAt } from './terrain.js?v=procedural-1';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=procedural-1';
-import { createHorizonGrid } from './horizon-grid.js?v=procedural-1';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=procedural-1';
+import { railwayAt } from './railway-layout.js?v=procedural-2';
+import { tunnelTerrainIndices } from './railway-terrain.js?v=procedural-2';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=procedural-2';
+import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=procedural-2';
+import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=procedural-2';
+import { worldCities } from './world-definition.js?v=procedural-2';
+import { CHUNK_SIZE, buildChunk, coarseIndices, groundColor, heightAt, indices, setReliefSetting, terrainAt } from './terrain.js?v=procedural-2';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=procedural-2';
+import { createHorizonGrid } from './horizon-grid.js?v=procedural-2';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=procedural-2';
 
 let region;
 const horizons = new Map();

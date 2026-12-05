@@ -1,5 +1,5 @@
-import { mosaicCellAt, mountainPassAt } from './mosaic-layout.js?v=procedural-1';
-import { RELIEF_STYLES, mountainRelief, noise, randomAt } from './terrain-noise.js?v=procedural-1';
+import { mosaicCellAt, mountainPassAt } from './mosaic-layout.js?v=procedural-2';
+import { RELIEF_STYLES, mountainRelief, noise, randomAt } from './terrain-noise.js?v=procedural-2';
 
 // The warp between world space and the Mosaic's region space. In region space the highways run
 // along whole numbers of REGION_SIZE; in the world they wind, and regions drift and bend.
@@ -23,11 +23,10 @@ function offsetV(x, z, seed) {
 }
 
 // How mountainous the land is, from 0 (open basins, low hills) to 1 (high country). It varies
-// over a few districts, so a drive crosses flat basins and big ranges, and the country round the
-// player's starting point is always high. Every relief algorithm reads it: the ordinary ranges'
+// over a few districts, so a drive crosses flat basins and big ranges, wherever the seed puts them.
+// Every relief algorithm reads it: the ordinary ranges'
 // height and style, the massifs' summits, the two-cell ridges and the switchback peaks.
 // `setReliefSetting` scales it for the whole world, from the developer console.
-const HOME = [2.5, 3.2];
 const smooth01 = t => {
   const s = Math.max(0, Math.min(1, t));
   return s * s * (3 - 2 * s);
@@ -56,7 +55,6 @@ function cellRelief(cellU, cellV, seed) {
   const broad = noise(cu / 7 + 3.1, cv / 7 - 1.7, seed ^ 0x6c3b5);
   const finer = noise(cu / 2.6, cv / 2.6, seed ^ 0x19ae7);
   let uplift = smooth01((0.78 * broad + 0.22 * finer - 0.29) / 0.43);
-  uplift = Math.max(uplift, 1 - smooth01((Math.hypot(cu - HOME[0], cv - HOME[1]) - 3.5) / 3));
   if (reliefSetting === 'flat') uplift *= 0.35;
   else if (reliefSetting === 'dramatic') uplift = 0.45 + 0.55 * uplift;
   // A pass road keeps to a modest saddle, so its ridge stays moderate.

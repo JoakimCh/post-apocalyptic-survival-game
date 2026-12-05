@@ -79,7 +79,8 @@ test('terrain keeps the mountain above the tunnel and the physics deck supports 
 });
 
 test('a river span stays above water and leaves the original channel intact', () => {
-  const seed = 10;
+  // A seed whose line crosses rivers (seed 10's no longer does).
+  const seed = 20261201;
   const world = createWorldDefinition(seed);
   world.railway = planRailway(world);
   const wet = world.railway.points.filter(point => terrainAt(point.x, point.z, seed, world).submerged);

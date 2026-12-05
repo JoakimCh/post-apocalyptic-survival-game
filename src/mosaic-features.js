@@ -1,8 +1,8 @@
-import { RIVER_SURFACE_OVERLAP, riverPlans } from './river-plan.js?v=procedural-1';
+import { RIVER_SURFACE_OVERLAP, riversInRegion } from './river-plan.js?v=procedural-2';
 import * as THREE from 'three';
-import { DISTRICT_SIZE, mosaicDistrictAt } from './mosaic-layout.js?v=procedural-1';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=procedural-1';
-import { createWaterMaterial } from './water-material.js?v=procedural-1';
+import { DISTRICT_SIZE, mosaicDistrictAt } from './mosaic-layout.js?v=procedural-2';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './terrain.js?v=procedural-2';
+import { createWaterMaterial } from './water-material.js?v=procedural-2';
 
 function reservoirMesh(lake, seed, material) {
   const segments = 72;
@@ -114,17 +114,13 @@ export function createMosaicWater(scene, seed, drawDistance, horizonColor) {
   const flowClock = { value: 0 };
   const riverMaterial = createWaterMaterial(drawDistance, { flowClock, horizonColor });
   const lakes = new Map();
-  const watercourses = riverPlans(seed).map(river => {
-    const mesh = riverMesh(river, riverMaterial);
-    const spray = river.waterfalls.map(fall => ({ mesh: waterfallSpray(fall, flowClock), reach: fall.reach }));
-    scene.add(mesh, ...spray.map(effect => effect.mesh));
-    return { bounds: river.bounds, mesh, spray };
-  });
+  // Each river's water is built when the player first comes within sight of it.
+  const watercourses = new Map();
   let previous;
   return (x, z, seconds) => {
     flowClock.value = seconds;
     const range = drawDistance.value + 70;
-    for (const { bounds: { left, right, top, bottom }, mesh, spray } of watercourses) {
+    for (const { bounds: { left, right, top, bottom }, mesh, spray } of watercourses.values()) {
       mesh.visible = x >= left - range && x <= right + range && z >= top - range && z <= bottom + range;
       for (const effect of spray) {
         const reach = Math.min(range, effect.reach);
@@ -142,6 +138,13 @@ export function createMosaicWater(scene, seed, drawDistance, horizonColor) {
     const key = `${left},${right},${top},${bottom}`;
     if (key === previous) return;
     previous = key;
+    for (const river of riversInRegion(u - reach, v - reach, u + reach, v + reach, seed)) {
+      if (watercourses.has(river)) continue;
+      const mesh = riverMesh(river, riverMaterial);
+      const spray = river.waterfalls.map(fall => ({ mesh: waterfallSpray(fall, flowClock), reach: fall.reach }));
+      scene.add(mesh, ...spray.map(effect => effect.mesh));
+      watercourses.set(river, { bounds: river.bounds, mesh, spray });
+    }
     const wanted = new Set();
     for (let dz = top; dz <= bottom; dz++) {
       for (let dx = left; dx <= right; dx++) {

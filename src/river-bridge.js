@@ -1,15 +1,24 @@
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=procedural-1';
-import { noise } from './terrain-noise.js?v=procedural-1';
-import { riverPlans } from './river-plan.js?v=procedural-1';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=procedural-2';
+import { noise } from './terrain-noise.js?v=procedural-2';
+import { riverPlans, riversInRegion } from './river-plan.js?v=procedural-2';
 
 export const BRIDGE_HALF_WIDTH = 5.8;
 const mix = (a, b, t) => a + (b - a) * t;
 const plans = new WeakMap();
 
+// The bridges round the start (see riverPlans).
 export function riverBridges(seed) {
-  const rivers = riverPlans(seed);
-  if (plans.has(rivers)) return plans.get(rivers);
-  const bridges = rivers.flatMap(river => river.crossings.map(({ acrossX, lane, start, halfSpan, approach: baseApproach }) => {
+  return riverPlans(seed).flatMap(river => bridgesOf(river, seed));
+}
+
+// The bridges of the rivers reaching into a box of region space, planning their basins if needed.
+export function riverBridgesInRegion(minU, minV, maxU, maxV, seed) {
+  return riversInRegion(minU, minV, maxU, maxV, seed).flatMap(river => bridgesOf(river, seed));
+}
+
+function bridgesOf(river, seed) {
+  if (plans.has(river)) return plans.get(river);
+  const bridges = river.crossings.map(({ acrossX, lane, start, halfSpan, approach: baseApproach }) => {
     const along = acrossX ? 'u' : 'v';
     const cross = acrossX ? 'v' : 'u';
     const i = river.points.findIndex((b, i, points) => {
@@ -53,14 +62,14 @@ export function riverBridges(seed) {
     }
     return { u, v, acrossX, lane, crossing, halfSpan, approach, level, center, rails, rows,
       positions: Float32Array.from(positions), indices: Uint32Array.from(indices) };
-  }));
-  plans.set(rivers, bridges);
+  });
+  plans.set(river, bridges);
   return bridges;
 }
 
 export function bridgeAtRegion(u, v, seed) {
   if (Math.min(Math.abs(u - Math.round(u)), Math.abs(v - Math.round(v))) * REGION_SIZE >= 25) return null;
-  for (const bridge of riverBridges(seed)) {
+  for (const bridge of riverBridgesInRegion(u - 0.2, v - 0.2, u + 0.2, v + 0.2, seed)) {
     const cross = Math.abs((bridge.acrossX ? v : u) - bridge.lane) * REGION_SIZE;
     if (cross >= 25) continue;
     const along = Math.abs((bridge.acrossX ? u : v) - bridge.crossing) * REGION_SIZE;

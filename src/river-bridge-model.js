@@ -1,22 +1,31 @@
-import { masonryArch, roadBridgeStyle, throughTruss } from './bridge-structures.js?v=procedural-1';
+import { masonryArch, roadBridgeStyle, throughTruss } from './bridge-structures.js?v=procedural-2';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { heightAt } from './terrain.js?v=procedural-1';
-import { railSpan } from './road-vehicles.js?v=procedural-1';
-import { riverBridges } from './river-bridge.js?v=procedural-1';
+import { heightAt } from './terrain.js?v=procedural-2';
+import { railSpan } from './road-vehicles.js?v=procedural-2';
+import { riverBridgesInRegion } from './river-bridge.js?v=procedural-2';
+import { REGION_SIZE } from './region-warp.js?v=procedural-2';
 
-// Builds every river bridge in the world once. `prepare(material)` lets the caller adjust the
+// Builds the river bridges near the player, each once. `prepare(material)` lets the caller adjust the
 // materials (the lantern's light, the stencil). Returns `update(x, z, range)`, which shows only the
 // bridges within `range` metres, so none hangs in the air beyond the loaded terrain.
 export function addRiverBridges(scene, seed, prepare = () => {}) {
-  const bridges = riverBridges(seed);
+  // Bridges are built as the player comes near their rivers, which are planned basin by basin.
+  const built = new Map();
   const groups = [];
   const update = (x, z, range) => {
+    const reach = (range + 400) / REGION_SIZE;
+    const u = x / REGION_SIZE, v = z / REGION_SIZE;
+    for (const bridge of riverBridgesInRegion(u - reach, v - reach, u + reach, v + reach, seed)) {
+      if (built.has(bridge)) continue;
+      const group = build(bridge);
+      built.set(bridge, group);
+      groups.push(group);
+    }
     for (const group of groups) {
       group.visible = Math.hypot(group.position.x - x, group.position.z - z) < range + 60;
     }
   };
-  if (!bridges.length) return update;
   const asphalt = new THREE.MeshLambertMaterial({ color: 0x53514b });
   const concrete = new THREE.MeshLambertMaterial({ color: 0x8b8576, side: THREE.DoubleSide });
   const painted = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -29,7 +38,7 @@ export function addRiverBridges(scene, seed, prepare = () => {}) {
   for (const material of [asphalt, concrete, painted, metal, masonry, concreteMaterial]) prepare(material);
   const transform = new THREE.Object3D();
   transform.rotation.order = 'YXZ';
-  for (const bridge of bridges) {
+  function build(bridge) {
     const { center, positions, indices, rows, rails } = bridge;
     const style = roadBridgeStyle(seed, bridge);
     const length = 2 * (bridge.halfSpan + 2);
@@ -175,8 +184,7 @@ export function addRiverBridges(scene, seed, prepare = () => {}) {
     guard.computeBoundingSphere();
     group.add(guard);
     scene.add(group);
-    groups.push(group);
+    return group;
   }
-  column.dispose();
   return update;
 }

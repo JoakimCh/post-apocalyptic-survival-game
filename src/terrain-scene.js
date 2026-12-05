@@ -1,16 +1,16 @@
-import { railwaySupport } from './railway-layout.js?v=procedural-1';
-import { bridgeDeckHeight, bridgeDecksForChunk, riverBridges } from './river-bridge.js?v=procedural-1';
-import { galleryPropColliders } from './city-gallery.js?v=procedural-1';
-import { createCityStreet } from './city-street.js?v=procedural-1';
+import { railwaySupport } from './railway-layout.js?v=procedural-2';
+import { bridgeDeckHeight, bridgeDecksForChunk, riverBridgesInRegion } from './river-bridge.js?v=procedural-2';
+import { galleryPropColliders } from './city-gallery.js?v=procedural-2';
+import { createCityStreet } from './city-street.js?v=procedural-2';
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=procedural-1';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=procedural-1';
-import { createTownBatches } from './town-batches.js?v=procedural-1';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, coarseIndices, heightAt, indices, meshHeight, regionAtWorld } from './terrain.js?v=procedural-1';
-import { ChunkStream } from './stream.js?v=procedural-1';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=procedural-1';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=procedural-2';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=procedural-2';
+import { createTownBatches } from './town-batches.js?v=procedural-2';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, REGION_SIZE, coarseIndices, heightAt, indices, meshHeight, regionAtWorld } from './terrain.js?v=procedural-2';
+import { ChunkStream } from './stream.js?v=procedural-2';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=procedural-2';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=procedural-1', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=procedural-2', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.
@@ -63,7 +63,21 @@ function createCoarseBatch(material, foreground) {
 }
 
 export function createTerrainScene({ seed, region, foreground, materials, vehicleModel, roadsideModel, radius, pavementLight, cityLamps, horizonColor, drawDistance, onFailure }) {
-  const bridges = riverBridges(seed);
+  // The bridges within a few hundred metres of a world point; their rivers are planned on demand.
+  // Kept per quarter cell, as the ground is asked for many times a frame.
+  const nearBridges = new Map();
+  const bridgesNear = (x, z) => {
+    const i = Math.floor(4 * x / REGION_SIZE), j = Math.floor(4 * z / REGION_SIZE);
+    const key = (i + 32768) * 65536 + j + 32768;
+    let list = nearBridges.get(key);
+    if (!list) {
+      const u = (i + 0.5) / 4, v = (j + 0.5) / 4, reach = 0.55;
+      list = riverBridgesInRegion(u - reach, v - reach, u + reach, v + reach, seed);
+      if (nearBridges.size > 256) nearBridges.clear();
+      nearBridges.set(key, list);
+    }
+    return list;
+  };
   const objectChunks = new Set();
   const detailedChunks = new Set();
   const roadsideChunks = new Set();
@@ -122,8 +136,9 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     const geometry = terrainGeometry(data);
     const chunk = { x, z, coarse, coarseProps, coarseTrees, plants, positions, terrainIndices: data.terrainIndices, wrecks, guardrails };
     if (!coarse && region.railway) chunk.railwaySupport = railwaySupport(region.railway, x, z);
-    if (!coarse && bridges.length) {
-      chunk.bridgeDecks = bridgeDecksForChunk(bridges, x, z, CHUNK_SIZE);
+    if (!coarse) {
+      const bridges = bridgesNear(x + CHUNK_SIZE / 2, z + CHUNK_SIZE / 2);
+      if (bridges.length) chunk.bridgeDecks = bridgeDecksForChunk(bridges, x, z, CHUNK_SIZE);
     }
     // Children such as buildings and wrecks hang off an anchor at the chunk origin.
     let anchor;
@@ -274,8 +289,8 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     },
 
     groundAt(x, z) {
-      if (bridges.length) {
-        const near = bridges.some(({ center }) => Math.abs(x - center.x) < 100 && Math.abs(z - center.z) < 100);
+      {
+        const near = bridgesNear(x, z).some(({ center }) => Math.abs(x - center.x) < 100 && Math.abs(z - center.z) < 100);
         if (near) {
           const { u, v } = regionAtWorld(x, z, seed);
           const deck = bridgeDeckHeight(u, v, seed);

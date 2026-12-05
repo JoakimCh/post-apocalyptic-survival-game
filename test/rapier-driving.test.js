@@ -168,12 +168,20 @@ test('driven into a deep river, the car is dragged to a stop and its engine floo
   const inlet = river.points.at(-1).along;
   const crossings = river.crossings.map(crossing => crossing.along);
   const index = river.points.findIndex((point, i) => i > 3 && point.along > 2000 && point.along < inlet - 2000 &&
-    crossings.every(along => Math.abs(along - point.along) > 400) && point.depth > 3 && (() => {
+    crossings.every(along => Math.abs(along - point.along) > 400) && point.depth > 3 && point.current < 0.6 && (() => {
       const a = river.points[i - 3];
       const ax = point.z - a.z, az = a.x - point.x;
       const length = Math.hypot(ax, az);
       const ground = terrainAt(point.x + ax / length * 85, point.z + az / length * 85, seed, region);
-      return ground.waterLevel === null && ground.roadDistance > 30;
+      if (ground.waterLevel !== null || ground.roadDistance < 30) return false;
+      // An easy run down to the water: no rise, and gentle all the way.
+      let previous = ground.height;
+      for (let d = 80; d >= 20; d -= 5) {
+        const height = terrainAt(point.x + ax / length * d, point.z + az / length * d, seed, region).height;
+        if (height > previous + 0.3 || previous - height > 1.5) return false;
+        previous = height;
+      }
+      return true;
     })());
   const point = river.points[index];
   const before = river.points[index - 3];
@@ -203,7 +211,8 @@ test('driven into a deep river, the car is dragged to a stop and its engine floo
     assert.ok(travelled < 85 + 0.5 * Math.min(point.leftWidth, point.rightWidth), `crossed the river: ${travelled} m`);
     assert.ok(pose.wading > 1, `in ${pose.wading} m of water`);
     assert.ok(pose.flooded > 0.99);
-    assert.ok(pose.speed < 0.3, `still moving at ${pose.speed} m/s`);
+    // Stopped against the water: what speed is left is the current carrying it.
+    assert.ok(pose.speed < 0.3 + point.current, `still moving at ${pose.speed} m/s`);
   } finally {
     drive.dispose();
   }

@@ -1,4 +1,4 @@
-import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=procedural-1';
+import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=procedural-2';
 
 export const DISTRICT_SIZE = 3;
 const MERGED = 1;
@@ -14,32 +14,28 @@ export function defineSummitLevel(levelOf) {
   summitLevel = levelOf;
 }
 
-// The lake a district would like, from its own rolls alone, so neighbours can be checked without
-// working out their whole layout. Footprints are in cells within the district.
-function wantedLake(dx, dz, seed) {
+// How often a district holds a lake.
+const LAKE_CHANCE = 0.62;
+const hasLake = (dx, dz, seed) => saltedRandom(dx, dz, seed, 0x12e5a) < LAKE_CHANCE;
+
+// A district's lake, from its own rolls and whether its neighbours have one, so lakes are spaced
+// by where they may sit rather than by dropping some afterwards. A lake keeps off its district's
+// east and south edges, which leaves a whole cell of land before the next district's lake; it
+// may reach an edge only where no neighbour on that side has a lake. Footprints are in cells
+// within the district.
+function districtLake(dx, dz, seed) {
+  if (!hasLake(dx, dz, seed)) return null;
   const pick = salt => saltedRandom(dx, dz, seed, salt);
-  if (pick(0x12e5a) >= 0.56) return null;
   const size = pick(0x1ca72);
   const [spanU, spanV] = size < 0.45 ? [2, 2] : size < 0.8 ? (pick(0x3b1d2) < 0.5 ? [2, 1] : [1, 2]) : [1, 1];
-  const u = Math.floor(pick(0x5d0a7) * (DISTRICT_SIZE - spanU + 1));
-  const v = Math.floor(pick(0x6e3f1) * (DISTRICT_SIZE - spanV + 1));
-  return { u, v, spanU, spanV, rank: pick(0x7c2e9), cellU: dx * DISTRICT_SIZE + u, cellV: dz * DISTRICT_SIZE + v };
-}
-
-// Lakes keep at least one whole cell of land between them. Where two would come closer, the one
-// with the higher rank keeps its water.
-function lakeAllowed(dx, dz, seed, lake) {
-  for (let nz = dz - 1; nz <= dz + 1; nz++) {
-    for (let nx = dx - 1; nx <= dx + 1; nx++) {
-      if (nx === dx && nz === dz) continue;
-      const other = wantedLake(nx, nz, seed);
-      if (!other || other.rank < lake.rank) continue;
-      const gapU = Math.max(other.cellU - (lake.cellU + lake.spanU), lake.cellU - (other.cellU + other.spanU));
-      const gapV = Math.max(other.cellV - (lake.cellV + lake.spanV), lake.cellV - (other.cellV + other.spanV));
-      if (Math.max(gapU, gapV) < 1) return false;
-    }
-  }
-  return true;
+  const near = (ox, oz) => hasLake(dx + ox, dz + oz, seed);
+  const eastFree = !near(1, -1) && !near(1, 0) && !near(1, 1);
+  const southFree = !near(-1, 1) && !near(0, 1) && !near(1, 1);
+  const roomU = (eastFree ? DISTRICT_SIZE : DISTRICT_SIZE - 1) - spanU;
+  const roomV = (southFree ? DISTRICT_SIZE : DISTRICT_SIZE - 1) - spanV;
+  const u = Math.floor(pick(0x5d0a7) * (roomU + 1));
+  const v = Math.floor(pick(0x6e3f1) * (roomV + 1));
+  return { u, v, spanU, spanV, cellU: dx * DISTRICT_SIZE + u, cellV: dz * DISTRICT_SIZE + v };
 }
 
 // Each 3×3 district of cells is laid out from its own rolls: a two-cell range (some with a pass
@@ -64,10 +60,20 @@ export function mosaicDistrictAt(dx, dz, seed) {
   const ridges = [];
   const natures = [];
 
-  // The main range: a two-cell pair anywhere in the district.
-  const alongU = pick(0x5b092) < 0.5;
-  const x = Math.floor(pick(0x7561a) * (alongU ? 2 : 3));
-  const z = Math.floor(pick(0x24cde) * (alongU ? 3 : 2));
+  // A lake first, so every district that rolls one keeps it.
+  let lake = null;
+  const wanted = districtLake(dx, dz, seed);
+  if (wanted) {
+    markFootprint(types, wanted.u, wanted.v, wanted.spanU, wanted.spanV, RESERVOIR);
+    lake = reservoirAt(wanted.cellU, wanted.cellV, seed, wanted.spanU, wanted.spanV);
+  }
+
+  // The main range: a two-cell pair wherever it fits round the lake.
+  const preferU = pick(0x5b092) < 0.5;
+  const fits = along => vacantFootprints(types, along ? 2 : 1, along ? 1 : 2);
+  const options = fits(preferU).length ? fits(preferU) : fits(!preferU);
+  const { u: x, v: z, spanU: mainSpan } = options[Math.floor(pick(0x7561a) * options.length)];
+  const alongU = mainSpan === 2;
   const ridgeU = originU + x;
   const ridgeV = originV + z;
   const pass = pick(0x5a32b) < 0.3 ? {
@@ -107,13 +113,6 @@ export function mosaicDistrictAt(dx, dz, seed) {
   ridge.pass = pass;
   ridge.traverse = traverse;
   const mainRidge = !pass && !traverse ? ridge : null;
-
-  let lake = null;
-  const wanted = wantedLake(dx, dz, seed);
-  if (wanted && vacant(types, wanted.u, wanted.v, wanted.spanU, wanted.spanV) && lakeAllowed(dx, dz, seed, wanted)) {
-    markFootprint(types, wanted.u, wanted.v, wanted.spanU, wanted.spanV, RESERVOIR);
-    lake = reservoirAt(wanted.cellU, wanted.cellV, seed, wanted.spanU, wanted.spanV);
-  }
 
   let massif = null;
   const squares = vacantFootprints(types, 2, 2);

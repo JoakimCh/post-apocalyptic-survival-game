@@ -1,79 +1,79 @@
-import { riverAt, riverPlans } from './river-plan.js?v=procedural-1';
-import { createStationTravel } from './station-travel.js?v=procedural-1';
-import { createInspectionCar } from './railway-vehicle.js?v=procedural-1';
-import { railPose, railwayAt, railwayLanding, stationAtPlatform } from './railway-layout.js?v=procedural-1';
-import { createRailwayRide } from './railway-ride.js?v=procedural-1';
-import { createRailwayScene } from './railway-scene.js?v=procedural-1';
-import { addRiverBridges } from './river-bridge-model.js?v=procedural-1';
-import { createWaterRipples } from './water-ripples.js?v=procedural-1';
-import { createCityLighting } from './city-lighting.js?v=procedural-1';
-import { createCityLampUniforms } from './city-lamps.js?v=procedural-1';
-import { cityGallery } from './city-gallery.js?v=procedural-1';
-import { Foreground } from './foreground.js?v=procedural-1';
-import { createCarHeadlights } from './car-headlights.js?v=procedural-1';
-import { createWorldDefinition } from './world-definition.js?v=procedural-1';
-import { createWorldMap } from './world-map.js?v=procedural-1';
-import { createRoadsideModels } from './roadside-models.js?v=procedural-1';
-import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=procedural-1';
-import { createMosaicWater } from './mosaic-features.js?v=procedural-1';
+import { riverAt, riversInRegion } from './river-plan.js?v=procedural-2';
+import { createStationTravel } from './station-travel.js?v=procedural-2';
+import { createInspectionCar } from './railway-vehicle.js?v=procedural-2';
+import { railPose, railwayAt, railwayLanding, stationAtPlatform } from './railway-layout.js?v=procedural-2';
+import { createRailwayRide } from './railway-ride.js?v=procedural-2';
+import { createRailwayScene } from './railway-scene.js?v=procedural-2';
+import { addRiverBridges } from './river-bridge-model.js?v=procedural-2';
+import { createWaterRipples } from './water-ripples.js?v=procedural-2';
+import { createCityLighting } from './city-lighting.js?v=procedural-2';
+import { createCityLampUniforms } from './city-lamps.js?v=procedural-2';
+import { cityGallery } from './city-gallery.js?v=procedural-2';
+import { Foreground } from './foreground.js?v=procedural-2';
+import { createCarHeadlights } from './car-headlights.js?v=procedural-2';
+import { createWorldDefinition } from './world-definition.js?v=procedural-2';
+import { createWorldMap } from './world-map.js?v=procedural-2';
+import { createRoadsideModels } from './roadside-models.js?v=procedural-2';
+import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=procedural-2';
+import { createMosaicWater } from './mosaic-features.js?v=procedural-2';
 import * as THREE from 'three';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, regionAtWorld, reliefSettingName, setReliefSetting, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=procedural-1';
-import { createTerrainMaterials } from './surface.js?v=procedural-1';
-import { createVegetation } from './vegetation.js?v=procedural-1';
-import { createAtmosphere } from './sky.js?v=procedural-1';
-import { createDistantCities } from './distant-cities.js?v=procedural-1';
-import { createDistantTerrain } from './distant-terrain.js?v=procedural-1';
-import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=procedural-1';
-import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=procedural-1';
-import { createVehicleModels } from './vehicle-models.js?v=procedural-1';
-import { createCarAudio } from './car-audio.js?v=procedural-1';
-import { createDrivetrain } from './drivetrain.js?v=procedural-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=procedural-1';
-import { createTerrainScene } from './terrain-scene.js?v=procedural-1';
-import { createExplorerInput } from './input.js?v=procedural-1';
-import { createGamepadMapper } from './gamepad-mapping.js?v=procedural-1';
-import { createGamepadMenu } from './gamepad-menu.js?v=procedural-1';
-import { createKeyBindings } from './key-bindings.js?v=procedural-1';
-import { createKeyboardMenu } from './keyboard-menu.js?v=procedural-1';
-import { chooseInteraction } from './interactions.js?v=procedural-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=procedural-1';
-import { MAX_TERRAIN_DETAIL, MIN_TERRAIN_DETAIL, TERRAIN_DETAIL_STEP, loadGraphics, saveGraphics } from './graphics-settings.js?v=procedural-1';
-import { createBlobShadow } from './blob-shadows.js?v=procedural-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=procedural-1';
-import { createSurvivor } from './survivor-model.js?v=procedural-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=procedural-1';
-import { createSurvivorController } from './survivor-controller.js?v=procedural-1';
-import { createDog } from './dog-model.js?v=procedural-1';
-import { createDogAnimator } from './dog-animation.js?v=procedural-1';
-import { createDogController } from './dog-controller.js?v=procedural-1';
-import { createSkeletons } from './skeletons.js?v=procedural-1';
-import { createScavengerBirds } from './scavenger-birds.js?v=procedural-1';
-import { createTumbleweeds } from './tumbleweeds.js?v=procedural-1';
-import { createTyreMarks } from './tyre-marks.js?v=procedural-1';
-import { createCarDust } from './car-dust.js?v=procedural-1';
-import { createTreeImpostors } from './tree-impostors.js?v=procedural-1';
-import { applyLantern, createFlashlightModel, createLanternModel, lanternStrength } from './lantern.js?v=procedural-1';
-import { burnLight, hasSupply, loadInventory, refuelLight, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=procedural-1';
-import { createHealth, fallDamage, TREATMENTS } from './health.js?v=procedural-1';
-import { createInjuries } from './injury-models.js?v=procedural-1';
-import { createBloodDrops } from './blood-drops.js?v=procedural-1';
-import { createFeralDogs } from './feral-dogs.js?v=procedural-1';
-import { createFeralDogView } from './feral-dog-view.js?v=procedural-1';
-import { createDogGear, createSurvivorGear } from './gear-models.js?v=procedural-1';
-import { createInventoryPanel } from './inventory-panel.js?v=procedural-1';
-import { createWeapons, WEAPONS } from './weapons.js?v=procedural-1';
-import { createWeaponRig } from './weapon-rig.js?v=procedural-1';
-import { rollLoot, wreckId } from './wreck-loot.js?v=procedural-1';
-import { createSoundEffects } from './sound-effects.js?v=procedural-1';
-import { createShootingRanges } from './shooting-range.js?v=procedural-1';
-import { createShotEffects } from './shot-effects.js?v=procedural-1';
-import { findCarSpot } from './car-summon.js?v=procedural-1';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=procedural-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=procedural-1';
+import { CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, regionAtWorld, reliefSettingName, setReliefSetting, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=procedural-2';
+import { createTerrainMaterials } from './surface.js?v=procedural-2';
+import { createVegetation } from './vegetation.js?v=procedural-2';
+import { createAtmosphere } from './sky.js?v=procedural-2';
+import { createDistantCities } from './distant-cities.js?v=procedural-2';
+import { createDistantTerrain } from './distant-terrain.js?v=procedural-2';
+import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=procedural-2';
+import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=procedural-2';
+import { createVehicleModels } from './vehicle-models.js?v=procedural-2';
+import { createCarAudio } from './car-audio.js?v=procedural-2';
+import { createDrivetrain } from './drivetrain.js?v=procedural-2';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=procedural-2';
+import { createTerrainScene } from './terrain-scene.js?v=procedural-2';
+import { createExplorerInput } from './input.js?v=procedural-2';
+import { createGamepadMapper } from './gamepad-mapping.js?v=procedural-2';
+import { createGamepadMenu } from './gamepad-menu.js?v=procedural-2';
+import { createKeyBindings } from './key-bindings.js?v=procedural-2';
+import { createKeyboardMenu } from './keyboard-menu.js?v=procedural-2';
+import { chooseInteraction } from './interactions.js?v=procedural-2';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=procedural-2';
+import { MAX_TERRAIN_DETAIL, MIN_TERRAIN_DETAIL, TERRAIN_DETAIL_STEP, loadGraphics, saveGraphics } from './graphics-settings.js?v=procedural-2';
+import { createBlobShadow } from './blob-shadows.js?v=procedural-2';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=procedural-2';
+import { createSurvivor } from './survivor-model.js?v=procedural-2';
+import { createSurvivorAnimator } from './survivor-animation.js?v=procedural-2';
+import { createSurvivorController } from './survivor-controller.js?v=procedural-2';
+import { createDog } from './dog-model.js?v=procedural-2';
+import { createDogAnimator } from './dog-animation.js?v=procedural-2';
+import { createDogController } from './dog-controller.js?v=procedural-2';
+import { createSkeletons } from './skeletons.js?v=procedural-2';
+import { createScavengerBirds } from './scavenger-birds.js?v=procedural-2';
+import { createTumbleweeds } from './tumbleweeds.js?v=procedural-2';
+import { createTyreMarks } from './tyre-marks.js?v=procedural-2';
+import { createCarDust } from './car-dust.js?v=procedural-2';
+import { createTreeImpostors } from './tree-impostors.js?v=procedural-2';
+import { applyLantern, createFlashlightModel, createLanternModel, lanternStrength } from './lantern.js?v=procedural-2';
+import { burnLight, hasSupply, loadInventory, refuelLight, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=procedural-2';
+import { createHealth, fallDamage, TREATMENTS } from './health.js?v=procedural-2';
+import { createInjuries } from './injury-models.js?v=procedural-2';
+import { createBloodDrops } from './blood-drops.js?v=procedural-2';
+import { createFeralDogs } from './feral-dogs.js?v=procedural-2';
+import { createFeralDogView } from './feral-dog-view.js?v=procedural-2';
+import { createDogGear, createSurvivorGear } from './gear-models.js?v=procedural-2';
+import { createInventoryPanel } from './inventory-panel.js?v=procedural-2';
+import { createWeapons, WEAPONS } from './weapons.js?v=procedural-2';
+import { createWeaponRig } from './weapon-rig.js?v=procedural-2';
+import { rollLoot, wreckId } from './wreck-loot.js?v=procedural-2';
+import { createSoundEffects } from './sound-effects.js?v=procedural-2';
+import { createShootingRanges } from './shooting-range.js?v=procedural-2';
+import { createShotEffects } from './shot-effects.js?v=procedural-2';
+import { findCarSpot } from './car-summon.js?v=procedural-2';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=procedural-2';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=procedural-2';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=procedural-1';
+} from './explorer-url.js?v=procedural-2';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -94,7 +94,7 @@ function showError(message) {
 
 function loadRailway(region) {
   return new Promise(resolve => {
-    const worker = new Worker(new URL('./railway-worker.js?v=procedural-1', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./railway-worker.js?v=procedural-2', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { worker.terminate(); resolve(data); };
     worker.onerror = error => {
       worker.terminate();
@@ -465,7 +465,17 @@ async function start() {
   showGear();
   // Sounds made in code (no recordings), shot flashes and dust, and the cans at fuel stations.
   const sounds = createSoundEffects();
-  const waterfalls = riverPlans(seed).flatMap(river => river.waterfalls);
+  // The falls within earshot, looked up again when the listener moves to another cell.
+  let waterfallCell;
+  let nearbyFalls = [];
+  const waterfallsNear = (x, z) => {
+    const u = Math.floor(x / REGION_SIZE), v = Math.floor(z / REGION_SIZE);
+    if (waterfallCell !== `${u},${v}`) {
+      waterfallCell = `${u},${v}`;
+      nearbyFalls = riversInRegion(u - 1, v - 1, u + 2, v + 2, seed).flatMap(river => river.waterfalls);
+    }
+    return nearbyFalls;
+  };
   const shotEffects = createShotEffects(foreground);
   const bloodDrops = createBloodDrops(foreground, prepareGear);
   // Feral dogs (src/feral-dogs.js): packs living out in the open desert, the first enemies.
@@ -500,10 +510,10 @@ async function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=procedural-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=procedural-2');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=procedural-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=procedural-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=procedural-2');
+    const { plantColliders } = await import('./plant-colliders.js?v=procedural-2');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -797,13 +807,29 @@ async function start() {
   const photoPlace = $('#photo-place');
   const runBenchmark = $('#run-benchmark');
   const runCascadeBenchmark = $('#run-cascade-benchmark');
-  const cascade = waterfalls.at(1);
-  const cascadeCrossing = cascade && region.railway?.points.reduce((nearest, point) => {
-    if (!point.wet) return nearest;
-    const distance = Math.hypot(point.x - cascade.pool.x, point.z - cascade.pool.z);
-    return distance < (nearest?.distance ?? 180) ? { s: point.s, distance } : nearest;
-  }, null);
-  runCascadeBenchmark.hidden = !cascadeCrossing;
+  // The railway benchmark rides past a waterfall where the line bridges a river near one. Only
+  // the basins the line crosses water in are looked at, after the start has settled.
+  let cascade = null;
+  let cascadeCrossing = null;
+  runCascadeBenchmark.hidden = true;
+  setTimeout(() => {
+    const wet = region.railway?.points.filter(point => point.wet) ?? [];
+    const rivers = new Set(wet.flatMap(point => {
+      const u = point.x / REGION_SIZE, v = point.z / REGION_SIZE;
+      return riversInRegion(u - 0.3, v - 0.3, u + 0.3, v + 0.3, seed);
+    }));
+    for (const fall of [...rivers].flatMap(river => river.waterfalls)) {
+      for (const point of wet) {
+        const distance = Math.hypot(point.x - fall.pool.x, point.z - fall.pool.z);
+        if (distance < (cascadeCrossing?.distance ?? 180)) {
+          cascade = fall;
+          cascadeCrossing = { s: point.s, distance };
+        }
+      }
+    }
+    runCascadeBenchmark.hidden = !cascadeCrossing;
+  }, 8000);
+
   const compareGpu = $('#compare-gpu');
   const compareCityLights = $('#compare-city-lights');
   compareCityLights.hidden = !gallery;
@@ -2707,7 +2733,7 @@ async function start() {
     camera.getWorldDirection(lookTarget);
     sounds.setListener(camera.position.x, camera.position.y, camera.position.z, Math.atan2(-lookTarget.x, -lookTarget.z));
     if (!flight && !inPhoto() && !paused) {
-      sounds.updateWaterfalls(waterfalls);
+      sounds.updateWaterfalls(waterfallsNear(camera.position.x, camera.position.z));
       updateAmbientSounds(now);
       if (now > rangeCheckAt) {
         rangeCheckAt = now + 500;

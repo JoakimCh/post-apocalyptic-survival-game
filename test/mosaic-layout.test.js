@@ -187,7 +187,7 @@ test('mountain passes climb above both valleys and keep a continuous paved grade
 });
 
 test('a four-cell massif keeps one high ridge across its roadless interior', () => {
-  const { massif } = mosaicDistrictAt(0, -1, seed);
+  const { massif } = findDistrict(seed, d => d.massif && !d.massif.summitLake && d.ridges.every(r => !r.pass)).district;
   const { cellU: u, cellV: v } = massif;
   const crest = sampleTerrain(u + 1, v + 1);
   assert.ok(crest.height > 500 && crest.roadDistance > 1100);
