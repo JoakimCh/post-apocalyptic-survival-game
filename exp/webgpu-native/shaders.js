@@ -1,5 +1,5 @@
-import { ATLAS_COLUMNS, STRIDE } from './tiles.js?v=native-9';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-9';
+import { ATLAS_COLUMNS, STRIDE } from './tiles.js?v=native-10';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-10';
 
 const camera = /* wgsl */ `
 struct View {

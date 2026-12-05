@@ -80,8 +80,11 @@ texture atlas. Each height and color sample uses eight bytes. The renderer
 draws a shared indexed grid with a tile instance per visible patch and uploads
 only changed slots. Coverage starts in 1,024 m squares with 128 m sample
 spacing. A parent stays visible until its four children are ready. Each split
-halves the tile width, down to 64 m tiles with 4 m sample spacing. The eight-step Terrain
-detail slider controls how early splits are requested. Skirts cover edges
+halves the tile width, down to 64 m tiles with 4 m sample spacing. The eight-step
+**Terrain detail** slider sets the default distance for each split. Expand
+**Terrain LOD distances** to keep the preset distance or set an override for
+each child size. Distances are horizontal and measured to the parent tile's
+footprint, with zero distance directly above it. Each finer level becomes eligible after its parent splits. Skirts cover edges
 where different levels meet. The stream fills the entire coarse ring before
 refinements or prefetches.
 During flight, the streamer batches camera position updates into 16 m cells.

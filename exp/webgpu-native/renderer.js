@@ -1,11 +1,11 @@
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, MAX_TILES, distanceToTile } from './tiles.js?v=native-9';
-import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-9';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, MAX_TILES, distanceToTile } from './tiles.js?v=native-10';
+import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-10';
 
-import { patternLevels } from './surface-data.js?v=native-9';
+import { patternLevels } from './surface-data.js?v=native-10';
 
-import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-9';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-10';
 
-import { HORIZON_STRIDE, horizonIndices } from './horizon.js?v=native-9';
+import { HORIZON_STRIDE, horizonIndices } from './horizon.js?v=native-10';
 
 const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PROP_WORDS = 12;

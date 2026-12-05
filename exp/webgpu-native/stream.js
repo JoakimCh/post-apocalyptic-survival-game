@@ -1,4 +1,4 @@
-import { distanceToTile, makePlan, MAX_TILES, orderedRequests, sampleHeight } from './tiles.js?v=native-9';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, MAX_TILES, orderedRequests, sampleHeight } from './tiles.js?v=native-10';
 
 export class TerrainStream {
   constructor(renderer, seed, onFailure, workers = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1))) {
@@ -13,7 +13,7 @@ export class TerrainStream {
     this.inboxKeys = new Set();
     this.inbox = [];
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-9', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-10', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -74,9 +74,9 @@ export class TerrainStream {
     });
   }
 
-  update(view, distance, quality, prefetch = true) {
+  update(view, distance, lodDistances, prefetch = true) {
     const stamp = [Math.floor(view.x / 16), Math.floor(view.z / 16),
-      Math.round(view.fx * 8), Math.round(view.fz * 8), distance, quality, prefetch].join('/');
+      Math.round(view.fx * 8), Math.round(view.fz * 8), distance, ...LOD_TILE_SIZES.map(size => lodDistances[size]), prefetch].join('/');
     // Recheck the exact resting point once. A refinement boundary can run through a
     // camera cell, so stopping inside that cell must not leave the old plan in place.
     const stoppedAtUnplannedPoint = view.x === this.lastX && view.z === this.lastZ
@@ -90,13 +90,13 @@ export class TerrainStream {
       const planning = { prefetch };
       // Classify the new view before accepting worker results or deciding what can be evicted.
       // The active quadtree includes drawn parents and siblings already waiting for refinement.
-      if (changed) this.plan = makePlan(view, distance, quality, this.available, planning);
+      if (changed) this.plan = makePlan(view, distance, lodDistances, this.available, planning);
       const completed = this.inbox.splice(0, 3);
       for (const result of completed) {
         this.inboxKeys.delete(result.key);
         this.store(result, view);
       }
-      if (completed.length) this.plan = makePlan(view, distance, quality, this.available, planning);
+      if (completed.length) this.plan = makePlan(view, distance, lodDistances, this.available, planning);
       if (changed || completed.length) {
         this.plannedX = view.x;
         this.plannedZ = view.z;

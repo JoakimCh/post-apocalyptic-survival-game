@@ -1,30 +1,31 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { children, fillCoverageGrid, gridGeometry, makePlan, MAX_TILES, orderedRequests, ROOT, STRIDE, sampleHeight, tile } from './tiles.js';
+import { children, fillCoverageGrid, gridGeometry, makePlan, MAX_TILES, orderedRequests, ROOT, STRIDE, sampleHeight, terrainLodDistances, tile } from './tiles.js';
 
 test('coarse terrain remains visible until the four children are available', () => {
   const view = { x: 480, z: 480, fx: 0, fz: -1 };
   const parent = tile(0, 0, ROOT);
   const four = children(parent);
   const active = new Map([parent, ...four.slice(0, 3)].map(t => [t.key, t]));
-  const before = makePlan(view, 1024, 0.57, active);
+  const before = makePlan(view, 1024, terrainLodDistances(0.57), active);
   assert.ok(before.shown.includes(parent));
   for (const child of four) assert.ok(!before.shown.includes(child));
   active.set(four[3].key, four[3]);
-  const after = makePlan(view, 1024, 0.57, active);
+  const after = makePlan(view, 1024, terrainLodDistances(0.57), active);
   assert.ok(!after.shown.includes(parent));
   for (const child of four) assert.ok(after.shown.includes(child));
   assert.equal(after.gaps, before.gaps);
 });
 
-test('maximum terrain distance and detail refine within the atlas capacity', () => {
+test('maximum terrain distance and LOD cutoffs refine within the atlas capacity', () => {
+  const lod = terrainLodDistances(1.1, { 512: 1152, 256: 576, 128: 288, 64: 192 });
   for (const x of [0, 128, 384, 512, 896, 1023]) {
     for (const z of [0, 128, 384, 512, 896, 1023]) {
       const view = { x, z, fx: 0.71, fz: 0.71 };
       const active = new Map();
       let plan;
       do {
-        plan = makePlan(view, 8192, 1.1, active);
+        plan = makePlan(view, 8192, lod, active);
         for (const t of plan.requested.values()) active.set(t.key, t);
         assert.ok(active.size < MAX_TILES);
       } while (plan.requested.size);
@@ -32,6 +33,25 @@ test('maximum terrain distance and detail refine within the atlas capacity', () 
       assert.equal(plan.refinements, 0);
     }
   }
+});
+
+test('an override moves only its own LOD threshold', () => {
+  const lod = terrainLodDistances(0.57, { 64: 192 });
+  assert.equal(lod[64], 192);
+  assert.equal(lod[128], 256 * 0.57);
+  const view = { x: 113, z: 0, fx: 1, fz: 0 };
+  const close = tile(128, 0, 128);
+  const far = tile(256, 0, 128);
+  const root = tile(0, 0, ROOT);
+  const half = children(root);
+  const quarters = children(half[0]);
+  const patches = children(quarters[0]).concat(children(quarters[1]));
+  const active = new Map([root, ...half, ...quarters, ...patches].map(t => [t.key, t]));
+  const withPreset = makePlan(view, 512, terrainLodDistances(0.57), active);
+  const withOverride = makePlan(view, 512, lod, active);
+  assert.ok(withPreset.requested.has(children(close)[0].key));
+  assert.ok(!withPreset.requested.has(children(far)[0].key));
+  assert.ok(withOverride.requested.has(children(far)[0].key));
 });
 
 test('ground contact uses the same triangle split as the rendered grid', () => {
@@ -48,7 +68,7 @@ test('ground contact uses the same triangle split as the rendered grid', () => {
 
 test('coverage requests always get scheduled before detail and speculative prefetch', () => {
   const parent = tile(0, 0, ROOT);
-  const plan = makePlan({ x: 240, z: 240, fx: 0, fz: -1 }, 4096, 0.82, new Map([[parent.key, parent]]));
+  const plan = makePlan({ x: 240, z: 240, fx: 0, fz: -1 }, 4096, terrainLodDistances(0.82), new Map([[parent.key, parent]]));
   const sequence = orderedRequests(plan.requested);
   assert.ok(sequence.some(t => t.phase === 'detail'));
   assert.ok(sequence.some(t => t.phase === 'prefetch'));

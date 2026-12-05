@@ -43,7 +43,7 @@ export class HorizonStream {
       };
       try {
         if (!this.worker) {
-          const worker = new Worker(new URL('./horizon-worker.js?v=native-9', import.meta.url), { type: 'module' });
+          const worker = new Worker(new URL('./horizon-worker.js?v=native-10', import.meta.url), { type: 'module' });
           this.worker = worker;
           worker.onmessage = ({ data }) => {
             this.resident = this.pending;

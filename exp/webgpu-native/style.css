@@ -6,7 +6,10 @@ body { margin: 0; }
 header { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; gap: 8px; align-items: flex-start; pointer-events: none; }
 details, #hud, #error, dialog { background: #18211df0; border: 1px solid #89927b9c; border-radius: 10px; }
 details { pointer-events: auto; max-width: min(32rem, calc(100vw - 24px)); }
-details[open] { width: min(32rem, calc(100vw - 24px)); }
+#menu[open] { width: min(32rem, calc(100vw - 24px)); }
+.lod-settings { margin: 6px 0; padding: 0 8px; }
+.lod-settings summary { padding-left: 0; }
+.lod-settings p { margin: 0 0 4px; color: #c6ceb9; font-size: .88rem; }
 summary small { color: #c6ceb9; margin-left: .5rem; }
 .tabs { display: flex; gap: 6px; padding: 0 12px 8px; }
 .tabs button[aria-selected="true"] { border-color: #efcf87; color: #efcf87; }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { TerrainStream } from './stream.js';
-import { children, roots, ROOT, STRIDE, tile } from './tiles.js';
+import { children, roots, ROOT, STRIDE, terrainLodDistances, tile } from './tiles.js';
 
 test('stopping inside the same camera cell requests and displays newly eligible terrain detail', () => {
   const stream = new TerrainStream({ uploadTile() {} }, 20261201, assert.fail, 0);
@@ -13,7 +13,8 @@ test('stopping inside the same camera cell requests and displays newly eligible 
     stream.available.set(candidate.key, { ...candidate, layer: stream.free.pop() });
   }
 
-  const update = view => stream.update(view, 1792, 0.57, false);
+  const lod = terrainLodDistances(0.57);
+  const update = view => stream.update(view, 1792, lod, false);
   assert.equal(Math.floor(first.x / 16), Math.floor(stopped.x / 16));
   assert.ok(update(first).shown.some(t => t.key === parent.key));
   assert.ok(patches.every(t => !stream.plan.requested.has(t.key)));

@@ -1,8 +1,9 @@
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-9';
-import { createRenderer, cameraBasis } from './renderer.js?v=native-9';
-import { TerrainStream } from './stream.js?v=native-9';
-import { HorizonStream } from './horizon.js?v=native-9';
-import { setupInput } from './input.js?v=native-9';
+import { LOD_TILE_SIZES, terrainLodDistances } from './tiles.js?v=native-10';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-10';
+import { createRenderer, cameraBasis } from './renderer.js?v=native-10';
+import { TerrainStream } from './stream.js?v=native-10';
+import { HorizonStream } from './horizon.js?v=native-10';
+import { setupInput } from './input.js?v=native-10';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../../src/benchmark.js?v=rails-1';
 
 const $ = id => document.getElementById(id);
@@ -37,16 +38,22 @@ for (const tab of tabs) {
   });
 }
 
-const graphics = ['distance', 'horizon', 'objects', 'scale', 'detail', 'surface', 'roadDetail', 'groundTexture', 'props', 'propDetail', 'shadows'];
+const lodControls = LOD_TILE_SIZES.map(size => 'lod' + size);
+const graphics = ['distance', 'horizon', 'objects', 'scale', 'detail', ...lodControls, 'surface', 'roadDetail', 'groundTexture', 'props', 'propDetail', 'shadows'];
 const controls = [...graphics, 'hour'];
 const sliders = new Map([...document.querySelectorAll('[data-metres], [data-stops]')]
   .map(control => [control.id, (control.dataset.metres ?? control.dataset.stops).split(' ')]));
 const controlValue = id => sliders.get(id)?.[$(id).value] ?? $(id).value;
-const number = new Intl.NumberFormat();
+const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
 function sliderLabel(id) {
   const labels = $(id).dataset.labels;
   if (labels) return labels.split('|')[$(id).value];
   const metres = Number(controlValue(id));
+  const size = Number($(id).dataset.lod);
+  if (size && metres === 0) {
+    const threshold = terrainLodDistances(Number(controlValue('detail')))[size];
+    return `Preset · ${number.format(threshold)} m`;
+  }
   if (metres === 0) return 'Off';
   return metres >= 1000 && metres % 1000 === 0 ? `${number.format(metres / 1000)} km` : `${number.format(metres)} m`;
 }
@@ -100,11 +107,14 @@ const view = {
   x: getNumber('x', 0), z: getNumber('z', 0), y: getNumber('y', 0),
   yaw: getNumber('yaw', 0.4), pitch: Math.max(-1.45, Math.min(1.45, getNumber('pitch', -0.20))),
 };
-const numericOptions = new Set(['distance', 'horizon', 'objects', 'scale', 'detail', 'hour', 'roadDetail', 'groundTexture', 'propDetail']);
+const numericOptions = new Set([...lodControls, 'distance', 'horizon', 'objects', 'scale', 'detail', 'hour', 'roadDetail', 'groundTexture', 'propDetail']);
 const optionValue = id => numericOptions.has(id) ? Number(controlValue(id)) : controlValue(id);
 const options = {};
 function syncControls() {
   for (const id of controls) options[id] = optionValue(id);
+  options.lodDistances = terrainLodDistances(options.detail,
+    Object.fromEntries(LOD_TILE_SIZES.map(size => [size, options['lod' + size]])));
+  for (const id of lodControls) updateLabel(id);
   $('groundTexture').disabled = $('roadDetail').disabled = options.surface !== 'textured';
   $('propDetail').disabled = options.props !== 'detailed';
 }
@@ -173,7 +183,8 @@ function begin(kind) {
     experiment: build.replace(/^native-/, 'native-webgpu-'), renderer: 'native-webgpu',
     adapter: lastMetrics.adapterMode, seed, time: kind === 'flight' ? 12 : options.hour,
     terrainMetres: options.distance, mountainHorizonMetres: options.horizon, objectMetres: options.objects,
-    terrainDetail: sliderLabel('detail'), terrainDetailFactor: options.detail, surface: options.surface,
+    terrainDetail: sliderLabel('detail'), terrainDetailFactor: options.detail,
+    terrainLodMetres: options.lodDistances, surface: options.surface,
     roadDetailMetres: options.surface === 'textured' ? options.roadDetail : 0,
     groundTextureMetres: options.surface === 'textured' ? options.groundTexture : 0,
     props: options.props, detailedObjectMetres: options.props === 'detailed' ? options.propDetail : 0,
@@ -275,7 +286,7 @@ try {
     }
 
     const look = { ...view, fx: -Math.sin(view.yaw), fz: -Math.cos(view.yaw) };
-    const plan = stream.update(look, options.distance, options.detail, capture?.kind !== 'still');
+    const plan = stream.update(look, options.distance, options.lodDistances, capture?.kind !== 'still');
     const ground = stream.heightAt(view.x, view.z);
     if (ground !== null) {
       if (capture?.kind === 'flight') {

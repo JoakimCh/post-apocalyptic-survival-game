@@ -2,6 +2,11 @@ export const GRID = 16;
 export const STRIDE = GRID + 1;
 export const ROOT = 1024;
 export const MIN_TILE = 64;
+export const LOD_TILE_SIZES = [512, 256, 128, MIN_TILE];
+
+export function terrainLodDistances(quality, overrides = {}) {
+  return Object.fromEntries(LOD_TILE_SIZES.map(size => [size, overrides[size] || size * 2 * quality]));
+}
 export const ATLAS_COLUMNS = 24;
 export const MAX_TILES = ATLAS_COLUMNS * 20;
 
@@ -35,7 +40,7 @@ export function roots(view, distance) {
   return result.sort((a, b) => a.priority - b.priority);
 }
 
-export function makePlan(view, distance, quality, available, { prefetch = true } = {}) {
+export function makePlan(view, distance, lodDistances, available, { prefetch = true } = {}) {
   const shown = [];
   const requested = new Map();
   const retained = new Set();
@@ -50,7 +55,7 @@ export function makePlan(view, distance, quality, available, { prefetch = true }
       return;
     }
     const near = distanceToTile(view.x, view.z, t);
-    const canSplit = t.size > MIN_TILE && near < t.size * quality;
+    const canSplit = t.size > MIN_TILE && near < lodDistances[t.size / 2];
     if (canSplit) {
       const next = children(t);
       const complete = next.every(child => available.has(child.key));
