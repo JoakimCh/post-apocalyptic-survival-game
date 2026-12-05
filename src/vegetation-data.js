@@ -1,6 +1,6 @@
-import { roadsideClearing } from './roadside-sites.js?v=procedural-2';
-import { scatterGroundCover } from './ground-cover.js?v=procedural-2';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=procedural-2';
+import { roadsideClearing } from './roadside-sites.js?v=procedural-3';
+import { scatterGroundCover } from './ground-cover.js?v=procedural-3';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=procedural-3';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;

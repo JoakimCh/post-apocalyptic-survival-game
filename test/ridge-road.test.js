@@ -129,8 +129,8 @@ test('different ridges use different turn positions along the mountain', () => {
 
 test('switchback mountains vary in how steeply they climb and what waits at the top', () => {
   const plans = [];
-  for (let dz = -4; dz <= 4; dz++) {
-    for (let dx = -4; dx <= 4; dx++) {
+  for (let dz = -8; dz <= 8; dz++) {
+    for (let dx = -8; dx <= 8; dx++) {
       const { traverse } = mosaicDistrictAt(dx, dz, seed);
       if (traverse) plans.push(ridgeRoadPlan(traverse, seed));
     }

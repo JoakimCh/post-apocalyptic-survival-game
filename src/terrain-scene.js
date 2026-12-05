@@ -1,16 +1,16 @@
-import { railwaySupport } from './railway-layout.js?v=procedural-2';
-import { bridgeDeckHeight, bridgeDecksForChunk, riverBridgesInRegion } from './river-bridge.js?v=procedural-2';
-import { galleryPropColliders } from './city-gallery.js?v=procedural-2';
-import { createCityStreet } from './city-street.js?v=procedural-2';
+import { railwaySupport } from './railway-layout.js?v=procedural-3';
+import { bridgeDeckHeight, bridgeDecksForChunk, riverBridgesInRegion } from './river-bridge.js?v=procedural-3';
+import { galleryPropColliders } from './city-gallery.js?v=procedural-3';
+import { createCityStreet } from './city-street.js?v=procedural-3';
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=procedural-2';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=procedural-2';
-import { createTownBatches } from './town-batches.js?v=procedural-2';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, REGION_SIZE, coarseIndices, heightAt, indices, meshHeight, regionAtWorld } from './terrain.js?v=procedural-2';
-import { ChunkStream } from './stream.js?v=procedural-2';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=procedural-2';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=procedural-3';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=procedural-3';
+import { createTownBatches } from './town-batches.js?v=procedural-3';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, REGION_SIZE, coarseIndices, heightAt, indices, meshHeight, regionAtWorld } from './terrain.js?v=procedural-3';
+import { ChunkStream } from './stream.js?v=procedural-3';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=procedural-3';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=procedural-2', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=procedural-3', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.

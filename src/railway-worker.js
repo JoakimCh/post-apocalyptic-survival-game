@@ -1,5 +1,5 @@
-import { planRailway } from './railway-plan.js?v=procedural-2';
-import { setReliefSetting } from './terrain.js?v=procedural-2';
+import { planRailway } from './railway-plan.js?v=procedural-3';
+import { setReliefSetting } from './terrain.js?v=procedural-3';
 
 self.onmessage = ({ data: world }) => {
   setReliefSetting(world.relief);

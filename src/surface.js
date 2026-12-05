@@ -1,10 +1,10 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=procedural-2';
-import { applyLantern } from './lantern.js?v=procedural-2';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=procedural-3';
+import { applyLantern } from './lantern.js?v=procedural-3';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=procedural-2';
-import { terrainDistanceFade } from './terrain-fade.js?v=procedural-2';
-import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=procedural-2';
-import { HORIZON_GEOLOGY_GLSL, HORIZON_TINT, HORIZON_TRANSITION_GLSL, geologySeed } from './terrain-transition.js?v=procedural-2';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=procedural-3';
+import { terrainDistanceFade } from './terrain-fade.js?v=procedural-3';
+import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=procedural-3';
+import { HORIZON_GEOLOGY_GLSL, HORIZON_TINT, HORIZON_TRANSITION_GLSL, geologySeed } from './terrain-transition.js?v=procedural-3';
 
 function createSurfacePattern(seed, variant) {
   const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);

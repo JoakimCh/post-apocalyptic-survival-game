@@ -1,4 +1,4 @@
-import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=procedural-2';
+import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=procedural-3';
 
 export const DISTRICT_SIZE = 3;
 const MERGED = 1;
@@ -15,7 +15,7 @@ export function defineSummitLevel(levelOf) {
 }
 
 // How often a district holds a lake.
-const LAKE_CHANCE = 0.62;
+const LAKE_CHANCE = 0.5;
 const hasLake = (dx, dz, seed) => saltedRandom(dx, dz, seed, 0x12e5a) < LAKE_CHANCE;
 
 // A district's lake, from its own rolls and whether its neighbours have one, so lakes are spaced
@@ -27,7 +27,8 @@ function districtLake(dx, dz, seed) {
   if (!hasLake(dx, dz, seed)) return null;
   const pick = salt => saltedRandom(dx, dz, seed, salt);
   const size = pick(0x1ca72);
-  const [spanU, spanV] = size < 0.45 ? [2, 2] : size < 0.8 ? (pick(0x3b1d2) < 0.5 ? [2, 1] : [1, 2]) : [1, 1];
+  // As many 2×2 lakes as two-cell ones, and a few single-cell ponds.
+  const [spanU, spanV] = size < 0.4 ? [2, 2] : size < 0.8 ? (pick(0x3b1d2) < 0.5 ? [2, 1] : [1, 2]) : [1, 1];
   const near = (ox, oz) => hasLake(dx + ox, dz + oz, seed);
   const eastFree = !near(1, -1) && !near(1, 0) && !near(1, 1);
   const southFree = !near(-1, 1) && !near(0, 1) && !near(1, 1);

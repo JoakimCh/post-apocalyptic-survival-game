@@ -1,9 +1,9 @@
-import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=procedural-2';
-import { REGION_SIZE, cellUplift, worldAtRegion } from './region-warp.js?v=procedural-2';
-import { noise, saltedRandom } from './terrain-noise.js?v=procedural-2';
+import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=procedural-3';
+import { REGION_SIZE, cellUplift, worldAtRegion } from './region-warp.js?v=procedural-3';
+import { noise, saltedRandom } from './terrain-noise.js?v=procedural-3';
 
 // Rivers are planned from the cell layout alone, before the land is shaped, and the land is then
-// shaped round them. Each runs downhill from a source (a lake's outlet, a spring in the hills, or a
+// shaped round them. Each runs downhill from a source (a lake's outlet, or a
 // lake held high in a big mountain) to a lower lake, finding its own way between the mountains and
 // crossing the highways on bridges, square to the road and clear of the junctions.
 
@@ -139,8 +139,8 @@ function planBasin(bu, bv, seed) {
   return rivers;
 }
 
-// The lakes rivers can end in, and the places they can start: lake outlets, summit lakes and
-// springs, inside one basin. Lakes are tried from the highest down, so a lake filled by one river
+// The lakes rivers can end in, and the places they can start: lake outlets and summit lakes,
+// inside one basin. Every river runs from water to water. Lakes are tried from the highest down, so a lake filled by one river
 // can send the next on down the chain.
 function waterSources(bu, bv, seed) {
   const lakes = [];
@@ -150,7 +150,7 @@ function waterSources(bu, bv, seed) {
   const districts = BASIN_CELLS / DISTRICT_SIZE;
   for (let dz = bv * districts; dz < (bv + 1) * districts; dz++) {
     for (let dx = bu * districts; dx < (bu + 1) * districts; dx++) {
-      const { lake, massif, ridges, types } = mosaicDistrictAt(dx, dz, seed);
+      const { lake, massif } = mosaicDistrictAt(dx, dz, seed);
       if (lake && inside(lake.u, lake.v)) {
         lakes.push(lake);
         sources.push({ lake, u: lake.u, v: lake.v, level: lake.level, salt: 0x1b07 });
@@ -160,25 +160,10 @@ function waterSources(bu, bv, seed) {
         sources.push({ lake: summitLake, massif, summit: true, u: summitLake.u, v: summitLake.v,
           level: summitLake.level, salt: 0x2c18 });
       }
-      // Springs rise in the hills: a single hill or a two-cell ridge.
-      for (let i = 0; i < types.length; i++) {
-        const cellU = dx * DISTRICT_SIZE + (i % DISTRICT_SIZE);
-        const cellV = dz * DISTRICT_SIZE + Math.floor(i / DISTRICT_SIZE);
-        const hill = types[i] === 0 || (types[i] === 1 && ridges.some(ridge => !ridge.pass && !ridge.traverse &&
-          cellU >= ridge.cellU && cellV >= ridge.cellV && cellU <= ridge.cellU + 1 && cellV <= ridge.cellV + 1));
-        if (!hill || saltedRandom(cellU, cellV, seed, 0x6d4f2) >= 0.16) continue;
-        const u = cellU + 0.3 + 0.4 * saltedRandom(cellU, cellV, seed, 0x1e5a3);
-        const v = cellV + 0.3 + 0.4 * saltedRandom(cellU, cellV, seed, 0x4b2c9);
-        if (!inside(u, v)) continue;
-        sources.push({ spring: true, u, v, level: landFloor(u, v, seed) + 2 + 8 * cellUplift(cellU, cellV, seed),
-          salt: 0x3d29 });
-      }
     }
   }
-  // Summit lakes, then the other lakes, then springs: linking the waters comes before new
-  // rivers from the hills.
-  const order = source => source.summit ? 0 : source.lake ? 1 : 2;
-  sources.sort((a, b) => order(a) - order(b) || b.level - a.level);
+  // Summit lakes first, then the other lakes from the highest down.
+  sources.sort((a, b) => Number(Boolean(b.summit)) - Number(Boolean(a.summit)) || b.level - a.level);
   return { lakes, sources };
 }
 
@@ -435,16 +420,13 @@ function buildCourse(seed, source, mouth, path) {
       extraWidth += fall.width * plunge;
       extraDepth += fall.depth * plunge;
     }
-    // A river grows as it goes: narrow near a spring, broader towards its mouth.
-    const growth = source.spring ? 0.6 + 0.4 * clamp01(point.along / 4000) : 1;
-    const width = (12.5 + 8 * pool + 2.4 * shore) * growth * (1 - 0.37 * gorge) + extraWidth;
+    const width = (12.5 + 8 * pool + 2.4 * shore) * (1 - 0.37 * gorge) + extraWidth;
     point.leftWidth = width + 3.2 * side;
     point.rightWidth = width - 3.2 * side;
-    point.depth = (2.65 + 2.4 * pool) * (0.75 + 0.25 * growth) + extraDepth;
+    point.depth = 2.65 + 2.4 * pool + extraDepth;
     point.riffle = (1 - pool) ** 2;
     const fromLake = clamp01(Math.min(point.along - outlet, inlet - point.along) / 85);
-    point.flow = source.spring ? clamp01(0.45 + point.along / 900) * clamp01((inlet - point.along) / 85)
-      : fromLake * fromLake * (3 - 2 * fromLake);
+    point.flow = fromLake * fromLake * (3 - 2 * fromLake);
   }
 
   // The water level. Below the mountains the river keeps a little under the valley floor it runs
@@ -522,8 +504,7 @@ function buildCourse(seed, source, mouth, path) {
     lip: points.find(point => point.along >= fall.lipAlong),
     pool: points.find(point => point.along >= fall.lipAlong + 30),
   }));
-  return { points, bounds, source: source.lake ?? { u: source.u, v: source.v, level: source.level, spring: true },
-    mouth, crossings, index, waterfalls: falls, mountain, spring: Boolean(source.spring) };
+  return { points, bounds, source: source.lake, mouth, crossings, index, waterfalls: falls, mountain };
 }
 
 // The level down a mountain river's gorge: rapids most of the way, and each fall dropping its

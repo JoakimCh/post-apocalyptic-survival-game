@@ -10,16 +10,16 @@ import { createWorldDefinition } from '../src/world-definition.js';
 
 const seed = 20261201;
 
-test('every seed plans many long rivers of each kind: from summit lakes, springs and lake outlets', () => {
+test('every seed plans many long rivers, from summit lakes and lake outlets, water to water', () => {
   for (const seed of [20261201, 20261202, 7]) {
     const rivers = riverPlans(seed);
     assert.ok(rivers.length >= 12, `${rivers.length} rivers`);
     assert.ok(rivers.some(river => river.mountain));
-    assert.ok(rivers.some(river => river.spring));
+    assert.ok(rivers.every(river => river.source.level > river.mouth.level && river.source.radiusU));
     // Rivers stay inside their 14 km basin, so the longest run about 10 to 13 km.
     assert.ok(rivers.filter(river => river.points.at(-1).along > 8000).length >= 3);
     // Each lake lets out at most one river.
-    const outlets = rivers.filter(river => !river.spring && !river.mountain).map(river => river.source);
+    const outlets = rivers.filter(river => !river.mountain).map(river => river.source);
     assert.equal(new Set(outlets).size, outlets.length);
     assert.equal(riverBridges(seed).length, rivers.reduce((count, river) => count + river.crossings.length, 0));
   }

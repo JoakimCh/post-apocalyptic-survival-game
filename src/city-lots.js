@@ -1,6 +1,6 @@
-import { ADOBE_STOREYS } from './modular-building.js?v=procedural-2';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=procedural-2';
-import { worldCities } from './world-definition.js?v=procedural-2';
+import { ADOBE_STOREYS } from './modular-building.js?v=procedural-3';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=procedural-3';
+import { worldCities } from './world-definition.js?v=procedural-3';
 
 // Lots and buildings along each settlement's streets (step 3 of docs/city-plan.md). Worker-safe.
 //

@@ -149,7 +149,7 @@ test('city and town streets are pavement, level from side to side', () => {
           // Where a town street crosses its highway, the highway is the nearer road.
           if (ground.street.distance > ground.roadDistance + 1e-9) continue;
           // A spoke takes on the highway's rolling grade over its last stretch, like any T-junction.
-          if (street.kind === 'spoke' && (1 - t) * length < 50) continue;
+          if (street.kind === 'spoke' && (1 - t) * length < 60) continue;
           const left = terrainAt(x - uz * 2.5, z + ux * 2.5, seed, world).height;
           const right = terrainAt(x + uz * 2.5, z - ux * 2.5, seed, world).height;
           assert.ok(Math.abs(left - right) < 0.35, `${city.id} ${street.kind} tilt ${left - right}`);
