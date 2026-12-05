@@ -1,7 +1,7 @@
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-5';
-import { createRenderer, cameraBasis } from './renderer.js?v=native-5';
-import { TerrainStream } from './stream.js?v=native-5';
-import { setupInput } from './input.js?v=native-5';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-6';
+import { createRenderer, cameraBasis } from './renderer.js?v=native-6';
+import { TerrainStream } from './stream.js?v=native-6';
+import { setupInput } from './input.js?v=native-6';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../../src/benchmark.js?v=rails-1';
 
 const $ = id => document.getElementById(id);
@@ -99,7 +99,7 @@ function begin(kind) {
   const previous = { ...view };
   const settings = {
     route: kind === 'flight' ? 'Mosaic flight v1' : 'Stationary view',
-    experiment: 'native-webgpu-5', renderer: 'native-webgpu',
+    experiment: 'native-webgpu-6', renderer: 'native-webgpu',
     adapter: lastMetrics.adapterMode, seed, time: kind === 'flight' ? 12 : options.hour,
     terrainMetres: options.distance, objectMetres: options.objects,
     terrainDetail: $('detail').selectedOptions[0].textContent, surface: options.surface,

@@ -1,9 +1,9 @@
-import { gridGeometry, STRIDE, MAX_TILES, distanceToTile } from './tiles.js?v=native-5';
-import { terrain, texturedTerrain, sky, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-5';
+import { gridGeometry, STRIDE, MAX_TILES, distanceToTile } from './tiles.js?v=native-6';
+import { terrain, texturedTerrain, sky, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-6';
 
-import { MATERIAL_TILE_LIMIT, patternLevels } from './surface-data.js?v=native-5';
+import { MATERIAL_TILE_LIMIT, patternLevels } from './surface-data.js?v=native-6';
 
-import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-5';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-6';
 
 const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PROP_WORDS = 12;

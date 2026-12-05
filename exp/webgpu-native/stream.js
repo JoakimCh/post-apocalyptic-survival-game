@@ -1,4 +1,4 @@
-import { distanceToTile, makePlan, MAX_TILES, orderedRequests, sampleHeight } from './tiles.js?v=native-5';
+import { distanceToTile, makePlan, MAX_TILES, orderedRequests, sampleHeight } from './tiles.js?v=native-6';
 
 export class TerrainStream {
   constructor(renderer, seed, onFailure, workers = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1))) {
@@ -13,7 +13,7 @@ export class TerrainStream {
     this.inboxKeys = new Set();
     this.inbox = [];
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-5', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-6', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -77,7 +77,13 @@ export class TerrainStream {
   update(view, distance, quality, prefetch = true) {
     const stamp = [Math.floor(view.x / 16), Math.floor(view.z / 16),
       Math.round(view.fx * 8), Math.round(view.fz * 8), distance, quality, prefetch].join('/');
-    const changed = this.stamp !== stamp;
+    // Recheck the exact resting point once. A refinement boundary can run through a
+    // camera cell, so stopping inside that cell must not leave the old plan in place.
+    const stoppedAtUnplannedPoint = view.x === this.lastX && view.z === this.lastZ
+      && (view.x !== this.plannedX || view.z !== this.plannedZ);
+    this.lastX = view.x;
+    this.lastZ = view.z;
+    const changed = this.stamp !== stamp || stoppedAtUnplannedPoint;
     if (changed || this.dirty) {
       this.stamp = stamp;
       this.tick++;
@@ -91,6 +97,10 @@ export class TerrainStream {
         this.store(result, view);
       }
       if (completed.length) this.plan = makePlan(view, distance, quality, this.available, planning);
+      if (changed || completed.length) {
+        this.plannedX = view.x;
+        this.plannedZ = view.z;
+      }
       for (const item of this.plan.shown) item.used = this.tick;
       this.queue = orderedRequests(this.plan.requested);
       this.dirty = this.inbox.length > 0;

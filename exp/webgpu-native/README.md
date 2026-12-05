@@ -61,6 +61,9 @@ per visible patch. It uploads only changed layers. Parents cover the terrain
 until all four children are ready. Skirts cover edges where different levels
 meet. The stream fills the entire coarse ring before refinements or prefetches.
 Coverage tiles use a cheaper sampling grid to reach that state faster.
+During flight, the streamer batches camera position updates into 16 m cells.
+When the camera stops it checks the exact position once so tiles that crossed
+a detail threshold within the last cell still refine.
 
 The GPU culls simplified vegetation, rocks and ruins by distance, frustum and
 projected size. It writes a visible-index buffer and the instance count of an
