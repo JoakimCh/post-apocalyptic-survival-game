@@ -1,11 +1,11 @@
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, MAX_TILES, distanceToTile } from './tiles.js?v=native-11';
-import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-11';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, MAX_TILES, distanceToTile } from './tiles.js?v=native-12';
+import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-12';
 
-import { patternLevels } from './surface-data.js?v=native-11';
+import { patternLevels } from './surface-data.js?v=native-12';
 
-import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-11';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-12';
 
-import { HORIZON_STRIDE, horizonIndices } from './horizon.js?v=native-11';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-12';
 
 const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PROP_WORDS = 12;
@@ -311,7 +311,7 @@ export async function createRenderer(canvas, seed, onFailure) {
     const propDetail = detailed ? options.propDetail : 0;
     const hasHorizon = Boolean(backdrop && mountainWindow && options.horizon);
     frame.set([options.groundTexture, propDetail, options.distance, mountainWindow?.distance ?? 0], 32);
-    if (hasHorizon) frame.set([mountainWindow.left, mountainWindow.top, HORIZON_STRIDE], 36);
+    if (hasHorizon) frame.set(horizonWindowUniforms(mountainWindow), 36);
     frame[40] = options.roadDetail;
     device.queue.writeBuffer(uniforms, 0, frame);
 

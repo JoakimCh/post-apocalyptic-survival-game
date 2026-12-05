@@ -1,6 +1,10 @@
 const HALF_CELLS = 72;
 export const HORIZON_STRIDE = HALF_CELLS * 2 + 1;
 
+export function horizonWindowUniforms(window) {
+  return [window.left, window.top, window.step, HORIZON_STRIDE];
+}
+
 export function horizonIndices() {
   const indices = new Uint16Array((HORIZON_STRIDE - 1) ** 2 * 6);
   let offset = 0;
@@ -43,7 +47,7 @@ export class HorizonStream {
       };
       try {
         if (!this.worker) {
-          const worker = new Worker(new URL('./horizon-worker.js?v=native-11', import.meta.url), { type: 'module' });
+          const worker = new Worker(new URL('./horizon-worker.js?v=native-12', import.meta.url), { type: 'module' });
           this.worker = worker;
           worker.onmessage = ({ data }) => {
             this.resident = this.pending;

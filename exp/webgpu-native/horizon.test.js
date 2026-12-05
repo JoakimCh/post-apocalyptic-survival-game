@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HorizonStream, HORIZON_STRIDE, horizonIndices } from './horizon.js';
+import { HorizonStream, HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js';
 
 test('one horizon window covers the camera while a neighboring window loads', t => {
   const workers = [];
@@ -38,7 +38,9 @@ test('one horizon window covers the camera while a neighboring window loads', t 
   assert.equal(at(2200, 32000).distance, 16000);
   assert.equal(workers[1].request.step, 512);
   workers[1].deliver(samples);
-  assert.equal(at(2200, 32000).distance, 32000);
+  const far = at(2200, 32000);
+  assert.equal(far.distance, 32000);
+  assert.deepEqual(horizonWindowUniforms(far), [far.left, far.top, 512, HORIZON_STRIDE]);
 });
 
 test('horizon topology fits one 16-bit indexed draw', () => {

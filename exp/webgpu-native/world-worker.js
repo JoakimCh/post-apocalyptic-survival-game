@@ -1,8 +1,8 @@
 import { terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../../src/terrain.js?v=rails-1';
 import { createWorldDefinition, worldCities } from '../../src/world-definition.js?v=rails-1';
-import { fillRoadMaterial, packRoad } from './surface-data.js?v=native-11';
-import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-11';
-import { fillCoverageGrid, GRID, ROOT, sampleHeight, STRIDE } from './tiles.js?v=native-11';
+import { fillRoadMaterial, packRoad } from './surface-data.js?v=native-12';
+import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-12';
+import { fillCoverageGrid, GRID, ROOT, sampleHeight, STRIDE } from './tiles.js?v=native-12';
 
 let seed;
 let world;

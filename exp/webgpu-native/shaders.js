@@ -1,6 +1,6 @@
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-11';
-import { ATLAS_COLUMNS, STRIDE } from './tiles.js?v=native-11';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-11';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-12';
+import { ATLAS_COLUMNS, STRIDE } from './tiles.js?v=native-12';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-12';
 
 const camera = /* wgsl */ `
 struct View {
