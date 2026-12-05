@@ -1,7 +1,7 @@
-import { randomAt } from './terrain-noise.js?v=procedural-3';
-import { railPose, railwayIndex } from './railway-layout.js?v=procedural-3';
-import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=procedural-3';
-import { worldCities } from './world-definition.js?v=procedural-3';
+import { randomAt } from './terrain-noise.js?v=dunes-1';
+import { railPose, railwayIndex } from './railway-layout.js?v=dunes-1';
+import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=dunes-1';
+import { worldCities } from './world-definition.js?v=dunes-1';
 
 const PLATFORM_HALF = 58;
 export const RAIL_MAX_GRADE = 0.025;

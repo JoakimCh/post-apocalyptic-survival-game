@@ -1,17 +1,17 @@
-import { RIVER_HALF_WIDTH, basinRivers, plannedRiversInRegion } from './river-plan.js?v=procedural-3';
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=procedural-3';
-import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=procedural-3';
-import { createMinimap } from './minimap.js?v=procedural-3';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=procedural-3';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=procedural-3';
-import { ridgeRoadPlan } from './ridge-road.js?v=procedural-3';
-import { roadsideStopAt } from './roadside-sites.js?v=procedural-3';
-import { REGION_SIZE, regionAtWorld, reliefSettingName, worldAtRegion } from './terrain.js?v=procedural-3';
-import { stateAt, worldCities } from './world-definition.js?v=procedural-3';
+import { RIVER_HALF_WIDTH, basinRivers, plannedRiversInRegion } from './river-plan.js?v=dunes-1';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=dunes-1';
+import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=dunes-1';
+import { createMinimap } from './minimap.js?v=dunes-1';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=dunes-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=dunes-1';
+import { ridgeRoadPlan } from './ridge-road.js?v=dunes-1';
+import { roadsideStopAt } from './roadside-sites.js?v=dunes-1';
+import { REGION_SIZE, regionAtWorld, reliefSettingName, worldAtRegion } from './terrain.js?v=dunes-1';
+import { stateAt, worldCities } from './world-definition.js?v=dunes-1';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
-const RELIEF_WORKER = new URL('./map-worker.js?v=procedural-3', import.meta.url);
+const RELIEF_WORKER = new URL('./map-worker.js?v=dunes-1', import.meta.url);
 // Relief tiles are built in a worker and kept, so panning back is instant.
 const MIN_LEVEL = -2;
 const MAX_LEVEL = 4;

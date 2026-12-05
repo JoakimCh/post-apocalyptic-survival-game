@@ -1,5 +1,5 @@
-import { reliefTile } from './map-relief.js?v=procedural-3';
-import { setReliefSetting } from './region-warp.js?v=procedural-3';
+import { reliefTile } from './map-relief.js?v=dunes-1';
+import { setReliefSetting } from './region-warp.js?v=dunes-1';
 
 // Builds world-map relief tiles away from the game's frame loop.
 self.onmessage = ({ data: { key, seed, level, tileU, tileV, relief } }) => {

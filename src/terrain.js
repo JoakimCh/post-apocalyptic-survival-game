@@ -1,17 +1,17 @@
-import { railwayAt } from './railway-layout.js?v=procedural-3';
-import { railGround } from './railway-terrain.js?v=procedural-3';
-import { bridgeAtRegion } from './river-bridge.js?v=procedural-3';
-import { RIVER_SURFACE_OVERLAP, riverAt } from './river-plan.js?v=procedural-3';
-import { defineSummitLevel, mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=procedural-3';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=procedural-3';
-import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=procedural-3';
-import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=procedural-3';
-import { pointToStreet } from './city-plan.js?v=procedural-3';
-import { citiesNear } from './world-definition.js?v=procedural-3';
+import { railwayAt } from './railway-layout.js?v=dunes-1';
+import { railGround } from './railway-terrain.js?v=dunes-1';
+import { bridgeAtRegion } from './river-bridge.js?v=dunes-1';
+import { RIVER_SURFACE_OVERLAP, riverAt } from './river-plan.js?v=dunes-1';
+import { defineSummitLevel, mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=dunes-1';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=dunes-1';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=dunes-1';
+import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=dunes-1';
+import { pointToStreet } from './city-plan.js?v=dunes-1';
+import { citiesNear } from './world-definition.js?v=dunes-1';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
-export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=procedural-3';
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=dunes-1';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;
@@ -204,25 +204,19 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   // The highway's rolling hills settle down to the land through town.
   roadLift *= 1 - cityBlend;
   let height = base + roadLift + detail * (0.65 + 11 * upland) * (1 - site) * (1 - roadBlend) + outcrop - 2.3 * wash;
-  // A stretch of open country: fields of low dunes with damp green hollows between them. The dunes
-  // lie across the wind, in patches, and die out towards the roads.
+  // A stretch of open country: a field of low, rounded dunes with damp green hollows between them.
+  // The dunes are long smooth mounds laid in rows across the wind, each row shifted half a mound
+  // from the next like bricks, and they grow lower towards the edges of the field and the roads.
   let meadow = 0;
   const nature = cell?.nature;
   if (nature) {
-    const away = blend(70, 260, Math.min(valleyDistance, roadDistance)) * (1 - cityBlend);
-    const cos = Math.cos(nature.angle), sin = Math.sin(nature.angle);
-    const along = x * cos + z * sin;
-    const across = z * cos - x * sin;
-    const bend = 26 * noise(across / 190, along / 260, seed ^ 0x5a3d2);
-    const crest = (along + bend) / (55 + 25 * noise(x / 400, z / 400, seed ^ 0x7c1e4));
-    const phase = crest - Math.floor(crest);
-    // A gentle windward slope and a steeper slip face.
-    const profile = phase < 0.7 ? blend(0, 1, phase / 0.7) : blend(0, 1, (1 - phase) / 0.3);
-    const field = blend(0.3, 0.55, noise(x / 520, z / 520, seed ^ 0x2be71));
+    const edge = Math.min(valleyDistance, roadDistance);
+    const away = blend(40, 160, edge) * (1 - cityBlend);
     meadow = away * blend(0.55, 0.72, noise(x / 230, z / 230, seed ^ 0x6e0f3) +
       0.3 * (noise(x / 70, z / 70, seed ^ 0x13a9c) - 0.5));
-    const dunes = away * field * (1 - meadow) * (3 + 5 * noise(x / 160, z / 160, seed ^ 0x4f81d));
-    height += dunes * profile - 1.2 * meadow;
+    const taper = blend(50, 320, edge) * (1 - cityBlend);
+    if (taper > 0) height += taper * (1 - 0.6 * meadow) * duneField(x, z, nature, seed);
+    height -= 1.2 * meadow;
   }
   if (passCross < 300) {
     // Keep the ridge outside the pass. Blend a level roadbed into the slopes, with a
@@ -454,6 +448,36 @@ defineSummitLevel((massif, lake, seed) => {
   const floor = 17 + 35 * noise(lake.u / 3, lake.v / 3, seed ^ 0x2fc14);
   return Math.round(floor + 0.55 * massifRelief(lake.u, lake.v, massif, seed));
 });
+
+// Rows of rounded mounds in a dune field, in metres above the ground. Each mound is about 120 m
+// long and 64 m wide; alternate rows are shifted by half a mound, and each mound has its own
+// height and a little give in its place, so the rows do not read as a grid.
+const DUNE_LENGTH = 120;
+const DUNE_ROW = 64;
+function duneField(x, z, nature, seed) {
+  const cos = Math.cos(nature.angle), sin = Math.sin(nature.angle);
+  const along = x * cos + z * sin;
+  const across = z * cos - x * sin;
+  const row = Math.round(across / DUNE_ROW);
+  let height = 0;
+  for (let r = row - 1; r <= row + 1; r++) {
+    const shift = (r & 1) * 0.5 * DUNE_LENGTH;
+    const column = Math.round((along - shift) / DUNE_LENGTH);
+    for (let c = column - 1; c <= column + 1; c++) {
+      const jitterAlong = 14 * (saltedRandom(c, r, seed, 0x3d17a) - 0.5);
+      const jitterAcross = 8 * (saltedRandom(c, r, seed, 0x51c2e) - 0.5);
+      const du = (along - c * DUNE_LENGTH - shift - jitterAlong) / (0.62 * DUNE_LENGTH);
+      const dv = (across - r * DUNE_ROW - jitterAcross) / (0.62 * DUNE_ROW);
+      const reach = 1 - du * du - dv * dv;
+      if (reach <= 0) continue;
+      // A smooth dome, round on top and easing into the ground at its foot.
+      const mound = (5 + 4 * saltedRandom(c, r, seed, 0x2ad93)) * reach * reach;
+      // Where two mounds meet they blend into one another without a crease.
+      height = Math.hypot(height, mound);
+    }
+  }
+  return height;
+}
 
 // A two-cell range with no road over it: one long crest down the pair, rising to one, two or three
 // horn summits with saddles between, its line wandering from side to side.

@@ -1,4 +1,4 @@
-import { railPose } from './railway-layout.js?v=procedural-3';
+import { railPose } from './railway-layout.js?v=dunes-1';
 
 const CRUISE_SPEED = 24;
 const ACCELERATION = 0.72;

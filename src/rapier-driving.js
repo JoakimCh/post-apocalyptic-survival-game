@@ -1,8 +1,8 @@
-import { cityGallery, galleryPavement } from './city-gallery.js?v=procedural-3';
-import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=procedural-3';
-import { ROAD_HALF_WIDTH, surfaceAt, terrainAt } from './terrain.js?v=procedural-3';
-import { createDrivetrain } from './drivetrain.js?v=procedural-3';
-import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=procedural-3';
+import { cityGallery, galleryPavement } from './city-gallery.js?v=dunes-1';
+import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=dunes-1';
+import { ROAD_HALF_WIDTH, surfaceAt, terrainAt } from './terrain.js?v=dunes-1';
+import { createDrivetrain } from './drivetrain.js?v=dunes-1';
+import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=dunes-1';
 
 export { loadRapier };
 
