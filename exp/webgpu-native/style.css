@@ -1,0 +1,35 @@
+:root { color-scheme: dark; font: 15px/1.4 system-ui, sans-serif; color: #f5f1e7; background: #171e1c; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+#world { display: block; position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+header { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; gap: 8px; align-items: flex-start; pointer-events: none; }
+details, #hud, #error, dialog { background: #18211df0; border: 1px solid #89927b9c; border-radius: 10px; }
+details { pointer-events: auto; max-width: min(22rem, 92vw); }
+summary { padding: 9px 12px; cursor: pointer; }
+details section { padding: 0 12px 12px; max-height: 76dvh; overflow: auto; }
+label { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
+button, input, select { min-height: 34px; background: #303a30; color: inherit; border: 1px solid #81917b; border-radius: 5px; padding: 4px 8px; font: inherit; }
+input[type="number"] { width: 9rem; }
+button { cursor: pointer; }
+button:disabled { opacity: .55; }
+button:focus-visible, summary:focus-visible, select:focus-visible { outline: 2px solid #efcf87; outline-offset: 2px; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+a { color: #efcf87; }
+#hud { padding: 8px 10px; font-variant-numeric: tabular-nums; }
+.help { color: #d1d6c6; font-size: .88rem; }
+#error { position: fixed; inset: 80px auto auto 12px; padding: 14px; max-width: min(28rem, 92vw); }
+dialog { width: min(32rem, 94vw); padding: 16px; }
+dialog::backdrop { background: #0d100d50; }
+dialog h1 { font-size: 1.1rem; margin-top: 0; }
+textarea { width: 100%; height: min(54vh, 430px); background: #111816; color: inherit; padding: 10px; resize: vertical; }
+#touch { display: none; position: fixed; inset: auto 14px max(14px, env(safe-area-inset-bottom)); justify-content: space-between; align-items: end; pointer-events: none; }
+#touch button { pointer-events: auto; touch-action: none; min-width: 48px; min-height: 48px; }
+#stick { display: grid; place-items: center; width: 105px; height: 105px; border-radius: 50%; background: #18211da1; }
+#stick span { width: 33px; height: 33px; border: 1px solid #b2b9a8; border-radius: 50%; background: #566452; pointer-events: none; }
+.altitude { display: flex; gap: 6px; }
+@media (pointer: coarse) { #touch { display: flex; } .help { display: none; } }
+@media (max-width: 560px) {
+  header { display: block; }
+  #hud { display: inline-block; margin-top: 5px; font-size: .8rem; }
+}

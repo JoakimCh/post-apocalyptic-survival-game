@@ -1,0 +1,254 @@
+import { createRenderer, cameraBasis } from './renderer.js?v=native-1';
+import { TerrainStream } from './stream.js?v=native-1';
+import { setupInput } from './input.js?v=native-1';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from '../../src/benchmark.js?v=rails-1';
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const seedParam = Number(params.get('seed'));
+const seed = params.has('seed') && Number.isInteger(seedParam) ? seedParam | 0 : 20261201;
+const canvas = $('world');
+const hud = $('hud');
+const dialog = $('result');
+const controls = ['distance', 'objects', 'scale', 'detail', 'hour'];
+for (const id of controls) {
+  const control = $(id);
+  const choice = params.get(id);
+  if (choice !== null && (!control.options || [...control.options].some(o => o.value === choice))) {
+    control.value = choice;
+  }
+}
+$('seed').value = seed;
+$('seed').addEventListener('change', () => {
+  const url = new URL(location.href);
+  url.search = '';
+  url.searchParams.set('seed', String(Number($('seed').value) | 0));
+  for (const id of controls) url.searchParams.set(id, $(id).value);
+  location.assign(url);
+});
+
+const setError = message => {
+  if (!$('error').hidden) return;
+  $('error-message').textContent = message;
+  $('error').hidden = false;
+  hud.textContent = 'Native WebGPU paused';
+};
+const getNumber = (key, fallback) => params.has(key) && Number.isFinite(Number(params.get(key)))
+  ? Math.max(-1000000, Math.min(1000000, Number(params.get(key)))) : fallback;
+const view = {
+  x: getNumber('x', 0), z: getNumber('z', 0), y: getNumber('y', 0),
+  yaw: getNumber('yaw', 0.4), pitch: Math.max(-1.45, Math.min(1.45, getNumber('pitch', -0.20))),
+};
+const options = Object.fromEntries(controls.map(id => [id, Number($(id).value)]));
+function syncControls() {
+  for (const id of controls) options[id] = Number($(id).value);
+}
+for (const id of controls) $(id).addEventListener('input', syncControls);
+
+const pollInput = setupInput(canvas, $('stick'), $('rise'), $('sink'));
+let flying = true;
+let reachedGround = params.has('y');
+let initialized = false;
+let metadata;
+let benchmark;
+let lastMetrics;
+const move = (x, z, yaw = 0.4, pitch = -0.20) => {
+  Object.assign(view, { x, y: 0, z, yaw, pitch });
+  reachedGround = false;
+  $('menu').open = false;
+};
+
+function toggleWalk() {
+  flying = !flying;
+  $('walk').textContent = flying ? 'Walk' : 'Fly';
+}
+$('walk').addEventListener('click', () => {
+  toggleWalk();
+  $('menu').open = false;
+  canvas.focus({ preventScroll: true });
+});
+$('home').addEventListener('click', () => { if (metadata) move(metadata.home.x, metadata.home.z); });
+$('city').addEventListener('click', () => { if (metadata?.city) move(metadata.city.x, metadata.city.z); });
+$('share').addEventListener('click', async () => {
+  const url = new URL(location.href);
+  url.searchParams.set('seed', seed);
+  controls.forEach(id => url.searchParams.set(id, $(id).value));
+  Object.entries(view).forEach(([key, value]) => url.searchParams.set(key, value.toFixed(4)));
+  try {
+    await navigator.clipboard.writeText(url.href);
+    $('share').textContent = 'Link copied';
+  } catch {
+    hud.textContent = url.href;
+  }
+});
+
+function begin(kind) {
+  if (!lastMetrics || !metadata || !reachedGround || benchmark) return;
+  const started = performance.now();
+  const { from, to } = metadata;
+  const previous = { ...view };
+  const settings = {
+    route: kind === 'flight' ? 'Mosaic flight v1' : 'Stationary view',
+    experiment: 'native-webgpu-1', renderer: 'native-webgpu',
+    adapter: lastMetrics.adapterMode, seed, time: kind === 'flight' ? 12 : options.hour,
+    terrainMetres: options.distance, objectMetres: options.objects,
+    terrainDetail: $('detail').selectedOptions[0].textContent,
+    renderSize: [lastMetrics.width, lastMetrics.height], pixelRatio: options.scale,
+    antialias: false, browser: navigator.userAgent,
+  };
+  const run = new FlightBenchmark(started, settings, FLIGHT_DURATION_MS, 1000);
+  benchmark = { kind, previous, from, to, run, settings, submit: [], tiles: 0, props: 0, detailFrames: 0 };
+  $('menu').open = false;
+  $('result-status').textContent = 'Loading terrain for the benchmark…';
+  $('report').hidden = $('copy').hidden = true;
+  $('close').textContent = 'Stop';
+  dialog.showModal();
+}
+$('flight').addEventListener('click', () => begin('flight'));
+$('still').addEventListener('click', () => begin('still'));
+
+function finish(report) {
+  if (!benchmark) return;
+  Object.assign(view, benchmark.previous);
+  benchmark = null;
+  if (report) {
+    $('report').value = JSON.stringify(report, null, 2);
+    $('report').hidden = $('copy').hidden = false;
+    $('copy').textContent = 'Copy report';
+    $('result-status').textContent = `${report.averageFps} FPS average · ${report.frameTimeMs.p95} ms p95 frame time`;
+  }
+  $('close').textContent = 'Close';
+}
+dialog.addEventListener('cancel', () => finish());
+$('close').addEventListener('click', () => { finish(); dialog.close(); });
+$('copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('report').value);
+    $('copy').textContent = 'Report copied';
+  } catch {
+    $('report').select();
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && benchmark) {
+    finish();
+    $('result-status').textContent = 'Benchmark stopped when the page went into the background.';
+  }
+});
+
+try {
+  const renderer = await createRenderer(canvas, setError);
+  const stream = new TerrainStream(renderer, seed, setError);
+  let previousTime = 0;
+  let hudStart = performance.now();
+  let frameCount = 0;
+
+  function frame(now) {
+    if (!$('error').hidden) return;
+    requestAnimationFrame(frame);
+    if (!stream.metadata) {
+      hud.textContent = 'Planning the world…';
+      return;
+    }
+    if (!initialized) {
+      metadata = stream.metadata;
+      if (!params.has('x') || !params.has('z')) {
+        const { home } = metadata;
+        if (!params.has('x')) view.x = home.x;
+        if (!params.has('z')) view.z = home.z;
+      }
+      $('city').disabled = !metadata.city;
+      if (metadata.city) $('city').textContent = `Go to ${metadata.city.name}`;
+      initialized = true;
+    }
+    const dt = Math.min(0.05, Math.max(0, (now - (previousTime || now)) / 1000));
+    previousTime = now;
+    const moveInput = pollInput();
+    const capture = benchmark;
+    if (capture?.kind === 'flight') {
+      const { run, from, to } = capture;
+      const p = run.progress(now);
+      view.x = from.x + (to.x - from.x) * p;
+      view.z = from.z + (to.z - from.z) * p;
+      view.yaw = Math.atan2(from.x - to.x, from.z - to.z);
+      view.pitch = -0.21;
+    } else if (!capture && !$('menu').open && !dialog.open) {
+      if (moveInput.toggle) toggleWalk();
+      view.yaw -= moveInput.lookX * 0.004 + moveInput.padX * dt * 2.2;
+      view.pitch = Math.max(-1.45, Math.min(1.45, view.pitch - moveInput.lookY * 0.004 - moveInput.padY * dt * 2));
+      const speed = (flying ? (moveInput.fast ? 210 : 62) : (moveInput.fast ? 9 : 5)) * dt;
+      const length = Math.max(1, Math.hypot(moveInput.x, moveInput.z));
+      const basis = cameraBasis(view.yaw, 0);
+      const nextX = view.x + (basis.right[0] * moveInput.x - basis.forward[0] * moveInput.z) * speed / length;
+      const nextZ = view.z + (basis.right[2] * moveInput.x - basis.forward[2] * moveInput.z) * speed / length;
+      if (flying || stream.canWalk(nextX, view.z)) view.x = nextX;
+      if (flying || stream.canWalk(view.x, nextZ)) view.z = nextZ;
+      if (flying) view.y += moveInput.y * speed;
+    }
+
+    const look = { ...view, fx: -Math.sin(view.yaw), fz: -Math.cos(view.yaw) };
+    const plan = stream.update(look, options.distance, options.detail);
+    const ground = stream.heightAt(view.x, view.z);
+    if (ground !== null) {
+      if (capture?.kind === 'flight') {
+        const target = ground + 48;
+        view.y = capture.run.flightStarted === null ? target : view.y + (target - view.y) * Math.min(1, dt * 12);
+      } else if (!capture) {
+        if (!reachedGround) view.y = ground + (flying ? 48 : 1.8);
+        if (!flying) view.y = ground + 1.8;
+        else view.y = Math.max(view.y, ground + 1.8);
+      }
+      reachedGround = true;
+    }
+
+    const renderOptions = { ...options, hour: capture?.settings.time ?? options.hour };
+    let metrics;
+    try {
+      metrics = renderer.render(view, renderOptions, plan, now / 1000);
+    } catch (error) {
+      setError(error.message);
+      return;
+    }
+    lastMetrics = { ...metrics, adapterMode: renderer.adapterMode };
+    frameCount++;
+    if (now - hudStart > 500) {
+      const fps = Math.round(frameCount * 1000 / (now - hudStart));
+      hud.textContent = `${fps} FPS · ${metrics.width}×${metrics.height} · ${metrics.drawCommands} draws · ${plan.gaps ? `${plan.gaps} coarse tiles loading` : `${metrics.tiles} tiles`}`;
+      frameCount = 0;
+      hudStart = now;
+    }
+    if (capture) {
+      const { run } = capture;
+      if (run.flightStarted !== null) {
+        capture.submit.push(metrics.submitMs);
+        capture.tiles = Math.max(capture.tiles, metrics.tiles);
+        capture.props = Math.max(capture.props, metrics.propCandidates);
+        if (plan.refinements) capture.detailFrames++;
+      }
+      const waiting = capture.kind === 'still' && (stream.pending.size > 0 || stream.inbox.length > 0);
+      const settled = plan.gaps === 0 && plan.refinements === 0 && ground !== null && !waiting;
+      const result = run.frame(now, plan.gaps, settled, { calls: metrics.drawCommands, triangles: 0 });
+      if (result.status === 'flying') $('result-status').textContent = `Measuring · ${Math.round(run.progress(now) * 100)}%`;
+      if (result.status === 'timeout') {
+        finish();
+        $('result-status').textContent = 'Terrain did not settle within 30 seconds.';
+      }
+      if (result.report) {
+        const report = result.report;
+        delete report.peakTriangles;
+        delete report.shaderCompilesDuringRun;
+        const ordered = capture.submit.toSorted((a, b) => a - b);
+        const percentile = p => Math.round(100 * ordered[Math.ceil(ordered.length * p) - 1]) / 100;
+        report.cpuRenderSubmitMs = { median: percentile(0.5), p95: percentile(0.95) };
+        report.peakVisibleTiles = capture.tiles;
+        report.peakPropCandidates = capture.props;
+        report.framesAwaitingRefinement = capture.detailFrames;
+        report.tileUnit = '1024 m coarse coverage tiles; refinements counted separately';
+        finish(report);
+      }
+    }
+  }
+  requestAnimationFrame(frame);
+} catch (error) {
+  setError(error.message);
+}

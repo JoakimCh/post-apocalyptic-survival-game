@@ -1,0 +1,122 @@
+import { terrainAt, randomAt, saltedRandom, worldAtRegion, ROAD_HALF_WIDTH } from '../../src/terrain.js?v=rails-1';
+import { createWorldDefinition, worldCities } from '../../src/world-definition.js?v=rails-1';
+import { GRID, STRIDE } from './tiles.js?v=native-1';
+
+let seed;
+let world;
+let settlements;
+const cache = new Map();
+const color = (r, g, b) => Math.round(Math.max(0, Math.min(1, r)) * 255)
+  | Math.round(Math.max(0, Math.min(1, g)) * 255) << 8
+  | Math.round(Math.max(0, Math.min(1, b)) * 255) << 16;
+const mix = (a, b, w) => a + (b - a) * w;
+const clamp = t => Math.max(0, Math.min(1, t));
+const smooth = t => clamp(t) ** 2 * (3 - 2 * clamp(t));
+
+function sample(x, z) {
+  const key = x + '/' + z;
+  let t = cache.get(key);
+  if (!t) {
+    const { height, upland, waterLevel, wash, shore, gravelBar, roadDistance, site, meadow,
+      street, riverBank } = terrainAt(x, z, seed, world);
+    t = { height, upland, waterLevel, wash, shore, gravelBar, roadDistance, site, meadow, street, riverBank };
+    cache.set(key, t);
+    if (cache.size > 24000) cache.delete(cache.keys().next().value);
+  }
+  return t;
+}
+
+function detail(x, z, size) {
+  if (size > 256) return new Float32Array(0);
+  const output = [];
+  for (let gz = z; gz < z + size; gz += 16) {
+    for (let gx = x; gx < x + size; gx += 16) {
+      const rnd = salt => saltedRandom(gx / 16, gz / 16, seed, salt);
+      if (rnd(82) > 0.32) continue;
+      const px = gx + rnd(14) * 16;
+      const pz = gz + rnd(71) * 16;
+      const t = sample(px, pz);
+      if (t.waterLevel !== null || t.roadDistance < 7 || t.site > 0.55) continue;
+      const green = t.shore > 0.25 || t.riverBank > 0.4 || t.meadow > 0.4;
+      const stone = rnd(51) > (green ? 0.92 : 0.72);
+      const height = stone ? 0.45 + rnd(93) * 1.6 : green ? 1.3 + rnd(93) * 4.8 : 0.55 + rnd(93) * 2.7;
+      const width = height * (stone ? 0.7 : green ? 0.32 : 0.27);
+      const pigment = stone ? color(0.25, 0.21, 0.17) : green ? color(0.17, 0.24, 0.10) : color(0.24, 0.21, 0.10);
+      output.push(px, t.height - 0.18, pz, height, width, width * 0.73, rnd(34) * 6.28, pigment);
+    }
+  }
+  // Ruined blocks use the actual settlement positions. Scatter is fixed in world space so a
+  // refinement never duplicates the buildings from its parent.
+  for (const city of settlements) {
+    if (city.x + 125 < x || city.x - 125 >= x + size || city.z + 125 < z || city.z - 125 >= z + size) continue;
+    for (let iz = -3; iz <= 3; iz++) {
+      for (let ix = -3; ix <= 3; ix++) {
+        const px = city.x + ix * 31 + randomAt(ix, iz, seed) * 7;
+        const pz = city.z + iz * 31 + randomAt(iz, ix, seed ^ 919) * 7;
+        if (px < x || px >= x + size || pz < z || pz >= z + size) continue;
+        const t = sample(px, pz);
+        if (t.waterLevel !== null || t.roadDistance < 11) continue;
+        const roll = randomAt(ix, iz, seed ^ 9001);
+        const pigment = color(0.25 + roll * 0.13, 0.23 + roll * 0.10, 0.20 + roll * 0.08);
+        output.push(px, t.height - 0.4, pz, 3 + roll ** 2 * 15, 3.5 + roll * 5, 5 + roll * 6, 0, pigment + 16777216);
+      }
+    }
+  }
+  return Float32Array.from(output);
+}
+
+function build(t) {
+  const { x, z, size } = t;
+  const step = size / GRID;
+  const buffer = new ArrayBuffer(STRIDE * STRIDE * 8);
+  const pixels = new Uint32Array(buffer);
+  const heights = new Float32Array(buffer);
+  let low = Infinity;
+  let high = -Infinity;
+  for (let row = 0; row < STRIDE; row++) {
+    for (let col = 0; col < STRIDE; col++) {
+      const px = x + col * step;
+      const pz = z + row * step;
+      const terrain = sample(px, pz);
+      const water = terrain.waterLevel !== null;
+      const height = water ? terrain.waterLevel : terrain.height;
+      const upland = smooth(terrain.upland);
+      const wash = clamp(terrain.wash + terrain.gravelBar * 0.4);
+      const green = clamp(terrain.shore * 0.65 + terrain.meadow * 0.55 + (terrain.riverBank ?? 0) * 0.4);
+      const variation = 0.92 + 0.14 * randomAt(Math.floor(px / 17), Math.floor(pz / 17), seed);
+      const roadLimit = terrain.street?.half ?? ROAD_HALF_WIDTH;
+      const road = water ? 0 : 1 - smooth((terrain.roadDistance - roadLimit * 0.75) / (step * 0.7 + 1));
+      const r = mix(mix(0.39 - 0.10 * upland + 0.04 * wash, 0.15, green) * variation, 0.085, road);
+      const g = mix(mix(0.28 - 0.07 * upland + 0.03 * wash, 0.22, green) * variation, 0.083, road);
+      const b = mix(mix(0.18 + 0.015 * upland + 0.025 * wash, 0.095, green) * variation, 0.078, road);
+      const i = (row * STRIDE + col) * 2;
+      heights[i] = height;
+      pixels[i + 1] = water ? color(0.037, 0.15, 0.165) | 0xff000000 : color(r, g, b);
+      low = Math.min(low, height);
+      high = Math.max(high, height);
+    }
+  }
+  const props = detail(x, z, size);
+  self.postMessage({ type: 'tile', ...t, low, high, buffer, props }, [buffer, props.buffer]);
+}
+
+self.onmessage = ({ data }) => {
+  if (data.type === 'init') {
+    seed = data.seed;
+    world = createWorldDefinition(seed);
+    settlements = worldCities(world);
+    const home = worldAtRegion(2.55, 3.15, seed);
+    const city = settlements[0];
+    self.postMessage({
+      type: 'ready', home,
+      city: city && { x: city.x, z: city.z, name: city.name },
+      from: worldAtRegion(1.05, 2.7, seed), to: worldAtRegion(1.05, 0.48, seed),
+    });
+  } else {
+    try {
+      build(data.tile);
+    } catch (error) {
+      self.postMessage({ type: 'error', key: data.tile.key, message: error.message });
+    }
+  }
+};

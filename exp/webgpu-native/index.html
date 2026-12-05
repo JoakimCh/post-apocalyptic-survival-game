@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1a201d">
+  <title>Wasteland Explorer · Native WebGPU</title>
+  <link rel="stylesheet" href="./style.css?v=native-1">
+</head>
+<body>
+  <canvas id="world" aria-label="Interactive wasteland" tabindex="0"></canvas>
+  <header>
+    <details id="menu">
+      <summary>Explore</summary>
+      <section aria-label="Explorer controls">
+        <label>Terrain distance
+          <select id="distance">
+            <option value="1024">1,024 m</option>
+            <option value="1792" selected>1,792 m</option>
+            <option value="3072">3,072 m</option>
+            <option value="4096">4,096 m</option>
+          </select>
+        </label>
+        <label>Object distance
+          <select id="objects">
+            <option value="0">Off</option>
+            <option value="160" selected>160 m</option>
+            <option value="512">512 m</option>
+            <option value="1024">1,024 m</option>
+          </select>
+        </label>
+        <label>Render scale
+          <select id="scale">
+            <option value="0.55">55%</option>
+            <option value="0.7">70%</option>
+            <option value="0.825" selected>82.5%</option>
+            <option value="0.85">85%</option>
+            <option value="1">100%</option>
+            <option value="1.25">125%</option>
+            <option value="1.5">150%</option>
+          </select>
+        </label>
+        <label>Terrain detail
+          <select id="detail">
+            <option value="0.37">Low</option>
+            <option value="0.57" selected>Balanced</option>
+            <option value="0.82">High</option>
+          </select>
+        </label>
+        <label>Hour <input id="hour" type="range" min="0" max="23.99" step="0.05" value="12"></label>
+        <label>Seed <input id="seed" type="number" step="1" value="20261201"></label>
+        <div class="actions">
+          <button id="walk" type="button">Walk</button>
+          <button id="home" type="button">Return home</button>
+          <button id="city" type="button" disabled>Go to city</button>
+          <button id="share" type="button">Copy view link</button>
+        </div>
+        <div class="actions">
+          <button id="flight" type="button">Benchmark flight</button>
+          <button id="still" type="button">Benchmark this view</button>
+        </div>
+        <p class="help">WASD to move, drag to look, Space / Ctrl to change altitude, Shift to speed up, F to fly or walk.</p>
+        <a href="../webgpu/">Three.js experiment</a>
+      </section>
+    </details>
+    <output id="hud" aria-live="off">Starting native WebGPU…</output>
+  </header>
+  <div id="touch" aria-label="Touch movement">
+    <button type="button" id="stick" aria-label="Drag to move"><span></span></button>
+    <div class="altitude"><button type="button" id="rise" aria-label="Fly up">↑</button><button type="button" id="sink" aria-label="Fly down">↓</button></div>
+  </div>
+  <div id="error" role="alert" hidden>
+    <p id="error-message"></p>
+    <a href="../webgpu/?renderer=node-webgl2">Open the WebGL 2 experiment</a>
+  </div>
+  <dialog id="result">
+    <h1>Benchmark</h1>
+    <p id="result-status" role="status"></p>
+    <textarea id="report" aria-label="Benchmark report" readonly hidden></textarea>
+    <div class="actions">
+      <button id="copy" type="button" hidden>Copy report</button>
+      <button id="close" type="button">Stop</button>
+    </div>
+  </dialog>
+  <script type="module" src="./main.js?v=native-1"></script>
+</body>
+</html>
