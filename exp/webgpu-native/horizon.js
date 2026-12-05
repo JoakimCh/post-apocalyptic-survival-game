@@ -1,8 +1,5 @@
-export const HORIZON_DISTANCE = 16000;
-export const HORIZON_STEP = 256;
-const ANCHOR_STEP = 2048;
-const HALF_WIDTH = 18432;
-export const HORIZON_STRIDE = HALF_WIDTH * 2 / HORIZON_STEP + 1;
+const HALF_CELLS = 72;
+export const HORIZON_STRIDE = HALF_CELLS * 2 + 1;
 
 export function horizonIndices() {
   const indices = new Uint16Array((HORIZON_STRIDE - 1) ** 2 * 6);
@@ -24,17 +21,20 @@ export class HorizonStream {
     this.upload = upload;
   }
 
-  update(camera, enabled, hasGround) {
-    if (!enabled) {
+  update(camera, distance, hasGround) {
+    if (!distance) {
       this.worker?.terminate();
       this.worker = this.pending = null;
       this.failed = false;
       return null;
     }
-    const x = Math.round(camera.x / ANCHOR_STEP) * ANCHOR_STEP;
-    const z = Math.round(camera.z / ANCHOR_STEP) * ANCHOR_STEP;
+    const step = Math.ceil(distance / 62.5);
+    const anchor = step * 8;
+    const half = HALF_CELLS * step;
+    const x = Math.round(camera.x / anchor) * anchor;
+    const z = Math.round(camera.z / anchor) * anchor;
     const resident = this.resident;
-    if (hasGround && !this.failed && !this.pending && (resident?.x !== x || resident?.z !== z)) {
+    if (hasGround && !this.failed && !this.pending && (resident?.x !== x || resident?.z !== z || resident.distance !== distance)) {
       const fail = error => {
         console.warn('Mountain horizon could not be generated', error);
         this.worker?.terminate();
@@ -43,24 +43,23 @@ export class HorizonStream {
       };
       try {
         if (!this.worker) {
-          const worker = new Worker(new URL('./horizon-worker.js?v=native-7', import.meta.url), { type: 'module' });
+          const worker = new Worker(new URL('./horizon-worker.js?v=native-8', import.meta.url), { type: 'module' });
           this.worker = worker;
           worker.onmessage = ({ data }) => {
-            this.resident = { x: data.x, z: data.z, left: data.left, top: data.top };
+            this.resident = this.pending;
             this.upload(data.heights);
             this.pending = null;
           };
           worker.onerror = fail;
         }
-        this.pending = { x, z };
-        this.worker.postMessage({ x, z, left: x - HALF_WIDTH, top: z - HALF_WIDTH, seed: this.seed });
+        this.pending = { x, z, left: x - half, top: z - half, step, distance, margin: half - distance };
+        this.worker.postMessage({ ...this.pending, seed: this.seed });
       } catch (error) {
         fail(error);
       }
     }
     // Keep the old window visible during ordinary movement while the next one streams in.
-    const margin = HALF_WIDTH - HORIZON_DISTANCE;
-    return resident && Math.abs(camera.x - resident.x) <= margin
-      && Math.abs(camera.z - resident.z) <= margin ? resident : null;
+    return resident && Math.abs(camera.x - resident.x) <= resident.margin
+      && Math.abs(camera.z - resident.z) <= resident.margin ? resident : null;
   }
 }

@@ -4,9 +4,10 @@
 It uses the same Mosaic seed and terrain generator as the main game, with its own
 terrain stream, controls, render pipelines, and qualitative art choices.
 
-- **Explore** has distance and resolution controls, time of day, seed, a city
-  jump, and links to shared views. The browser saves changes to graphics settings.
-  Settings specified in a shared view take precedence when you open that link.
+- **Explore → World** has time of day, seed, a city jump, and links to shared
+  views. **Explore → Graphics** has distance sliders, render settings, and
+  benchmarks. The browser saves changes to graphics settings. Settings
+  specified in a shared view take precedence when you open that link.
   Fly or walk with keyboard, touch, or gamepad.
   The walker follows the rendered terrain and stops at simplified ruin footprints.
 - **Benchmark flight** follows the original Mosaic flight's seed coordinates,
@@ -23,9 +24,10 @@ terrain stream, controls, render pipelines, and qualitative art choices.
 
 ## Mountain horizon
 
-**Mountain horizon** defaults to **16 km**. It draws distant ridgelines from
-the same seeded terrain, independently of **Terrain distance**. A separate
-worker samples heights every 256 m and reuses overlapping samples as the window
+**Mountain horizon** defaults to **16 km** and goes up to **32 km**. It draws
+distant ridgelines from the same seeded terrain, independently of **Terrain
+distance**. A separate worker scales the sample spacing with the selected range
+(256 m at 16 km and 512 m at 32 km) and reuses overlapping samples as the window
 moves. The layer uses one indexed draw, with simple lighting and atmospheric
 haze. The benchmark waits for the horizon when enabled and reports any frames
 where its window was unavailable.
@@ -40,7 +42,8 @@ terrain shader. The original game's repeating sand, gravel, rock, and scrub
 pattern adds near-ground texture with a mip chain for grazing views. It is
 sampled once in the nearby terrain shader. Distant terrain keeps its baked colors.
 Both settings use the same terrain draw. **Ground texture distance** defaults
-to **200 m** and sets where fine sand, gravel, and rock texture fades out.
+to **200 m** and sets where fine sand, gravel, and rock texture fades out, up to
+**800 m**.
 **Off** keeps the baked terrain color, distance haze, and detailed road material.
 
 [Open the matched road-level view](https://joakimch.github.io/post-apocalyptic-survival-game/exp/webgpu-native/?x=1092.52&z=2185.62&y=34.67&yaw=0.1386&pitch=-0.12&distance=1792&objects=512&detail=0.82&scale=0.825&surface=textured).
@@ -52,8 +55,10 @@ trees, and open-walled ruins. The GPU chooses a mesh by projected size and
 distance. Distant trees and cacti keep cheap crossed silhouettes, and smaller
 objects use simple proxies. **Sketch** uses a single simplified prop draw at
 the same placements. **Detailed object distance** defaults to **140 m**, with
-large ruins eligible up to **245 m**. Projected size still governs whether a
-nearby object needs its full mesh.
+large ruins eligible up to **245 m** at that default. The detailed distance
+slider reaches **640 m**. Projected size still governs whether an object needs
+its full mesh. Object distances above **1,024 m** also display sparse large
+vegetation, boulders, and ruins on coarse terrain.
 
 **Contact shadows** is independent of the mesh setting. It adds one blended
 indirect draw for nearby props. The shadow vertices sample the same tile
@@ -66,12 +71,15 @@ while keeping vegetation fixed. The report records both choices.
 ## Rendering and streaming
 
 Workers reuse the existing seeded world and generate height and surface samples
-in hierarchical tiles. A fixed-size atlas holds 224 packed layers. Each sample
-uses eight bytes. The renderer draws a shared indexed grid with a tile instance
-per visible patch. It uploads only changed layers. Parents cover the terrain
-until all four children are ready. Skirts cover edges where different levels
-meet. The stream fills the entire coarse ring before refinements or prefetches.
-Coverage tiles use a cheaper sampling grid to reach that state faster.
+in hierarchical tiles. The 8,192 m maximum terrain distance fits in a 480-slot
+texture atlas. Each height and color sample uses eight bytes. The renderer
+draws a shared indexed grid with a tile instance per visible patch and uploads
+only changed slots. Coverage starts in 1,024 m squares with 128 m sample
+spacing. A parent stays visible until its four children are ready. Each split
+halves the tile width, down to 64 m tiles with 4 m sample spacing. The Terrain
+detail setting controls how early splits are requested. Skirts cover edges
+where different levels meet. The stream fills the entire coarse ring before
+refinements or prefetches.
 During flight, the streamer batches camera position updates into 16 m cells.
 When the camera stops it checks the exact position once so tiles that crossed
 a detail threshold within the last cell still refine.

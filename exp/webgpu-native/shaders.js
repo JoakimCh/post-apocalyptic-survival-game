@@ -1,4 +1,5 @@
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-7';
+import { ATLAS_COLUMNS, STRIDE } from './tiles.js?v=native-8';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-8';
 
 const camera = /* wgsl */ `
 struct View {
@@ -46,13 +47,19 @@ struct VertexOut {
 }
 `;
 
-const terrainGrid = /* wgsl */ `
-@group(1) @binding(0) var heights: texture_2d_array<u32>;
+const atlasAddress = /* wgsl */ `
+fn atlasAddress(uv: vec2i, slot: i32) -> vec2i {
+  return uv + vec2i(slot % ${ATLAS_COLUMNS}, slot / ${ATLAS_COLUMNS}) * ${STRIDE};
+}
+`;
+
+const terrainGrid = atlasAddress + /* wgsl */ `
+@group(1) @binding(0) var heights: texture_2d<u32>;
 struct Tile {
   @location(1) origin: vec4f,
 }
 fn heightAt(uv: vec2i, layer: i32) -> f32 {
-  return bitcast<f32>(textureLoad(heights, clamp(uv, vec2i(0), vec2i(16)), layer, 0).x);
+  return bitcast<f32>(textureLoad(heights, atlasAddress(clamp(uv, vec2i(0), vec2i(16)), layer), 0).x);
 }
 struct GroundVertex {
   world: vec3f,
@@ -63,7 +70,7 @@ struct GroundVertex {
 fn groundVertex(coord: vec4u, instance: Tile) -> GroundVertex {
   let grid = vec2i(coord.xy);
   let layer = i32(instance.origin.w);
-  let data = textureLoad(heights, grid, layer, 0);
+  let data = textureLoad(heights, atlasAddress(grid, layer), 0);
   let step = instance.origin.z / 16.0;
   let xz = instance.origin.xy + vec2f(grid) * step;
   let y = bitcast<f32>(data.x) - f32(coord.z) * max(9.0, step * 2.0);
@@ -88,7 +95,7 @@ export const terrain = camera + terrainGrid + /* wgsl */ `
 `;
 
 export const texturedTerrain = camera + terrainGrid + /* wgsl */ `
-@group(1) @binding(1) var materials: texture_2d_array<u32>;
+@group(1) @binding(1) var materials: texture_2d<u32>;
 @group(1) @binding(2) var pattern: texture_2d<f32>;
 @group(1) @binding(3) var patternSampler: sampler;
 override materialLimit: f32;
@@ -127,7 +134,7 @@ struct SurfaceOut {
   // Skirts use the same top material, so detail cannot draw a seam between neighboring tiles.
   out.canShade = select(0u, 1u, instance.origin.z <= materialLimit);
   if (out.canShade == 1u) {
-    let data = textureLoad(materials, vec2i(coord.xy), i32(instance.origin.w), 0);
+    let data = textureLoad(materials, atlasAddress(vec2i(coord.xy), i32(instance.origin.w)), 0);
     let flags = data.z >> 20u;
     out.ground = vec4f(mix(rgb(data.w), rockTint, rockWeight), f32(data.w >> 24u) / 255.0);
     out.routes = vec4f(bitcast<f32>(data.x), bitcast<f32>(data.y),
@@ -160,13 +167,22 @@ fn line(distance: f32, width: f32, aa: f32) -> f32 {
   let roadHalf = select(4.2, in.street.y, city);
   let roadAA = clamp(fwidth(cross) * 0.65, 0.045, 0.75);
   let range = in.lighting.z;
-  if (in.canShade == 0u || range > 780.0 || in.lighting.w > 0.5) {
+  let groundTextureRange = view.quality.x;
+  let groundTextured = range < groundTextureRange;
+  if (in.lighting.w > 0.5) { return displayColor(in.baked); }
+  if (in.canShade == 0u || range > 780.0) {
+    // Far tiles need only the grain and their baked color, without a road material lookup.
+    if (groundTextureRange > 400.0 && groundTextured) {
+      let grain = textureSampleGrad(pattern, patternSampler, grainUV, du, dv);
+      let grit = mix(mix(grain.r, grain.g, 0.35), grain.b, stone);
+      let fade = (1.0 - smoothstep(groundTextureRange * 0.22, groundTextureRange, range))
+        * (1.0 - in.lighting.y);
+      return displayColor(in.baked * (1.0 + (grit - 0.50) * 1.18 * fade));
+    }
     return displayColor(in.baked);
   }
   let open = city || min(edges.x, edges.y) < 9999.0;
   let nearRoad = open && abs(cross) < roadHalf + 2.0;
-  let groundTextureRange = view.quality.x;
-  let groundTextured = range < groundTextureRange;
   // Keep the asphalt grain independent of the ground texture control.
   let roadTextured = nearRoad && range <= 205.0;
   var grain = vec4f(0.5);
@@ -331,16 +347,16 @@ export const detailedProps = camera + propData + /* wgsl */ `
 }
 `;
 
-export const contactShadows = camera + propData + /* wgsl */ `
+export const contactShadows = camera + propData + atlasAddress + /* wgsl */ `
 @group(1) @binding(1) var<storage, read> shown: array<u32>;
-@group(2) @binding(0) var heights: texture_2d_array<u32>;
+@group(2) @binding(0) var heights: texture_2d<u32>;
 struct ShadowOut {
   @builtin(position) position: vec4f,
   @location(0) uv: vec2f,
   @location(1) opacity: f32,
 }
 fn heightAt(at: vec2i, layer: i32) -> f32 {
-  return bitcast<f32>(textureLoad(heights, at, layer, 0).x);
+  return bitcast<f32>(textureLoad(heights, atlasAddress(at, layer), 0).x);
 }
 fn groundHeight(xz: vec2f, tile: vec4f) -> f32 {
   let uv = clamp((xz - tile.xy) / tile.z * 16.0, vec2f(0.0), vec2f(16.0));

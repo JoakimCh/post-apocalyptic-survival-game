@@ -2,7 +2,8 @@ export const GRID = 16;
 export const STRIDE = GRID + 1;
 export const ROOT = 1024;
 export const MIN_TILE = 64;
-export const MAX_TILES = 224;
+export const ATLAS_COLUMNS = 24;
+export const MAX_TILES = ATLAS_COLUMNS * 20;
 
 const key = (x, z, size) => `${size}/${x}/${z}`;
 export const tile = (x, z, size) => ({ x, z, size, key: key(x, z, size) });

@@ -15,8 +15,8 @@ test('one horizon window covers the camera while a neighboring window loads', t 
 
   const uploads = [];
   const horizon = new HorizonStream(412, data => uploads.push(data));
-  const at = (x, enabled = true, hasGround = true) => horizon.update({ x, z: 0 }, enabled, hasGround);
-  assert.equal(at(0, true, false), null);
+  const at = (x, distance = 16000, hasGround = true) => horizon.update({ x, z: 0 }, distance, hasGround);
+  assert.equal(at(0, 16000, false), null);
   assert.equal(workers.length, 0);
   assert.equal(at(0), null);
   const [worker] = workers;
@@ -31,10 +31,14 @@ test('one horizon window covers the camera while a neighboring window loads', t 
   assert.equal(worker.request.x, 2048);
   worker.deliver(samples);
   assert.equal(at(2200).x, 2048);
-  assert.equal(at(2200, false), null);
+  assert.equal(at(2200, 0), null);
   assert.equal(worker.terminated, true);
   assert.equal(at(2200).x, 2048);
   assert.equal(workers.length, 1);
+  assert.equal(at(2200, 32000).distance, 16000);
+  assert.equal(workers[1].request.step, 512);
+  workers[1].deliver(samples);
+  assert.equal(at(2200, 32000).distance, 32000);
 });
 
 test('horizon topology fits one 16-bit indexed draw', () => {

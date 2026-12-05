@@ -17,17 +17,21 @@ test('coarse terrain remains visible until the four children are available', () 
   assert.equal(after.gaps, before.gaps);
 });
 
-test('the largest quality preset can refine within the atlas capacity', () => {
-  const view = { x: -1, z: 1000, fx: 0.71, fz: 0.71 };
-  const active = new Map();
-  let plan;
-  do {
-    plan = makePlan(view, 4096, 0.82, active);
-    for (const t of plan.requested.values()) active.set(t.key, t);
-    assert.ok(active.size < MAX_TILES);
-  } while (plan.requested.size);
-  assert.equal(plan.gaps, 0);
-  assert.equal(plan.refinements, 0);
+test('maximum terrain distance and detail refine within the atlas capacity', () => {
+  for (const x of [0, 128, 384, 512, 896, 1023]) {
+    for (const z of [0, 128, 384, 512, 896, 1023]) {
+      const view = { x, z, fx: 0.71, fz: 0.71 };
+      const active = new Map();
+      let plan;
+      do {
+        plan = makePlan(view, 8192, 0.82, active);
+        for (const t of plan.requested.values()) active.set(t.key, t);
+        assert.ok(active.size < MAX_TILES);
+      } while (plan.requested.size);
+      assert.equal(plan.gaps, 0);
+      assert.equal(plan.refinements, 0);
+    }
+  }
 });
 
 test('ground contact uses the same triangle split as the rendered grid', () => {

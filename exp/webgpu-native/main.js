@@ -1,8 +1,8 @@
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-7';
-import { createRenderer, cameraBasis } from './renderer.js?v=native-7';
-import { TerrainStream } from './stream.js?v=native-7';
-import { HorizonStream } from './horizon.js?v=native-7';
-import { setupInput } from './input.js?v=native-7';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-8';
+import { createRenderer, cameraBasis } from './renderer.js?v=native-8';
+import { TerrainStream } from './stream.js?v=native-8';
+import { HorizonStream } from './horizon.js?v=native-8';
+import { setupInput } from './input.js?v=native-8';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../../src/benchmark.js?v=rails-1';
 
 const $ = id => document.getElementById(id);
@@ -12,8 +12,44 @@ const seed = params.has('seed') && Number.isInteger(seedParam) ? seedParam | 0 :
 const canvas = $('world');
 const hud = $('hud');
 const dialog = $('result');
+const build = new URL(import.meta.url).searchParams.get('v') ?? 'local';
+$('build').textContent = build.replace(/^native-/, 'Build ');
+
+const tabs = [...$('menu').querySelectorAll('[role="tab"]')];
+function showPanel(selected) {
+  for (const tab of tabs) {
+    const active = tab === selected;
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+    $(tab.getAttribute('aria-controls')).hidden = !active;
+  }
+}
+for (const tab of tabs) {
+  tab.addEventListener('click', () => showPanel(tab));
+  tab.addEventListener('keydown', event => {
+    const index = tabs.indexOf(tab);
+    const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: tabs.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const selected = tabs[(next + tabs.length) % tabs.length];
+    showPanel(selected);
+    selected.focus();
+  });
+}
+
 const graphics = ['distance', 'horizon', 'objects', 'scale', 'detail', 'surface', 'groundTexture', 'props', 'propDetail', 'shadows'];
 const controls = [...graphics, 'hour'];
+const distanceSliders = new Map([...document.querySelectorAll('[data-metres]')]
+  .map(control => [control.id, control.dataset.metres.split(' ')]));
+const controlValue = id => distanceSliders.get(id)?.[$(id).value] ?? $(id).value;
+const number = new Intl.NumberFormat();
+function labelDistance(id) {
+  const metres = Number(controlValue(id));
+  const text = metres === 0 ? 'Off' : metres >= 1000 && metres % 1000 === 0
+    ? `${number.format(metres / 1000)} km` : `${number.format(metres)} m`;
+  $(id + '-value').textContent = text;
+  $(id).setAttribute('aria-valuetext', text);
+}
 const graphicsKey = 'wasteland-native-graphics-v1';
 let preferences = {};
 try {
@@ -24,10 +60,14 @@ try {
 }
 for (const id of graphics) {
   const control = $(id);
-  const valid = choice => [...control.options].some(option => option.value === choice);
-  const linked = params.get(id);
-  if (valid(linked)) control.value = linked;
-  else if (valid(preferences[id])) control.value = preferences[id];
+  const stops = distanceSliders.get(id);
+  const choices = stops ?? [...control.options].map(option => option.value);
+  const choice = [params.get(id), preferences[id]].find(value => choices.includes(value));
+  if (choice !== undefined) control.value = stops ? String(stops.indexOf(choice)) : choice;
+  if (stops) {
+    labelDistance(id);
+    control.addEventListener('input', () => labelDistance(id));
+  }
 }
 if (params.has('hour')) $('hour').value = params.get('hour');
 $('seed').value = seed;
@@ -35,7 +75,7 @@ $('seed').addEventListener('change', () => {
   const url = new URL(location.href);
   url.search = '';
   url.searchParams.set('seed', String(Number($('seed').value) | 0));
-  for (const id of controls) url.searchParams.set(id, $(id).value);
+  for (const id of controls) url.searchParams.set(id, controlValue(id));
   location.assign(url);
 });
 
@@ -56,7 +96,7 @@ const view = {
   yaw: getNumber('yaw', 0.4), pitch: Math.max(-1.45, Math.min(1.45, getNumber('pitch', -0.20))),
 };
 const numericOptions = new Set(['distance', 'horizon', 'objects', 'scale', 'detail', 'hour', 'groundTexture', 'propDetail']);
-const optionValue = id => numericOptions.has(id) ? Number($(id).value) : $(id).value;
+const optionValue = id => numericOptions.has(id) ? Number(controlValue(id)) : controlValue(id);
 const options = {};
 function syncControls() {
   for (const id of controls) options[id] = optionValue(id);
@@ -66,9 +106,9 @@ function syncControls() {
 syncControls();
 $('hour').addEventListener('input', syncControls);
 for (const id of graphics) {
-  $(id).addEventListener('input', () => {
+  $(id).addEventListener(distanceSliders.has(id) ? 'change' : 'input', () => {
     syncControls();
-    const choice = $(id).value;
+    const choice = controlValue(id);
     preferences[id] = choice;
     try {
       localStorage.setItem(graphicsKey, JSON.stringify(preferences));
@@ -108,7 +148,7 @@ $('city').addEventListener('click', () => { if (metadata?.city) move(metadata.ci
 $('share').addEventListener('click', async () => {
   const url = new URL(location.href);
   url.searchParams.set('seed', seed);
-  controls.forEach(id => url.searchParams.set(id, $(id).value));
+  controls.forEach(id => url.searchParams.set(id, controlValue(id)));
   Object.entries(view).forEach(([key, value]) => url.searchParams.set(key, value.toFixed(4)));
   try {
     await navigator.clipboard.writeText(url.href);
@@ -125,7 +165,7 @@ function begin(kind) {
   const previous = { ...view };
   const settings = {
     route: kind === 'flight' ? 'Mosaic flight v1' : 'Stationary view',
-    experiment: 'native-webgpu-7', renderer: 'native-webgpu',
+    experiment: build.replace(/^native-/, 'native-webgpu-'), renderer: 'native-webgpu',
     adapter: lastMetrics.adapterMode, seed, time: kind === 'flight' ? 12 : options.hour,
     terrainMetres: options.distance, mountainHorizonMetres: options.horizon, objectMetres: options.objects,
     terrainDetail: $('detail').selectedOptions[0].textContent, surface: options.surface,
@@ -247,7 +287,7 @@ try {
     }
 
     const renderOptions = { ...options, hour: capture?.settings.time ?? options.hour };
-    const mountainWindow = horizon.update(view, options.horizon > 0, ground !== null && plan.gaps === 0);
+    const mountainWindow = horizon.update(view, options.horizon, ground !== null && plan.gaps === 0);
     let metrics;
     try {
       metrics = renderer.render(view, renderOptions, plan, now / 1000, mountainWindow);
@@ -257,7 +297,7 @@ try {
     }
     lastMetrics = { ...metrics, adapterMode: renderer.adapterMode };
     frameCount++;
-    const horizonStatus = options.horizon === 0 || mountainWindow ? ''
+    const horizonStatus = options.horizon === 0 || mountainWindow?.distance === options.horizon ? ''
       : horizon.failed ? ' · horizon unavailable' : ' · loading horizon';
     if (now - hudStart > 500) {
       const fps = Math.round(frameCount * 1000 / (now - hudStart));
@@ -272,7 +312,7 @@ try {
       const pending = stream.pending.size + stream.inbox.length;
       const readiness = benchmarkReadiness(capture.kind, plan, ground !== null, pending,
         capture.coverageSince === null ? 0 : now - capture.coverageSince);
-      const waitingForHorizon = options.horizon > 0 && !mountainWindow;
+      const waitingForHorizon = options.horizon > 0 && mountainWindow?.distance !== options.horizon;
       if (!capture.run) {
         if (waitingForHorizon && horizon.failed) {
           finish();

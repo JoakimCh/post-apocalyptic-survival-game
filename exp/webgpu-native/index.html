@@ -5,36 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a201d">
   <title>Wasteland Explorer · Native WebGPU</title>
-  <link rel="stylesheet" href="./style.css?v=native-7">
+  <link rel="stylesheet" href="./style.css?v=native-8">
 </head>
 <body>
   <canvas id="world" aria-label="Interactive wasteland" tabindex="0"></canvas>
   <header>
     <details id="menu">
-      <summary>Explore</summary>
-      <section aria-label="Explorer controls">
-        <label>Terrain distance
-          <select id="distance">
-            <option value="1024">1,024 m</option>
-            <option value="1792" selected>1,792 m</option>
-            <option value="3072">3,072 m</option>
-            <option value="4096">4,096 m</option>
-          </select>
-        </label>
-        <label>Mountain horizon
-          <select id="horizon" title="Draw distant mountain silhouettes beyond the streamed terrain.">
-            <option value="0">Off</option>
-            <option value="16000" selected>16 km</option>
-          </select>
-        </label>
-        <label>Object distance
-          <select id="objects">
-            <option value="0">Off</option>
-            <option value="160" selected>160 m</option>
-            <option value="512">512 m</option>
-            <option value="1024">1,024 m</option>
-          </select>
-        </label>
+      <summary>Explore <small id="build"></small></summary>
+      <div class="tabs" role="tablist" aria-label="Explorer menu">
+        <button type="button" role="tab" id="explore-tab" aria-selected="true" aria-controls="explore-panel">World</button>
+        <button type="button" role="tab" id="graphics-tab" aria-selected="false" aria-controls="graphics-panel" tabindex="-1">Graphics</button>
+      </div>
+      <section id="graphics-panel" role="tabpanel" aria-labelledby="graphics-tab" hidden>
+        <div class="distance-control">
+          <label for="distance">Terrain distance</label>
+          <span class="distance-value" id="distance-value" aria-hidden="true"></span>
+          <input type="range" id="distance" min="0" max="7" step="1" value="1"
+            data-metres="1024 1792 3072 4096 5120 6144 7168 8192">
+        </div>
+        <div class="distance-control">
+          <label for="horizon">Mountain horizon</label>
+          <span class="distance-value" id="horizon-value" aria-hidden="true"></span>
+          <input type="range" id="horizon" min="0" max="5" step="1" value="3"
+            data-metres="0 8000 12000 16000 24000 32000" title="Distant mountain silhouettes beyond the streamed terrain.">
+        </div>
+        <div class="distance-control">
+          <label for="objects">Object distance</label>
+          <span class="distance-value" id="objects-value" aria-hidden="true"></span>
+          <input type="range" id="objects" min="0" max="8" step="1" value="1"
+            data-metres="0 160 256 384 512 768 1024 1536 2048">
+        </div>
         <label>Render scale
           <select id="scale">
             <option value="0.55">55%</option>
@@ -47,7 +47,7 @@
           </select>
         </label>
         <label>Terrain detail
-          <select id="detail">
+          <select id="detail" title="Higher settings refine tiles earlier as you approach.">
             <option value="0.37">Low</option>
             <option value="0.57" selected>Balanced</option>
             <option value="0.82">High</option>
@@ -59,34 +59,36 @@
             <option value="sketch">Sketch</option>
           </select>
         </label>
-        <label>Ground texture distance
-          <select id="groundTexture">
-            <option value="0">Off</option>
-            <option value="100">100 m</option>
-            <option value="200" selected>200 m</option>
-            <option value="400">400 m</option>
-          </select>
-        </label>
+        <div class="distance-control">
+          <label for="groundTexture">Ground texture distance</label>
+          <span class="distance-value" id="groundTexture-value" aria-hidden="true"></span>
+          <input type="range" id="groundTexture" min="0" max="8" step="1" value="4"
+            data-metres="0 50 100 150 200 300 400 600 800">
+        </div>
         <label>Vegetation and ruins
           <select id="props">
             <option value="detailed" selected>Detailed</option>
             <option value="sketch">Sketch</option>
           </select>
         </label>
-        <label>Detailed object distance
-          <select id="propDetail" title="Large ruins retain their detailed meshes farther away.">
-            <option value="80">80 m</option>
-            <option value="140" selected>140 m</option>
-            <option value="220">220 m</option>
-            <option value="320">320 m</option>
-          </select>
-        </label>
+        <div class="distance-control">
+          <label for="propDetail">Detailed object distance</label>
+          <span class="distance-value" id="propDetail-value" aria-hidden="true"></span>
+          <input type="range" id="propDetail" min="0" max="6" step="1" value="2"
+            data-metres="40 80 140 220 320 480 640" title="Large ruins can keep their detailed meshes farther away.">
+        </div>
         <label>Contact shadows
           <select id="shadows">
             <option value="on" selected>On</option>
             <option value="off">Off</option>
           </select>
         </label>
+        <div class="actions">
+          <button id="flight" type="button">Benchmark flight</button>
+          <button id="still" type="button">Benchmark this view</button>
+        </div>
+      </section>
+      <section id="explore-panel" role="tabpanel" aria-labelledby="explore-tab">
         <label>Hour <input id="hour" type="range" min="0" max="23.99" step="0.05" value="12"></label>
         <label>Seed <input id="seed" type="number" step="1" value="20261201"></label>
         <div class="actions">
@@ -94,10 +96,6 @@
           <button id="home" type="button">Return home</button>
           <button id="city" type="button" disabled>Go to city</button>
           <button id="share" type="button">Copy view link</button>
-        </div>
-        <div class="actions">
-          <button id="flight" type="button">Benchmark flight</button>
-          <button id="still" type="button">Benchmark this view</button>
         </div>
         <p class="help">WASD to move, drag to look, Space / Ctrl to change altitude, Shift to speed up, F to fly or walk.</p>
         <a href="../webgpu/">Three.js experiment</a>
@@ -122,6 +120,6 @@
       <button id="close" type="button">Stop</button>
     </div>
   </dialog>
-  <script type="module" src="./main.js?v=native-7"></script>
+  <script type="module" src="./main.js?v=native-8"></script>
 </body>
 </html>

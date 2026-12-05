@@ -1,8 +1,8 @@
 import { terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../../src/terrain.js?v=rails-1';
 import { createWorldDefinition, worldCities } from '../../src/world-definition.js?v=rails-1';
-import { MATERIAL_TILE_LIMIT, packRoad } from './surface-data.js?v=native-7';
-import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-7';
-import { fillCoverageGrid, GRID, ROOT, sampleHeight, STRIDE } from './tiles.js?v=native-7';
+import { MATERIAL_TILE_LIMIT, packRoad } from './surface-data.js?v=native-8';
+import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-8';
+import { fillCoverageGrid, GRID, ROOT, sampleHeight, STRIDE } from './tiles.js?v=native-8';
 
 let seed;
 let world;
@@ -30,20 +30,23 @@ function sample(x, z) {
 
 function detail(tile) {
   const { x, z, size } = tile;
-  if (size > 256) return new Float32Array(0);
   const output = [];
-  for (let gz = z; gz < z + size; gz += 16) {
-    for (let gx = x; gx < x + size; gx += 16) {
+  const coarse = size > 256;
+  // Coarse patches use a small subset of the same world-space placements for long object ranges.
+  const spacing = coarse ? size / 8 : 16;
+  for (let gz = z; gz < z + size; gz += spacing) {
+    for (let gx = x; gx < x + size; gx += spacing) {
       const rnd = salt => saltedRandom(gx / 16, gz / 16, seed, salt);
       if (rnd(82) > 0.32) continue;
+      const roll = rnd(51);
+      const tone = rnd(64);
+      if (coarse && roll > 0.24 && (roll <= 0.76 || tone <= 0.89)) continue;
       const px = gx + rnd(14) * 16;
       const pz = gz + rnd(71) * 16;
       const t = sample(px, pz);
       if (t.waterLevel !== null || t.roadDistance < 7 || t.site > 0.55) continue;
       const green = t.shore > 0.25 || t.riverBank > 0.4 || t.meadow > 0.4;
-      const roll = rnd(51);
       const sizeRoll = rnd(93);
-      const tone = rnd(64);
       let type = PROP.SCRUB;
       let height = 0.58 + sizeRoll * 1.35;
       let radius = height * 0.56;
@@ -67,6 +70,7 @@ function detail(tile) {
         radius = height * 0.35;
         pigment = color(0.107 + tone * 0.05, 0.18 + tone * 0.09, 0.095);
       }
+      if (coarse && type !== PROP.TREE && type !== PROP.SNAG && (type !== PROP.ROCK || height < 1.8)) continue;
       const ground = sampleHeight(tile, px, pz);
       output.push(px, ground - 0.04, pz, height, radius, radius * 0.85,
         type * ANGLE_STRIDE + rnd(34) * 6.283, pigment);

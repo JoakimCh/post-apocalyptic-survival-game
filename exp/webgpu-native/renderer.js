@@ -1,11 +1,11 @@
-import { gridGeometry, STRIDE, MAX_TILES, distanceToTile } from './tiles.js?v=native-7';
-import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-7';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, MAX_TILES, distanceToTile } from './tiles.js?v=native-8';
+import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-8';
 
-import { MATERIAL_TILE_LIMIT, patternLevels } from './surface-data.js?v=native-7';
+import { MATERIAL_TILE_LIMIT, patternLevels } from './surface-data.js?v=native-8';
 
-import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-7';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-8';
 
-import { HORIZON_STEP, HORIZON_STRIDE, horizonIndices } from './horizon.js?v=native-7';
+import { HORIZON_STRIDE, horizonIndices } from './horizon.js?v=native-8';
 
 const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PROP_WORDS = 12;
@@ -66,12 +66,13 @@ export async function createRenderer(canvas, seed, onFailure) {
   device.queue.writeBuffer(index, 0, indices);
   const uniforms = makeBuffer(VIEW_WORDS * 4, GPUBufferUsage.UNIFORM, 'Frame view');
   const tileInstances = makeBuffer(MAX_TILES * 16, GPUBufferUsage.VERTEX, 'Visible tile slots');
+  const atlasSize = [STRIDE * ATLAS_COLUMNS, STRIDE * (MAX_TILES / ATLAS_COLUMNS)];
   const samples = device.createTexture({
-    size: [STRIDE, STRIDE, MAX_TILES], dimension: '2d', format: 'rg32uint',
+    size: atlasSize, format: 'rg32uint',
     usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING, label: 'Packed height and surface atlas',
   });
   const materials = device.createTexture({
-    size: [STRIDE, STRIDE, MAX_TILES], dimension: '2d', format: 'rgba32uint',
+    size: atlasSize, format: 'rgba32uint',
     usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING, label: 'Near terrain and road coordinates',
   });
   const levels = patternLevels(seed);
@@ -105,20 +106,20 @@ export async function createRenderer(canvas, seed, onFailure) {
     entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'unfilterable-float' } }],
   });
   const terrainLayout = device.createBindGroupLayout({
-    entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint', viewDimension: '2d-array' } }],
+    entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } }],
   });
   const terrainGroup = device.createBindGroup({
-    layout: terrainLayout, entries: [{ binding: 0, resource: samples.createView({ dimension: '2d-array' }) }],
+    layout: terrainLayout, entries: [{ binding: 0, resource: samples.createView() }],
   });
   const surfaceLayout = device.createBindGroupLayout({ entries: [
-    { binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint', viewDimension: '2d-array' } },
-    { binding: 1, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint', viewDimension: '2d-array' } },
+    { binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } },
+    { binding: 1, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } },
     { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
     { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
   ] });
   const surfaceGroup = device.createBindGroup({ layout: surfaceLayout, entries: [
-    { binding: 0, resource: samples.createView({ dimension: '2d-array' }) },
-    { binding: 1, resource: materials.createView({ dimension: '2d-array' }) },
+    { binding: 0, resource: samples.createView() },
+    { binding: 1, resource: materials.createView() },
     { binding: 2, resource: surfacePattern.createView() },
     { binding: 3, resource: patternSampler },
   ] });
@@ -216,9 +217,10 @@ export async function createRenderer(canvas, seed, onFailure) {
   let height = 0;
 
   function uploadTile(layer, data, material) {
-    device.queue.writeTexture({ texture: samples, origin: [0, 0, layer] }, data,
+    const origin = [layer % ATLAS_COLUMNS * STRIDE, Math.floor(layer / ATLAS_COLUMNS) * STRIDE];
+    device.queue.writeTexture({ texture: samples, origin }, data,
       { bytesPerRow: STRIDE * 8, rowsPerImage: STRIDE }, [STRIDE, STRIDE, 1]);
-    if (material) device.queue.writeTexture({ texture: materials, origin: [0, 0, layer] }, material,
+    if (material) device.queue.writeTexture({ texture: materials, origin }, material,
       { bytesPerRow: STRIDE * 16, rowsPerImage: STRIDE }, [STRIDE, STRIDE, 1]);
   }
 
@@ -235,7 +237,7 @@ export async function createRenderer(canvas, seed, onFailure) {
   }
 
   function stageProps(shown, camera, objects) {
-    const candidates = objects > 0 ? shown.filter(t => t.props.length
+    const candidates = objects > 0 ? shown.filter(t => t.props.length && (t.size <= 256 || objects > 1024)
       && distanceToTile(camera.x, camera.z, t) <= objects + 96) : [];
     const stamp = candidates.map(t => t.key + ':' + t.layer).sort().join(',');
     if (stamp === propStamp) return false;
@@ -306,8 +308,8 @@ export async function createRenderer(canvas, seed, onFailure) {
     frame.set([options.objects, propCount, FOCAL * height * 0.5, propSettings], 28);
     const propDetail = detailed ? options.propDetail : 0;
     const hasHorizon = Boolean(backdrop && mountainWindow && options.horizon);
-    frame.set([options.groundTexture, propDetail, options.distance, options.horizon], 32);
-    if (hasHorizon) frame.set([mountainWindow.left, mountainWindow.top, HORIZON_STEP, HORIZON_STRIDE], 36);
+    frame.set([options.groundTexture, propDetail, options.distance, mountainWindow?.distance ?? 0], 32);
+    if (hasHorizon) frame.set([mountainWindow.left, mountainWindow.top, HORIZON_STRIDE], 36);
     device.queue.writeBuffer(uniforms, 0, frame);
 
     const inView = plan.shown.filter(t => fitsView(t, camera, basis, aspect, options.distance));
