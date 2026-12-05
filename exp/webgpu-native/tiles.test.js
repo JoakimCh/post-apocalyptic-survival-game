@@ -79,3 +79,18 @@ test('coverage interpolation leaves exact samples intact and fills the render-gr
   assert.equal(heights[(STRIDE * 2 + 2) * 2], 12);
   assert.equal(colors[(STRIDE + 1) * 2 + 1], 0xff603020);
 });
+
+
+test('exact coverage samples survive interpolation beside skipped slopes', () => {
+  const data = new ArrayBuffer(STRIDE * STRIDE * 8);
+  const heights = new Float32Array(data);
+  const colors = new Uint32Array(data);
+  heights[0] = 12;
+  heights[4] = 18;
+  heights[2] = 45;
+  colors[3] = 0x173c43;
+  fillCoverageGrid(heights, colors, null, (x, z) => x === 1 && z === 0);
+  assert.equal(heights[2], 45);
+  assert.equal(colors[3], 0x173c43);
+  assert.equal(heights[STRIDE * 2], 6);
+});

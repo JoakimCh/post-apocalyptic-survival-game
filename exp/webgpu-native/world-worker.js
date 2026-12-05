@@ -1,8 +1,8 @@
-import { terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../../src/terrain.js?v=rails-1';
+import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../../src/terrain.js?v=rails-1';
 import { createWorldDefinition, worldCities } from '../../src/world-definition.js?v=rails-1';
-import { fillRoadMaterial, packRoad } from './surface-data.js?v=native-12';
-import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-12';
-import { fillCoverageGrid, GRID, ROOT, sampleHeight, STRIDE } from './tiles.js?v=native-12';
+import { fillRoadMaterial, packRoad } from './surface-data.js?v=native-13';
+import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-13';
+import { fillCoverageGrid, GRID, ROOT, sampleHeight, STRIDE } from './tiles.js?v=native-13';
 
 let seed;
 let world;
@@ -20,8 +20,8 @@ function sample(x, z) {
   let t = cache.get(key);
   if (!t) {
     const { height, upland, waterLevel, wash, shore, gravelBar, roadDistance, site, meadow,
-      street, riverBank, u, v, openU, openV } = terrainAt(x, z, seed, world);
-    t = { height, upland, waterLevel, wash, shore, gravelBar, roadDistance, site, meadow, street, riverBank, u, v, openU, openV };
+      street, riverBank, riverGravel, fan, bedEdge, u, v, openU, openV } = terrainAt(x, z, seed, world);
+    t = { height, upland, waterLevel, wash, shore, gravelBar, roadDistance, site, meadow, street, riverBank, riverGravel, fan, bedEdge, u, v, openU, openV };
     cache.set(key, t);
     if (cache.size > 24000) cache.delete(cache.keys().next().value);
   }
@@ -109,37 +109,71 @@ function build(t) {
   const delta = size === ROOT ? 2 : 1;
   let low = Infinity;
   let high = -Infinity;
+  const sampled = new Array(STRIDE ** 2);
+  const steep = new Uint8Array(STRIDE ** 2);
+  function take(col, row) {
+    const px = x + col * step;
+    const pz = z + row * step;
+    const terrain = sample(px, pz);
+    const index = row * STRIDE + col;
+    const height = terrain.waterLevel ?? terrain.height;
+    sampled[index] = terrain;
+    steep[index] = Number(terrain.upland > 0.20)
+      | Number(terrain.waterLevel !== null || terrain.riverBank > 0.20) << 1;
+    heights[index * 2] = height;
+    low = Math.min(low, height);
+    high = Math.max(high, height);
+  }
   for (let row = 0; row < STRIDE; row += delta) {
-    for (let col = 0; col < STRIDE; col += delta) {
+    for (let col = 0; col < STRIDE; col += delta) take(col, row);
+  }
+  if (delta === 2) {
+    // Spend exact 64 m samples where the coarse mesh would smear slopes and waterways.
+    // The decision at a shared border uses only the two anchors on that border.
+    fillCoverageGrid(heights, pixels, null, (col, row, a, b) => {
+      const hints = steep[a / 2] | steep[b / 2];
+      if ((hints & 2) === 0 && Math.abs(heights[a] - heights[b]) < ((hints & 1) ? 24 : 40)) return false;
+      take(col, row);
+      return true;
+    });
+  }
+  const pigment = [0, 0, 0];
+  const yAt = (col, row) => heights[(row * STRIDE + col) * 2];
+  for (let row = 0; row < STRIDE; row++) {
+    for (let col = 0; col < STRIDE; col++) {
+      const index = row * STRIDE + col;
+      const terrain = sampled[index];
+      if (!terrain) continue;
       const px = x + col * step;
       const pz = z + row * step;
-      const terrain = sample(px, pz);
+      const left = Math.max(0, col - 1), right = Math.min(GRID, col + 1);
+      const top = Math.max(0, row - 1), bottom = Math.min(GRID, row + 1);
+      const nx = (yAt(left, row) - yAt(right, row)) / (right - left);
+      const nz = (yAt(col, top) - yAt(col, bottom)) / (bottom - top);
+      const magnitude = Math.hypot(nx, step, nz);
       const water = terrain.waterLevel !== null;
-      const height = water ? terrain.waterLevel : terrain.height;
-      const upland = smooth(terrain.upland);
-      const wash = clamp(terrain.wash + terrain.gravelBar * 0.4);
-      const green = clamp(terrain.shore * 0.65 + terrain.meadow * 0.55 + (terrain.riverBank ?? 0) * 0.4);
-      const variation = 0.92 + 0.14 * randomAt(Math.floor(px / 17), Math.floor(pz / 17), seed);
+      const ground = water ? null : groundColor(px, pz, seed, terrain, step / magnitude,
+        pigment, 0, nx / magnitude, nz / magnitude);
       const roadLimit = terrain.street?.half ?? ROAD_HALF_WIDTH;
-      const road = water ? 0 : 1 - smooth((terrain.roadDistance - roadLimit * 0.75) / (step * 0.7 + 1));
-      const r = mix(0.39 - 0.10 * upland + 0.04 * wash, 0.15, green) * variation;
-      const g = mix(0.28 - 0.07 * upland + 0.03 * wash, 0.22, green) * variation;
-      const b = mix(0.18 + 0.015 * upland + 0.025 * wash, 0.095, green) * variation;
-      const i = (row * STRIDE + col) * 2;
-      heights[i] = height;
-      pixels[i + 1] = water ? color(0.037, 0.15, 0.165) | 0xff000000
-        : color(mix(r, 0.085, road), mix(g, 0.083, road), mix(b, 0.078, road));
-      const j = i * 2;
+      const road = water ? 0 : 1 - smooth((terrain.roadDistance - roadLimit * 0.75) / (Math.min(step, 22) * 0.7 + 1));
+      const i = index * 2;
+      const j = index * 4;
+      if (water) {
+        pixels[i + 1] = color(0.027, 0.135, 0.14) | 0xff000000;
+        material[j + 3] = pixels[i + 1];
+      } else {
+        const [r, g, b] = pigment;
+        pixels[i + 1] = color(mix(r, 0.085, road), mix(g, 0.083, road), mix(b, 0.078, road));
+        material[j + 3] = color(r, g, b) | Math.round(ground.scrub * 255) << 24;
+      }
       routes[j] = terrain.u * REGION_SIZE;
       routes[j + 1] = terrain.v * REGION_SIZE;
       material[j + 2] = packRoad(terrain);
-      material[j + 3] = color(r, g, b) | Math.round(green * 255) << 24;
-      low = Math.min(low, height);
-      high = Math.max(high, height);
     }
   }
   if (delta === 2) {
-    fillCoverageGrid(heights, pixels, (index, a, b) => fillRoadMaterial(material, routes, index, a, b));
+    fillCoverageGrid(heights, pixels, (index, a, b) => fillRoadMaterial(material, routes, index, a, b),
+      (col, row) => sampled[row * STRIDE + col] !== undefined);
   }
   const props = detail({ x, z, size, heights });
   self.postMessage({ type: 'tile', ...t, low, high, buffer, props, material }, [buffer, props.buffer, material.buffer]);

@@ -1,11 +1,11 @@
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, MAX_TILES, distanceToTile } from './tiles.js?v=native-12';
-import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-12';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, MAX_TILES, distanceToTile } from './tiles.js?v=native-13';
+import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-13';
 
-import { patternLevels } from './surface-data.js?v=native-12';
+import { patternLevels } from './surface-data.js?v=native-13';
 
-import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-12';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-13';
 
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-12';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-13';
 
 const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PROP_WORDS = 12;
@@ -318,14 +318,14 @@ export async function createRenderer(canvas, seed, onFailure) {
     const inView = plan.shown.filter(t => fitsView(t, camera, basis, aspect, options.distance));
     const nextTileStamp = inView.map(t => {
       const source = transitions.get(t.key);
-      return source ? `${t.key}:${t.layer}:${source.parent.layer}:${source.start}` : `${t.key}:${t.layer}`;
+      return source ? `${t.key}:${t.layer}:${source.parent.layer}:${source.parent.size}:${source.start}:${source.cutoff}` : `${t.key}:${t.layer}`;
     }).join(',');
     if (tileStamp !== nextTileStamp) {
       tileStamp = nextTileStamp;
       inView.forEach((t, i) => {
         const source = transitions.get(t.key);
         tiles.set([t.x, t.z, t.size, t.layer, source?.parent.size ?? 0,
-          source?.parent.layer ?? 0, source?.start ?? 0, 0], i * 8);
+          source?.parent.layer ?? 0, source?.start ?? -1, source?.cutoff ?? 0], i * 8);
       });
       if (inView.length) device.queue.writeBuffer(tileInstances, 0, tiles, 0, inView.length * 8);
     }

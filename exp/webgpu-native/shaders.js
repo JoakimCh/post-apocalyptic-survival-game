@@ -1,6 +1,6 @@
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-12';
-import { ATLAS_COLUMNS, STRIDE } from './tiles.js?v=native-12';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-12';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-13';
+import { ATLAS_COLUMNS, STRIDE } from './tiles.js?v=native-13';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-13';
 
 const camera = /* wgsl */ `
 struct View {
@@ -62,9 +62,24 @@ struct Tile {
   // Source tile width, atlas slot and start time. A zero width means no active blend.
   @location(2) morph: vec4f,
 }
-fn morphProgress(instance: Tile) -> f32 {
+fn morphProgress(instance: Tile, xz: vec2f) -> f32 {
   if (instance.morph.x == 0.0) { return 1.0; }
-  return smoothstep(0.0, ${MORPH_SECONDS}, view.eye.w - instance.morph.z);
+  var distanceBlend = 1.0;
+  let cutoff = instance.morph.w;
+  if (cutoff > 0.0) {
+    let band = clamp(cutoff * 0.26, 12.0, 180.0);
+    let parentSize = instance.morph.x;
+    let corner = floor(instance.origin.xy / parentSize) * parentSize;
+    let closest = clamp(view.eye.xz, corner, corner + parentSize);
+    let patchRange = distance(view.eye.xz, closest);
+    // Keep the transition spatial within the patch, but don't leave the far side stuck
+    // to the parent when a large tile is already well inside its refinement band.
+    let vertexOffset = clamp((distance(view.eye.xz, xz) - patchRange) * 0.18, 0.0, band * 0.55);
+    distanceBlend = 1.0 - smoothstep(cutoff - band, cutoff, patchRange + vertexOffset);
+  }
+  let loadBlend = select(1.0, smoothstep(0.0, ${MORPH_SECONDS}, view.eye.w - instance.morph.z),
+    instance.morph.z >= 0.0);
+  return distanceBlend * loadBlend;
 }
 struct ParentTriangle {
   a: vec2i,
@@ -96,6 +111,7 @@ struct GroundVertex {
   normal: vec3f,
   base: vec3f,
   water: f32,
+  blend: f32,
 }
 fn groundVertex(coord: vec4u, instance: Tile) -> GroundVertex {
   let grid = vec2i(coord.xy);
@@ -110,7 +126,7 @@ fn groundVertex(coord: vec4u, instance: Tile) -> GroundVertex {
   var normal = normalize(vec3f(slopes.x, 2.0 * step, slopes.y));
   let ripple = cos(dot(xz, vec2f(0.12, -0.13)) + view.eye.w * 1.4) * 0.08;
   var base = rgb(data.y);
-  let blend = morphProgress(instance);
+  let blend = morphProgress(instance, xz);
   if (blend < 1.0) {
     let tri = parentTriangle(xz, instance);
     let a = textureLoad(heights, tri.a, 0).xy;
@@ -127,7 +143,7 @@ fn groundVertex(coord: vec4u, instance: Tile) -> GroundVertex {
   }
   y -= f32(coord.z) * max(9.0, step * 2.0);
   return GroundVertex(vec3f(xz.x, y, xz.y), normal,
-    base * select(1.0, 1.12 + ripple, water), select(0.0, 1.0, water));
+    base * select(1.0, 1.12 + ripple, water), select(0.0, 1.0, water), blend);
 }
 `;
 
@@ -155,6 +171,7 @@ struct SurfaceOut {
   @location(4) routes: vec4f,
   @location(5) street: vec3f,
   @location(6) slope: vec3f,
+  @location(7) rockMacroUV: vec2f,
 }
 
 @vertex fn surfaceVertex(@location(0) coord: vec4u, instance: Tile) -> SurfaceOut {
@@ -173,11 +190,15 @@ struct SurfaceOut {
   out.world = g.world;
   out.lighting = vec4f(light, g.water, range, fog);
   out.slope = g.normal;
+  let warp = vec2f(sin(dot(g.world.xz, vec2f(0.027, 0.039))),
+    sin(dot(g.world, vec3f(-0.009, 0.019, 0.026))));
+  out.rockMacroUV = vec2f(dot(g.world.xz, vec2f(0.013, 0.018)),
+    dot(g.world, vec3f(0.006, 0.058, -0.008))) + warp * vec2f(0.30, 0.62);
   // Skirts use the same top material, including the coarse road coordinates.
   let data = textureLoad(materials, atlasAddress(vec2i(coord.xy), i32(instance.origin.w)), 0);
   let flags = data.z >> 20u;
   var pigment = vec4f(rgb(data.w), f32(data.w >> 24u) / 255.0);
-  let blend = morphProgress(instance);
+  let blend = g.blend;
   if (blend < 1.0) {
     let tri = parentTriangle(g.world.xz, instance);
     let a = textureLoad(materials, tri.a, 0).w;
@@ -214,6 +235,10 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
   let grainUV = mix(in.world.xz * 0.26, rockUV, stone);
   let du = dpdx(grainUV);
   let dv = dpdy(grainUV);
+  // World-fixed macro stone, shared across tile boundaries and filtered using its own pixel footprint.
+  let rockMacroUV = in.rockMacroUV;
+  let macroDx = dpdx(rockMacroUV);
+  let macroDy = dpdy(rockMacroUV);
   let offset = in.routes.xy - round(in.routes.xy / 1152.0) * 1152.0;
   let edges = select(vec2f(10000.0), abs(offset), in.routes.zw > vec2f(0.5));
   let northSouth = edges.x < edges.y;
@@ -232,14 +257,23 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
   let roadRange = view.surfaceQuality.x;
   let open = city || min(edges.x, edges.y) < 9999.0;
   let nearRoad = open && range < roadRange && abs(cross) < roadHalf + max(2.0, pixelHalf);
-  if (!nearRoad && !groundTextured && range >= 780.0) { return displayColor(in.baked); }
+  let macroRange = min(2400.0, max(1.0, groundTextureRange * 5.0));
+  let macroWeight = stone * smoothstep(30.0, 170.0, in.world.y)
+    * (1.0 - smoothstep(macroRange * 0.42, macroRange, range));
+  var rockTone = 1.0;
+  if (groundTextureRange > 0.0 && macroWeight > 0.045) {
+    let bands = textureSampleGrad(pattern, patternSampler, rockMacroUV, macroDx, macroDy).b;
+    rockTone = 1.0 + (bands - 0.48) * macroWeight * 0.95;
+  }
+  let baked = in.baked + in.ground.rgb * in.lighting.x * (1.0 - in.lighting.w) * (rockTone - 1.0);
+  if (!nearRoad && !groundTextured && range >= 780.0) { return displayColor(baked); }
   // Keep the asphalt grain independent of the ground texture control.
   let roadTextured = nearRoad && range <= 205.0;
   var grain = vec4f(0.5);
   if (groundTextured || roadTextured) {
     grain = textureSampleGrad(pattern, patternSampler, grainUV, du, dv);
   }
-  var tone = in.ground.rgb;
+  var tone = in.ground.rgb * rockTone;
   if (groundTextured) {
     let groundBlend = mix(grain.r, grain.g, 0.35);
     let dryDetail = mix(groundBlend, grain.b, stone);
@@ -250,7 +284,7 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
 
   let fog = in.lighting.w;
   let groundStrength = 1.0 - smoothstep(590.0, max(780.0, groundTextureRange), range);
-  let groundColor = mix(in.baked, mix(tone * in.lighting.x, view.horizon.rgb, fog), groundStrength);
+  let groundColor = mix(baked, mix(tone * in.lighting.x, view.horizon.rgb, fog), groundStrength);
   if (!nearRoad) { return displayColor(groundColor); }
 
   let roadStrength = 1.0 - smoothstep(roadRange * 0.77, roadRange, range);

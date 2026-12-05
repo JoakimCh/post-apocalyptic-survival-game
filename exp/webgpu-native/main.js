@@ -1,10 +1,10 @@
-import { TerrainMorph } from './terrain-morph.js?v=native-12';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-12';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-12';
-import { createRenderer, cameraBasis } from './renderer.js?v=native-12';
-import { TerrainStream } from './stream.js?v=native-12';
-import { HorizonStream } from './horizon.js?v=native-12';
-import { setupInput } from './input.js?v=native-12';
+import { TerrainMorph } from './terrain-morph.js?v=native-13';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-13';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-13';
+import { createRenderer, cameraBasis } from './renderer.js?v=native-13';
+import { TerrainStream } from './stream.js?v=native-13';
+import { HorizonStream } from './horizon.js?v=native-13';
+import { setupInput } from './input.js?v=native-13';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../../src/benchmark.js?v=rails-1';
 
 const $ = id => document.getElementById(id);

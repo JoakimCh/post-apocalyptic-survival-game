@@ -52,6 +52,12 @@ to **200 m** and sets where fine sand, gravel, and rock texture fades out, up to
 
 [Open the matched road-level view](https://joakimch.github.io/post-apocalyptic-survival-game/exp/webgpu-native/?x=1092.52&z=2185.62&y=34.67&yaw=0.1386&pitch=-0.12&distance=1792&objects=512&detail=0.82&scale=0.825&surface=textured).
 
+Terrain uses the original game's seeded ground palette with normals from the
+streamed grid. In Textured mode, rocky slopes also use a world-space rock
+pattern that fades with distance. Ground texture distance controls this effect,
+which extends up to 2.4 km at the higher settings. It reuses the existing
+mipmapped texture and adds one lookup on exposed slopes.
+
 ## Vegetation, ruins, and shadows
 
 **Vegetation and ruins → Detailed** adds scrub, dead trees, cacti, rocks, leafy
@@ -79,7 +85,9 @@ in hierarchical tiles. The 8,192 m maximum terrain distance fits in a 480-slot
 texture atlas. Each height and color sample uses eight bytes. The renderer
 draws a shared indexed grid with a tile instance per visible patch and uploads
 only changed slots. Coverage starts in 1,024 m squares with 128 m sample
-spacing. A parent stays visible until its four children are ready. Each split
+spacing. On slopes and by waterways the worker adds exact 64 m samples where
+the two coarse anchors indicate relief or wet ground, without changing the
+tile grid or draw count. A parent stays visible until its four children are ready. Each split
 halves the tile width, down to 64 m tiles with 4 m sample spacing.
 **Terrain LOD** sets the full-detail and coarse distances and the number of
 intermediate levels. Distinct cutoffs are spaced geometrically. Fewer levels
@@ -88,6 +96,9 @@ as the renderer loads finer tiles. With zero intermediate levels, all tiers
 start refining within the full-detail distance. Distances are horizontal to
 the parent tile's footprint. **Smooth LOD transitions**, off by default,
 blends newly refined terrain from its previous shape and color over 250 ms.
+With that setting enabled, each vertex also blends toward its parent at the
+outside of the refinement band. The band moves with the camera, including
+when riding away from finer terrain.
 Skirts cover edges
 where different levels meet. The stream fills the entire coarse ring before
 refinements or prefetches.

@@ -1,7 +1,7 @@
 import { createHorizonGrid } from '../../src/horizon-grid.js?v=rails-1';
 import { heightAt } from '../../src/terrain.js?v=rails-1';
 import { createWorldDefinition } from '../../src/world-definition.js?v=rails-1';
-import { HORIZON_STRIDE } from './horizon.js?v=native-12';
+import { HORIZON_STRIDE } from './horizon.js?v=native-13';
 
 let fill;
 let world;

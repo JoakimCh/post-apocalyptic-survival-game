@@ -1,4 +1,4 @@
-import { ROOT, sampleHeight, tile } from './tiles.js?v=native-12';
+import { ROOT, sampleHeight, tile } from './tiles.js?v=native-13';
 
 export const MORPH_SECONDS = 0.25;
 
@@ -6,18 +6,24 @@ export class TerrainMorph {
   sources = new Map();
   shown = new Map();
   plan = null;
+  renderSources = new Map();
 
   update(plan, seconds, enabled) {
     if (!enabled) {
       this.plan = null;
       this.shown.clear();
       this.sources.clear();
-      return this.sources;
+      this.renderSources.clear();
+      return this.renderSources;
     }
     for (const [key, source] of this.sources) {
-      if (seconds >= source.start + MORPH_SECONDS) this.sources.delete(key);
+      if (seconds < source.start + MORPH_SECONDS) continue;
+      this.sources.delete(key);
+      const settled = this.plan?.parents?.get(key);
+      if (settled) this.renderSources.set(key, settled);
+      else this.renderSources.delete(key);
     }
-    if (this.plan === plan) return this.sources;
+    if (this.plan === plan) return this.renderSources;
     const sources = new Map();
     for (const patch of plan.shown) {
       const current = this.sources.get(patch.key);
@@ -38,7 +44,11 @@ export class TerrainMorph {
     this.shown = new Map(plan.shown.map(patch => [patch.key, patch]));
     this.sources = sources;
     this.plan = plan;
-    return sources;
+    this.renderSources = new Map(plan.parents);
+    for (const [key, source] of sources) {
+      this.renderSources.set(key, { ...source, cutoff: plan.parents?.get(key)?.cutoff ?? 0 });
+    }
+    return this.renderSources;
   }
 
   heightAt(patch, x, z, seconds) {

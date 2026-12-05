@@ -52,12 +52,13 @@ export function roots(view, distance) {
 
 export function makePlan(view, distance, lodDistances, available, { prefetch = true } = {}) {
   const shown = [];
+  const parents = new Map();
   const requested = new Map();
   const retained = new Set();
   let gaps = 0;
   let refinements = 0;
   const wants = (t, phase, priority) => requested.set(t.key, { ...t, phase, priority });
-  function visit(t) {
+  function visit(t, parent = null) {
     retained.add(t.key);
     if (!available.has(t.key)) {
       wants(t, 'coverage', t.priority ?? 0);
@@ -70,7 +71,7 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
       const next = children(t);
       const complete = next.every(child => available.has(child.key));
       if (complete) {
-        next.forEach(visit);
+        next.forEach(child => visit(child, available.get(t.key)));
         return;
       }
       for (const child of next) {
@@ -82,9 +83,10 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
       }
     }
     shown.push(available.get(t.key));
+    if (parent) parents.set(t.key, { parent, cutoff: lodDistances[t.size] });
   }
   const coverage = roots(view, distance);
-  coverage.forEach(visit);
+  coverage.forEach(t => visit(t));
   // Look ahead without increasing the draw radius or counting prefetch as missing coverage.
   if (prefetch) {
     const forward = { ...view, x: view.x + view.fx * 768, z: view.z + view.fz * 768 };
@@ -93,7 +95,7 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
     }
   }
   shown.sort((a, b) => distanceToTile(view.x, view.z, a) - distanceToTile(view.x, view.z, b));
-  return { shown, requested, retained, gaps, refinements };
+  return { shown, parents, requested, retained, gaps, refinements };
 }
 
 const requestOrder = { coverage: 0, detail: 1, prefetch: 2 };
@@ -104,7 +106,7 @@ export function orderedRequests(requested) {
 }
 
 // Fill the skipped samples for coverage tiles along the same diagonals as the render grid.
-export function fillCoverageGrid(heights, packed, fillMaterial) {
+export function fillCoverageGrid(heights, packed, fillMaterial, refineSample) {
   function average(a, b) {
     const rgb = ((a & 0xfefefe) + (b & 0xfefefe)) >>> 1;
     return rgb | (a & b & 0xff000000);
@@ -118,6 +120,7 @@ export function fillCoverageGrid(heights, packed, fillMaterial) {
       const a = at(x + dx, z - dz);
       const b = at(x - dx, z + dz);
       const slot = at(x, z);
+      if (refineSample?.(x, z, a, b)) continue;
       heights[slot] = (heights[a] + heights[b]) / 2;
       packed[slot + 1] = average(packed[a + 1], packed[b + 1]);
       fillMaterial?.(slot * 2, a * 2, b * 2);
