@@ -34,15 +34,17 @@ export function roots(view, distance) {
   return result.sort((a, b) => a.priority - b.priority);
 }
 
-export function makePlan(view, distance, quality, available) {
+export function makePlan(view, distance, quality, available, { prefetch = true } = {}) {
   const shown = [];
   const requested = new Map();
+  const retained = new Set();
   let gaps = 0;
   let refinements = 0;
-  const wants = (t, score) => requested.set(t.key, { ...t, priority: score });
+  const wants = (t, phase, priority) => requested.set(t.key, { ...t, phase, priority });
   function visit(t) {
+    retained.add(t.key);
     if (!available.has(t.key)) {
-      wants(t, t.priority ?? 0);
+      wants(t, 'coverage', t.priority ?? 0);
       gaps++;
       return;
     }
@@ -56,9 +58,10 @@ export function makePlan(view, distance, quality, available) {
         return;
       }
       for (const child of next) {
+        retained.add(child.key);
         if (available.has(child.key)) continue;
         const d = distanceToTile(view.x, view.z, child);
-        wants(child, 300 + d * 2 + t.size * 0.1);
+        wants(child, 'detail', d * 2 + t.size * 0.1);
         refinements++;
       }
     }
@@ -67,13 +70,42 @@ export function makePlan(view, distance, quality, available) {
   const coverage = roots(view, distance);
   coverage.forEach(visit);
   // Look ahead without increasing the draw radius or counting prefetch as missing coverage.
-  const forward = { ...view, x: view.x + view.fx * 768, z: view.z + view.fz * 768 };
-  const coverageKeys = new Set(coverage.map(t => t.key));
-  for (const t of roots(forward, distance)) {
-    if (!coverageKeys.has(t.key) && !available.has(t.key)) wants(t, 390 + t.priority * 0.04);
+  if (prefetch) {
+    const forward = { ...view, x: view.x + view.fx * 768, z: view.z + view.fz * 768 };
+    for (const t of roots(forward, distance)) {
+      if (!retained.has(t.key) && !available.has(t.key)) wants(t, 'prefetch', t.priority);
+    }
   }
   shown.sort((a, b) => distanceToTile(view.x, view.z, a) - distanceToTile(view.x, view.z, b));
-  return { shown, requested, gaps, refinements };
+  return { shown, requested, retained, gaps, refinements };
+}
+
+const requestOrder = { coverage: 0, detail: 1, prefetch: 2 };
+
+export function orderedRequests(requested) {
+  return [...requested.values()].sort((a, b) => requestOrder[a.phase] - requestOrder[b.phase]
+    || a.priority - b.priority);
+}
+
+// Fill the skipped samples for coverage tiles along the same diagonals as the render grid.
+export function fillCoverageGrid(heights, packed) {
+  function average(a, b) {
+    const rgb = ((a & 0xfefefe) + (b & 0xfefefe)) >>> 1;
+    return rgb | (a & b & 0xff000000);
+  }
+  const at = (x, z) => (z * STRIDE + x) * 2;
+  for (let z = 0; z < STRIDE; z++) {
+    for (let x = 0; x < STRIDE; x++) {
+      const dx = x % 2;
+      const dz = z % 2;
+      if (!dx && !dz) continue;
+      const a = at(x + dx, z - dz);
+      const b = at(x - dx, z + dz);
+      const slot = at(x, z);
+      heights[slot] = (heights[a] + heights[b]) / 2;
+      packed[slot + 1] = average(packed[a + 1], packed[b + 1]);
+    }
+  }
 }
 
 export function sampleHeight(t, x, z) {

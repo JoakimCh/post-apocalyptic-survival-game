@@ -1,6 +1,7 @@
-import { createRenderer, cameraBasis } from './renderer.js?v=native-1';
-import { TerrainStream } from './stream.js?v=native-1';
-import { setupInput } from './input.js?v=native-1';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-2';
+import { createRenderer, cameraBasis } from './renderer.js?v=native-2';
+import { TerrainStream } from './stream.js?v=native-2';
+import { setupInput } from './input.js?v=native-2';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../../src/benchmark.js?v=rails-1';
 
 const $ = id => document.getElementById(id);
@@ -29,6 +30,10 @@ $('seed').addEventListener('change', () => {
 
 const setError = message => {
   if (!$('error').hidden) return;
+  if (dialog.open) {
+    finish();
+    dialog.close();
+  }
   $('error-message').textContent = message;
   $('error').hidden = false;
   hud.textContent = 'Native WebGPU paused';
@@ -83,21 +88,23 @@ $('share').addEventListener('click', async () => {
 });
 
 function begin(kind) {
-  if (!lastMetrics || !metadata || !reachedGround || benchmark) return;
+  if (!lastMetrics || !metadata || benchmark) return;
   const started = performance.now();
   const { from, to } = metadata;
   const previous = { ...view };
   const settings = {
     route: kind === 'flight' ? 'Mosaic flight v1' : 'Stationary view',
-    experiment: 'native-webgpu-1', renderer: 'native-webgpu',
+    experiment: 'native-webgpu-2', renderer: 'native-webgpu',
     adapter: lastMetrics.adapterMode, seed, time: kind === 'flight' ? 12 : options.hour,
     terrainMetres: options.distance, objectMetres: options.objects,
     terrainDetail: $('detail').selectedOptions[0].textContent,
     renderSize: [lastMetrics.width, lastMetrics.height], pixelRatio: options.scale,
     antialias: false, browser: navigator.userAgent,
   };
-  const run = new FlightBenchmark(started, settings, FLIGHT_DURATION_MS, 1000);
-  benchmark = { kind, previous, from, to, run, settings, submit: [], tiles: 0, props: 0, detailFrames: 0 };
+  benchmark = {
+    kind, previous, from, to, settings, started, run: null, coverageSince: null,
+    submit: [], tiles: 0, props: 0, detailFrames: 0,
+  };
   $('menu').open = false;
   $('result-status').textContent = 'Loading terrain for the benchmark…';
   $('report').hidden = $('copy').hidden = true;
@@ -167,7 +174,7 @@ try {
     const capture = benchmark;
     if (capture?.kind === 'flight') {
       const { run, from, to } = capture;
-      const p = run.progress(now);
+      const p = run?.progress(now) ?? 0;
       view.x = from.x + (to.x - from.x) * p;
       view.z = from.z + (to.z - from.z) * p;
       view.yaw = Math.atan2(from.x - to.x, from.z - to.z);
@@ -187,16 +194,19 @@ try {
     }
 
     const look = { ...view, fx: -Math.sin(view.yaw), fz: -Math.cos(view.yaw) };
-    const plan = stream.update(look, options.distance, options.detail);
+    const plan = stream.update(look, options.distance, options.detail, capture?.kind !== 'still');
     const ground = stream.heightAt(view.x, view.z);
     if (ground !== null) {
       if (capture?.kind === 'flight') {
         const target = ground + 48;
-        view.y = capture.run.flightStarted === null ? target : view.y + (target - view.y) * Math.min(1, dt * 12);
+        view.y = capture.run?.flightStarted == null ? target : view.y + (target - view.y) * Math.min(1, dt * 12);
       } else if (!capture) {
         if (!reachedGround) view.y = ground + (flying ? 48 : 1.8);
         if (!flying) view.y = ground + 1.8;
         else view.y = Math.max(view.y, ground + 1.8);
+      } else if (!reachedGround) {
+        view.y = ground + (flying ? 48 : 1.8);
+        capture.previous.y = view.y;
       }
       reachedGround = true;
     }
@@ -213,11 +223,30 @@ try {
     frameCount++;
     if (now - hudStart > 500) {
       const fps = Math.round(frameCount * 1000 / (now - hudStart));
-      hud.textContent = `${fps} FPS · ${metrics.width}×${metrics.height} · ${metrics.drawCommands} draws · ${plan.gaps ? `${plan.gaps} coarse tiles loading` : `${metrics.tiles} tiles`}`;
+      hud.textContent = `${fps} FPS · ${metrics.width}×${metrics.height} · ${metrics.drawCommands} draws · ${plan.gaps ? `${plan.gaps} coarse tiles loading` : `${metrics.tiles} tiles${plan.refinements ? ` · refining ${plan.refinements}` : ''}`}`;
       frameCount = 0;
       hudStart = now;
     }
     if (capture) {
+      const covered = plan.gaps === 0 && ground !== null;
+      if (covered) capture.coverageSince ??= now;
+      else capture.coverageSince = null;
+      const pending = stream.pending.size + stream.inbox.length;
+      const readiness = benchmarkReadiness(capture.kind, plan, ground !== null, pending,
+        capture.coverageSince === null ? 0 : now - capture.coverageSince);
+      if (!capture.run) {
+        if (now - capture.started >= MAX_PREPARATION_MS) {
+          finish();
+          $('result-status').textContent = `Preparation timed out. Coverage tiles left: ${plan.gaps}. Detail tiles queued: ${plan.refinements}.`;
+          return;
+        }
+        if (!readiness) {
+          $('result-status').textContent = plan.gaps ? `Loading coverage · ${plan.gaps} tiles left`
+            : plan.refinements ? `Refining terrain · ${plan.refinements} tiles queued` : 'Finishing terrain uploads…';
+          return;
+        }
+        capture.run = new FlightBenchmark(now, capture.settings, FLIGHT_DURATION_MS, 1000);
+      }
       const { run } = capture;
       if (run.flightStarted !== null) {
         capture.submit.push(metrics.submitMs);
@@ -225,16 +254,19 @@ try {
         capture.props = Math.max(capture.props, metrics.propCandidates);
         if (plan.refinements) capture.detailFrames++;
       }
-      const waiting = capture.kind === 'still' && (stream.pending.size > 0 || stream.inbox.length > 0);
-      const settled = plan.gaps === 0 && plan.refinements === 0 && ground !== null && !waiting;
-      const result = run.frame(now, plan.gaps, settled, { calls: metrics.drawCommands, triangles: 0 });
-      if (result.status === 'flying') $('result-status').textContent = `Measuring · ${Math.round(run.progress(now) * 100)}%`;
+      const result = run.frame(now, plan.gaps, Boolean(readiness), { calls: metrics.drawCommands, triangles: 0 });
+      if (result.status === 'flying') {
+        run.settings.initialTerrainReadiness ??= readiness;
+        run.settings.initialRefinementQueue ??= plan.refinements;
+        $('result-status').textContent = `Measuring · ${Math.round(run.progress(now) * 100)}%`;
+      }
       if (result.status === 'timeout') {
         finish();
-        $('result-status').textContent = 'Terrain did not settle within 30 seconds.';
+        $('result-status').textContent = `Terrain stopped settling. Coverage tiles left: ${plan.gaps}. Detail tiles queued: ${plan.refinements}.`;
       }
       if (result.report) {
         const report = result.report;
+        report.warmupMs += Math.round(run.started - capture.started);
         delete report.peakTriangles;
         delete report.shaderCompilesDuringRun;
         const ordered = capture.submit.toSorted((a, b) => a - b);

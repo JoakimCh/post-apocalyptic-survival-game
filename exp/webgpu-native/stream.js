@@ -1,4 +1,4 @@
-import { distanceToTile, makePlan, MAX_TILES, ROOT, sampleHeight } from './tiles.js?v=native-1';
+import { distanceToTile, makePlan, MAX_TILES, orderedRequests, sampleHeight } from './tiles.js?v=native-2';
 
 export class TerrainStream {
   constructor(renderer, seed, onFailure, workers = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1))) {
@@ -10,9 +10,10 @@ export class TerrainStream {
     this.plan = { shown: [], requested: new Map(), gaps: 1, refinements: 0 };
     this.dirty = true;
     this.tick = 0;
+    this.inboxKeys = new Set();
     this.inbox = [];
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-1', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-2', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -24,6 +25,7 @@ export class TerrainStream {
         slot.key = null;
         if (data.type === 'tile') {
           this.inbox.push(data);
+          this.inboxKeys.add(data.key);
           this.dirty = true;
         } else {
           const errors = (this.errors.get(data.key) ?? 0) + 1;
@@ -49,7 +51,7 @@ export class TerrainStream {
     if (!this.plan.requested.has(data.key) || this.available.has(data.key)) return;
     if (!this.free.length) {
       // Protect drawn tiles and any ancestors that can cover refinement or a camera reversal.
-      const protectedKeys = this.protectedKeys;
+      const protectedKeys = this.plan.retained;
       let candidate;
       let score = -Infinity;
       for (const item of this.available.values()) {
@@ -72,40 +74,30 @@ export class TerrainStream {
     });
   }
 
-  update(view, distance, quality) {
+  update(view, distance, quality, prefetch = true) {
     const stamp = [Math.floor(view.x / 16), Math.floor(view.z / 16),
-      Math.round(view.fx * 8), Math.round(view.fz * 8), distance, quality].join('/');
-    if (this.stamp !== stamp || this.dirty) {
+      Math.round(view.fx * 8), Math.round(view.fz * 8), distance, quality, prefetch].join('/');
+    const changed = this.stamp !== stamp;
+    if (changed || this.dirty) {
       this.stamp = stamp;
       this.tick++;
-      this.protectedKeys = new Set();
-      for (const t of this.plan.shown) {
-        for (let size = t.size; size <= ROOT; size *= 2) {
-          const x = Math.floor(t.x / size) * size;
-          const z = Math.floor(t.z / size) * size;
-          this.protectedKeys.add(`${size}/${x}/${z}`);
-        }
+      const planning = { prefetch };
+      // Classify the new view before accepting worker results or deciding what can be evicted.
+      // The active quadtree includes drawn parents and siblings already waiting for refinement.
+      if (changed) this.plan = makePlan(view, distance, quality, this.available, planning);
+      const completed = this.inbox.splice(0, 3);
+      for (const result of completed) {
+        this.inboxKeys.delete(result.key);
+        this.store(result, view);
       }
-      // Treat completed siblings as one refinement. Do not evict a sibling while its partner arrives.
-      for (const entry of this.plan.requested.values()) {
-        if (entry.size === ROOT) continue;
-        const size = entry.size;
-        const x = Math.floor(entry.x / (size * 2)) * (size * 2);
-        const z = Math.floor(entry.z / (size * 2)) * (size * 2);
-        for (const dx of [0, size]) for (const dz of [0, size]) {
-          this.protectedKeys.add(`${size}/${x + dx}/${z + dz}`);
-        }
-      }
-      // Keep uploads bounded so a batch of worker completions cannot swamp a frame.
-      for (const result of this.inbox.splice(0, 3)) this.store(result, view);
-      this.plan = makePlan(view, distance, quality, this.available);
+      if (completed.length) this.plan = makePlan(view, distance, quality, this.available, planning);
       for (const item of this.plan.shown) item.used = this.tick;
-      this.queue = [...this.plan.requested.values()].sort((a, b) => a.priority - b.priority);
+      this.queue = orderedRequests(this.plan.requested);
       this.dirty = this.inbox.length > 0;
     }
     for (const slot of this.workers) {
       if (!slot.ready || slot.key !== null) continue;
-      const next = this.queue?.find(t => !this.pending.has(t.key) && (this.errors.get(t.key) ?? 0) < 2);
+      const next = this.queue?.find(t => !this.pending.has(t.key) && !this.inboxKeys.has(t.key) && (this.errors.get(t.key) ?? 0) < 2);
       if (!next) break;
       this.pending.add(next.key);
       slot.key = next.key;

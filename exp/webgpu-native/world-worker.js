@@ -1,6 +1,6 @@
 import { terrainAt, randomAt, saltedRandom, worldAtRegion, ROAD_HALF_WIDTH } from '../../src/terrain.js?v=rails-1';
 import { createWorldDefinition, worldCities } from '../../src/world-definition.js?v=rails-1';
-import { GRID, STRIDE } from './tiles.js?v=native-1';
+import { fillCoverageGrid, GRID, ROOT, STRIDE } from './tiles.js?v=native-2';
 
 let seed;
 let world;
@@ -71,10 +71,12 @@ function build(t) {
   const buffer = new ArrayBuffer(STRIDE * STRIDE * 8);
   const pixels = new Uint32Array(buffer);
   const heights = new Float32Array(buffer);
+  // Coverage tiles use 81 world samples. Finer children keep all 289 samples.
+  const delta = size === ROOT ? 2 : 1;
   let low = Infinity;
   let high = -Infinity;
-  for (let row = 0; row < STRIDE; row++) {
-    for (let col = 0; col < STRIDE; col++) {
+  for (let row = 0; row < STRIDE; row += delta) {
+    for (let col = 0; col < STRIDE; col += delta) {
       const px = x + col * step;
       const pz = z + row * step;
       const terrain = sample(px, pz);
@@ -96,6 +98,7 @@ function build(t) {
       high = Math.max(high, height);
     }
   }
+  if (delta === 2) fillCoverageGrid(heights, pixels);
   const props = detail(x, z, size);
   self.postMessage({ type: 'tile', ...t, low, high, buffer, props }, [buffer, props.buffer]);
 }

@@ -9,7 +9,10 @@ terrain stream, controls, render pipelines, and qualitative art choices.
   The walker follows the rendered terrain and stops at simplified ruin footprints.
 - **Benchmark flight** follows the original Mosaic flight's seed coordinates,
   altitude target and 12-second duration. **Benchmark this view** holds the current
-  camera still. Both wait for coverage and refinement at the starting view.
+  camera still. Both wait for coarse coverage at the starting view. The flight
+  gives refinements five seconds after coverage arrives and reports their
+  status at the start of timing. The stationary run waits for all refinements
+  and pauses speculative loading.
 - On your tablet, [1,792 m / 512 m at 82.5%](https://joakimch.github.io/post-apocalyptic-survival-game/exp/webgpu-native/?distance=1792&objects=512&scale=0.825)
   matches the recent output size if the viewport stays at 1,280 × 605. The
   native renderer uses a simpler scene and one sample per pixel. Compare the
@@ -23,7 +26,8 @@ in hierarchical tiles. A fixed-size atlas holds 224 packed layers. Each sample
 uses eight bytes. The renderer draws a shared indexed grid with a tile instance
 per visible patch. It uploads only changed layers. Parents cover the terrain
 until all four children are ready. Skirts cover edges where different levels
-meet, and the stream requests coarse tiles ahead of the camera.
+meet. The stream fills the entire coarse ring before refinements or prefetches.
+Coverage tiles use a cheaper sampling grid to reach that state faster.
 
 The GPU culls simplified vegetation, rocks and ruins by distance, frustum and
 projected size. It writes a visible-index buffer and the instance count of an

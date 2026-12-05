@@ -1,5 +1,5 @@
-import { gridGeometry, STRIDE, MAX_TILES, distanceToTile } from './tiles.js?v=native-1';
-import { terrain, sky, propsDraw, propsCull } from './shaders.js?v=native-1';
+import { gridGeometry, STRIDE, MAX_TILES, distanceToTile } from './tiles.js?v=native-2';
+import { terrain, sky, propsDraw, propsCull } from './shaders.js?v=native-2';
 
 const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PROP_LIMIT = 8192;

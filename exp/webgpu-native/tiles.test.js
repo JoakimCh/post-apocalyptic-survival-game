@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { children, gridGeometry, makePlan, MAX_TILES, ROOT, STRIDE, sampleHeight, tile } from './tiles.js';
+import { children, fillCoverageGrid, gridGeometry, makePlan, MAX_TILES, orderedRequests, ROOT, STRIDE, sampleHeight, tile } from './tiles.js';
 
 test('coarse terrain remains visible until the four children are available', () => {
   const view = { x: 480, z: 480, fx: 0, fz: -1 };
@@ -40,4 +40,30 @@ test('ground contact uses the same triangle split as the rendered grid', () => {
   const { vertices, indices } = gridGeometry();
   assert.deepEqual([...indices.subarray(0, 6)], [0, STRIDE, 1, 1, STRIDE, STRIDE + 1]);
   assert.ok(indices.every(i => i < vertices.length / 4));
+});
+
+test('coverage requests always get scheduled before detail and speculative prefetch', () => {
+  const parent = tile(0, 0, ROOT);
+  const plan = makePlan({ x: 240, z: 240, fx: 0, fz: -1 }, 4096, 0.82, new Map([[parent.key, parent]]));
+  const sequence = orderedRequests(plan.requested);
+  assert.ok(sequence.some(t => t.phase === 'detail'));
+  assert.ok(sequence.some(t => t.phase === 'prefetch'));
+  assert.ok(sequence.slice(0, plan.gaps).every(t => t.phase === 'coverage'));
+  assert.ok(sequence.slice(plan.gaps, plan.gaps + plan.refinements).every(t => t.phase === 'detail'));
+});
+
+test('coverage interpolation leaves exact samples intact and fills the render-grid diagonals', () => {
+  const data = new ArrayBuffer(STRIDE * STRIDE * 8);
+  const heights = new Float32Array(data);
+  const colors = new Uint32Array(data);
+  for (let z = 0; z < STRIDE; z += 2) for (let x = 0; x < STRIDE; x += 2) {
+    const at = (z * STRIDE + x) * 2;
+    heights[at] = x * x + z * 4;
+    colors[at + 1] = 0xff000000 | 0x603020;
+  }
+  fillCoverageGrid(heights, colors);
+  assert.equal(heights[2], 2);
+  assert.equal(heights[(STRIDE + 1) * 2], 6);
+  assert.equal(heights[(STRIDE * 2 + 2) * 2], 12);
+  assert.equal(colors[(STRIDE + 1) * 2 + 1], 0xff603020);
 });
