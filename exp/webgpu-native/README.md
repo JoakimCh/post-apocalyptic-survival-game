@@ -41,7 +41,11 @@ Shoulders, edge lines, center dashes, faded paint, and exposed sand share the
 terrain shader. The original game's repeating sand, gravel, rock, and scrub
 pattern adds near-ground texture with a mip chain for grazing views. It is
 sampled once in the nearby terrain shader. Distant terrain keeps its baked colors.
-Both settings use the same terrain draw. **Ground texture distance** defaults
+Both settings use the same terrain draw. **Road detail distance** defaults to
+**1,800 m** and reaches **3,200 m**. Coarse coverage tiles carry road
+coordinates so the distant shader can draw pavement and simplified,
+antialiased markings before terrain refinement. Asphalt grain and small damage
+stay close to the camera. **Ground texture distance** defaults
 to **200 m** and sets where fine sand, gravel, and rock texture fades out, up to
 **800 m**.
 **Off** keeps the baked terrain color, distance haze, and detailed road material.
@@ -76,8 +80,8 @@ texture atlas. Each height and color sample uses eight bytes. The renderer
 draws a shared indexed grid with a tile instance per visible patch and uploads
 only changed slots. Coverage starts in 1,024 m squares with 128 m sample
 spacing. A parent stays visible until its four children are ready. Each split
-halves the tile width, down to 64 m tiles with 4 m sample spacing. The Terrain
-detail setting controls how early splits are requested. Skirts cover edges
+halves the tile width, down to 64 m tiles with 4 m sample spacing. The eight-step Terrain
+detail slider controls how early splits are requested. Skirts cover edges
 where different levels meet. The stream fills the entire coarse ring before
 refinements or prefetches.
 During flight, the streamer batches camera position updates into 16 m cells.

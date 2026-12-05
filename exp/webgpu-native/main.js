@@ -1,8 +1,8 @@
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-8';
-import { createRenderer, cameraBasis } from './renderer.js?v=native-8';
-import { TerrainStream } from './stream.js?v=native-8';
-import { HorizonStream } from './horizon.js?v=native-8';
-import { setupInput } from './input.js?v=native-8';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-9';
+import { createRenderer, cameraBasis } from './renderer.js?v=native-9';
+import { TerrainStream } from './stream.js?v=native-9';
+import { HorizonStream } from './horizon.js?v=native-9';
+import { setupInput } from './input.js?v=native-9';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../../src/benchmark.js?v=rails-1';
 
 const $ = id => document.getElementById(id);
@@ -37,16 +37,21 @@ for (const tab of tabs) {
   });
 }
 
-const graphics = ['distance', 'horizon', 'objects', 'scale', 'detail', 'surface', 'groundTexture', 'props', 'propDetail', 'shadows'];
+const graphics = ['distance', 'horizon', 'objects', 'scale', 'detail', 'surface', 'roadDetail', 'groundTexture', 'props', 'propDetail', 'shadows'];
 const controls = [...graphics, 'hour'];
-const distanceSliders = new Map([...document.querySelectorAll('[data-metres]')]
-  .map(control => [control.id, control.dataset.metres.split(' ')]));
-const controlValue = id => distanceSliders.get(id)?.[$(id).value] ?? $(id).value;
+const sliders = new Map([...document.querySelectorAll('[data-metres], [data-stops]')]
+  .map(control => [control.id, (control.dataset.metres ?? control.dataset.stops).split(' ')]));
+const controlValue = id => sliders.get(id)?.[$(id).value] ?? $(id).value;
 const number = new Intl.NumberFormat();
-function labelDistance(id) {
+function sliderLabel(id) {
+  const labels = $(id).dataset.labels;
+  if (labels) return labels.split('|')[$(id).value];
   const metres = Number(controlValue(id));
-  const text = metres === 0 ? 'Off' : metres >= 1000 && metres % 1000 === 0
-    ? `${number.format(metres / 1000)} km` : `${number.format(metres)} m`;
+  if (metres === 0) return 'Off';
+  return metres >= 1000 && metres % 1000 === 0 ? `${number.format(metres / 1000)} km` : `${number.format(metres)} m`;
+}
+function updateLabel(id) {
+  const text = sliderLabel(id);
   $(id + '-value').textContent = text;
   $(id).setAttribute('aria-valuetext', text);
 }
@@ -60,13 +65,13 @@ try {
 }
 for (const id of graphics) {
   const control = $(id);
-  const stops = distanceSliders.get(id);
+  const stops = sliders.get(id);
   const choices = stops ?? [...control.options].map(option => option.value);
   const choice = [params.get(id), preferences[id]].find(value => choices.includes(value));
   if (choice !== undefined) control.value = stops ? String(stops.indexOf(choice)) : choice;
   if (stops) {
-    labelDistance(id);
-    control.addEventListener('input', () => labelDistance(id));
+    updateLabel(id);
+    control.addEventListener('input', () => updateLabel(id));
   }
 }
 if (params.has('hour')) $('hour').value = params.get('hour');
@@ -95,18 +100,18 @@ const view = {
   x: getNumber('x', 0), z: getNumber('z', 0), y: getNumber('y', 0),
   yaw: getNumber('yaw', 0.4), pitch: Math.max(-1.45, Math.min(1.45, getNumber('pitch', -0.20))),
 };
-const numericOptions = new Set(['distance', 'horizon', 'objects', 'scale', 'detail', 'hour', 'groundTexture', 'propDetail']);
+const numericOptions = new Set(['distance', 'horizon', 'objects', 'scale', 'detail', 'hour', 'roadDetail', 'groundTexture', 'propDetail']);
 const optionValue = id => numericOptions.has(id) ? Number(controlValue(id)) : controlValue(id);
 const options = {};
 function syncControls() {
   for (const id of controls) options[id] = optionValue(id);
-  $('groundTexture').disabled = options.surface !== 'textured';
+  $('groundTexture').disabled = $('roadDetail').disabled = options.surface !== 'textured';
   $('propDetail').disabled = options.props !== 'detailed';
 }
 syncControls();
 $('hour').addEventListener('input', syncControls);
 for (const id of graphics) {
-  $(id).addEventListener(distanceSliders.has(id) ? 'change' : 'input', () => {
+  $(id).addEventListener(sliders.has(id) ? 'change' : 'input', () => {
     syncControls();
     const choice = controlValue(id);
     preferences[id] = choice;
@@ -168,7 +173,8 @@ function begin(kind) {
     experiment: build.replace(/^native-/, 'native-webgpu-'), renderer: 'native-webgpu',
     adapter: lastMetrics.adapterMode, seed, time: kind === 'flight' ? 12 : options.hour,
     terrainMetres: options.distance, mountainHorizonMetres: options.horizon, objectMetres: options.objects,
-    terrainDetail: $('detail').selectedOptions[0].textContent, surface: options.surface,
+    terrainDetail: sliderLabel('detail'), terrainDetailFactor: options.detail, surface: options.surface,
+    roadDetailMetres: options.surface === 'textured' ? options.roadDetail : 0,
     groundTextureMetres: options.surface === 'textured' ? options.groundTexture : 0,
     props: options.props, detailedObjectMetres: options.props === 'detailed' ? options.propDetail : 0,
     contactShadows: options.shadows === 'on',

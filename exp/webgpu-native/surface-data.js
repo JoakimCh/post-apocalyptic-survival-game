@@ -1,8 +1,6 @@
 import { PATTERN_SIZE, surfacePatternData } from '../../src/surface-patterns.js?v=rails-1';
 
-export const MATERIAL_TILE_LIMIT = 512;
-
-// One additional texel per near-terrain vertex. City cross distance is signed and kept
+// One additional texel per terrain vertex. City cross distance is signed and kept
 // within 32 m. The open flags distinguish highway corridors from closed mountain cells.
 export function packRoad(terrain) {
   const street = terrain.street;
@@ -12,6 +10,19 @@ export function packRoad(terrain) {
   const width = hasStreet ? Math.min(255, Math.round(street.half * 16)) : 0;
   const flags = Number(Boolean(terrain.openU)) | Number(Boolean(terrain.openV)) << 1 | Number(hasStreet) << 2;
   return (cross | width << 12 | flags << 20) >>> 0;
+}
+
+// Coarse coverage samples alternate vertices. Interpolate the continuous road coordinates
+// along the mesh diagonals and carry only corridors shared by the two source samples.
+export function fillRoadMaterial(material, routes, index, a, b) {
+  routes[index] = (routes[a] + routes[b]) * 0.5;
+  routes[index + 1] = (routes[a + 1] + routes[b + 1]) * 0.5;
+  const flags = (material[a + 2] & material[b + 2]) >>> 20;
+  const street = (flags & 4) !== 0;
+  const cross = street ? ((material[a + 2] & 4095) + (material[b + 2] & 4095)) >>> 1 : 4095;
+  const width = street ? (((material[a + 2] >>> 12) & 255) + ((material[b + 2] >>> 12) & 255)) >>> 1 : 0;
+  material[index + 2] = cross | width << 12 | flags << 20;
+  material[index + 3] = ((material[a + 3] & 0xfefefefe) >>> 1) + ((material[b + 3] & 0xfefefefe) >>> 1);
 }
 
 // The original terrain texture has sand, gravel, rock and scrub in separate channels.

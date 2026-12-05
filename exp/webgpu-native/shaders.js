@@ -1,5 +1,5 @@
-import { ATLAS_COLUMNS, STRIDE } from './tiles.js?v=native-8';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-8';
+import { ATLAS_COLUMNS, STRIDE } from './tiles.js?v=native-9';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-9';
 
 const camera = /* wgsl */ `
 struct View {
@@ -13,6 +13,7 @@ struct View {
   limits: vec4f,
   quality: vec4f,
   mountainWindow: vec4f,
+  surfaceQuality: vec4f,
 }
 @group(0) @binding(0) var<uniform> view: View;
 fn project(world: vec3f) -> vec4f {
@@ -98,7 +99,6 @@ export const texturedTerrain = camera + terrainGrid + /* wgsl */ `
 @group(1) @binding(1) var materials: texture_2d<u32>;
 @group(1) @binding(2) var pattern: texture_2d<f32>;
 @group(1) @binding(3) var patternSampler: sampler;
-override materialLimit: f32;
 
 struct SurfaceOut {
   @builtin(position) position: vec4f,
@@ -109,7 +109,6 @@ struct SurfaceOut {
   @location(4) routes: vec4f,
   @location(5) street: vec3f,
   @location(6) slope: vec3f,
-  @location(7) @interpolate(flat) canShade: u32,
 }
 
 @vertex fn surfaceVertex(@location(0) coord: vec4u, instance: Tile) -> SurfaceOut {
@@ -126,27 +125,27 @@ struct SurfaceOut {
   let baked = mix(g.base, rockTint, rockWeight);
   out.baked = mix(baked * light, view.horizon.rgb, fog);
   out.world = g.world;
-  out.lighting = vec4f(light, fog, range, g.water);
+  out.lighting = vec4f(light, g.water, range, fog);
   out.slope = g.normal;
-  out.ground = vec4f(0.0);
-  out.routes = vec4f(0.0);
-  out.street = vec3f(0.0);
-  // Skirts use the same top material, so detail cannot draw a seam between neighboring tiles.
-  out.canShade = select(0u, 1u, instance.origin.z <= materialLimit);
-  if (out.canShade == 1u) {
-    let data = textureLoad(materials, atlasAddress(vec2i(coord.xy), i32(instance.origin.w)), 0);
-    let flags = data.z >> 20u;
-    out.ground = vec4f(mix(rgb(data.w), rockTint, rockWeight), f32(data.w >> 24u) / 255.0);
-    out.routes = vec4f(bitcast<f32>(data.x), bitcast<f32>(data.y),
-      f32(flags & 1u), f32((flags >> 1u) & 1u));
-    out.street = vec3f((f32(data.z & 4095u) - 2048.0) / 64.0,
-      f32((data.z >> 12u) & 255u) / 16.0, f32((flags >> 2u) & 1u));
-  }
+  // Skirts use the same top material, including the coarse road coordinates.
+  let data = textureLoad(materials, atlasAddress(vec2i(coord.xy), i32(instance.origin.w)), 0);
+  let flags = data.z >> 20u;
+  out.ground = vec4f(mix(rgb(data.w), rockTint, rockWeight), f32(data.w >> 24u) / 255.0);
+  out.routes = vec4f(bitcast<f32>(data.x), bitcast<f32>(data.y),
+    f32(flags & 1u), f32((flags >> 1u) & 1u));
+  out.street = vec3f((f32(data.z & 4095u) - 2048.0) / 64.0,
+    f32((data.z >> 12u) & 255u) / 16.0, f32((flags >> 2u) & 1u));
   return out;
 }
 
 fn line(distance: f32, width: f32, aa: f32) -> f32 {
   return 1.0 - smoothstep(max(0.0, width - aa), width + aa, abs(distance));
+}
+
+// Intersect a pixel footprint with a strip. Subpixel markings contribute partial coverage.
+fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
+  return max(0.0, min(offset + pixelHalf, halfWidth) - max(offset - pixelHalf, -halfWidth))
+    / (2.0 * pixelHalf);
 }
 
 @fragment fn surfaceFragment(in: SurfaceOut) -> @location(0) vec4f {
@@ -165,24 +164,17 @@ fn line(distance: f32, width: f32, aa: f32) -> f32 {
   let city = in.street.z > 0.65 && abs(in.street.x) < min(edges.x, edges.y);
   let cross = select(highwayCross, in.street.x, city);
   let roadHalf = select(4.2, in.street.y, city);
-  let roadAA = clamp(fwidth(cross) * 0.65, 0.045, 0.75);
+  let pixelHalf = max(0.045, fwidth(cross) * 0.5);
+  let alongPixel = fwidth(along);
+  let roadAA = clamp(pixelHalf * 1.3, 0.045, 0.75);
   let range = in.lighting.z;
   let groundTextureRange = view.quality.x;
   let groundTextured = range < groundTextureRange;
-  if (in.lighting.w > 0.5) { return displayColor(in.baked); }
-  if (in.canShade == 0u || range > 780.0) {
-    // Far tiles need only the grain and their baked color, without a road material lookup.
-    if (groundTextureRange > 400.0 && groundTextured) {
-      let grain = textureSampleGrad(pattern, patternSampler, grainUV, du, dv);
-      let grit = mix(mix(grain.r, grain.g, 0.35), grain.b, stone);
-      let fade = (1.0 - smoothstep(groundTextureRange * 0.22, groundTextureRange, range))
-        * (1.0 - in.lighting.y);
-      return displayColor(in.baked * (1.0 + (grit - 0.50) * 1.18 * fade));
-    }
-    return displayColor(in.baked);
-  }
+  if (in.lighting.y > 0.5) { return displayColor(in.baked); }
+  let roadRange = view.surfaceQuality.x;
   let open = city || min(edges.x, edges.y) < 9999.0;
-  let nearRoad = open && abs(cross) < roadHalf + 2.0;
+  let nearRoad = open && range < roadRange && abs(cross) < roadHalf + max(2.0, pixelHalf);
+  if (!nearRoad && !groundTextured && range >= 780.0) { return displayColor(in.baked); }
   // Keep the asphalt grain independent of the ground texture control.
   let roadTextured = nearRoad && range <= 205.0;
   var grain = vec4f(0.5);
@@ -198,7 +190,28 @@ fn line(distance: f32, width: f32, aa: f32) -> f32 {
     tone *= 1.0 + (grit - 0.50) * 1.18 * textureFade;
   }
 
-  if (nearRoad) {
+  let fog = in.lighting.w;
+  let groundStrength = 1.0 - smoothstep(590.0, max(780.0, groundTextureRange), range);
+  let groundColor = mix(in.baked, mix(tone * in.lighting.x, view.horizon.rgb, fog), groundStrength);
+  if (!nearRoad) { return displayColor(groundColor); }
+
+  let roadStrength = 1.0 - smoothstep(roadRange * 0.77, roadRange, range);
+  let junction = smoothstep(8.0, 13.0, max(abs(offset.x), abs(offset.y)));
+  let phase = fract(along / 9.5);
+  let dash = smoothstep(0.14, 0.19, phase) * (1.0 - smoothstep(0.52, 0.57, phase));
+  // Keep a thin edge and center stripe at flight altitude without chasing individual subpixels.
+  let distantPaint = (1.0 - smoothstep(roadRange * 0.56, roadRange, range)) * junction;
+  let edgeDistance = abs(cross) - (roadHalf - 0.31);
+  let distantEdge = stripCoverage(edgeDistance, 0.16, pixelHalf) * distantPaint;
+  let distantDash = mix(dash, 0.38, smoothstep(2.0, 10.0, alongPixel));
+  let distantStripe = stripCoverage(cross, 0.17, pixelHalf) * distantDash * distantPaint
+    * select(1.0, 0.0, city);
+  let distantAsphalt = mix(mix(vec3f(0.077, 0.074, 0.071), vec3f(0.49, 0.46, 0.36), distantEdge),
+    vec3f(0.74, 0.51, 0.13), distantStripe);
+  let roadColor = mix(distantAsphalt * in.lighting.x, view.horizon.rgb, fog);
+  let distant = mix(groundColor, roadColor, stripCoverage(cross, roadHalf, pixelHalf) * roadStrength);
+  if (range >= 480.0) { return displayColor(distant); }
+  {
     let roadGrain = select(vec4f(0.5), grain, roadTextured);
     // The signed road coordinates reconstruct a narrow strip between grid vertices.
     let shoulder = line(cross, roadHalf + 0.92, roadAA);
@@ -207,10 +220,7 @@ fn line(distance: f32, width: f32, aa: f32) -> f32 {
     let wear = smoothstep(0.43, 0.68, roadGrain.a * 0.73 + 0.25 * sin(along * 0.19));
     let wheel = line(abs(cross) - 1.42, 0.38, 0.27);
     let asphalt = vec3f(0.092, 0.089, 0.078) * (0.82 + roadGrain.g * 0.25 + wear * 0.25 + 0.18 * wheel);
-    let phase = fract(along / 9.5);
-    let dash = smoothstep(0.14, 0.19, phase) * (1.0 - smoothstep(0.52, 0.57, phase));
-    let junction = smoothstep(8.0, 13.0, max(abs(offset.x), abs(offset.y)));
-    let paintFade = 1.0 - smoothstep(95.0, 245.0, range);
+    let paintFade = 1.0 - smoothstep(95.0, 540.0, range);
     let wornPaint = smoothstep(0.32, 0.60, roadGrain.r);
     let stripe = line(cross, 0.105, roadAA) * dash * junction * paintFade * wornPaint
       * select(1.0, 0.0, city);
@@ -233,9 +243,8 @@ fn line(distance: f32, width: f32, aa: f32) -> f32 {
     tone *= 1.0 - 0.11 * shoulder;
     tone = mix(tone, exposedSand, pavement);
   }
-  let shaded = mix(tone * in.lighting.x, view.horizon.rgb, in.lighting.y);
-  let strength = 1.0 - smoothstep(590.0, 780.0, range);
-  return displayColor(mix(in.baked, shaded, strength));
+  let detailed = mix(tone * in.lighting.x, view.horizon.rgb, fog);
+  return displayColor(mix(detailed, distant, smoothstep(300.0, 480.0, range)));
 }
 `;
 

@@ -1,16 +1,16 @@
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, MAX_TILES, distanceToTile } from './tiles.js?v=native-8';
-import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-8';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, MAX_TILES, distanceToTile } from './tiles.js?v=native-9';
+import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-9';
 
-import { MATERIAL_TILE_LIMIT, patternLevels } from './surface-data.js?v=native-8';
+import { patternLevels } from './surface-data.js?v=native-9';
 
-import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-8';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-9';
 
-import { HORIZON_STRIDE, horizonIndices } from './horizon.js?v=native-8';
+import { HORIZON_STRIDE, horizonIndices } from './horizon.js?v=native-9';
 
 const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PROP_WORDS = 12;
 const DRAW_BYTES = 16;
-const VIEW_WORDS = 40;
+const VIEW_WORDS = 44;
 
 export function cameraBasis(yaw, pitch) {
   const sin = Math.sin(yaw);
@@ -154,8 +154,7 @@ export async function createRenderer(canvas, seed, onFailure) {
     }),
     device.createRenderPipelineAsync({
       layout: layout(surfaceLayout), label: 'Textured terrain and road strips',
-      vertex: { module: surfaceSource, entryPoint: 'surfaceVertex', buffers: terrainBuffers,
-        constants: { materialLimit: MATERIAL_TILE_LIMIT } },
+      vertex: { module: surfaceSource, entryPoint: 'surfaceVertex', buffers: terrainBuffers },
       fragment: { module: surfaceSource, entryPoint: 'surfaceFragment', targets: [{ format }] },
       depthStencil: depth,
     }),
@@ -310,6 +309,7 @@ export async function createRenderer(canvas, seed, onFailure) {
     const hasHorizon = Boolean(backdrop && mountainWindow && options.horizon);
     frame.set([options.groundTexture, propDetail, options.distance, mountainWindow?.distance ?? 0], 32);
     if (hasHorizon) frame.set([mountainWindow.left, mountainWindow.top, HORIZON_STRIDE], 36);
+    frame[40] = options.roadDetail;
     device.queue.writeBuffer(uniforms, 0, frame);
 
     const inView = plan.shown.filter(t => fitsView(t, camera, basis, aspect, options.distance));

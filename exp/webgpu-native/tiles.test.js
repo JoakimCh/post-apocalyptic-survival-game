@@ -24,7 +24,7 @@ test('maximum terrain distance and detail refine within the atlas capacity', () 
       const active = new Map();
       let plan;
       do {
-        plan = makePlan(view, 8192, 0.82, active);
+        plan = makePlan(view, 8192, 1.1, active);
         for (const t of plan.requested.values()) active.set(t.key, t);
         assert.ok(active.size < MAX_TILES);
       } while (plan.requested.size);

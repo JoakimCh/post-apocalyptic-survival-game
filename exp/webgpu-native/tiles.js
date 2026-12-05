@@ -89,7 +89,7 @@ export function orderedRequests(requested) {
 }
 
 // Fill the skipped samples for coverage tiles along the same diagonals as the render grid.
-export function fillCoverageGrid(heights, packed) {
+export function fillCoverageGrid(heights, packed, fillMaterial) {
   function average(a, b) {
     const rgb = ((a & 0xfefefe) + (b & 0xfefefe)) >>> 1;
     return rgb | (a & b & 0xff000000);
@@ -105,6 +105,7 @@ export function fillCoverageGrid(heights, packed) {
       const slot = at(x, z);
       heights[slot] = (heights[a] + heights[b]) / 2;
       packed[slot + 1] = average(packed[a + 1], packed[b + 1]);
+      fillMaterial?.(slot * 2, a * 2, b * 2);
     }
   }
 }
