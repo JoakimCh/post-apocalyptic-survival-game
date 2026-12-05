@@ -1,11 +1,11 @@
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-16';
-import { TerrainMorph } from './terrain-morph.js?v=native-16';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-16';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-16';
-import { createRenderer, cameraBasis } from './renderer.js?v=native-16';
-import { TerrainStream } from './stream.js?v=native-16';
-import { HorizonStream } from './horizon.js?v=native-16';
-import { setupInput, touchFlightMultiplier } from './input.js?v=native-16';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-17';
+import { TerrainMorph } from './terrain-morph.js?v=native-17';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-17';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-17';
+import { createRenderer, cameraBasis } from './renderer.js?v=native-17';
+import { TerrainStream } from './stream.js?v=native-17';
+import { HorizonStream } from './horizon.js?v=native-17';
+import { setupInput, touchFlightMultiplier } from './input.js?v=native-17';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../../src/benchmark.js?v=rails-1';
 
 const $ = id => document.getElementById(id);
@@ -40,7 +40,7 @@ for (const tab of tabs) {
   });
 }
 
-const graphics = ['distance', 'horizon', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'surface', 'roadDetail', 'groundTexture', 'props', 'propDetail', 'shadows', 'benchmarkRoute'];
+const graphics = ['distance', 'horizon', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'surface', 'roadDetail', 'groundTexture', 'props', 'propStorage', 'propDetail', 'shadows', 'benchmarkRoute'];
 const controls = [...graphics, 'hour'];
 const sliders = new Map([...document.querySelectorAll('[data-metres], [data-stops]')]
   .map(control => [control.id, (control.dataset.metres ?? control.dataset.stops).split(' ')]));
@@ -217,7 +217,7 @@ function begin(kind) {
     surface: options.surface,
     roadDetailMetres: options.surface === 'textured' ? options.roadDetail : 0,
     groundTextureMetres: options.surface === 'textured' ? options.groundTexture : 0,
-    props: options.props, detailedObjectMetres: options.props === 'detailed' ? options.propDetail : 0,
+    props: options.props, propStorage: options.propStorage, detailedObjectMetres: options.props === 'detailed' ? options.propDetail : 0,
     contactShadows: options.shadows === 'on',
     renderSize: [lastMetrics.width, lastMetrics.height], pixelRatio: options.scale,
     antialias: false, browser: navigator.userAgent,
@@ -228,7 +228,7 @@ function begin(kind) {
   }
   benchmark = {
     kind, previous, route, settings, started, run: null, coverageSince: null,
-    submit: [], tiles: 0, props: 0, detailFrames: 0, nearDetailFrames: 0, peakRefinementQueue: 0, horizonMissingFrames: 0,
+    submit: [], propPreparation: [], terrainPreparation: [], propFallbackFrames: 0, tiles: 0, props: 0, detailFrames: 0, nearDetailFrames: 0, peakRefinementQueue: 0, horizonMissingFrames: 0,
   };
   $('menu').open = false;
   $('result-status').textContent = 'Loading terrain for the benchmark…';
@@ -401,6 +401,9 @@ try {
       const { run } = capture;
       if (run.flightStarted !== null) {
         capture.submit.push(metrics.submitMs);
+        capture.propPreparation.push(metrics.propPreparationMs);
+        capture.terrainPreparation.push(metrics.terrainPreparationMs);
+        if (metrics.propStorageMode === 'packed-fallback') capture.propFallbackFrames++;
         capture.tiles = Math.max(capture.tiles, metrics.tiles);
         capture.props = Math.max(capture.props, metrics.propCandidates);
         if (plan.refinements) capture.detailFrames++;
@@ -413,6 +416,8 @@ try {
         run.settings.initialTerrainReadiness ??= readiness;
         run.settings.initialRefinementQueue ??= plan.refinements;
         capture.initialRefinementUploads ??= stream.refinementUploads;
+        capture.initialPropData ??= metrics.propDataBytes;
+        capture.initialPropPages ??= metrics.propPageBytes;
         $('result-status').textContent = `Measuring · ${Math.round(run.progress(now) * 100)}%`;
       }
       if (result.status === 'timeout') {
@@ -424,9 +429,17 @@ try {
         report.warmupMs += Math.round(run.started - capture.started);
         delete report.peakTriangles;
         delete report.shaderCompilesDuringRun;
-        const ordered = capture.submit.toSorted((a, b) => a - b);
-        const percentile = p => Math.round(100 * ordered[Math.ceil(ordered.length * p) - 1]) / 100;
-        report.cpuRenderSubmitMs = { median: percentile(0.5), p95: percentile(0.95) };
+        const framePercentiles = samples => {
+          const ordered = samples.toSorted((a, b) => a - b);
+          const percentile = p => Math.round(100 * ordered[Math.ceil(ordered.length * p) - 1]) / 100;
+          return { median: percentile(0.5), p95: percentile(0.95) };
+        };
+        report.cpuRenderSubmitMs = framePercentiles(capture.submit);
+        report.cpuPropPreparationMs = framePercentiles(capture.propPreparation);
+        report.cpuTerrainPreparationMs = framePercentiles(capture.terrainPreparation);
+        report.propDataBytesUploaded = metrics.propDataBytes - (capture.initialPropData ?? metrics.propDataBytes);
+        report.propPageBytesUploaded = metrics.propPageBytes - (capture.initialPropPages ?? metrics.propPageBytes);
+        report.propStorageFallbackFrames = capture.propFallbackFrames;
         report.peakVisibleTiles = capture.tiles;
         report.peakPropCandidates = capture.props;
         report.framesAwaitingRefinement = capture.detailFrames;

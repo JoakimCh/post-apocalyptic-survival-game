@@ -1,14 +1,15 @@
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, terrainEdgeNeighbors } from './tiles.js?v=native-16';
-import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-16';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-17';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, terrainEdgeNeighbors } from './tiles.js?v=native-17';
+import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-17';
 
-import { patternLevels } from './surface-data.js?v=native-16';
+import { patternLevels } from './surface-data.js?v=native-17';
 
-import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-16';
+import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-17';
 
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-16';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-17';
 
 const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
-const PROP_WORDS = 12;
+const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
 const DRAW_BYTES = 16;
 const VIEW_WORDS = 44;
 
@@ -90,6 +91,7 @@ export async function createRenderer(canvas, seed, onFailure) {
   const meshBuffer = makeBuffer(meshVertices.byteLength, GPUBufferUsage.VERTEX, 'Low-poly prop mesh library');
   device.queue.writeBuffer(meshBuffer, 0, meshVertices);
   const propBuffer = makeBuffer(PROP_LIMIT * PROP_WORDS * 4, GPUBufferUsage.STORAGE, 'Props in range');
+  const propPages = makeBuffer(PROP_LIMIT * 8, GPUBufferUsage.STORAGE, 'Active prop pages');
   const visible = makeBuffer(PROP_LIMIT * PROP_BUCKETS * 4, GPUBufferUsage.STORAGE, 'Culled prop buckets');
   const args = makeBuffer(PROP_BUCKETS * DRAW_BYTES, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT, 'Prop indirect draws');
   const drawTemplate = Uint32Array.from(meshes.flatMap(mesh => [mesh.count, 0, mesh.first, 0]));
@@ -156,7 +158,10 @@ export async function createRenderer(canvas, seed, onFailure) {
       { binding: 0, visibility: stage, buffer: { type: 'read-only-storage' } },
       { binding: 1, visibility: stage, buffer: { type: compute ? 'storage' : 'read-only-storage' } },
     ];
-    if (compute) entries.push({ binding: 2, visibility: stage, buffer: { type: 'storage' } });
+    if (compute) entries.push(
+      { binding: 2, visibility: stage, buffer: { type: 'storage' } },
+      { binding: 3, visibility: stage, buffer: { type: 'read-only-storage' } },
+    );
     return device.createBindGroupLayout({ entries });
   }
   function propsGroup(layout, buffers) {
@@ -164,8 +169,36 @@ export async function createRenderer(canvas, seed, onFailure) {
   }
   const propDrawLayout = propLayout(false);
   const propCullLayout = propLayout(true);
-  const drawGroup = propsGroup(propDrawLayout, [propBuffer, visible]);
-  const cullGroup = propsGroup(propCullLayout, [propBuffer, visible, args]);
+  const packedDrawGroup = propsGroup(propDrawLayout, [propBuffer, visible]);
+  const packedCullGroup = propsGroup(propCullLayout, [propBuffer, visible, args, propPages]);
+  let residentDrawGroup;
+  let residentCullGroup;
+  let residentBuffer;
+  const pageLimit = Math.min(MAX_TILES * 2,
+    Math.floor(Math.min(device.limits.maxStorageBufferBindingSize, device.limits.maxBufferSize) / PAGE_BYTES));
+  const residency = new ResidentProps(pageLimit, uploadPropPage);
+  let propDataBytes = 0;
+  let propPageBytes = 0;
+
+  function uploadPropPage(page, data, words) {
+    if (!residentBuffer || (page + 1) * PAGE_BYTES > residentBuffer.size) {
+      const old = residentBuffer;
+      const minimum = Math.max(page + 1, old ? old.size / PAGE_BYTES * 2 : PROP_LIMIT / PROP_PAGE_SIZE);
+      const capacity = Math.min(pageLimit, minimum);
+      residentBuffer = makeBuffer(capacity * PAGE_BYTES,
+        GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC, 'Resident prop data');
+      if (old) {
+        const encoder = device.createCommandEncoder();
+        encoder.copyBufferToBuffer(old, 0, residentBuffer, 0, old.size);
+        device.queue.submit([encoder.finish()]);
+        device.queue.onSubmittedWorkDone().then(() => old.destroy());
+      }
+      residentDrawGroup = propsGroup(propDrawLayout, [residentBuffer, visible]);
+      residentCullGroup = propsGroup(propCullLayout, [residentBuffer, visible, args, propPages]);
+    }
+    device.queue.writeBuffer(residentBuffer, page * PAGE_BYTES, data, 0, words);
+    propDataBytes += words * Float32Array.BYTES_PER_ELEMENT;
+  }
   const layout = (...rest) => device.createPipelineLayout({ bindGroupLayouts: [frameLayout, ...rest] });
   const terrainBuffers = [
     { arrayStride: 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'uint8x4' }] },
@@ -175,7 +208,7 @@ export async function createRenderer(canvas, seed, onFailure) {
       { shaderLocation: 3, offset: 32, format: 'float32x4' },
     ] },
   ];
-  const [terrainPipeline, surfacePipeline, skyPipeline, propPipeline, cullPipeline, meshPipeline, shadowPipeline, horizonPipeline] = await Promise.all([
+  const [terrainPipeline, surfacePipeline, skyPipeline, propPipeline, cullPipeline, residentCullPipeline, meshPipeline, shadowPipeline, horizonPipeline] = await Promise.all([
     device.createRenderPipelineAsync({
       layout: layout(terrainLayout), label: 'Terrain grid',
       vertex: { module: terrainSource, entryPoint: 'terrainVertex', buffers: terrainBuffers },
@@ -203,6 +236,10 @@ export async function createRenderer(canvas, seed, onFailure) {
     device.createComputePipelineAsync({
       layout: layout(propCullLayout), label: 'Prop visibility',
       compute: { module: cullSource, entryPoint: 'cull' },
+    }),
+    device.createComputePipelineAsync({
+      layout: layout(propCullLayout), label: 'Resident prop visibility',
+      compute: { module: cullSource, entryPoint: 'cullResident' },
     }),
     device.createRenderPipelineAsync({
       layout: layout(propDrawLayout), label: 'Near props by mesh type',
@@ -235,10 +272,14 @@ export async function createRenderer(canvas, seed, onFailure) {
   const frame = new Float32Array(VIEW_WORDS);
   const tiles = new Float32Array(MAX_TILES * 12);
   const packedProps = new Float32Array(PROP_LIMIT * PROP_WORDS);
+  const batches = new Uint32Array(PROP_LIMIT * 2);
   let depthTexture;
   let depthView;
   let propCount = 0;
   let propTypes = 0;
+  let propBatchCount = 0;
+  let usingResident = false;
+  let propStorageMode = 'resident';
   let propStamp;
   let visibilityStamp;
   let tileStamp;
@@ -249,6 +290,7 @@ export async function createRenderer(canvas, seed, onFailure) {
   let height = 0;
 
   function uploadTile(layer, data, material) {
+    if (residency.release(layer) && usingResident) propStamp = undefined;
     growAtlas(layer);
     const origin = [layer % ATLAS_COLUMNS * STRIDE, Math.floor(layer / ATLAS_COLUMNS) * STRIDE];
     device.queue.writeTexture({ texture: samples, origin }, data,
@@ -269,29 +311,42 @@ export async function createRenderer(canvas, seed, onFailure) {
     depthView = depthTexture.createView();
   }
 
-  function stageProps(shown, camera, objects) {
+  function stageProps(shown, camera, objects, mode) {
     const candidates = objects > 0 ? shown.filter(t => t.props.length && (t.size <= 256 || objects > 1024)
       && distanceToTile(camera.x, camera.z, t) <= objects + 96) : [];
-    const stamp = candidates.map(t => t.key + ':' + t.layer).sort().join(',');
+    const keys = candidates.map(t => t.key + ':' + t.layer);
+    const propsInRange = candidates.reduce((count, tile) => count + tile.props.length / 8, 0);
+    // Above the cap, nearest-first order determines which tiles contribute.
+    if (propsInRange <= PROP_LIMIT) keys.sort();
+    const stamp = mode + '/' + keys.join(',');
     if (stamp === propStamp) return false;
     propStamp = stamp;
-    propCount = 0;
+    const { selected, count } = selectPropTiles(candidates);
+    propCount = count;
     propTypes = 0;
-    for (const t of candidates) {
-      const count = Math.min(PROP_LIMIT - propCount, t.props.length / 8);
-      for (let i = 0; i < count; i++) {
-        const source = i * 8;
-        const target = propCount++ * PROP_WORDS;
-        for (let j = 0; j < 8; j++) packedProps[target + j] = t.props[source + j];
-        packedProps[target + 8] = t.x;
-        packedProps[target + 9] = t.z;
-        packedProps[target + 10] = t.size;
-        packedProps[target + 11] = t.layer;
-        propTypes |= 1 << Math.floor(t.props[source + 6] / ANGLE_STRIDE);
+    propBatchCount = 0;
+    usingResident = false;
+    propStorageMode = mode;
+    if (!count) return true;
+    if (mode === 'resident') {
+      const result = residency.prepare(selected, batches);
+      if (result) {
+        usingResident = true;
+        propTypes = result.types;
+        propBatchCount = result.batchCount;
+        device.queue.writeBuffer(propPages, 0, batches, 0, propBatchCount * 2);
+        propPageBytes += propBatchCount * 8;
+        return true;
       }
-      if (propCount === PROP_LIMIT) break;
+      propStorageMode = 'packed-fallback';
     }
-    if (propCount) device.queue.writeBuffer(propBuffer, 0, packedProps, 0, propCount * PROP_WORDS);
+    let offset = 0;
+    for (const { tile, count } of selected) {
+      propTypes |= packProps(tile, 0, count, packedProps, offset);
+      offset += count * PROP_WORDS;
+    }
+    device.queue.writeBuffer(propBuffer, 0, packedProps, 0, offset);
+    propDataBytes += offset * Float32Array.BYTES_PER_ELEMENT;
     return true;
   }
 
@@ -334,7 +389,9 @@ export async function createRenderer(canvas, seed, onFailure) {
     const length = Math.hypot(sunX, sunY, sunZ);
     frame.set([sunX / length, sunY / length, sunZ / length, daylight], 20);
     frame.set([0.052 + daylight * 0.30, 0.070 + daylight * 0.28, 0.105 + daylight * 0.25, 0.00029], 24);
-    const changed = stageProps(plan.shown, camera, options.objects);
+    const propStarted = performance.now();
+    const changed = stageProps(plan.shown, camera, options.objects, options.propStorage);
+    const propPreparationMs = performance.now() - propStarted;
     const detailed = options.props === 'detailed';
     const shadows = options.shadows === 'on';
     const propSettings = Number(detailed) | Number(shadows) << 1;
@@ -346,6 +403,7 @@ export async function createRenderer(canvas, seed, onFailure) {
     frame[40] = options.roadDetail;
     device.queue.writeBuffer(uniforms, 0, frame);
 
+    const terrainStarted = performance.now();
     if (edgePlan !== plan) {
       edgePlan = plan;
       edges = terrainEdgeNeighbors(plan.shown);
@@ -367,6 +425,7 @@ export async function createRenderer(canvas, seed, onFailure) {
       if (inView.length) device.queue.writeBuffer(tileInstances, 0, tiles, 0, inView.length * 12);
     }
 
+    const terrainPreparationMs = performance.now() - terrainStarted;
     const encoder = device.createCommandEncoder();
     const nextVisibility = [camera.x, camera.y, camera.z, camera.yaw, camera.pitch,
       width, height, options.objects, propSettings, propDetail].join('/');
@@ -374,10 +433,10 @@ export async function createRenderer(canvas, seed, onFailure) {
       visibilityStamp = nextVisibility;
       device.queue.writeBuffer(args, 0, drawTemplate);
       const compute = encoder.beginComputePass();
-      compute.setPipeline(cullPipeline);
+      compute.setPipeline(usingResident ? residentCullPipeline : cullPipeline);
       compute.setBindGroup(0, frameGroup);
-      compute.setBindGroup(1, cullGroup);
-      compute.dispatchWorkgroups(Math.ceil(propCount / 64));
+      compute.setBindGroup(1, usingResident ? residentCullGroup : packedCullGroup);
+      compute.dispatchWorkgroups(usingResident ? propBatchCount : Math.ceil(propCount / PROP_PAGE_SIZE));
       compute.end();
     }
 
@@ -402,6 +461,7 @@ export async function createRenderer(canvas, seed, onFailure) {
     }
     let propDraws = 0;
     if (propCount) {
+      const drawGroup = usingResident ? residentDrawGroup : packedDrawGroup;
       if (shadows && inView.length) {
         pass.setPipeline(shadowPipeline);
         pass.setBindGroup(1, drawGroup);
@@ -435,7 +495,7 @@ export async function createRenderer(canvas, seed, onFailure) {
     pass.end();
     device.queue.submit([encoder.finish()]);
     return { submitMs: performance.now() - started, tiles: inView.length, width, height,
-      propCandidates: propCount, drawCommands: 1 + Number(inView.length > 0) + propDraws + Number(hasHorizon) };
+      propCandidates: propCount, propPreparationMs, terrainPreparationMs, propStorageMode, propDataBytes, propPageBytes, drawCommands: 1 + Number(inView.length > 0) + propDraws + Number(hasHorizon) };
   }
 
   return { uploadTile, uploadHorizon, render, adapterMode: core ? 'core adapter' : 'compatibility adapter',

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a201d">
   <title>Wasteland Explorer · Native WebGPU</title>
-  <link rel="stylesheet" href="./style.css?v=native-16">
+  <link rel="stylesheet" href="./style.css?v=native-17">
 </head>
 <body>
   <canvas id="world" aria-label="Interactive wasteland" tabindex="0"></canvas>
@@ -94,6 +94,12 @@
             <option value="sketch">Sketch</option>
           </select>
         </label>
+        <label>Prop storage
+          <select id="propStorage">
+            <option value="resident" selected>GPU resident</option>
+            <option value="packed">CPU packed</option>
+          </select>
+        </label>
         <div class="distance-control">
           <label for="propDetail">Detailed object distance</label>
           <span class="distance-value" id="propDetail-value" aria-hidden="true"></span>
@@ -149,6 +155,6 @@
       <button id="close" type="button">Stop</button>
     </div>
   </dialog>
-  <script type="module" src="./main.js?v=native-16"></script>
+  <script type="module" src="./main.js?v=native-17"></script>
 </body>
 </html>

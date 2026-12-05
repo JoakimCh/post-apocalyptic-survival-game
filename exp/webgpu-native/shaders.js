@@ -1,6 +1,7 @@
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-16';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-16';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-16';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-17';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-17';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-17';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-17';
 
 const camera = /* wgsl */ `
 struct View {
@@ -556,9 +557,9 @@ export const propsCull = camera + propData + /* wgsl */ `
 @group(1) @binding(1) var<storage, read_write> shown: array<u32>;
 struct Draw { vertices: u32, instances: atomic<u32>, firstVertex: u32, firstInstance: u32 }
 @group(1) @binding(2) var<storage, read_write> draw: array<Draw>;
-@compute @workgroup_size(64) fn cull(@builtin(global_invocation_id) id: vec3u) {
-  if (id.x >= u32(view.limits.y)) { return; }
-  let p = props[id.x];
+@group(1) @binding(3) var<storage, read> propPages: array<vec2u>;
+fn cullProp(index: u32) {
+  let p = props[index];
   let center = p.root.xyz + vec3f(0, p.root.w * 0.5, 0);
   let rel = center - view.eye.xyz;
   let radius = length(vec3f(p.shape.x, p.root.w * 0.5, p.shape.y));
@@ -577,11 +578,19 @@ struct Draw { vertices: u32, instances: atomic<u32>, firstVertex: u32, firstInst
     && range < detailRange && pixelRadius >= 7.0;
   let bucket = select(0u, species, detailed);
   let slot = atomicAdd(&draw[bucket].instances, 1u);
-  shown[bucket * propLimit + slot] = id.x;
+  shown[bucket * propLimit + slot] = index;
   if ((settings & 2u) != 0u && range < 62.0 && pixelRadius >= 3.0) {
     let shadow = atomicAdd(&draw[${SHADOW_BUCKET}u].instances, 1u);
-    shown[${SHADOW_BUCKET}u * propLimit + shadow] = id.x;
+    shown[${SHADOW_BUCKET}u * propLimit + shadow] = index;
   }
+}
+@compute @workgroup_size(${PROP_PAGE_SIZE}) fn cull(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x < u32(view.limits.y)) { cullProp(id.x); }
+}
+@compute @workgroup_size(${PROP_PAGE_SIZE}) fn cullResident(
+  @builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) lane: u32) {
+  let page = propPages[group.x];
+  if (lane < page.y) { cullProp(page.x + lane); }
 }
 `;
 

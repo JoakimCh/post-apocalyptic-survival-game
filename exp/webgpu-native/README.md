@@ -74,6 +74,13 @@ slider reaches **640 m**. Projected size still governs whether an object needs
 its full mesh. Object distances above **1,024 m** also display sparse large
 vegetation, boulders, and ruins on coarse terrain.
 
+**Prop storage → GPU resident** keeps prop records in reusable GPU pages
+while their terrain tiles are cached. Camera changes upload a small list of
+active pages. **CPU packed** keeps the previous upload path for comparisons.
+Both modes use the same candidate limit, culling and mesh selection. Benchmark
+reports include CPU prop and terrain preparation times and separate byte
+counts for prop records and active page lists during the timed run.
+
 **Contact shadows** is independent of the mesh setting. It adds one blended
 indirect draw for nearby props. The shadow vertices sample the same tile
 heights as the terrain, so the shadows follow slopes. For a matched
