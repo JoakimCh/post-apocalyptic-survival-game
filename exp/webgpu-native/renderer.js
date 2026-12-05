@@ -1,11 +1,11 @@
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, MAX_TILES, distanceToTile } from './tiles.js?v=native-13';
-import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-13';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, terrainEdgeNeighbors } from './tiles.js?v=native-14';
+import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-14';
 
-import { patternLevels } from './surface-data.js?v=native-13';
+import { patternLevels } from './surface-data.js?v=native-14';
 
-import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-13';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-14';
 
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-13';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-14';
 
 const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PROP_WORDS = 12;
@@ -65,16 +65,17 @@ export async function createRenderer(canvas, seed, onFailure) {
   device.queue.writeBuffer(vertex, 0, vertices);
   device.queue.writeBuffer(index, 0, indices);
   const uniforms = makeBuffer(VIEW_WORDS * 4, GPUBufferUsage.UNIFORM, 'Frame view');
-  const tileInstances = makeBuffer(MAX_TILES * 32, GPUBufferUsage.VERTEX, 'Visible tile slots');
-  const atlasSize = [STRIDE * ATLAS_COLUMNS, STRIDE * (MAX_TILES / ATLAS_COLUMNS)];
-  const samples = device.createTexture({
-    size: atlasSize, format: 'rg32uint',
-    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING, label: 'Packed height and surface atlas',
-  });
-  const materials = device.createTexture({
-    size: atlasSize, format: 'rgba32uint',
-    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING, label: 'Near terrain and road coordinates',
-  });
+  const tileInstances = makeBuffer(MAX_TILES * 48, GPUBufferUsage.VERTEX, 'Visible tile slots');
+  let atlasCapacity = BASE_TILES;
+  function makeAtlas(format, label) {
+    return device.createTexture({
+      size: [STRIDE * ATLAS_COLUMNS, STRIDE * Math.ceil(atlasCapacity / ATLAS_COLUMNS)],
+      format, label,
+      usage: GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+    });
+  }
+  let samples = makeAtlas('rg32uint', 'Packed height and surface atlas');
+  let materials = makeAtlas('rgba32uint', 'Near terrain and road coordinates');
   const levels = patternLevels(seed);
   const surfacePattern = device.createTexture({
     size: [levels[0].size, levels[0].size], mipLevelCount: levels.length, format: 'rgba8unorm',
@@ -108,21 +109,46 @@ export async function createRenderer(canvas, seed, onFailure) {
   const terrainLayout = device.createBindGroupLayout({
     entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } }],
   });
-  const terrainGroup = device.createBindGroup({
-    layout: terrainLayout, entries: [{ binding: 0, resource: samples.createView() }],
-  });
   const surfaceLayout = device.createBindGroupLayout({ entries: [
     { binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } },
     { binding: 1, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } },
     { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
     { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
   ] });
-  const surfaceGroup = device.createBindGroup({ layout: surfaceLayout, entries: [
-    { binding: 0, resource: samples.createView() },
-    { binding: 1, resource: materials.createView() },
-    { binding: 2, resource: surfacePattern.createView() },
-    { binding: 3, resource: patternSampler },
-  ] });
+  let terrainGroup;
+  let surfaceGroup;
+  function bindAtlas() {
+    const heightView = samples.createView();
+    terrainGroup = device.createBindGroup({
+      layout: terrainLayout, entries: [{ binding: 0, resource: heightView }],
+    });
+    surfaceGroup = device.createBindGroup({ layout: surfaceLayout, entries: [
+      { binding: 0, resource: heightView },
+      { binding: 1, resource: materials.createView() },
+      { binding: 2, resource: surfacePattern.createView() },
+      { binding: 3, resource: patternSampler },
+    ] });
+  }
+  bindAtlas();
+
+  function growAtlas(layer) {
+    if (layer < atlasCapacity) return;
+    const oldSamples = samples;
+    const oldMaterials = materials;
+    while (layer >= atlasCapacity) atlasCapacity = Math.min(MAX_TILES, atlasCapacity * 2);
+    samples = makeAtlas(oldSamples.format, oldSamples.label);
+    materials = makeAtlas(oldMaterials.format, oldMaterials.label);
+    const encoder = device.createCommandEncoder();
+    const oldSize = [oldSamples.width, oldSamples.height];
+    encoder.copyTextureToTexture({ texture: oldSamples }, { texture: samples }, oldSize);
+    encoder.copyTextureToTexture({ texture: oldMaterials }, { texture: materials }, oldSize);
+    device.queue.submit([encoder.finish()]);
+    bindAtlas();
+    device.queue.onSubmittedWorkDone().then(() => {
+      oldSamples.destroy();
+      oldMaterials.destroy();
+    });
+  }
 
   function propLayout(compute) {
     const stage = compute ? GPUShaderStage.COMPUTE : GPUShaderStage.VERTEX;
@@ -143,9 +169,10 @@ export async function createRenderer(canvas, seed, onFailure) {
   const layout = (...rest) => device.createPipelineLayout({ bindGroupLayouts: [frameLayout, ...rest] });
   const terrainBuffers = [
     { arrayStride: 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'uint8x4' }] },
-    { arrayStride: 32, stepMode: 'instance', attributes: [
+    { arrayStride: 48, stepMode: 'instance', attributes: [
       { shaderLocation: 1, offset: 0, format: 'float32x4' },
       { shaderLocation: 2, offset: 16, format: 'float32x4' },
+      { shaderLocation: 3, offset: 32, format: 'float32x4' },
     ] },
   ];
   const [terrainPipeline, surfacePipeline, skyPipeline, propPipeline, cullPipeline, meshPipeline, shadowPipeline, horizonPipeline] = await Promise.all([
@@ -206,7 +233,7 @@ export async function createRenderer(canvas, seed, onFailure) {
   ]);
 
   const frame = new Float32Array(VIEW_WORDS);
-  const tiles = new Float32Array(MAX_TILES * 8);
+  const tiles = new Float32Array(MAX_TILES * 12);
   const packedProps = new Float32Array(PROP_LIMIT * PROP_WORDS);
   let depthTexture;
   let depthView;
@@ -215,10 +242,14 @@ export async function createRenderer(canvas, seed, onFailure) {
   let propStamp;
   let visibilityStamp;
   let tileStamp;
+  let edgePlan;
+  let edges;
+  const emptyEdges = [0, 0, 0, 0];
   let width = 0;
   let height = 0;
 
   function uploadTile(layer, data, material) {
+    growAtlas(layer);
     const origin = [layer % ATLAS_COLUMNS * STRIDE, Math.floor(layer / ATLAS_COLUMNS) * STRIDE];
     device.queue.writeTexture({ texture: samples, origin }, data,
       { bytesPerRow: STRIDE * 8, rowsPerImage: STRIDE }, [STRIDE, STRIDE, 1]);
@@ -315,19 +346,25 @@ export async function createRenderer(canvas, seed, onFailure) {
     frame[40] = options.roadDetail;
     device.queue.writeBuffer(uniforms, 0, frame);
 
+    if (edgePlan !== plan) {
+      edgePlan = plan;
+      edges = terrainEdgeNeighbors(plan.shown);
+    }
     const inView = plan.shown.filter(t => fitsView(t, camera, basis, aspect, options.distance));
     const nextTileStamp = inView.map(t => {
       const source = transitions.get(t.key);
-      return source ? `${t.key}:${t.layer}:${source.parent.layer}:${source.parent.size}:${source.start}:${source.cutoff}` : `${t.key}:${t.layer}`;
+      const edge = edges.get(t.key)?.join('/') ?? '';
+      return `${t.key}:${t.layer}:${edge}:${source?.parent.layer ?? -1}:${source?.parent.size ?? 0}:${source?.start ?? 0}:${source?.cutoff ?? 0}`;
     }).join(',');
     if (tileStamp !== nextTileStamp) {
       tileStamp = nextTileStamp;
       inView.forEach((t, i) => {
         const source = transitions.get(t.key);
         tiles.set([t.x, t.z, t.size, t.layer, source?.parent.size ?? 0,
-          source?.parent.layer ?? 0, source?.start ?? -1, source?.cutoff ?? 0], i * 8);
+          source?.parent.layer ?? 0, source?.start ?? -1, source?.cutoff ?? 0], i * 12);
+        tiles.set(edges.get(t.key) ?? emptyEdges, i * 12 + 8);
       });
-      if (inView.length) device.queue.writeBuffer(tileInstances, 0, tiles, 0, inView.length * 8);
+      if (inView.length) device.queue.writeBuffer(tileInstances, 0, tiles, 0, inView.length * 12);
     }
 
     const encoder = device.createCommandEncoder();

@@ -81,8 +81,10 @@ while keeping vegetation fixed. The report records both choices.
 ## Rendering and streaming
 
 Workers reuse the existing seeded world and generate height and surface samples
-in hierarchical tiles. The 8,192 m maximum terrain distance fits in a 480-slot
-texture atlas. Each height and color sample uses eight bytes. The renderer
+in hierarchical tiles. The texture atlas starts with 480 slots and grows when
+longer LOD ranges need more room. Increasing **Full detail within** (up to
+1,536 m) and **Coarse terrain beyond** (up to 4,096 m) can significantly
+increase the number of tiles to load and draw. Each height and color sample uses eight bytes. The renderer
 draws a shared indexed grid with a tile instance per visible patch and uploads
 only changed slots. Coverage starts in 1,024 m squares with 128 m sample
 spacing. On slopes and by waterways the worker adds exact 64 m samples where
@@ -99,8 +101,9 @@ blends newly refined terrain from its previous shape and color over 250 ms.
 With that setting enabled, each vertex also blends toward its parent at the
 outside of the refinement band. The band moves with the camera, including
 when riding away from finer terrain.
-Skirts cover edges
-where different levels meet. The stream fills the entire coarse ring before
+Fine edges use the neighboring coarse height and color, feathered over the
+first few vertices on the finer mesh. Skirts still provide coverage at the
+streaming boundary. The stream fills the entire coarse ring before
 refinements or prefetches.
 During flight, the streamer batches camera position updates into 16 m cells.
 When the camera stops it checks the exact position once so tiles that crossed

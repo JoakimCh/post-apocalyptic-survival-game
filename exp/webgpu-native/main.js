@@ -1,10 +1,10 @@
-import { TerrainMorph } from './terrain-morph.js?v=native-13';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-13';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-13';
-import { createRenderer, cameraBasis } from './renderer.js?v=native-13';
-import { TerrainStream } from './stream.js?v=native-13';
-import { HorizonStream } from './horizon.js?v=native-13';
-import { setupInput } from './input.js?v=native-13';
+import { TerrainMorph } from './terrain-morph.js?v=native-14';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-14';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-14';
+import { createRenderer, cameraBasis } from './renderer.js?v=native-14';
+import { TerrainStream } from './stream.js?v=native-14';
+import { HorizonStream } from './horizon.js?v=native-14';
+import { setupInput } from './input.js?v=native-14';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../../src/benchmark.js?v=rails-1';
 
 const $ = id => document.getElementById(id);
@@ -126,6 +126,8 @@ const optionValue = id => numericOptions.has(id) ? Number(controlValue(id)) : co
 const options = {};
 function syncControls() {
   for (const id of controls) options[id] = optionValue(id);
+  options.lodFar = Math.max(options.lodNear, options.lodFar);
+  $('lodFar').value = options.lodFar;
   options.lodDistances = terrainLodRange(options.lodNear, options.lodFar, options.lodSteps);
   const bands = new Map();
   for (const size of LOD_TILE_SIZES) bands.set(options.lodDistances[size], size);

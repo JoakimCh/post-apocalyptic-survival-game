@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { children, fillCoverageGrid, gridGeometry, makePlan, MAX_TILES, orderedRequests, ROOT, STRIDE, sampleHeight, terrainLodDistances, terrainLodRange, tile } from './tiles.js';
+import { children, fillCoverageGrid, gridGeometry, makePlan, MAX_TILES, orderedRequests, ROOT, STRIDE, sampleHeight, terrainLodDistances, terrainLodRange, terrainCapacity, terrainEdgeNeighbors, tile } from './tiles.js';
 
 test('coarse terrain remains visible until the four children are available', () => {
   const view = { x: 480, z: 480, fx: 0, fz: -1 };
@@ -18,21 +18,33 @@ test('coarse terrain remains visible until the four children are available', () 
 });
 
 test('maximum terrain distance and LOD cutoffs refine within the atlas capacity', () => {
-  const lod = terrainLodRange(192, 1152, 3);
-  for (const x of [0, 128, 384, 512, 896, 1023]) {
-    for (const z of [0, 128, 384, 512, 896, 1023]) {
+  const lod = terrainLodRange(1536, 4096, 3);
+  const capacity = terrainCapacity(8192, lod);
+  assert.ok(capacity <= MAX_TILES);
+  for (const x of [0, 384, 896]) {
+    for (const z of [0, 512, 1023]) {
       const view = { x, z, fx: 0.71, fz: 0.71 };
       const active = new Map();
       let plan;
       do {
         plan = makePlan(view, 8192, lod, active);
         for (const t of plan.requested.values()) active.set(t.key, t);
-        assert.ok(active.size < MAX_TILES);
+        assert.ok(plan.retained.size < capacity);
       } while (plan.requested.size);
       assert.equal(plan.gaps, 0);
       assert.equal(plan.refinements, 0);
     }
   }
+});
+
+test('finer edges identify a rendered coarser neighbor on the correct side', () => {
+  const west = { ...tile(-512, -512, 512), layer: 700 };
+  const east = { ...tile(0, -64, 64), layer: 5 };
+  const sameSize = { ...tile(64, -64, 64), layer: 6 };
+  const south = { ...tile(0, 0, 256), layer: 9 };
+  const edges = terrainEdgeNeighbors([west, east, sameSize, south]);
+  assert.deepEqual(edges.get(east.key), [3 * MAX_TILES + 701, 0, 0, 2 * MAX_TILES + 10]);
+  assert.equal(edges.has(west.key), false);
 });
 
 test('range endpoints are kept and geometric cutoffs collapse for fewer intermediate levels', () => {

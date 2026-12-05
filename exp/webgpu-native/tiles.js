@@ -10,6 +10,7 @@ export function terrainLodDistances(quality, overrides = {}) {
 // Tiers with the same cutoff refine together near the camera, while intermediate
 // parent patches still cover the scenery until their children are ready.
 export function terrainLodRange(near, far, steps) {
+  far = Math.max(near, far);
   return Object.fromEntries(LOD_TILE_SIZES.map((size, index) => {
     const level = Math.max(0, steps - index);
     const distance = level === 0 ? near : level === steps ? far : near * (far / near) ** (level / steps);
@@ -18,7 +19,18 @@ export function terrainLodRange(near, far, steps) {
 }
 
 export const ATLAS_COLUMNS = 24;
-export const MAX_TILES = ATLAS_COLUMNS * 20;
+export const BASE_TILES = ATLAS_COLUMNS * 20;
+export const MAX_TILES = ATLAS_COLUMNS * 200;
+
+export function terrainCapacity(distance, lod) {
+  // Tiles counted by nearest point are entirely within the radius plus a tile diagonal.
+  // Bound the area for each split separately and reserve room for the next coverage tiles.
+  const bound = (radius, width) => Math.ceil(Math.PI * (radius / width + Math.SQRT2) ** 2);
+  const roots = bound(distance, ROOT);
+  const children = LOD_TILE_SIZES.reduce((sum, size) => sum + 4 * bound(lod[size], size * 2), 0);
+  return Math.min(MAX_TILES, Math.max(BASE_TILES, roots + children + ATLAS_COLUMNS));
+}
+
 
 const key = (x, z, size) => `${size}/${x}/${z}`;
 export const tile = (x, z, size) => ({ x, z, size, key: key(x, z, size) });
@@ -96,6 +108,29 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
   }
   shown.sort((a, b) => distanceToTile(view.x, view.z, a) - distanceToTile(view.x, view.z, b));
   return { shown, parents, requested, retained, gaps, refinements };
+}
+
+// With aligned powers-of-two tiles, one coarser neighbor covers a whole finer edge.
+export function terrainEdgeNeighbors(shown) {
+  const lookup = new Map(shown.map(t => [t.key, t]));
+  const edges = new Map();
+  function coarser(x, z, size) {
+    for (let width = size * 2; width <= ROOT; width *= 2) {
+      const found = lookup.get(key(Math.floor(x / width) * width, Math.floor(z / width) * width, width));
+      if (found) return Math.log2(width / MIN_TILE) * MAX_TILES + found.layer + 1;
+    }
+    return 0;
+  }
+  for (const t of shown) {
+    if (t.size === ROOT) continue;
+    const midX = t.x + t.size / 2, midZ = t.z + t.size / 2;
+    const neighbors = [
+      coarser(t.x - 1, midZ, t.size), coarser(t.x + t.size, midZ, t.size),
+      coarser(midX, t.z - 1, t.size), coarser(midX, t.z + t.size, t.size),
+    ];
+    if (neighbors.some(Boolean)) edges.set(t.key, neighbors);
+  }
+  return edges;
 }
 
 const requestOrder = { coverage: 0, detail: 1, prefetch: 2 };

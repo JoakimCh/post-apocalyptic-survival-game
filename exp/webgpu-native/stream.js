@@ -1,4 +1,4 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, MAX_TILES, orderedRequests, sampleHeight } from './tiles.js?v=native-13';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, orderedRequests, sampleHeight } from './tiles.js?v=native-14';
 
 export class TerrainStream {
   constructor(renderer, seed, onFailure, workers = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1))) {
@@ -6,14 +6,15 @@ export class TerrainStream {
     this.available = new Map();
     this.pending = new Set();
     this.errors = new Map();
-    this.free = Array.from({ length: MAX_TILES }, (_, i) => MAX_TILES - i - 1);
+    this.capacity = BASE_TILES;
+    this.free = Array.from({ length: this.capacity }, (_, i) => this.capacity - i - 1);
     this.plan = { shown: [], requested: new Map(), gaps: 1, refinements: 0 };
     this.dirty = true;
     this.tick = 0;
     this.inboxKeys = new Set();
     this.inbox = [];
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-13', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-14', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -81,6 +82,15 @@ export class TerrainStream {
     // camera cell, so stopping inside that cell must not leave the old plan in place.
     const stoppedAtUnplannedPoint = view.x === this.lastX && view.z === this.lastZ
       && (view.x !== this.plannedX || view.z !== this.plannedZ);
+    if (distance !== this.lastDistance || lodDistances !== this.lastLod) {
+      this.lastDistance = distance;
+      this.lastLod = lodDistances;
+      const capacity = terrainCapacity(distance, lodDistances);
+      if (capacity > this.capacity) {
+        this.free.unshift(...Array.from({ length: capacity - this.capacity }, (_, i) => capacity - i - 1));
+        this.capacity = capacity;
+      }
+    }
     this.lastX = view.x;
     this.lastZ = view.z;
     const changed = this.stamp !== stamp || stoppedAtUnplannedPoint;

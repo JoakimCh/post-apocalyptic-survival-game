@@ -1,6 +1,6 @@
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-13';
-import { ATLAS_COLUMNS, STRIDE } from './tiles.js?v=native-13';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-13';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-14';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-14';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-14';
 
 const camera = /* wgsl */ `
 struct View {
@@ -61,6 +61,7 @@ struct Tile {
   @location(1) origin: vec4f,
   // Source tile width, atlas slot and start time. A zero width means no active blend.
   @location(2) morph: vec4f,
+  @location(3) neighbors: vec4f,
 }
 fn morphProgress(instance: Tile, xz: vec2f) -> f32 {
   if (instance.morph.x == 0.0) { return 1.0; }
@@ -87,13 +88,10 @@ struct ParentTriangle {
   c: vec2i,
   weights: vec3f,
 }
-fn parentTriangle(xz: vec2f, instance: Tile) -> ParentTriangle {
-  let size = instance.morph.x;
-  let parentOrigin = floor(instance.origin.xy / size) * size;
-  let uv = clamp((xz - parentOrigin) * (16.0 / size), vec2f(0.0), vec2f(16.0));
+fn terrainTriangle(xz: vec2f, origin: vec2f, size: f32, slot: i32) -> ParentTriangle {
+  let uv = clamp((xz - origin) * (16.0 / size), vec2f(0.0), vec2f(16.0));
   let q = min(vec2i(uv), vec2i(15));
   let f = uv - vec2f(q);
-  let slot = i32(instance.morph.y);
   let b = atlasAddress(q + vec2i(1, 0), slot);
   let c = atlasAddress(q + vec2i(0, 1), slot);
   if (f.x + f.y <= 1.0) {
@@ -102,6 +100,41 @@ fn parentTriangle(xz: vec2f, instance: Tile) -> ParentTriangle {
   }
   let d = atlasAddress(q + vec2i(1, 1), slot);
   return ParentTriangle(d, b, c, vec3f(f.x + f.y - 1.0, 1.0 - f.y, 1.0 - f.x));
+}
+fn parentTriangle(xz: vec2f, instance: Tile) -> ParentTriangle {
+  let size = instance.morph.x;
+  let origin = floor(instance.origin.xy / size) * size;
+  return terrainTriangle(xz, origin, size, i32(instance.morph.y));
+}
+struct EdgeSample {
+  origin: vec2f,
+  size: f32,
+  slot: i32,
+  weight: f32,
+}
+fn edgeSample(grid: vec2f, instance: Tile) -> EdgeSample {
+  if (all(instance.neighbors == vec4f(0.0))) { return EdgeSample(vec2f(0.0), 0.0, 0, 0.0); }
+  let distances = vec4f(grid.x, 16.0 - grid.x, grid.y, 16.0 - grid.y);
+  var weight = 0.0;
+  var side = 0u;
+  for (var i = 0u; i < 4u; i++) {
+    let candidate = select(0.0, 1.0 - smoothstep(0.0, 2.25, distances[i]), instance.neighbors[i] > 0.0);
+    if (candidate > weight || (candidate > 0.0 && candidate == weight && instance.neighbors[i] > instance.neighbors[side])) {
+      weight = candidate;
+      side = i;
+    }
+  }
+  if (weight == 0.0) { return EdgeSample(vec2f(0.0), 0.0, 0, 0.0); }
+  let encoded = i32(instance.neighbors[side]) - 1;
+  let size = f32(${MIN_TILE} << u32(encoded / ${MAX_TILES}));
+  let probes = array<vec2f, 4>(vec2f(-0.01, 0.5), vec2f(1.01, 0.5), vec2f(0.5, -0.01), vec2f(0.5, 1.01));
+  let origin = floor((instance.origin.xy + probes[side] * instance.origin.z) / size) * size;
+  return EdgeSample(origin, size, encoded % ${MAX_TILES}, weight);
+}
+fn coarseNormal(tri: ParentTriangle, ys: vec3f, size: f32) -> vec3f {
+  let lower = tri.a.x < tri.b.x;
+  let slope = select(vec2f(ys.z - ys.x, ys.y - ys.x), vec2f(ys.x - ys.y, ys.x - ys.z), lower);
+  return normalize(vec3f(slope.x, size / 16.0, slope.y));
 }
 fn heightAt(uv: vec2i, layer: i32) -> f32 {
   return bitcast<f32>(textureLoad(heights, atlasAddress(clamp(uv, vec2i(0), vec2i(16)), layer), 0).x);
@@ -112,6 +145,7 @@ struct GroundVertex {
   base: vec3f,
   water: f32,
   blend: f32,
+  edge: EdgeSample,
 }
 fn groundVertex(coord: vec4u, instance: Tile) -> GroundVertex {
   let grid = vec2i(coord.xy);
@@ -134,16 +168,25 @@ fn groundVertex(coord: vec4u, instance: Tile) -> GroundVertex {
     let c = textureLoad(heights, tri.c, 0).xy;
     let ys = bitcast<vec3f>(vec3u(a.x, b.x, c.x));
     y = mix(dot(ys, tri.weights), y, blend);
-    let lower = tri.a.x < tri.b.x;
-    let parentSlope = select(vec2f(ys.z - ys.x, ys.y - ys.x), vec2f(ys.x - ys.y, ys.x - ys.z), lower);
-    let coarseNormal = normalize(vec3f(parentSlope.x, instance.morph.x / 16.0, parentSlope.y));
-    normal = normalize(mix(coarseNormal, normal, blend));
+    normal = normalize(mix(coarseNormal(tri, ys, instance.morph.x), normal, blend));
     let parentBase = rgb(a.y) * tri.weights.x + rgb(b.y) * tri.weights.y + rgb(c.y) * tri.weights.z;
     base = mix(parentBase, base, blend);
   }
+  let edge = edgeSample(vec2f(grid), instance);
+  if (edge.weight > 0.0) {
+    let tri = terrainTriangle(xz, edge.origin, edge.size, edge.slot);
+    let a = textureLoad(heights, tri.a, 0).xy;
+    let b = textureLoad(heights, tri.b, 0).xy;
+    let c = textureLoad(heights, tri.c, 0).xy;
+    let ys = bitcast<vec3f>(vec3u(a.x, b.x, c.x));
+    y = mix(y, dot(ys, tri.weights), edge.weight);
+    // The coarse face supplies a matching color at the shared edge, with a short blend inward.
+    base = mix(base, rgb(a.y) * tri.weights.x + rgb(b.y) * tri.weights.y + rgb(c.y) * tri.weights.z, edge.weight);
+    normal = normalize(mix(normal, coarseNormal(tri, ys, edge.size), edge.weight * 0.65));
+  }
   y -= f32(coord.z) * max(9.0, step * 2.0);
   return GroundVertex(vec3f(xz.x, y, xz.y), normal,
-    base * select(1.0, 1.12 + ripple, water), select(0.0, 1.0, water), blend);
+    base * select(1.0, 1.12 + ripple, water), select(0.0, 1.0, water), blend, edge);
 }
 `;
 
@@ -208,6 +251,16 @@ struct SurfaceOut {
       + vec4f(rgb(b), f32(b >> 24u) / 255.0) * tri.weights.y
       + vec4f(rgb(c), f32(c >> 24u) / 255.0) * tri.weights.z;
     pigment = mix(old, pigment, blend);
+  }
+  if (g.edge.weight > 0.0) {
+    let tri = terrainTriangle(g.world.xz, g.edge.origin, g.edge.size, g.edge.slot);
+    let a = textureLoad(materials, tri.a, 0).w;
+    let b = textureLoad(materials, tri.b, 0).w;
+    let c = textureLoad(materials, tri.c, 0).w;
+    let coarse = vec4f(rgb(a), f32(a >> 24u) / 255.0) * tri.weights.x
+      + vec4f(rgb(b), f32(b >> 24u) / 255.0) * tri.weights.y
+      + vec4f(rgb(c), f32(c >> 24u) / 255.0) * tri.weights.z;
+    pigment = mix(pigment, coarse, g.edge.weight);
   }
   out.ground = vec4f(mix(pigment.rgb, rockTint, rockWeight), pigment.a);
   out.routes = vec4f(bitcast<f32>(data.x), bitcast<f32>(data.y),
