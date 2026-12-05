@@ -13,9 +13,24 @@ function sampleTerrain(u, v, testSeed = seed) {
   return terrainAt(x, z, testSeed, mosaic);
 }
 
+// Districts round the start with each kind of feature, found rather than fixed, so the tests
+// follow the layout when its odds change.
+function findDistrict(testSeed, wanted) {
+  for (let ring = 0; ring < 8; ring++) {
+    for (let dz = -ring; dz <= ring; dz++) {
+      for (let dx = -ring; dx <= ring; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== ring) continue;
+        const district = mosaicDistrictAt(dx, dz, testSeed);
+        if (wanted(district)) return { dx, dz, district };
+      }
+    }
+  }
+  return null;
+}
+
 test('each district closes only the interior roads of its generated features', () => {
   for (const testSeed of [seed, 37, -211]) {
-    for (const [dx, dz] of [[0, 0], [-1, 0], [1, -2]]) {
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
       const district = mosaicDistrictAt(dx, dz, testSeed);
       const left = dx * DISTRICT_SIZE;
       const top = dz * DISTRICT_SIZE;
@@ -26,16 +41,42 @@ test('each district closes only the interior roads of its generated features', (
           if (v < top + DISTRICT_SIZE && !mosaicRoadOpen(u, v + 0.5, false, testSeed)) openings++;
         }
       }
-      const { massif, lake, ridgeU, ridgeV, alongU } = district;
-      const lakeClosures = lake ? (lake.spanU - 1) * lake.spanV + (lake.spanV - 1) * lake.spanU : 0;
-      assert.equal(openings, (massif ? 4 : district.pass ? 0 : 1) + lakeClosures);
-      const { cellU: u, cellV: v, spanU, spanV } = massif ??
-        { cellU: ridgeU, cellV: ridgeV, spanU: alongU ? 2 : 1, spanV: alongU ? 1 : 2 };
-      for (const side of [0, spanU]) {
-        assert.ok(mosaicRoadOpen(u + side, v + 0.5, false, testSeed));
+      const { massif, lake, ridges, natures } = district;
+      const closures = footprint => (footprint.spanU - 1) * footprint.spanV + (footprint.spanV - 1) * footprint.spanU;
+      const pairs = ridges.map(ridge => ({ ...ridge, spanU: ridge.alongU ? 2 : 1, spanV: ridge.alongU ? 1 : 2 }));
+      assert.equal(openings, pairs.filter(pair => !pair.pass).length + natures.length +
+        (massif ? 4 : 0) + (lake ? closures(lake) : 0));
+      // Every feature keeps the roads round its edge.
+      for (const { cellU: u, cellV: v, spanU, spanV } of [...pairs, ...natures, ...(massif ? [massif] : [])]) {
+        for (const side of [0, spanU]) assert.ok(mosaicRoadOpen(u + side, v + 0.5, false, testSeed));
+        for (const side of [0, spanV]) assert.ok(mosaicRoadOpen(u + 0.5, v + side, true, testSeed));
       }
-      for (const side of [0, spanV]) {
-        assert.ok(mosaicRoadOpen(u + 0.5, v + side, true, testSeed));
+    }
+  }
+});
+
+test('the layout favours two-cell ranges, keeps switchbacks rare and lakes apart', () => {
+  for (const testSeed of [seed, 37]) {
+    const counts = { single: 0, ridge: 0, traverse: 0, pairs: 0 };
+    const lakes = [];
+    for (let dz = -6; dz < 6; dz++) for (let dx = -6; dx < 6; dx++) {
+      const district = mosaicDistrictAt(dx, dz, testSeed);
+      counts.single += district.types.filter(type => type === 0).length;
+      counts.pairs += district.ridges.length;
+      counts.traverse += district.ridges.filter(ridge => ridge.traverse).length;
+      if (district.lake) lakes.push(district.lake);
+    }
+    const cells = 144 * DISTRICT_SIZE * DISTRICT_SIZE;
+    assert.ok(counts.single / cells < 0.22, `${counts.single} single cells`);
+    assert.ok(2 * counts.pairs / cells > 0.4);
+    assert.ok(counts.traverse / counts.pairs < 0.1);
+    assert.ok(lakes.length > 20);
+    // At least one whole cell of land between any two lakes.
+    for (const [i, a] of lakes.entries()) {
+      for (const b of lakes.slice(i + 1)) {
+        const gapU = Math.max(b.cellU - (a.cellU + a.spanU), a.cellU - (b.cellU + b.spanU));
+        const gapV = Math.max(b.cellV - (a.cellV + a.spanV), a.cellV - (b.cellV + b.spanV));
+        assert.ok(Math.max(gapU, gapV) >= 1);
       }
     }
   }
@@ -43,7 +84,9 @@ test('each district closes only the interior roads of its generated features', (
 
 test('the joined ridge fills the shared valley, the plains stay low, and the reservoir stays off the roads', () => {
   const seed = 37;
-  const { ridgeU, ridgeV, alongU, lake } = mosaicDistrictAt(0, 0, seed);
+  const { district } = findDistrict(seed, d => d.ridge && !d.pass && !d.traverse && d.lake &&
+    d.types.includes(2));
+  const { ridgeU, ridgeV, alongU, lake } = district;
   const sample = (u, v) => sampleTerrain(u, v, seed);
   const u = ridgeU + (alongU ? 1 : 0.5);
   const v = ridgeV + (alongU ? 0.5 : 1);
@@ -56,9 +99,11 @@ test('the joined ridge fills the shared valley, the plains stay low, and the res
   assert.ok(Math.abs(before.height - after.height) < 3);
 
   const flats = [];
-  for (let cx = 0; cx < DISTRICT_SIZE; cx++) {
-    for (let cz = 0; cz < DISTRICT_SIZE; cz++) {
-      if (mosaicCellAt(cx + 0.5, cz + 0.5, seed).plain) flats.push(sample(cx + 0.5, cz + 0.5).upland);
+  for (let du = 0; du < 9; du++) {
+    for (let dv = 0; dv < 9; dv++) {
+      const cu = Math.floor(ridgeU / 3) * 3 - 3 + du, cv = Math.floor(ridgeV / 3) * 3 - 3 + dv;
+      const cell = mosaicCellAt(cu + 0.5, cv + 0.5, seed);
+      if (cell.plain && !cell.nature) flats.push(sample(cu + 0.5, cv + 0.5).upland);
     }
   }
   assert.ok(flats.length > 0 && flats.every(value => value < 0.08));
@@ -170,8 +215,8 @@ test('a four-cell massif keeps one high ridge across its roadless interior', () 
 });
 
 test('two- and four-cell reservoirs share water across their seams and retain roads on their shores', () => {
-  for (const [dx, dz, size] of [[1, -1, 2], [-2, 0, 2], [1, -2, 4]]) {
-    const { lake } = mosaicDistrictAt(dx, dz, seed);
+  for (const size of [2, 4]) {
+    const { lake } = findDistrict(seed, d => d.lake && d.lake.spanU * d.lake.spanV === size).district;
     const { cellU: u, cellV: v, spanU, spanV } = lake;
     assert.equal(spanU * spanV, size);
     for (let row = 0; row < spanV; row++) {

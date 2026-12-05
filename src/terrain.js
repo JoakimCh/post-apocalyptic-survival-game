@@ -1,17 +1,17 @@
-import { railwayAt } from './railway-layout.js?v=fixes-2';
-import { railGround } from './railway-terrain.js?v=fixes-2';
-import { bridgeAtRegion } from './river-bridge.js?v=fixes-2';
-import { RIVER_SURFACE_OVERLAP, riverAt, riverClosesRoad } from './river-plan.js?v=fixes-2';
-import { mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=fixes-2';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=fixes-2';
-import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=fixes-2';
-import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=fixes-2';
-import { pointToStreet } from './city-plan.js?v=fixes-2';
-import { citiesNear } from './world-definition.js?v=fixes-2';
+import { railwayAt } from './railway-layout.js?v=procedural-1';
+import { railGround } from './railway-terrain.js?v=procedural-1';
+import { bridgeAtRegion } from './river-bridge.js?v=procedural-1';
+import { RIVER_SURFACE_OVERLAP, riverAt } from './river-plan.js?v=procedural-1';
+import { defineSummitLevel, mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=procedural-1';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=procedural-1';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=procedural-1';
+import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=procedural-1';
+import { pointToStreet } from './city-plan.js?v=procedural-1';
+import { citiesNear } from './world-definition.js?v=procedural-1';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
-export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=fixes-2';
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=procedural-1';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;
@@ -67,11 +67,12 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   const cell = region?.kind === 'mosaic' ? mosaicCellAt(u, v, seed) : null;
   const valleyU = !cell || cell.missingU !== ix;
   const valleyV = !cell || cell.missingV !== iz;
-  const closedU = cell && riverClosesRoad(ix, v, false, seed);
-  const closedV = cell && riverClosesRoad(u, iz, true, seed);
-  const openU = !closedU && (valleyU || cell?.pass?.acrossX === false);
-  const openV = !closedV && (valleyV || cell?.pass?.acrossX === true);
+  const openU = valleyU || cell?.pass?.acrossX === false;
+  const openV = valleyV || cell?.pass?.acrossX === true;
   const footprint = cell?.massif ?? cell?.lake;
+  // How high the country round a lake stands: in the basins a lake lies in open ground like an
+  // oasis, in the hills in a deeper bowl.
+  const lakeUplift = cell?.lake ? mountainScale(cell.lake, cell.lake.spanU, cell.lake.spanV, seed) : 0;
   const valleyDistance = footprint ? Math.min(
     u - footprint.cellU, footprint.cellU + footprint.spanU - u,
     v - footprint.cellV, footprint.cellV + footprint.spanV - v,
@@ -115,14 +116,13 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   const traverse = includeTraverse && cell?.traverse;
   const plan = traverse ? ridgeRoadPlan(traverse, seed) : null;
   const ridgeRoad = plan ? projectRidgeRoad(plan, x, z, u, v, 15) : null;
-  const highwayDistance = closedU || closedV
-    ? Math.min(openU ? dx : Infinity, openV ? dz : Infinity) : valleyDistance;
+  const highwayDistance = valleyDistance;
   const roadDistance = Math.min(highwayDistance, street?.distance ?? Infinity, passCross, ridgeRoad?.distance ?? Infinity);
   const reliefStyle = reliefStyleAt(x, z, seed);
   // In high country the slopes start sooner from the valley floor, leaving the taller mountains
   // room to rise without walls; the flat floor along the road keeps its width.
   const upland = (1 - cityBlend * (levelled ? 1 : 0.4)) * blend(35, 415 - 80 * reliefStyle.uplift, valley) * (1 - site) *
-    (cell?.plain ? 0.075 : cell?.reservoir ? 0.32 : 1);
+    (cell?.plain ? 0.075 : cell?.lake ? mix(0.1, 0.32, lakeUplift) : 1);
   // Near the water the valley floor settles to the river's own level.
   const landFloor = 17 + 35 * mix(noise(u / 3, v / 3, seed ^ 0x2fc14),
     noise(ix / 3, iz / 3, seed ^ 0x2fc14), site);
@@ -198,12 +198,32 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
       const width = mix(80, 25, blend(-0.28, 0.65, hill.bank * Math.sign(cross)));
       return hill.height * (1 - blend(ROAD_BED_HALF_WIDTH, width, Math.abs(cross)));
     };
-    roadLift = (valleyV && !closedV ? lift(alongU, alongV - iz * REGION_SIZE, iz, true) * blend(142, 326, dx) : 0) +
-      (valleyU && !closedU ? lift(alongV, alongU - ix * REGION_SIZE, ix, false) * blend(142, 326, dz) : 0);
+    roadLift = (valleyV ? lift(alongU, alongV - iz * REGION_SIZE, iz, true) * blend(142, 326, dx) : 0) +
+      (valleyU ? lift(alongV, alongU - ix * REGION_SIZE, ix, false) * blend(142, 326, dz) : 0);
   }
   // The highway's rolling hills settle down to the land through town.
   roadLift *= 1 - cityBlend;
   let height = base + roadLift + detail * (0.65 + 11 * upland) * (1 - site) * (1 - roadBlend) + outcrop - 2.3 * wash;
+  // A stretch of open country: fields of low dunes with damp green hollows between them. The dunes
+  // lie across the wind, in patches, and die out towards the roads.
+  let meadow = 0;
+  const nature = cell?.nature;
+  if (nature) {
+    const away = blend(70, 260, Math.min(valleyDistance, roadDistance)) * (1 - cityBlend);
+    const cos = Math.cos(nature.angle), sin = Math.sin(nature.angle);
+    const along = x * cos + z * sin;
+    const across = z * cos - x * sin;
+    const bend = 26 * noise(across / 190, along / 260, seed ^ 0x5a3d2);
+    const crest = (along + bend) / (55 + 25 * noise(x / 400, z / 400, seed ^ 0x7c1e4));
+    const phase = crest - Math.floor(crest);
+    // A gentle windward slope and a steeper slip face.
+    const profile = phase < 0.7 ? blend(0, 1, phase / 0.7) : blend(0, 1, (1 - phase) / 0.3);
+    const field = blend(0.3, 0.55, noise(x / 520, z / 520, seed ^ 0x2be71));
+    meadow = away * blend(0.55, 0.72, noise(x / 230, z / 230, seed ^ 0x6e0f3) +
+      0.3 * (noise(x / 70, z / 70, seed ^ 0x13a9c) - 0.5));
+    const dunes = away * field * (1 - meadow) * (3 + 5 * noise(x / 160, z / 160, seed ^ 0x4f81d));
+    height += dunes * profile - 1.2 * meadow;
+  }
   if (passCross < 300) {
     // Keep the ridge outside the pass. Blend a level roadbed into the slopes, with a
     // broader cut where the road crosses the saddle, and taper it into the valley floors.
@@ -304,16 +324,19 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   const lake = cell?.lake ?? summitLake;
   if (lake) {
     const distance = reservoirDistance(u, v, lake, seed);
-    const bed = lake.level - 22 + 22 * blend(0.15, 0.91, distance) + 16 * blend(0.88, 1.25, distance);
+    // The bank rises well above the water only in the hills; an oasis shelves gently up to the flats.
+    const bankRise = summitLake ? 16 : mix(2.5, 16, blend(0.25, 0.8, lakeUplift));
+    const bed = lake.level - 22 + 22 * blend(0.15, 0.91, distance) + bankRise * blend(0.88, 1.25, distance);
     if (summitLake) {
       // Form a bowl below the rim, blending the rock back into the natural peaks across the shoulders.
       const rim = bed + 43 * blend(0.95, 1.55, distance);
       height = mix(rim, height, blend(0.99, 1.65, distance));
     } else {
-      height = mix(bed, height, blend(0.93, 1.37, distance));
+      height = mix(bed, height, blend(0.93, mix(1.7, 1.37, lakeUplift), distance));
     }
     submerged = height < lake.level + 0.18 && distance < 1;
-    shore = 1 - blend(0.98, 1.38, distance);
+    // An oasis keeps a broad green ring.
+    shore = 1 - blend(0.98, summitLake ? 1.38 : mix(1.8, 1.38, lakeUplift), distance);
     if (distance < 1.1) waterLevel = lake.level;
   }
   let riverGravel = 0;
@@ -372,7 +395,7 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   const railway = region?.railway && !submerged && !bridgeHit ? railwayAt(region.railway, x, z) : null;
   height = railGround(railway, height, roadDistance);
   const deck = bridgeHit && bridgeHit.along < bridgeHit.bridge.halfSpan;
-  return { height, site: Math.max(site, cityBlend), city, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance,
+  return { height, meadow, site: Math.max(site, cityBlend), city, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance,
     openU: openU && !(deck && !bridgeHit.bridge.acrossX),
     openV: openV && !(deck && bridgeHit.bridge.acrossX), submerged, lake, shore, riverGravel, riverBank,
     waterLevel: waterLevel !== null && waterLevel > height ? waterLevel : null,
@@ -425,6 +448,12 @@ function massifRelief(u, v, massif, seed) {
   const peak = massif.summitLake ? 640 : 540;
   return massif.relief * (150 + peak * height * summit + 120 * ridge + 150 * shoulder + 80 * (folds - 0.5));
 }
+
+// A summit lake lies in a bowl part way up its mountain, below the shoulders round it.
+defineSummitLevel((massif, lake, seed) => {
+  const floor = 17 + 35 * noise(lake.u / 3, lake.v / 3, seed ^ 0x2fc14);
+  return Math.round(floor + 0.55 * massifRelief(lake.u, lake.v, massif, seed));
+});
 
 // A two-cell range with no road over it: one long crest down the pair, rising to one, two or three
 // horn summits with saddles between, its line wandering from side to side.
@@ -594,7 +623,7 @@ export function surfaceAt(x, z, seed, terrain, normalY) {
 export function moistureAt(terrain) {
   const bank = Math.min(1, 4 * terrain.wash * (1 - terrain.wash));
   const slopeFoot = blend(0.02, 0.1, terrain.upland) * (1 - blend(0.22, 0.42, terrain.upland));
-  return Math.min(1, Math.max(bank, (terrain.shore ?? 0) * 1.1, 0.5 * slopeFoot));
+  return Math.min(1, Math.max(bank, (terrain.shore ?? 0) * 1.1, 0.5 * slopeFoot, 0.85 * (terrain.meadow ?? 0)));
 }
 
 const palette = {

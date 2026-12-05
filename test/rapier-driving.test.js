@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRapierDrive, loadRapier } from '../src/rapier-driving.js';
-import { CHUNK_SIZE, buildChunk, meshHeight } from '../src/terrain.js';
+import { CHUNK_SIZE, buildChunk, meshHeight, terrainAt } from '../src/terrain.js';
+import { riverPlans } from '../src/river-plan.js';
 
 const seed = 20261201;
 const wheels = [-0.84, 0.84].flatMap(x => [-1.33, 1.33].map(z => ({ x, z, front: z < 0 })));
@@ -161,22 +162,45 @@ test('the player car passes 130 km/h on a flat straight of sand, which drags at 
 test('driven into a deep river, the car is dragged to a stop and its engine floods', async () => {
   await loadRapier();
   const region = { kind: 'mosaic' };
+  // A deep, calm stretch of a lowland river, well away from its bridges and lakes, approached
+  // square on from a dry bank 85 m away.
+  const river = riverPlans(seed).find(river => !river.mountain);
+  const inlet = river.points.at(-1).along;
+  const crossings = river.crossings.map(crossing => crossing.along);
+  const index = river.points.findIndex((point, i) => i > 3 && point.along > 2000 && point.along < inlet - 2000 &&
+    crossings.every(along => Math.abs(along - point.along) > 400) && point.depth > 3 && (() => {
+      const a = river.points[i - 3];
+      const ax = point.z - a.z, az = a.x - point.x;
+      const length = Math.hypot(ax, az);
+      const ground = terrainAt(point.x + ax / length * 85, point.z + az / length * 85, seed, region);
+      return ground.waterLevel === null && ground.roadDistance > 30;
+    })());
+  const point = river.points[index];
+  const before = river.points[index - 3];
+  const length = Math.hypot(point.z - before.z, before.x - point.x);
+  const side = { x: (point.z - before.z) / length, z: (before.x - point.x) / length };
+  const start = { x: point.x + side.x * 85, z: point.z + side.z * 85 };
+  // Facing the water: yaw points the car along (-sin, -cos).
+  const car = { ...start, yaw: Math.atan2(side.x, side.z) };
   const chunks = new Map();
-  // On the east bank of the default seed's pilot river, facing west across it.
-  const car = { x: 13965, z: -11465, yaw: Math.PI / 2 };
-  for (let cz = -91; cz <= -89; cz++) {
-    for (let cx = 108; cx <= 109; cx++) {
-      const { positions } = buildChunk(cx, cz, seed, false, region);
-      chunks.set(`${cx},${cz}`, { x: cx * CHUNK_SIZE, z: cz * CHUNK_SIZE, positions, wrecks: [] });
+  for (let t = -0.2; t <= 1.6; t += 0.1) {
+    const cx = Math.floor((start.x - side.x * 85 * t) / CHUNK_SIZE);
+    const cz = Math.floor((start.z - side.z * 85 * t) / CHUNK_SIZE);
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const key = `${cx + dx},${cz + dz}`;
+      if (chunks.has(key)) continue;
+      const { positions } = buildChunk(cx + dx, cz + dz, seed, false, region);
+      chunks.set(key, { x: (cx + dx) * CHUNK_SIZE, z: (cz + dz) * CHUNK_SIZE, positions, wrecks: [] });
     }
   }
-  const home = chunks.get('109,-90');
+  const home = chunks.get(`${Math.floor(start.x / CHUNK_SIZE)},${Math.floor(start.z / CHUNK_SIZE)}`);
   const drive = createRapierDrive(car, meshHeight(home.positions, car.x - home.x, car.z - home.z), wheels, seed, region);
   try {
     let pose = advance(drive, chunks, 60, 1);
     assert.equal(pose.wading, 0);
     pose = advance(drive, chunks, 600, 1);
-    assert.ok(pose.x > 13880, `stopped in the river at x ${pose.x}`);
+    const travelled = (start.x - pose.x) * side.x + (start.z - pose.z) * side.z;
+    assert.ok(travelled < 85 + 0.5 * Math.min(point.leftWidth, point.rightWidth), `crossed the river: ${travelled} m`);
     assert.ok(pose.wading > 1, `in ${pose.wading} m of water`);
     assert.ok(pose.flooded > 0.99);
     assert.ok(pose.speed < 0.3, `still moving at ${pose.speed} m/s`);

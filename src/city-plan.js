@@ -1,6 +1,6 @@
-import { mosaicRoadOpen } from './mosaic-layout.js?v=fixes-2';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=fixes-2';
-import { randomAt } from './terrain-noise.js?v=fixes-2';
+import { mosaicRoadOpen } from './mosaic-layout.js?v=procedural-1';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=procedural-1';
+import { randomAt } from './terrain-noise.js?v=procedural-1';
 
 // Each city's profile (the variables in docs/city-plan.md) and its street plan, rolled from the seed.
 // Worker-safe: no three.js, and no terrain import (terrain.js reads the city sites).
@@ -127,6 +127,10 @@ export function planCity(seed, cellU, cellV, overrides = {}) {
   const reach = Math.max(...local.flatMap(({ a0, b0, a1, b1 }) => [Math.hypot(a0, b0), Math.hypot(a1, b1)]));
   const entry = streets.find(street => street.kind === 'spoke');
   const region = regionAtWorld(centre.x, centre.z, seed);
+  // A levelled shelf must stay clear of the highways round the cell; where the streets reach too
+  // far for that, the city keeps the shape of the land.
+  const room = Math.min(region.u - cellU, cellU + 1 - region.u, region.v - cellV, cellV + 1 - region.v) * REGION_SIZE;
+  if (profile.ground === 'levelled' && !overrides.ground && room <= reach + 220) profile.ground = 'natural';
   return {
     profile, streets, x: centre.x, z: centre.z, rotation,
     // Where the main road meets its highway, in world metres.

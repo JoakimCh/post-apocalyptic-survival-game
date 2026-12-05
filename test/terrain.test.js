@@ -386,13 +386,31 @@ test('no plant grows out of a rock', async () => {
   assert.ok(removed > 0, 'a plant placed on a rock is dropped');
 });
 
+// The greenest chunk near the start: an oasis shore or a meadow in open country, found from the
+// terrain rather than fixed, so it follows the layout.
+function greenChunk(seed, region) {
+  let best = null;
+  for (let cz = -60; cz <= 60; cz += 3) {
+    for (let cx = -60; cx <= 60; cx += 3) {
+      let green = 0;
+      for (const [fx, fz] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75], [0.5, 0.5]]) {
+        const ground = terrainAt((cx + fx) * CHUNK_SIZE, (cz + fz) * CHUNK_SIZE, seed, region);
+        if (!ground.submerged && ground.roadDistance > 12 && ground.upland < 0.12) green += Math.max(ground.shore, ground.meadow);
+      }
+      if (!best || green > best.green) best = { cx, cz, green };
+    }
+  }
+  return best;
+}
+
 test('green ground grows leafy bushes and living trees instead of dead ones', async () => {
   const { createWorldDefinition } = await import('../src/world-definition.js');
   const { leafyGeometry, leafyTrunk } = await import('../src/leafy-plants.js');
   const seed = 20261201;
   const region = createWorldDefinition(seed);
-  const { positions } = buildChunk(-2, 2, seed, false, region);
-  const plants = scatterVegetation(-2, 2, seed, positions, false, region);
+  const { cx, cz } = greenChunk(seed, region);
+  const { positions } = buildChunk(cx, cz, seed, false, region);
+  const plants = scatterVegetation(cx, cz, seed, positions, false, region);
   assert.ok(plants.leafyTrees.length >= 3 * PLANT_STRIDE, 'a green patch holds living trees');
   assert.ok(plants.bushes.length > plants.scrub.length, 'and more leafy bushes than dry scrub');
   assert.ok(plants.snags.length < plants.leafyTrees.length, 'dead trees mostly give way');
@@ -429,13 +447,14 @@ test('grass grows on green ground near the camera only, in a shuffled order for 
   const { GRASS, plantInstances } = await import('../src/vegetation-data.js');
   const seed = 20261201;
   const region = createWorldDefinition(seed);
-  const { positions } = buildChunk(-2, 2, seed, false, region);
-  const plants = scatterVegetation(-2, 2, seed, positions, false, region);
+  const { cx, cz } = greenChunk(seed, region);
+  const { positions } = buildChunk(cx, cz, seed, false, region);
+  const plants = scatterVegetation(cx, cz, seed, positions, false, region);
   assert.ok(plants.grass.length > 200 * PLANT_STRIDE, `${plants.grass.length / PLANT_STRIDE} tufts`);
   const greenTufts = plants.grass.filter((value, i) => i % PLANT_STRIDE === 6 && value < 2).length;
   assert.ok(greenTufts > plants.grass.length / PLANT_STRIDE / 2, 'mostly green grass on a green patch');
-  const coarse = buildChunk(-2, 2, seed, true, region);
-  assert.equal(scatterVegetation(-2, 2, seed, coarse.positions, true, region).grass.length, 0);
+  const coarse = buildChunk(cx, cz, seed, true, region);
+  assert.equal(scatterVegetation(cx, cz, seed, coarse.positions, true, region).grass.length, 0);
   const grassBatches = plantInstances(plants, false, positions).filter(entry => entry.kind === GRASS);
   assert.ok(grassBatches.length > 0);
   // Shuffled, not sorted by size: the first half holds both small and large tufts.

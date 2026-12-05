@@ -1,17 +1,17 @@
-import { RIVER_HALF_WIDTH, riverPlans } from './river-plan.js?v=fixes-2';
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=fixes-2';
-import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=fixes-2';
-import { createMinimap } from './minimap.js?v=fixes-2';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=fixes-2';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=fixes-2';
-import { ridgeRoadPlan } from './ridge-road.js?v=fixes-2';
-import { roadsideStopAt } from './roadside-sites.js?v=fixes-2';
-import { REGION_SIZE, regionAtWorld, reliefSettingName, worldAtRegion } from './terrain.js?v=fixes-2';
-import { stateAt, worldCities } from './world-definition.js?v=fixes-2';
+import { RIVER_HALF_WIDTH, riverPlans } from './river-plan.js?v=procedural-1';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=procedural-1';
+import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=procedural-1';
+import { createMinimap } from './minimap.js?v=procedural-1';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=procedural-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=procedural-1';
+import { ridgeRoadPlan } from './ridge-road.js?v=procedural-1';
+import { roadsideStopAt } from './roadside-sites.js?v=procedural-1';
+import { REGION_SIZE, regionAtWorld, reliefSettingName, worldAtRegion } from './terrain.js?v=procedural-1';
+import { stateAt, worldCities } from './world-definition.js?v=procedural-1';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
-const RELIEF_WORKER = new URL('./map-worker.js?v=fixes-2', import.meta.url);
+const RELIEF_WORKER = new URL('./map-worker.js?v=procedural-1', import.meta.url);
 // Relief tiles are built in a worker and kept, so panning back is instant.
 const MIN_LEVEL = -2;
 const MAX_LEVEL = 4;

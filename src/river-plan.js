@@ -1,249 +1,342 @@
-import { MOUNTAIN_RIVER_COURSE, MOUNTAIN_RIVER_CROSSINGS, MOUNTAIN_RIVER_DISTRICT, MOUNTAIN_RIVER_PROFILE, MOUNTAIN_RIVER_SEED, MOUNTAIN_WATERFALLS } from './mountain-river-layout.js?v=fixes-2';
-import { mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=fixes-2';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=fixes-2';
-import { noise, saltedRandom } from './terrain-noise.js?v=fixes-2';
-import { PILOT_BRIDGE_CROSSINGS, PILOT_CLOSED_ROAD, PILOT_RIVER_SEED } from './river-road-layout.js?v=fixes-2';
+import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=procedural-1';
+import { REGION_SIZE, cellUplift, worldAtRegion } from './region-warp.js?v=procedural-1';
+import { noise, saltedRandom } from './terrain-noise.js?v=procedural-1';
+
+// Rivers are planned from the cell layout alone, before the land is shaped, and the land is then
+// shaped round them. Each runs downhill from a source (a lake's outlet, a spring in the hills, or a
+// lake held high in a big mountain) to a lower lake, finding its own way between the mountains and
+// crossing the highways on bridges, square to the road and clear of the junctions.
+
 const INDEX_SIZE = 64;
-const COURSE_CLEARANCE = 420;
-const MAX_RIVERS = 2;
 // How far from the water a river shapes the ground: its channel and banks, and the valley it has
 // worn between the mountains.
 const CHANNEL_REACH = 420;
 export const RIVER_SURFACE_OVERLAP = 1.3;
 export const RIVER_HALF_WIDTH = 17;
+// Rivers are planned over this many districts each way from the start, enough for every state.
+const PLAN_REACH = 7;
+const MAX_RIVERS = 16;
+// The route search steps an eighth of a cell, about 144 m.
+const GRID = 8;
 const mix = (a, b, t) => a + (b - a) * t;
+const clamp01 = t => Math.max(0, Math.min(1, t));
 const tile = value => Math.floor(value / INDEX_SIZE);
-
-// Guide points follow the low corridor between the source lake and the lower reservoir.
-const pilotCourse = [
-  [12.60, -11], [12.33, -10.97], [12.18, -10.87], [12.12, -10.73],
-  [12.10, -10.52], [12.10, -10.27], [12.10, -10.07], [12.10, -9.96],
-  [12.06, -9.81], [12.00, -9.61], [11.98, -9.42], [11.93, -9.28],
-  [11.83, -9.16], [11.78, -9.03], [11.72, -8.89], [11.60, -8.68],
-  [11.40, -8.56], [11.24, -8.51],
-];
+// The valley floor the land settles to, as in the terrain.
+const landFloor = (u, v, seed) => 17 + 35 * noise(u / 3, v / 3, seed ^ 0x2fc14);
 
 const plans = new Map();
 export function riverPlans(seed) {
   if (plans.has(seed)) return plans.get(seed);
-
   const rivers = [];
-  if (seed === PILOT_RIVER_SEED) {
-    rivers.push(buildCourse(seed, {
-      source: mosaicDistrictAt(4, -4, seed).lake,
-      mouth: mosaicDistrictAt(3, -3, seed).lake,
-      course: pilotCourse,
-      crossings: PILOT_BRIDGE_CROSSINGS,
-      closedRoad: PILOT_CLOSED_ROAD,
-    }));
-  }
-  for (const candidate of courseCandidates(seed)) {
+  plans.set(seed, rivers);
+  const { lakes, sources } = waterSources(seed);
+  const occupied = new Set();
+  const outlets = new Set();
+  for (const source of sources) {
     if (rivers.length >= MAX_RIVERS) break;
-    if (rivers.some(river => usesLake(river, candidate.source) || usesLake(river, candidate.mouth) ||
-        nearbyRoadClosure(river.closedRoad, candidate.closedRoad))) continue;
-    const route = buildCourse(seed, candidate);
-    if (route && !rivers.some(river => coursesOverlap(river, route))) rivers.push(route);
-  }
-  if (seed === MOUNTAIN_RIVER_SEED) {
-    const { massif } = mosaicDistrictAt(...MOUNTAIN_RIVER_DISTRICT, seed);
-    rivers.push(buildCourse(seed, {
-      source: massif.summitLake, mouth: mosaicDistrictAt(0, 0, seed).lake,
-      course: MOUNTAIN_RIVER_COURSE, crossings: MOUNTAIN_RIVER_CROSSINGS, profile: MOUNTAIN_RIVER_PROFILE,
-    }));
+    if (source.lake && outlets.has(source.lake)) continue;
+    const mouths = lakes
+      .filter(lake => lake !== source.lake && lake.level < source.level - 4)
+      .map(lake => {
+        const distance = Math.hypot(lake.u - source.u, lake.v - source.v);
+        const [near, far, best] = source.summit ? [1.6, 9, 4.5] : [2.5, 15, 9];
+        if (distance < near || distance > far) return null;
+        return { lake, score: Math.abs(distance - best) + 2 * saltedRandom(lake.cellU, lake.cellV, seed, source.salt) };
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.score - b.score)
+      .slice(0, 3);
+    for (const { lake: mouth } of mouths) {
+      const path = routeRiver(seed, source, mouth, occupied);
+      if (!path) continue;
+      const river = buildCourse(seed, source, mouth, path);
+      if (!river) continue;
+      rivers.push(river);
+      if (source.lake) outlets.add(source.lake);
+      for (const point of river.points) {
+        // Keep later rivers apart from this one, except where they share a lake.
+        if (reservoirDistance(point.u, point.v, mouth, seed) < 1.6) continue;
+        if (source.lake && reservoirDistance(point.u, point.v, source.lake, seed) < 1.6) continue;
+        const i = Math.floor(point.u * GRID), j = Math.floor(point.v * GRID);
+        for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) occupied.add(nodeKey(i + di, j + dj));
+      }
+      break;
+    }
   }
   if (plans.size >= 12) plans.delete(plans.keys().next().value);
-  plans.set(seed, rivers);
   return rivers;
 }
 
-function usesLake({ source, mouth }, lake) {
-  return [source, mouth].some(({ cellU, cellV }) => cellU === lake.cellU && cellV === lake.cellV);
-}
-
-// Parallel closures on the same block could remove one another's detours.
-function nearbyRoadClosure(a, b) {
-  if (!a || !b) return false;
-  if (a.acrossX === b.acrossX) return a.start === b.start && Math.abs(a.lane - b.lane) <= 1;
-  return a.lane >= b.start && a.lane <= b.start + 1 && b.lane >= a.start && b.lane <= a.start + 1;
-}
-
-function coursesOverlap(a, b) {
-  const { left, right, top, bottom } = b.bounds;
-  const close = p => {
-    if (p.x < left - COURSE_CLEARANCE || p.x > right + COURSE_CLEARANCE ||
-        p.z < top - COURSE_CLEARANCE || p.z > bottom + COURSE_CLEARANCE) return false;
-    return b.points.some(q => (p.x - q.x) ** 2 + (p.z - q.z) ** 2 < COURSE_CLEARANCE ** 2);
-  };
-  return a.points.some(close);
-}
-
-function courseCandidates(seed) {
+// The lakes rivers can end in, and the places they can start: lake outlets, summit lakes and
+// springs, in the order they are tried. Summit lakes come first: they are the showpieces.
+function waterSources(seed) {
   const lakes = [];
-  for (let v = -4; v <= 4; v++) {
-    for (let u = -4; u <= 4; u++) {
-      if (u === 0 && v === 0) continue;
-      const { lake } = mosaicDistrictAt(u, v, seed);
-      if (lake) lakes.push(lake);
-    }
-  }
-  const candidates = [];
-  for (const alongU of [false, true]) {
-    const axis = alongU ? 'u' : 'v';
-    const cross = alongU ? 'v' : 'u';
-    for (const source of lakes) {
-      for (const mouth of lakes) {
-        const run = mouth[axis] - source[axis];
-        const drop = source.level - mouth.level;
-        if (Math.abs(run) < 2 || Math.abs(run) > 6 || drop < 4) continue;
-        // The two lakes must share a valley with room for the river beside the highway.
-        for (const side of [-1, 1]) {
-          const lane = side > 0 ? Math.floor(Math.min(source[cross], mouth[cross]))
-            : Math.ceil(Math.max(source[cross], mouth[cross]));
-          const offset = Math.max(Math.abs(source[cross] - lane), Math.abs(mouth[cross] - lane));
-          if (offset > 0.5) continue;
-          const roll = noise(source[cross], mouth[axis], seed ^ 0x45d3a);
-          const bank = lane + side * (0.16 + 0.06 * roll);
-          // Fill unused slots with the new directions so earlier regions keep their river courses.
-          const priority = alongU || run < 0 ? 16 : 0;
-          const score = priority + 1.5 * Math.abs(run) + 2 * offset - 0.04 * drop + roll;
-          const closedRoad = chooseValleyRoad(seed, lane, source[axis], mouth[axis], alongU);
-          const guides = closed => courseGuides(seed, source, mouth, axis, cross, lane, bank, closed);
-          candidates.push({ source, mouth, alongU, course: guides(null), score });
-          if (closedRoad) {
-            candidates.push({ source, mouth, alongU, course: guides(closedRoad), closedRoad, score: score - 0.06 });
-          }
-        }
+  const summits = [];
+  const others = [];
+  for (let dz = -PLAN_REACH; dz < PLAN_REACH; dz++) {
+    for (let dx = -PLAN_REACH; dx < PLAN_REACH; dx++) {
+      const { lake, massif, ridges, types } = mosaicDistrictAt(dx, dz, seed);
+      if (lake) {
+        lakes.push(lake);
+        others.push({ lake, u: lake.u, v: lake.v, level: lake.level, rank: saltedRandom(dx, dz, seed, 0x3a91c),
+          salt: 0x1b07 });
+      }
+      if (massif?.summitLake) {
+        const summitLake = massif.summitLake;
+        summits.push({ lake: summitLake, massif, summit: true, u: summitLake.u, v: summitLake.v,
+          level: summitLake.level, rank: saltedRandom(dx, dz, seed, 0x52e7d), salt: 0x2c18 });
+      }
+      // Springs rise in the hills: a single hill or a two-cell ridge.
+      for (let i = 0; i < types.length; i++) {
+        const cellU = dx * DISTRICT_SIZE + (i % DISTRICT_SIZE);
+        const cellV = dz * DISTRICT_SIZE + Math.floor(i / DISTRICT_SIZE);
+        const hill = types[i] === 0 || (types[i] === 1 && ridges.some(ridge => !ridge.pass && !ridge.traverse &&
+          cellU >= ridge.cellU && cellV >= ridge.cellV && cellU <= ridge.cellU + 1 && cellV <= ridge.cellV + 1));
+        if (!hill || saltedRandom(cellU, cellV, seed, 0x6d4f2) >= 0.16) continue;
+        const u = cellU + 0.3 + 0.4 * saltedRandom(cellU, cellV, seed, 0x1e5a3);
+        const v = cellV + 0.3 + 0.4 * saltedRandom(cellU, cellV, seed, 0x4b2c9);
+        others.push({ spring: true, u, v, level: landFloor(u, v, seed) + 2 + 8 * cellUplift(cellU, cellV, seed),
+          rank: saltedRandom(cellU, cellV, seed, 0x7f3d1), salt: 0x3d29 });
       }
     }
   }
-  return candidates.sort((a, b) => a.score - b.score);
+  const byDistance = (a, b) => Math.hypot(a.u, a.v) - Math.hypot(b.u, b.v);
+  summits.sort(byDistance);
+  others.sort((a, b) => a.rank - b.rank);
+  return { lakes, sources: [...summits, ...others] };
 }
 
-function baseRoad(along, lane, acrossX, seed) {
-  return acrossX ? mosaicBaseRoadOpen(along, lane, true, seed) : mosaicBaseRoadOpen(lane, along, false, seed);
-}
+const nodeKey = (i, j) => (i + 32768) * 65536 + j + 32768;
 
-function chooseValleyRoad(seed, lane, source, mouth, acrossX) {
-  let best = 0.48;
-  let selected = null;
-  for (let start = Math.ceil(Math.min(source, mouth) + 0.72); start + 1 <= Math.max(source, mouth) - 0.72; start++) {
-    if (!baseRoad(start + 0.5, lane, acrossX, seed)) continue;
-    // Only replace a highway if traffic can use three sides of an adjacent cell.
-    const detour = [-1, 1].some(side =>
-      baseRoad(lane + side * 0.5, start, !acrossX, seed) &&
-      baseRoad(start + 0.5, lane + side, acrossX, seed) &&
-      baseRoad(lane + side * 0.5, start + 1, !acrossX, seed));
-    if (!detour) continue;
-    const roll = saltedRandom(lane, start, seed, 0x81f4e);
-    if (roll <= best) continue;
-    best = roll;
-    selected = { acrossX, lane, start };
-  }
-  return selected;
-}
-
-function courseGuides(seed, source, mouth, axis, cross, lane, bank, closedRoad) {
-  const course = [];
-  const run = Math.abs(mouth[axis] - source[axis]);
-  const direction = Math.sign(mouth[axis] - source[axis]);
-  for (let distance = 0.25; distance < run; distance += 0.25) {
-    const along = source[axis] + direction * distance;
-    const fromLake = Math.min(1, distance / 0.58);
-    const toLake = Math.min(1, (run - distance) / 0.58);
-    const meander = bank + 0.055 * (noise(along * 0.93, lane, seed ^ 0x92c0a) - 0.5);
-    let across = mix(mix(source[cross], meander, fromLake), mouth[cross], 1 - toLake);
-    if (closedRoad && along > closedRoad.start && along < closedRoad.start + 1) {
-      // Approach the valley centre between junctions and return to the bank by the next crossing.
-      across = mix(across, closedRoad.lane, Math.sin(Math.PI * (along - closedRoad.start)) ** 2);
+// A cheapest path over a grid of eighth-cell steps. Rivers keep to the open valleys and low
+// country, stay off the big mountains, switchback roads and other lakes, and keep away from the
+// highways except to cross one square on, between its junctions.
+function routeRiver(seed, source, mouth, occupied) {
+  const pad = 3;
+  const minI = Math.floor((Math.min(source.u, mouth.u) - pad) * GRID);
+  const maxI = Math.ceil((Math.max(source.u, mouth.u) + pad) * GRID);
+  const minJ = Math.floor((Math.min(source.v, mouth.v) - pad) * GRID);
+  const maxJ = Math.ceil((Math.max(source.v, mouth.v) + pad) * GRID);
+  const width = maxI - minI + 1;
+  const count = width * (maxJ - minJ + 1);
+  const index = (i, j) => (j - minJ) * width + (i - minI);
+  const at = i => (i + 0.5) / GRID;
+  const nodeCost = new Float32Array(count).fill(NaN);
+  const costOf = (i, j) => {
+    const k = index(i, j);
+    if (!Number.isNaN(nodeCost[k])) return nodeCost[k];
+    const u = at(i), v = at(j);
+    let cost = Infinity;
+    const cell = mosaicCellAt(u, v, seed);
+    const inSource = source.lake && reservoirDistance(u, v, source.lake, seed) < 1.15;
+    const inMouth = reservoirDistance(u, v, mouth, seed) < 1.15;
+    const blocked = occupied.has(nodeKey(i, j)) ||
+      (cell.massif && !(source.summit && cell.massif === source.massif)) ||
+      cell.pass || cell.traverse || (cell.lake && cell.lake !== mouth && cell.lake !== source.lake);
+    if (!blocked) {
+      cost = 1;
+      // Away from the roads, except to cross them.
+      const nearU = Math.abs(u - Math.round(u)), nearV = Math.abs(v - Math.round(v));
+      if (nearU < 0.16 && mosaicBaseRoadOpen(Math.round(u), v, false, seed)) cost += 5 * (1 - nearU / 0.16);
+      if (nearV < 0.16 && mosaicBaseRoadOpen(u, Math.round(v), true, seed)) cost += 5 * (1 - nearV / 0.16);
+      // Low country, with a gentle wander.
+      if (!cell.massif && !inSource && !inMouth) cost += 0.8 * cellUplift(Math.floor(u), Math.floor(v), seed);
+      cost += 0.6 * noise(u * 2.3, v * 2.3, seed ^ 0x4e1c7);
+      if (inSource || inMouth) cost = 0.3;
     }
-    course.push(axis === 'u' ? [along, across] : [across, along]);
+    nodeCost[k] = cost;
+    return cost;
+  };
+  const distance = new Float64Array(count).fill(Infinity);
+  const parent = new Int32Array(count).fill(-1);
+  const heap = [];
+  const push = (k, d) => {
+    heap.push([d, k]);
+    let n = heap.length - 1;
+    while (n > 0) {
+      const up = (n - 1) >> 1;
+      if (heap[up][0] <= heap[n][0]) break;
+      [heap[up], heap[n]] = [heap[n], heap[up]];
+      n = up;
+    }
+  };
+  const pop = () => {
+    const top = heap[0];
+    const last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      let n = 0;
+      for (;;) {
+        const l = 2 * n + 1, r = l + 1;
+        let m = n;
+        if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+        if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+        if (m === n) break;
+        [heap[m], heap[n]] = [heap[n], heap[m]];
+        n = m;
+      }
+    }
+    return top;
+  };
+  const startI = Math.floor(source.u * GRID), startJ = Math.floor(source.v * GRID);
+  const start = index(startI, startJ);
+  distance[start] = 0;
+  push(start, 0);
+  const goal = (i, j) => reservoirDistance(at(i), at(j), mouth, seed) < 0.55;
+  const moves = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  let found = -1;
+  while (heap.length) {
+    const [d, k] = pop();
+    if (d > distance[k]) continue;
+    const i = minI + (k % width), j = minJ + Math.floor(k / width);
+    if (goal(i, j)) { found = k; break; }
+    for (const [di, dj] of moves) {
+      const ni = i + di, nj = j + dj;
+      if (ni < minI || ni > maxI || nj < minJ || nj > maxJ) continue;
+      const step = costOf(ni, nj);
+      if (step === Infinity) continue;
+      let extra = 0;
+      // Crossing a road line: only square on and clear of the junctions, where the road is open.
+      const crossU = Math.floor(ni / GRID) !== Math.floor(i / GRID);
+      const crossV = Math.floor(nj / GRID) !== Math.floor(j / GRID);
+      if (crossU || crossV) {
+        const lineU = Math.max(Math.floor(ni / GRID), Math.floor(i / GRID));
+        const lineV = Math.max(Math.floor(nj / GRID), Math.floor(j / GRID));
+        const openU = crossU && mosaicBaseRoadOpen(lineU, at(nj), false, seed);
+        const openV = crossV && mosaicBaseRoadOpen(at(ni), lineV, true, seed);
+        if (openU || openV) {
+          if (crossU && crossV) continue;
+          const other = openU ? at(nj) : at(ni);
+          if (Math.abs(other - Math.round(other)) < 0.2) continue;
+          extra = 4;
+        }
+      }
+      const next = d + (di && dj ? Math.SQRT2 : 1) * (step + costOf(i, j)) / 2 + extra;
+      const nk = index(ni, nj);
+      if (next < distance[nk]) {
+        distance[nk] = next;
+        parent[nk] = k;
+        push(nk, next);
+      }
+    }
   }
-  return course;
+  if (found < 0) return null;
+  const path = [];
+  for (let k = found; k >= 0; k = parent[k]) path.push([at(minI + (k % width)), at(minJ + Math.floor(k / width))]);
+  return path.reverse();
 }
 
-// The highway segments the rivers take over, as numeric keys, per seed. Every terrain sample asks.
-const closedRoads = new Map();
-const closedKey = (acrossX, lane, start) => ((lane + 32768) * 65536 + start + 32768) * 2 + (acrossX ? 1 : 0);
-export function riverClosesRoad(u, v, acrossX, seed) {
-  let keys = closedRoads.get(seed);
-  if (!keys) {
-    keys = new Set(riverPlans(seed).filter(river => river.closedRoad)
-      .map(({ closedRoad }) => closedKey(closedRoad.acrossX, closedRoad.lane, closedRoad.start)));
-    if (closedRoads.size >= 12) closedRoads.clear();
-    closedRoads.set(seed, keys);
+// Smooth the grid path into guide points, keeping each road crossing square: the points either
+// side of a crossing stay where they are.
+function pathGuides(path, seed) {
+  const fixed = new Set();
+  for (let i = 1; i < path.length; i++) {
+    const [au, av] = path[i - 1], [bu, bv] = path[i];
+    if (Math.floor(au) !== Math.floor(bu) || Math.floor(av) !== Math.floor(bv)) {
+      for (const k of [i - 2, i - 1, i, i + 1]) if (k >= 0 && k < path.length) fixed.add(k);
+    }
   }
-  if (!keys.size) return false;
-  return keys.has(closedKey(acrossX, Math.round(acrossX ? v : u), Math.floor(acrossX ? u : v)));
+  let points = path.map(([u, v]) => ({ u, v }));
+  for (let pass = 0; pass < 3; pass++) {
+    points = points.map((p, i) => {
+      if (fixed.has(i) || i === 0 || i === points.length - 1) return p;
+      const a = points[i - 1], b = points[i + 1];
+      return { u: 0.25 * a.u + 0.5 * p.u + 0.25 * b.u, v: 0.25 * a.v + 0.5 * p.v + 0.25 * b.v };
+    });
+  }
+  // Every other point, with a little meander across the flow away from the crossings.
+  const guides = [];
+  for (let i = 1; i < points.length - 1; i++) {
+    if (!fixed.has(i) && i % 2) continue;
+    const a = points[i - 1], b = points[i + 1];
+    const du = b.u - a.u, dv = b.v - a.v;
+    const length = Math.hypot(du, dv) || 1;
+    const wander = fixed.has(i) ? 0 : 0.05 * (noise(points[i].u * 3.1, points[i].v * 3.1, seed ^ 0x92c0a) - 0.5);
+    guides.push([points[i].u - dv / length * wander, points[i].v + du / length * wander]);
+  }
+  return guides;
 }
 
-function findCrossings(points, seed, source, mouth, closedRoad, alongU) {
+// The bridges: one wherever the course crosses an open highway. A crossing must be square enough
+// and clear of the junctions, and the river must not run along a road anywhere else.
+function findCrossings(points, seed) {
   const crossings = [];
-  const along = alongU ? 'u' : 'v';
-  const cross = alongU ? 'v' : 'u';
-  const southOrEast = mouth[along] > source[along];
-  for (const [i, b] of points.entries()) {
-    const cell = mosaicCellAt(b.u, b.v, seed);
-    if (cell.massif || cell.pass || cell.traverse || (cell.lake && cell.lake !== source && cell.lake !== mouth)) return null;
-    const parallel = Math.round(b[cross]);
-    if (Math.abs(b[cross] - parallel) < 0.06 && cell.lake !== source && cell.lake !== mouth &&
-        !(closedRoad && parallel === closedRoad.lane && Math.floor(b[along]) === closedRoad.start)) return null;
-    const a = points[i - 1];
-    if (!a) continue;
-    const lane = southOrEast ? Math.floor(b[along]) : Math.ceil(b[along]);
-    if (southOrEast ? a[along] >= lane : a[along] <= lane) continue;
-    const advance = b[along] - a[along];
-    const across = mix(a[cross], b[cross], (lane - a[along]) / advance);
-    if (!baseRoad(across, lane, !alongU, seed)) continue;
-    const clearance = Math.abs(across - Math.round(across));
-    const angle = Math.abs(advance) / Math.hypot(b[cross] - a[cross], advance);
-    if (clearance < 0.13 || angle < 0.7) return null;
-    crossings.push({ acrossX: !alongU, lane, start: Math.floor(across), halfSpan: 53, approach: 100 });
+  const near = [];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    for (const [axis, other, acrossX] of [['u', 'v', false], ['v', 'u', true]]) {
+      if (Math.floor(a[axis]) === Math.floor(b[axis])) continue;
+      const lane = Math.max(Math.floor(a[axis]), Math.floor(b[axis]));
+      const t = (lane - a[axis]) / (b[axis] - a[axis]);
+      const across = mix(a[other], b[other], t);
+      const open = acrossX ? mosaicBaseRoadOpen(across, lane, true, seed) : mosaicBaseRoadOpen(lane, across, false, seed);
+      if (!open) continue;
+      const clearance = Math.abs(across - Math.round(across));
+      const run = Math.abs(b[axis] - a[axis]);
+      const angle = run / Math.hypot(b[other] - a[other], run);
+      if (clearance < 0.15 || angle < 0.7) return null;
+      crossings.push({ acrossX, lane, start: Math.floor(across), halfSpan: 53, approach: 100, along: b.along });
+      near.push(i);
+    }
   }
-  return crossings.length ? crossings : null;
+  for (const [i, p] of points.entries()) {
+    if (near.some(k => Math.abs(k - i) < 14)) continue;
+    const nearU = Math.abs(p.u - Math.round(p.u)), nearV = Math.abs(p.v - Math.round(p.v));
+    if ((nearU < 0.07 && mosaicBaseRoadOpen(Math.round(p.u), p.v, false, seed)) ||
+        (nearV < 0.07 && mosaicBaseRoadOpen(p.u, Math.round(p.v), true, seed))) return null;
+  }
+  return crossings;
 }
 
-function mountainDrop(v, inlet, profile) {
-  const next = profile.findIndex(([at]) => at > v);
-  if (next === 0) return 0;
-  const [start, low] = profile[next < 0 ? profile.length - 1 : next - 1];
-  const [end, high] = next < 0 ? [inlet, 1] : profile[next];
-  return mix(low, high, Math.min(1, (v - start) / (end - start)));
-}
-
-function buildCourse(seed, { source, mouth, course, crossings, closedRoad = null, alongU = false, profile = null }) {
-  const guides = [[source.u, source.v], ...course, [mouth.u, mouth.v]];
+function buildCourse(seed, source, mouth, path) {
+  const guides = [[source.u, source.v], ...pathGuides(path, seed), [mouth.u, mouth.v]];
+  const mountain = Boolean(source.summit);
   const points = [{ u: source.u, v: source.v, ...worldAtRegion(source.u, source.v, seed), along: 0 }];
-  function curve(a, b, c, d, t, monotone = false) {
-    if (!monotone) return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * b - 3 * c + d - a)));
-    if (t === 1) return c;
-    const span = c - b;
-    const limit = tangent => Math.max(0, Math.min(1.5 * span, tangent));
-    const start = limit(0.5 * (c - a));
-    const end = limit(0.5 * (d - b));
-    return b + t * (start + t * (3 * span - 2 * start - end + t * (start + end - 2 * span)));
-  }
+  const curve = (a, b, c, d, t) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * b - 3 * c + d - a)));
   for (let i = 0; i < guides.length - 1; i++) {
     const a = guides[Math.max(0, i - 1)];
     const b = guides[i];
     const c = guides[i + 1];
     const d = guides[Math.min(guides.length - 1, i + 2)];
-    const steps = Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) * REGION_SIZE / (profile ? 8 : 14));
+    const steps = Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) * REGION_SIZE / (mountain ? 8 : 14));
     for (let step = 1; step <= steps; step++) {
       const t = step / steps;
       const u = curve(a[0], b[0], c[0], d[0], t);
-      // Close waterfall guides must never make the spline double back up the drop.
-      const v = curve(a[1], b[1], c[1], d[1], t, Boolean(profile));
+      const v = curve(a[1], b[1], c[1], d[1], t);
       const { x, z } = worldAtRegion(u, v, seed);
       const previous = points.at(-1);
       points.push({ u, v, x, z, along: previous.along + Math.hypot(x - previous.x, z - previous.z) });
     }
   }
-  crossings ??= findCrossings(points, seed, source, mouth, closedRoad, alongU);
+  const crossings = findCrossings(points, seed);
   if (!crossings) return null;
-  const outlet = points.findLast(p => reservoirDistance(p.u, p.v, source, seed) < 0.93).along;
+  const outlet = source.lake ? points.findLast(p => reservoirDistance(p.u, p.v, source.lake, seed) < 0.93)?.along ?? 0 : 0;
   const mouthEntry = points.find(p => reservoirDistance(p.u, p.v, mouth, seed) < 0.93);
+  if (!mouthEntry || mouthEntry.along - outlet < 1500) return null;
   const inlet = mouthEntry.along;
-  const index = new Map();
+
+  // A mountain river falls through its massif in a gorge, over one or two falls, and leaves the
+  // mountain near the valley floor.
+  let mountainEnd = outlet;
+  const waterfalls = [];
+  if (mountain) {
+    const exit = points.find(p => p.along > outlet && mosaicCellAt(p.u, p.v, seed).massif !== source.massif);
+    if (!exit) return null;
+    // The falls are all behind it before the first bridge, which crosses at the valley floor.
+    const firstBridge = Math.min(...crossings.map(crossing => crossing.along));
+    mountainEnd = Math.min(inlet - 600, exit.along + 250, firstBridge - 300);
+    if (mountainEnd - outlet < 400) return null;
+    const roll = salt => saltedRandom(Math.floor(source.u * 7), Math.floor(source.v * 7), seed, salt);
+    const count = roll(0x1f3e) < 0.55 ? 2 : 1;
+    const span = mountainEnd - outlet;
+    const fractions = count === 2 ? [0.22 + 0.16 * roll(0x2a4b), 0.62 + 0.14 * roll(0x3b5c)] : [0.3 + 0.25 * roll(0x2a4b)];
+    for (const [k, fraction] of fractions.entries()) {
+      const share = k === 0 ? (count === 2 ? 0.34 : 0.45) : 0.2;
+      waterfalls.push({ lipAlong: outlet + span * fraction, share, width: k === 0 ? 7 : 4, depth: k === 0 ? 2.6 : 1.4,
+        spray: k === 0 ? 1 : 0.42, reach: k === 0 ? 670 : 260 });
+    }
+  }
+
   for (const [i, point] of points.entries()) {
     const before = points[Math.max(0, i - 3)];
     const after = points[Math.min(points.length - 1, i + 3)];
@@ -257,113 +350,172 @@ function buildCourse(seed, { source, mouth, course, crossings, closedRoad = null
     const pool = noise(point.along / 185, source.u, seed ^ 0x2f91d);
     const shore = noise(point.along / 54, source.v, seed ^ 0x9a187);
     const side = 2 * noise(point.along / 110, mouth.u, seed ^ 0x2a43b) - 1;
-    const gorge = profile ? Math.max(0, Math.min(1, (0.04 - point.v) / 0.37)) : 0;
+    const gorge = mountain ? clamp01((mountainEnd - point.along) / 300) * clamp01((point.along - outlet) / 120) : 0;
     let extraWidth = 0;
     let extraDepth = 0;
-    for (const fall of profile ? MOUNTAIN_WATERFALLS : []) {
-      const plunge = Math.exp(-(((point.v - fall.poolV) / 0.017) ** 2));
+    for (const fall of waterfalls) {
+      const plunge = Math.exp(-(((point.along - fall.lipAlong - 30) / 22) ** 2));
       extraWidth += fall.width * plunge;
       extraDepth += fall.depth * plunge;
     }
-    const width = (12.5 + 8 * pool + 2.4 * shore) * (1 - 0.37 * gorge) + extraWidth;
+    // A river grows as it goes: narrow near a spring, broader towards its mouth.
+    const growth = source.spring ? 0.6 + 0.4 * clamp01(point.along / 4000) : 1;
+    const width = (12.5 + 8 * pool + 2.4 * shore) * growth * (1 - 0.37 * gorge) + extraWidth;
     point.leftWidth = width + 3.2 * side;
     point.rightWidth = width - 3.2 * side;
-    point.depth = 2.65 + 2.4 * pool + extraDepth;
+    point.depth = (2.65 + 2.4 * pool) * (0.75 + 0.25 * growth) + extraDepth;
     point.riffle = (1 - pool) ** 2;
-    const fromLake = Math.max(0, Math.min(1, Math.min(point.along - outlet, inlet - point.along) / 85));
-    point.flow = fromLake * fromLake * (3 - 2 * fromLake);
+    const fromLake = clamp01(Math.min(point.along - outlet, inlet - point.along) / 85);
+    point.flow = source.spring ? clamp01(0.45 + point.along / 900) * clamp01((inlet - point.along) / 85)
+      : fromLake * fromLake * (3 - 2 * fromLake);
   }
-  // Divide the drop along the wet reach. The shallower runs fall faster than pools,
-  // with exactly the lake level at each end.
-  let descent = 0;
-  const elevations = [0];
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1];
-    const b = points[i];
-    const length = Math.max(0, Math.min(b.along, inlet) - Math.max(a.along, outlet));
-    descent += length * (0.70 + 0.30 * (a.riffle + b.riffle));
-    elevations.push(descent);
+
+  // The water level. Below the mountains the river keeps a little under the valley floor it runs
+  // through and never climbs: where the floor rises it has cut its way down, where the floor falls
+  // it follows at a gentle grade, and it eases down to its mouth's level well before the lake.
+  const exitIndex = Math.max(0, points.findIndex(p => p.along >= mountainEnd));
+  const exitLevel = mountain ? Math.min(source.level - 60, landFloor(points[exitIndex].u, points[exitIndex].v, seed) - 2)
+    : source.level;
+  if (exitLevel <= mouth.level + 1) return null;
+  const grade = Math.max(0.0025, 1.3 * (exitLevel - mouth.level) / Math.max(1, inlet - mountainEnd));
+  // Where the valley floor drops away faster, the river follows it down in rapids.
+  const steep = Math.max(grade, 0.012);
+  const levels = points.map(() => 0);
+  for (const [i, point] of points.entries()) {
+    if (point.along <= outlet) levels[i] = source.level;
+    else if (point.along < mountainEnd) levels[i] = mountainLevel(point.along, outlet, mountainEnd, source.level, exitLevel, waterfalls);
+    else {
+      const previous = levels[i - 1];
+      const step = point.along - points[i - 1].along;
+      const target = Math.min(exitLevel, landFloor(point.u, point.v, seed) - 3);
+      levels[i] = Math.max(Math.min(previous, target), previous - steep * step, mouth.level);
+    }
   }
   for (const [i, point] of points.entries()) {
-    const drop = profile ? mountainDrop(point.v, mouthEntry.v, profile) : elevations[i] / descent;
-    point.level = drop === 1 ? mouth.level : mix(source.level, mouth.level, drop);
+    const cap = mouth.level + grade * Math.max(0, inlet - point.along);
+    if (point.along >= mountainEnd) levels[i] = Math.min(levels[i], cap);
+    if (point.along >= inlet) levels[i] = mouth.level;
+    point.level = levels[i];
   }
+  if (points.some((p, i) => i && p.level > points[i - 1].level + 1e-6)) return null;
+  // A river cannot run along the top of the land: below the mountains it keeps within a few metres
+  // of the valley floor, or it would need an embankment and its bridges would stand on ramps.
+  if (points.some(p => p.along > mountainEnd + 200 && p.along < inlet - 200 &&
+    p.level > landFloor(p.u, p.v, seed) + 3)) return null;
+
   let foam = 0;
   for (const [i, point] of points.entries()) {
     const before = points[Math.max(0, i - 1)];
     const after = points[Math.min(points.length - 1, i + 1)];
-    const grade = (before.level - after.level) / (after.along - before.along);
-    point.fall = profile ? Math.max(0, Math.min(1, (grade - 0.15) / 0.70)) : 0;
-    point.current = point.flow * Math.min(4.1, 0.25 + 4.8 * Math.sqrt(Math.max(0, grade)));
+    const slope = (before.level - after.level) / Math.max(1e-6, after.along - before.along);
+    point.fall = mountain ? clamp01((slope - 0.15) / 0.70) : 0;
+    point.current = point.flow * Math.min(4.1, 0.25 + 4.8 * Math.sqrt(Math.max(0, slope)));
     foam = Math.max(point.fall, foam * Math.exp(-(point.along - before.along) / 30));
     point.foam = foam;
   }
+  // Segments are filed by coarse tiles here, and sorted into the fine tiles the terrain samples
+  // only when a sample first lands in one, so a river far from the player costs little.
+  const coarse = new Map();
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1];
     const b = points[i];
     const dx = b.x - a.x;
     const dz = b.z - a.z;
-    const segment = { a, b, dx, dz, squaredLength: dx * dx + dz * dz };
-    for (let z = tile(Math.min(a.z, b.z) - CHANNEL_REACH); z <= tile(Math.max(a.z, b.z) + CHANNEL_REACH); z++) {
-      for (let x = tile(Math.min(a.x, b.x) - CHANNEL_REACH); x <= tile(Math.max(a.x, b.x) + CHANNEL_REACH); x++) {
-        const key = `${x},${z}`;
-        if (!index.has(key)) index.set(key, []);
-        index.get(key).push(segment);
+    const segment = { a, b, dx, dz, squaredLength: dx * dx + dz * dz,
+      left: Math.min(a.x, b.x) - CHANNEL_REACH, right: Math.max(a.x, b.x) + CHANNEL_REACH,
+      top: Math.min(a.z, b.z) - CHANNEL_REACH, bottom: Math.max(a.z, b.z) + CHANNEL_REACH };
+    if (!segment.squaredLength) continue;
+    for (let z = coarseTile(segment.top); z <= coarseTile(segment.bottom); z++) {
+      for (let x = coarseTile(segment.left); x <= coarseTile(segment.right); x++) {
+        const key = (x + 32768) * 65536 + z + 32768;
+        if (!coarse.has(key)) coarse.set(key, []);
+        coarse.get(key).push(segment);
       }
     }
   }
-  // Keep in each tile only the segments that can be nearest somewhere in it: a segment farther
-  // from the whole tile than another is from all of it never wins. The wide valley reach would
-  // otherwise leave a long list to search at every sample.
-  const segmentDistance = ({ a, dx, dz, squaredLength }, x, z) => {
-    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / squaredLength));
-    return Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
-  };
-  for (const [key, segments] of index) {
-    const [tx, tz] = key.split(',').map(Number);
-    const corners = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([cx, cz]) => [(tx + cx) * INDEX_SIZE, (tz + cz) * INDEX_SIZE]);
-    const centre = [(tx + 0.5) * INDEX_SIZE, (tz + 0.5) * INDEX_SIZE];
-    const halfDiagonal = INDEX_SIZE * Math.SQRT1_2;
-    // The segment nearest the tile's centre bounds how far the nearest one can be anywhere in it.
-    const fromCentre = segments.map(segment => segmentDistance(segment, ...centre));
-    const nearest = segments[fromCentre.indexOf(Math.min(...fromCentre))];
-    const bound = Math.max(...corners.map(([x, z]) => segmentDistance(nearest, x, z)));
-    index.set(key, segments.filter((_, i) => fromCentre[i] - halfDiagonal <= Math.min(bound, CHANNEL_REACH)));
-  }
+  const index = { coarse, fine: new Map() };
   const bounds = {
     left: Math.min(...points.map(p => p.x)), right: Math.max(...points.map(p => p.x)),
     top: Math.min(...points.map(p => p.z)), bottom: Math.max(...points.map(p => p.z)),
     minU: Math.min(...points.map(p => p.u)), maxU: Math.max(...points.map(p => p.u)),
     minV: Math.min(...points.map(p => p.v)), maxV: Math.max(...points.map(p => p.v)),
   };
-  const waterfalls = profile ? MOUNTAIN_WATERFALLS.map(fall => ({
+  const falls = waterfalls.map(fall => ({
     ...fall,
-    lip: points.find(point => point.v >= fall.lipV - 1e-7),
-    pool: points.find(point => point.v >= fall.poolV),
-  })) : [];
-  return { points, bounds, source, mouth, crossings, closedRoad, index, waterfalls, mountain: Boolean(profile) };
+    lip: points.find(point => point.along >= fall.lipAlong),
+    pool: points.find(point => point.along >= fall.lipAlong + 30),
+  }));
+  return { points, bounds, source: source.lake ?? { u: source.u, v: source.v, level: source.level, spring: true },
+    mouth, crossings, index, waterfalls: falls, mountain, spring: Boolean(source.spring) };
 }
 
+// The level down a mountain river's gorge: rapids most of the way, and each fall dropping its
+// share of the height over about 30 m with a rounded lip.
+function mountainLevel(along, start, end, top, bottom, waterfalls) {
+  const drop = top - bottom;
+  const fallShare = waterfalls.reduce((sum, fall) => sum + fall.share, 0);
+  let level = top - drop * (1 - fallShare) * clamp01((along - start) / (end - start));
+  for (const fall of waterfalls) {
+    const t = clamp01((along - fall.lipAlong) / 30);
+    level -= drop * fall.share * t * t * (3 - 2 * t);
+  }
+  return level;
+}
+
+// The nearest river's water, where several reach a spot (two rivers meeting in one lake).
 export function riverAt(x, z, seed, includeCurrent = false) {
+  let best = null;
   for (const river of riverPlans(seed)) {
     const hit = sampleRiver(river, x, z, includeCurrent);
-    if (hit) return hit;
+    if (hit && (!best || hit.distance < best.distance)) best = hit;
   }
-  return null;
+  return best;
+}
+
+const COARSE_SIZE = 512;
+const coarseTile = value => Math.floor(value / COARSE_SIZE);
+const segmentDistance = ({ a, dx, dz, squaredLength }, x, z) => {
+  const t = clamp01(((x - a.x) * dx + (z - a.z) * dz) / squaredLength);
+  return Math.hypot(x - a.x - dx * t, z - a.z - dz * t);
+};
+// The segments that can be nearest somewhere in a fine tile: a segment farther from the whole tile
+// than another is from all of it never wins. The wide valley reach would otherwise leave a long
+// list to search at every sample.
+function tileSegments({ coarse, fine }, tx, tz) {
+  const key = (tx + 32768) * 65536 + tz + 32768;
+  if (fine.has(key)) return fine.get(key);
+  const left = tx * INDEX_SIZE, top = tz * INDEX_SIZE;
+  const right = left + INDEX_SIZE, bottom = top + INDEX_SIZE;
+  const candidates = (coarse.get((coarseTile(left) + 32768) * 65536 + coarseTile(top) + 32768) ?? [])
+    .filter(s => s.left <= right && s.right >= left && s.top <= bottom && s.bottom >= top);
+  let segments = null;
+  if (candidates.length) {
+    const centre = [left + INDEX_SIZE / 2, top + INDEX_SIZE / 2];
+    const halfDiagonal = INDEX_SIZE * Math.SQRT1_2;
+    const fromCentre = candidates.map(segment => segmentDistance(segment, ...centre));
+    const nearest = candidates[fromCentre.indexOf(Math.min(...fromCentre))];
+    const bound = Math.max(...[[left, top], [right, top], [left, bottom], [right, bottom]]
+      .map(([x, z]) => segmentDistance(nearest, x, z)));
+    segments = candidates.filter((_, i) => fromCentre[i] - halfDiagonal <= Math.min(bound, CHANNEL_REACH));
+    if (!segments.length) segments = null;
+  }
+  if (fine.size > 20000) fine.clear();
+  fine.set(key, segments);
+  return segments;
 }
 
 function sampleRiver(river, x, z, includeCurrent) {
   const { left, right, top, bottom } = river.bounds;
   if (x < left - CHANNEL_REACH || x > right + CHANNEL_REACH ||
       z < top - CHANNEL_REACH || z > bottom + CHANNEL_REACH) return null;
-  const segments = river.index.get(`${tile(x)},${tile(z)}`);
+  const segments = tileSegments(river.index, tile(x), tile(z));
   if (!segments) return null;
   let closest = null;
   let best = CHANNEL_REACH ** 2;
   for (const { a, b, dx, dz, squaredLength } of segments) {
     const px = x - a.x;
     const pz = z - a.z;
-    const t = Math.max(0, Math.min(1, (px * dx + pz * dz) / squaredLength));
+    const t = clamp01((px * dx + pz * dz) / squaredLength);
     const distance = (px - dx * t) ** 2 + (pz - dz * t) ** 2;
     if (distance >= best) continue;
     best = distance;
@@ -378,7 +530,7 @@ function sampleRiver(river, x, z, includeCurrent) {
   if (includeCurrent) {
     const flowSpeed = mix(a.current, b.current, t) * Math.max(0, 1 - (distance / halfWidth) ** 3);
     const along = flowSpeed / Math.sqrt(squaredLength);
-    return { currentX: dx * along, currentZ: dz * along };
+    return { distance, currentX: dx * along, currentZ: dz * along };
   }
   return {
     distance, level: mix(a.level, b.level, t),

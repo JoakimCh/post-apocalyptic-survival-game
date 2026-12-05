@@ -1,6 +1,6 @@
-import { roadsideClearing } from './roadside-sites.js?v=fixes-2';
-import { scatterGroundCover } from './ground-cover.js?v=fixes-2';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=fixes-2';
+import { roadsideClearing } from './roadside-sites.js?v=procedural-1';
+import { scatterGroundCover } from './ground-cover.js?v=procedural-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=procedural-1';
 
 const CELL_SIZE = 8;
 const CELLS = CHUNK_SIZE / CELL_SIZE;
@@ -70,10 +70,13 @@ export function scatterVegetation(cx, cz, seed, positions, coarse = false, regio
         smoothstep(0.35, 0.7, 0.57 * patch + 0.43 * clump) * (1 - smoothstep(0.23, 0.56, slope));
       const treeDensity = (hillside && slope < 0.48
         ? (0.009 + 0.046 * patch ** 2 + 0.04 * cover) * (0.6 + 0.8 * clump)
-        : cover > 0.28 ? 0.027 * cover : 0) * openGround + (0.045 * washBank + 0.07 * terrain.shore + 0.15 * riparian) * openGround;
+        : cover > 0.28 ? 0.027 * cover : 0) * openGround + (0.045 * washBank +
+          (0.07 + 0.08 * clump) * terrain.shore + 0.15 * riparian + 0.05 * clump * (terrain.meadow ?? 0)) * openGround;
       // Green ground (the terrain's scrub colour) holds living plants: leafy bushes and small
       // trees instead of dry scrub and dead trees, and few cacti.
-      const green = Math.max(smoothstep(0.25, 0.55, cover), smoothstep(0.04, 0.34, riparian));
+      // A lake shore and a meadow are green too: an oasis keeps living trees.
+      const green = Math.max(smoothstep(0.25, 0.55, cover), smoothstep(0.04, 0.34, riparian),
+        smoothstep(0.3, 0.7, terrain.meadow ?? 0), smoothstep(0.3, 0.8, terrain.shore));
       const cactusDensity = patch > 0.58 && terrain.upland < 0.55 && slope < 0.4
         ? 0.13 * (patch - 0.58) * openGround * (1 - 0.6 * green)
         : 0;
