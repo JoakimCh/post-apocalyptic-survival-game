@@ -1,7 +1,8 @@
 import { terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../../src/terrain.js?v=rails-1';
 import { createWorldDefinition, worldCities } from '../../src/world-definition.js?v=rails-1';
-import { MATERIAL_TILE_LIMIT, packRoad } from './surface-data.js?v=native-3';
-import { fillCoverageGrid, GRID, ROOT, STRIDE } from './tiles.js?v=native-3';
+import { MATERIAL_TILE_LIMIT, packRoad } from './surface-data.js?v=native-4';
+import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-4';
+import { fillCoverageGrid, GRID, ROOT, sampleHeight, STRIDE } from './tiles.js?v=native-4';
 
 let seed;
 let world;
@@ -27,7 +28,8 @@ function sample(x, z) {
   return t;
 }
 
-function detail(x, z, size) {
+function detail(tile) {
+  const { x, z, size } = tile;
   if (size > 256) return new Float32Array(0);
   const output = [];
   for (let gz = z; gz < z + size; gz += 16) {
@@ -39,11 +41,35 @@ function detail(x, z, size) {
       const t = sample(px, pz);
       if (t.waterLevel !== null || t.roadDistance < 7 || t.site > 0.55) continue;
       const green = t.shore > 0.25 || t.riverBank > 0.4 || t.meadow > 0.4;
-      const stone = rnd(51) > (green ? 0.92 : 0.72);
-      const height = stone ? 0.45 + rnd(93) * 1.6 : green ? 1.3 + rnd(93) * 4.8 : 0.55 + rnd(93) * 2.7;
-      const width = height * (stone ? 0.7 : green ? 0.32 : 0.27);
-      const pigment = stone ? color(0.25, 0.21, 0.17) : green ? color(0.17, 0.24, 0.10) : color(0.24, 0.21, 0.10);
-      output.push(px, t.height - 0.18, pz, height, width, width * 0.73, rnd(34) * 6.28, pigment);
+      const roll = rnd(51);
+      const sizeRoll = rnd(93);
+      const tone = rnd(64);
+      let type = PROP.SCRUB;
+      let height = 0.58 + sizeRoll * 1.35;
+      let radius = height * 0.56;
+      let pigment = green ? color(0.15 + tone * 0.045, 0.22 + tone * 0.065, 0.082)
+        : color(0.20 + tone * 0.09, 0.18 + tone * 0.048, 0.095);
+      if (roll > (green ? 0.90 : 0.76)) {
+        type = PROP.ROCK;
+        const boulder = tone > 0.89 && t.upland > 0.08;
+        height = boulder ? 1.8 + sizeRoll * 2.5 : 0.28 + sizeRoll ** 2 * 1.5;
+        radius = height * (boulder ? 1.02 : 1.32);
+        pigment = color(0.21 + tone * 0.068, 0.19 + tone * 0.044, 0.157 + tone * 0.042);
+      } else if (roll < (green ? 0.24 : 0.087)) {
+        type = green ? PROP.TREE : PROP.SNAG;
+        height = 2.8 + sizeRoll * 5.35;
+        radius = height * (green ? 0.48 : 0.43);
+        pigment = green ? color(0.10 + tone * 0.045, 0.17 + tone * 0.077, 0.067)
+          : color(0.115 + tone * 0.045, 0.085 + tone * 0.028, 0.051);
+      } else if (!green && roll < 0.32 && t.upland < 0.48 && t.wash < 0.50) {
+        type = PROP.CACTUS;
+        height = 1.22 + sizeRoll * 3.05;
+        radius = height * 0.35;
+        pigment = color(0.107 + tone * 0.05, 0.18 + tone * 0.09, 0.095);
+      }
+      const ground = sampleHeight(tile, px, pz);
+      output.push(px, ground - 0.04, pz, height, radius, radius * 0.85,
+        type * ANGLE_STRIDE + rnd(34) * 6.283, pigment);
     }
   }
   // Ruined blocks use the actual settlement positions. Scatter is fixed in world space so a
@@ -59,7 +85,8 @@ function detail(x, z, size) {
         if (t.waterLevel !== null || t.roadDistance < 11) continue;
         const roll = randomAt(ix, iz, seed ^ 9001);
         const pigment = color(0.25 + roll * 0.13, 0.23 + roll * 0.10, 0.20 + roll * 0.08);
-        output.push(px, t.height - 0.4, pz, 3 + roll ** 2 * 15, 3.5 + roll * 5, 5 + roll * 6, 0, pigment + 16777216);
+        output.push(px, sampleHeight(tile, px, pz) - 0.17, pz, 3 + roll ** 2 * 15, 3.5 + roll * 5, 5 + roll * 6,
+          PROP.RUIN * ANGLE_STRIDE, pigment + 16777216);
       }
     }
   }
@@ -110,7 +137,7 @@ function build(t) {
     }
   }
   if (delta === 2) fillCoverageGrid(heights, pixels);
-  const props = detail(x, z, size);
+  const props = detail({ x, z, size, heights });
   const transfer = [buffer, props.buffer];
   if (material) transfer.push(material.buffer);
   self.postMessage({ type: 'tile', ...t, low, high, buffer, props, material }, transfer);

@@ -1,7 +1,7 @@
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-3';
-import { createRenderer, cameraBasis } from './renderer.js?v=native-3';
-import { TerrainStream } from './stream.js?v=native-3';
-import { setupInput } from './input.js?v=native-3';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-4';
+import { createRenderer, cameraBasis } from './renderer.js?v=native-4';
+import { TerrainStream } from './stream.js?v=native-4';
+import { setupInput } from './input.js?v=native-4';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../../src/benchmark.js?v=rails-1';
 
 const $ = id => document.getElementById(id);
@@ -11,7 +11,7 @@ const seed = params.has('seed') && Number.isInteger(seedParam) ? seedParam | 0 :
 const canvas = $('world');
 const hud = $('hud');
 const dialog = $('result');
-const controls = ['distance', 'objects', 'scale', 'detail', 'hour', 'surface'];
+const controls = ['distance', 'objects', 'scale', 'detail', 'hour', 'surface', 'props', 'shadows'];
 for (const id of controls) {
   const control = $(id);
   const choice = params.get(id);
@@ -44,7 +44,8 @@ const view = {
   x: getNumber('x', 0), z: getNumber('z', 0), y: getNumber('y', 0),
   yaw: getNumber('yaw', 0.4), pitch: Math.max(-1.45, Math.min(1.45, getNumber('pitch', -0.20))),
 };
-const optionValue = id => id === 'surface' ? $(id).value : Number($(id).value);
+const numericOptions = new Set(['distance', 'objects', 'scale', 'detail', 'hour']);
+const optionValue = id => numericOptions.has(id) ? Number($(id).value) : $(id).value;
 const options = Object.fromEntries(controls.map(id => [id, optionValue(id)]));
 function syncControls() {
   for (const id of controls) options[id] = optionValue(id);
@@ -95,10 +96,10 @@ function begin(kind) {
   const previous = { ...view };
   const settings = {
     route: kind === 'flight' ? 'Mosaic flight v1' : 'Stationary view',
-    experiment: 'native-webgpu-3', renderer: 'native-webgpu',
+    experiment: 'native-webgpu-4', renderer: 'native-webgpu',
     adapter: lastMetrics.adapterMode, seed, time: kind === 'flight' ? 12 : options.hour,
     terrainMetres: options.distance, objectMetres: options.objects,
-    terrainDetail: $('detail').selectedOptions[0].textContent, surface: options.surface,
+    terrainDetail: $('detail').selectedOptions[0].textContent, surface: options.surface, props: options.props, contactShadows: options.shadows === 'on',
     renderSize: [lastMetrics.width, lastMetrics.height], pixelRatio: options.scale,
     antialias: false, browser: navigator.userAgent,
   };

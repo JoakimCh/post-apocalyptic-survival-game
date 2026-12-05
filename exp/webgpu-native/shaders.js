@@ -1,3 +1,5 @@
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-4';
+
 const camera = /* wgsl */ `
 struct View {
   eye: vec4f,
@@ -214,8 +216,20 @@ const propData = /* wgsl */ `
 struct Prop {
   root: vec4f,
   shape: vec4f,
+  ground: vec4f,
 }
 @group(1) @binding(0) var<storage, read> props: array<Prop>;
+const propLimit = ${PROP_LIMIT}u;
+const angleStride = ${ANGLE_STRIDE}.0;
+fn kind(p: Prop) -> u32 {
+  return u32(p.shape.z / angleStride);
+}
+fn rotation(p: Prop) -> mat2x2f {
+  let a = p.shape.z - f32(kind(p)) * angleStride;
+  let c = cos(a);
+  let s = sin(a);
+  return mat2x2f(vec2f(c,s), vec2f(-s,c));
+}
 `;
 
 export const propsDraw = camera + propData + /* wgsl */ `
@@ -231,17 +245,50 @@ const order = array<u32, 36>(
 const normals = array<vec3f, 6>(
   vec3f(0,0,-1), vec3f(1,0,0), vec3f(0,0,1), vec3f(-1,0,0), vec3f(0,1,0), vec3f(0,-1,0)
 );
+// Far branching plants keep their silhouette with three crossed, tapered strips.
+fn branchProxy(p: Prop, vertex: u32, species: u32) -> VertexOut {
+  let limb = vertex / 12u;
+  let plane = (vertex % 12u) / 6u;
+  let uv = array<vec2f, 6>(vec2f(-1,0), vec2f(1,0), vec2f(-1,1),
+    vec2f(-1,1), vec2f(1,0), vec2f(1,1))[vertex % 6u];
+  let feet = array<vec3f, 3>(vec3f(0,0,0), vec3f(0,0.36,0), vec3f(0,0.50,0));
+  var tips = array<vec3f, 3>(vec3f(0.15,1,0.05), vec3f(-0.88,0.85,0.13), vec3f(0.77,0.76,0.27));
+  var widths = array<vec2f, 3>(vec2f(0.17,0.023), vec2f(0.085,0.019), vec2f(0.07,0.017));
+  var origin = feet[limb];
+  if (species == ${PROP.CACTUS}u) {
+    tips = array<vec3f, 3>(vec3f(0,1,0), vec3f(-0.73,0.71,0.06), vec3f(0.74,0.86,-0.06));
+    widths = array<vec2f, 3>(vec2f(0.22,0.17), vec2f(0.15,0.105), vec2f(0.14,0.106));
+  } else if (species == ${PROP.TREE}u) {
+    tips = array<vec3f, 3>(vec3f(-0.13,0.73,0), vec3f(-0.35,0.96,-0.2), vec3f(0.38,1,0.18));
+    if (limb > 0u) { origin.y = 0.62; }
+    widths = array<vec2f, 3>(vec2f(0.09,0.04), vec2f(0.68,0.30), vec2f(0.70,0.23));
+  }
+  let tip = tips[limb];
+  let side = select(vec3f(1,0,0), vec3f(0,0,1), plane == 1u);
+  let local = mix(origin, tip, uv.y) + side * uv.x * mix(widths[limb].x, widths[limb].y, uv.y);
+  let turn = rotation(p);
+  let xz = turn * (local.xz * p.shape.xy);
+  let world = p.root.xyz + vec3f(xz.x, local.y * p.root.w, xz.y);
+  var out: VertexOut;
+  out.position = project(world);
+  let n = turn * side.zx;
+  out.color = shade(rgb(u32(p.shape.w)) * select(0.78, 1.05, limb > 0u), vec3f(n.x, 0.36, n.y), world);
+  return out;
+}
 @vertex fn propVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> VertexOut {
   let p = props[shown[instance]];
   let pigment = u32(p.shape.w);
+  let species = kind(p);
+  if ((u32(view.limits.w) & 1u) != 0u && (species == ${PROP.SNAG}u
+    || species == ${PROP.CACTUS}u || species == ${PROP.TREE}u)) {
+    return branchProxy(p, vertex, species);
+  }
   let building = pigment >= 16777216u;
   let corner = order[vertex];
   let point = corners[corner];
   let top = select(1.0, select(0.30 + f32(corner % 3u) * 0.13, 0.93, building), point.y > 0.5);
   let damage = select(0.68 + f32(corner % 3u) * 0.13, 0.55 + f32((corner * 3u) % 4u) * 0.15, building);
-  let c = cos(p.shape.z);
-  let s = sin(p.shape.z);
-  let turn = mat2x2f(vec2f(c,s), vec2f(-s,c));
+  let turn = rotation(p);
   let xz = turn * (point.xz * p.shape.xy * top);
   let world = p.root.xyz + vec3f(xz.x, point.y * p.root.w * damage, xz.y);
   let n = normals[vertex / 6u];
@@ -253,10 +300,75 @@ const normals = array<vec3f, 6>(
 }
 `;
 
+export const detailedProps = camera + propData + /* wgsl */ `
+@group(1) @binding(1) var<storage, read> shown: array<u32>;
+@vertex fn meshVertex(@location(0) point: vec4f, @location(1) face: vec4f,
+  @builtin(instance_index) instance: u32) -> VertexOut {
+  let p = props[shown[u32(face.w) * propLimit + instance]];
+  let scale = max(vec3f(0.05), vec3f(p.shape.x, p.root.w, p.shape.y));
+  let pos = point.xyz * scale;
+  let turn = rotation(p);
+  let xz = turn * pos.xz;
+  let world = p.root.xyz + vec3f(xz.x, pos.y, xz.y);
+  let n = normalize(face.xyz / scale);
+  let rxz = turn * n.xz;
+  var out: VertexOut;
+  out.position = project(world);
+  let contact = mix(0.70, 1.0, smoothstep(0.0, 0.40, point.y));
+  out.color = shade(rgb(u32(p.shape.w)) * point.w * contact, vec3f(rxz.x, n.y, rxz.y), world);
+  return out;
+}
+`;
+
+export const contactShadows = camera + propData + /* wgsl */ `
+@group(1) @binding(1) var<storage, read> shown: array<u32>;
+@group(2) @binding(0) var heights: texture_2d_array<u32>;
+struct ShadowOut {
+  @builtin(position) position: vec4f,
+  @location(0) uv: vec2f,
+  @location(1) opacity: f32,
+}
+fn heightAt(at: vec2i, layer: i32) -> f32 {
+  return bitcast<f32>(textureLoad(heights, at, layer, 0).x);
+}
+fn groundHeight(xz: vec2f, tile: vec4f) -> f32 {
+  let uv = clamp((xz - tile.xy) / tile.z * 16.0, vec2f(0.0), vec2f(16.0));
+  let q = min(vec2i(uv), vec2i(15));
+  let t = uv - vec2f(q);
+  let layer = i32(tile.w);
+  let a = heightAt(q, layer);
+  let b = heightAt(q + vec2i(1,0), layer);
+  let c = heightAt(q + vec2i(0,1), layer);
+  let d = heightAt(q + vec2i(1,1), layer);
+  return select(d + (1.0-t.x)*(c-d) + (1.0-t.y)*(b-d),
+    a + t.x*(b-a) + t.y*(c-a), t.x+t.y <= 1.0);
+}
+@vertex fn shadowVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> ShadowOut {
+  let p = props[shown[${SHADOW_BUCKET}u * propLimit + instance]];
+  let corner = array<vec2f, 6>(vec2f(0,0), vec2f(0,1), vec2f(1,0),
+    vec2f(1,0), vec2f(0,1), vec2f(1,1))[vertex % 6u];
+  let cell = vertex / 6u;
+  let uv = corner + vec2f(f32(cell % 2u), f32(cell / 2u)) - 1.0;
+  let extent = clamp(p.shape.xy * select(1.40, 1.18, kind(p) == ${PROP.RUIN}u), vec2f(0.3), vec2f(12.0));
+  let center = p.root.xz - view.sun.xz * min(0.54, p.root.w * 0.095);
+  let xz = clamp(center + rotation(p) * (uv * extent), p.ground.xy, p.ground.xy + p.ground.zz);
+  let height = groundHeight(xz, p.ground) + 0.045;
+  var out: ShadowOut;
+  out.position = project(vec3f(xz.x, height, xz.y));
+  out.uv = uv;
+  out.opacity = 0.32 * view.sun.w * (1.0 - smoothstep(32.0, 62.0, distance(center, view.eye.xz)));
+  return out;
+}
+@fragment fn shadowFragment(in: ShadowOut) -> @location(0) vec4f {
+  let fade = 1.0 - smoothstep(0.20, 1.0, dot(in.uv, in.uv));
+  return vec4f(0.15, 0.12, 0.08, fade * in.opacity);
+}
+`;
+
 export const propsCull = camera + propData + /* wgsl */ `
 @group(1) @binding(1) var<storage, read_write> shown: array<u32>;
 struct Draw { vertices: u32, instances: atomic<u32>, firstVertex: u32, firstInstance: u32 }
-@group(1) @binding(2) var<storage, read_write> draw: Draw;
+@group(1) @binding(2) var<storage, read_write> draw: array<Draw>;
 @compute @workgroup_size(64) fn cull(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= u32(view.limits.y)) { return; }
   let p = props[id.x];
@@ -270,7 +382,19 @@ struct Draw { vertices: u32, instances: atomic<u32>, firstVertex: u32, firstInst
     || abs(dot(rel, view.right.xyz)) > z / view.lens.x + margin
     || abs(dot(rel, view.up.xyz)) > z / view.lens.y + margin
     || radius * view.limits.z < max(z, 1.0) * 0.6) { return; }
-  shown[atomicAdd(&draw.instances, 1u)] = id.x;
+  let settings = u32(view.limits.w);
+  let species = kind(p);
+  let pixelRadius = radius * view.limits.z / max(z, 1.0);
+  let detailRange = select(140.0, 245.0, species == ${PROP.RUIN}u);
+  let detailed = (settings & 1u) != 0u && species > 0u && species < ${SHADOW_BUCKET}u
+    && range < detailRange && pixelRadius >= 7.0;
+  let bucket = select(0u, species, detailed);
+  let slot = atomicAdd(&draw[bucket].instances, 1u);
+  shown[bucket * propLimit + slot] = id.x;
+  if ((settings & 2u) != 0u && range < 62.0 && pixelRadius >= 3.0) {
+    let shadow = atomicAdd(&draw[${SHADOW_BUCKET}u].instances, 1u);
+    shown[${SHADOW_BUCKET}u * propLimit + shadow] = id.x;
+  }
 }
 `;
 

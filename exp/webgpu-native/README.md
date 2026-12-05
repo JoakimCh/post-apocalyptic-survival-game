@@ -28,9 +28,25 @@ Shoulders, edge lines, center dashes, faded paint, and exposed sand share the
 terrain shader. The original game's repeating sand, gravel, rock, and scrub
 pattern adds near-ground texture with a mip chain for grazing views. It is
 sampled once in the nearby terrain shader. Distant terrain keeps its baked colors.
-Both settings use the same terrain draw and keep the three-draw frame limit.
+Both settings use the same terrain draw.
 
 [Open the matched road-level view](https://joakimch.github.io/post-apocalyptic-survival-game/exp/webgpu-native/?x=1092.52&z=2185.62&y=34.67&yaw=0.1386&pitch=-0.12&distance=1792&objects=512&detail=0.82&scale=0.825&surface=textured).
+
+## Vegetation, ruins, and shadows
+
+**Vegetation and ruins → Detailed** adds scrub, dead trees, cacti, rocks, leafy
+trees, and open-walled ruins. The GPU chooses a mesh by projected size and
+distance. Distant trees and cacti keep cheap crossed silhouettes, and smaller
+objects use simple proxies. **Sketch** uses a single simplified prop draw at
+the same placements.
+
+**Contact shadows** is independent of the mesh setting. It adds one blended
+indirect draw for nearby props. The shadow vertices sample the same tile
+heights as the terrain, so the shadows follow slopes. For a matched
+benchmark, switch vegetation while keeping shadows fixed, then switch shadows
+while keeping vegetation fixed. The report records both choices.
+
+[Open the roadside view](https://joakimch.github.io/post-apocalyptic-survival-game/exp/webgpu-native/?x=1092.52&z=2185.62&y=34.67&yaw=0.1386&pitch=-0.12&distance=1792&objects=512&detail=0.82&scale=0.825&surface=textured&props=detailed&shadows=on).
 
 ## Rendering and streaming
 
@@ -44,9 +60,10 @@ Coverage tiles use a cheaper sampling grid to reach that state faster.
 
 The GPU culls simplified vegetation, rocks and ruins by distance, frustum and
 projected size. It writes a visible-index buffer and the instance count of an
-indirect draw. The CPU keeps the candidate list and does not read GPU culling
-results back during play. Terrain, props, and depth-tested sky share one render
-pass and use up to three draw commands. Lighting is per-vertex, with distance
+indirect draw for each mesh bucket. The CPU keeps the candidate list and does
+not read GPU culling results back during play. Terrain, props, contact shadows,
+and depth-tested sky share one render pass. Sketch mode with shadows off uses
+at most three draw commands. Detailed mode with shadows on uses at most ten. Lighting is per-vertex, with distance
 haze and water shading in the same pass.
 
 Benchmarks count missing **1,024 m coverage tiles** and frames waiting for

@@ -1,11 +1,13 @@
-import { gridGeometry, STRIDE, MAX_TILES, distanceToTile } from './tiles.js?v=native-3';
-import { terrain, texturedTerrain, sky, propsDraw, propsCull } from './shaders.js?v=native-3';
+import { gridGeometry, STRIDE, MAX_TILES, distanceToTile } from './tiles.js?v=native-4';
+import { terrain, texturedTerrain, sky, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-4';
 
-import { MATERIAL_TILE_LIMIT, patternLevels } from './surface-data.js?v=native-3';
+import { MATERIAL_TILE_LIMIT, patternLevels } from './surface-data.js?v=native-4';
+
+import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-4';
 
 const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
-const PROP_LIMIT = 8192;
-const PROP_VERTICES = 36;
+const PROP_WORDS = 12;
+const DRAW_BYTES = 16;
 
 export function cameraBasis(yaw, pitch) {
   const sin = Math.sin(yaw);
@@ -79,17 +81,22 @@ export async function createRenderer(canvas, seed, onFailure) {
   const patternSampler = device.createSampler({
     addressModeU: 'repeat', addressModeV: 'repeat', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear',
   });
-  const propBuffer = makeBuffer(PROP_LIMIT * 32, GPUBufferUsage.STORAGE, 'Props in range');
-  const visible = makeBuffer(PROP_LIMIT * 4, GPUBufferUsage.STORAGE, 'Culled props');
-  const args = makeBuffer(16, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT, 'Prop indirect draw');
-  device.queue.writeBuffer(args, 0, new Uint32Array([PROP_VERTICES, 0, 0, 0]));
+  const { meshes, vertices: meshVertices } = propMeshes();
+  const meshBuffer = makeBuffer(meshVertices.byteLength, GPUBufferUsage.VERTEX, 'Low-poly prop mesh library');
+  device.queue.writeBuffer(meshBuffer, 0, meshVertices);
+  const propBuffer = makeBuffer(PROP_LIMIT * PROP_WORDS * 4, GPUBufferUsage.STORAGE, 'Props in range');
+  const visible = makeBuffer(PROP_LIMIT * PROP_BUCKETS * 4, GPUBufferUsage.STORAGE, 'Culled prop buckets');
+  const args = makeBuffer(PROP_BUCKETS * DRAW_BYTES, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT, 'Prop indirect draws');
+  const drawTemplate = Uint32Array.from(meshes.flatMap(mesh => [mesh.count, 0, mesh.first, 0]));
+  device.queue.writeBuffer(args, 0, drawTemplate);
   const masks = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
   const frameLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: masks, buffer: { type: 'uniform' } }] });
   const frameGroup = device.createBindGroup({ layout: frameLayout, entries: [{ binding: 0, resource: { buffer: uniforms } }] });
   const depth = { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' };
-  const [terrainSource, surfaceSource, skySource, propsSource, cullSource] = await Promise.all([
+  const [terrainSource, surfaceSource, skySource, propsSource, cullSource, meshSource, shadowSource] = await Promise.all([
     compiled(device, terrain, 'terrain'), compiled(device, texturedTerrain, 'textured terrain'), compiled(device, sky, 'sky'),
     compiled(device, propsDraw, 'props'), compiled(device, propsCull, 'prop culling'),
+    compiled(device, detailedProps, 'prop meshes'), compiled(device, contactShadows, 'contact shadows'),
   ]);
   const terrainLayout = device.createBindGroupLayout({
     entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint', viewDimension: '2d-array' } }],
@@ -131,7 +138,7 @@ export async function createRenderer(canvas, seed, onFailure) {
     { arrayStride: 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'uint8x4' }] },
     { arrayStride: 16, stepMode: 'instance', attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x4' }] },
   ];
-  const [terrainPipeline, surfacePipeline, skyPipeline, propPipeline, cullPipeline] = await Promise.all([
+  const [terrainPipeline, surfacePipeline, skyPipeline, propPipeline, cullPipeline, meshPipeline, shadowPipeline] = await Promise.all([
     device.createRenderPipelineAsync({
       layout: layout(terrainLayout), label: 'Terrain grid',
       vertex: { module: terrainSource, entryPoint: 'terrainVertex', buffers: terrainBuffers },
@@ -161,14 +168,35 @@ export async function createRenderer(canvas, seed, onFailure) {
       layout: layout(propCullLayout), label: 'Prop visibility',
       compute: { module: cullSource, entryPoint: 'cull' },
     }),
+    device.createRenderPipelineAsync({
+      layout: layout(propDrawLayout), label: 'Near props by mesh type',
+      vertex: { module: meshSource, entryPoint: 'meshVertex', buffers: [{
+        arrayStride: 32, attributes: [
+          { shaderLocation: 0, offset: 0, format: 'float32x4' },
+          { shaderLocation: 1, offset: 16, format: 'float32x4' },
+        ],
+      }] },
+      fragment: { module: meshSource, entryPoint: 'litFragment', targets: [{ format }] },
+      depthStencil: depth,
+    }),
+    device.createRenderPipelineAsync({
+      layout: layout(propDrawLayout, terrainLayout), label: 'Ground contact shadows',
+      vertex: { module: shadowSource, entryPoint: 'shadowVertex' },
+      fragment: { module: shadowSource, entryPoint: 'shadowFragment', targets: [{ format, blend: {
+        color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
+        alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
+      } }] },
+      depthStencil: { ...depth, depthWriteEnabled: false, depthCompare: 'less-equal' },
+    }),
   ]);
 
   const frame = new Float32Array(32);
   const tiles = new Float32Array(MAX_TILES * 4);
-  const packedProps = new Float32Array(PROP_LIMIT * 8);
+  const packedProps = new Float32Array(PROP_LIMIT * PROP_WORDS);
   let depthTexture;
   let depthView;
   let propCount = 0;
+  let propTypes = 0;
   let propStamp;
   let visibilityStamp;
   let tileStamp;
@@ -197,17 +225,26 @@ export async function createRenderer(canvas, seed, onFailure) {
   function stageProps(shown, camera, objects) {
     const candidates = objects > 0 ? shown.filter(t => t.props.length
       && distanceToTile(camera.x, camera.z, t) <= objects + 96) : [];
-    const stamp = candidates.map(t => t.key).sort().join(',');
+    const stamp = candidates.map(t => t.key + ':' + t.layer).sort().join(',');
     if (stamp === propStamp) return false;
     propStamp = stamp;
     propCount = 0;
+    propTypes = 0;
     for (const t of candidates) {
-      const remaining = (PROP_LIMIT - propCount) * 8;
-      packedProps.set(t.props.subarray(0, remaining), propCount * 8);
-      propCount += Math.min(remaining, t.props.length) / 8;
+      const count = Math.min(PROP_LIMIT - propCount, t.props.length / 8);
+      for (let i = 0; i < count; i++) {
+        const source = i * 8;
+        const target = propCount++ * PROP_WORDS;
+        for (let j = 0; j < 8; j++) packedProps[target + j] = t.props[source + j];
+        packedProps[target + 8] = t.x;
+        packedProps[target + 9] = t.z;
+        packedProps[target + 10] = t.size;
+        packedProps[target + 11] = t.layer;
+        propTypes |= 1 << Math.floor(t.props[source + 6] / ANGLE_STRIDE);
+      }
       if (propCount === PROP_LIMIT) break;
     }
-    if (propCount) device.queue.writeBuffer(propBuffer, 0, packedProps, 0, propCount * 8);
+    if (propCount) device.queue.writeBuffer(propBuffer, 0, packedProps, 0, propCount * PROP_WORDS);
     return true;
   }
 
@@ -232,7 +269,10 @@ export async function createRenderer(canvas, seed, onFailure) {
     frame.set([sunX / length, sunY / length, sunZ / length, daylight], 20);
     frame.set([0.052 + daylight * 0.30, 0.070 + daylight * 0.28, 0.105 + daylight * 0.25, 0.00029], 24);
     const changed = stageProps(plan.shown, camera, options.objects);
-    frame.set([options.objects, propCount, FOCAL * height * 0.5, 0], 28);
+    const detailed = options.props === 'detailed';
+    const shadows = options.shadows === 'on';
+    const propSettings = Number(detailed) | Number(shadows) << 1;
+    frame.set([options.objects, propCount, FOCAL * height * 0.5, propSettings], 28);
     device.queue.writeBuffer(uniforms, 0, frame);
 
     const inView = plan.shown.filter(t => fitsView(t, camera, basis, aspect, options.distance));
@@ -244,10 +284,10 @@ export async function createRenderer(canvas, seed, onFailure) {
     }
 
     const encoder = device.createCommandEncoder();
-    const nextVisibility = [camera.x, camera.y, camera.z, camera.yaw, camera.pitch, width, height, options.objects].join('/');
+    const nextVisibility = [camera.x, camera.y, camera.z, camera.yaw, camera.pitch, width, height, options.objects, propSettings].join('/');
     if (propCount && (changed || nextVisibility !== visibilityStamp)) {
       visibilityStamp = nextVisibility;
-      encoder.clearBuffer(args, 4, 4);
+      device.queue.writeBuffer(args, 0, drawTemplate);
       const compute = encoder.beginComputePass();
       compute.setPipeline(cullPipeline);
       compute.setBindGroup(0, frameGroup);
@@ -273,17 +313,35 @@ export async function createRenderer(canvas, seed, onFailure) {
       pass.setIndexBuffer(index, 'uint16');
       pass.drawIndexed(indices.length, inView.length);
     }
+    let propDraws = 0;
     if (propCount) {
+      if (shadows && inView.length) {
+        pass.setPipeline(shadowPipeline);
+        pass.setBindGroup(1, drawGroup);
+        pass.setBindGroup(2, terrainGroup);
+        pass.drawIndirect(args, SHADOW_BUCKET * DRAW_BYTES);
+        propDraws++;
+      }
       pass.setPipeline(propPipeline);
       pass.setBindGroup(1, drawGroup);
       pass.drawIndirect(args, 0);
+      propDraws++;
+      if (detailed) {
+        pass.setPipeline(meshPipeline);
+        pass.setVertexBuffer(0, meshBuffer);
+        for (let bucket = 1; bucket < SHADOW_BUCKET; bucket++) {
+          if ((propTypes & (1 << bucket)) === 0) continue;
+          pass.drawIndirect(args, bucket * DRAW_BYTES);
+          propDraws++;
+        }
+      }
     }
     pass.setPipeline(skyPipeline);
     pass.draw(3);
     pass.end();
     device.queue.submit([encoder.finish()]);
     return { submitMs: performance.now() - started, tiles: inView.length, width, height,
-      propCandidates: propCount, drawCommands: 1 + Number(inView.length > 0) + Number(propCount > 0) };
+      propCandidates: propCount, drawCommands: 1 + Number(inView.length > 0) + propDraws };
   }
 
   return { uploadTile, render, adapterMode: core ? 'core adapter' : 'compatibility adapter',
