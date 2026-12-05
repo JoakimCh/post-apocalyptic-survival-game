@@ -1,10 +1,10 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=worldmap-2';
-import { applyLantern } from './lantern.js?v=worldmap-2';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=rails-1';
+import { applyLantern } from './lantern.js?v=rails-1';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=worldmap-2';
-import { terrainDistanceFade } from './terrain-fade.js?v=worldmap-2';
-import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=worldmap-2';
-import { HORIZON_GEOLOGY_GLSL, HORIZON_TINT, HORIZON_TRANSITION_GLSL, geologySeed } from './terrain-transition.js?v=worldmap-2';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from './terrain.js?v=rails-1';
+import { terrainDistanceFade } from './terrain-fade.js?v=rails-1';
+import { PATTERN_SIZE, surfacePatternData } from './surface-patterns.js?v=rails-1';
+import { HORIZON_GEOLOGY_GLSL, HORIZON_TINT, HORIZON_TRANSITION_GLSL, geologySeed } from './terrain-transition.js?v=rails-1';
 
 function createSurfacePattern(seed, variant) {
   const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);

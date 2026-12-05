@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
-import { CHUNK_SIZE, indices } from './terrain.js?v=worldmap-2';
-import { RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=worldmap-2';
+import { CHUNK_SIZE, indices } from './terrain.js?v=rails-1';
+import { RAIL_WIDTH, WRECK_TYPES, railSpan } from './road-vehicles.js?v=rails-1';
 
 export const PHYSICS_STEP = 1 / 60;
 const TRIANGLES = Uint32Array.from(indices);
@@ -80,10 +80,13 @@ export function createPhysicsWorld({ origin = { x: 0, z: 0 }, extraColliders = (
     for (const rail of [...(chunk.guardrails ?? []), ...bridgeRails]) {
       const span = railSpan(rail);
       const p = at(span.x, span.y - 0.17, span.z);
-      add(RAPIER.ColliderDesc.cuboid(RAIL_WIDTH / 2, 0.40, span.length / 2 + 0.03)
+      // Only the rail collides, not the posts. Each section is a slab with fully rounded edges whose
+      // round ends meet at the posts, so the joins have no corners to catch a car sliding along.
+      const round = RAIL_WIDTH / 2 - 0.01;
+      add(RAPIER.ColliderDesc.roundCuboid(0.01, 0.40 - round, span.length / 2, round)
         .setTranslation(p.x, p.y, p.z)
         .setRotation(yawRotation(span.yaw, span.pitch))
-        .setFriction(0.35));
+        .setFriction(0.2));
     }
     extraColliders(chunk, (desc, x, y, z) => {
       const p = at(x, y, z);
