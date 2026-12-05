@@ -1,6 +1,7 @@
-import { terrainAt, randomAt, saltedRandom, worldAtRegion, ROAD_HALF_WIDTH } from '../../src/terrain.js?v=rails-1';
+import { terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../../src/terrain.js?v=rails-1';
 import { createWorldDefinition, worldCities } from '../../src/world-definition.js?v=rails-1';
-import { fillCoverageGrid, GRID, ROOT, STRIDE } from './tiles.js?v=native-2';
+import { MATERIAL_TILE_LIMIT, packRoad } from './surface-data.js?v=native-3';
+import { fillCoverageGrid, GRID, ROOT, STRIDE } from './tiles.js?v=native-3';
 
 let seed;
 let world;
@@ -18,8 +19,8 @@ function sample(x, z) {
   let t = cache.get(key);
   if (!t) {
     const { height, upland, waterLevel, wash, shore, gravelBar, roadDistance, site, meadow,
-      street, riverBank } = terrainAt(x, z, seed, world);
-    t = { height, upland, waterLevel, wash, shore, gravelBar, roadDistance, site, meadow, street, riverBank };
+      street, riverBank, u, v, openU, openV } = terrainAt(x, z, seed, world);
+    t = { height, upland, waterLevel, wash, shore, gravelBar, roadDistance, site, meadow, street, riverBank, u, v, openU, openV };
     cache.set(key, t);
     if (cache.size > 24000) cache.delete(cache.keys().next().value);
   }
@@ -71,6 +72,8 @@ function build(t) {
   const buffer = new ArrayBuffer(STRIDE * STRIDE * 8);
   const pixels = new Uint32Array(buffer);
   const heights = new Float32Array(buffer);
+  const material = size <= MATERIAL_TILE_LIMIT ? new Uint32Array(STRIDE * STRIDE * 4) : null;
+  const routes = material && new Float32Array(material.buffer);
   // Coverage tiles use 81 world samples. Finer children keep all 289 samples.
   const delta = size === ROOT ? 2 : 1;
   let low = Infinity;
@@ -88,19 +91,29 @@ function build(t) {
       const variation = 0.92 + 0.14 * randomAt(Math.floor(px / 17), Math.floor(pz / 17), seed);
       const roadLimit = terrain.street?.half ?? ROAD_HALF_WIDTH;
       const road = water ? 0 : 1 - smooth((terrain.roadDistance - roadLimit * 0.75) / (step * 0.7 + 1));
-      const r = mix(mix(0.39 - 0.10 * upland + 0.04 * wash, 0.15, green) * variation, 0.085, road);
-      const g = mix(mix(0.28 - 0.07 * upland + 0.03 * wash, 0.22, green) * variation, 0.083, road);
-      const b = mix(mix(0.18 + 0.015 * upland + 0.025 * wash, 0.095, green) * variation, 0.078, road);
+      const r = mix(0.39 - 0.10 * upland + 0.04 * wash, 0.15, green) * variation;
+      const g = mix(0.28 - 0.07 * upland + 0.03 * wash, 0.22, green) * variation;
+      const b = mix(0.18 + 0.015 * upland + 0.025 * wash, 0.095, green) * variation;
       const i = (row * STRIDE + col) * 2;
       heights[i] = height;
-      pixels[i + 1] = water ? color(0.037, 0.15, 0.165) | 0xff000000 : color(r, g, b);
+      pixels[i + 1] = water ? color(0.037, 0.15, 0.165) | 0xff000000
+        : color(mix(r, 0.085, road), mix(g, 0.083, road), mix(b, 0.078, road));
+      if (material) {
+        const j = i * 2;
+        routes[j] = terrain.u * REGION_SIZE;
+        routes[j + 1] = terrain.v * REGION_SIZE;
+        material[j + 2] = packRoad(terrain);
+        material[j + 3] = color(r, g, b) | Math.round(green * 255) << 24;
+      }
       low = Math.min(low, height);
       high = Math.max(high, height);
     }
   }
   if (delta === 2) fillCoverageGrid(heights, pixels);
   const props = detail(x, z, size);
-  self.postMessage({ type: 'tile', ...t, low, high, buffer, props }, [buffer, props.buffer]);
+  const transfer = [buffer, props.buffer];
+  if (material) transfer.push(material.buffer);
+  self.postMessage({ type: 'tile', ...t, low, high, buffer, props, material }, transfer);
 }
 
 self.onmessage = ({ data }) => {

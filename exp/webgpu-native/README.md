@@ -19,6 +19,19 @@ terrain stream, controls, render pipelines, and qualitative art choices.
   architectures as overall paths and use the stationary run to remove streaming
   from the comparison.
 
+## Ground and roads
+
+The **Ground and roads** setting switches between **Textured** and the earlier
+**Sketch** surface. Textured reconstructs the nearby road ribbon from signed
+world road coordinates, independently of the height-grid triangle edges.
+Shoulders, edge lines, center dashes, faded paint, and exposed sand share the
+terrain shader. The original game's repeating sand, gravel, rock, and scrub
+pattern adds near-ground texture with a mip chain for grazing views. It is
+sampled once in the nearby terrain shader. Distant terrain keeps its baked colors.
+Both settings use the same terrain draw and keep the three-draw frame limit.
+
+[Open the matched road-level view](https://joakimch.github.io/post-apocalyptic-survival-game/exp/webgpu-native/?x=1092.52&z=2185.62&y=34.67&yaw=0.1386&pitch=-0.12&distance=1792&objects=512&detail=0.82&scale=0.825&surface=textured).
+
 ## Rendering and streaming
 
 Workers reuse the existing seeded world and generate height and surface samples
@@ -42,7 +55,7 @@ partition than the original game's 128 m chunks. CPU submission time measures
 the renderer's JavaScript work and browser/driver calls. Frame times come from
 the animation cadence.
 
-This pass covers aerial and on-foot exploration. Roads, shorelines, and
+This pass covers aerial and on-foot exploration. Shorelines and
 ruins use simplified shapes. Train travel, vehicles, enterable buildings,
 inventory, and the other survival systems still live in the existing game.
 The native page offers a link to the existing WebGL 2 experiment if WebGPU

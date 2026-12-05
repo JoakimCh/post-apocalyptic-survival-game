@@ -1,5 +1,7 @@
-import { gridGeometry, STRIDE, MAX_TILES, distanceToTile } from './tiles.js?v=native-2';
-import { terrain, sky, propsDraw, propsCull } from './shaders.js?v=native-2';
+import { gridGeometry, STRIDE, MAX_TILES, distanceToTile } from './tiles.js?v=native-3';
+import { terrain, texturedTerrain, sky, propsDraw, propsCull } from './shaders.js?v=native-3';
+
+import { MATERIAL_TILE_LIMIT, patternLevels } from './surface-data.js?v=native-3';
 
 const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PROP_LIMIT = 8192;
@@ -36,7 +38,7 @@ async function compiled(device, source, label) {
   return shader;
 }
 
-export async function createRenderer(canvas, onFailure) {
+export async function createRenderer(canvas, seed, onFailure) {
   if (!navigator.gpu) throw new Error('This browser has no WebGPU API.');
   const core = await navigator.gpu.requestAdapter();
   const adapter = core ?? await navigator.gpu.requestAdapter({ featureLevel: 'compatibility' });
@@ -63,6 +65,20 @@ export async function createRenderer(canvas, onFailure) {
     size: [STRIDE, STRIDE, MAX_TILES], dimension: '2d', format: 'rg32uint',
     usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING, label: 'Packed height and surface atlas',
   });
+  const materials = device.createTexture({
+    size: [STRIDE, STRIDE, MAX_TILES], dimension: '2d', format: 'rgba32uint',
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING, label: 'Near terrain and road coordinates',
+  });
+  const levels = patternLevels(seed);
+  const surfacePattern = device.createTexture({
+    size: [levels[0].size, levels[0].size], mipLevelCount: levels.length, format: 'rgba8unorm',
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING, label: 'Sand, gravel, rock and scrub',
+  });
+  levels.forEach(({ size, pixels }, mipLevel) => device.queue.writeTexture({ texture: surfacePattern, mipLevel },
+    pixels, { bytesPerRow: size * 4 }, [size, size, 1]));
+  const patternSampler = device.createSampler({
+    addressModeU: 'repeat', addressModeV: 'repeat', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear',
+  });
   const propBuffer = makeBuffer(PROP_LIMIT * 32, GPUBufferUsage.STORAGE, 'Props in range');
   const visible = makeBuffer(PROP_LIMIT * 4, GPUBufferUsage.STORAGE, 'Culled props');
   const args = makeBuffer(16, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT, 'Prop indirect draw');
@@ -71,8 +87,8 @@ export async function createRenderer(canvas, onFailure) {
   const frameLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: masks, buffer: { type: 'uniform' } }] });
   const frameGroup = device.createBindGroup({ layout: frameLayout, entries: [{ binding: 0, resource: { buffer: uniforms } }] });
   const depth = { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' };
-  const [terrainSource, skySource, propsSource, cullSource] = await Promise.all([
-    compiled(device, terrain, 'terrain'), compiled(device, sky, 'sky'),
+  const [terrainSource, surfaceSource, skySource, propsSource, cullSource] = await Promise.all([
+    compiled(device, terrain, 'terrain'), compiled(device, texturedTerrain, 'textured terrain'), compiled(device, sky, 'sky'),
     compiled(device, propsDraw, 'props'), compiled(device, propsCull, 'prop culling'),
   ]);
   const terrainLayout = device.createBindGroupLayout({
@@ -81,6 +97,18 @@ export async function createRenderer(canvas, onFailure) {
   const terrainGroup = device.createBindGroup({
     layout: terrainLayout, entries: [{ binding: 0, resource: samples.createView({ dimension: '2d-array' }) }],
   });
+  const surfaceLayout = device.createBindGroupLayout({ entries: [
+    { binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint', viewDimension: '2d-array' } },
+    { binding: 1, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint', viewDimension: '2d-array' } },
+    { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+    { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
+  ] });
+  const surfaceGroup = device.createBindGroup({ layout: surfaceLayout, entries: [
+    { binding: 0, resource: samples.createView({ dimension: '2d-array' }) },
+    { binding: 1, resource: materials.createView({ dimension: '2d-array' }) },
+    { binding: 2, resource: surfacePattern.createView() },
+    { binding: 3, resource: patternSampler },
+  ] });
 
   function propLayout(compute) {
     const stage = compute ? GPUShaderStage.COMPUTE : GPUShaderStage.VERTEX;
@@ -99,14 +127,22 @@ export async function createRenderer(canvas, onFailure) {
   const drawGroup = propsGroup(propDrawLayout, [propBuffer, visible]);
   const cullGroup = propsGroup(propCullLayout, [propBuffer, visible, args]);
   const layout = (...rest) => device.createPipelineLayout({ bindGroupLayouts: [frameLayout, ...rest] });
-  const [terrainPipeline, skyPipeline, propPipeline, cullPipeline] = await Promise.all([
+  const terrainBuffers = [
+    { arrayStride: 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'uint8x4' }] },
+    { arrayStride: 16, stepMode: 'instance', attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x4' }] },
+  ];
+  const [terrainPipeline, surfacePipeline, skyPipeline, propPipeline, cullPipeline] = await Promise.all([
     device.createRenderPipelineAsync({
       layout: layout(terrainLayout), label: 'Terrain grid',
-      vertex: { module: terrainSource, entryPoint: 'terrainVertex', buffers: [
-        { arrayStride: 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'uint8x4' }] },
-        { arrayStride: 16, stepMode: 'instance', attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x4' }] },
-      ] },
+      vertex: { module: terrainSource, entryPoint: 'terrainVertex', buffers: terrainBuffers },
       fragment: { module: terrainSource, entryPoint: 'litFragment', targets: [{ format }] },
+      depthStencil: depth,
+    }),
+    device.createRenderPipelineAsync({
+      layout: layout(surfaceLayout), label: 'Textured terrain and road strips',
+      vertex: { module: surfaceSource, entryPoint: 'surfaceVertex', buffers: terrainBuffers,
+        constants: { materialLimit: MATERIAL_TILE_LIMIT } },
+      fragment: { module: surfaceSource, entryPoint: 'surfaceFragment', targets: [{ format }] },
       depthStencil: depth,
     }),
     device.createRenderPipelineAsync({
@@ -139,9 +175,11 @@ export async function createRenderer(canvas, onFailure) {
   let width = 0;
   let height = 0;
 
-  function uploadTile(layer, data) {
+  function uploadTile(layer, data, material) {
     device.queue.writeTexture({ texture: samples, origin: [0, 0, layer] }, data,
       { bytesPerRow: STRIDE * 8, rowsPerImage: STRIDE }, [STRIDE, STRIDE, 1]);
+    if (material) device.queue.writeTexture({ texture: materials, origin: [0, 0, layer] }, material,
+      { bytesPerRow: STRIDE * 16, rowsPerImage: STRIDE }, [STRIDE, STRIDE, 1]);
   }
 
   function resize(scale) {
@@ -227,8 +265,9 @@ export async function createRenderer(canvas, onFailure) {
     });
     pass.setBindGroup(0, frameGroup);
     if (inView.length) {
-      pass.setPipeline(terrainPipeline);
-      pass.setBindGroup(1, terrainGroup);
+      const textured = options.surface === 'textured';
+      pass.setPipeline(textured ? surfacePipeline : terrainPipeline);
+      pass.setBindGroup(1, textured ? surfaceGroup : terrainGroup);
       pass.setVertexBuffer(0, vertex);
       pass.setVertexBuffer(1, tileInstances);
       pass.setIndexBuffer(index, 'uint16');

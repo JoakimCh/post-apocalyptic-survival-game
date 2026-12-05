@@ -20,12 +20,15 @@ fn project(world: vec3f) -> vec4f {
 fn rgb(bits: u32) -> vec3f {
   return vec3f(f32(bits & 255u), f32((bits >> 8u) & 255u), f32((bits >> 16u) & 255u)) / 255.0;
 }
-fn shade(base: vec3f, normal: vec3f, world: vec3f) -> vec3f {
+fn illumination(normal: vec3f) -> f32 {
   let daylight = view.sun.w;
-  let light = 0.20 + 0.40 * daylight + max(0.0, dot(normal, view.sun.xyz)) * daylight * 0.53;
-  let range = length(world - view.eye.xyz);
-  let fog = 1.0 - exp2(-max(range - 130.0, 0.0) * view.horizon.w);
-  return mix(base * light, view.horizon.rgb, fog);
+  return 0.20 + 0.40 * daylight + max(0.0, dot(normal, view.sun.xyz)) * daylight * 0.53;
+}
+fn distanceFog(range: f32) -> f32 {
+  return 1.0 - exp2(-max(range - 130.0, 0.0) * view.horizon.w);
+}
+fn shade(base: vec3f, normal: vec3f, world: vec3f) -> vec3f {
+  return mix(base * illumination(normal), view.horizon.rgb, distanceFog(length(world - view.eye.xyz)));
 }
 fn displayColor(linear: vec3f) -> vec4f {
   return vec4f(sqrt(max(linear, vec3f(0.0))), 1.0);
@@ -39,7 +42,7 @@ struct VertexOut {
 }
 `;
 
-export const terrain = camera + /* wgsl */ `
+const terrainGrid = /* wgsl */ `
 @group(1) @binding(0) var heights: texture_2d_array<u32>;
 struct Tile {
   @location(1) origin: vec4f,
@@ -47,7 +50,13 @@ struct Tile {
 fn heightAt(uv: vec2i, layer: i32) -> f32 {
   return bitcast<f32>(textureLoad(heights, clamp(uv, vec2i(0), vec2i(16)), layer, 0).x);
 }
-@vertex fn terrainVertex(@location(0) coord: vec4u, instance: Tile) -> VertexOut {
+struct GroundVertex {
+  world: vec3f,
+  normal: vec3f,
+  base: vec3f,
+  water: f32,
+}
+fn groundVertex(coord: vec4u, instance: Tile) -> GroundVertex {
   let grid = vec2i(coord.xy);
   let layer = i32(instance.origin.w);
   let data = textureLoad(heights, grid, layer, 0);
@@ -58,13 +67,146 @@ fn heightAt(uv: vec2i, layer: i32) -> f32 {
   let slopes = vec2f(heightAt(grid - vec2i(1, 0), layer) - heightAt(grid + vec2i(1, 0), layer),
     heightAt(grid - vec2i(0, 1), layer) - heightAt(grid + vec2i(0, 1), layer));
   let normal = normalize(vec3f(slopes.x, 2.0 * step, slopes.y));
-  let world = vec3f(xz.x, y, xz.y);
   let ripple = cos(dot(xz, vec2f(0.12, -0.13)) + view.eye.w * 1.4) * 0.08;
   let base = rgb(data.y) * select(1.0, 1.12 + ripple, water);
+  return GroundVertex(vec3f(xz.x, y, xz.y), normal, base, select(0.0, 1.0, water));
+}
+`;
+
+export const terrain = camera + terrainGrid + /* wgsl */ `
+@vertex fn terrainVertex(@location(0) coord: vec4u, instance: Tile) -> VertexOut {
+  let g = groundVertex(coord, instance);
   var out: VertexOut;
-  out.position = project(world);
-  out.color = shade(base, normal, world);
+  out.position = project(g.world);
+  out.color = shade(g.base, g.normal, g.world);
   return out;
+}
+`;
+
+export const texturedTerrain = camera + terrainGrid + /* wgsl */ `
+@group(1) @binding(1) var materials: texture_2d_array<u32>;
+@group(1) @binding(2) var pattern: texture_2d<f32>;
+@group(1) @binding(3) var patternSampler: sampler;
+override materialLimit: f32;
+
+struct SurfaceOut {
+  @builtin(position) position: vec4f,
+  @location(0) baked: vec3f,
+  @location(1) world: vec3f,
+  @location(2) ground: vec4f,
+  @location(3) lighting: vec4f,
+  @location(4) routes: vec4f,
+  @location(5) street: vec3f,
+  @location(6) slope: vec3f,
+  @location(7) @interpolate(flat) canShade: u32,
+}
+
+@vertex fn surfaceVertex(@location(0) coord: vec4u, instance: Tile) -> SurfaceOut {
+  let g = groundVertex(coord, instance);
+  let range = length(g.world - view.eye.xyz);
+  let light = illumination(g.normal);
+  let fog = distanceFog(range);
+  var out: SurfaceOut;
+  out.position = project(g.world);
+  let rockFace = (1.0 - smoothstep(0.73, 0.93, g.normal.y)) * smoothstep(40.0, 190.0, g.world.y);
+  let bed = 0.90 + 0.10 * sin(g.world.y * 0.14 + g.world.x * 0.028 + g.world.z * 0.017);
+  let rockTint = vec3f(0.235, 0.224, 0.199) * bed;
+  let rockWeight = rockFace * (1.0 - g.water) * 0.75;
+  let baked = mix(g.base, rockTint, rockWeight);
+  out.baked = mix(baked * light, view.horizon.rgb, fog);
+  out.world = g.world;
+  out.lighting = vec4f(light, fog, range, g.water);
+  out.slope = g.normal;
+  out.ground = vec4f(0.0);
+  out.routes = vec4f(0.0);
+  out.street = vec3f(0.0);
+  // Skirts use the same top material, so detail cannot draw a seam between neighboring tiles.
+  out.canShade = select(0u, 1u, instance.origin.z <= materialLimit);
+  if (out.canShade == 1u) {
+    let data = textureLoad(materials, vec2i(coord.xy), i32(instance.origin.w), 0);
+    let flags = data.z >> 20u;
+    out.ground = vec4f(mix(rgb(data.w), rockTint, rockWeight), f32(data.w >> 24u) / 255.0);
+    out.routes = vec4f(bitcast<f32>(data.x), bitcast<f32>(data.y),
+      f32(flags & 1u), f32((flags >> 1u) & 1u));
+    out.street = vec3f((f32(data.z & 4095u) - 2048.0) / 64.0,
+      f32((data.z >> 12u) & 255u) / 16.0, f32((flags >> 2u) & 1u));
+  }
+  return out;
+}
+
+fn line(distance: f32, width: f32, aa: f32) -> f32 {
+  return 1.0 - smoothstep(max(0.0, width - aa), width + aa, abs(distance));
+}
+
+@fragment fn surfaceFragment(in: SurfaceOut) -> @location(0) vec4f {
+  // Like the original terrain, rock samples climb the slope while sand stays horizontal.
+  let stone = 1.0 - smoothstep(0.73, 0.94, in.slope.y);
+  let acrossSlope = vec2f(in.slope.z, -in.slope.x);
+  let rockUV = vec2f(dot(in.world.xz, acrossSlope), in.world.y) * 0.32;
+  let grainUV = mix(in.world.xz * 0.26, rockUV, stone);
+  let du = dpdx(grainUV);
+  let dv = dpdy(grainUV);
+  let offset = in.routes.xy - round(in.routes.xy / 1152.0) * 1152.0;
+  let edges = select(vec2f(10000.0), abs(offset), in.routes.zw > vec2f(0.5));
+  let northSouth = edges.x < edges.y;
+  let highwayCross = select(offset.y, offset.x, northSouth);
+  let along = select(in.routes.x, in.routes.y, northSouth);
+  let city = in.street.z > 0.65 && abs(in.street.x) < min(edges.x, edges.y);
+  let cross = select(highwayCross, in.street.x, city);
+  let roadHalf = select(4.2, in.street.y, city);
+  let roadAA = clamp(fwidth(cross) * 0.65, 0.045, 0.75);
+  let range = in.lighting.z;
+  if (in.canShade == 0u || range > 780.0 || in.lighting.w > 0.5) {
+    return displayColor(in.baked);
+  }
+  var grain = vec4f(0.5);
+  if (range <= 205.0) {
+    grain = textureSampleGrad(pattern, patternSampler, grainUV, du, dv);
+  }
+  let groundBlend = mix(grain.r, grain.g, 0.35);
+  let dryDetail = mix(groundBlend, grain.b, stone);
+  let grit = mix(dryDetail, grain.a, in.ground.a * 0.6);
+  let textureFade = 1.0 - smoothstep(43.0, 195.0, range);
+  var tone = in.ground.rgb * (1.0 + (grit - 0.50) * 1.18 * textureFade);
+
+  let open = city || min(edges.x, edges.y) < 9999.0;
+  if (open && abs(cross) < roadHalf + 2.0) {
+    // The signed road coordinates reconstruct a narrow strip between grid vertices.
+    let shoulder = line(cross, roadHalf + 0.92, roadAA);
+    let erodedEdge = (grain.g - 0.5) * 0.30;
+    let pavement = line(cross, roadHalf + erodedEdge, roadAA);
+    let wear = smoothstep(0.43, 0.68, grain.a * 0.73 + 0.25 * sin(along * 0.19));
+    let wheel = line(abs(cross) - 1.42, 0.38, 0.27);
+    let asphalt = vec3f(0.092, 0.089, 0.078) * (0.82 + grain.g * 0.25 + wear * 0.25 + 0.18 * wheel);
+    let phase = fract(along / 9.5);
+    let dash = smoothstep(0.14, 0.19, phase) * (1.0 - smoothstep(0.52, 0.57, phase));
+    let junction = smoothstep(8.0, 13.0, max(abs(offset.x), abs(offset.y)));
+    let paintFade = 1.0 - smoothstep(95.0, 245.0, range);
+    let wornPaint = smoothstep(0.32, 0.60, grain.r);
+    let stripe = line(cross, 0.105, roadAA) * dash * junction * paintFade * wornPaint
+      * select(1.0, 0.0, city);
+    let edge = line(abs(cross) - (roadHalf - 0.31), 0.075, roadAA) * junction
+      * paintFade * (0.57 + 0.43 * wornPaint);
+    let markings = mix(mix(asphalt, vec3f(0.49, 0.46, 0.36), edge), vec3f(0.74, 0.51, 0.13), stripe);
+    var breakup = 0.0;
+    if (range < 155.0) {
+      let section = floor(along / 19.0);
+      let corridor = round(select(in.routes.y, in.routes.x, northSouth) / 1152.0);
+      let key = section * 0.487 + corridor * 2.173;
+      let roll = fract(sin(key) * 18361.69);
+      let center = (fract(sin(key + 0.78) * 15731.31) - 0.5) * 1.7;
+      let local = fract(along / 19.0) * 19.0 - (7.0 + 5.0 * roll);
+      let footprint = length(vec2f(local / (2.9 + roll * 1.5), (cross - center) / (1.2 + roll * 1.8)));
+      breakup = (1.0 - smoothstep(0.68, 1.12, footprint + (grain.r - 0.5) * 0.55))
+        * step(0.63, roll) * (1.0 - smoothstep(72.0, 155.0, range));
+    }
+    let exposedSand = mix(markings, tone * 0.72, breakup * 0.76);
+    tone *= 1.0 - 0.11 * shoulder;
+    tone = mix(tone, exposedSand, pavement);
+  }
+  let shaded = mix(tone * in.lighting.x, view.horizon.rgb, in.lighting.y);
+  let strength = 1.0 - smoothstep(590.0, 780.0, range);
+  return displayColor(mix(in.baked, shaded, strength));
 }
 `;
 

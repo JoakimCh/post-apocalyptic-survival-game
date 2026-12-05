@@ -1,4 +1,4 @@
-import { distanceToTile, makePlan, MAX_TILES, orderedRequests, sampleHeight } from './tiles.js?v=native-2';
+import { distanceToTile, makePlan, MAX_TILES, orderedRequests, sampleHeight } from './tiles.js?v=native-3';
 
 export class TerrainStream {
   constructor(renderer, seed, onFailure, workers = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1))) {
@@ -13,7 +13,7 @@ export class TerrainStream {
     this.inboxKeys = new Set();
     this.inbox = [];
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-2', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-3', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -68,7 +68,7 @@ export class TerrainStream {
       this.free.push(candidate.layer);
     }
     const layer = this.free.pop();
-    this.renderer.uploadTile(layer, data.buffer);
+    this.renderer.uploadTile(layer, data.buffer, data.material);
     this.available.set(data.key, {
       ...data, layer, heights: new Float32Array(data.buffer), used: this.tick,
     });
