@@ -1,13 +1,13 @@
-import { railwayAt } from './railway-layout.js?v=dunes-1';
-import { tunnelTerrainIndices } from './railway-terrain.js?v=dunes-1';
-import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=dunes-1';
-import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=dunes-1';
-import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=dunes-1';
-import { worldCities } from './world-definition.js?v=dunes-1';
-import { CHUNK_SIZE, buildChunk, coarseIndices, groundColor, heightAt, indices, setReliefSetting, terrainAt } from './terrain.js?v=dunes-1';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=dunes-1';
-import { createHorizonGrid } from './horizon-grid.js?v=dunes-1';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=dunes-1';
+import { railwayAt } from './railway-layout.js?v=pedals-3';
+import { tunnelTerrainIndices } from './railway-terrain.js?v=pedals-3';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=pedals-3';
+import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=pedals-3';
+import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=pedals-3';
+import { worldCities } from './world-definition.js?v=pedals-3';
+import { CHUNK_SIZE, buildChunk, coarseIndices, groundColor, heightAt, indices, setReliefSetting, terrainAt } from './terrain.js?v=pedals-3';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=pedals-3';
+import { createHorizonGrid } from './horizon-grid.js?v=pedals-3';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=pedals-3';
 
 let region;
 const horizons = new Map();

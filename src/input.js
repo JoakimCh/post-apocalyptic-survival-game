@@ -1,5 +1,5 @@
-import { createGamepadControls } from './gamepad-controls.js?v=dunes-1';
-import { createTouchStick } from './touch-stick.js?v=dunes-1';
+import { createGamepadControls } from './gamepad-controls.js?v=pedals-3';
+import { createTouchStick } from './touch-stick.js?v=pedals-3';
 
 // Combines keyboard, on-screen buttons, the touch stick, pointer look, and gamepads. Keys are
 // read through the player's bindings (`keys`, src/key-bindings.js) as actions.
@@ -107,7 +107,7 @@ export function createExplorerInput({ canvas, stickElement, gamepadHint, canLook
     },
     drive(pad) {
       return {
-        forward: axis('forward', 'back') || -stick.axes.y || pad.drive,
+        forward: axis('forward', 'back') || pad.drive,
         steer: axis('right', 'left') || stick.axes.x || pad.steer,
         handbrake: held('jump') || pad.handbrake,
       };

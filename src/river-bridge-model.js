@@ -1,10 +1,10 @@
-import { masonryArch, roadBridgeStyle, throughTruss } from './bridge-structures.js?v=dunes-1';
+import { masonryArch, roadBridgeStyle, throughTruss } from './bridge-structures.js?v=pedals-3';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { heightAt } from './terrain.js?v=dunes-1';
-import { railSpan } from './road-vehicles.js?v=dunes-1';
-import { riverBridgesInRegion } from './river-bridge.js?v=dunes-1';
-import { REGION_SIZE } from './region-warp.js?v=dunes-1';
+import { heightAt } from './terrain.js?v=pedals-3';
+import { railSpan } from './road-vehicles.js?v=pedals-3';
+import { riverBridgesInRegion } from './river-bridge.js?v=pedals-3';
+import { REGION_SIZE } from './region-warp.js?v=pedals-3';
 
 // Builds the river bridges near the player, each once. `prepare(material)` lets the caller adjust the
 // materials (the lantern's light, the stencil). Returns `update(x, z, range)`, which shows only the

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1e231f">
   <title>Wasteland Explorer</title>
-  <link rel="stylesheet" href="./src/style.css?v=dunes-1">
+  <link rel="stylesheet" href="./src/style.css?v=pedals-3">
   <script type="importmap">
     {
       "imports": {
@@ -67,7 +67,11 @@
         <button data-action="flyUp" aria-label="Ascend">+</button>
         <button data-action="flyDown" aria-label="Descend">−</button>
       </div>
-      <button type="button" id="touch-handbrake" data-action="jump" hidden>Handbrake</button>
+      <div class="pedals" role="group" aria-label="Pedals" hidden>
+        <button type="button" id="touch-handbrake" data-action="jump">Handbrake</button>
+        <button type="button" id="touch-brake" data-action="back">Brake</button>
+        <button type="button" id="touch-gas" data-action="forward">Gas</button>
+      </div>
       <div class="weapon-controls" role="group" aria-label="Weapon controls">
         <button type="button" id="touch-fire" hidden>Fire</button>
         <button type="button" id="touch-aim" aria-pressed="false" hidden>Aim</button>
@@ -337,6 +341,6 @@
       }
     }, 20_000);
   </script>
-  <script type="module" src="./src/main.js?v=dunes-1"></script>
+  <script type="module" src="./src/main.js?v=pedals-3"></script>
 </body>
 </html>
