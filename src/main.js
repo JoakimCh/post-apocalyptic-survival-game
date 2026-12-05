@@ -1,79 +1,79 @@
-import { riverAt, riversInRegion } from './river-plan.js?v=worldmap-1';
-import { createStationTravel } from './station-travel.js?v=worldmap-1';
-import { createInspectionCar } from './railway-vehicle.js?v=worldmap-1';
-import { railPose, railwayAt, railwayLanding, stationAtPlatform } from './railway-layout.js?v=worldmap-1';
-import { createRailwayRide } from './railway-ride.js?v=worldmap-1';
-import { createRailwayScene } from './railway-scene.js?v=worldmap-1';
-import { addRiverBridges } from './river-bridge-model.js?v=worldmap-1';
-import { createWaterRipples } from './water-ripples.js?v=worldmap-1';
-import { createCityLighting } from './city-lighting.js?v=worldmap-1';
-import { createCityLampUniforms } from './city-lamps.js?v=worldmap-1';
-import { cityGallery } from './city-gallery.js?v=worldmap-1';
-import { Foreground } from './foreground.js?v=worldmap-1';
-import { createCarHeadlights } from './car-headlights.js?v=worldmap-1';
-import { createWorldDefinition } from './world-definition.js?v=worldmap-1';
-import { createWorldMap } from './world-map.js?v=worldmap-1';
-import { createRoadsideModels } from './roadside-models.js?v=worldmap-1';
-import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=worldmap-1';
-import { createMosaicWater } from './mosaic-features.js?v=worldmap-1';
+import { riverAt, riversInRegion } from './river-plan.js?v=worldmap-2';
+import { createStationTravel } from './station-travel.js?v=worldmap-2';
+import { createInspectionCar } from './railway-vehicle.js?v=worldmap-2';
+import { railPose, railwayAt, railwayLanding, stationAtPlatform } from './railway-layout.js?v=worldmap-2';
+import { createRailwayRide } from './railway-ride.js?v=worldmap-2';
+import { createRailwayScene } from './railway-scene.js?v=worldmap-2';
+import { addRiverBridges } from './river-bridge-model.js?v=worldmap-2';
+import { createWaterRipples } from './water-ripples.js?v=worldmap-2';
+import { createCityLighting } from './city-lighting.js?v=worldmap-2';
+import { createCityLampUniforms } from './city-lamps.js?v=worldmap-2';
+import { cityGallery } from './city-gallery.js?v=worldmap-2';
+import { Foreground } from './foreground.js?v=worldmap-2';
+import { createCarHeadlights } from './car-headlights.js?v=worldmap-2';
+import { createWorldDefinition } from './world-definition.js?v=worldmap-2';
+import { createWorldMap } from './world-map.js?v=worldmap-2';
+import { createRoadsideModels } from './roadside-models.js?v=worldmap-2';
+import { roadsideStopAt, roadsideStopsNearChunk } from './roadside-sites.js?v=worldmap-2';
+import { createMosaicWater } from './mosaic-features.js?v=worldmap-2';
 import * as THREE from 'three';
-import { CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, regionAtWorld, reliefSettingName, setReliefSetting, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=worldmap-1';
-import { createTerrainMaterials } from './surface.js?v=worldmap-1';
-import { createVegetation } from './vegetation.js?v=worldmap-1';
-import { createAtmosphere } from './sky.js?v=worldmap-1';
-import { createDistantCities } from './distant-cities.js?v=worldmap-1';
-import { createDistantTerrain } from './distant-terrain.js?v=worldmap-1';
-import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=worldmap-1';
-import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=worldmap-1';
-import { createVehicleModels } from './vehicle-models.js?v=worldmap-1';
-import { createCarAudio } from './car-audio.js?v=worldmap-1';
-import { createDrivetrain } from './drivetrain.js?v=worldmap-1';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=worldmap-1';
-import { createTerrainScene } from './terrain-scene.js?v=worldmap-1';
-import { createExplorerInput } from './input.js?v=worldmap-1';
-import { createGamepadMapper } from './gamepad-mapping.js?v=worldmap-1';
-import { createGamepadMenu } from './gamepad-menu.js?v=worldmap-1';
-import { createKeyBindings } from './key-bindings.js?v=worldmap-1';
-import { createKeyboardMenu } from './keyboard-menu.js?v=worldmap-1';
-import { chooseInteraction } from './interactions.js?v=worldmap-1';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=worldmap-1';
-import { MAX_TERRAIN_DETAIL, MIN_TERRAIN_DETAIL, TERRAIN_DETAIL_STEP, loadGraphics, saveGraphics } from './graphics-settings.js?v=worldmap-1';
-import { createBlobShadow } from './blob-shadows.js?v=worldmap-1';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=worldmap-1';
-import { createSurvivor } from './survivor-model.js?v=worldmap-1';
-import { createSurvivorAnimator } from './survivor-animation.js?v=worldmap-1';
-import { createSurvivorController } from './survivor-controller.js?v=worldmap-1';
-import { createDog } from './dog-model.js?v=worldmap-1';
-import { createDogAnimator } from './dog-animation.js?v=worldmap-1';
-import { createDogController } from './dog-controller.js?v=worldmap-1';
-import { createSkeletons } from './skeletons.js?v=worldmap-1';
-import { createScavengerBirds } from './scavenger-birds.js?v=worldmap-1';
-import { createTumbleweeds } from './tumbleweeds.js?v=worldmap-1';
-import { createTyreMarks } from './tyre-marks.js?v=worldmap-1';
-import { createCarDust } from './car-dust.js?v=worldmap-1';
-import { createTreeImpostors } from './tree-impostors.js?v=worldmap-1';
-import { applyLantern, createFlashlightModel, createLanternModel, lanternStrength } from './lantern.js?v=worldmap-1';
-import { burnLight, hasSupply, loadInventory, refuelLight, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=worldmap-1';
-import { createHealth, fallDamage, TREATMENTS } from './health.js?v=worldmap-1';
-import { createInjuries } from './injury-models.js?v=worldmap-1';
-import { createBloodDrops } from './blood-drops.js?v=worldmap-1';
-import { createFeralDogs } from './feral-dogs.js?v=worldmap-1';
-import { createFeralDogView } from './feral-dog-view.js?v=worldmap-1';
-import { createDogGear, createSurvivorGear } from './gear-models.js?v=worldmap-1';
-import { createInventoryPanel } from './inventory-panel.js?v=worldmap-1';
-import { createWeapons, WEAPONS } from './weapons.js?v=worldmap-1';
-import { createWeaponRig } from './weapon-rig.js?v=worldmap-1';
-import { rollLoot, wreckId } from './wreck-loot.js?v=worldmap-1';
-import { createSoundEffects } from './sound-effects.js?v=worldmap-1';
-import { createShootingRanges } from './shooting-range.js?v=worldmap-1';
-import { createShotEffects } from './shot-effects.js?v=worldmap-1';
-import { findCarSpot } from './car-summon.js?v=worldmap-1';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=worldmap-1';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=worldmap-1';
+import { CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, regionAtWorld, reliefSettingName, setReliefSetting, surfaceAt, terrainAt, worldAtRegion } from './terrain.js?v=worldmap-2';
+import { createTerrainMaterials } from './surface.js?v=worldmap-2';
+import { createVegetation } from './vegetation.js?v=worldmap-2';
+import { createAtmosphere } from './sky.js?v=worldmap-2';
+import { createDistantCities } from './distant-cities.js?v=worldmap-2';
+import { createDistantTerrain } from './distant-terrain.js?v=worldmap-2';
+import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=worldmap-2';
+import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=worldmap-2';
+import { createVehicleModels } from './vehicle-models.js?v=worldmap-2';
+import { createCarAudio } from './car-audio.js?v=worldmap-2';
+import { createDrivetrain } from './drivetrain.js?v=worldmap-2';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from './benchmark.js?v=worldmap-2';
+import { createTerrainScene } from './terrain-scene.js?v=worldmap-2';
+import { createExplorerInput } from './input.js?v=worldmap-2';
+import { createGamepadMapper } from './gamepad-mapping.js?v=worldmap-2';
+import { createGamepadMenu } from './gamepad-menu.js?v=worldmap-2';
+import { createKeyBindings } from './key-bindings.js?v=worldmap-2';
+import { createKeyboardMenu } from './keyboard-menu.js?v=worldmap-2';
+import { chooseInteraction } from './interactions.js?v=worldmap-2';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=worldmap-2';
+import { MAX_TERRAIN_DETAIL, MIN_TERRAIN_DETAIL, TERRAIN_DETAIL_STEP, loadGraphics, saveGraphics } from './graphics-settings.js?v=worldmap-2';
+import { createBlobShadow } from './blob-shadows.js?v=worldmap-2';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=worldmap-2';
+import { createSurvivor } from './survivor-model.js?v=worldmap-2';
+import { createSurvivorAnimator } from './survivor-animation.js?v=worldmap-2';
+import { createSurvivorController } from './survivor-controller.js?v=worldmap-2';
+import { createDog } from './dog-model.js?v=worldmap-2';
+import { createDogAnimator } from './dog-animation.js?v=worldmap-2';
+import { createDogController } from './dog-controller.js?v=worldmap-2';
+import { createSkeletons } from './skeletons.js?v=worldmap-2';
+import { createScavengerBirds } from './scavenger-birds.js?v=worldmap-2';
+import { createTumbleweeds } from './tumbleweeds.js?v=worldmap-2';
+import { createTyreMarks } from './tyre-marks.js?v=worldmap-2';
+import { createCarDust } from './car-dust.js?v=worldmap-2';
+import { createTreeImpostors } from './tree-impostors.js?v=worldmap-2';
+import { applyLantern, createFlashlightModel, createLanternModel, lanternStrength } from './lantern.js?v=worldmap-2';
+import { burnLight, hasSupply, loadInventory, refuelLight, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=worldmap-2';
+import { createHealth, fallDamage, TREATMENTS } from './health.js?v=worldmap-2';
+import { createInjuries } from './injury-models.js?v=worldmap-2';
+import { createBloodDrops } from './blood-drops.js?v=worldmap-2';
+import { createFeralDogs } from './feral-dogs.js?v=worldmap-2';
+import { createFeralDogView } from './feral-dog-view.js?v=worldmap-2';
+import { createDogGear, createSurvivorGear } from './gear-models.js?v=worldmap-2';
+import { createInventoryPanel } from './inventory-panel.js?v=worldmap-2';
+import { createWeapons, WEAPONS } from './weapons.js?v=worldmap-2';
+import { createWeaponRig } from './weapon-rig.js?v=worldmap-2';
+import { rollLoot, wreckId } from './wreck-loot.js?v=worldmap-2';
+import { createSoundEffects } from './sound-effects.js?v=worldmap-2';
+import { createShootingRanges } from './shooting-range.js?v=worldmap-2';
+import { createShotEffects } from './shot-effects.js?v=worldmap-2';
+import { findCarSpot } from './car-summon.js?v=worldmap-2';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=worldmap-2';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=worldmap-2';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=worldmap-1';
+} from './explorer-url.js?v=worldmap-2';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -94,7 +94,7 @@ function showError(message) {
 
 function loadRailway(region) {
   return new Promise(resolve => {
-    const worker = new Worker(new URL('./railway-worker.js?v=worldmap-1', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./railway-worker.js?v=worldmap-2', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { worker.terminate(); resolve(data); };
     worker.onerror = error => {
       worker.terminate();
@@ -510,10 +510,10 @@ async function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=worldmap-1');
+    vehiclePhysics = await import('./rapier-driving.js?v=worldmap-2');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=worldmap-1');
-    const { plantColliders } = await import('./plant-colliders.js?v=worldmap-1');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=worldmap-2');
+    const { plantColliders } = await import('./plant-colliders.js?v=worldmap-2');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -1308,7 +1308,7 @@ async function start() {
   function updateWeaponHud() {
     const kind = weapons.drawn;
     let text = '';
-    if (kind) {
+    if (kind && !driving) {
       const spec = inventory.body[kind];
       const capacity = spec?.mag ? { pistol: 15, rifle: 30 }[kind] : 0;
       const spares = inventory.body.mags.filter(mag => mag?.type === `${kind}-mag` && mag.rounds > 0).length;
@@ -1330,7 +1330,7 @@ async function start() {
     if (touchFire.textContent !== fireLabel) touchFire.textContent = fireLabel;
     const aimLabel = reload && !aimToggled ? 'Reload' : 'Aim';
     if (touchAim.textContent !== aimLabel) touchAim.textContent = aimLabel;
-    const aimed = weapons.state.aim > 0.6;
+    const aimed = !driving && weapons.state.aim > 0.6;
     if (crosshair.hidden === aimed) crosshair.hidden = !aimed;
   }
   // ---- Health -------------------------------------------------------------------------------
@@ -1882,6 +1882,11 @@ async function start() {
 
     input.clear();
     driving = !driving;
+    // Getting in puts the gun down: no aim or crosshair carried into the car.
+    if (driving) {
+      setAimToggle(false);
+      aimHeld = false;
+    }
     carLook.yaw = carLook.pitch = 0;
     followCamera.reset();
     if (carBody) carBody.controls.driving = driving;
@@ -1974,7 +1979,8 @@ async function start() {
     if (next.jump !== actionState.jump) jumpButton.hidden = !next.jump;
     if (next.altitude !== actionState.altitude) altitudeControls.hidden = !next.altitude;
     if (next.weapons !== actionState.weapons) weaponControls.hidden = !next.weapons;
-    if (next.flightDisabled !== actionState.flightDisabled) flightButton.disabled = next.flightDisabled;
+    // Flying is not possible from the car, so the button goes while driving.
+    if (next.flightDisabled !== actionState.flightDisabled) flightButton.hidden = flightButton.disabled = next.flightDisabled;
     Object.assign(actionState, next);
   }
   // The one Interact action (the action button, F or the pad's X or Start): the nearest thing to

@@ -477,6 +477,12 @@ output { color: #d7c7a9; font-variant-numeric: tabular-nums; }
   #minimap-open { width: 90px; }
   /* Clear of the pedals while driving. */
   #world[data-driving] ~ .overlay #navigation-hud { right: 150px; }
+  /* Short screens: lower pedals, so the action buttons above stay clear. */
+  .touch-controls #touch-handbrake { height: 26px; }
+  .touch-controls #touch-brake { height: 44px; }
+  .touch-controls #touch-gas { height: 76px; }
+  .hud-actions { gap: 4px; }
+  .hud-actions .photo-button { min-height: 38px; }
 }
 /* Any touch screen held upright: at the top, between the menu and the action buttons. */
 @media (any-pointer: coarse) and (orientation: portrait) {
