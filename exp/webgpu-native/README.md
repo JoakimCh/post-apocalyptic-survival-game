@@ -28,7 +28,9 @@ Shoulders, edge lines, center dashes, faded paint, and exposed sand share the
 terrain shader. The original game's repeating sand, gravel, rock, and scrub
 pattern adds near-ground texture with a mip chain for grazing views. It is
 sampled once in the nearby terrain shader. Distant terrain keeps its baked colors.
-Both settings use the same terrain draw.
+Both settings use the same terrain draw. **Ground texture distance** defaults
+to **200 m** and sets where fine sand, gravel, and rock texture fades out.
+**Off** keeps the baked terrain color, distance haze, and detailed road material.
 
 [Open the matched road-level view](https://joakimch.github.io/post-apocalyptic-survival-game/exp/webgpu-native/?x=1092.52&z=2185.62&y=34.67&yaw=0.1386&pitch=-0.12&distance=1792&objects=512&detail=0.82&scale=0.825&surface=textured).
 
@@ -38,7 +40,9 @@ Both settings use the same terrain draw.
 trees, and open-walled ruins. The GPU chooses a mesh by projected size and
 distance. Distant trees and cacti keep cheap crossed silhouettes, and smaller
 objects use simple proxies. **Sketch** uses a single simplified prop draw at
-the same placements.
+the same placements. **Detailed object distance** defaults to **140 m**, with
+large ruins eligible up to **245 m**. Projected size still governs whether a
+nearby object needs its full mesh.
 
 **Contact shadows** is independent of the mesh setting. It adds one blended
 indirect draw for nearby props. The shadow vertices sample the same tile

@@ -1,4 +1,4 @@
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-4';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-5';
 
 const camera = /* wgsl */ `
 struct View {
@@ -10,6 +10,7 @@ struct View {
   sun: vec4f,
   horizon: vec4f,
   limits: vec4f,
+  quality: vec4f,
 }
 @group(0) @binding(0) var<uniform> view: View;
 fn project(world: vec3f) -> vec4f {
@@ -161,30 +162,39 @@ fn line(distance: f32, width: f32, aa: f32) -> f32 {
   if (in.canShade == 0u || range > 780.0 || in.lighting.w > 0.5) {
     return displayColor(in.baked);
   }
+  let open = city || min(edges.x, edges.y) < 9999.0;
+  let nearRoad = open && abs(cross) < roadHalf + 2.0;
+  let groundTextureRange = view.quality.x;
+  let groundTextured = range < groundTextureRange;
+  // Keep the asphalt grain independent of the ground texture control.
+  let roadTextured = nearRoad && range <= 205.0;
   var grain = vec4f(0.5);
-  if (range <= 205.0) {
+  if (groundTextured || roadTextured) {
     grain = textureSampleGrad(pattern, patternSampler, grainUV, du, dv);
   }
-  let groundBlend = mix(grain.r, grain.g, 0.35);
-  let dryDetail = mix(groundBlend, grain.b, stone);
-  let grit = mix(dryDetail, grain.a, in.ground.a * 0.6);
-  let textureFade = 1.0 - smoothstep(43.0, 195.0, range);
-  var tone = in.ground.rgb * (1.0 + (grit - 0.50) * 1.18 * textureFade);
+  var tone = in.ground.rgb;
+  if (groundTextured) {
+    let groundBlend = mix(grain.r, grain.g, 0.35);
+    let dryDetail = mix(groundBlend, grain.b, stone);
+    let grit = mix(dryDetail, grain.a, in.ground.a * 0.6);
+    let textureFade = 1.0 - smoothstep(groundTextureRange * 0.22, groundTextureRange, range);
+    tone *= 1.0 + (grit - 0.50) * 1.18 * textureFade;
+  }
 
-  let open = city || min(edges.x, edges.y) < 9999.0;
-  if (open && abs(cross) < roadHalf + 2.0) {
+  if (nearRoad) {
+    let roadGrain = select(vec4f(0.5), grain, roadTextured);
     // The signed road coordinates reconstruct a narrow strip between grid vertices.
     let shoulder = line(cross, roadHalf + 0.92, roadAA);
-    let erodedEdge = (grain.g - 0.5) * 0.30;
+    let erodedEdge = (roadGrain.g - 0.5) * 0.30;
     let pavement = line(cross, roadHalf + erodedEdge, roadAA);
-    let wear = smoothstep(0.43, 0.68, grain.a * 0.73 + 0.25 * sin(along * 0.19));
+    let wear = smoothstep(0.43, 0.68, roadGrain.a * 0.73 + 0.25 * sin(along * 0.19));
     let wheel = line(abs(cross) - 1.42, 0.38, 0.27);
-    let asphalt = vec3f(0.092, 0.089, 0.078) * (0.82 + grain.g * 0.25 + wear * 0.25 + 0.18 * wheel);
+    let asphalt = vec3f(0.092, 0.089, 0.078) * (0.82 + roadGrain.g * 0.25 + wear * 0.25 + 0.18 * wheel);
     let phase = fract(along / 9.5);
     let dash = smoothstep(0.14, 0.19, phase) * (1.0 - smoothstep(0.52, 0.57, phase));
     let junction = smoothstep(8.0, 13.0, max(abs(offset.x), abs(offset.y)));
     let paintFade = 1.0 - smoothstep(95.0, 245.0, range);
-    let wornPaint = smoothstep(0.32, 0.60, grain.r);
+    let wornPaint = smoothstep(0.32, 0.60, roadGrain.r);
     let stripe = line(cross, 0.105, roadAA) * dash * junction * paintFade * wornPaint
       * select(1.0, 0.0, city);
     let edge = line(abs(cross) - (roadHalf - 0.31), 0.075, roadAA) * junction
@@ -199,7 +209,7 @@ fn line(distance: f32, width: f32, aa: f32) -> f32 {
       let center = (fract(sin(key + 0.78) * 15731.31) - 0.5) * 1.7;
       let local = fract(along / 19.0) * 19.0 - (7.0 + 5.0 * roll);
       let footprint = length(vec2f(local / (2.9 + roll * 1.5), (cross - center) / (1.2 + roll * 1.8)));
-      breakup = (1.0 - smoothstep(0.68, 1.12, footprint + (grain.r - 0.5) * 0.55))
+      breakup = (1.0 - smoothstep(0.68, 1.12, footprint + (roadGrain.r - 0.5) * 0.55))
         * step(0.63, roll) * (1.0 - smoothstep(72.0, 155.0, range));
     }
     let exposedSand = mix(markings, tone * 0.72, breakup * 0.76);
@@ -385,7 +395,7 @@ struct Draw { vertices: u32, instances: atomic<u32>, firstVertex: u32, firstInst
   let settings = u32(view.limits.w);
   let species = kind(p);
   let pixelRadius = radius * view.limits.z / max(z, 1.0);
-  let detailRange = select(140.0, 245.0, species == ${PROP.RUIN}u);
+  let detailRange = view.quality.y * select(1.0, 1.75, species == ${PROP.RUIN}u);
   let detailed = (settings & 1u) != 0u && species > 0u && species < ${SHADOW_BUCKET}u
     && range < detailRange && pixelRadius >= 7.0;
   let bucket = select(0u, species, detailed);

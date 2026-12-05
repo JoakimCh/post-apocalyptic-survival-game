@@ -1,13 +1,14 @@
-import { gridGeometry, STRIDE, MAX_TILES, distanceToTile } from './tiles.js?v=native-4';
-import { terrain, texturedTerrain, sky, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-4';
+import { gridGeometry, STRIDE, MAX_TILES, distanceToTile } from './tiles.js?v=native-5';
+import { terrain, texturedTerrain, sky, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-5';
 
-import { MATERIAL_TILE_LIMIT, patternLevels } from './surface-data.js?v=native-4';
+import { MATERIAL_TILE_LIMIT, patternLevels } from './surface-data.js?v=native-5';
 
-import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-4';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-5';
 
 const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PROP_WORDS = 12;
 const DRAW_BYTES = 16;
+const VIEW_WORDS = 36;
 
 export function cameraBasis(yaw, pitch) {
   const sin = Math.sin(yaw);
@@ -61,7 +62,7 @@ export async function createRenderer(canvas, seed, onFailure) {
   const index = makeBuffer(indices.byteLength, GPUBufferUsage.INDEX, 'Terrain topology');
   device.queue.writeBuffer(vertex, 0, vertices);
   device.queue.writeBuffer(index, 0, indices);
-  const uniforms = makeBuffer(128, GPUBufferUsage.UNIFORM, 'Frame view');
+  const uniforms = makeBuffer(VIEW_WORDS * 4, GPUBufferUsage.UNIFORM, 'Frame view');
   const tileInstances = makeBuffer(MAX_TILES * 16, GPUBufferUsage.VERTEX, 'Visible tile slots');
   const samples = device.createTexture({
     size: [STRIDE, STRIDE, MAX_TILES], dimension: '2d', format: 'rg32uint',
@@ -190,7 +191,7 @@ export async function createRenderer(canvas, seed, onFailure) {
     }),
   ]);
 
-  const frame = new Float32Array(32);
+  const frame = new Float32Array(VIEW_WORDS);
   const tiles = new Float32Array(MAX_TILES * 4);
   const packedProps = new Float32Array(PROP_LIMIT * PROP_WORDS);
   let depthTexture;
@@ -273,6 +274,8 @@ export async function createRenderer(canvas, seed, onFailure) {
     const shadows = options.shadows === 'on';
     const propSettings = Number(detailed) | Number(shadows) << 1;
     frame.set([options.objects, propCount, FOCAL * height * 0.5, propSettings], 28);
+    const propDetail = detailed ? options.propDetail : 0;
+    frame.set([options.groundTexture, propDetail], 32);
     device.queue.writeBuffer(uniforms, 0, frame);
 
     const inView = plan.shown.filter(t => fitsView(t, camera, basis, aspect, options.distance));
@@ -284,7 +287,8 @@ export async function createRenderer(canvas, seed, onFailure) {
     }
 
     const encoder = device.createCommandEncoder();
-    const nextVisibility = [camera.x, camera.y, camera.z, camera.yaw, camera.pitch, width, height, options.objects, propSettings].join('/');
+    const nextVisibility = [camera.x, camera.y, camera.z, camera.yaw, camera.pitch,
+      width, height, options.objects, propSettings, propDetail].join('/');
     if (propCount && (changed || nextVisibility !== visibilityStamp)) {
       visibilityStamp = nextVisibility;
       device.queue.writeBuffer(args, 0, drawTemplate);
