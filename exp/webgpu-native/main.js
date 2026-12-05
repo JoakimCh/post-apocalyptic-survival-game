@@ -1,9 +1,10 @@
-import { LOD_TILE_SIZES, terrainLodDistances } from './tiles.js?v=native-10';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-10';
-import { createRenderer, cameraBasis } from './renderer.js?v=native-10';
-import { TerrainStream } from './stream.js?v=native-10';
-import { HorizonStream } from './horizon.js?v=native-10';
-import { setupInput } from './input.js?v=native-10';
+import { TerrainMorph } from './terrain-morph.js?v=native-11';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-11';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-11';
+import { createRenderer, cameraBasis } from './renderer.js?v=native-11';
+import { TerrainStream } from './stream.js?v=native-11';
+import { HorizonStream } from './horizon.js?v=native-11';
+import { setupInput } from './input.js?v=native-11';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../../src/benchmark.js?v=rails-1';
 
 const $ = id => document.getElementById(id);
@@ -38,8 +39,7 @@ for (const tab of tabs) {
   });
 }
 
-const lodControls = LOD_TILE_SIZES.map(size => 'lod' + size);
-const graphics = ['distance', 'horizon', 'objects', 'scale', 'detail', ...lodControls, 'surface', 'roadDetail', 'groundTexture', 'props', 'propDetail', 'shadows'];
+const graphics = ['distance', 'horizon', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'surface', 'roadDetail', 'groundTexture', 'props', 'propDetail', 'shadows'];
 const controls = [...graphics, 'hour'];
 const sliders = new Map([...document.querySelectorAll('[data-metres], [data-stops]')]
   .map(control => [control.id, (control.dataset.metres ?? control.dataset.stops).split(' ')]));
@@ -49,11 +49,6 @@ function sliderLabel(id) {
   const labels = $(id).dataset.labels;
   if (labels) return labels.split('|')[$(id).value];
   const metres = Number(controlValue(id));
-  const size = Number($(id).dataset.lod);
-  if (size && metres === 0) {
-    const threshold = terrainLodDistances(Number(controlValue('detail')))[size];
-    return `Preset · ${number.format(threshold)} m`;
-  }
   if (metres === 0) return 'Off';
   return metres >= 1000 && metres % 1000 === 0 ? `${number.format(metres / 1000)} km` : `${number.format(metres)} m`;
 }
@@ -70,8 +65,27 @@ try {
 } catch {
   // The game can still use defaults and link parameters if browser storage is blocked.
 }
+// Read the endpoints from earlier builds when the new range is unspecified.
+const legacy = (key, fallback) => {
+  for (const raw of [params.get(key), preferences[key]]) {
+    if (raw != null && Number(raw) > 0 && Number.isFinite(Number(raw))) return Number(raw);
+  }
+  return fallback;
+};
+const oldCutoffs = terrainLodDistances(legacy('detail', 0.57),
+  Object.fromEntries(LOD_TILE_SIZES.map(size => [size, legacy('lod' + size, 0)])));
+const oldEndpoints = { lodNear: oldCutoffs[64], lodFar: oldCutoffs[512] };
+const normalizeDistance = (control, value) => Math.max(Number(control.min), Math.min(Number(control.max), Math.round(value)));
 for (const id of graphics) {
   const control = $(id);
+  if (control.type === 'number') {
+    const valid = value => value != null && String(value).trim() !== '' && Number.isFinite(Number(value));
+    // A legacy URL should still restore its own view ahead of local preferences.
+    const urlHasLegacy = params.has('detail') || params.has(id === 'lodNear' ? 'lod64' : 'lod512');
+    const candidates = [params.get(id), urlHasLegacy ? oldEndpoints[id] : preferences[id], oldEndpoints[id]];
+    control.value = normalizeDistance(control, candidates.find(valid));
+    continue;
+  }
   const stops = sliders.get(id);
   const choices = stops ?? [...control.options].map(option => option.value);
   const choice = [params.get(id), preferences[id]].find(value => choices.includes(value));
@@ -107,21 +121,29 @@ const view = {
   x: getNumber('x', 0), z: getNumber('z', 0), y: getNumber('y', 0),
   yaw: getNumber('yaw', 0.4), pitch: Math.max(-1.45, Math.min(1.45, getNumber('pitch', -0.20))),
 };
-const numericOptions = new Set([...lodControls, 'distance', 'horizon', 'objects', 'scale', 'detail', 'hour', 'roadDetail', 'groundTexture', 'propDetail']);
+const numericOptions = new Set(['lodNear', 'lodFar', 'lodSteps', 'distance', 'horizon', 'objects', 'scale', 'hour', 'roadDetail', 'groundTexture', 'propDetail']);
 const optionValue = id => numericOptions.has(id) ? Number(controlValue(id)) : controlValue(id);
 const options = {};
 function syncControls() {
   for (const id of controls) options[id] = optionValue(id);
-  options.lodDistances = terrainLodDistances(options.detail,
-    Object.fromEntries(LOD_TILE_SIZES.map(size => [size, options['lod' + size]])));
-  for (const id of lodControls) updateLabel(id);
+  options.lodDistances = terrainLodRange(options.lodNear, options.lodFar, options.lodSteps);
+  const bands = new Map();
+  for (const size of LOD_TILE_SIZES) bands.set(options.lodDistances[size], size);
+  $('lodFar').disabled = options.lodSteps === 0;
+  $('lod-summary').textContent = [...bands].reverse()
+    .map(([metres, size]) => `${number.format(metres)} m → ${size} m tiles`).join(' · ');
+
   $('groundTexture').disabled = $('roadDetail').disabled = options.surface !== 'textured';
   $('propDetail').disabled = options.props !== 'detailed';
 }
 syncControls();
 $('hour').addEventListener('input', syncControls);
 for (const id of graphics) {
-  $(id).addEventListener(sliders.has(id) ? 'change' : 'input', () => {
+  const control = $(id);
+  $(id).addEventListener(sliders.has(id) || control.type === 'number' ? 'change' : 'input', () => {
+    if (control.type === 'number') {
+      control.value = control.value === '' ? options[id] : normalizeDistance(control, control.value);
+    }
     syncControls();
     const choice = controlValue(id);
     preferences[id] = choice;
@@ -129,7 +151,8 @@ for (const id of graphics) {
       localStorage.setItem(graphicsKey, JSON.stringify(preferences));
     } catch {}
     const url = new URL(location.href);
-    if (url.searchParams.has(id)) {
+    const legacyEndpoint = id === 'lodNear' ? 'lod64' : id === 'lodFar' ? 'lod512' : null;
+    if (url.searchParams.has(id) || (legacyEndpoint && (url.searchParams.has(legacyEndpoint) || url.searchParams.has('detail')))) {
       url.searchParams.set(id, choice);
       history.replaceState(history.state, '', url);
     }
@@ -183,8 +206,10 @@ function begin(kind) {
     experiment: build.replace(/^native-/, 'native-webgpu-'), renderer: 'native-webgpu',
     adapter: lastMetrics.adapterMode, seed, time: kind === 'flight' ? 12 : options.hour,
     terrainMetres: options.distance, mountainHorizonMetres: options.horizon, objectMetres: options.objects,
-    terrainDetail: sliderLabel('detail'), terrainDetailFactor: options.detail,
-    terrainLodMetres: options.lodDistances, surface: options.surface,
+    terrainLodMetres: options.lodDistances,
+    lodNearMetres: options.lodNear, lodFarMetres: options.lodFar,
+    lodIntermediateLevels: options.lodSteps, smoothLodTransitions: options.lodSmooth === 'on',
+    surface: options.surface,
     roadDetailMetres: options.surface === 'textured' ? options.roadDetail : 0,
     groundTextureMetres: options.surface === 'textured' ? options.groundTexture : 0,
     props: options.props, detailedObjectMetres: options.props === 'detailed' ? options.propDetail : 0,
@@ -238,6 +263,7 @@ try {
   const renderer = await createRenderer(canvas, seed, setError);
   const stream = new TerrainStream(renderer, seed, setError);
   const horizon = new HorizonStream(seed, renderer.uploadHorizon);
+  const terrainMorph = new TerrainMorph();
   let previousTime = 0;
   let hudStart = performance.now();
   let frameCount = 0;
@@ -287,7 +313,9 @@ try {
 
     const look = { ...view, fx: -Math.sin(view.yaw), fz: -Math.cos(view.yaw) };
     const plan = stream.update(look, options.distance, options.lodDistances, capture?.kind !== 'still');
-    const ground = stream.heightAt(view.x, view.z);
+    const transitions = terrainMorph.update(plan, now / 1000, options.lodSmooth === 'on');
+    const underfoot = stream.tileAt(view.x, view.z);
+    const ground = underfoot ? terrainMorph.heightAt(underfoot, view.x, view.z, now / 1000) : null;
     if (ground !== null) {
       if (capture?.kind === 'flight') {
         const target = ground + 48;
@@ -307,7 +335,7 @@ try {
     const mountainWindow = horizon.update(view, options.horizon, ground !== null && plan.gaps === 0);
     let metrics;
     try {
-      metrics = renderer.render(view, renderOptions, plan, now / 1000, mountainWindow);
+      metrics = renderer.render(view, renderOptions, plan, now / 1000, mountainWindow, transitions);
     } catch (error) {
       setError(error.message);
       return;

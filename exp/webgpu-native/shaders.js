@@ -1,5 +1,6 @@
-import { ATLAS_COLUMNS, STRIDE } from './tiles.js?v=native-10';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-10';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-11';
+import { ATLAS_COLUMNS, STRIDE } from './tiles.js?v=native-11';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-11';
 
 const camera = /* wgsl */ `
 struct View {
@@ -58,6 +59,34 @@ const terrainGrid = atlasAddress + /* wgsl */ `
 @group(1) @binding(0) var heights: texture_2d<u32>;
 struct Tile {
   @location(1) origin: vec4f,
+  // Source tile width, atlas slot and start time. A zero width means no active blend.
+  @location(2) morph: vec4f,
+}
+fn morphProgress(instance: Tile) -> f32 {
+  if (instance.morph.x == 0.0) { return 1.0; }
+  return smoothstep(0.0, ${MORPH_SECONDS}, view.eye.w - instance.morph.z);
+}
+struct ParentTriangle {
+  a: vec2i,
+  b: vec2i,
+  c: vec2i,
+  weights: vec3f,
+}
+fn parentTriangle(xz: vec2f, instance: Tile) -> ParentTriangle {
+  let size = instance.morph.x;
+  let parentOrigin = floor(instance.origin.xy / size) * size;
+  let uv = clamp((xz - parentOrigin) * (16.0 / size), vec2f(0.0), vec2f(16.0));
+  let q = min(vec2i(uv), vec2i(15));
+  let f = uv - vec2f(q);
+  let slot = i32(instance.morph.y);
+  let b = atlasAddress(q + vec2i(1, 0), slot);
+  let c = atlasAddress(q + vec2i(0, 1), slot);
+  if (f.x + f.y <= 1.0) {
+    let a = atlasAddress(q, slot);
+    return ParentTriangle(a, b, c, vec3f(1.0 - f.x - f.y, f.x, f.y));
+  }
+  let d = atlasAddress(q + vec2i(1, 1), slot);
+  return ParentTriangle(d, b, c, vec3f(f.x + f.y - 1.0, 1.0 - f.y, 1.0 - f.x));
 }
 fn heightAt(uv: vec2i, layer: i32) -> f32 {
   return bitcast<f32>(textureLoad(heights, atlasAddress(clamp(uv, vec2i(0), vec2i(16)), layer), 0).x);
@@ -74,14 +103,31 @@ fn groundVertex(coord: vec4u, instance: Tile) -> GroundVertex {
   let data = textureLoad(heights, atlasAddress(grid, layer), 0);
   let step = instance.origin.z / 16.0;
   let xz = instance.origin.xy + vec2f(grid) * step;
-  let y = bitcast<f32>(data.x) - f32(coord.z) * max(9.0, step * 2.0);
+  var y = bitcast<f32>(data.x);
   let water = (data.y >> 24u) != 0u;
   let slopes = vec2f(heightAt(grid - vec2i(1, 0), layer) - heightAt(grid + vec2i(1, 0), layer),
     heightAt(grid - vec2i(0, 1), layer) - heightAt(grid + vec2i(0, 1), layer));
-  let normal = normalize(vec3f(slopes.x, 2.0 * step, slopes.y));
+  var normal = normalize(vec3f(slopes.x, 2.0 * step, slopes.y));
   let ripple = cos(dot(xz, vec2f(0.12, -0.13)) + view.eye.w * 1.4) * 0.08;
-  let base = rgb(data.y) * select(1.0, 1.12 + ripple, water);
-  return GroundVertex(vec3f(xz.x, y, xz.y), normal, base, select(0.0, 1.0, water));
+  var base = rgb(data.y);
+  let blend = morphProgress(instance);
+  if (blend < 1.0) {
+    let tri = parentTriangle(xz, instance);
+    let a = textureLoad(heights, tri.a, 0).xy;
+    let b = textureLoad(heights, tri.b, 0).xy;
+    let c = textureLoad(heights, tri.c, 0).xy;
+    let ys = bitcast<vec3f>(vec3u(a.x, b.x, c.x));
+    y = mix(dot(ys, tri.weights), y, blend);
+    let lower = tri.a.x < tri.b.x;
+    let parentSlope = select(vec2f(ys.z - ys.x, ys.y - ys.x), vec2f(ys.x - ys.y, ys.x - ys.z), lower);
+    let coarseNormal = normalize(vec3f(parentSlope.x, instance.morph.x / 16.0, parentSlope.y));
+    normal = normalize(mix(coarseNormal, normal, blend));
+    let parentBase = rgb(a.y) * tri.weights.x + rgb(b.y) * tri.weights.y + rgb(c.y) * tri.weights.z;
+    base = mix(parentBase, base, blend);
+  }
+  y -= f32(coord.z) * max(9.0, step * 2.0);
+  return GroundVertex(vec3f(xz.x, y, xz.y), normal,
+    base * select(1.0, 1.12 + ripple, water), select(0.0, 1.0, water));
 }
 `;
 
@@ -130,7 +176,19 @@ struct SurfaceOut {
   // Skirts use the same top material, including the coarse road coordinates.
   let data = textureLoad(materials, atlasAddress(vec2i(coord.xy), i32(instance.origin.w)), 0);
   let flags = data.z >> 20u;
-  out.ground = vec4f(mix(rgb(data.w), rockTint, rockWeight), f32(data.w >> 24u) / 255.0);
+  var pigment = vec4f(rgb(data.w), f32(data.w >> 24u) / 255.0);
+  let blend = morphProgress(instance);
+  if (blend < 1.0) {
+    let tri = parentTriangle(g.world.xz, instance);
+    let a = textureLoad(materials, tri.a, 0).w;
+    let b = textureLoad(materials, tri.b, 0).w;
+    let c = textureLoad(materials, tri.c, 0).w;
+    let old = vec4f(rgb(a), f32(a >> 24u) / 255.0) * tri.weights.x
+      + vec4f(rgb(b), f32(b >> 24u) / 255.0) * tri.weights.y
+      + vec4f(rgb(c), f32(c >> 24u) / 255.0) * tri.weights.z;
+    pigment = mix(old, pigment, blend);
+  }
+  out.ground = vec4f(mix(pigment.rgb, rockTint, rockWeight), pigment.a);
   out.routes = vec4f(bitcast<f32>(data.x), bitcast<f32>(data.y),
     f32(flags & 1u), f32((flags >> 1u) & 1u));
   out.street = vec3f((f32(data.z & 4095u) - 2048.0) / 64.0,

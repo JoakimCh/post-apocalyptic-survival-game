@@ -1,4 +1,4 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, MAX_TILES, orderedRequests, sampleHeight } from './tiles.js?v=native-10';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, MAX_TILES, orderedRequests, sampleHeight } from './tiles.js?v=native-11';
 
 export class TerrainStream {
   constructor(renderer, seed, onFailure, workers = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1))) {
@@ -13,7 +13,7 @@ export class TerrainStream {
     this.inboxKeys = new Set();
     this.inbox = [];
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-10', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-11', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {

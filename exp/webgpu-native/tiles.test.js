@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { children, fillCoverageGrid, gridGeometry, makePlan, MAX_TILES, orderedRequests, ROOT, STRIDE, sampleHeight, terrainLodDistances, tile } from './tiles.js';
+import { children, fillCoverageGrid, gridGeometry, makePlan, MAX_TILES, orderedRequests, ROOT, STRIDE, sampleHeight, terrainLodDistances, terrainLodRange, tile } from './tiles.js';
 
 test('coarse terrain remains visible until the four children are available', () => {
   const view = { x: 480, z: 480, fx: 0, fz: -1 };
@@ -18,7 +18,7 @@ test('coarse terrain remains visible until the four children are available', () 
 });
 
 test('maximum terrain distance and LOD cutoffs refine within the atlas capacity', () => {
-  const lod = terrainLodDistances(1.1, { 512: 1152, 256: 576, 128: 288, 64: 192 });
+  const lod = terrainLodRange(192, 1152, 3);
   for (const x of [0, 128, 384, 512, 896, 1023]) {
     for (const z of [0, 128, 384, 512, 896, 1023]) {
       const view = { x, z, fx: 0.71, fz: 0.71 };
@@ -35,23 +35,11 @@ test('maximum terrain distance and LOD cutoffs refine within the atlas capacity'
   }
 });
 
-test('an override moves only its own LOD threshold', () => {
-  const lod = terrainLodDistances(0.57, { 64: 192 });
-  assert.equal(lod[64], 192);
-  assert.equal(lod[128], 256 * 0.57);
-  const view = { x: 113, z: 0, fx: 1, fz: 0 };
-  const close = tile(128, 0, 128);
-  const far = tile(256, 0, 128);
-  const root = tile(0, 0, ROOT);
-  const half = children(root);
-  const quarters = children(half[0]);
-  const patches = children(quarters[0]).concat(children(quarters[1]));
-  const active = new Map([root, ...half, ...quarters, ...patches].map(t => [t.key, t]));
-  const withPreset = makePlan(view, 512, terrainLodDistances(0.57), active);
-  const withOverride = makePlan(view, 512, lod, active);
-  assert.ok(withPreset.requested.has(children(close)[0].key));
-  assert.ok(!withPreset.requested.has(children(far)[0].key));
-  assert.ok(withOverride.requested.has(children(far)[0].key));
+test('range endpoints are kept and geometric cutoffs collapse for fewer intermediate levels', () => {
+  assert.deepEqual(terrainLodRange(128, 1024, 3), { 64: 128, 128: 256, 256: 512, 512: 1024 });
+  assert.deepEqual(terrainLodRange(128, 1024, 2), { 64: 128, 128: 128, 256: 362, 512: 1024 });
+  assert.deepEqual(terrainLodRange(128, 1024, 1), { 64: 128, 128: 128, 256: 128, 512: 1024 });
+  assert.deepEqual(terrainLodRange(128, 1024, 0), { 64: 128, 128: 128, 256: 128, 512: 128 });
 });
 
 test('ground contact uses the same triangle split as the rendered grid', () => {

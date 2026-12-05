@@ -1,11 +1,11 @@
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, MAX_TILES, distanceToTile } from './tiles.js?v=native-10';
-import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-10';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, MAX_TILES, distanceToTile } from './tiles.js?v=native-11';
+import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-11';
 
-import { patternLevels } from './surface-data.js?v=native-10';
+import { patternLevels } from './surface-data.js?v=native-11';
 
-import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-10';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-11';
 
-import { HORIZON_STRIDE, horizonIndices } from './horizon.js?v=native-10';
+import { HORIZON_STRIDE, horizonIndices } from './horizon.js?v=native-11';
 
 const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PROP_WORDS = 12;
@@ -65,7 +65,7 @@ export async function createRenderer(canvas, seed, onFailure) {
   device.queue.writeBuffer(vertex, 0, vertices);
   device.queue.writeBuffer(index, 0, indices);
   const uniforms = makeBuffer(VIEW_WORDS * 4, GPUBufferUsage.UNIFORM, 'Frame view');
-  const tileInstances = makeBuffer(MAX_TILES * 16, GPUBufferUsage.VERTEX, 'Visible tile slots');
+  const tileInstances = makeBuffer(MAX_TILES * 32, GPUBufferUsage.VERTEX, 'Visible tile slots');
   const atlasSize = [STRIDE * ATLAS_COLUMNS, STRIDE * (MAX_TILES / ATLAS_COLUMNS)];
   const samples = device.createTexture({
     size: atlasSize, format: 'rg32uint',
@@ -143,7 +143,10 @@ export async function createRenderer(canvas, seed, onFailure) {
   const layout = (...rest) => device.createPipelineLayout({ bindGroupLayouts: [frameLayout, ...rest] });
   const terrainBuffers = [
     { arrayStride: 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'uint8x4' }] },
-    { arrayStride: 16, stepMode: 'instance', attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x4' }] },
+    { arrayStride: 32, stepMode: 'instance', attributes: [
+      { shaderLocation: 1, offset: 0, format: 'float32x4' },
+      { shaderLocation: 2, offset: 16, format: 'float32x4' },
+    ] },
   ];
   const [terrainPipeline, surfacePipeline, skyPipeline, propPipeline, cullPipeline, meshPipeline, shadowPipeline, horizonPipeline] = await Promise.all([
     device.createRenderPipelineAsync({
@@ -203,7 +206,7 @@ export async function createRenderer(canvas, seed, onFailure) {
   ]);
 
   const frame = new Float32Array(VIEW_WORDS);
-  const tiles = new Float32Array(MAX_TILES * 4);
+  const tiles = new Float32Array(MAX_TILES * 8);
   const packedProps = new Float32Array(PROP_LIMIT * PROP_WORDS);
   let depthTexture;
   let depthView;
@@ -280,7 +283,7 @@ export async function createRenderer(canvas, seed, onFailure) {
       { bytesPerRow: HORIZON_STRIDE * 4 }, [HORIZON_STRIDE, HORIZON_STRIDE, 1]);
   }
 
-  function render(camera, options, plan, seconds, mountainWindow) {
+  function render(camera, options, plan, seconds, mountainWindow, transitions) {
     const started = performance.now();
     resize(options.scale);
     const aspect = width / height;
@@ -313,11 +316,18 @@ export async function createRenderer(canvas, seed, onFailure) {
     device.queue.writeBuffer(uniforms, 0, frame);
 
     const inView = plan.shown.filter(t => fitsView(t, camera, basis, aspect, options.distance));
-    const nextTileStamp = inView.map(t => t.key + ':' + t.layer).join(',');
+    const nextTileStamp = inView.map(t => {
+      const source = transitions.get(t.key);
+      return source ? `${t.key}:${t.layer}:${source.parent.layer}:${source.start}` : `${t.key}:${t.layer}`;
+    }).join(',');
     if (tileStamp !== nextTileStamp) {
       tileStamp = nextTileStamp;
-      inView.forEach((t, i) => tiles.set([t.x, t.z, t.size, t.layer], i * 4));
-      if (inView.length) device.queue.writeBuffer(tileInstances, 0, tiles, 0, inView.length * 4);
+      inView.forEach((t, i) => {
+        const source = transitions.get(t.key);
+        tiles.set([t.x, t.z, t.size, t.layer, source?.parent.size ?? 0,
+          source?.parent.layer ?? 0, source?.start ?? 0, 0], i * 8);
+      });
+      if (inView.length) device.queue.writeBuffer(tileInstances, 0, tiles, 0, inView.length * 8);
     }
 
     const encoder = device.createCommandEncoder();

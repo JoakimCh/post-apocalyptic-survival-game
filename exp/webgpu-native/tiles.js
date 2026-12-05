@@ -7,6 +7,16 @@ export const LOD_TILE_SIZES = [512, 256, 128, MIN_TILE];
 export function terrainLodDistances(quality, overrides = {}) {
   return Object.fromEntries(LOD_TILE_SIZES.map(size => [size, overrides[size] || size * 2 * quality]));
 }
+// Tiers with the same cutoff refine together near the camera, while intermediate
+// parent patches still cover the scenery until their children are ready.
+export function terrainLodRange(near, far, steps) {
+  return Object.fromEntries(LOD_TILE_SIZES.map((size, index) => {
+    const level = Math.max(0, steps - index);
+    const distance = level === 0 ? near : level === steps ? far : near * (far / near) ** (level / steps);
+    return [size, Math.round(distance)];
+  }));
+}
+
 export const ATLAS_COLUMNS = 24;
 export const MAX_TILES = ATLAS_COLUMNS * 20;
 
