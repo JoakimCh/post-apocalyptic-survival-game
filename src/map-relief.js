@@ -1,5 +1,5 @@
-import { REGION_SIZE, ROAD_HALF_WIDTH, groundColor, terrainAt, worldAtRegion } from './terrain.js?v=pedals-3';
-import { createWorldDefinition } from './world-definition.js?v=pedals-3';
+import { REGION_SIZE, ROAD_HALF_WIDTH, groundColor, terrainAt } from './terrain.js?v=worldmap-1';
+import { createWorldDefinition } from './world-definition.js?v=worldmap-1';
 
 // Shaded relief for the world map: square tiles of the land's real height and ground colour.
 // A tile at `level` spans 2^level map units (regions) and holds TILE_SAMPLES samples across,
@@ -40,9 +40,9 @@ export function reliefTile(seed, level, tileU, tileV) {
   // One extra sample around the edge gives every pixel neighbours for its slope.
   for (let row = 0; row < stride; row++) {
     for (let col = 0; col < stride; col++) {
-      const u = tileU * span + (col - 0.5) * step;
-      const v = tileV * span + (row - 0.5) * step;
-      const { x, z } = worldAtRegion(u, v, seed);
+      // Tiles are laid out in world space: one map unit is REGION_SIZE metres.
+      const x = (tileU * span + (col - 0.5) * step) * REGION_SIZE;
+      const z = (tileV * span + (row - 0.5) * step) * REGION_SIZE;
       const i = row * stride + col;
       const sample = terrainAt(x, z, seed, region);
       heights[i] = sample.height;

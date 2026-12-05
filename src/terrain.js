@@ -1,17 +1,17 @@
-import { railwayAt } from './railway-layout.js?v=pedals-3';
-import { railGround } from './railway-terrain.js?v=pedals-3';
-import { bridgeAtRegion } from './river-bridge.js?v=pedals-3';
-import { RIVER_SURFACE_OVERLAP, riverAt } from './river-plan.js?v=pedals-3';
-import { defineSummitLevel, mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=pedals-3';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=pedals-3';
-import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=pedals-3';
-import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=pedals-3';
-import { pointToStreet } from './city-plan.js?v=pedals-3';
-import { citiesNear } from './world-definition.js?v=pedals-3';
+import { railwayAt } from './railway-layout.js?v=worldmap-1';
+import { railGround } from './railway-terrain.js?v=worldmap-1';
+import { bridgeAtRegion } from './river-bridge.js?v=worldmap-1';
+import { RIVER_SURFACE_OVERLAP, riverAt } from './river-plan.js?v=worldmap-1';
+import { defineSummitLevel, mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=worldmap-1';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=worldmap-1';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=worldmap-1';
+import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=worldmap-1';
+import { pointToStreet } from './city-plan.js?v=worldmap-1';
+import { citiesNear } from './world-definition.js?v=worldmap-1';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
-export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=pedals-3';
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=worldmap-1';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;

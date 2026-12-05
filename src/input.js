@@ -1,5 +1,5 @@
-import { createGamepadControls } from './gamepad-controls.js?v=pedals-3';
-import { createTouchStick } from './touch-stick.js?v=pedals-3';
+import { createGamepadControls } from './gamepad-controls.js?v=worldmap-1';
+import { createTouchStick } from './touch-stick.js?v=worldmap-1';
 
 // Combines keyboard, on-screen buttons, the touch stick, pointer look, and gamepads. Keys are
 // read through the player's bindings (`keys`, src/key-bindings.js) as actions.

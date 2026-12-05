@@ -1,17 +1,17 @@
-import { RIVER_HALF_WIDTH, basinRivers, plannedRiversInRegion } from './river-plan.js?v=pedals-3';
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=pedals-3';
-import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=pedals-3';
-import { createMinimap } from './minimap.js?v=pedals-3';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=pedals-3';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=pedals-3';
-import { ridgeRoadPlan } from './ridge-road.js?v=pedals-3';
-import { roadsideStopAt } from './roadside-sites.js?v=pedals-3';
-import { REGION_SIZE, regionAtWorld, reliefSettingName, worldAtRegion } from './terrain.js?v=pedals-3';
-import { stateAt, worldCities } from './world-definition.js?v=pedals-3';
+import { RIVER_HALF_WIDTH, basinRivers, plannedRiversInRegion } from './river-plan.js?v=worldmap-1';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=worldmap-1';
+import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=worldmap-1';
+import { createMinimap } from './minimap.js?v=worldmap-1';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=worldmap-1';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=worldmap-1';
+import { ridgeRoadPlan } from './ridge-road.js?v=worldmap-1';
+import { roadsideStopAt } from './roadside-sites.js?v=worldmap-1';
+import { REGION_SIZE, regionAtWorld, reliefSettingName, worldAtRegion } from './terrain.js?v=worldmap-1';
+import { stateAt, worldCities } from './world-definition.js?v=worldmap-1';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
-const RELIEF_WORKER = new URL('./map-worker.js?v=pedals-3', import.meta.url);
+const RELIEF_WORKER = new URL('./map-worker.js?v=worldmap-1', import.meta.url);
 // Relief tiles are built in a worker and kept, so panning back is instant.
 const MIN_LEVEL = -2;
 const MAX_LEVEL = 4;
@@ -53,7 +53,6 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
   const pointers = new Map();
   let dragged = false;
   const relief = createReliefTiles(seed, () => schedule());
-  const mapLines = new WeakMap();
   const cellKey = (u, v) => `${Math.floor(u)},${Math.floor(v)}`;
   const known = point => visited.has(cellKey(point.u, point.v));
   const galleryCity = cityGallerySite(definition);
@@ -175,13 +174,52 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
     });
   }
 
-  function drawReservoir(lake, px, py) {
-    context.beginPath();
-    reservoirOutline(lake, seed).forEach(({ u, v }, i) => {
-      if (i === 0) context.moveTo(px(u), py(v));
-      else context.lineTo(px(u), py(v));
+  // The map is drawn in world space, like the minimap, so the highways wind as they do in the
+  // game. Things planned in region space are warped once and kept.
+  const warpedPoints = new Map();
+  const warpedLines = new Map();
+  const outlines = new WeakMap();
+  const keep = (cache, key, build, limit) => {
+    let value = cache.get(key);
+    if (value) return value;
+    value = build();
+    if (cache.size >= limit) cache.delete(cache.keys().next().value);
+    cache.set(key, value);
+    return value;
+  };
+  const warped = (u, v) => keep(warpedPoints, `${u},${v}`, () => worldAtRegion(u, v, seed), 40000);
+  // A point in the world, whether it carries world coordinates or only region ones.
+  const at = point => point.x !== undefined ? point : warped(point.u, point.v);
+  // Straight lines of region space, sampled closely enough to show their bends at this zoom.
+  function regionLine(a, b, spacing) {
+    return keep(warpedLines, `${a.u},${a.v},${b.u},${b.v},${spacing}`, () => {
+      const steps = Math.max(1, Math.ceil(Math.hypot(b.u - a.u, b.v - a.v) / spacing));
+      return Array.from({ length: steps + 1 }, (_, i) =>
+        warped(a.u + (b.u - a.u) * i / steps, a.v + (b.v - a.v) * i / steps));
+    }, 30000);
+  }
+  function ring(owner, points) {
+    if (!outlines.has(owner)) outlines.set(owner, points().map(at));
+    return outlines.get(owner);
+  }
+  const stateRing = state => ring(state, () => {
+    const corners = [[state.left, state.top], [state.right, state.top], [state.right, state.bottom], [state.left, state.bottom]];
+    return corners.flatMap(([u, v], i) => {
+      const [nu, nv] = corners[(i + 1) % 4];
+      const steps = Math.max(1, Math.ceil(Math.hypot(nu - u, nv - v) * 4));
+      return Array.from({ length: steps }, (_, k) => ({ u: u + (nu - u) * k / steps, v: v + (nv - v) * k / steps }));
     });
-    context.closePath();
+  });
+  const screenX = x => canvas.clientWidth / 2 + (x - center.x) * zoom / REGION_SIZE;
+  const screenY = z => canvas.clientHeight / 2 + (z - center.z) * zoom / REGION_SIZE;
+  function trace(points, close = false) {
+    points.forEach(({ x, z }, i) => (i ? context.lineTo(screenX(x), screenY(z)) : context.moveTo(screenX(x), screenY(z))));
+    if (close) context.closePath();
+  }
+
+  function drawReservoir(lake) {
+    context.beginPath();
+    trace(ring(lake, () => reservoirOutline(lake, seed)), true);
     context.fillStyle = '#356869';
     context.fill();
     context.strokeStyle = '#528f92';
@@ -203,20 +241,29 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.fillStyle = '#212921';
     context.fillRect(0, 0, width, height);
-    const px = u => width / 2 + (u - center.u) * zoom;
-    const py = v => height / 2 + (v - center.v) * zoom;
-    const left = Math.floor(center.u - width / (2 * zoom));
-    const right = Math.ceil(center.u + width / (2 * zoom));
-    const top = Math.floor(center.v - height / (2 * zoom));
-    const bottom = Math.ceil(center.v + height / (2 * zoom));
+    // The view in map units (one region wide, unwarped), then the region cells that can reach it.
+    const viewLeft = center.x / REGION_SIZE - width / (2 * zoom);
+    const viewRight = center.x / REGION_SIZE + width / (2 * zoom);
+    const viewTop = center.z / REGION_SIZE - height / (2 * zoom);
+    const viewBottom = center.z / REGION_SIZE + height / (2 * zoom);
+    const left = Math.floor(viewLeft - 0.2);
+    const right = Math.ceil(viewRight + 0.2);
+    const top = Math.floor(viewTop - 0.2);
+    const bottom = Math.ceil(viewBottom + 0.2);
+    // Region lines bend by about 30 m every 400 m; that shows from about 100 px per region.
+    const spacing = zoom < 40 ? 1 : zoom < 100 ? 0.125 : 0.03125;
     hits = [];
     const inside = p => p.u >= left && p.u <= right && p.v >= top && p.v <= bottom;
-    relief.draw(context, zoom, px, py, center.u - width / (2 * zoom), center.v - height / (2 * zoom),
-      center.u + width / (2 * zoom), center.v + height / (2 * zoom));
+    relief.draw(context, zoom, U => screenX(U * REGION_SIZE), V => screenY(V * REGION_SIZE), viewLeft, viewTop, viewRight, viewBottom);
+    const highway = (u, v, acrossX) => regionLine({ u, v }, acrossX ? { u: u + 1, v } : { u, v: v + 1 }, spacing);
     if (zoom >= 18) {
       context.beginPath();
-      for (let u = left; u <= right; u++) { context.moveTo(px(u), 0); context.lineTo(px(u), height); }
-      for (let v = top; v <= bottom; v++) { context.moveTo(0, py(v)); context.lineTo(width, py(v)); }
+      for (let v = top; v <= bottom; v++) {
+        for (let u = left; u <= right; u++) {
+          if (u < right) trace(highway(u, v, true));
+          if (v < bottom) trace(highway(u, v, false));
+        }
+      }
       context.strokeStyle = colors.grid;
       context.lineWidth = 1;
       context.stroke();
@@ -233,10 +280,7 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
       const { minU, maxU, minV, maxV } = river.bounds;
       if (maxU < left || minU > right || maxV < top || minV > bottom) continue;
       context.beginPath();
-      for (const [i, { u, v }] of river.points.entries()) {
-        if (i) context.lineTo(px(u), py(v));
-        else context.moveTo(px(u), py(v));
-      }
+      trace(river.points);
       context.lineWidth = Math.max(1.5, 2 * RIVER_HALF_WIDTH * zoom / REGION_SIZE);
       context.strokeStyle = '#528f92';
       context.stroke();
@@ -244,15 +288,12 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
     context.beginPath();
     for (let v = top; v <= bottom; v++) {
       for (let u = left; u <= right; u++) {
-        if (u < right && mosaicRoadOpen(u + 0.5, v, true, seed)) {
-          context.moveTo(px(u), py(v)); context.lineTo(px(u + 1), py(v));
-        }
-        if (v < bottom && mosaicRoadOpen(u, v + 0.5, false, seed)) {
-          context.moveTo(px(u), py(v)); context.lineTo(px(u), py(v + 1));
-        }
+        if (u < right && mosaicRoadOpen(u + 0.5, v, true, seed)) trace(highway(u, v, true));
+        if (v < bottom && mosaicRoadOpen(u, v + 0.5, false, seed)) trace(highway(u, v, false));
       }
     }
     context.lineWidth = zoom >= 45 ? 1.6 : 0.9;
+    context.lineJoin = 'round';
     context.strokeStyle = colors.road;
     context.stroke();
     // City streets and the roads that join them to the highways, drawn to width when zoomed in.
@@ -263,19 +304,11 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
         // A town spans the highway between cells, so cull by its reach rather than by its cell.
         const reach = city.shelf.edge / REGION_SIZE + 0.05;
         if (city.u - reach > right || city.u + reach < left || city.v - reach > bottom || city.v + reach < top) continue;
-        // Streets are straight in the world, so they bend slightly on the map: draw them in pieces.
-        if (!mapLines.has(city)) mapLines.set(city, city.streets.map(street => {
-          const pieces = Math.max(1, Math.ceil(Math.hypot(street.x1 - street.x0, street.z1 - street.z0) / 40));
-          return {
-            width: street.width, minor: street.kind === 'street',
-            points: Array.from({ length: pieces + 1 }, (_, i) => regionAtWorld(
-              street.x0 + (street.x1 - street.x0) * i / pieces, street.z0 + (street.z1 - street.z0) * i / pieces, seed)),
-          };
-        }));
-        for (const { width, minor, points } of mapLines.get(city)) {
+        for (const street of city.streets) {
           context.beginPath();
-          points.forEach(({ u, v }, i) => (i ? context.lineTo(px(u), py(v)) : context.moveTo(px(u), py(v))));
-          context.lineWidth = Math.max(minor ? 0.7 : 1.1, width / REGION_SIZE * zoom);
+          context.moveTo(screenX(street.x0), screenY(street.z0));
+          context.lineTo(screenX(street.x1), screenY(street.z1));
+          context.lineWidth = Math.max(street.kind === 'street' ? 0.7 : 1.1, street.width / REGION_SIZE * zoom);
           context.stroke();
         }
       }
@@ -286,12 +319,8 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
       for (let dx = Math.floor(left / DISTRICT_SIZE); dx <= Math.floor(right / DISTRICT_SIZE); dx++) {
         const { lake, massif, traverse } = mosaicDistrictAt(dx, dz, seed);
         if (traverse) {
-          const { points } = ridgeRoadPlan(traverse, seed);
           context.beginPath();
-          for (const [i, { u, v }] of points.entries()) {
-            if (i) context.lineTo(px(u), py(v));
-            else context.moveTo(px(u), py(v));
-          }
+          trace(ridgeRoadPlan(traverse, seed).points);
           context.strokeStyle = colors.road;
           context.lineWidth = zoom >= 45 ? 1.6 : 0.9;
           context.stroke();
@@ -299,9 +328,9 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
         for (const water of [lake, massif?.summitLake]) {
           if (!water || water.u + water.radiusU < left || water.u - water.radiusU > right ||
               water.v + water.radiusV < top || water.v - water.radiusV > bottom) continue;
-          drawReservoir(water, px, py);
+          drawReservoir(water);
           const name = water === massif?.summitLake ? 'Summit lake' : known(water) ? 'Discovered reservoir' : 'Reservoir';
-          hits.push({ ...water, name, type: 'water' });
+          hits.push({ ...water, ...warped(water.u, water.v), name, type: 'water' });
         }
         if (zoom >= 67 && districtVisited(dx, dz)) {
           const stop = roadsideStopAt(dx, dz, seed, definition);
@@ -315,21 +344,23 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
       if (state.right < left || state.left > right || state.bottom < top || state.top > bottom) continue;
       // A light wash inside, then a dark casing under a bright dashed line, so the border reads
       // over both pale flats and dark mountains.
-      const box = [px(state.left), py(state.top), (state.right - state.left) * zoom, (state.bottom - state.top) * zoom];
+      const outline = stateRing(state);
+      context.beginPath();
+      trace(outline, true);
       context.fillStyle = 'rgba(255, 214, 140, 0.08)';
-      context.fillRect(...box);
+      context.fill();
       context.lineWidth = 5;
       context.strokeStyle = 'rgba(30, 22, 12, 0.75)';
-      context.strokeRect(...box);
+      context.stroke();
       context.lineWidth = 2.5;
       context.strokeStyle = '#ffd27a';
       context.setLineDash([9, 4]);
-      context.strokeRect(...box);
+      context.stroke();
       context.setLineDash([]);
       if (zoom >= 20) {
         context.font = 'bold 13px system-ui';
         context.fillStyle = '#f0ca88';
-        context.fillText(state.name, px(state.left) + 6, py(state.top) + 17);
+        context.fillText(state.name, screenX(outline[0].x) + 6, screenY(outline[0].z) + 17);
       }
     }
     if (definition.railway) {
@@ -340,8 +371,8 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
           const a = points[i - 1], b = points[i];
           if (Boolean(a.bore && a.s >= a.bore.start && b.s <= a.bore.end) !== underground) continue;
           if (!inside(a) && !inside(b)) continue;
-          context.moveTo(px(a.u), py(a.v));
-          context.lineTo(px(b.u), py(b.v));
+          context.moveTo(screenX(a.x), screenY(a.z));
+          context.lineTo(screenX(b.x), screenY(b.z));
         }
         context.strokeStyle = underground ? '#806b61' : '#e39b7b';
         context.lineWidth = underground ? 1.35 : 2.1;
@@ -349,7 +380,7 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
       }
       for (const station of stations) {
         if (!inside(station)) continue;
-        const x = px(station.u), y = py(station.v);
+        const x = screenX(station.x), y = screenY(station.z);
         context.fillStyle = '#412d29';
         context.fillRect(x - 5, y - 5, 10, 10);
         context.fillStyle = '#eeaf8d';
@@ -362,10 +393,8 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
     }
     if (route?.length) {
       context.beginPath();
-      route.forEach(({ u, v }, i) => {
-        if (i === 0) context.moveTo(px(u), py(v));
-        else context.lineTo(px(u), py(v));
-      });
+      for (let i = 1; i < route.length; i++) trace(regionLine(route[i - 1], route[i], 0.03125));
+      if (route.length === 1) trace([at(route[0])]);
       context.strokeStyle = '#4a371e';
       context.lineWidth = 7;
       context.stroke();
@@ -374,23 +403,26 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
       context.stroke();
       const end = route.at(-1);
       if (Math.hypot(end.u - waypoint.u, end.v - waypoint.v) > 0.012) {
+        const last = at(end);
         context.beginPath();
-        context.moveTo(px(end.u), py(end.v));
-        context.lineTo(px(waypoint.u), py(waypoint.v));
+        context.moveTo(screenX(last.x), screenY(last.z));
+        context.lineTo(screenX(waypoint.x), screenY(waypoint.z));
         context.setLineDash([4, 4]);
         context.lineWidth = 2;
         context.stroke();
         context.setLineDash([]);
       }
     }
+    context.lineJoin = 'miter';
     // Larger places are labelled first. Each label tries four spots round its marker and is left
     // out where it would cover one already placed, so neighbouring names never run together.
     const rank = target => target.type === 'station' ? 1 : target.type !== 'city' ? 3 : { city: 0, town: 1, hamlet: 2 }[target.profile.size];
     const placed = [];
     context.font = '12px system-ui';
     for (const target of hits.filter(target => target.type !== 'water').sort((a, b) => rank(a) - rank(b))) {
-      const x = px(target.u);
-      const y = py(target.v);
+      const point = at(target);
+      const x = screenX(point.x);
+      const y = screenY(point.z);
       context.fillStyle = colors[target.type];
       const size = target.type !== 'city' ? 5 : { city: 9, town: 7, hamlet: 5 }[target.profile.size];
       context.fillRect(x - size / 2, y - size / 2, size, size);
@@ -413,11 +445,11 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
       context.strokeStyle = '#e36958';
       context.lineWidth = 2;
       context.beginPath();
-      context.arc(px(waypoint.u), py(waypoint.v), 10, 0, Math.PI * 2);
+      context.arc(screenX(waypoint.x), screenY(waypoint.z), 10, 0, Math.PI * 2);
       context.stroke();
     }
     context.save();
-    context.translate(px(marker.u), py(marker.v));
+    context.translate(screenX(marker.x), screenY(marker.z));
     context.rotate(-marker.yaw);
     context.fillStyle = '#f9efc9';
     context.strokeStyle = '#242622';
@@ -437,8 +469,8 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
 
   function zoomAt(factor, x = canvas.clientWidth / 2, y = canvas.clientHeight / 2) {
     const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * factor));
-    center.u += (x - canvas.clientWidth / 2) * (1 / zoom - 1 / next);
-    center.v += (y - canvas.clientHeight / 2) * (1 / zoom - 1 / next);
+    center.x += (x - canvas.clientWidth / 2) * (1 / zoom - 1 / next) * REGION_SIZE;
+    center.z += (y - canvas.clientHeight / 2) * (1 / zoom - 1 / next) * REGION_SIZE;
     zoom = next;
     schedule();
   }
@@ -448,7 +480,7 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
     const right = Math.max(...states.map(state => state.right));
     const top = Math.min(...states.map(state => state.top));
     const bottom = Math.max(...states.map(state => state.bottom));
-    center = { u: (left + right) / 2, v: (top + bottom) / 2 };
+    center = { x: (left + right) / 2 * REGION_SIZE, z: (top + bottom) / 2 * REGION_SIZE };
     zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, (canvas.clientWidth - 34) / (right - left),
       (canvas.clientHeight - 34) / (bottom - top)));
     schedule();
@@ -477,8 +509,8 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
       if (before > 5 && after > 5) zoomAt(before / after, (next.x + other.x) / 2, (next.y + other.y) / 2);
     } else {
       if (gap(old, next) > 2) dragged = true;
-      center.u -= (next.x - old.x) / zoom;
-      center.v -= (next.y - old.y) / zoom;
+      center.x -= (next.x - old.x) / zoom * REGION_SIZE;
+      center.z -= (next.y - old.y) / zoom * REGION_SIZE;
       schedule();
     }
     pointers.set(event.pointerId, next);
@@ -487,9 +519,12 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
     pointers.delete(event.pointerId);
     if (dragged) return;
     const { x, y } = position(event);
-    const u = center.u + (x - canvas.clientWidth / 2) / zoom;
-    const v = center.v + (y - canvas.clientHeight / 2) / zoom;
-    const target = hits.find(p => Math.hypot(p.u - u, p.v - v) * zoom < (p.type === 'water' ? zoom * 0.2 : 13));
+    const target = hits.find(p => {
+      const point = at(p);
+      return Math.hypot(screenX(point.x) - x, screenY(point.z) - y) < (p.type === 'water' ? zoom * 0.2 : 13);
+    });
+    const { u, v } = regionAtWorld(center.x + (x - canvas.clientWidth / 2) / zoom * REGION_SIZE,
+      center.z + (y - canvas.clientHeight / 2) / zoom * REGION_SIZE, seed);
     setWaypoint(target ?? { u, v, name: 'Waypoint' });
   });
   for (const event of ['lostpointercapture', 'pointercancel']) {
@@ -505,15 +540,15 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
     const step = directions[event.key];
     if (!step) return;
     event.preventDefault();
-    center.u += step[0] * 60 / zoom;
-    center.v += step[1] * 60 / zoom;
+    center.x += step[0] * 60 / zoom * REGION_SIZE;
+    center.z += step[1] * 60 / zoom * REGION_SIZE;
     schedule();
   });
   document.querySelector('#map-minus').addEventListener('click', () => zoomAt(1 / 1.35));
   document.querySelector('#map-plus').addEventListener('click', () => zoomAt(1.35));
   function centerOnPlayer() {
     updatePlayer();
-    center = { ...marker };
+    center = { x: marker.x, z: marker.z };
     schedule();
   }
 
@@ -522,7 +557,7 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
   destinations.addEventListener('change', () => {
     const city = [...worldCities(definition), ...(definition.railway?.stations ?? [])].find(site => site.id === destinations.value);
     if (city) {
-      center = { u: city.u, v: city.v };
+      center = { x: city.x, z: city.z };
       setWaypoint({ ...city, name: cityName(city) });
     } else setWaypoint(null);
   });
@@ -541,8 +576,8 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
       const x = pad.moveX || pad.lookX;
       const y = pad.moveZ || pad.lookY;
       if (x || y) {
-        center.u += x * delta * 480 / zoom;
-        center.v += y * delta * 480 / zoom;
+        center.x += x * delta * 480 / zoom * REGION_SIZE;
+        center.z += y * delta * 480 / zoom * REGION_SIZE;
         schedule();
       }
       if (pad.mapZoom) zoomAt(Math.exp(pad.mapZoom * delta * 1.9));

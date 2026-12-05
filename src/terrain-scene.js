@@ -1,16 +1,16 @@
-import { railwaySupport } from './railway-layout.js?v=pedals-3';
-import { bridgeDeckHeight, bridgeDecksForChunk, riverBridgesInRegion } from './river-bridge.js?v=pedals-3';
-import { galleryPropColliders } from './city-gallery.js?v=pedals-3';
-import { createCityStreet } from './city-street.js?v=pedals-3';
+import { railwaySupport } from './railway-layout.js?v=worldmap-1';
+import { bridgeDeckHeight, bridgeDecksForChunk, riverBridgesInRegion } from './river-bridge.js?v=worldmap-1';
+import { galleryPropColliders } from './city-gallery.js?v=worldmap-1';
+import { createCityStreet } from './city-street.js?v=worldmap-1';
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=pedals-3';
-import { roadsideColliders, sitePoint } from './roadside-sites.js?v=pedals-3';
-import { createTownBatches } from './town-batches.js?v=pedals-3';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, REGION_SIZE, coarseIndices, heightAt, indices, meshHeight, regionAtWorld } from './terrain.js?v=pedals-3';
-import { ChunkStream } from './stream.js?v=pedals-3';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=pedals-3';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=worldmap-1';
+import { roadsideColliders, sitePoint } from './roadside-sites.js?v=worldmap-1';
+import { createTownBatches } from './town-batches.js?v=worldmap-1';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, REGION_SIZE, coarseIndices, heightAt, indices, meshHeight, regionAtWorld } from './terrain.js?v=worldmap-1';
+import { ChunkStream } from './stream.js?v=worldmap-1';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=worldmap-1';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=pedals-3', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=worldmap-1', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.
