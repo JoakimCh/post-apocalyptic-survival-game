@@ -1,27 +1,11 @@
-# Project workflows
+# A guide for AI agents working on this project
 
-When the user mentions the **self-improvement loop** or sends a game screenshot or explorer link for graphics feedback, follow [Graphics self-improvement loop](docs/graphics-self-improvement.md). Capture your own views when needed. You may make visual improvements on your own judgment and report them afterwards. Ask first only when a change would make the graphics worse somewhere or cost performance through heavy or unnecessary work.
+If not in your context then read README.md.
 
-# Tests serve the game, not the other way round
+This is a public AGENTS.md file which is bound to our repository. Treat this as what most agents should need to know, but which shouldn't clutter the README.md. Feel free to improve the contents of this file if something useful or important is missing. But keep work logs, research, discoveries and most other documentation tidy under our docs folder.
 
-The tests in `test/` record what the game did when they were written. They guard against accidental breakage. They are not requirements. When an improvement makes a test's expectation out of date, rewrite the test to describe the new behaviour, or remove it if it no longer checks anything useful. Do not weaken a design or work around it to keep an old assertion passing.
+LOCAL-AGENTS.md is private and workspace / environment specific, you and your human supervisor can keep personalized instructions and local knowledge there.
 
-Before changing a failing test, check whether it caught a real problem. A peak that stopped standing above the road was a bug in the change, not in the test. When you do rewrite or remove a test, say so in the commit message and in your report, with the reason.
+To maintain an overview over the work you and others have done we maintain a docs/work-log directory with YYYY-MM-DD-HH-MM.md (Zulu time) files documenting summaries of what the human wanted us to work on and what we did.
 
-# Test pages
-
-To check one part of the game without loading the world, write a small HTML page at the repository root (such as `.marks-harness.html`) that imports the `src/` modules it needs with the current cache tag and renders a simple scene: a plane of road beside sand for tyre marks, the survivor model alone for clothing, a flat strip for car physics. List it in `.git/info/exclude`, open it with Playwright through the local server, and delete it when done. Car physics can also be measured in Node alone with `createRapierDrive` on a flattened chunk, as the driving tests do.
-
-# The menu is a developer console for now
-
-The game is an unreleased development build, so the menu works as a developer console. The **Graphics** tab may hold many settings: quality options, benchmarks and diagnostics. Keep it organised, with related settings grouped under clear headings, and short labels that say what each option costs. A simpler menu for players comes later and is not needed yet. When that work starts, the idea is presets such as Fast / Balanced / Rich, with the individual options moved to an advanced section.
-
-# Module cache tag
-
-Every relative import in `src/` and the `main.js` script and `style.css` link in `index.html` share one `?v=` cache tag, such as `?v=docs-1`. When you change any module, bump the tag everywhere at once so browsers fetch the new files together:
-
-```sh
-sed -i -E "s#\?v=docs-1'#?v=NEW-TAG'#g" src/*.js && sed -i -E 's#(main\.js|style\.css)\?v=[a-z0-9-]+#\1?v=NEW-TAG#' index.html
-```
-
-`test/module-urls.test.js` fails if the tags drift apart, which would otherwise make the browser load a module twice.
+Serve both versions from the same web-root. Keep browser imports and asset URLs relative so the games also work under the repository prefix on GitHub Pages. Keep modules used by both versions in `web-root/shared/` and keep Node tests under `tests/`. From the repository root, run `npm ci` and `node --test` to check both versions.

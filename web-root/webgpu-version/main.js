@@ -1,0 +1,538 @@
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-20-frame-trace';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-20-frame-trace';
+import { RefinementMotion } from './refinement-motion.js?v=native-20-frame-trace';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-20-frame-trace';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-20-frame-trace';
+import { TerrainMorph } from './terrain-morph.js?v=native-20-frame-trace';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-20-frame-trace';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-20-frame-trace';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-20-frame-trace';
+import { TerrainStream } from './stream.js?v=native-20-frame-trace';
+import { HorizonStream } from './horizon.js?v=native-20-frame-trace';
+import { setupInput, touchFlightMultiplier } from './input.js?v=native-20-frame-trace';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=rails-1';
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const seedParam = Number(params.get('seed'));
+const seed = params.has('seed') && Number.isInteger(seedParam) ? seedParam | 0 : FLIGHT_REFERENCE_SEED;
+const profileGpu = params.get('profileGpu') === '1';
+const profileFrames = params.get('profileFrames') === '1';
+const preserveHorizonLowlands = params.get('horizonLowland') === '1';
+const riverMode = params.get('river');
+const ribbon = seed === RIBBON_SEED && (riverMode === 'ribbon' || riverMode === 'flat');
+const canvas = $('world');
+const hud = $('hud');
+const dialog = $('result');
+const build = new URL(import.meta.url).searchParams.get('v') ?? 'local';
+$('build').textContent = build.replace(/^native-/, 'Build ');
+
+const tabs = [...$('menu').querySelectorAll('[role="tab"]')];
+function showPanel(selected) {
+  for (const tab of tabs) {
+    const active = tab === selected;
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+    $(tab.getAttribute('aria-controls')).hidden = !active;
+  }
+}
+for (const tab of tabs) {
+  tab.addEventListener('click', () => showPanel(tab));
+  tab.addEventListener('keydown', event => {
+    const index = tabs.indexOf(tab);
+    const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: tabs.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const selected = tabs[(next + tabs.length) % tabs.length];
+    showPanel(selected);
+    selected.focus();
+  });
+}
+
+const graphics = ['distance', 'horizon', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'refinementPriority', 'surface', 'roadDetail', 'groundTexture', 'props', 'propStorage', 'propDetail', 'shadows', 'benchmarkRoute'];
+const controls = [...graphics, 'hour'];
+const sliders = new Map([...document.querySelectorAll('[data-metres], [data-stops]')]
+  .map(control => [control.id, (control.dataset.metres ?? control.dataset.stops).split(' ')]));
+const controlValue = id => sliders.get(id)?.[$(id).value] ?? $(id).value;
+const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+function sliderLabel(id) {
+  const labels = $(id).dataset.labels;
+  if (labels) return labels.split('|')[$(id).value];
+  const metres = Number(controlValue(id));
+  if (metres === 0) return 'Off';
+  return metres >= 1000 && metres % 1000 === 0 ? `${number.format(metres / 1000)} km` : `${number.format(metres)} m`;
+}
+function updateLabel(id) {
+  const text = sliderLabel(id);
+  $(id + '-value').textContent = text;
+  $(id).setAttribute('aria-valuetext', text);
+}
+const graphicsKey = 'wasteland-native-graphics-v1';
+let preferences = {};
+try {
+  const saved = JSON.parse(localStorage.getItem(graphicsKey));
+  if (saved && typeof saved === 'object' && !Array.isArray(saved)) preferences = saved;
+} catch {
+  // The game can still use defaults and link parameters if browser storage is blocked.
+}
+// Read the endpoints from earlier builds when the new range is unspecified.
+const legacy = (key, fallback) => {
+  for (const raw of [params.get(key), preferences[key]]) {
+    if (raw != null && Number(raw) > 0 && Number.isFinite(Number(raw))) return Number(raw);
+  }
+  return fallback;
+};
+const oldCutoffs = terrainLodDistances(legacy('detail', 0.57),
+  Object.fromEntries(LOD_TILE_SIZES.map(size => [size, legacy('lod' + size, 0)])));
+const oldEndpoints = { lodNear: oldCutoffs[64], lodFar: oldCutoffs[512] };
+const normalizeDistance = (control, value) => Math.max(Number(control.min), Math.min(Number(control.max), Math.round(value)));
+for (const id of graphics) {
+  const control = $(id);
+  if (control.type === 'number') {
+    const valid = value => value != null && String(value).trim() !== '' && Number.isFinite(Number(value));
+    // A legacy URL should still restore its own view ahead of local preferences.
+    const urlHasLegacy = params.has('detail') || params.has(id === 'lodNear' ? 'lod64' : 'lod512');
+    const candidates = [params.get(id), urlHasLegacy ? oldEndpoints[id] : preferences[id], oldEndpoints[id]];
+    control.value = normalizeDistance(control, candidates.find(valid));
+    continue;
+  }
+  const stops = sliders.get(id);
+  const choices = stops ?? [...control.options].map(option => option.value);
+  const choice = [params.get(id), preferences[id]].find(value => choices.includes(value));
+  if (choice !== undefined) control.value = stops ? String(stops.indexOf(choice)) : choice;
+  if (stops) {
+    updateLabel(id);
+    control.addEventListener('input', () => updateLabel(id));
+  }
+}
+if (params.has('hour')) $('hour').value = params.get('hour');
+$('seed').value = seed;
+$('seed').addEventListener('change', () => {
+  const url = new URL(location.href);
+  url.search = '';
+  url.searchParams.set('seed', String(Number($('seed').value) | 0));
+  for (const id of controls) url.searchParams.set(id, controlValue(id));
+  location.assign(url);
+});
+
+const setError = message => {
+  if (!$('error').hidden) return;
+  if (dialog.open) {
+    finish();
+    dialog.close();
+  }
+  $('error-message').textContent = message;
+  $('error').hidden = false;
+  hud.textContent = 'Native WebGPU paused';
+};
+const getNumber = (key, fallback) => params.has(key) && Number.isFinite(Number(params.get(key)))
+  ? Math.max(-1000000, Math.min(1000000, Number(params.get(key)))) : fallback;
+const view = {
+  x: getNumber('x', 0), z: getNumber('z', 0), y: getNumber('y', 0),
+  yaw: getNumber('yaw', 0.4), pitch: Math.max(-1.45, Math.min(1.45, getNumber('pitch', -0.20))),
+};
+const numericOptions = new Set(['lodNear', 'lodFar', 'lodSteps', 'distance', 'horizon', 'objects', 'scale', 'hour', 'roadDetail', 'groundTexture', 'propDetail']);
+const optionValue = id => numericOptions.has(id) ? Number(controlValue(id)) : controlValue(id);
+const options = {};
+function syncControls() {
+  for (const id of controls) options[id] = optionValue(id);
+  options.lodFar = Math.max(options.lodNear, options.lodFar);
+  $('lodFar').value = options.lodFar;
+  options.lodDistances = terrainLodRange(options.lodNear, options.lodFar, options.lodSteps);
+  const bands = new Map();
+  for (const size of LOD_TILE_SIZES) bands.set(options.lodDistances[size], size);
+  $('lodFar').disabled = options.lodSteps === 0;
+  $('lod-summary').textContent = [...bands].reverse()
+    .map(([metres, size]) => `${number.format(metres)} m → ${size} m tiles`).join(' · ');
+
+  $('groundTexture').disabled = $('roadDetail').disabled = options.surface !== 'textured';
+  $('propDetail').disabled = options.props !== 'detailed';
+}
+syncControls();
+$('hour').addEventListener('input', syncControls);
+for (const id of graphics) {
+  const control = $(id);
+  $(id).addEventListener(sliders.has(id) || control.type === 'number' ? 'change' : 'input', () => {
+    if (control.type === 'number') {
+      control.value = control.value === '' ? options[id] : normalizeDistance(control, control.value);
+    }
+    syncControls();
+    const choice = controlValue(id);
+    preferences[id] = choice;
+    try {
+      localStorage.setItem(graphicsKey, JSON.stringify(preferences));
+    } catch {}
+    const url = new URL(location.href);
+    const legacyEndpoint = id === 'lodNear' ? 'lod64' : id === 'lodFar' ? 'lod512' : null;
+    if (url.searchParams.has(id) || (legacyEndpoint && (url.searchParams.has(legacyEndpoint) || url.searchParams.has('detail')))) {
+      url.searchParams.set(id, choice);
+      history.replaceState(history.state, '', url);
+    }
+  });
+}
+
+const refinementMotion = new RefinementMotion();
+const pollInput = setupInput(canvas, $('stick'), $('rise'), $('sink'));
+let flying = true;
+let flightGround = null;
+let reachedGround = params.has('y');
+let initialized = false;
+let metadata;
+let benchmark;
+let lastMetrics;
+const move = (x, z, yaw = 0.4, pitch = -0.20) => {
+  Object.assign(view, { x, y: 0, z, yaw, pitch });
+  reachedGround = false;
+  flightGround = null;
+  refinementMotion.reset();
+  $('menu').open = false;
+};
+
+function toggleWalk() {
+  flying = !flying;
+  $('walk').textContent = flying ? 'Walk' : 'Fly';
+}
+$('walk').addEventListener('click', () => {
+  toggleWalk();
+  $('menu').open = false;
+  canvas.focus({ preventScroll: true });
+});
+$('home').addEventListener('click', () => { if (metadata) move(metadata.home.x, metadata.home.z); });
+$('city').addEventListener('click', () => { if (metadata?.city) move(metadata.city.x, metadata.city.z); });
+$('share').addEventListener('click', async () => {
+  const url = new URL(location.href);
+  url.searchParams.set('seed', seed);
+  controls.forEach(id => url.searchParams.set(id, controlValue(id)));
+  Object.entries(view).forEach(([key, value]) => url.searchParams.set(key, value.toFixed(4)));
+  try {
+    await navigator.clipboard.writeText(url.href);
+    $('share').textContent = 'Link copied';
+  } catch {
+    hud.textContent = url.href;
+  }
+});
+
+function begin(kind) {
+  if (!lastMetrics || !metadata || benchmark) return;
+  const started = performance.now();
+  const route = kind === 'flight' ? flightRoute(options.benchmarkRoute, metadata) : null;
+  const previous = { ...view };
+  const settings = {
+    route: route?.name ?? 'Stationary view',
+    riverSurface: ribbon ? riverMode : 'terrain-grid',
+    horizonLowlands: preserveHorizonLowlands,
+    experiment: build.replace(/^native-/, 'native-webgpu-'), renderer: 'native-webgpu',
+    adapter: lastMetrics.adapterMode, seed, time: kind === 'flight' ? 12 : options.hour,
+    terrainMetres: options.distance, mountainHorizonMetres: options.horizon, objectMetres: options.objects,
+    terrainLodMetres: options.lodDistances,
+    lodNearMetres: options.lodNear, lodFarMetres: options.lodFar,
+    lodIntermediateLevels: options.lodSteps, refinementPriority: options.refinementPriority, smoothLodTransitions: options.lodSmooth === 'on',
+    surface: options.surface,
+    roadDetailMetres: options.surface === 'textured' ? options.roadDetail : 0,
+    groundTextureMetres: options.surface === 'textured' ? options.groundTexture : 0,
+    props: options.props, propStorage: options.propStorage, detailedObjectMetres: options.props === 'detailed' ? options.propDetail : 0,
+    contactShadows: options.shadows === 'on',
+    renderSize: [lastMetrics.width, lastMetrics.height], pixelRatio: options.scale,
+    antialias: false, browser: navigator.userAgent,
+  };
+  if (route) {
+    settings.flightPathMetres = Math.round(Math.hypot(route.to.x - route.from.x, route.to.z - route.from.z));
+    if (route.altitude !== undefined && seed === FLIGHT_REFERENCE_SEED) settings.flightAltitudeMetres = route.altitude;
+  }
+  benchmark = {
+    kind, previous, route, settings, started, run: null, coverageSince: null,
+    trace: profileFrames ? createBenchmarkTrace() : null,
+    visibleDetailSamples: [], refinementModeFrames: { nearby: 0, viewAhead: 0 }, refinementModeSwitches: 0,
+    submit: [], gpuRender: [], propPreparation: [], terrainPreparation: [], terrainEdge: [], terrainVisibility: [], terrainInstances: [], propFallbackFrames: 0, tiles: 0, props: 0, detailFrames: 0, nearDetailFrames: 0, peakRefinementQueue: 0, horizonMissingFrames: 0,
+  };
+  $('menu').open = false;
+  refinementMotion.reset();
+  $('result-status').textContent = 'Loading terrain for the benchmark…';
+  $('report').hidden = $('copy').hidden = true;
+  $('close').textContent = 'Stop';
+  dialog.showModal();
+}
+$('flight').addEventListener('click', () => begin('flight'));
+$('still').addEventListener('click', () => begin('still'));
+
+function finish(report) {
+  if (!benchmark) return;
+  benchmark.trace?.stop();
+  Object.assign(view, benchmark.previous);
+  flightGround = null;
+  refinementMotion.reset();
+  benchmark = null;
+  if (report) {
+    $('report').value = JSON.stringify(report, null, 2);
+    $('report').hidden = $('copy').hidden = false;
+    $('copy').textContent = 'Copy report';
+    $('result-status').textContent = `${report.averageFps} FPS average · ${report.frameTimeMs.p95} ms p95 frame time`;
+  }
+  $('close').textContent = 'Close';
+}
+dialog.addEventListener('cancel', () => finish());
+$('close').addEventListener('click', () => { finish(); dialog.close(); });
+$('copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('report').value);
+    $('copy').textContent = 'Report copied';
+  } catch {
+    $('report').select();
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && benchmark) {
+    finish();
+    $('result-status').textContent = 'Benchmark stopped when the page went into the background.';
+  }
+});
+
+try {
+  const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
+  if (ribbon) {
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-20-frame-trace', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }) => {
+      renderer.uploadRiver(data);
+      worker.terminate();
+    };
+    worker.onerror = event => setError(event.message);
+    worker.postMessage(seed);
+  }
+  const stream = new TerrainStream(renderer, seed, setError, undefined, ribbon);
+  const horizon = new HorizonStream(seed, renderer.uploadHorizon, preserveHorizonLowlands);
+  const terrainMorph = new TerrainMorph();
+  let previousTime = 0;
+  let hudStart = performance.now();
+  let frameCount = 0;
+
+  function frame(now) {
+    if (!$('error').hidden) return;
+    requestAnimationFrame(frame);
+    if (!stream.metadata) {
+      hud.textContent = 'Planning the world…';
+      return;
+    }
+    if (!initialized) {
+      metadata = stream.metadata;
+      if (!params.has('x') || !params.has('z')) {
+        const { home } = metadata;
+        if (!params.has('x')) view.x = home.x;
+        if (!params.has('z')) view.z = home.z;
+      }
+      $('city').disabled = !metadata.city;
+      if (metadata.city) $('city').textContent = `Go to ${metadata.city.name}`;
+      initialized = true;
+    }
+    const capture = benchmark;
+    const tracing = capture?.trace && capture.run?.flightStarted != null;
+    const frameCpuStart = tracing ? performance.now() : 0;
+    const previousRaf = previousTime || now;
+    const elapsed = Math.max(0, (now - previousRaf) / 1000);
+    const dt = Math.min(0.05, elapsed);
+    previousTime = now;
+    const beforeX = view.x, beforeZ = view.z;
+    const moveInput = pollInput();
+    if (capture?.kind === 'flight') {
+      const { run, route } = capture;
+      const { from, to, altitude, pitch } = route;
+      const p = run?.progress(now) ?? 0;
+      view.x = from.x + (to.x - from.x) * p;
+      view.z = from.z + (to.z - from.z) * p;
+      view.yaw = Math.atan2(from.x - to.x, from.z - to.z);
+      view.pitch = pitch;
+      if (altitude !== undefined) view.y = altitude;
+    } else if (!capture && !$('menu').open && !dialog.open) {
+      if (moveInput.toggle) toggleWalk();
+      view.yaw -= moveInput.lookX * 0.004 + moveInput.padX * dt * 2.2;
+      view.pitch = Math.max(-1.45, Math.min(1.45, view.pitch - moveInput.lookY * 0.004 - moveInput.padY * dt * 2));
+      const speed = (flying ? (moveInput.fast ? 210 : 62) : (moveInput.fast ? 9 : 5)) * dt;
+      const length = Math.max(1, Math.hypot(moveInput.x, moveInput.z));
+      const boost = flying && flightGround !== null ? touchFlightMultiplier(view.y - flightGround) - 1 : 0;
+      const dx = moveInput.x + moveInput.touchX * boost;
+      const dz = moveInput.z + moveInput.touchZ * boost;
+      const basis = cameraBasis(view.yaw, 0);
+      const nextX = view.x + (basis.right[0] * dx - basis.forward[0] * dz) * speed / length;
+      const nextZ = view.z + (basis.right[2] * dx - basis.forward[2] * dz) * speed / length;
+      if (flying || stream.canWalk(nextX, view.z)) view.x = nextX;
+      if (flying || stream.canWalk(view.x, nextZ)) view.z = nextZ;
+      if (flying) view.y += moveInput.y * speed;
+    }
+
+    const horizontalScale = lastMetrics ? lastMetrics.width / lastMetrics.height / FOCAL : 1;
+    const look = { ...view, fx: -Math.sin(view.yaw), fz: -Math.cos(view.yaw), horizontalScale };
+    let refinementPriority = options.refinementPriority;
+    if (refinementPriority === 'auto') {
+      const moves = capture ? capture.kind === 'flight' && capture.run?.flightStarted != null : flying;
+      const ahead = moves && refinementMotion.update(view.x - beforeX, view.z - beforeZ, capture ? elapsed : dt);
+      refinementPriority = ahead ? 'view-ahead' : 'nearby';
+      if (ahead) {
+        look.aheadX = refinementMotion.x;
+        look.aheadZ = refinementMotion.z;
+      } else if (!moves) refinementMotion.reset();
+    } else {
+      refinementMotion.reset();
+    }
+    const streamStart = tracing ? performance.now() : 0;
+    const plan = stream.update(look, options.distance, options.lodDistances, capture?.kind !== 'still', refinementPriority);
+    const streamMs = tracing ? performance.now() - streamStart : 0;
+    const transitions = terrainMorph.update(plan, now / 1000, options.lodSmooth === 'on');
+    const underfoot = stream.tileAt(view.x, view.z);
+    const ground = underfoot ? terrainMorph.heightAt(underfoot, view.x, view.z, now / 1000) : null;
+    flightGround = ground;
+    if (ground !== null) {
+      if (capture?.kind === 'flight') {
+        if (capture.route.altitude === undefined) {
+          const target = ground + 48;
+          view.y = capture.run?.flightStarted == null ? target : view.y + (target - view.y) * Math.min(1, dt * 12);
+        } else if (seed !== FLIGHT_REFERENCE_SEED) {
+          // The fixed-altitude course was surveyed on the reference seed.
+          view.y = Math.max(view.y, ground + 48);
+        }
+      } else if (!capture) {
+        if (!reachedGround) view.y = ground + (flying ? 48 : 1.8);
+        if (!flying) view.y = ground + 1.8;
+        else view.y = Math.max(view.y, ground + 1.8);
+      } else if (!reachedGround) {
+        view.y = ground + (flying ? 48 : 1.8);
+        capture.previous.y = view.y;
+      }
+      reachedGround = true;
+    }
+
+    const renderOptions = { ...options, hour: capture?.settings.time ?? options.hour };
+    const mountainWindow = horizon.update(view, options.horizon, ground !== null && plan.gaps === 0);
+    let metrics;
+    try {
+      const timingToken = capture?.run?.flightStarted != null ? capture.started : undefined;
+      metrics = renderer.render(view, renderOptions, plan, now / 1000, mountainWindow, transitions, timingToken);
+    } catch (error) {
+      setError(error.message);
+      return;
+    }
+    lastMetrics = { ...metrics, adapterMode: renderer.adapterMode };
+    frameCount++;
+    const horizonStatus = options.horizon === 0 || mountainWindow?.distance === options.horizon ? ''
+      : horizon.failed ? ' · horizon unavailable' : ' · loading horizon';
+    if (now - hudStart > 500) {
+      const fps = Math.round(frameCount * 1000 / (now - hudStart));
+      hud.textContent = `${fps} FPS · ${metrics.width}×${metrics.height} · ${metrics.drawCommands} draws · ${plan.gaps ? `${plan.gaps} coarse tiles loading` : `${metrics.tiles} tiles${plan.refinements ? ` · refining ${plan.refinements}` : ''}`}${horizonStatus}`;
+      frameCount = 0;
+      hudStart = now;
+    }
+    if (capture) {
+      const covered = plan.gaps === 0 && ground !== null;
+      if (covered) capture.coverageSince ??= now;
+      else capture.coverageSince = null;
+      const pending = stream.pending.size + stream.inbox.length;
+      const readiness = benchmarkReadiness(capture.kind, plan, ground !== null, pending,
+        capture.coverageSince === null ? 0 : now - capture.coverageSince);
+      const waitingForHorizon = options.horizon > 0 && mountainWindow?.distance !== options.horizon;
+      if (!capture.run) {
+        if (waitingForHorizon && horizon.failed) {
+          finish();
+          $('result-status').textContent = 'The mountain horizon could not load. Switch it off to benchmark without it.';
+          return;
+        }
+        if (now - capture.started >= MAX_PREPARATION_MS) {
+          finish();
+          $('result-status').textContent = `Preparation timed out. Coverage tiles left: ${plan.gaps}. Detail tiles queued: ${plan.refinements}.${horizonStatus}`;
+          return;
+        }
+        if (!readiness || waitingForHorizon) {
+          $('result-status').textContent = plan.gaps ? `Loading coverage · ${plan.gaps} tiles left`
+            : readiness && waitingForHorizon ? 'Loading mountain horizon…'
+              : plan.refinements ? `Refining terrain · ${plan.refinements} tiles queued` : 'Finishing terrain uploads…';
+          return;
+        }
+        capture.run = new FlightBenchmark(now, capture.settings, FLIGHT_DURATION_MS, 1000);
+      }
+      const { run } = capture;
+      if (run.flightStarted !== null) {
+        capture.refinementModeFrames[refinementPriority === 'view-ahead' ? 'viewAhead' : 'nearby']++;
+        if (capture.lastRefinementMode && capture.lastRefinementMode !== refinementPriority) capture.refinementModeSwitches++;
+        capture.lastRefinementMode = refinementPriority;
+        if (capture.visibleDetailAt === undefined || now >= capture.visibleDetailAt) {
+          capture.visibleDetailAt = now + DETAIL_SAMPLE_INTERVAL_MS;
+          capture.visibleDetailSamples.push({ view: { ...view }, basis: cameraBasis(view.yaw, view.pitch),
+            shown: plan.shown, scaleX: metrics.width / metrics.height / FOCAL, scaleY: 1 / FOCAL });
+        }
+        capture.submit.push(metrics.submitMs);
+        if (metrics.gpuRenderSample?.token === capture.started) capture.gpuRender.push(metrics.gpuRenderSample.ms);
+        capture.propPreparation.push(metrics.propPreparationMs);
+        capture.terrainPreparation.push(metrics.terrainPreparationMs);
+        capture.terrainEdge.push(metrics.terrainEdgeMs);
+        capture.terrainVisibility.push(metrics.terrainVisibilityMs);
+        capture.terrainInstances.push(metrics.terrainInstancesMs);
+        if (metrics.propStorageMode === 'packed-fallback') capture.propFallbackFrames++;
+        capture.tiles = Math.max(capture.tiles, metrics.tiles);
+        capture.props = Math.max(capture.props, metrics.propCandidates);
+        if (plan.refinements) capture.detailFrames++;
+        if (plan.nearRefinements) capture.nearDetailFrames++;
+        capture.peakRefinementQueue = Math.max(capture.peakRefinementQueue, plan.refinements);
+        if (waitingForHorizon) capture.horizonMissingFrames++;
+      }
+      if (tracing) capture.trace.frame(now, previousRaf, run.flightStarted,
+        performance.now() - frameCpuStart, streamMs, metrics.submitMs, pending);
+      const result = run.frame(now, plan.gaps, Boolean(readiness && !waitingForHorizon), { calls: metrics.drawCommands, triangles: 0 });
+      if (result.status === 'flying') {
+        if (capture.kind === 'still') run.settings.camera ??= { ...view };
+        run.settings.initialTerrainReadiness ??= readiness;
+        run.settings.initialRefinementQueue ??= plan.refinements;
+        capture.initialRefinementUploads ??= stream.refinementUploads;
+        capture.initialPropData ??= metrics.propDataBytes;
+        capture.initialPropPages ??= metrics.propPageBytes;
+        capture.initialTerrainInstanceBytes ??= metrics.terrainInstanceBytes;
+        capture.initialTerrainEdgeCacheRebuilds ??= metrics.terrainEdgeCacheRebuilds;
+        $('result-status').textContent = `Measuring · ${Math.round(run.progress(now) * 100)}%`;
+      }
+      if (result.status === 'timeout') {
+        finish();
+        $('result-status').textContent = `Terrain stopped settling. Coverage tiles left: ${plan.gaps}. Detail tiles queued: ${plan.refinements}.`;
+      }
+      if (result.report) {
+        const report = result.report;
+        report.warmupMs += Math.round(run.started - capture.started);
+        delete report.peakTriangles;
+        delete report.shaderCompilesDuringRun;
+        const framePercentiles = samples => {
+          const ordered = samples.toSorted((a, b) => a - b);
+          const percentile = p => Math.round(100 * ordered[Math.ceil(ordered.length * p) - 1]) / 100;
+          return { median: percentile(0.5), p95: percentile(0.95) };
+        };
+        report.cpuRenderSubmitMs = framePercentiles(capture.submit);
+        if (capture.trace) report.frameTrace = capture.trace.report(run.flightStarted, now);
+        if (profileGpu) {
+          report.gpuTimestampQuery = renderer.timestampQuery;
+          report.gpuRenderSamples = capture.gpuRender.length;
+          if (capture.gpuRender.length) report.gpuRenderPassMs = framePercentiles(capture.gpuRender);
+        }
+        report.cpuPropPreparationMs = framePercentiles(capture.propPreparation);
+        report.cpuTerrainPreparationMs = framePercentiles(capture.terrainPreparation);
+        report.cpuTerrainEdgeMs = framePercentiles(capture.terrainEdge);
+        report.cpuTerrainVisibilityMs = framePercentiles(capture.terrainVisibility);
+        report.cpuTerrainInstancesMs = framePercentiles(capture.terrainInstances);
+        report.terrainInstanceBytesUploaded = metrics.terrainInstanceBytes - capture.initialTerrainInstanceBytes;
+        report.terrainEdgeCacheRebuilds = metrics.terrainEdgeCacheRebuilds - capture.initialTerrainEdgeCacheRebuilds;
+        report.propDataBytesUploaded = metrics.propDataBytes - (capture.initialPropData ?? metrics.propDataBytes);
+        report.propPageBytesUploaded = metrics.propPageBytes - (capture.initialPropPages ?? metrics.propPageBytes);
+        report.propStorageFallbackFrames = capture.propFallbackFrames;
+        report.peakVisibleTiles = capture.tiles;
+        report.peakPropCandidates = capture.props;
+        report.framesAwaitingRefinement = capture.detailFrames;
+        report.framesAwaitingNearRefinement = capture.nearDetailFrames;
+        report.refinementModeFrames = capture.refinementModeFrames;
+        report.refinementModeSwitches = capture.refinementModeSwitches;
+        report.visibleTerrainCoarsePct = summarizeVisibleDetail(capture.visibleDetailSamples,
+          capture.settings.terrainMetres, capture.settings.terrainLodMetres);
+        report.peakRefinementQueue = capture.peakRefinementQueue;
+        report.refinementTilesUploaded = stream.refinementUploads - (capture.initialRefinementUploads ?? stream.refinementUploads);
+        if (capture.settings.mountainHorizonMetres) report.framesWithoutMountainHorizon = capture.horizonMissingFrames;
+        report.tileUnit = '1024 m coarse coverage tiles; refinements counted separately';
+        finish(report);
+      }
+    }
+  }
+  requestAnimationFrame(frame);
+} catch (error) {
+  setError(error.message);
+}

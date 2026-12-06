@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Building Benchmark</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root { color-scheme: dark; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1e231f; color: #eee6d2; font: 14px system-ui, sans-serif; }
+    #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    #panel { position: fixed; top: 12px; left: 12px; max-width: min(560px, calc(100% - 24px)); max-height: calc(100% - 24px);
+      overflow: auto; box-sizing: border-box; padding: 12px 14px; background: rgba(24, 28, 25, 0.88); border-radius: 10px; }
+    #panel.folded > :not(h1) { display: none; }
+    #panel.running .controls { opacity: 0.4; pointer-events: none; }
+    h1 { font-size: 16px; margin: 0 0 6px; }
+    p { margin: 4px 0 8px; color: #c9c0aa; }
+    #modes label { display: block; margin: 2px 0; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+    select, input, button { font: inherit; }
+    button { padding: 6px 12px; border-radius: 6px; border: 1px solid #6d6555; background: #3a3a30; color: inherit; }
+    table { border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+    th, td { padding: 3px 6px; border-bottom: 1px solid #4a4a40; text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    textarea { width: 100%; height: 90px; margin-top: 8px; font: 11px ui-monospace, monospace; background: #161a17; color: inherit; }
+    #info { color: #f0ca88; }
+  </style>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="panel">
+    <h1>Building benchmark <button id="fold" style="float: right; padding: 2px 8px">Hide</button></h1>
+    <p>The same town of modular buildings, drawn in different ways, on flat ground with no world. Each mode flies one route down a street, over the roofs and from far out, forward and then in reverse.</p>
+    <div class="controls">
+      <div class="row">
+        <label>Buildings <select id="count"><option>160</option><option selected>400</option><option>1000</option></select></label>
+        <label>Seconds <select id="seconds"><option>4</option><option selected>8</option><option>15</option></select></label>
+        <label title="Waits for the GPU after each frame, so the frame time includes its work"><input type="checkbox" id="sync" checked> Wait for GPU</label>
+      </div>
+      <div id="modes"></div>
+      <div class="row">
+        <button id="run">Run benchmark</button>
+        <label>View <select id="preview"></select></label>
+        <label>Route <input id="scrub" type="range" min="-0.01" max="1" step="0.01" value="-0.01"></label>
+      </div>
+    </div>
+    <div id="info"></div>
+    <div id="results"></div>
+    <textarea id="report" readonly placeholder="The report appears here after a run."></textarea>
+    <button id="copy">Copy report</button>
+  </div>
+  <script type="module" src="./building-bench.js?v=rails-1"></script>
+</body>
+</html>

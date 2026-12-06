@@ -4,7 +4,7 @@ Towns and cities hold hundreds of modular buildings, each made of 100 to 700 box
 
 ## The benchmark
 
-[`building-bench.html`](../building-bench.html) draws one town of modular buildings on flat ground, with no world, in several ways. It is served with the game, so it runs on any device: open `building-bench.html` next to the game's address. Each mode flies the same route (down a street, over the roofs, then from far out), forward and then in reverse, and the page reports:
+[`building-bench.html`](../web-root/original-version/building-bench.html) draws one town of modular buildings on flat ground, with no world, in several ways. It is served with the game, so it runs on any device: open `building-bench.html` next to the game's address. Each mode flies the same route (down a street, over the roofs, then from far out), forward and then in reverse, and the page reports:
 
 - build time and memory (geometry and instance buffers),
 - draw calls and triangles per frame,

@@ -1,0 +1,518 @@
+import { createRenderTimer } from './render-timer.js?v=native-20-frame-trace';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-20-frame-trace';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-20-frame-trace';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile } from './tiles.js?v=native-20-frame-trace';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-20-frame-trace';
+import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-20-frame-trace';
+
+import { patternLevels } from './surface-data.js?v=native-20-frame-trace';
+
+import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-20-frame-trace';
+
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-20-frame-trace';
+
+export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
+const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
+const DRAW_BYTES = 16;
+const VIEW_WORDS = 44;
+
+export function cameraBasis(yaw, pitch) {
+  const sin = Math.sin(yaw);
+  const cos = Math.cos(yaw);
+  const bank = Math.sin(pitch);
+  const level = Math.cos(pitch);
+  return { right: [cos, 0, -sin], up: [sin * bank, level, cos * bank],
+    forward: [-sin * level, bank, -cos * level] };
+}
+
+async function compiled(device, source, label) {
+  const shader = device.createShaderModule({ code: source, label });
+  const messages = await shader.getCompilationInfo();
+  const errors = messages.messages.filter(item => item.type === 'error');
+  if (errors.length) throw new Error(errors.map(item => `${label} ${item.lineNum}: ${item.message}`).join('\n'));
+  return shader;
+}
+
+export async function createRenderer(canvas, seed, onFailure, riverMode = null, profileGpu = false) {
+  if (!navigator.gpu) throw new Error('This browser has no WebGPU API.');
+  const core = await navigator.gpu.requestAdapter();
+  const adapter = core ?? await navigator.gpu.requestAdapter({ featureLevel: 'compatibility' });
+  if (!adapter) throw new Error('This browser could not obtain a WebGPU adapter.');
+  const timestampQuery = profileGpu && adapter.features.has('timestamp-query');
+  const device = await adapter.requestDevice({ requiredFeatures: timestampQuery ? ['timestamp-query'] : [] });
+  const renderTimer = timestampQuery ? createRenderTimer(device) : null;
+  device.lost.then(({ reason, message }) => {
+    if (reason !== 'destroyed') onFailure(message || 'The WebGPU device was lost.');
+  });
+  device.addEventListener('uncapturederror', event => onFailure(event.error.message));
+  const context = canvas.getContext('webgpu');
+  if (!context) throw new Error('This browser could not start a WebGPU canvas.');
+  const format = navigator.gpu.getPreferredCanvasFormat();
+  context.configure({ device, format, alphaMode: 'opaque' });
+
+  const makeBuffer = (size, usage, label) => device.createBuffer({ size, usage: usage | GPUBufferUsage.COPY_DST, label });
+  const { vertices, indices } = gridGeometry();
+  const vertex = makeBuffer(vertices.byteLength, GPUBufferUsage.VERTEX, 'Shared terrain grid');
+  const index = makeBuffer(indices.byteLength, GPUBufferUsage.INDEX, 'Terrain topology');
+  device.queue.writeBuffer(vertex, 0, vertices);
+  device.queue.writeBuffer(index, 0, indices);
+  const uniforms = makeBuffer(VIEW_WORDS * 4, GPUBufferUsage.UNIFORM, 'Frame view');
+  const tileInstances = makeBuffer(MAX_TILES * 48, GPUBufferUsage.VERTEX, 'Visible tile slots');
+  let atlasCapacity = BASE_TILES;
+  function makeAtlas(format, label) {
+    return device.createTexture({
+      size: [STRIDE * ATLAS_COLUMNS, STRIDE * Math.ceil(atlasCapacity / ATLAS_COLUMNS)],
+      format, label,
+      usage: GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+    });
+  }
+  let samples = makeAtlas('rg32uint', 'Packed height and surface atlas');
+  let materials = makeAtlas('rgba32uint', 'Near terrain and road coordinates');
+  const levels = patternLevels(seed);
+  const surfacePattern = device.createTexture({
+    size: [levels[0].size, levels[0].size], mipLevelCount: levels.length, format: 'rgba8unorm',
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING, label: 'Sand, gravel, rock and scrub',
+  });
+  levels.forEach(({ size, pixels }, mipLevel) => device.queue.writeTexture({ texture: surfacePattern, mipLevel },
+    pixels, { bytesPerRow: size * 4 }, [size, size, 1]));
+  const patternSampler = device.createSampler({
+    addressModeU: 'repeat', addressModeV: 'repeat', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear',
+  });
+  const { meshes, vertices: meshVertices } = propMeshes();
+  const meshBuffer = makeBuffer(meshVertices.byteLength, GPUBufferUsage.VERTEX, 'Low-poly prop mesh library');
+  device.queue.writeBuffer(meshBuffer, 0, meshVertices);
+  const propBuffer = makeBuffer(PROP_LIMIT * PROP_WORDS * 4, GPUBufferUsage.STORAGE, 'Props in range');
+  const propPages = makeBuffer(PROP_LIMIT * 8, GPUBufferUsage.STORAGE, 'Active prop pages');
+  const visible = makeBuffer(PROP_LIMIT * PROP_BUCKETS * 4, GPUBufferUsage.STORAGE, 'Culled prop buckets');
+  const args = makeBuffer(PROP_BUCKETS * DRAW_BYTES, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT, 'Prop indirect draws');
+  const drawTemplate = Uint32Array.from(meshes.flatMap(mesh => [mesh.count, 0, mesh.first, 0]));
+  device.queue.writeBuffer(args, 0, drawTemplate);
+  const masks = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
+  const frameLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: masks, buffer: { type: 'uniform' } }] });
+  const frameGroup = device.createBindGroup({ layout: frameLayout, entries: [{ binding: 0, resource: { buffer: uniforms } }] });
+  const depth = { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' };
+  const [terrainSource, surfaceSource, skySource, propsSource, cullSource, meshSource, shadowSource] = await Promise.all([
+    compiled(device, terrain, 'terrain'), compiled(device, texturedTerrain, 'textured terrain'), compiled(device, sky, 'sky'),
+    compiled(device, propsDraw, 'props'), compiled(device, propsCull, 'prop culling'),
+    compiled(device, detailedProps, 'prop meshes'), compiled(device, contactShadows, 'contact shadows'),
+  ]);
+  const horizonLayout = device.createBindGroupLayout({
+    entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } }],
+  });
+  const terrainLayout = device.createBindGroupLayout({
+    entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } }],
+  });
+  const surfaceLayout = device.createBindGroupLayout({ entries: [
+    { binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } },
+    { binding: 1, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } },
+    { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+    { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
+  ] });
+  let terrainGroup;
+  let surfaceGroup;
+  function bindAtlas() {
+    const heightView = samples.createView();
+    terrainGroup = device.createBindGroup({
+      layout: terrainLayout, entries: [{ binding: 0, resource: heightView }],
+    });
+    surfaceGroup = device.createBindGroup({ layout: surfaceLayout, entries: [
+      { binding: 0, resource: heightView },
+      { binding: 1, resource: materials.createView() },
+      { binding: 2, resource: surfacePattern.createView() },
+      { binding: 3, resource: patternSampler },
+    ] });
+  }
+  bindAtlas();
+
+  function growAtlas(layer) {
+    if (layer < atlasCapacity) return;
+    const oldSamples = samples;
+    const oldMaterials = materials;
+    while (layer >= atlasCapacity) atlasCapacity = Math.min(MAX_TILES, atlasCapacity * 2);
+    samples = makeAtlas(oldSamples.format, oldSamples.label);
+    materials = makeAtlas(oldMaterials.format, oldMaterials.label);
+    const encoder = device.createCommandEncoder();
+    const oldSize = [oldSamples.width, oldSamples.height];
+    encoder.copyTextureToTexture({ texture: oldSamples }, { texture: samples }, oldSize);
+    encoder.copyTextureToTexture({ texture: oldMaterials }, { texture: materials }, oldSize);
+    device.queue.submit([encoder.finish()]);
+    bindAtlas();
+    device.queue.onSubmittedWorkDone().then(() => {
+      oldSamples.destroy();
+      oldMaterials.destroy();
+    });
+  }
+
+  function propLayout(compute) {
+    const stage = compute ? GPUShaderStage.COMPUTE : GPUShaderStage.VERTEX;
+    const entries = [
+      { binding: 0, visibility: stage, buffer: { type: 'read-only-storage' } },
+      { binding: 1, visibility: stage, buffer: { type: compute ? 'storage' : 'read-only-storage' } },
+    ];
+    if (compute) entries.push(
+      { binding: 2, visibility: stage, buffer: { type: 'storage' } },
+      { binding: 3, visibility: stage, buffer: { type: 'read-only-storage' } },
+    );
+    return device.createBindGroupLayout({ entries });
+  }
+  function propsGroup(layout, buffers) {
+    return device.createBindGroup({ layout, entries: buffers.map((buffer, binding) => ({ binding, resource: { buffer } })) });
+  }
+  const propDrawLayout = propLayout(false);
+  const propCullLayout = propLayout(true);
+  const packedDrawGroup = propsGroup(propDrawLayout, [propBuffer, visible]);
+  const packedCullGroup = propsGroup(propCullLayout, [propBuffer, visible, args, propPages]);
+  let residentDrawGroup;
+  let residentCullGroup;
+  let residentBuffer;
+  const pageLimit = Math.min(MAX_TILES * 2,
+    Math.floor(Math.min(device.limits.maxStorageBufferBindingSize, device.limits.maxBufferSize) / PAGE_BYTES));
+  const residency = new ResidentProps(pageLimit, uploadPropPage);
+  let propDataBytes = 0;
+  let propPageBytes = 0;
+
+  function uploadPropPage(page, data, words) {
+    if (!residentBuffer || (page + 1) * PAGE_BYTES > residentBuffer.size) {
+      const old = residentBuffer;
+      const minimum = Math.max(page + 1, old ? old.size / PAGE_BYTES * 2 : PROP_LIMIT / PROP_PAGE_SIZE);
+      const capacity = Math.min(pageLimit, minimum);
+      residentBuffer = makeBuffer(capacity * PAGE_BYTES,
+        GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC, 'Resident prop data');
+      if (old) {
+        const encoder = device.createCommandEncoder();
+        encoder.copyBufferToBuffer(old, 0, residentBuffer, 0, old.size);
+        device.queue.submit([encoder.finish()]);
+        device.queue.onSubmittedWorkDone().then(() => old.destroy());
+      }
+      residentDrawGroup = propsGroup(propDrawLayout, [residentBuffer, visible]);
+      residentCullGroup = propsGroup(propCullLayout, [residentBuffer, visible, args, propPages]);
+    }
+    device.queue.writeBuffer(residentBuffer, page * PAGE_BYTES, data, 0, words);
+    propDataBytes += words * Float32Array.BYTES_PER_ELEMENT;
+  }
+  const layout = (...rest) => device.createPipelineLayout({ bindGroupLayouts: [frameLayout, ...rest] });
+  const terrainBuffers = [
+    { arrayStride: 4, attributes: [{ shaderLocation: 0, offset: 0, format: 'uint8x4' }] },
+    { arrayStride: 48, stepMode: 'instance', attributes: [
+      { shaderLocation: 1, offset: 0, format: 'float32x4' },
+      { shaderLocation: 2, offset: 16, format: 'float32x4' },
+      { shaderLocation: 3, offset: 32, format: 'float32x4' },
+    ] },
+  ];
+  const [terrainPipeline, surfacePipeline, skyPipeline, propPipeline, cullPipeline, residentCullPipeline, meshPipeline, shadowPipeline, horizonPipeline] = await Promise.all([
+    device.createRenderPipelineAsync({
+      layout: layout(terrainLayout), label: 'Terrain grid',
+      vertex: { module: terrainSource, entryPoint: 'terrainVertex', buffers: terrainBuffers },
+      fragment: { module: terrainSource, entryPoint: 'litFragment', targets: [{ format }] },
+      depthStencil: depth,
+    }),
+    device.createRenderPipelineAsync({
+      layout: layout(surfaceLayout), label: 'Textured terrain and road strips',
+      vertex: { module: surfaceSource, entryPoint: 'surfaceVertex', buffers: terrainBuffers },
+      fragment: { module: surfaceSource, entryPoint: 'surfaceFragment', targets: [{ format }] },
+      depthStencil: depth,
+    }),
+    device.createRenderPipelineAsync({
+      layout: layout(), label: 'Sky through empty depth',
+      vertex: { module: skySource, entryPoint: 'skyVertex' },
+      fragment: { module: skySource, entryPoint: 'skyFragment', targets: [{ format }] },
+      depthStencil: { ...depth, depthCompare: 'equal', depthWriteEnabled: false },
+    }),
+    device.createRenderPipelineAsync({
+      layout: layout(propDrawLayout), label: 'Indirect prop draw',
+      vertex: { module: propsSource, entryPoint: 'propVertex' },
+      fragment: { module: propsSource, entryPoint: 'litFragment', targets: [{ format }] },
+      depthStencil: depth,
+    }),
+    device.createComputePipelineAsync({
+      layout: layout(propCullLayout), label: 'Prop visibility',
+      compute: { module: cullSource, entryPoint: 'cull' },
+    }),
+    device.createComputePipelineAsync({
+      layout: layout(propCullLayout), label: 'Resident prop visibility',
+      compute: { module: cullSource, entryPoint: 'cullResident' },
+    }),
+    device.createRenderPipelineAsync({
+      layout: layout(propDrawLayout), label: 'Near props by mesh type',
+      vertex: { module: meshSource, entryPoint: 'meshVertex', buffers: [{
+        arrayStride: 32, attributes: [
+          { shaderLocation: 0, offset: 0, format: 'float32x4' },
+          { shaderLocation: 1, offset: 16, format: 'float32x4' },
+        ],
+      }] },
+      fragment: { module: meshSource, entryPoint: 'litFragment', targets: [{ format }] },
+      depthStencil: depth,
+    }),
+    device.createRenderPipelineAsync({
+      layout: layout(propDrawLayout, terrainLayout), label: 'Ground contact shadows',
+      vertex: { module: shadowSource, entryPoint: 'shadowVertex' },
+      fragment: { module: shadowSource, entryPoint: 'shadowFragment', targets: [{ format, blend: {
+        color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
+        alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' },
+      } }] },
+      depthStencil: { ...depth, depthWriteEnabled: false, depthCompare: 'less-equal' },
+    }),
+    compiled(device, mountainHorizon, 'mountain horizon').then(module => device.createRenderPipelineAsync({
+      layout: layout(horizonLayout), label: 'Mountain horizon',
+      vertex: { module, entryPoint: 'horizonVertex' },
+      fragment: { module, entryPoint: 'horizonFragment', targets: [{ format }] },
+      depthStencil: depth,
+    })),
+  ]);
+
+  const riverPipeline = riverMode && await compiled(device, riverRibbonShader, 'river ribbon')
+    .then(module => device.createRenderPipelineAsync({
+      layout: layout(), label: 'River ribbon',
+      vertex: {
+        module, entryPoint: riverMode === 'ribbon' ? 'riverVertex' : 'riverFlatVertex',
+        buffers: [{ arrayStride: RIBBON_VERTEX_WORDS * 4, attributes: [
+          { shaderLocation: 0, offset: 0, format: 'float32x3' },
+          { shaderLocation: 1, offset: 12, format: 'float32x2' },
+        ] }],
+      },
+      fragment: { module, entryPoint: riverMode === 'ribbon' ? 'riverFragment' : 'litFragment', targets: [{ format }] },
+      depthStencil: depth,
+    }));
+  let riverBuffer;
+  let riverVertices = 0;
+  function uploadRiver(vertices) {
+    if (!vertices.length) return;
+    riverBuffer?.destroy();
+    riverBuffer = makeBuffer(vertices.byteLength, GPUBufferUsage.VERTEX, 'River ribbon');
+    device.queue.writeBuffer(riverBuffer, 0, vertices);
+    riverVertices = vertices.length / RIBBON_VERTEX_WORDS;
+  }
+
+  const frame = new Float32Array(VIEW_WORDS);
+  const terrainSubmission = new TerrainSubmission();
+  let terrainInstanceBytes = 0;
+  const packedProps = new Float32Array(PROP_LIMIT * PROP_WORDS);
+  const batches = new Uint32Array(PROP_LIMIT * 2);
+  let depthTexture;
+  let depthView;
+  let propCount = 0;
+  let propTypes = 0;
+  let propBatchCount = 0;
+  let usingResident = false;
+  let propStorageMode = 'resident';
+  let propStamp;
+  let visibilityStamp;
+  let width = 0;
+  let height = 0;
+
+  function uploadTile(layer, data, material) {
+    if (residency.release(layer) && usingResident) propStamp = undefined;
+    growAtlas(layer);
+    const origin = [layer % ATLAS_COLUMNS * STRIDE, Math.floor(layer / ATLAS_COLUMNS) * STRIDE];
+    device.queue.writeTexture({ texture: samples, origin }, data,
+      { bytesPerRow: STRIDE * 8, rowsPerImage: STRIDE }, [STRIDE, STRIDE, 1]);
+    if (material) device.queue.writeTexture({ texture: materials, origin }, material,
+      { bytesPerRow: STRIDE * 16, rowsPerImage: STRIDE }, [STRIDE, STRIDE, 1]);
+  }
+
+  function resize(scale) {
+    const max = device.limits.maxTextureDimension2D;
+    const nextWidth = Math.max(2, Math.min(max, Math.round(canvas.clientWidth * scale)));
+    const nextHeight = Math.max(2, Math.min(max, Math.round(canvas.clientHeight * scale)));
+    if (width === nextWidth && height === nextHeight) return;
+    width = canvas.width = nextWidth;
+    height = canvas.height = nextHeight;
+    depthTexture?.destroy();
+    depthTexture = device.createTexture({ size: [width, height], format: 'depth24plus', usage: GPUTextureUsage.RENDER_ATTACHMENT });
+    depthView = depthTexture.createView();
+  }
+
+  function stageProps(shown, camera, objects, mode) {
+    const candidates = objects > 0 ? shown.filter(t => t.props.length && (t.size <= 256 || objects > 1024)
+      && distanceToTile(camera.x, camera.z, t) <= objects + 96) : [];
+    const keys = candidates.map(t => t.key + ':' + t.layer);
+    const propsInRange = candidates.reduce((count, tile) => count + tile.props.length / 8, 0);
+    // Above the cap, nearest-first order determines which tiles contribute.
+    if (propsInRange <= PROP_LIMIT) keys.sort();
+    const stamp = mode + '/' + keys.join(',');
+    if (stamp === propStamp) return false;
+    propStamp = stamp;
+    const { selected, count } = selectPropTiles(candidates);
+    propCount = count;
+    propTypes = 0;
+    propBatchCount = 0;
+    usingResident = false;
+    propStorageMode = mode;
+    if (!count) return true;
+    if (mode === 'resident') {
+      const result = residency.prepare(selected, batches);
+      if (result) {
+        usingResident = true;
+        propTypes = result.types;
+        propBatchCount = result.batchCount;
+        device.queue.writeBuffer(propPages, 0, batches, 0, propBatchCount * 2);
+        propPageBytes += propBatchCount * 8;
+        return true;
+      }
+      propStorageMode = 'packed-fallback';
+    }
+    let offset = 0;
+    for (const { tile, count } of selected) {
+      propTypes |= packProps(tile, 0, count, packedProps, offset);
+      offset += count * PROP_WORDS;
+    }
+    device.queue.writeBuffer(propBuffer, 0, packedProps, 0, offset);
+    propDataBytes += offset * Float32Array.BYTES_PER_ELEMENT;
+    return true;
+  }
+
+  let backdrop;
+  function uploadHorizon(samples) {
+    if (!backdrop) {
+      const texture = device.createTexture({
+        size: [HORIZON_STRIDE, HORIZON_STRIDE], format: 'rg32uint',
+        usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING, label: 'Mountain heights and palette',
+      });
+      const indices = horizonIndices();
+      const index = makeBuffer(indices.byteLength, GPUBufferUsage.INDEX, 'Mountain topology');
+      device.queue.writeBuffer(index, 0, indices);
+      const group = device.createBindGroup({
+        layout: horizonLayout, entries: [{ binding: 0, resource: texture.createView() }],
+      });
+      backdrop = { texture, index, group, count: indices.length };
+    }
+    device.queue.writeTexture({ texture: backdrop.texture }, samples,
+      { bytesPerRow: HORIZON_STRIDE * 8 }, [HORIZON_STRIDE, HORIZON_STRIDE, 1]);
+  }
+
+  function render(camera, options, plan, seconds, mountainWindow, transitions, timingToken) {
+    const started = performance.now();
+    resize(options.scale);
+    const aspect = width / height;
+    const basis = cameraBasis(camera.yaw, camera.pitch);
+    const sun = (options.hour - 6) * Math.PI / 12;
+    const daylight = Math.max(0.04, Math.min(1, Math.sin(sun) * 2.7 + 0.12));
+    const sunY = Math.sin(sun) * 0.9;
+    const far = options.distance + 1100;
+    frame.set([camera.x, camera.y, camera.z, seconds], 0);
+    frame.set(basis.right, 4);
+    frame.set(basis.up, 8);
+    frame.set(basis.forward, 12);
+    frame.set([FOCAL / aspect, FOCAL, far / (far - 0.35), 0.35 * far / (far - 0.35)], 16);
+    // Side lighting makes the terrain shape legible without a shadow-map pass.
+    const sunZ = 0.56;
+    const sunX = Math.cos(sun) * 0.62 - 0.43;
+    const length = Math.hypot(sunX, sunY, sunZ);
+    frame.set([sunX / length, sunY / length, sunZ / length, daylight], 20);
+    frame.set([0.052 + daylight * 0.30, 0.070 + daylight * 0.28, 0.105 + daylight * 0.25, 0.00029], 24);
+    const propStarted = performance.now();
+    const changed = stageProps(plan.shown, camera, options.objects, options.propStorage);
+    const propPreparationMs = performance.now() - propStarted;
+    const detailed = options.props === 'detailed';
+    const shadows = options.shadows === 'on';
+    const propSettings = Number(detailed) | Number(shadows) << 1;
+    frame.set([options.objects, propCount, FOCAL * height * 0.5, propSettings], 28);
+    const propDetail = detailed ? options.propDetail : 0;
+    const hasHorizon = Boolean(backdrop && mountainWindow && options.horizon);
+    frame.set([options.groundTexture, propDetail, options.distance, mountainWindow?.distance ?? 0], 32);
+    if (hasHorizon) frame.set(horizonWindowUniforms(mountainWindow), 36);
+    frame[40] = options.roadDetail;
+    device.queue.writeBuffer(uniforms, 0, frame);
+
+    const terrainStarted = performance.now();
+    terrainSubmission.updateTopology(plan.shown);
+    const afterTopology = performance.now();
+    const inView = terrainSubmission.visibleAt(camera, basis, aspect / FOCAL, 1 / FOCAL, options.distance);
+    const afterVisibility = performance.now();
+    terrainSubmission.stageEdges(inView);
+    const afterEdges = performance.now();
+    if (terrainSubmission.pack(inView, transitions) && inView.length) {
+      const words = inView.length * TERRAIN_INSTANCE_WORDS;
+      device.queue.writeBuffer(tileInstances, 0, terrainSubmission.data, 0, words);
+      terrainInstanceBytes += words * Float32Array.BYTES_PER_ELEMENT;
+    }
+    const afterTerrain = performance.now();
+    const terrainPreparationMs = afterTerrain - terrainStarted;
+    const terrainEdgeMs = afterTopology - terrainStarted + afterEdges - afterVisibility;
+    const terrainVisibilityMs = afterVisibility - afterTopology;
+    const terrainInstancesMs = afterTerrain - afterEdges;
+    const encoder = device.createCommandEncoder();
+    const nextVisibility = [camera.x, camera.y, camera.z, camera.yaw, camera.pitch,
+      width, height, options.objects, propSettings, propDetail].join('/');
+    if (propCount && (changed || nextVisibility !== visibilityStamp)) {
+      visibilityStamp = nextVisibility;
+      device.queue.writeBuffer(args, 0, drawTemplate);
+      const compute = encoder.beginComputePass();
+      compute.setPipeline(usingResident ? residentCullPipeline : cullPipeline);
+      compute.setBindGroup(0, frameGroup);
+      compute.setBindGroup(1, usingResident ? residentCullGroup : packedCullGroup);
+      compute.dispatchWorkgroups(usingResident ? propBatchCount : Math.ceil(propCount / PROP_PAGE_SIZE));
+      compute.end();
+    }
+
+    const timestampWrites = renderTimer?.sample(timingToken);
+    const pass = encoder.beginRenderPass({
+      timestampWrites,
+      colorAttachments: [{
+        view: context.getCurrentTexture().createView(), clearValue: { r: 0, g: 0, b: 0, a: 1 },
+        loadOp: 'clear', storeOp: 'store',
+      }],
+      depthStencilAttachment: { view: depthView, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' },
+    });
+    pass.setBindGroup(0, frameGroup);
+    // Keep foreground depth precision and assign the silhouettes their own band behind it.
+    if (hasHorizon) pass.setViewport(0, 0, width, height, 0, 0.998);
+    if (inView.length) {
+      const textured = options.surface === 'textured';
+      pass.setPipeline(textured ? surfacePipeline : terrainPipeline);
+      pass.setBindGroup(1, textured ? surfaceGroup : terrainGroup);
+      pass.setVertexBuffer(0, vertex);
+      pass.setVertexBuffer(1, tileInstances);
+      pass.setIndexBuffer(index, 'uint16');
+      pass.drawIndexed(indices.length, inView.length);
+    }
+    if (riverVertices) {
+      pass.setPipeline(riverPipeline);
+      pass.setVertexBuffer(0, riverBuffer);
+      pass.draw(riverVertices);
+    }
+    let propDraws = 0;
+    if (propCount) {
+      const drawGroup = usingResident ? residentDrawGroup : packedDrawGroup;
+      if (shadows && inView.length) {
+        pass.setPipeline(shadowPipeline);
+        pass.setBindGroup(1, drawGroup);
+        pass.setBindGroup(2, terrainGroup);
+        pass.drawIndirect(args, SHADOW_BUCKET * DRAW_BYTES);
+        propDraws++;
+      }
+      pass.setPipeline(propPipeline);
+      pass.setBindGroup(1, drawGroup);
+      pass.drawIndirect(args, 0);
+      propDraws++;
+      if (detailed) {
+        pass.setPipeline(meshPipeline);
+        pass.setVertexBuffer(0, meshBuffer);
+        for (let bucket = 1; bucket < SHADOW_BUCKET; bucket++) {
+          if ((propTypes & (1 << bucket)) === 0) continue;
+          pass.drawIndirect(args, bucket * DRAW_BYTES);
+          propDraws++;
+        }
+      }
+    }
+    if (hasHorizon) {
+      pass.setViewport(0, 0, width, height, 0, 1);
+      pass.setPipeline(horizonPipeline);
+      pass.setBindGroup(1, backdrop.group);
+      pass.setIndexBuffer(backdrop.index, 'uint16');
+      pass.drawIndexed(backdrop.count);
+    }
+    pass.setPipeline(skyPipeline);
+    pass.draw(3);
+    pass.end();
+    if (timestampWrites) renderTimer.resolve(encoder);
+    device.queue.submit([encoder.finish()]);
+    if (timestampWrites) renderTimer.submitted(timingToken);
+    return { gpuRenderSample: renderTimer?.take(), submitMs: performance.now() - started, tiles: inView.length, width, height,
+      propCandidates: propCount, propPreparationMs, terrainPreparationMs, terrainEdgeMs, terrainVisibilityMs, terrainInstancesMs,
+      terrainInstanceBytes, terrainEdgeCacheRebuilds: terrainSubmission.edgeCacheRebuilds, propStorageMode, propDataBytes, propPageBytes, drawCommands: 1 + Number(inView.length > 0) + propDraws + Number(hasHorizon) + Number(riverVertices > 0) };
+  }
+
+  return { uploadTile, uploadHorizon, uploadRiver, render, timestampQuery, adapterMode: core ? 'core adapter' : 'compatibility adapter',
+    dispose: () => device.destroy() };
+}
