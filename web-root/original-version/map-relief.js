@@ -1,5 +1,5 @@
-import { REGION_SIZE, ROAD_HALF_WIDTH, groundColor, terrainAt } from '../shared/terrain.js?v=rails-1';
-import { createWorldDefinition } from '../shared/world-definition.js?v=rails-1';
+import { REGION_SIZE, ROAD_HALF_WIDTH, groundColor, terrainAt } from '../shared/terrain.js?v=roadside-1';
+import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-1';
 
 // Shaded relief for the world map: square tiles of the land's real height and ground colour.
 // A tile at `level` spans 2^level map units (regions) and holds TILE_SAMPLES samples across,

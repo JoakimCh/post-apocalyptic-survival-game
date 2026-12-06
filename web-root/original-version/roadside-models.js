@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=rails-1';
-import { applyCityLamps } from './city-lamps.js?v=rails-1';
-import { randomAt } from '../shared/terrain-noise.js?v=rails-1';
-import { buildingFinishes } from './modular-building.js?v=rails-1';
-import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, rangeParts, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from './roadside-sites.js?v=rails-1';
+import { buildingSurfaceMaterial } from './building-textures.js?v=roadside-1';
+import { applyCityLamps } from './city-lamps.js?v=roadside-1';
+import { randomAt } from '../shared/terrain-noise.js?v=roadside-1';
+import { masonryTints } from '../shared/masonry-tints.js?v=roadside-1';
+import { buildingFinishes } from '../shared/modular-building.js?v=roadside-1';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, rangeParts, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from '../shared/roadside-sites.js?v=roadside-1';
 
 const finishes = [
   { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },
@@ -11,37 +12,8 @@ const finishes = [
   { wall: 0xb88569, roof: 0x474743, trim: 0x8a713f },
   { wall: 0xa4aa9c, roof: 0x665944, trim: 0x625a76 },
 ];
-// A building keeps its own masonry colors while sharing the same texture and material.
 // A colour scaled toward black, for plain boxes that stand in for darker textured walls.
 export const shade = (hex, k) => (Math.round((hex >> 16 & 255) * k) << 16) | (Math.round((hex >> 8 & 255) * k) << 8) | Math.round((hex & 255) * k);
-export const masonryTints = {
-  brick: [
-    { wall: 0xa26650, accent: 0xb77d61 },
-    { wall: 0xc2a27a, accent: 0xd0b488 },
-    { wall: 0x815948, accent: 0xa17258 },
-    { wall: 0xb3856e, accent: 0xc49779 },
-  ],
-  concrete: [
-    { wall: 0xa49a88, accent: 0xb7ab97 },
-    { wall: 0x9c9e95, accent: 0xb3b4a8 },
-    { wall: 0xb6ac96, accent: 0xc8bea6 },
-    { wall: 0x8a918d, accent: 0xa0a5a0 },
-  ],
-  // Earth plaster: ochre, rose, clay and a worn limewash, all dulled by dust.
-  adobe: [
-    { wall: 0xb88d66, accent: 0xae8460 },
-    { wall: 0xbc8f78, accent: 0xb0866e },
-    { wall: 0xc2a582, accent: 0xb69a78 },
-    { wall: 0xcdbb9c, accent: 0xbfae90 },
-  ],
-  // Painted boards, faded and peeling.
-  timber: [
-    { wall: 0xb9b2a0, accent: 0xa59a82 },
-    { wall: 0x9aa58e, accent: 0xc7c0aa },
-    { wall: 0xb89f72, accent: 0xcbbf9f },
-    { wall: 0x8c7a66, accent: 0xb3a68c },
-  ],
-};
 const labels = { fuel: 'FUEL', motel: 'MOTEL', diner: 'DINER', works: 'FACTORY', apartments: 'APARTMENTS',
   warehouse: 'WAREHOUSE', school: 'SCHOOL', shop: 'STORE' };
 

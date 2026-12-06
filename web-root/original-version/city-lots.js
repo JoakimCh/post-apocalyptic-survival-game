@@ -1,6 +1,6 @@
-import { ADOBE_STOREYS } from './modular-building.js?v=rails-1';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from '../shared/terrain.js?v=rails-1';
-import { worldCities } from '../shared/world-definition.js?v=rails-1';
+import { ADOBE_STOREYS } from '../shared/modular-building.js?v=roadside-1';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from '../shared/terrain.js?v=roadside-1';
+import { worldCities } from '../shared/world-definition.js?v=roadside-1';
 
 // Lots and buildings along each settlement's streets (step 3 of docs/city-plan.md). Worker-safe.
 //

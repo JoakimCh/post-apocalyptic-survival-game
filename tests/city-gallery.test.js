@@ -4,9 +4,9 @@ import { createCityLampUniforms } from '../web-root/original-version/city-lamps.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cityGallery, galleryBuildingsForChunk, galleryPavement, galleryPropColliders, galleryWrecks } from '../web-root/original-version/city-gallery.js';
-import { modularStoreyHeights, STOREY_HEIGHT } from '../web-root/original-version/modular-building.js';
+import { modularStoreyHeights, STOREY_HEIGHT } from '../web-root/shared/modular-building.js';
 import { createPhysicsWorld, loadRapier, PHYSICS_STEP } from '../web-root/original-version/physics-world.js';
-import { roadsideBuildingHeight, roadsideColliders, rooftopSign, sitePoint } from '../web-root/original-version/roadside-sites.js';
+import { roadsideBuildingHeight, roadsideColliders, rooftopSign, sitePoint } from '../web-root/shared/roadside-sites.js';
 import { createSurvivorController } from '../web-root/original-version/survivor-controller.js';
 import { buildChunk, CHUNK_SIZE, meshHeight, terrainAt } from '../web-root/shared/terrain.js';
 import { createWorldDefinition } from '../web-root/shared/world-definition.js';

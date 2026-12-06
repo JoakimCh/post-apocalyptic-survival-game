@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cityLotClearing, cityLots, cityLotsForChunk, TYPE_LIMITS } from '../web-root/original-version/city-lots.js';
-import { createModularBuilding, modularStoreyHeights, STOREY_HEIGHT, TOWN_BUILDING_TYPES } from '../web-root/original-version/modular-building.js';
-import { roadsideColliders } from '../web-root/original-version/roadside-sites.js';
+import { createModularBuilding, modularStoreyHeights, STOREY_HEIGHT, TOWN_BUILDING_TYPES } from '../web-root/shared/modular-building.js';
+import { roadsideColliders } from '../web-root/shared/roadside-sites.js';
 import { CHUNK_SIZE, ROAD_HALF_WIDTH, terrainAt } from '../web-root/shared/terrain.js';
 import { createWorldDefinition, worldCities } from '../web-root/shared/world-definition.js';
 

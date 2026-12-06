@@ -1,13 +1,13 @@
-import { railwayAt } from '../shared/railway-layout.js?v=rails-1';
-import { tunnelTerrainIndices } from '../shared/railway-terrain.js?v=rails-1';
-import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=rails-1';
-import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=rails-1';
-import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from './roadside-sites.js?v=rails-1';
-import { worldCities } from '../shared/world-definition.js?v=rails-1';
-import { CHUNK_SIZE, buildChunk, coarseIndices, groundColor, heightAt, indices, setReliefSetting, terrainAt } from '../shared/terrain.js?v=rails-1';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=rails-1';
-import { createHorizonGrid } from '../shared/horizon-grid.js?v=rails-1';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=rails-1';
+import { railwayAt } from '../shared/railway-layout.js?v=roadside-1';
+import { tunnelTerrainIndices } from '../shared/railway-terrain.js?v=roadside-1';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=roadside-1';
+import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from './city-lots.js?v=roadside-1';
+import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from '../shared/roadside-sites.js?v=roadside-1';
+import { worldCities } from '../shared/world-definition.js?v=roadside-1';
+import { CHUNK_SIZE, buildChunk, coarseIndices, groundColor, heightAt, indices, setReliefSetting, terrainAt } from '../shared/terrain.js?v=roadside-1';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=roadside-1';
+import { createHorizonGrid } from '../shared/horizon-grid.js?v=roadside-1';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=roadside-1';
 
 let region;
 const horizons = new Map();

@@ -4,7 +4,7 @@ import { createRapierDrive, loadRapier } from '../web-root/original-version/rapi
 import { parkedCar } from '../web-root/original-version/road-vehicles.js';
 import {
   roadsideClearing, roadsideColliders, roadsideStopAt, roadsideStopsNearChunk, sitePoint,
-} from '../web-root/original-version/roadside-sites.js';
+} from '../web-root/shared/roadside-sites.js';
 import { CHUNK_SIZE, ROAD_HALF_WIDTH, buildChunk, meshHeight, terrainAt } from '../web-root/shared/terrain.js';
 
 const seed = 20261201;
@@ -83,7 +83,7 @@ test('a car can enter a roadside lot and the motel wall stops it', async () => {
 
 test('every roadside fuel station has a practice range clear of its buildings', async () => {
   const { createWorldDefinition } = await import('../web-root/shared/world-definition.js');
-  const { rangeCanSpots, rangeParts, roadsideStopAt } = await import('../web-root/original-version/roadside-sites.js');
+  const { rangeCanSpots, rangeParts, roadsideStopAt } = await import('../web-root/shared/roadside-sites.js');
   let stations = 0;
   for (const seed of [20261201, 7, 99]) {
     const region = createWorldDefinition(seed);

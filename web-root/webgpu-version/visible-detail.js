@@ -1,4 +1,4 @@
-import { distanceToTile, MIN_TILE, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-20-frame-trace';
+import { distanceToTile, MIN_TILE, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-21-roadside-shop';
 
 export const DETAIL_SAMPLE_INTERVAL_MS = 500;
 const COLS = 7;

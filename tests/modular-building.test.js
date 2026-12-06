@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildingTexturePixels } from '../web-root/original-version/building-textures.js';
-import { createModularBuilding, DOOR_HEIGHT, STOREY_HEIGHT, WALL } from '../web-root/original-version/modular-building.js';
+import { createModularBuilding, DOOR_HEIGHT, STOREY_HEIGHT, WALL } from '../web-root/shared/modular-building.js';
 import { createPhysicsWorld, loadRapier, PHYSICS_STEP } from '../web-root/original-version/physics-world.js';
-import { roadsideColliders, roadsideStopAt, sitePoint } from '../web-root/original-version/roadside-sites.js';
+import { roadsideColliders, roadsideStopAt, sitePoint } from '../web-root/shared/roadside-sites.js';
 import { createSurvivorController } from '../web-root/original-version/survivor-controller.js';
 import { buildChunk, CHUNK_SIZE, meshHeight } from '../web-root/shared/terrain.js';
 import { createWorldDefinition } from '../web-root/shared/world-definition.js';

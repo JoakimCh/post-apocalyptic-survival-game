@@ -1,15 +1,17 @@
-import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=rails-1';
-import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=rails-1';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-20-frame-trace';
-import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-20-frame-trace';
-import { fillCoverageGrid, GRID, ROOT, sampleHeight, STRIDE } from './tiles.js?v=native-20-frame-trace';
+import { starterShop, shopPropsInTile } from './roadside-shop.js?v=native-21-roadside-shop';
+import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-1';
+import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-1';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-21-roadside-shop';
+import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-21-roadside-shop';
+import { fillCoverageGrid, GRID, ROOT, sampleHeight, STRIDE } from './tiles.js?v=native-21-roadside-shop';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-20-frame-trace';
+import { inRibbonWindow } from './river-ribbon.js?v=native-21-roadside-shop';
 
 let seed;
 let ribbon;
 let world;
 let settlements;
+let shop;
 const cache = new Map();
 const mix = (a, b, w) => a + (b - a) * w;
 const clamp = t => Math.max(0, Math.min(1, t));
@@ -30,7 +32,7 @@ function sample(x, z) {
 
 function detail(tile) {
   const { x, z, size } = tile;
-  const output = [];
+  const output = [...shopPropsInTile(shop, tile)];
   const coarse = size > 256;
   // Coarse patches use a small subset of the same world-space placements for long object ranges.
   const spacing = coarse ? size / 8 : 16;
@@ -186,6 +188,7 @@ self.onmessage = ({ data }) => {
     ribbon = data.ribbon;
     world = createWorldDefinition(seed);
     settlements = worldCities(world);
+    shop = data.shop ? starterShop(seed, world) : null;
     const home = worldAtRegion(2.55, 3.15, seed);
     const city = settlements[0];
     self.postMessage({

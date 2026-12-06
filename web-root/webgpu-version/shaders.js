@@ -1,7 +1,7 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-20-frame-trace';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-20-frame-trace';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-20-frame-trace';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-20-frame-trace';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-21-roadside-shop';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-21-roadside-shop';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-21-roadside-shop';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-21-roadside-shop';
 
 const camera = /* wgsl */ `
 struct View {
@@ -492,7 +492,9 @@ fn branchProxy(p: Prop, vertex: u32, species: u32) -> VertexOut {
 }
 @vertex fn propVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> VertexOut {
   let p = props[shown[instance]];
-  let pigment = u32(p.shape.w);
+  // Negative packed RGB tags a box part while preserving all 24 color bits.
+  let box = p.shape.w < 0.0;
+  let pigment = u32(select(p.shape.w, -p.shape.w - 1.0, box));
   let species = kind(p);
   if ((u32(view.limits.w) & 1u) != 0u && (species == ${PROP.SNAG}u
     || species == ${PROP.CACTUS}u || species == ${PROP.TREE}u)) {
@@ -504,8 +506,8 @@ fn branchProxy(p: Prop, vertex: u32, species: u32) -> VertexOut {
   let top = select(1.0, select(0.30 + f32(corner % 3u) * 0.13, 0.93, building), point.y > 0.5);
   let damage = select(0.68 + f32(corner % 3u) * 0.13, 0.55 + f32((corner * 3u) % 4u) * 0.15, building);
   let turn = rotation(p);
-  let xz = turn * (point.xz * p.shape.xy * top);
-  let world = p.root.xyz + vec3f(xz.x, point.y * p.root.w * damage, xz.y);
+  let xz = turn * (point.xz * p.shape.xy * select(top, 1.0, box));
+  let world = p.root.xyz + vec3f(xz.x, point.y * p.root.w * select(damage, 1.0, box), xz.y);
   let n = normals[vertex / 6u];
   let rxz = turn * n.xz;
   var out: VertexOut;
@@ -606,7 +608,7 @@ fn cullProp(index: u32) {
   let bucket = select(0u, species, detailed);
   let slot = atomicAdd(&draw[bucket].instances, 1u);
   shown[bucket * propLimit + slot] = index;
-  if ((settings & 2u) != 0u && range < 62.0 && pixelRadius >= 3.0) {
+  if ((settings & 2u) != 0u && p.shape.w >= 0.0 && range < 62.0 && pixelRadius >= 3.0) {
     let shadow = atomicAdd(&draw[${SHADOW_BUCKET}u].instances, 1u);
     shown[${SHADOW_BUCKET}u * propLimit + shadow] = index;
   }

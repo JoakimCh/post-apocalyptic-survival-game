@@ -1,9 +1,9 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, orderedRequests, sampleHeight } from './tiles.js?v=native-20-frame-trace';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, orderedRequests, sampleHeight } from './tiles.js?v=native-21-roadside-shop';
 
 const UPLOAD_BATCH = 4;
 
 export class TerrainStream {
-  constructor(renderer, seed, onFailure, workers = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)), ribbon = false) {
+  constructor(renderer, seed, onFailure, workers = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)), ribbon = false, shop = true) {
     this.renderer = renderer;
     this.available = new Map();
     this.pending = new Set();
@@ -20,7 +20,7 @@ export class TerrainStream {
     this.inboxLimit = Math.max(UPLOAD_BATCH, workers * 3);
     this.refinementUploads = 0;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-20-frame-trace', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-21-roadside-shop', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -49,7 +49,7 @@ export class TerrainStream {
         onFailure(event.message || 'A terrain worker stopped.');
         worker.terminate();
       };
-      worker.postMessage({ type: 'init', seed, ribbon });
+      worker.postMessage({ type: 'init', seed, ribbon, shop });
       return slot;
     });
   }

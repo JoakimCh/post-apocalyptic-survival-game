@@ -1,4 +1,4 @@
-import { PATTERN_SIZE, surfacePatternData } from '../shared/surface-patterns.js?v=rails-1';
+import { PATTERN_SIZE, surfacePatternData } from '../shared/surface-patterns.js?v=roadside-1';
 
 export const WATER_SURFACE_COLOR = [0.027, 0.135, 0.14];
 
