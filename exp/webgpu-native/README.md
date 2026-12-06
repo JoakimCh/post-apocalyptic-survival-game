@@ -147,3 +147,9 @@ The flight report includes the peak refinement queue, the number of refinement
 tiles uploaded during the run, and frames still waiting on a split near the
 camera. A pending refinement elsewhere can coexist with fully refined ground
 under the camera.
+
+Terrain preparation is timed separately for edge stitching, frustum culling,
+and preparing and uploading instance data. The edge lookup is reused when
+the drawn terrain topology stays the same. Instance data is reused when the
+visible tiles only change order. Benchmark reports include instance bytes
+uploaded and edge cache rebuilds during the timed run.

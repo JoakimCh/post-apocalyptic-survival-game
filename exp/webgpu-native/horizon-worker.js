@@ -1,9 +1,9 @@
 import { createHorizonGrid } from '../../src/horizon-grid.js?v=rails-1';
 import { groundColor, heightAt, terrainAt } from '../../src/terrain.js?v=rails-1';
 import { createWorldDefinition } from '../../src/world-definition.js?v=rails-1';
-import { HORIZON_STRIDE } from './horizon.js?v=native-17';
+import { HORIZON_STRIDE } from './horizon.js?v=native-18';
 
-import { packSurfaceColor, WATER_SURFACE_COLOR } from './surface-data.js?v=native-17';
+import { packSurfaceColor, WATER_SURFACE_COLOR } from './surface-data.js?v=native-18';
 
 let fill;
 let world;

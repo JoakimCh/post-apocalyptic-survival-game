@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { children, fillCoverageGrid, gridGeometry, makePlan, MAX_TILES, orderedRequests, ROOT, STRIDE, sampleHeight, terrainLodDistances, terrainLodRange, terrainCapacity, terrainEdgeNeighbors, tile } from './tiles.js';
+import { children, fillCoverageGrid, gridGeometry, makePlan, MAX_TILES, orderedRequests, ROOT, STRIDE, sampleHeight, terrainLodDistances, terrainLodRange, terrainCapacity, terrainEdgeFinder, tile } from './tiles.js';
 
 test('coarse terrain remains visible until the four children are available', () => {
   const view = { x: 480, z: 480, fx: 0, fz: -1 };
@@ -42,9 +42,9 @@ test('finer edges identify a rendered coarser neighbor on the correct side', () 
   const east = { ...tile(0, -64, 64), layer: 5 };
   const sameSize = { ...tile(64, -64, 64), layer: 6 };
   const south = { ...tile(0, 0, 256), layer: 9 };
-  const edges = terrainEdgeNeighbors([west, east, sameSize, south]);
-  assert.deepEqual(edges.get(east.key), [3 * MAX_TILES + 701, 0, 0, 2 * MAX_TILES + 10]);
-  assert.equal(edges.has(west.key), false);
+  const edge = terrainEdgeFinder([west, east, sameSize, south]);
+  assert.deepEqual(edge(east), [3 * MAX_TILES + 701, 0, 0, 2 * MAX_TILES + 10]);
+  assert.deepEqual(edge(west), [0, 0, 0, 0]);
 });
 
 test('range endpoints are kept and geometric cutoffs collapse for fewer intermediate levels', () => {

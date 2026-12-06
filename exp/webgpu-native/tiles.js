@@ -119,7 +119,9 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
 }
 
 // With aligned powers-of-two tiles, one coarser neighbor covers a whole finer edge.
-export function terrainEdgeNeighbors(shown) {
+const EMPTY_EDGES = Object.freeze([0, 0, 0, 0]);
+
+export function terrainEdgeFinder(shown) {
   const lookup = new Map(shown.map(t => [t.key, t]));
   const edges = new Map();
   function coarser(x, z, size) {
@@ -129,16 +131,19 @@ export function terrainEdgeNeighbors(shown) {
     }
     return 0;
   }
-  for (const t of shown) {
-    if (t.size === ROOT) continue;
+  return t => {
+    if (t.size === ROOT) return EMPTY_EDGES;
+    const cached = edges.get(t.layer);
+    if (cached) return cached;
     const midX = t.x + t.size / 2, midZ = t.z + t.size / 2;
     const neighbors = [
       coarser(t.x - 1, midZ, t.size), coarser(t.x + t.size, midZ, t.size),
       coarser(midX, t.z - 1, t.size), coarser(midX, t.z + t.size, t.size),
     ];
-    if (neighbors.some(Boolean)) edges.set(t.key, neighbors);
-  }
-  return edges;
+    const result = neighbors.some(Boolean) ? neighbors : EMPTY_EDGES;
+    edges.set(t.layer, result);
+    return result;
+  };
 }
 
 const requestOrder = { coverage: 0, detail: 1, prefetch: 2 };

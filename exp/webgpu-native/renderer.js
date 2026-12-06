@@ -1,12 +1,13 @@
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-17';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, terrainEdgeNeighbors } from './tiles.js?v=native-17';
-import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-17';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-18';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-18';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile } from './tiles.js?v=native-18';
+import { terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-18';
 
-import { patternLevels } from './surface-data.js?v=native-17';
+import { patternLevels } from './surface-data.js?v=native-18';
 
-import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-17';
+import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-18';
 
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-17';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-18';
 
 const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -20,20 +21,6 @@ export function cameraBasis(yaw, pitch) {
   const level = Math.cos(pitch);
   return { right: [cos, 0, -sin], up: [sin * bank, level, cos * bank],
     forward: [-sin * level, bank, -cos * level] };
-}
-
-function fitsView(t, camera, basis, aspect, distance) {
-  const half = t.size / 2;
-  const height = (t.high - t.low) / 2 + Math.max(9, t.size / 8);
-  const radius = Math.hypot(half, height, half);
-  const dx = t.x + half - camera.x;
-  const dy = (t.high + t.low) * 0.5 - camera.y;
-  const dz = t.z + half - camera.z;
-  const dot = ([x, y, z]) => dx * x + dy * y + dz * z;
-  const depth = dot(basis.forward);
-  return depth + radius > 0 && depth - radius < distance + 1024
-    && Math.abs(dot(basis.right)) < depth * aspect / FOCAL + radius * Math.hypot(1, aspect / FOCAL)
-    && Math.abs(dot(basis.up)) < depth / FOCAL + radius * Math.hypot(1, 1 / FOCAL);
 }
 
 async function compiled(device, source, label) {
@@ -270,7 +257,8 @@ export async function createRenderer(canvas, seed, onFailure) {
   ]);
 
   const frame = new Float32Array(VIEW_WORDS);
-  const tiles = new Float32Array(MAX_TILES * 12);
+  const terrainSubmission = new TerrainSubmission();
+  let terrainInstanceBytes = 0;
   const packedProps = new Float32Array(PROP_LIMIT * PROP_WORDS);
   const batches = new Uint32Array(PROP_LIMIT * 2);
   let depthTexture;
@@ -282,10 +270,6 @@ export async function createRenderer(canvas, seed, onFailure) {
   let propStorageMode = 'resident';
   let propStamp;
   let visibilityStamp;
-  let tileStamp;
-  let edgePlan;
-  let edges;
-  const emptyEdges = [0, 0, 0, 0];
   let width = 0;
   let height = 0;
 
@@ -404,28 +388,22 @@ export async function createRenderer(canvas, seed, onFailure) {
     device.queue.writeBuffer(uniforms, 0, frame);
 
     const terrainStarted = performance.now();
-    if (edgePlan !== plan) {
-      edgePlan = plan;
-      edges = terrainEdgeNeighbors(plan.shown);
+    terrainSubmission.updateTopology(plan.shown);
+    const afterTopology = performance.now();
+    const inView = terrainSubmission.visibleAt(camera, basis, aspect / FOCAL, 1 / FOCAL, options.distance);
+    const afterVisibility = performance.now();
+    terrainSubmission.stageEdges(inView);
+    const afterEdges = performance.now();
+    if (terrainSubmission.pack(inView, transitions) && inView.length) {
+      const words = inView.length * TERRAIN_INSTANCE_WORDS;
+      device.queue.writeBuffer(tileInstances, 0, terrainSubmission.data, 0, words);
+      terrainInstanceBytes += words * Float32Array.BYTES_PER_ELEMENT;
     }
-    const inView = plan.shown.filter(t => fitsView(t, camera, basis, aspect, options.distance));
-    const nextTileStamp = inView.map(t => {
-      const source = transitions.get(t.key);
-      const edge = edges.get(t.key)?.join('/') ?? '';
-      return `${t.key}:${t.layer}:${edge}:${source?.parent.layer ?? -1}:${source?.parent.size ?? 0}:${source?.start ?? 0}:${source?.cutoff ?? 0}`;
-    }).join(',');
-    if (tileStamp !== nextTileStamp) {
-      tileStamp = nextTileStamp;
-      inView.forEach((t, i) => {
-        const source = transitions.get(t.key);
-        tiles.set([t.x, t.z, t.size, t.layer, source?.parent.size ?? 0,
-          source?.parent.layer ?? 0, source?.start ?? -1, source?.cutoff ?? 0], i * 12);
-        tiles.set(edges.get(t.key) ?? emptyEdges, i * 12 + 8);
-      });
-      if (inView.length) device.queue.writeBuffer(tileInstances, 0, tiles, 0, inView.length * 12);
-    }
-
-    const terrainPreparationMs = performance.now() - terrainStarted;
+    const afterTerrain = performance.now();
+    const terrainPreparationMs = afterTerrain - terrainStarted;
+    const terrainEdgeMs = afterTopology - terrainStarted + afterEdges - afterVisibility;
+    const terrainVisibilityMs = afterVisibility - afterTopology;
+    const terrainInstancesMs = afterTerrain - afterEdges;
     const encoder = device.createCommandEncoder();
     const nextVisibility = [camera.x, camera.y, camera.z, camera.yaw, camera.pitch,
       width, height, options.objects, propSettings, propDetail].join('/');
@@ -495,7 +473,8 @@ export async function createRenderer(canvas, seed, onFailure) {
     pass.end();
     device.queue.submit([encoder.finish()]);
     return { submitMs: performance.now() - started, tiles: inView.length, width, height,
-      propCandidates: propCount, propPreparationMs, terrainPreparationMs, propStorageMode, propDataBytes, propPageBytes, drawCommands: 1 + Number(inView.length > 0) + propDraws + Number(hasHorizon) };
+      propCandidates: propCount, propPreparationMs, terrainPreparationMs, terrainEdgeMs, terrainVisibilityMs, terrainInstancesMs,
+      terrainInstanceBytes, terrainEdgeCacheRebuilds: terrainSubmission.edgeCacheRebuilds, propStorageMode, propDataBytes, propPageBytes, drawCommands: 1 + Number(inView.length > 0) + propDraws + Number(hasHorizon) };
   }
 
   return { uploadTile, uploadHorizon, render, adapterMode: core ? 'core adapter' : 'compatibility adapter',

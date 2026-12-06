@@ -1,11 +1,11 @@
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-17';
-import { TerrainMorph } from './terrain-morph.js?v=native-17';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-17';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-17';
-import { createRenderer, cameraBasis } from './renderer.js?v=native-17';
-import { TerrainStream } from './stream.js?v=native-17';
-import { HorizonStream } from './horizon.js?v=native-17';
-import { setupInput, touchFlightMultiplier } from './input.js?v=native-17';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-18';
+import { TerrainMorph } from './terrain-morph.js?v=native-18';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-18';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-18';
+import { createRenderer, cameraBasis } from './renderer.js?v=native-18';
+import { TerrainStream } from './stream.js?v=native-18';
+import { HorizonStream } from './horizon.js?v=native-18';
+import { setupInput, touchFlightMultiplier } from './input.js?v=native-18';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../../src/benchmark.js?v=rails-1';
 
 const $ = id => document.getElementById(id);
@@ -228,7 +228,7 @@ function begin(kind) {
   }
   benchmark = {
     kind, previous, route, settings, started, run: null, coverageSince: null,
-    submit: [], propPreparation: [], terrainPreparation: [], propFallbackFrames: 0, tiles: 0, props: 0, detailFrames: 0, nearDetailFrames: 0, peakRefinementQueue: 0, horizonMissingFrames: 0,
+    submit: [], propPreparation: [], terrainPreparation: [], terrainEdge: [], terrainVisibility: [], terrainInstances: [], propFallbackFrames: 0, tiles: 0, props: 0, detailFrames: 0, nearDetailFrames: 0, peakRefinementQueue: 0, horizonMissingFrames: 0,
   };
   $('menu').open = false;
   $('result-status').textContent = 'Loading terrain for the benchmark…';
@@ -403,6 +403,9 @@ try {
         capture.submit.push(metrics.submitMs);
         capture.propPreparation.push(metrics.propPreparationMs);
         capture.terrainPreparation.push(metrics.terrainPreparationMs);
+        capture.terrainEdge.push(metrics.terrainEdgeMs);
+        capture.terrainVisibility.push(metrics.terrainVisibilityMs);
+        capture.terrainInstances.push(metrics.terrainInstancesMs);
         if (metrics.propStorageMode === 'packed-fallback') capture.propFallbackFrames++;
         capture.tiles = Math.max(capture.tiles, metrics.tiles);
         capture.props = Math.max(capture.props, metrics.propCandidates);
@@ -418,6 +421,8 @@ try {
         capture.initialRefinementUploads ??= stream.refinementUploads;
         capture.initialPropData ??= metrics.propDataBytes;
         capture.initialPropPages ??= metrics.propPageBytes;
+        capture.initialTerrainInstanceBytes ??= metrics.terrainInstanceBytes;
+        capture.initialTerrainEdgeCacheRebuilds ??= metrics.terrainEdgeCacheRebuilds;
         $('result-status').textContent = `Measuring · ${Math.round(run.progress(now) * 100)}%`;
       }
       if (result.status === 'timeout') {
@@ -437,6 +442,11 @@ try {
         report.cpuRenderSubmitMs = framePercentiles(capture.submit);
         report.cpuPropPreparationMs = framePercentiles(capture.propPreparation);
         report.cpuTerrainPreparationMs = framePercentiles(capture.terrainPreparation);
+        report.cpuTerrainEdgeMs = framePercentiles(capture.terrainEdge);
+        report.cpuTerrainVisibilityMs = framePercentiles(capture.terrainVisibility);
+        report.cpuTerrainInstancesMs = framePercentiles(capture.terrainInstances);
+        report.terrainInstanceBytesUploaded = metrics.terrainInstanceBytes - capture.initialTerrainInstanceBytes;
+        report.terrainEdgeCacheRebuilds = metrics.terrainEdgeCacheRebuilds - capture.initialTerrainEdgeCacheRebuilds;
         report.propDataBytesUploaded = metrics.propDataBytes - (capture.initialPropData ?? metrics.propDataBytes);
         report.propPageBytesUploaded = metrics.propPageBytes - (capture.initialPropPages ?? metrics.propPageBytes);
         report.propStorageFallbackFrames = capture.propFallbackFrames;
