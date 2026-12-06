@@ -26,7 +26,7 @@ The opposite mistake is worse. If Joakim says something looks broken, believe it
 
 ## Captures
 
-Render views in a local browser with Playwright through the local server, as in [the test pages note](../AGENTS.md). Wait for the terrain to load, and stop any old server first so it does not serve stale files. Useful views:
+Render views in a local browser with Playwright through the local server, as in [the test pages note](../AGENTS.md#test-pages). Confirm that the local server serves the current web-root and wait for the terrain to load. Useful views:
 
 | View | Look for |
 | --- | --- |

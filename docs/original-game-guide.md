@@ -1,16 +1,17 @@
-# Post-apocalyptic survival game
+# Original game guide
+
 
 An original 3D post-apocalyptic world explorer for desktop and touch browsers. Play a wasteland survivor who can fly over Mosaic's seeded mountain ranges and reservoirs, walk and climb on foot, and drive his car through the valleys past roadside fuel stops, motels, diners, and small industrial sites. Green ground gathers along washes, shores and the foot of slopes, with grass, leafy bushes and living trees among the dry scrub, dead trees, cacti, agave, yucca, ocotillo, prickly pear and fallen logs. Roads stay clear of plants and grass. Gusts roll across the land and tumbleweeds blow over open ground. One city site holds a street of ruined modular buildings with lamp-lit nights. A world map shows state borders and reserved city sites. Full cities, other survivors, caves, and scavenging are planned.
 
 ## Play
 
-Open the [hosted explorer](https://joakimch.github.io/post-apocalyptic-survival-game/) in a browser with WebGL 2 and import map support.
+Open the [hosted explorer](https://joakimch.github.io/post-apocalyptic-survival-game/web-root/original-version/) in a browser with WebGL 2 and import map support.
 
 - **Fly** as the survivor with WASD or the arrow keys. The game starts on foot, with your dog beside you. The page link keeps your height only while you fly, so a shared link shows what is on your screen and reopening the page after landing starts on the ground. Flight is slow near the ground and speeds up with height, reaching full speed about 120 m up. Use Q/E to descend or ascend, hold Shift to fly faster, and drag to turn the camera around him. The camera swings in behind him as he moves, so turning him turns the view, which also lets a D-pad look around. Walking towards the camera keeps the view where it is. On touch screens, drag the bottom-left thumbstick farther to fly faster, and push it to the edge for top speed. Use +/− to change altitude. Choose **Land** or press G to drop to the ground under gravity, and **Fly** or G to take off again.
 - **Walk** with WASD, the arrows, or the thumbstick, and hold Shift (or push the stick to its edge) to run. Press Space or **Jump** to jump. Jump into a ledge between about 1 and 2.3 m high, such as a boulder or the car, and he grabs the edge and pulls himself up. Tree trunks, cacti, boulders, wrecks, and buildings are solid.
 - **Drive** the one car. Choose **Call car** or press C to bring it to a clear spot next to you, on the road if one is close. Walk up to it and choose **Get in car** or press F. Use WASD or the arrows to drive and Space for the handbrake. On touch screens, push the thumbstick up to accelerate, down to brake or reverse, and sideways to steer. Use **Handbrake** to lock the rear wheels. An analog trigger or stick brakes as hard as it is pressed. Full braking stops the car at about 1 g on asphalt and less on sand. Wheels leave ruts in sand, gravel and grass. Hard braking, handbrake turns and slides leave darker marks, and black rubber on the road. The marks fade after a minute or two. Dust rises behind the wheels on loose ground, and tyres smoke when they slide on the road. Drag the view, or use the right stick, to look around the car without changing where it goes; half a second after you let go the camera swings back behind it. The camera tilts with hills, so climbing still shows the road ahead. The headlights turn on automatically at dusk. Your speed shows in km/h along the bottom of the screen. Choose **Exit car** or press F to step out by the driver's door. The car stays where you leave it.
 - **Rivers and lakes** slow him as he wades in, and past chest depth he swims: slowly, without weapons, the light kept on his belt, and jump only climbs out at a ledge. Rings spread round him, the dog and the car's wheels, with a splash where he falls in. Your dog swims after you; feral dogs stop on the bank and wait. Driving into deep water drags the car to a stop and floods the engine; wade out and call the car to bring it back.
-- **At night** the survivor lights his lantern, or a flashlight if one is in his light slot (Gear). By day it hangs on his belt; from dusk he carries it in his right hand, and a flashlight clips to a drawn gun. Lights burn lamp oil or batteries, found in wrecks; **L** (R3, or the Light button) switches the light off to save them. See [docs/inventory.md](docs/inventory.md#lights-srclanternjs).
+- **At night** the survivor lights his lantern, or a flashlight if one is in his light slot (Gear). By day it hangs on his belt; from dusk he carries it in his right hand, and a flashlight clips to a drawn gun. Lights burn lamp oil or batteries, found in wrecks; **L** (R3, or the Light button) switches the light off to save them. See [docs/inventory.md](inventory.md#lights-srclanternjs).
 - **Your dog** follows you on foot, trotting or galloping to keep up. It flies beside you when you fly, jumps into the car when you get in, and hops out after you. While you stand still it sits, licks a paw, scratches behind an ear, and lies down after a while. If it falls far behind, it catches up out of sight. Walking into it, he steps over it rather than pushing it aside.
 - **Map** with the **Map** button or M. The map shades the land's real relief and ground colour, drawn in the background at a detail that suits the zoom. Pan and zoom to see state borders, city sites, lakes, and roads. Tap the map or choose a city site to mark a waypoint. **Teleport** (a developer shortcut) reloads the world with you standing at the waypoint. Routes to a city follow its road in from the highway. The round minimap shows the road route and the next turn while you explore. It recalculates after a missed turn. Tap the minimap to reopen the world map, and tap outside the map to close it. On a phone held upright the minimap sits at the top centre. Discovered places are saved per seed.
 - **Gamepad:** Pair your Bluetooth controller with the device, then press a button in the open Explorer. On foot or in flight, use the left stick to move and the right stick to look. **A** jumps or climbs, **Y** takes off or lands, **B** calls the car, and **Start** gets in or out. In flight, A/B or the shoulder buttons climb and descend. While driving, **A** accelerates, **B** brakes and reverses, **Y** pulls the handbrake, and the **D-pad** steers. Hold **X** to look with the D-pad on a controller with no right stick. On foot, **LT** aims (drawing a gun if none is out), **RT** fires, **RB** draws the next gun or holsters, **LB** reloads and pressing the left stick (**L3**) heals. **Select/Back** opens or closes the map. On the map, use the stick or D-pad to pan, the shoulder buttons to zoom, A to center, and B to close. If a stick or button does nothing, the browser may not know the controller's layout (common for 8BitDo pads in D-input or Switch mode): open **Menu › Controller**, which shows the raw input and lets you set each control by pressing it. The layout is saved for that controller on this device. If gamepad-only entry leaves sound silent, tap **Get in car** on the page once to enable browser audio.
@@ -24,25 +25,4 @@ Open the [hosted explorer](https://joakimch.github.io/post-apocalyptic-survival-
 
 Terrain distance ranges from 256 to 3,072 metres, with a 2,048 metre default for new views. Object distance ranges from 64 to 1,024 metres, with a default of 160, and is limited by visible terrain. Rapier handles the car's suspension, lower grip off the pavement, and collisions with buildings, wrecks, and guardrails. Sand-filled breaks in the asphalt are visual. If Rapier cannot load, the basic driving controller is available.
 
-## Develop locally
-
-Serve the repository root over HTTP, for example with `python3 -m http.server 8000`, then open <http://localhost:8000/>. GitHub Pages serves the root of `main` without a build step. The browser fetches pinned modules from jsDelivr and loads Rapier on first entry to the car.
-
-Use Node.js 22.12 or newer. Run `npm ci` followed by `npm test` for the terrain, streaming, rendering support, city, survivor, and driving tests. Keep the Three.js and Rapier versions in npm aligned with the import map in `index.html`.
-
-All relative module imports, `main.js`, and `style.css` share one `?v=` cache tag. Bump it everywhere whenever a module changes; [AGENTS.md](AGENTS.md) has the command, and `test/module-urls.test.js` fails if the tags drift apart.
-
-## Design documents
-
-- [Vision and atmosphere](docs/vision.md)
-- [Procedural world](docs/world-generation.md)
-- [Terrain generation research](docs/terrain-generation-research.md)
-- [Technical direction](docs/technical-direction.md)
-- [Graphics self-improvement loop](docs/graphics-self-improvement.md)
-- [Plant life plan](docs/vegetation-plan.md)
-- [Survivor simulation](docs/survivor-simulation.md)
-- [Underground locations](docs/underground-locations.md)
-- [World persistence and internal testing](docs/world-persistence.md)
-- [Ruins, scavenging and weapons](docs/ruins-and-resources.md)
-- [Inventory, guns, health and sounds](docs/inventory.md)
-- [Enemies: feral dogs](docs/enemies.md)
+For local setup and design documents, see the [project README](../README.md).

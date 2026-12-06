@@ -1,6 +1,6 @@
 # Native WebGPU explorer
 
-[Open the native experiment](https://joakimch.github.io/post-apocalyptic-survival-game/webgpu-version/).
+[Open the native experiment](https://joakimch.github.io/post-apocalyptic-survival-game/web-root/webgpu-version/).
 It uses the same Mosaic seed and terrain generator as the main game, with its own
 terrain stream, controls, render pipelines, and qualitative art choices.
 
@@ -19,7 +19,7 @@ terrain stream, controls, render pipelines, and qualitative art choices.
   gives refinements five seconds after coverage arrives and reports their
   status at the start of timing. The stationary run waits for all refinements
   and pauses speculative loading.
-- On your tablet, [1,792 m / 512 m at 82.5%](https://joakimch.github.io/post-apocalyptic-survival-game/webgpu-version/?distance=1792&objects=512&scale=0.825)
+- On your tablet, [1,792 m / 512 m at 82.5%](https://joakimch.github.io/post-apocalyptic-survival-game/web-root/webgpu-version/?distance=1792&objects=512&scale=0.825)
   matches the recent output size if the viewport stays at 1,280 × 605. The
   native renderer uses a simpler scene and one sample per pixel. Compare the
   architectures as overall paths and use the stationary run to remove streaming
@@ -54,7 +54,7 @@ to **200 m** and sets where fine sand, gravel, and rock texture fades out, up to
 **800 m**.
 **Off** keeps the baked terrain color, distance haze, and detailed road material.
 
-[Open the matched road-level view](https://joakimch.github.io/post-apocalyptic-survival-game/webgpu-version/?x=1092.52&z=2185.62&y=34.67&yaw=0.1386&pitch=-0.12&distance=1792&objects=512&detail=0.82&scale=0.825&surface=textured).
+[Open the matched road-level view](https://joakimch.github.io/post-apocalyptic-survival-game/web-root/webgpu-version/?x=1092.52&z=2185.62&y=34.67&yaw=0.1386&pitch=-0.12&distance=1792&objects=512&detail=0.82&scale=0.825&surface=textured).
 
 Terrain uses the original game's seeded ground palette with normals from the
 streamed grid. In Textured mode, rocky slopes also use a world-space rock
@@ -87,7 +87,7 @@ heights as the terrain, so the shadows follow slopes. For a matched
 benchmark, switch vegetation while keeping shadows fixed, then switch shadows
 while keeping vegetation fixed. The report records both choices.
 
-[Open the roadside view](https://joakimch.github.io/post-apocalyptic-survival-game/webgpu-version/?x=1092.52&z=2185.62&y=34.67&yaw=0.1386&pitch=-0.12&distance=1792&objects=512&detail=0.82&scale=0.825&surface=textured&props=detailed&shadows=on).
+[Open the roadside view](https://joakimch.github.io/post-apocalyptic-survival-game/web-root/webgpu-version/?x=1092.52&z=2185.62&y=34.67&yaw=0.1386&pitch=-0.12&distance=1792&objects=512&detail=0.82&scale=0.825&surface=textured&props=detailed&shadows=on).
 
 ## Rendering and streaming
 
