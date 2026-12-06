@@ -1,6 +1,6 @@
 # A guide for AI agents working on this project
 
-If not in your context then read README.md.
+If not in your context then read README.md. When resuming the project in a fresh chat, start with [Next work runs](docs/next-work-runs.md).
 
 This is a public AGENTS.md file which is bound to our repository. Treat this as what most agents should need to know, but which shouldn't clutter the README.md. Feel free to improve the contents of this file if something useful or important is missing. But keep work logs, research, discoveries and most other documentation tidy under our docs folder.
 
