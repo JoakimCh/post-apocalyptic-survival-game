@@ -1,15 +1,16 @@
-import { createRenderTimer } from './render-timer.js?v=native-23-horizon-normals';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-23-horizon-normals';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-23-horizon-normals';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-23-horizon-normals';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-23-horizon-normals';
-import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-23-horizon-normals';
+import { createRenderTimer } from './render-timer.js?v=native-24-gpu-fence';
+import { createGpuFence } from './gpu-fence.js?v=native-24-gpu-fence';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-24-gpu-fence';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-24-gpu-fence';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-24-gpu-fence';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-24-gpu-fence';
+import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-24-gpu-fence';
 
-import { patternLevels } from './surface-data.js?v=native-23-horizon-normals';
+import { patternLevels } from './surface-data.js?v=native-24-gpu-fence';
 
-import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-23-horizon-normals';
+import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-24-gpu-fence';
 
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-23-horizon-normals';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-24-gpu-fence';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -41,6 +42,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   const timestampQuery = profileGpu && adapter.features.has('timestamp-query');
   const device = await adapter.requestDevice({ requiredFeatures: timestampQuery ? ['timestamp-query'] : [] });
   const renderTimer = timestampQuery ? createRenderTimer(device) : null;
+  const gpuFence = createGpuFence(device.queue);
   device.lost.then(({ reason, message }) => {
     if (reason !== 'destroyed') onFailure(message || 'The WebGPU device was lost.');
   });
@@ -377,7 +379,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       { bytesPerRow: HORIZON_STRIDE * 16 }, [HORIZON_STRIDE, HORIZON_STRIDE, 1]);
   }
 
-  function render(camera, options, plan, seconds, mountainWindow, transitions, timingToken) {
+  function render(camera, options, plan, seconds, mountainWindow, transitions, timingToken, waitForGpu = false) {
     const started = performance.now();
     resize(options.scale);
     const aspect = width / height;
@@ -519,11 +521,13 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     if (timestampWrites) renderTimer.resolve(encoder);
     device.queue.submit([encoder.finish()]);
     if (timestampWrites) renderTimer.submitted(timingToken);
-    return { gpuRenderSample: renderTimer?.take(), submitMs: performance.now() - started, tiles: inView.length, width, height,
+    const gpuWait = waitForGpu ? gpuFence.wait() : null;
+    return { gpuRenderSample: renderTimer?.take(), gpuWait, submitMs: performance.now() - started, tiles: inView.length, width, height,
       propCandidates: propCount, propPreparationMs, terrainPreparationMs, terrainEdgeMs, terrainVisibilityMs, terrainInstancesMs,
       terrainInstanceBytes, terrainEdgeCacheRebuilds: terrainSubmission.edgeCacheRebuilds, propStorageMode, propDataBytes, propPageBytes, drawCommands: 1 + Number(shading.near > 0) + Number(shading.far > 0) + propDraws + Number(hasHorizon) + Number(riverVertices > 0) };
   }
 
   return { uploadTile, uploadHorizon, uploadRiver, render, timestampQuery, adapterMode: core ? 'core adapter' : 'compatibility adapter',
+    gpuFenceReason: () => gpuFence.reason, timestampError: () => renderTimer?.failure ?? null,
     dispose: () => device.destroy() };
 }

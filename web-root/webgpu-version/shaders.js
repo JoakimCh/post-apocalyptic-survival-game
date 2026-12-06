@@ -1,7 +1,7 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-23-horizon-normals';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-23-horizon-normals';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-23-horizon-normals';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-23-horizon-normals';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-24-gpu-fence';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-24-gpu-fence';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-24-gpu-fence';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-24-gpu-fence';
 
 const camera = /* wgsl */ `
 struct View {

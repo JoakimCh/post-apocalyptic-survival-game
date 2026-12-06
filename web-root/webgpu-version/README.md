@@ -153,8 +153,14 @@ cache grows.
 Benchmarks count missing **1,024 m coverage tiles** and frames waiting for
 **detail refinement** separately. These tile counts describe a different
 partition than the original game's 128 m chunks. CPU submission time measures
-the renderer's JavaScript work and browser/driver calls. Frame times come from
-the animation cadence.
+the renderer's JavaScript work and browser/driver calls. With **Wait for GPU**
+off, frame times are the animation cadence: a steady 16.7 ms is the display
+clock, not the pass. Turn **Wait for GPU** on and the next frame waits until
+the queue finishes, so the frame time includes the pass. If this browser
+rejects that wait, the report says `gpuWait.available` is false and gives the
+reason, instead of presenting the animation interval as render time. Timestamp
+queries (`profileGpu=1`) are a separate, non-blocking sample of the render
+pass; a run with no samples also keeps the readback error.
 
 This pass covers aerial and on-foot exploration. Shorelines and
 ruins use simplified shapes. Train travel, vehicles, enterable buildings,

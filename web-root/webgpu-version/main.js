@@ -1,16 +1,17 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-23-horizon-normals';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-23-horizon-normals';
-import { RefinementMotion } from './refinement-motion.js?v=native-23-horizon-normals';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-23-horizon-normals';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-23-horizon-normals';
-import { TerrainMorph } from './terrain-morph.js?v=native-23-horizon-normals';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-23-horizon-normals';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-23-horizon-normals';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-23-horizon-normals';
-import { TerrainStream } from './stream.js?v=native-23-horizon-normals';
-import { HorizonStream } from './horizon.js?v=native-23-horizon-normals';
-import { setupInput, touchFlightMultiplier } from './input.js?v=native-23-horizon-normals';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-24-gpu-fence';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-24-gpu-fence';
+import { RefinementMotion } from './refinement-motion.js?v=native-24-gpu-fence';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-24-gpu-fence';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-24-gpu-fence';
+import { TerrainMorph } from './terrain-morph.js?v=native-24-gpu-fence';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-24-gpu-fence';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-24-gpu-fence';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-24-gpu-fence';
+import { TerrainStream } from './stream.js?v=native-24-gpu-fence';
+import { HorizonStream } from './horizon.js?v=native-24-gpu-fence';
+import { setupInput, touchFlightMultiplier } from './input.js?v=native-24-gpu-fence';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-1';
+import { gpuTimingReport } from './gpu-fence.js?v=native-24-gpu-fence';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -49,7 +50,7 @@ for (const tab of tabs) {
   });
 }
 
-const graphics = ['distance', 'horizon', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'refinementPriority', 'surface', 'roadDetail', 'groundTexture', 'props', 'propStorage', 'propDetail', 'shadows', 'benchmarkRoute'];
+const graphics = ['distance', 'horizon', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'refinementPriority', 'surface', 'roadDetail', 'groundTexture', 'props', 'propStorage', 'propDetail', 'shadows', 'benchmarkRoute', 'gpuFence'];
 const controls = [...graphics, 'hour'];
 const sliders = new Map([...document.querySelectorAll('[data-metres], [data-stops]')]
   .map(control => [control.id, (control.dataset.metres ?? control.dataset.stops).split(' ')]));
@@ -231,7 +232,7 @@ function begin(kind) {
     roadDetailMetres: options.surface === 'textured' ? options.roadDetail : 0,
     groundTextureMetres: options.surface === 'textured' ? options.groundTexture : 0,
     props: options.props, propStorage: options.propStorage, detailedObjectMetres: options.props === 'detailed' ? options.propDetail : 0,
-    contactShadows: options.shadows === 'on',
+    contactShadows: options.shadows === 'on', waitForGpu: options.gpuFence === 'on',
     renderSize: [lastMetrics.width, lastMetrics.height], pixelRatio: options.scale,
     antialias: false, browser: navigator.userAgent,
   };
@@ -243,7 +244,7 @@ function begin(kind) {
     kind, previous, route, settings, started, run: null, coverageSince: null,
     trace: profileFrames ? createBenchmarkTrace() : null,
     visibleDetailSamples: [], refinementModeFrames: { nearby: 0, viewAhead: 0 }, refinementModeSwitches: 0,
-    submit: [], gpuRender: [], propPreparation: [], terrainPreparation: [], terrainEdge: [], terrainVisibility: [], terrainInstances: [], propFallbackFrames: 0, tiles: 0, props: 0, detailFrames: 0, nearDetailFrames: 0, peakRefinementQueue: 0, horizonMissingFrames: 0,
+    submit: [], gpuRender: [], gpuWait: [], propPreparation: [], terrainPreparation: [], terrainEdge: [], terrainVisibility: [], terrainInstances: [], propFallbackFrames: 0, tiles: 0, props: 0, detailFrames: 0, nearDetailFrames: 0, peakRefinementQueue: 0, horizonMissingFrames: 0,
   };
   $('menu').open = false;
   refinementMotion.reset();
@@ -266,7 +267,9 @@ function finish(report) {
     $('report').value = JSON.stringify(report, null, 2);
     $('report').hidden = $('copy').hidden = false;
     $('copy').textContent = 'Copy report';
-    $('result-status').textContent = `${report.averageFps} FPS average · ${report.frameTimeMs.p95} ms p95 frame time`;
+    const gpuNote = report.frameTimeIncludesGpu ? ' · includes GPU'
+      : report.gpuWait && !report.gpuWait.available ? ' · GPU wait unavailable' : '';
+    $('result-status').textContent = `${report.averageFps} FPS average · ${report.frameTimeMs.p95} ms p95 frame time${gpuNote}`;
   }
   $('close').textContent = 'Close';
 }
@@ -290,7 +293,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-23-horizon-normals', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-24-gpu-fence', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -307,7 +310,16 @@ try {
 
   function frame(now) {
     if (!$('error').hidden) return;
-    requestAnimationFrame(frame);
+    const holdForGpu = options.gpuFence === 'on';
+    if (!holdForGpu) requestAnimationFrame(frame);
+    let gpuWait = null;
+    let released = false;
+    const release = () => {
+      if (!holdForGpu || released) return;
+      released = true;
+      Promise.resolve(gpuWait).finally(() => requestAnimationFrame(frame));
+    };
+    try {
     if (!stream.metadata) {
       hud.textContent = 'Planning the world…';
       return;
@@ -404,7 +416,11 @@ try {
     let metrics;
     try {
       const timingToken = capture?.run?.flightStarted != null ? capture.started : undefined;
-      metrics = renderer.render(view, renderOptions, plan, now / 1000, mountainWindow, transitions, timingToken);
+      metrics = renderer.render(view, renderOptions, plan, now / 1000, mountainWindow, transitions, timingToken, holdForGpu);
+      gpuWait = metrics.gpuWait?.then(ms => {
+        if (ms != null && capture) capture.gpuWait.push(ms);
+        return ms;
+      }) ?? null;
     } catch (error) {
       setError(error.message);
       return;
@@ -505,6 +521,11 @@ try {
           report.gpuTimestampQuery = renderer.timestampQuery;
           report.gpuRenderSamples = capture.gpuRender.length;
           if (capture.gpuRender.length) report.gpuRenderPassMs = framePercentiles(capture.gpuRender);
+          else if (renderer.timestampError()) report.gpuTimestampError = renderer.timestampError();
+        }
+        if (capture.settings.waitForGpu) {
+          report.gpuWait = gpuTimingReport(capture.gpuWait, renderer.gpuFenceReason());
+          report.frameTimeIncludesGpu = report.gpuWait.available;
         }
         report.cpuPropPreparationMs = framePercentiles(capture.propPreparation);
         report.cpuTerrainPreparationMs = framePercentiles(capture.terrainPreparation);
@@ -530,6 +551,9 @@ try {
         report.tileUnit = '1024 m coarse coverage tiles; refinements counted separately';
         finish(report);
       }
+    }
+    } finally {
+      release();
     }
   }
   requestAnimationFrame(frame);

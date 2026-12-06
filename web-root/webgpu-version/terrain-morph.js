@@ -1,4 +1,4 @@
-import { ROOT, sampleHeight, tile } from './tiles.js?v=native-23-horizon-normals';
+import { ROOT, sampleHeight, tile } from './tiles.js?v=native-24-gpu-fence';
 
 export const MORPH_SECONDS = 0.25;
 

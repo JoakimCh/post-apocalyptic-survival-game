@@ -1,4 +1,4 @@
-import { MAX_TILES, terrainEdgeFinder } from './tiles.js?v=native-23-horizon-normals';
+import { MAX_TILES, terrainEdgeFinder } from './tiles.js?v=native-24-gpu-fence';
 
 export const TERRAIN_INSTANCE_WORDS = 12;
 const dot = (x, y, z, axis) => x * axis[0] + y * axis[1] + z * axis[2];

@@ -7,6 +7,7 @@ export function createRenderTimer(device) {
   let frame = 0;
   let busy = false;
   let latest = null;
+  let failure = null;
 
   return {
     sample(token) {
@@ -23,8 +24,9 @@ export function createRenderTimer(device) {
         const [start, end] = new BigUint64Array(readback.getMappedRange());
         if (end > start) latest = { token, ms: Number(end - start) / 1e6 };
         readback.unmap();
-      }).catch(() => {
-        // A lost device will also reject pending timing reads.
+      }).catch(error => {
+        // A lost device rejects the read. Keep the reason: zero samples is not a measurement.
+        failure = error?.message || String(error);
       }).finally(() => {
         busy = false;
       });
@@ -34,5 +36,6 @@ export function createRenderTimer(device) {
       latest = null;
       return result;
     },
+    get failure() { return failure; },
   };
 }
