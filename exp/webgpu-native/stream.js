@@ -1,4 +1,4 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, orderedRequests, sampleHeight } from './tiles.js?v=native-19';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, orderedRequests, sampleHeight } from './tiles.js?v=native-20';
 
 const UPLOAD_BATCH = 4;
 
@@ -20,7 +20,7 @@ export class TerrainStream {
     this.inboxLimit = Math.max(UPLOAD_BATCH, workers * 3);
     this.refinementUploads = 0;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-19', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-20', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -87,7 +87,8 @@ export class TerrainStream {
   update(view, distance, lodDistances, prefetch = true, refinementPriority = 'nearby') {
     const stamp = [Math.floor(view.x / 16), Math.floor(view.z / 16),
       Math.round(view.fx * 8), Math.round(view.fz * 8), distance, ...LOD_TILE_SIZES.map(size => lodDistances[size]), prefetch, refinementPriority,
-      refinementPriority === 'view-ahead' ? view.horizontalScale : 0].join('/');
+      refinementPriority === 'view-ahead' ? view.horizontalScale : 0,
+      Math.round((view.aheadX ?? 0) * 8), Math.round((view.aheadZ ?? 0) * 8)].join('/');
     // Recheck the exact resting point once. A refinement boundary can run through a
     // camera cell, so stopping inside that cell must not leave the old plan in place.
     const stoppedAtUnplannedPoint = view.x === this.lastX && view.z === this.lastZ

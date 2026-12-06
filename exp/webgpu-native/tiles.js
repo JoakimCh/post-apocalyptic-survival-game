@@ -99,7 +99,8 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
         const radius = t.size * Math.SQRT1_2;
         const viewWidth = Math.max(0, depth) * (view.horizontalScale ?? 1) + radius;
         const offscreen = Math.max(0, lateral - viewWidth);
-        const ahead = distanceToTile(view.x + view.fx * 220, view.z + view.fz * 220, t);
+        const ahead = distanceToTile(view.x + (view.aheadX ?? view.fx) * 220,
+          view.z + (view.aheadZ ?? view.fz) * 220, t);
         priority += (ahead - near) * 0.95 + Math.min(650, offscreen * 1.4)
           + (depth < -radius ? 320 : 0) - Math.min(300, radius * 210 / (near + 250));
       }

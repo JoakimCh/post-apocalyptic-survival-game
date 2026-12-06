@@ -1,12 +1,13 @@
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-19';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-19';
-import { TerrainMorph } from './terrain-morph.js?v=native-19';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-19';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-19';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-19';
-import { TerrainStream } from './stream.js?v=native-19';
-import { HorizonStream } from './horizon.js?v=native-19';
-import { setupInput, touchFlightMultiplier } from './input.js?v=native-19';
+import { RefinementMotion } from './refinement-motion.js?v=native-20';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-20';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-20';
+import { TerrainMorph } from './terrain-morph.js?v=native-20';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-20';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-20';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-20';
+import { TerrainStream } from './stream.js?v=native-20';
+import { HorizonStream } from './horizon.js?v=native-20';
+import { setupInput, touchFlightMultiplier } from './input.js?v=native-20';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../../src/benchmark.js?v=rails-1';
 
 const $ = id => document.getElementById(id);
@@ -163,6 +164,7 @@ for (const id of graphics) {
   });
 }
 
+const refinementMotion = new RefinementMotion();
 const pollInput = setupInput(canvas, $('stick'), $('rise'), $('sink'));
 let flying = true;
 let flightGround = null;
@@ -175,6 +177,7 @@ const move = (x, z, yaw = 0.4, pitch = -0.20) => {
   Object.assign(view, { x, y: 0, z, yaw, pitch });
   reachedGround = false;
   flightGround = null;
+  refinementMotion.reset();
   $('menu').open = false;
 };
 
@@ -229,10 +232,11 @@ function begin(kind) {
   }
   benchmark = {
     kind, previous, route, settings, started, run: null, coverageSince: null,
-    visibleDetailSamples: [],
+    visibleDetailSamples: [], refinementModeFrames: { nearby: 0, viewAhead: 0 }, refinementModeSwitches: 0,
     submit: [], propPreparation: [], terrainPreparation: [], terrainEdge: [], terrainVisibility: [], terrainInstances: [], propFallbackFrames: 0, tiles: 0, props: 0, detailFrames: 0, nearDetailFrames: 0, peakRefinementQueue: 0, horizonMissingFrames: 0,
   };
   $('menu').open = false;
+  refinementMotion.reset();
   $('result-status').textContent = 'Loading terrain for the benchmark…';
   $('report').hidden = $('copy').hidden = true;
   $('close').textContent = 'Stop';
@@ -245,6 +249,7 @@ function finish(report) {
   if (!benchmark) return;
   Object.assign(view, benchmark.previous);
   flightGround = null;
+  refinementMotion.reset();
   benchmark = null;
   if (report) {
     $('report').value = JSON.stringify(report, null, 2);
@@ -298,8 +303,10 @@ try {
       if (metadata.city) $('city').textContent = `Go to ${metadata.city.name}`;
       initialized = true;
     }
-    const dt = Math.min(0.05, Math.max(0, (now - (previousTime || now)) / 1000));
+    const elapsed = Math.max(0, (now - (previousTime || now)) / 1000);
+    const dt = Math.min(0.05, elapsed);
     previousTime = now;
+    const beforeX = view.x, beforeZ = view.z;
     const moveInput = pollInput();
     const capture = benchmark;
     if (capture?.kind === 'flight') {
@@ -330,7 +337,19 @@ try {
 
     const horizontalScale = lastMetrics ? lastMetrics.width / lastMetrics.height / FOCAL : 1;
     const look = { ...view, fx: -Math.sin(view.yaw), fz: -Math.cos(view.yaw), horizontalScale };
-    const plan = stream.update(look, options.distance, options.lodDistances, capture?.kind !== 'still', options.refinementPriority);
+    let refinementPriority = options.refinementPriority;
+    if (refinementPriority === 'auto') {
+      const moves = capture ? capture.kind === 'flight' && capture.run?.flightStarted != null : flying;
+      const ahead = moves && refinementMotion.update(view.x - beforeX, view.z - beforeZ, capture ? elapsed : dt);
+      refinementPriority = ahead ? 'view-ahead' : 'nearby';
+      if (ahead) {
+        look.aheadX = refinementMotion.x;
+        look.aheadZ = refinementMotion.z;
+      } else if (!moves) refinementMotion.reset();
+    } else {
+      refinementMotion.reset();
+    }
+    const plan = stream.update(look, options.distance, options.lodDistances, capture?.kind !== 'still', refinementPriority);
     const transitions = terrainMorph.update(plan, now / 1000, options.lodSmooth === 'on');
     const underfoot = stream.tileAt(view.x, view.z);
     const ground = underfoot ? terrainMorph.heightAt(underfoot, view.x, view.z, now / 1000) : null;
@@ -403,6 +422,9 @@ try {
       }
       const { run } = capture;
       if (run.flightStarted !== null) {
+        capture.refinementModeFrames[refinementPriority === 'view-ahead' ? 'viewAhead' : 'nearby']++;
+        if (capture.lastRefinementMode && capture.lastRefinementMode !== refinementPriority) capture.refinementModeSwitches++;
+        capture.lastRefinementMode = refinementPriority;
         if (capture.visibleDetailAt === undefined || now >= capture.visibleDetailAt) {
           capture.visibleDetailAt = now + DETAIL_SAMPLE_INTERVAL_MS;
           capture.visibleDetailSamples.push({ view: { ...view }, basis: cameraBasis(view.yaw, view.pitch),
@@ -462,6 +484,8 @@ try {
         report.peakPropCandidates = capture.props;
         report.framesAwaitingRefinement = capture.detailFrames;
         report.framesAwaitingNearRefinement = capture.nearDetailFrames;
+        report.refinementModeFrames = capture.refinementModeFrames;
+        report.refinementModeSwitches = capture.refinementModeSwitches;
         report.visibleTerrainCoarsePct = summarizeVisibleDetail(capture.visibleDetailSamples,
           capture.settings.terrainMetres, capture.settings.terrainLodMetres);
         report.peakRefinementQueue = capture.peakRefinementQueue;
