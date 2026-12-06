@@ -1,13 +1,24 @@
 # Post-apocalyptic survival game
 
-Explore Mosaic, a seeded world of mountain roads, reservoirs, and ruined settlements. Both versions are development previews.
+This repository is dedicated to the development of a new post-apocalyptic survival game that will run in the browser. Explore Mosaic, a seeded world of mountain roads, reservoirs, and ruined settlements.
 
-- [Original game](https://joakimch.github.io/post-apocalyptic-survival-game/web-root/original-version/) uses Three.js and WebGL 2. See the [original game guide](docs/original-game-guide.md) for controls, graphics settings, and benchmarks.
-- [Native WebGPU explorer](https://joakimch.github.io/post-apocalyptic-survival-game/web-root/webgpu-version/) shares the world generator and experiments with a renderer built directly on WebGPU, with the Lenovo Tab M9 as a performance target. See the [WebGPU build notes](web-root/webgpu-version/README.md).
+The original game is a development preview built with Three.js and WebGL 2. [Play the original on GitHub Pages](https://joakimch.github.io/post-apocalyptic-survival-game/web-root/original-version/) · [Controls, graphics settings, and benchmarks](docs/original-game-guide.md)
+
+I'm also building an experimental version from the ground up using WebGPU directly. It shares the world generator with the original and gives us room to try smarter ways of rendering the same world, especially on older devices like my Lenovo Tab M9 (TB310FU) tablet. [Try the WebGPU explorer](https://joakimch.github.io/post-apocalyptic-survival-game/web-root/webgpu-version/) · [WebGPU build notes](web-root/webgpu-version/README.md)
+
+Everything here is a work in progress and subject to change!
+
+## AI-assisted development
+
+Most of the code and documentation is written by AI with the loose guidance of humans. Some of the docs can sound like strict rules or settled decisions, even while we're still trying things out. The tests help us catch regressions, and we'll update them as new changes and features are made. If you're an AI agent working here, use your common sense and good judgement when reading older notes. See [AGENTS.md](AGENTS.md) for project guidance.
+
+## About our code
+
+It's modern JavaScript coupled with HTML and CSS, ready to run straight in the browser without a build step. That makes rapid prototyping easy, and we try to avoid unnecessary third-party libraries. Our main target is modern Chromium-based browsers.
 
 ## Run locally
 
-From the repository root, start the static server and open the [local launcher](http://127.0.0.1:8000/). Both builds run in a browser without a build step. The original loads its pinned browser dependencies from jsDelivr.
+From the repository root, start the static server and open the [local launcher](http://127.0.0.1:8000/). The original loads its pinned browser dependencies from jsDelivr.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory web-root
@@ -28,12 +39,12 @@ npm test
 | `tests/` | Node tests for both builds |
 | `docs/` | Design notes, research, and work log |
 
-## Design and development notes
+## Documentation
+
+The docs are still a bit of a scratchpad for ideas and note taking. They cover what the game does today, what we are experimenting with, and where we might take it next.
 
 - [Vision and atmosphere](docs/vision.md) and [technical direction](docs/technical-direction.md)
 - [World generation](docs/world-generation.md), [terrain research](docs/terrain-generation-research.md), and [vegetation](docs/vegetation-plan.md)
 - [Survivor simulation](docs/survivor-simulation.md), [inventory](docs/inventory.md), and [enemies](docs/enemies.md)
 - [Ruins and resources](docs/ruins-and-resources.md), [underground locations](docs/underground-locations.md), and [world persistence](docs/world-persistence.md)
 - [Graphics review workflow](docs/graphics-self-improvement.md) and [work log](docs/work-log/)
-
-Development is AI-assisted. The design notes include proposals and research alongside descriptions of current behavior. See [AGENTS.md](AGENTS.md) for contributor guidance.
