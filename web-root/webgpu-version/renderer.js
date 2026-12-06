@@ -1,15 +1,15 @@
-import { createRenderTimer } from './render-timer.js?v=native-22-packed-normals';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-22-packed-normals';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-22-packed-normals';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-22-packed-normals';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-22-packed-normals';
-import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-22-packed-normals';
+import { createRenderTimer } from './render-timer.js?v=native-23-horizon-normals';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-23-horizon-normals';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-23-horizon-normals';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-23-horizon-normals';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-23-horizon-normals';
+import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-23-horizon-normals';
 
-import { patternLevels } from './surface-data.js?v=native-22-packed-normals';
+import { patternLevels } from './surface-data.js?v=native-23-horizon-normals';
 
-import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-22-packed-normals';
+import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-23-horizon-normals';
 
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-22-packed-normals';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-23-horizon-normals';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -362,8 +362,8 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   function uploadHorizon(samples) {
     if (!backdrop) {
       const texture = device.createTexture({
-        size: [HORIZON_STRIDE, HORIZON_STRIDE], format: 'rg32uint',
-        usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING, label: 'Mountain heights and palette',
+        size: [HORIZON_STRIDE, HORIZON_STRIDE], format: 'rgba32uint',
+        usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING, label: 'Mountain heights, palette and normals',
       });
       const indices = horizonIndices();
       const index = makeBuffer(indices.byteLength, GPUBufferUsage.INDEX, 'Mountain topology');
@@ -374,7 +374,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       backdrop = { texture, index, group, count: indices.length };
     }
     device.queue.writeTexture({ texture: backdrop.texture }, samples,
-      { bytesPerRow: HORIZON_STRIDE * 8 }, [HORIZON_STRIDE, HORIZON_STRIDE, 1]);
+      { bytesPerRow: HORIZON_STRIDE * 16 }, [HORIZON_STRIDE, HORIZON_STRIDE, 1]);
   }
 
   function render(camera, options, plan, seconds, mountainWindow, transitions, timingToken) {

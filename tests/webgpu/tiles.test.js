@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { children, fillCoverageGrid, gridGeometry, makePlan, MAX_TILES, orderedRequests, ROOT, STRIDE, sampleHeight, terrainLodDistances, terrainLodRange, terrainCapacity, terrainEdgeFinder, tile, packSlopeNormal, texturedShadeDistance, orderShadedTiles } from '../../web-root/webgpu-version/tiles.js';
+import { children, fillCoverageGrid, gridGeometry, makePlan, MAX_TILES, orderedRequests, ROOT, STRIDE, sampleHeight, terrainLodDistances, terrainLodRange, terrainCapacity, terrainEdgeFinder, tile, packSlopeNormal, packUnitNormal, texturedShadeDistance, orderShadedTiles } from '../../web-root/webgpu-version/tiles.js';
 
 test('coarse terrain remains visible until the four children are available', () => {
   const view = { x: 480, z: 480, fx: 0, fz: -1 };
@@ -135,6 +135,15 @@ test('packed slope normals match a flat plane and a pure east slope', () => {
   assert.ok(Math.abs(nz) < 1e-4);
   const ny = Math.sqrt(1 - nx * nx - nz * nz);
   assert.ok(ny > 0.5);
+});
+
+test('a unit normal round-trips through the horizon packing', () => {
+  assert.equal(packUnitNormal(0, 0), 0);
+  const packed = packUnitNormal(0.6, -0.3);
+  const nx = ((packed & 0xffff) << 16 >> 16) / 32767;
+  const nz = (packed >> 16 << 16 >> 16) / 32767;
+  assert.ok(Math.abs(nx - 0.6) < 1 / 32767);
+  assert.ok(Math.abs(nz + 0.3) < 1 / 32767);
 });
 
 test('textured shading keeps near tiles on the road shader and parks the rest', () => {

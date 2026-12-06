@@ -1,9 +1,10 @@
 import { createHorizonGrid } from '../shared/horizon-grid.js?v=roadside-1';
 import { groundColor, heightAt, terrainAt } from '../shared/terrain.js?v=roadside-1';
 import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-1';
-import { HORIZON_STRIDE, LOWLAND_LIFT_START, horizonSampleHeight } from './horizon.js?v=native-22-packed-normals';
+import { HORIZON_STRIDE, LOWLAND_LIFT_START, horizonSampleHeight } from './horizon.js?v=native-23-horizon-normals';
+import { packUnitNormal } from './tiles.js?v=native-23-horizon-normals';
 
-import { packSurfaceColor, WATER_SURFACE_COLOR } from './surface-data.js?v=native-22-packed-normals';
+import { packSurfaceColor, WATER_SURFACE_COLOR } from './surface-data.js?v=native-23-horizon-normals';
 
 let fill;
 let world;
@@ -27,12 +28,15 @@ self.onmessage = ({ data: { left, top, seed, step, preserveLowlands } }) => {
       else groundColor(x, z, seed, terrain, ny, out, offset, nx, nz);
     });
   }
-  const samples = new Uint32Array(HORIZON_STRIDE ** 2 * 2);
+  const count = HORIZON_STRIDE ** 2;
+  const samples = new Uint32Array(count * 4);
   const heights = new Float32Array(samples.buffer);
-  fill(left, top, (i, h) => { heights[i * 2] = h; }, () => {}, colors => {
-    for (let i = 0; i < HORIZON_STRIDE ** 2; i++) {
+  fill(left, top, (i, h) => { heights[i * 4] = h; }, (i, nx, _ny, nz) => {
+    samples[i * 4 + 2] = packUnitNormal(nx, nz);
+  }, colors => {
+    for (let i = 0; i < count; i++) {
       const c = i * 3;
-      samples[i * 2 + 1] = packSurfaceColor(colors[c], colors[c + 1], colors[c + 2]);
+      samples[i * 4 + 1] = packSurfaceColor(colors[c], colors[c + 1], colors[c + 2]);
     }
   });
   self.postMessage({ samples }, [samples.buffer]);

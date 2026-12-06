@@ -1,4 +1,4 @@
-import { ANGLE_STRIDE, PROP_LIMIT } from './prop-meshes.js?v=native-22-packed-normals';
+import { ANGLE_STRIDE, PROP_LIMIT } from './prop-meshes.js?v=native-23-horizon-normals';
 
 export const PROP_PAGE_SIZE = 64;
 export const PROP_WORDS = 12;

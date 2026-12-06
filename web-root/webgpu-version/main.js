@@ -1,15 +1,15 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-22-packed-normals';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-22-packed-normals';
-import { RefinementMotion } from './refinement-motion.js?v=native-22-packed-normals';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-22-packed-normals';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-22-packed-normals';
-import { TerrainMorph } from './terrain-morph.js?v=native-22-packed-normals';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-22-packed-normals';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-22-packed-normals';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-22-packed-normals';
-import { TerrainStream } from './stream.js?v=native-22-packed-normals';
-import { HorizonStream } from './horizon.js?v=native-22-packed-normals';
-import { setupInput, touchFlightMultiplier } from './input.js?v=native-22-packed-normals';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-23-horizon-normals';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-23-horizon-normals';
+import { RefinementMotion } from './refinement-motion.js?v=native-23-horizon-normals';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-23-horizon-normals';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-23-horizon-normals';
+import { TerrainMorph } from './terrain-morph.js?v=native-23-horizon-normals';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-23-horizon-normals';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-23-horizon-normals';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-23-horizon-normals';
+import { TerrainStream } from './stream.js?v=native-23-horizon-normals';
+import { HorizonStream } from './horizon.js?v=native-23-horizon-normals';
+import { setupInput, touchFlightMultiplier } from './input.js?v=native-23-horizon-normals';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-1';
 
 const $ = id => document.getElementById(id);
@@ -290,7 +290,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-22-packed-normals', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-23-horizon-normals', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();

@@ -39,8 +39,10 @@ distant ridgelines from the same seeded terrain, independently of **Terrain
 distance**. A separate worker scales the sample spacing with the selected range
 (256 m at 16 km and 512 m at 32 km) and reuses overlapping samples as the window
 moves. The layer uses one indexed draw. Its worker packs the original terrain palette
-alongside the heights, including local rock colors, ground and water. Lighting
-and haze match streamed terrain at the handoff. The benchmark waits for the horizon when enabled and reports any frames
+and the slope normal alongside the heights, including local rock colors, ground and water.
+The vertex shader reads that normal from the same texel as the height, instead of
+sampling the four neighbors again. Lighting and haze match streamed terrain at the
+handoff. The benchmark waits for the horizon when enabled and reports any frames
 where its window was unavailable.
 
 ## Ground and roads

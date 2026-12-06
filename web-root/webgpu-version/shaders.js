@@ -1,7 +1,7 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-22-packed-normals';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-22-packed-normals';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-22-packed-normals';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-22-packed-normals';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-23-horizon-normals';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-23-horizon-normals';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-23-horizon-normals';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-23-horizon-normals';
 
 const camera = /* wgsl */ `
 struct View {
@@ -56,7 +56,20 @@ fn atlasAddress(uv: vec2i, slot: i32) -> vec2i {
 }
 `;
 
-const terrainGrid = atlasAddress + /* wgsl */ `
+const packedNormal = /* wgsl */ `
+fn snorm16(encoded: u32) -> f32 {
+  // Sign-extend the low 16 bits packed by packUnitNormal.
+  let signed = bitcast<i32>(encoded << 16u) >> 16u;
+  return max(-1.0, f32(signed) / 32767.0);
+}
+fn storedNormal(packed: u32) -> vec3f {
+  let nx = snorm16(packed);
+  let nz = snorm16(packed >> 16u);
+  return vec3f(nx, sqrt(max(0.0, 1.0 - nx * nx - nz * nz)), nz);
+}
+`;
+
+const terrainGrid = atlasAddress + packedNormal + /* wgsl */ `
 @group(1) @binding(0) var heights: texture_2d<u32>;
 struct Tile {
   @location(1) origin: vec4f,
@@ -136,16 +149,6 @@ fn coarseNormal(tri: ParentTriangle, ys: vec3f, size: f32) -> vec3f {
   let lower = tri.a.x < tri.b.x;
   let slope = select(vec2f(ys.z - ys.x, ys.y - ys.x), vec2f(ys.x - ys.y, ys.x - ys.z), lower);
   return normalize(vec3f(slope.x, size / 16.0, slope.y));
-}
-fn snorm16(encoded: u32) -> f32 {
-  // Sign-extend the low 16 bits packed by packSlopeNormal.
-  let signed = bitcast<i32>(encoded << 16u) >> 16u;
-  return max(-1.0, f32(signed) / 32767.0);
-}
-fn storedNormal(packed: u32) -> vec3f {
-  let nx = snorm16(packed);
-  let nz = snorm16(packed >> 16u);
-  return vec3f(nx, sqrt(max(0.0, 1.0 - nx * nx - nz * nz)), nz);
 }
 struct GroundVertex {
   world: vec3f,
@@ -667,28 +670,22 @@ struct SkyOut { @builtin(position) position: vec4f, @location(0) screen: vec2f }
 }
 `;
 
-export const mountainHorizon = camera + atmosphere + /* wgsl */ `
+export const mountainHorizon = camera + atmosphere + packedNormal + /* wgsl */ `
 @group(1) @binding(0) var mountainSamples: texture_2d<u32>;
 struct MountainOut {
   @builtin(position) position: vec4f,
   @location(0) relative: vec3f,
   @location(1) rock: vec3f,
 }
-fn mountainHeight(uv: vec2i, limit: i32) -> f32 {
-  return bitcast<f32>(textureLoad(mountainSamples, clamp(uv, vec2i(0), vec2i(limit)), 0).x);
-}
 @vertex fn horizonVertex(@builtin(vertex_index) i: u32) -> MountainOut {
   let stride = u32(view.mountainWindow.w);
   let cell = vec2i(i32(i % stride), i32(i / stride));
-  let limit = i32(stride) - 1;
   let step = view.mountainWindow.z;
   let horizontal = view.mountainWindow.xy + vec2f(cell) * step;
   let range = distance(horizontal, view.eye.xz);
   let sampled = textureLoad(mountainSamples, cell, 0);
   let elevation = bitcast<f32>(sampled.x);
-  let dx = mountainHeight(cell - vec2i(1, 0), limit) - mountainHeight(cell + vec2i(1, 0), limit);
-  let dz = mountainHeight(cell - vec2i(0, 1), limit) - mountainHeight(cell + vec2i(0, 1), limit);
-  let normal = normalize(vec3f(dx, 2.0 * step, dz));
+  let normal = storedNormal(sampled.z);
   let near = view.quality.z;
   let overlap = 1.0 - smoothstep(near * 0.65, near + step, range);
   let world = vec3f(horizontal.x, elevation - 80.0 * overlap, horizontal.y);

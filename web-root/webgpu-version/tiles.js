@@ -203,17 +203,21 @@ export function sampleHeight(t, x, z) {
     : d + (1 - u) * (c - d) + (1 - v) * (b - d);
 }
 
+export function packUnitNormal(nx, nz) {
+  const snorm = value => {
+    const encoded = Math.max(-32767, Math.min(32767, Math.round(value * 32767)));
+    return encoded & 0xffff;
+  };
+  return snorm(nx) | (snorm(nz) << 16);
+}
+
 export function packSlopeNormal(heights, col, row, step) {
   const y = (c, r) => heights[(r * STRIDE + c) * 2];
   const sx = y(Math.max(0, col - 1), row) - y(Math.min(GRID, col + 1), row);
   const sz = y(col, Math.max(0, row - 1)) - y(col, Math.min(GRID, row + 1));
   const span = Math.hypot(sx, 2 * step, sz);
   const inv = span > 0 ? 1 / span : 0;
-  const snorm = value => {
-    const encoded = Math.max(-32767, Math.min(32767, Math.round(value * 32767)));
-    return encoded & 0xffff;
-  };
-  return snorm(sx * inv) | (snorm(sz * inv) << 16);
+  return packUnitNormal(sx * inv, sz * inv);
 }
 
 // Road paint, shoulders, and the rock macro texture all stop by this distance.
