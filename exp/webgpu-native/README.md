@@ -153,3 +153,14 @@ and preparing and uploading instance data. The edge lookup is reused when
 the drawn terrain topology stays the same. Instance data is reused when the
 visible tiles only change order. Benchmark reports include instance bytes
 uploaded and edge cache rebuilds during the timed run.
+
+**Refinement priority** offers the existing **Nearby** order and an optional
+**View ahead** order. View ahead favors tiles in the camera corridor and
+near a point about 220 m ahead. Both orders fill coarse coverage before
+refinement and use the same LOD cutoffs.
+
+`visibleTerrainCoarsePct` estimates the share of visible streamed terrain
+still below its requested LOD. The benchmark captures 35-ray views at roughly
+half-second intervals and traces the CPU terrain height grid after timing has
+ended. Rays that miss streamed terrain are excluded. The estimate ignores
+props, horizon terrain, and the visual morph between LODs.

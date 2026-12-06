@@ -106,3 +106,18 @@ test('exact coverage samples survive interpolation beside skipped slopes', () =>
   assert.equal(colors[3], 0x173c43);
   assert.equal(heights[STRIDE * 2], 6);
 });
+
+test('view-ahead refinement moves a forward sibling group ahead of the nearer rear group', () => {
+  const view = { x: 512, z: 1040, fx: 0, fz: -1, horizontalScale: 0.8 };
+  const front = tile(0, 0, ROOT);
+  const rear = tile(0, ROOT, ROOT);
+  const active = new Map([[front.key, front], [rear.key, rear]]);
+  const lod = terrainLodRange(512, 2048, 3);
+  const requests = refinementPriority => orderedRequests(
+    makePlan(view, 1800, lod, active, { refinementPriority }).requested);
+  const nearby = requests('nearby');
+  const ahead = requests('view-ahead');
+  assert.equal(ahead[0].phase, 'coverage');
+  assert.ok(nearby.find(t => t.phase === 'detail').z >= ROOT);
+  assert.ok(ahead.filter(t => t.phase === 'detail').slice(0, 4).every(t => t.z < ROOT));
+});

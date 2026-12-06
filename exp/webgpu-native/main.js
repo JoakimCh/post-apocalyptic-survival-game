@@ -1,11 +1,12 @@
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-18';
-import { TerrainMorph } from './terrain-morph.js?v=native-18';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-18';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-18';
-import { createRenderer, cameraBasis } from './renderer.js?v=native-18';
-import { TerrainStream } from './stream.js?v=native-18';
-import { HorizonStream } from './horizon.js?v=native-18';
-import { setupInput, touchFlightMultiplier } from './input.js?v=native-18';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-19';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-19';
+import { TerrainMorph } from './terrain-morph.js?v=native-19';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-19';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-19';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-19';
+import { TerrainStream } from './stream.js?v=native-19';
+import { HorizonStream } from './horizon.js?v=native-19';
+import { setupInput, touchFlightMultiplier } from './input.js?v=native-19';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../../src/benchmark.js?v=rails-1';
 
 const $ = id => document.getElementById(id);
@@ -40,7 +41,7 @@ for (const tab of tabs) {
   });
 }
 
-const graphics = ['distance', 'horizon', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'surface', 'roadDetail', 'groundTexture', 'props', 'propStorage', 'propDetail', 'shadows', 'benchmarkRoute'];
+const graphics = ['distance', 'horizon', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'refinementPriority', 'surface', 'roadDetail', 'groundTexture', 'props', 'propStorage', 'propDetail', 'shadows', 'benchmarkRoute'];
 const controls = [...graphics, 'hour'];
 const sliders = new Map([...document.querySelectorAll('[data-metres], [data-stops]')]
   .map(control => [control.id, (control.dataset.metres ?? control.dataset.stops).split(' ')]));
@@ -213,7 +214,7 @@ function begin(kind) {
     terrainMetres: options.distance, mountainHorizonMetres: options.horizon, objectMetres: options.objects,
     terrainLodMetres: options.lodDistances,
     lodNearMetres: options.lodNear, lodFarMetres: options.lodFar,
-    lodIntermediateLevels: options.lodSteps, smoothLodTransitions: options.lodSmooth === 'on',
+    lodIntermediateLevels: options.lodSteps, refinementPriority: options.refinementPriority, smoothLodTransitions: options.lodSmooth === 'on',
     surface: options.surface,
     roadDetailMetres: options.surface === 'textured' ? options.roadDetail : 0,
     groundTextureMetres: options.surface === 'textured' ? options.groundTexture : 0,
@@ -228,6 +229,7 @@ function begin(kind) {
   }
   benchmark = {
     kind, previous, route, settings, started, run: null, coverageSince: null,
+    visibleDetailSamples: [],
     submit: [], propPreparation: [], terrainPreparation: [], terrainEdge: [], terrainVisibility: [], terrainInstances: [], propFallbackFrames: 0, tiles: 0, props: 0, detailFrames: 0, nearDetailFrames: 0, peakRefinementQueue: 0, horizonMissingFrames: 0,
   };
   $('menu').open = false;
@@ -326,8 +328,9 @@ try {
       if (flying) view.y += moveInput.y * speed;
     }
 
-    const look = { ...view, fx: -Math.sin(view.yaw), fz: -Math.cos(view.yaw) };
-    const plan = stream.update(look, options.distance, options.lodDistances, capture?.kind !== 'still');
+    const horizontalScale = lastMetrics ? lastMetrics.width / lastMetrics.height / FOCAL : 1;
+    const look = { ...view, fx: -Math.sin(view.yaw), fz: -Math.cos(view.yaw), horizontalScale };
+    const plan = stream.update(look, options.distance, options.lodDistances, capture?.kind !== 'still', options.refinementPriority);
     const transitions = terrainMorph.update(plan, now / 1000, options.lodSmooth === 'on');
     const underfoot = stream.tileAt(view.x, view.z);
     const ground = underfoot ? terrainMorph.heightAt(underfoot, view.x, view.z, now / 1000) : null;
@@ -400,6 +403,11 @@ try {
       }
       const { run } = capture;
       if (run.flightStarted !== null) {
+        if (capture.visibleDetailAt === undefined || now >= capture.visibleDetailAt) {
+          capture.visibleDetailAt = now + DETAIL_SAMPLE_INTERVAL_MS;
+          capture.visibleDetailSamples.push({ view: { ...view }, basis: cameraBasis(view.yaw, view.pitch),
+            shown: plan.shown, scaleX: metrics.width / metrics.height / FOCAL, scaleY: 1 / FOCAL });
+        }
         capture.submit.push(metrics.submitMs);
         capture.propPreparation.push(metrics.propPreparationMs);
         capture.terrainPreparation.push(metrics.terrainPreparationMs);
@@ -454,6 +462,8 @@ try {
         report.peakPropCandidates = capture.props;
         report.framesAwaitingRefinement = capture.detailFrames;
         report.framesAwaitingNearRefinement = capture.nearDetailFrames;
+        report.visibleTerrainCoarsePct = summarizeVisibleDetail(capture.visibleDetailSamples,
+          capture.settings.terrainMetres, capture.settings.terrainLodMetres);
         report.peakRefinementQueue = capture.peakRefinementQueue;
         report.refinementTilesUploaded = stream.refinementUploads - (capture.initialRefinementUploads ?? stream.refinementUploads);
         if (capture.settings.mountainHorizonMetres) report.framesWithoutMountainHorizon = capture.horizonMissingFrames;

@@ -1,7 +1,7 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-18';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-18';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-18';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-18';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-19';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-19';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-19';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-19';
 
 const camera = /* wgsl */ `
 struct View {

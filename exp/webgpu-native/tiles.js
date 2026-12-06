@@ -32,8 +32,8 @@ export function terrainCapacity(distance, lod) {
 }
 
 
-const key = (x, z, size) => `${size}/${x}/${z}`;
-export const tile = (x, z, size) => ({ x, z, size, key: key(x, z, size) });
+export const tileKey = (x, z, size) => `${size}/${x}/${z}`;
+export const tile = (x, z, size) => ({ x, z, size, key: tileKey(x, z, size) });
 
 export function children(parent) {
   const half = parent.size / 2;
@@ -62,7 +62,7 @@ export function roots(view, distance) {
   return result.sort((a, b) => a.priority - b.priority);
 }
 
-export function makePlan(view, distance, lodDistances, available, { prefetch = true } = {}) {
+export function makePlan(view, distance, lodDistances, available, { prefetch = true, refinementPriority = 'nearby' } = {}) {
   const shown = [];
   const parents = new Map();
   const requested = new Map();
@@ -92,7 +92,17 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
       const dx = t.x + t.size / 2 - view.x;
       const dz = t.z + t.size / 2 - view.z;
       const behind = dx * view.fx + dz * view.fz < -t.size / 2 ? 320 : 0;
-      const priority = near * 2 + behind + t.size * 0.14 - readyCount * 96;
+      let priority = near * 2 + behind + t.size * 0.14 - readyCount * 96;
+      if (refinementPriority === 'view-ahead') {
+        const depth = dx * view.fx + dz * view.fz;
+        const lateral = Math.abs(dx * view.fz - dz * view.fx);
+        const radius = t.size * Math.SQRT1_2;
+        const viewWidth = Math.max(0, depth) * (view.horizontalScale ?? 1) + radius;
+        const offscreen = Math.max(0, lateral - viewWidth);
+        const ahead = distanceToTile(view.x + view.fx * 220, view.z + view.fz * 220, t);
+        priority += (ahead - near) * 0.95 + Math.min(650, offscreen * 1.4)
+          + (depth < -radius ? 320 : 0) - Math.min(300, radius * 210 / (near + 250));
+      }
       for (const child of next) {
         retained.add(child.key);
         if (available.has(child.key)) continue;
@@ -126,7 +136,7 @@ export function terrainEdgeFinder(shown) {
   const edges = new Map();
   function coarser(x, z, size) {
     for (let width = size * 2; width <= ROOT; width *= 2) {
-      const found = lookup.get(key(Math.floor(x / width) * width, Math.floor(z / width) * width, width));
+      const found = lookup.get(tileKey(Math.floor(x / width) * width, Math.floor(z / width) * width, width));
       if (found) return Math.log2(width / MIN_TILE) * MAX_TILES + found.layer + 1;
     }
     return 0;

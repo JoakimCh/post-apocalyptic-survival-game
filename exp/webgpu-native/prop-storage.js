@@ -1,4 +1,4 @@
-import { ANGLE_STRIDE, PROP_LIMIT } from './prop-meshes.js?v=native-18';
+import { ANGLE_STRIDE, PROP_LIMIT } from './prop-meshes.js?v=native-19';
 
 export const PROP_PAGE_SIZE = 64;
 export const PROP_WORDS = 12;

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a201d">
   <title>Wasteland Explorer · Native WebGPU</title>
-  <link rel="stylesheet" href="./style.css?v=native-18">
+  <link rel="stylesheet" href="./style.css?v=native-19">
 </head>
 <body>
   <canvas id="world" aria-label="Interactive wasteland" tabindex="0"></canvas>
@@ -66,6 +66,12 @@
             <select id="lodSmooth">
               <option value="off" selected>Off</option>
               <option value="on">On</option>
+            </select>
+          </label>
+          <label>Refinement priority
+            <select id="refinementPriority">
+              <option value="nearby" selected>Nearby</option>
+              <option value="view-ahead">View ahead</option>
             </select>
           </label>
           <p id="lod-summary"></p>
@@ -155,6 +161,6 @@
       <button id="close" type="button">Stop</button>
     </div>
   </dialog>
-  <script type="module" src="./main.js?v=native-18"></script>
+  <script type="module" src="./main.js?v=native-19"></script>
 </body>
 </html>
