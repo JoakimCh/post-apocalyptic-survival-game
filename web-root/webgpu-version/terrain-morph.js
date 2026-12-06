@@ -1,4 +1,4 @@
-import { ROOT, sampleHeight, tile } from './tiles.js?v=native-21-roadside-shop';
+import { ROOT, sampleHeight, tile } from './tiles.js?v=native-22-packed-normals';
 
 export const MORPH_SECONDS = 0.25;
 

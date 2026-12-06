@@ -203,6 +203,32 @@ export function sampleHeight(t, x, z) {
     : d + (1 - u) * (c - d) + (1 - v) * (b - d);
 }
 
+export function packSlopeNormal(heights, col, row, step) {
+  const y = (c, r) => heights[(r * STRIDE + c) * 2];
+  const sx = y(Math.max(0, col - 1), row) - y(Math.min(GRID, col + 1), row);
+  const sz = y(col, Math.max(0, row - 1)) - y(col, Math.min(GRID, row + 1));
+  const span = Math.hypot(sx, 2 * step, sz);
+  const inv = span > 0 ? 1 / span : 0;
+  const snorm = value => {
+    const encoded = Math.max(-32767, Math.min(32767, Math.round(value * 32767)));
+    return encoded & 0xffff;
+  };
+  return snorm(sx * inv) | (snorm(sz * inv) << 16);
+}
+
+// Road paint, shoulders, and the rock macro texture all stop by this distance.
+// Tiles entirely beyond it match the textured shader's distant early-out.
+export function texturedShadeDistance(roadDetail, groundTexture) {
+  return Math.max(roadDetail, groundTexture * 5, 780);
+}
+
+export function orderShadedTiles(tiles, x, z, limit) {
+  const near = [];
+  const far = [];
+  for (const tile of tiles) (distanceToTile(x, z, tile) > limit ? far : near).push(tile);
+  return { ordered: near.concat(far), near: near.length, far: far.length };
+}
+
 export function gridGeometry() {
   const vertices = [];
   const indices = [];

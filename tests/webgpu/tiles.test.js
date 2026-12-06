@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { children, fillCoverageGrid, gridGeometry, makePlan, MAX_TILES, orderedRequests, ROOT, STRIDE, sampleHeight, terrainLodDistances, terrainLodRange, terrainCapacity, terrainEdgeFinder, tile } from '../../web-root/webgpu-version/tiles.js';
+import { children, fillCoverageGrid, gridGeometry, makePlan, MAX_TILES, orderedRequests, ROOT, STRIDE, sampleHeight, terrainLodDistances, terrainLodRange, terrainCapacity, terrainEdgeFinder, tile, packSlopeNormal, texturedShadeDistance, orderShadedTiles } from '../../web-root/webgpu-version/tiles.js';
 
 test('coarse terrain remains visible until the four children are available', () => {
   const view = { x: 480, z: 480, fx: 0, fz: -1 };
@@ -120,4 +120,31 @@ test('view-ahead refinement moves a forward sibling group ahead of the nearer re
   assert.equal(ahead[0].phase, 'coverage');
   assert.ok(nearby.find(t => t.phase === 'detail').z >= ROOT);
   assert.ok(ahead.filter(t => t.phase === 'detail').slice(0, 4).every(t => t.z < ROOT));
+});
+
+test('packed slope normals match a flat plane and a pure east slope', () => {
+  const heights = new Float32Array(STRIDE * STRIDE * 2);
+  assert.equal(packSlopeNormal(heights, 8, 8, 4), 0);
+  for (let row = 0; row < STRIDE; row++) {
+    for (let col = 0; col < STRIDE; col++) heights[(row * STRIDE + col) * 2] = col * 5;
+  }
+  const packed = packSlopeNormal(heights, 8, 8, 4);
+  const nx = ((packed & 0xffff) << 16 >> 16) / 32767;
+  const nz = (packed >> 16 << 16 >> 16) / 32767;
+  assert.ok(nx < -0.7 && nx > -0.85, nx);
+  assert.ok(Math.abs(nz) < 1e-4);
+  const ny = Math.sqrt(1 - nx * nx - nz * nz);
+  assert.ok(ny > 0.5);
+});
+
+test('textured shading keeps near tiles on the road shader and parks the rest', () => {
+  assert.equal(texturedShadeDistance(1800, 200), 1800);
+  assert.equal(texturedShadeDistance(400, 200), 1000);
+  const near = tile(0, 0, 64);
+  const far = tile(4096, 4096, 1024);
+  const split = orderShadedTiles([far, near], 10, 10, 1800);
+  assert.equal(split.near, 1);
+  assert.equal(split.far, 1);
+  assert.equal(split.ordered[0], near);
+  assert.equal(split.ordered[1], far);
 });

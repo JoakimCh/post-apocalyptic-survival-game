@@ -135,8 +135,18 @@ indirect draw for each mesh bucket. The CPU keeps the candidate list and does
 not read GPU culling results back during play. Terrain, props, contact shadows,
 the mountain horizon, and depth-tested sky share one render pass. With the
 horizon off, sketch mode with shadows off uses at most three draw commands and
-detailed mode with shadows on uses at most ten. Lighting is per-vertex, with
+detailed mode with shadows on uses at most eleven, because textured terrain
+beyond the road and ground-texture range is a second draw. Lighting is per-vertex, with
 distance haze and water shading in the same pass.
+
+Each height sample stores its slope normal next to the height and color, using
+the same finite difference the vertex shader used to take from four neighbors.
+Settled vertices read that normal from the one texel they already load. Parent
+blends and coarse edges still sample the tiles they mix with. Tiles wholly
+outside the road, shoulder, and rock-macro range skip the textured fragment
+shader and use the per-vertex color instead. Resident prop pages are allocated
+once, up to the storage-buffer cap, so the buffer does not copy itself as the
+cache grows.
 
 Benchmarks count missing **1,024 m coverage tiles** and frames waiting for
 **detail refinement** separately. These tile counts describe a different

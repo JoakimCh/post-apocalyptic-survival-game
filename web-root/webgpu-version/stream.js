@@ -1,4 +1,4 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, orderedRequests, sampleHeight } from './tiles.js?v=native-21-roadside-shop';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, orderedRequests, sampleHeight } from './tiles.js?v=native-22-packed-normals';
 
 const UPLOAD_BATCH = 4;
 
@@ -20,7 +20,7 @@ export class TerrainStream {
     this.inboxLimit = Math.max(UPLOAD_BATCH, workers * 3);
     this.refinementUploads = 0;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-21-roadside-shop', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-22-packed-normals', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -78,7 +78,7 @@ export class TerrainStream {
     }
     if (this.plan.requested.get(data.key).phase === 'detail') this.refinementUploads++;
     const layer = this.free.pop();
-    this.renderer.uploadTile(layer, data.buffer, data.material);
+    this.renderer.uploadTile(layer, data.atlas, data.material);
     this.available.set(data.key, {
       ...data, layer, heights: new Float32Array(data.buffer), used: this.tick,
     });

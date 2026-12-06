@@ -1,7 +1,7 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-21-roadside-shop';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-21-roadside-shop';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-21-roadside-shop';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-21-roadside-shop';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-22-packed-normals';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-22-packed-normals';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-22-packed-normals';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-22-packed-normals';
 
 const camera = /* wgsl */ `
 struct View {
@@ -137,8 +137,15 @@ fn coarseNormal(tri: ParentTriangle, ys: vec3f, size: f32) -> vec3f {
   let slope = select(vec2f(ys.z - ys.x, ys.y - ys.x), vec2f(ys.x - ys.y, ys.x - ys.z), lower);
   return normalize(vec3f(slope.x, size / 16.0, slope.y));
 }
-fn heightAt(uv: vec2i, layer: i32) -> f32 {
-  return bitcast<f32>(textureLoad(heights, atlasAddress(clamp(uv, vec2i(0), vec2i(16)), layer), 0).x);
+fn snorm16(encoded: u32) -> f32 {
+  // Sign-extend the low 16 bits packed by packSlopeNormal.
+  let signed = bitcast<i32>(encoded << 16u) >> 16u;
+  return max(-1.0, f32(signed) / 32767.0);
+}
+fn storedNormal(packed: u32) -> vec3f {
+  let nx = snorm16(packed);
+  let nz = snorm16(packed >> 16u);
+  return vec3f(nx, sqrt(max(0.0, 1.0 - nx * nx - nz * nz)), nz);
 }
 struct GroundVertex {
   world: vec3f,
@@ -156,9 +163,7 @@ fn groundVertex(coord: vec4u, instance: Tile) -> GroundVertex {
   let xz = instance.origin.xy + vec2f(grid) * step;
   var y = bitcast<f32>(data.x);
   let water = (data.y >> 24u) != 0u;
-  let slopes = vec2f(heightAt(grid - vec2i(1, 0), layer) - heightAt(grid + vec2i(1, 0), layer),
-    heightAt(grid - vec2i(0, 1), layer) - heightAt(grid + vec2i(0, 1), layer));
-  var normal = normalize(vec3f(slopes.x, 2.0 * step, slopes.y));
+  var normal = storedNormal(data.z);
   let ripple = cos(dot(xz, vec2f(0.12, -0.13)) + view.eye.w * 1.4) * 0.08;
   var base = rgb(data.y);
   let blend = morphProgress(instance, xz);
@@ -224,6 +229,18 @@ export const terrain = camera + terrainGrid + /* wgsl */ `
   var out: VertexOut;
   out.position = project(g.world);
   out.color = shade(g.base, g.normal, g.world);
+  return out;
+}
+@vertex fn distantVertex(@location(0) coord: vec4u, instance: Tile) -> VertexOut {
+  let g = groundVertex(coord, instance);
+  // Same rock tint the textured vertex shader bakes in before its distant early-out.
+  let rockFace = (1.0 - smoothstep(0.73, 0.93, g.normal.y)) * smoothstep(40.0, 190.0, g.world.y);
+  let bed = 0.90 + 0.10 * sin(g.world.y * 0.14 + g.world.x * 0.028 + g.world.z * 0.017);
+  let rockWeight = rockFace * (1.0 - g.water) * 0.75;
+  let base = mix(g.base, vec3f(0.235, 0.224, 0.199) * bed, rockWeight);
+  var out: VertexOut;
+  out.position = project(g.world);
+  out.color = shade(base, g.normal, g.world);
   return out;
 }
 `;

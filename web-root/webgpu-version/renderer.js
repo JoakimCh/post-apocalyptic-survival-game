@@ -1,15 +1,15 @@
-import { createRenderTimer } from './render-timer.js?v=native-21-roadside-shop';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-21-roadside-shop';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-21-roadside-shop';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile } from './tiles.js?v=native-21-roadside-shop';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-21-roadside-shop';
-import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-21-roadside-shop';
+import { createRenderTimer } from './render-timer.js?v=native-22-packed-normals';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-22-packed-normals';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-22-packed-normals';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-22-packed-normals';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-22-packed-normals';
+import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-22-packed-normals';
 
-import { patternLevels } from './surface-data.js?v=native-21-roadside-shop';
+import { patternLevels } from './surface-data.js?v=native-22-packed-normals';
 
-import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-21-roadside-shop';
+import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-22-packed-normals';
 
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-21-roadside-shop';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-22-packed-normals';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -66,7 +66,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       usage: GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
     });
   }
-  let samples = makeAtlas('rg32uint', 'Packed height and surface atlas');
+  let samples = makeAtlas('rgba32uint', 'Packed height, surface and normal atlas');
   let materials = makeAtlas('rgba32uint', 'Near terrain and road coordinates');
   const levels = patternLevels(seed);
   const surfacePattern = device.createTexture({
@@ -172,18 +172,8 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   let propPageBytes = 0;
 
   function uploadPropPage(page, data, words) {
-    if (!residentBuffer || (page + 1) * PAGE_BYTES > residentBuffer.size) {
-      const old = residentBuffer;
-      const minimum = Math.max(page + 1, old ? old.size / PAGE_BYTES * 2 : PROP_LIMIT / PROP_PAGE_SIZE);
-      const capacity = Math.min(pageLimit, minimum);
-      residentBuffer = makeBuffer(capacity * PAGE_BYTES,
-        GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC, 'Resident prop data');
-      if (old) {
-        const encoder = device.createCommandEncoder();
-        encoder.copyBufferToBuffer(old, 0, residentBuffer, 0, old.size);
-        device.queue.submit([encoder.finish()]);
-        device.queue.onSubmittedWorkDone().then(() => old.destroy());
-      }
+    if (!residentBuffer) {
+      residentBuffer = makeBuffer(pageLimit * PAGE_BYTES, GPUBufferUsage.STORAGE, 'Resident prop data');
       residentDrawGroup = propsGroup(propDrawLayout, [residentBuffer, visible]);
       residentCullGroup = propsGroup(propCullLayout, [residentBuffer, visible, args, propPages]);
     }
@@ -199,10 +189,16 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       { shaderLocation: 3, offset: 32, format: 'float32x4' },
     ] },
   ];
-  const [terrainPipeline, surfacePipeline, skyPipeline, propPipeline, cullPipeline, residentCullPipeline, meshPipeline, shadowPipeline, horizonPipeline] = await Promise.all([
+  const [terrainPipeline, distantPipeline, surfacePipeline, skyPipeline, propPipeline, cullPipeline, residentCullPipeline, meshPipeline, shadowPipeline, horizonPipeline] = await Promise.all([
     device.createRenderPipelineAsync({
       layout: layout(terrainLayout), label: 'Terrain grid',
       vertex: { module: terrainSource, entryPoint: 'terrainVertex', buffers: terrainBuffers },
+      fragment: { module: terrainSource, entryPoint: 'litFragment', targets: [{ format }] },
+      depthStencil: depth,
+    }),
+    device.createRenderPipelineAsync({
+      layout: layout(terrainLayout), label: 'Distant textured terrain',
+      vertex: { module: terrainSource, entryPoint: 'distantVertex', buffers: terrainBuffers },
       fragment: { module: terrainSource, entryPoint: 'litFragment', targets: [{ format }] },
       depthStencil: depth,
     }),
@@ -286,6 +282,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   const frame = new Float32Array(VIEW_WORDS);
   const terrainSubmission = new TerrainSubmission();
   let terrainInstanceBytes = 0;
+  let shadeCache = null;
   const packedProps = new Float32Array(PROP_LIMIT * PROP_WORDS);
   const batches = new Uint32Array(PROP_LIMIT * 2);
   let depthTexture;
@@ -305,7 +302,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     growAtlas(layer);
     const origin = [layer % ATLAS_COLUMNS * STRIDE, Math.floor(layer / ATLAS_COLUMNS) * STRIDE];
     device.queue.writeTexture({ texture: samples, origin }, data,
-      { bytesPerRow: STRIDE * 8, rowsPerImage: STRIDE }, [STRIDE, STRIDE, 1]);
+      { bytesPerRow: STRIDE * 16, rowsPerImage: STRIDE }, [STRIDE, STRIDE, 1]);
     if (material) device.queue.writeTexture({ texture: materials, origin }, material,
       { bytesPerRow: STRIDE * 16, rowsPerImage: STRIDE }, [STRIDE, STRIDE, 1]);
   }
@@ -419,10 +416,18 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     const afterTopology = performance.now();
     const inView = terrainSubmission.visibleAt(camera, basis, aspect / FOCAL, 1 / FOCAL, options.distance);
     const afterVisibility = performance.now();
-    terrainSubmission.stageEdges(inView);
+    const textured = options.surface === 'textured';
+    const shadeLimit = texturedShadeDistance(options.roadDetail, options.groundTexture);
+    let shading = shadeCache;
+    if (!textured) shading = { ordered: inView, near: inView.length, far: 0 };
+    else if (!shading || shading.tiles !== inView || shading.limit !== shadeLimit) {
+      const split = orderShadedTiles(inView, camera.x, camera.z, shadeLimit);
+      shading = shadeCache = { tiles: inView, limit: shadeLimit, ...split };
+    }
+    terrainSubmission.stageEdges(shading.ordered);
     const afterEdges = performance.now();
-    if (terrainSubmission.pack(inView, transitions) && inView.length) {
-      const words = inView.length * TERRAIN_INSTANCE_WORDS;
+    if (terrainSubmission.pack(shading.ordered, transitions) && shading.ordered.length) {
+      const words = shading.ordered.length * TERRAIN_INSTANCE_WORDS;
       device.queue.writeBuffer(tileInstances, 0, terrainSubmission.data, 0, words);
       terrainInstanceBytes += words * Float32Array.BYTES_PER_ELEMENT;
     }
@@ -457,14 +462,20 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     pass.setBindGroup(0, frameGroup);
     // Keep foreground depth precision and assign the silhouettes their own band behind it.
     if (hasHorizon) pass.setViewport(0, 0, width, height, 0, 0.998);
-    if (inView.length) {
-      const textured = options.surface === 'textured';
-      pass.setPipeline(textured ? surfacePipeline : terrainPipeline);
-      pass.setBindGroup(1, textured ? surfaceGroup : terrainGroup);
+    if (shading.ordered.length) {
       pass.setVertexBuffer(0, vertex);
       pass.setVertexBuffer(1, tileInstances);
       pass.setIndexBuffer(index, 'uint16');
-      pass.drawIndexed(indices.length, inView.length);
+      if (shading.far) {
+        pass.setPipeline(distantPipeline);
+        pass.setBindGroup(1, terrainGroup);
+        pass.drawIndexed(indices.length, shading.far, 0, 0, shading.near);
+      }
+      if (shading.near) {
+        pass.setPipeline(textured ? surfacePipeline : terrainPipeline);
+        pass.setBindGroup(1, textured ? surfaceGroup : terrainGroup);
+        pass.drawIndexed(indices.length, shading.near);
+      }
     }
     if (riverVertices) {
       pass.setPipeline(riverPipeline);
@@ -510,7 +521,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     if (timestampWrites) renderTimer.submitted(timingToken);
     return { gpuRenderSample: renderTimer?.take(), submitMs: performance.now() - started, tiles: inView.length, width, height,
       propCandidates: propCount, propPreparationMs, terrainPreparationMs, terrainEdgeMs, terrainVisibilityMs, terrainInstancesMs,
-      terrainInstanceBytes, terrainEdgeCacheRebuilds: terrainSubmission.edgeCacheRebuilds, propStorageMode, propDataBytes, propPageBytes, drawCommands: 1 + Number(inView.length > 0) + propDraws + Number(hasHorizon) + Number(riverVertices > 0) };
+      terrainInstanceBytes, terrainEdgeCacheRebuilds: terrainSubmission.edgeCacheRebuilds, propStorageMode, propDataBytes, propPageBytes, drawCommands: 1 + Number(shading.near > 0) + Number(shading.far > 0) + propDraws + Number(hasHorizon) + Number(riverVertices > 0) };
   }
 
   return { uploadTile, uploadHorizon, uploadRiver, render, timestampQuery, adapterMode: core ? 'core adapter' : 'compatibility adapter',
