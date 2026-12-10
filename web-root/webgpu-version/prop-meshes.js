@@ -4,6 +4,9 @@ export const SHADOW_BUCKET = 7;
 // Wall boxes carry this kind so the fragment can draw brick courses. It is not a
 // mesh bucket: detailed meshes stop below the shadow bucket, so these stay boxes.
 export const BRICK_BOX = SHADOW_BUCKET;
+// Sign boards stay in the plain box draw too. Front paints the road face; side paints both wide faces.
+export const SIGN_FRONT = SHADOW_BUCKET + 1;
+export const SIGN_SIDE = SHADOW_BUCKET + 2;
 export const PROP_BUCKETS = SHADOW_BUCKET + 1;
 export const ANGLE_STRIDE = 8;
 export const SHADOW_VERTICES = 24;
