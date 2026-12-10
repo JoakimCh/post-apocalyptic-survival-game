@@ -1,4 +1,4 @@
-import { ANGLE_STRIDE, BRICK_BOX, SIGN_FRONT, SIGN_SIDE } from './prop-meshes.js?v=native-36-fuel-collision';
+import { ANGLE_STRIDE, BRICK_BOX, SIGN_FRONT, SIGN_SIDE } from './prop-meshes.js?v=native-39-city-field';
 import { buildingFinishes } from '../shared/modular-building.js?v=roadside-1';
 import { masonryTints } from '../shared/masonry-tints.js?v=roadside-1';
 import { roadsideBuildingHeight, roadsideColliders, roadsideModularParts, roadsideStopAt, rooftopSign, sitePoint } from '../shared/roadside-sites.js?v=roadside-1';

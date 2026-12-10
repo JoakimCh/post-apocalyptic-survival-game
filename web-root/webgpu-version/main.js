@@ -1,17 +1,17 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-36-fuel-collision';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-36-fuel-collision';
-import { RefinementMotion } from './refinement-motion.js?v=native-36-fuel-collision';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-36-fuel-collision';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-36-fuel-collision';
-import { TerrainMorph } from './terrain-morph.js?v=native-36-fuel-collision';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-36-fuel-collision';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-36-fuel-collision';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-36-fuel-collision';
-import { TerrainStream } from './stream.js?v=native-36-fuel-collision';
-import { HorizonStream } from './horizon.js?v=native-36-fuel-collision';
-import { setupInput, touchFlightMultiplier } from './input.js?v=native-36-fuel-collision';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-39-city-field';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-39-city-field';
+import { RefinementMotion } from './refinement-motion.js?v=native-39-city-field';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-39-city-field';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-39-city-field';
+import { TerrainMorph } from './terrain-morph.js?v=native-39-city-field';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-39-city-field';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-39-city-field';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-39-city-field';
+import { TerrainStream } from './stream.js?v=native-39-city-field';
+import { HorizonStream } from './horizon.js?v=native-39-city-field';
+import { setupInput, touchFlightMultiplier } from './input.js?v=native-39-city-field';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-1';
-import { gpuTimingReport } from './gpu-fence.js?v=native-36-fuel-collision';
+import { gpuTimingReport } from './gpu-fence.js?v=native-39-city-field';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -293,7 +293,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-36-fuel-collision', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-39-city-field', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
