@@ -37,6 +37,7 @@ npm test
 | --- | --- |
 | `web-root/` | Launcher, original game, native WebGPU build, and shared modules |
 | `tests/` | Node tests for both builds |
+| `tools/` | Screenshot and benchmark tool (`capture.mjs`) |
 | `docs/` | Design notes, research, and work log |
 
 ## Documentation
@@ -47,4 +48,4 @@ The docs are still a bit of a scratchpad for ideas and note taking. They cover w
 - [World generation](docs/world-generation.md), [terrain research](docs/terrain-generation-research.md), and [vegetation](docs/vegetation-plan.md)
 - [Survivor simulation](docs/survivor-simulation.md), [inventory](docs/inventory.md), and [enemies](docs/enemies.md)
 - [Ruins and resources](docs/ruins-and-resources.md), [underground locations](docs/underground-locations.md), and [world persistence](docs/world-persistence.md)
-- [Graphics review workflow](docs/graphics-self-improvement.md) and [work log](docs/work-log/)
+- [Graphics review workflow](docs/graphics-self-improvement.md), [screenshots and benchmarks](docs/capture-and-benchmark.md), and [work log](docs/work-log/)

@@ -1,0 +1,34 @@
+# Screenshots and benchmarks
+
+One tool, `tools/capture.mjs`, takes screenshots and runs benchmark suites for one or more builds in a single run. It works the same in a cloud workspace (headless Chromium) and on a PC with the tablet plugged in. Output is kept short on purpose: one line per shot and one line per benchmark case. Everything else goes to disk.
+
+```sh
+# Current checkout against main, two views, plus a quick suite
+node tools/capture.mjs --builds working,main --views shop,street-west --suite still,city-street
+
+# Same on the tablet's real GPU (USB debugging on, Chrome open on the tablet)
+node tools/capture.mjs --device tablet --builds working --views all --suite still,city-street,city-orbit
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--builds` | Comma list. `working` is this checkout with uncommitted changes. Any git ref is checked out into a temporary worktree under `.capture/`. |
+| `--views` | Names from `tools/capture-views.json`, `all`, or raw `name=<query>`. Views with `"page": "original-version"` open the original game. |
+| `--suite` | Benchmark cases to run in one page load per build: `still`, `city-street`, `city-orbit`, `river-valley`, `mosaic`. |
+| `--device` | `headless` (default) or `tablet`. |
+| `--wait`, `--size`, `--out`, `--keep` | Max settle time in seconds, viewport, output folder (default `captures/<time>`), keep worktrees. |
+
+The run writes one PNG per build and view, `grid.png` with one column per build, and `capture.json` with HUD lines, console errors and the suite summaries with full reports.
+
+## Benchmark suite in the page
+
+`webgpu-version/?suite=still,city-street` (or `?suite=1` for the default `still,city-street,city-orbit`) runs every case in one page load and puts the result on `window.benchmarkSuiteResult` and in the benchmark dialog. Still runs last 6 s, flights their route length. The single-run buttons in the benchmark dialog still work as before.
+
+## Things to know
+
+- Headless Chromium renders WebGPU in software (SwiftShader). Its shots are right, but its frame rates only show that a run completed. Use `--device tablet` for numbers.
+- Headless WebGPU never presents a canvas, so the tool injects `tools/webgpu-readback.js`, which renders into an offscreen texture and reads it back. That needs the page's `gpuFence=on` option, which the tool adds. Builds older than the GPU fence (before 2026-12-10) can't be captured headless; we only compare the current build with newer ones and with the original game.
+- Each view gets a fresh browser, because a long-lived headless browser loses its WebGPU adapter after a few pages.
+- The original game needs its CDN imports; the tool serves them from `node_modules`, so run `npm ci` first.
+- Playwright is not a repo dependency. The tool finds it in the repo, in the global npm root, or in `/opt/node-tools`. On a PC: `npm i -g playwright` (Chromium is only needed for headless runs).
+- Tablet mode uses `adb forward` for Chrome's DevTools and `adb reverse` for each build's port, and removes them when done.

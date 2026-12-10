@@ -1,19 +1,24 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-45-street-bench';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-45-street-bench';
-import { RefinementMotion } from './refinement-motion.js?v=native-45-street-bench';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-45-street-bench';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-45-street-bench';
-import { TerrainMorph } from './terrain-morph.js?v=native-45-street-bench';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-45-street-bench';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-45-street-bench';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-45-street-bench';
-import { TerrainStream } from './stream.js?v=native-45-street-bench';
-import { HorizonStream } from './horizon.js?v=native-45-street-bench';
-import { setupInput } from './input.js?v=native-45-street-bench';
-import { BuildingInteriors } from './building-interiors.js?v=native-45-street-bench';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-45-street-bench';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-46-suite';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-46-suite';
+import { RefinementMotion } from './refinement-motion.js?v=native-46-suite';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-46-suite';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-46-suite';
+import { TerrainMorph } from './terrain-morph.js?v=native-46-suite';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-46-suite';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-46-suite';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-46-suite';
+import { TerrainStream } from './stream.js?v=native-46-suite';
+import { HorizonStream } from './horizon.js?v=native-46-suite';
+import { setupInput } from './input.js?v=native-46-suite';
+import { BuildingInteriors } from './building-interiors.js?v=native-46-suite';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-46-suite';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-3';
-import { gpuTimingReport } from './gpu-fence.js?v=native-45-street-bench';
+import { gpuTimingReport } from './gpu-fence.js?v=native-46-suite';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-46-suite';
+
+// A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
+// 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
+const STILL_DURATION_MS = 6000;
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -183,6 +188,8 @@ let reachedGround = params.has('y');
 let initialized = false;
 let metadata;
 let benchmark;
+// `suite=` in the URL: several benchmarks in this one page load (benchmark-suite.js).
+let suite = parseSuite(params.get('suite')) && new BenchmarkSuite(parseSuite(params.get('suite')));
 let lastMetrics;
 const move = (x, z, yaw = 0.4, pitch = -0.20) => {
   Object.assign(view, { x, y: 0, z, yaw, pitch });
@@ -254,7 +261,7 @@ function begin(kind) {
   $('result-status').textContent = 'Loading terrain for the benchmark…';
   $('report').hidden = $('copy').hidden = true;
   $('close').textContent = 'Stop';
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
 }
 $('flight').addEventListener('click', () => begin('flight'));
 $('still').addEventListener('click', () => begin('still'));
@@ -266,6 +273,20 @@ function finish(report) {
   flightGround = null;
   refinementMotion.reset();
   benchmark = null;
+  if (suite && !suite.done) {
+    suite.record(report);
+    if (!suite.done) return;
+    // The whole suite in one report; automation reads it from window.benchmarkSuiteResult.
+    report = window.benchmarkSuiteResult = suite.result();
+    suite = null;
+    $('report').value = JSON.stringify(report, null, 2);
+    $('report').hidden = $('copy').hidden = false;
+    $('copy').textContent = 'Copy report';
+    $('result-status').textContent = report.summary.map(line => line.failed ? `${line.case}: stopped`
+      : `${line.case}: ${line.fps} FPS, ${line.p95Ms} ms p95`).join(' · ');
+    $('close').textContent = 'Close';
+    return;
+  }
   if (report) {
     $('report').value = JSON.stringify(report, null, 2);
     $('report').hidden = $('copy').hidden = false;
@@ -276,8 +297,9 @@ function finish(report) {
   }
   $('close').textContent = 'Close';
 }
-dialog.addEventListener('cancel', () => finish());
-$('close').addEventListener('click', () => { finish(); dialog.close(); });
+// Stopping by hand ends the whole suite.
+dialog.addEventListener('cancel', () => { suite = null; finish(); });
+$('close').addEventListener('click', () => { suite = null; finish(); dialog.close(); });
 $('copy').addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText($('report').value);
@@ -288,6 +310,7 @@ $('copy').addEventListener('click', async () => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && benchmark) {
+    suite = null;
     finish();
     $('result-status').textContent = 'Benchmark stopped when the page went into the background.';
   }
@@ -296,7 +319,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-45-street-bench', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-46-suite', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -440,6 +463,11 @@ try {
       return;
     }
     lastMetrics = { ...metrics, adapterMode: renderer.adapterMode };
+    // The next case of a suite starts as soon as the previous one has finished.
+    if (suite && !benchmark && metadata && !suite.done) {
+      if (suite.next !== 'still') options.benchmarkRoute = suite.next;
+      begin(suite.next === 'still' ? 'still' : 'flight');
+    }
     frameCount++;
     const horizonStatus = options.horizon === 0 || mountainWindow?.distance === options.horizon ? ''
       : horizon.failed ? ' · horizon unavailable' : ' · loading horizon';
@@ -474,7 +502,8 @@ try {
               : plan.refinements ? `Refining terrain · ${plan.refinements} tiles queued` : 'Finishing terrain uploads…';
           return;
         }
-        capture.run = new FlightBenchmark(now, capture.settings, FLIGHT_DURATION_MS, 1000);
+        capture.run = new FlightBenchmark(now, capture.settings,
+          capture.kind === 'still' ? STILL_DURATION_MS : FLIGHT_DURATION_MS, 1000);
       }
       const { run } = capture;
       if (run.flightStarted !== null) {

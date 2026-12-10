@@ -12,6 +12,7 @@ Serve both versions from the same web-root. Keep browser imports and asset URLs 
 
 ## Working on the game
 
+- Take screenshots and run benchmarks with `tools/capture.mjs` ([guide](docs/capture-and-benchmark.md)): many views and builds in one run, compact output. Don't write one-off screenshot scripts.
 - For a visual review or screenshot feedback, follow the [graphics review workflow](docs/graphics-self-improvement.md). Keep the development menu organized around related settings and use short labels that show their costs.
 - Investigate a failing test before changing its assertion. When a deliberate behavior change makes an expectation obsolete, update the test to describe the intended behavior and explain the change.
 - Keep browser module URLs consistent within each build's module graph. When rotating a cache tag, update the dependent imports and browser entry points together, including imports of shared modules and worker entry URLs. `tests/module-urls.test.js` checks the original and shared module tags. Keep Three.js and Rapier versions aligned with the original game's import map when updating npm dependencies.

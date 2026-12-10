@@ -1,0 +1,12 @@
+{
+  "suiteView": "seed=20261201&x=2077&y=42.6&z=2361&yaw=2.8411&pitch=-0.06&hour=12&distance=1024&objects=256&scale=1",
+  "views": {
+    "shop": { "page": "webgpu-version", "query": "seed=20261201&x=2077&y=42.6&z=2361&yaw=2.8411&pitch=-0.06&hour=12&distance=1024&objects=256&scale=1" },
+    "fuel-door": { "page": "webgpu-version", "query": "seed=20261201&x=2073.07&y=42.14&z=2373.60&yaw=2.8411&pitch=0&hour=12&distance=1024&objects=256&scale=1" },
+    "fuel-inside": { "page": "webgpu-version", "query": "seed=20261201&x=2071.30&y=42.14&z=2379.33&yaw=2.8411&pitch=0&hour=12&distance=1024&objects=256&scale=1" },
+    "street-west": { "page": "webgpu-version", "query": "seed=20261201&x=13205.20&y=43.4&z=-589.89&yaw=-1.5836&pitch=-0.03&hour=12&distance=1024&objects=256&scale=1" },
+    "street-south": { "page": "webgpu-version", "query": "seed=20261201&x=13338.11&y=43.4&z=-663.59&yaw=-0.0128&pitch=-0.03&hour=12&distance=1024&objects=256&scale=1" },
+    "city-overview": { "page": "webgpu-version", "query": "seed=20261201&x=13075&y=110&z=-590&yaw=-1.5708&pitch=-0.3&hour=12&distance=1024&objects=256&scale=1" },
+    "original-shop": { "page": "original-version", "query": "seed=20261201&x=2077&y=42.6&z=2361&yaw=2.8411&pitch=-0.06&hour=12" }
+  }
+}

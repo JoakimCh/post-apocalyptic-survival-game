@@ -1,7 +1,7 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, sampleHeight } from './tiles.js?v=native-45-street-bench';
-import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-45-street-bench';
-import { RUIN_FLAG } from './prop-meshes.js?v=native-45-street-bench';
-import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-45-street-bench';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, sampleHeight } from './tiles.js?v=native-46-suite';
+import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-46-suite';
+import { RUIN_FLAG } from './prop-meshes.js?v=native-46-suite';
+import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-46-suite';
 
 const UPLOAD_BATCH = 4;
 // Half the finest tile, so a piece of a swept move never skips a tile.
@@ -32,7 +32,7 @@ export class TerrainStream {
     // Open buildings (building-interiors.js) replace their shells' blockers with their parts.
     this.interiors = NO_OPEN;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-45-street-bench', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-46-suite', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {

@@ -6,7 +6,7 @@ This is the starting point for a new chat about the game. Each run is a focused 
 
 - Check the branch, latest commits, and working tree. Read [AGENTS.md](../AGENTS.md), the latest [work log](work-log/), and `LOCAL-AGENTS.md` if present. The local notes cover Chrome on the tablet (Brave was dropped on 2026-12-10 because it kept failing), ADB, waking the tablet, and the single-game-tab setup.
 - Serve `web-root/` locally. Use the original game as the reference for Mosaic's terrain, architecture, controls, and atmosphere. Both builds share deterministic world data in `web-root/shared/`. Keep native streaming, GPU buffers, culling, and materials tuned for WebGPU. See the [original game guide](original-game-guide.md) and [native build notes](../web-root/webgpu-version/README.md).
-- Use the local capture and benchmark helpers when available. Review the running build before changing it. Keep the original game's behavior intact when moving shared code. Verify and push routine changes covered by Joakim's standing preference.
+- Take screenshots and run benchmarks with `tools/capture.mjs` (see [screenshots and benchmarks](capture-and-benchmark.md)); on the PC add `--device tablet`. Review the running build before changing it. Keep the original game's behavior intact when moving shared code. Verify and push routine changes covered by Joakim's standing preference.
 
 ## Current baseline
 
@@ -16,7 +16,7 @@ Chrome on the Lenovo Tab M9 (1072 × 456, scale 1), 2026-12-10: the shop still v
 
 Four stationary runs on the Lenovo Tab M9, with one Brave tab at 1072 × 456, put both settings at 58.4–58.5 FPS and 17.2–17.3 ms p95 frame time. Both peaked at nine draws. Enabling the shop increased peak prop candidates from 852 to 1,075. The resident prop buffers uploaded zero bytes during the measured intervals. Grok's City orbit (v1) run in Chrome reported 58.2 FPS, 17.3 ms p95 and 5,603 props, but its camera looked outward and did not show the city.
 
-To recreate the tablet baseline, use the query below with `bench=still` and alternate `buildings=0` and `buildings=1`. Then run **City orbit v2** and **City street v1**. The measured settings also used a 16 km horizon, Nearby refinement priority, detailed props, and resident storage. Verify the settings in the report because the browser remembers options omitted from a URL.
+To recreate the tablet baseline in one page load, run `node tools/capture.mjs --device tablet --views shop --suite still,city-street,city-orbit` (or open the query below with `suite=1`). For the buildings comparison, add the query with `buildings=0` as a raw view. The measured settings also used a 16 km horizon, Nearby refinement priority, detailed props, and resident storage. Verify the settings in the report because the browser remembers options omitted from a URL.
 
 ```text
 seed=20261201&x=2077&y=42.6&z=2361&yaw=2.8411&pitch=-0.06&hour=12&distance=1024&objects=256&scale=1

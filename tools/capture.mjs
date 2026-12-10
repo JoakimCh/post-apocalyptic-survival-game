@@ -1,0 +1,313 @@
+#!/usr/bin/env node
+// Screenshots and benchmark suites across builds, in one run.
+//
+//   node tools/capture.mjs [--builds working,main,<git ref>...] [--views shop,street-west|all]
+//     [--out captures/<time>] [--wait 20] [--size 1072x456] [--suite still,city-street]
+//     [--device headless|tablet]
+//
+// Two targets, same views and output:
+// - headless (default, the cloud workspace): Chromium with SwiftShader. Good for looks, not
+//   for speed: its frame rates only show that a run completed.
+// - tablet (a PC with ADB): drives the tablet's own Chrome over the DevTools protocol, so
+//   shots and suites come from the real GPU. The script forwards the ports itself; the
+//   tablet needs USB debugging on and Chrome open.
+//
+// Each build is a git ref checked out into a temporary worktree (`working` is this checkout,
+// uncommitted changes included) and served on its own port. Every view is opened with a fresh
+// navigation in every build, so the shots match pose for pose. The run writes one PNG per
+// build and view, a grid with one column per build (grid.png), and capture.json with each
+// shot's HUD line and any console errors. With --suite, each build also runs that benchmark
+// suite (benchmark-suite.js) in one page load and capture.json holds its summary.
+//
+// Views are named in tools/capture-views.json; `--views` may also take raw queries
+// ("name=seed=...&x=..."). Headless Chromium renders WebGPU through SwiftShader: use the
+// frame rates only to see that a run completed, never as performance numbers.
+import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, extname, join, normalize, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const args = parseArgs(process.argv.slice(2));
+const builds = (args.builds ?? 'working').split(',');
+const size = (args.size ?? '1072x456').split('x').map(Number);
+const waitSeconds = Number(args.wait ?? 20);
+const out = resolve(args.out ?? join('captures', new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)));
+const presets = JSON.parse(readFileSync(join(repo, 'tools/capture-views.json'), 'utf8'));
+const views = selectViews(args.views ?? 'all');
+const suite = args.suite;
+const tablet = args.device === 'tablet';
+const DEVTOOLS_PORT = 9222;
+const adb = (...list) => execFileSync('adb', list, { encoding: 'utf8' });
+let tabletBrowser = null;
+
+function parseArgs(list) {
+  const parsed = {};
+  for (let i = 0; i < list.length; i++) {
+    if (!list[i].startsWith('--')) throw new Error(`Unexpected argument ${list[i]}`);
+    parsed[list[i].slice(2)] = list[i + 1]?.startsWith('--') || list[i + 1] === undefined ? '1' : list[++i];
+  }
+  return parsed;
+}
+
+function selectViews(choice) {
+  const names = choice === 'all' ? Object.keys(presets.views) : choice.split(',');
+  return names.map(entry => {
+    const split = entry.indexOf('=');
+    // `name=query` is a raw view; anything else names a preset.
+    if (split > 0 && entry.slice(split + 1).includes('=')) return { name: entry.slice(0, split), ...presetFields(entry.slice(split + 1)) };
+    const preset = presets.views[entry];
+    if (!preset) throw new Error(`Unknown view ${entry}. Known: ${Object.keys(presets.views).join(', ')}`);
+    return { name: entry, ...preset };
+  });
+}
+
+function presetFields(query) {
+  return { page: 'webgpu-version', query };
+}
+
+// Playwright is not a dependency of the game; use a local install if there is one, else the
+// global one (npm root -g).
+async function loadPlaywright() {
+  try {
+    return await import('playwright');
+  } catch {
+    try {
+      const root = execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim();
+      return createRequire(join(root, 'noop.js'))('playwright');
+    } catch {
+      for (const root of ['/opt/node-tools/node_modules']) {
+        if (existsSync(join(root, 'playwright'))) return createRequire(join(root, 'noop.js'))('playwright');
+      }
+      throw new Error('Playwright not found. Install it with `npm i -g playwright` (or `npx playwright install chromium`).');
+    }
+  }
+}
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json',
+  '.css': 'text/css', '.png': 'image/png', '.wasm': 'application/wasm', '.svg': 'image/svg+xml' };
+
+// A static server for one build's web-root.
+function serve(root) {
+  const server = createServer((request, response) => {
+    const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    let file = normalize(join(root, path));
+    if (!file.startsWith(root)) { response.writeHead(403).end(); return; }
+    if (path.endsWith('/')) file = join(file, 'index.html');
+    try {
+      const body = readFileSync(file);
+      response.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+      response.end(body);
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  return new Promise(done => server.listen(0, '127.0.0.1', () => {
+    const { port } = server.address();
+    // The tablet reaches the PC's server through the USB link.
+    if (tablet) adb('reverse', `tcp:${port}`, `tcp:${port}`);
+    done({ server, port });
+  }));
+}
+
+// A worktree per git ref; `working` is this checkout.
+function checkout(build) {
+  if (build === 'working') return { root: repo, label: 'working tree', cleanup() {} };
+  const sha = execFileSync('git', ['-C', repo, 'rev-parse', '--short', build], { encoding: 'utf8' }).trim();
+  const root = join(repo, '.capture', sha);
+  if (!existsSync(root)) execFileSync('git', ['-C', repo, 'worktree', 'add', '--detach', root, sha], { stdio: 'ignore' });
+  return {
+    root, label: `${build} (${sha})`,
+    cleanup() { execFileSync('git', ['-C', repo, 'worktree', 'remove', '--force', root], { stdio: 'ignore' }); },
+  };
+}
+
+// The original build loads Three.js and Rapier from a CDN; serve them from node_modules so a
+// capture works offline and behind a proxy.
+async function routeLibraries(page) {
+  await page.route(/cdn\.jsdelivr\.net\/npm\//, async route => {
+    const match = route.request().url().match(/npm\/(@?[^@]+)@[^/]+\/(.*)$/);
+    const file = match && join(repo, 'node_modules', match[1], match[2]);
+    if (!file || !existsSync(file)) { await route.fulfill({ status: 404 }); return; }
+    await route.fulfill({ body: readFileSync(file), contentType: TYPES[extname(file)] ?? 'text/javascript',
+      headers: { 'access-control-allow-origin': '*' } });
+  });
+}
+
+// A fresh browser per page: a long-lived headless browser loses its WebGPU adapter after a
+// few pages, and the original build's WebGL wants its own GPU flags.
+async function launch(view) {
+  if (tablet) {
+    if (!tabletBrowser) {
+      adb('forward', `tcp:${DEVTOOLS_PORT}`, 'localabstract:chrome_devtools_remote');
+      tabletBrowser = await chromium.connectOverCDP(`http://127.0.0.1:${DEVTOOLS_PORT}`);
+    }
+    return tabletBrowser;
+  }
+  return chromium.launch({ args: view?.page === 'original-version'
+    ? ['--use-angle=swiftshader', '--ignore-gpu-blocklist']
+    : ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
+}
+
+async function openPage(port, view, errors) {
+  const browser = await launch(view);
+  // The tablet keeps its own screen size and presents normally; headless needs the readback.
+  const page = tablet ? await browser.contexts()[0].newPage()
+    : await browser.newPage({ viewport: { width: size[0], height: size[1] } });
+  if (!tablet) {
+    await page.addInitScript({ path: join(repo, 'tools/webgpu-readback.js') });
+    await routeLibraries(page);
+  }
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => {
+    if (message.type() === 'error' && !message.text().includes('favicon')) errors.push(message.text().slice(0, 300));
+  });
+  // The GPU fence paces frames so the headless readback can complete (webgpu-readback.js).
+  const query = view.page === 'webgpu-version' && !tablet ? `${view.query}&gpuFence=on` : view.query;
+  // Workers and streaming keep the network busy, so do not wait for `load`.
+  if (!tablet) page.once('close', () => browser.close());
+  try {
+    await page.goto(`http://127.0.0.1:${port}/${view.page}/?${query}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  } catch (error) {
+    if (tablet) await page.close(); else await browser.close();
+    throw error;
+  }
+  return page;
+}
+
+const hudLine = page => page.evaluate(() => document.getElementById('hud')?.textContent ?? '');
+
+// Wait until the native HUD stops reporting loading or refinement, or until --wait.
+async function settle(page, view) {
+  const deadline = Date.now() + waitSeconds * 1000;
+  await page.waitForTimeout(3000);
+  if (view.page !== 'webgpu-version') {
+    await page.waitForTimeout(Math.max(0, deadline - Date.now()));
+    return;
+  }
+  while (Date.now() < deadline) {
+    const hud = await hudLine(page);
+    if (hud.includes('FPS') && !/loading|refining|paused/.test(hud)) return;
+    await page.waitForTimeout(1000);
+  }
+}
+
+async function shoot(page, view, file) {
+  if (view.page === 'webgpu-version' && !tablet) {
+    const data = await Promise.race([page.evaluate(() => window.captureFrame()),
+      new Promise(done => setTimeout(() => done('error:no frame within 20 s'), 20000))]);
+    if (data.startsWith('error')) throw new Error(data);
+    writeFileSync(file, Buffer.from(data.split(',')[1], 'base64'));
+  } else {
+    await page.screenshot({ path: file });
+  }
+}
+
+async function runSuite(port) {
+  const errors = [];
+  const view = { page: 'webgpu-version', query: `${presets.suiteView}&suite=${suite}` };
+  const page = await openPage(port, view, errors);
+  // About 1.5 minutes a case at most; a build without suites never opens the dialog.
+  const started = Date.now();
+  const deadline = started + suite.split(',').length * 90_000 + 60_000;
+  let result = null;
+  while (!result && Date.now() < deadline) {
+    await page.waitForTimeout(5000);
+    result = await page.evaluate(() => window.benchmarkSuiteResult ?? null);
+    if (!result && Date.now() - started > 45_000
+      && !(await page.evaluate(() => document.querySelector('dialog')?.open))) break;
+  }
+  await page.close();
+  return { summary: result?.summary ?? 'no suite (older build or stopped)', errors };
+}
+
+// One column per build, one row per view, drawn on a canvas in the browser.
+async function grid(browser, rows, columns) {
+  const page = await browser.newPage();
+  const images = rows.map(row => row.map(file => file && `data:image/png;base64,${readFileSync(file).toString('base64')}`));
+  const png = await page.evaluate(async ({ images, columns, rowNames, size }) => {
+    const width = Math.round(size[0] / 2);
+    const height = Math.round(size[1] / 2);
+    const canvas = document.createElement('canvas');
+    canvas.width = columns.length * (width + 4) + 120;
+    canvas.height = 24 + images.length * (height + 4);
+    const draw = canvas.getContext('2d');
+    draw.fillStyle = '#fff';
+    draw.fillRect(0, 0, canvas.width, canvas.height);
+    draw.fillStyle = '#000';
+    draw.font = '13px sans-serif';
+    columns.forEach((label, j) => draw.fillText(label, 120 + j * (width + 4) + 4, 16));
+    for (const [i, row] of images.entries()) {
+      draw.fillText(rowNames[i], 4, 24 + i * (height + 4) + height / 2);
+      for (const [j, source] of row.entries()) {
+        if (!source) continue;
+        const image = new Image();
+        image.src = source;
+        await image.decode();
+        draw.drawImage(image, 120 + j * (width + 4), 24 + i * (height + 4), width, height);
+      }
+    }
+    return canvas.toDataURL('image/png');
+  }, { images, columns, rowNames: views.map(view => view.name), size });
+  await page.close();
+  return Buffer.from(png.split(',')[1], 'base64');
+}
+
+const { chromium } = await loadPlaywright();
+mkdirSync(out, { recursive: true });
+const report = { builds: [], views: views.map(view => view.name), size, shots: [] };
+const files = views.map(() => []);
+try {
+  for (const [column, build] of builds.entries()) {
+    const tree = checkout(build);
+    const { server, port } = await serve(join(tree.root, 'web-root'));
+    report.builds.push(tree.label);
+    try {
+      for (const [row, view] of views.entries()) {
+        const errors = [];
+        const file = join(out, `${build.replace(/[^\w.-]/g, '_')}-${view.name}.png`);
+        let page;
+        let hud = '';
+        try {
+          page = await openPage(port, view, errors);
+          await settle(page, view);
+          hud = await hudLine(page);
+          await shoot(page, view, file);
+          files[row][column] = file;
+        } catch (error) {
+          errors.push(error.message);
+        }
+        await page?.close();
+        report.shots.push({ build: tree.label, view: view.name, file, hud, errors });
+        console.log(`${tree.label} · ${view.name}: ${errors.length ? errors.join('; ') : hud || 'ok'}`);
+      }
+      if (suite) {
+        const result = await runSuite(port);
+        (report.suites ??= []).push({ build: tree.label, ...result });
+        for (const line of Array.isArray(result.summary) ? result.summary : [{ case: result.summary }]) {
+          console.log(line.failed || !line.fps ? `${tree.label} · ${line.case}${line.failed ? ': did not finish' : ''}`
+            : `${tree.label} · ${line.case}: ${line.fps} FPS, p95 ${line.p95Ms} / p99 ${line.p99Ms} / worst ${line.worstMs} ms, `
+              + `${line.peakProps} props${line.gpuPassMedianMs != null ? `, GPU ${line.gpuPassMedianMs} ms` : ''}`);
+        }
+      }
+    } finally {
+      if (tablet) adb('reverse', '--remove', `tcp:${port}`);
+      server.close();
+      if (args.keep !== '1') tree.cleanup();
+    }
+  }
+  // The grid is drawn locally even for tablet shots.
+  const browser = await chromium.launch();
+  writeFileSync(join(out, 'grid.png'), await grid(browser, files, report.builds));
+  await browser.close();
+  writeFileSync(join(out, 'capture.json'), JSON.stringify(report, null, 2));
+  console.log(`Wrote ${out}/grid.png and capture.json`);
+} finally {
+  if (tabletBrowser) {
+    await tabletBrowser.close();
+    adb('forward', '--remove', `tcp:${DEVTOOLS_PORT}`);
+  }
+  if (existsSync(join(repo, '.capture')) && args.keep !== '1') rmSync(join(repo, '.capture'), { recursive: true, force: true });
+}
