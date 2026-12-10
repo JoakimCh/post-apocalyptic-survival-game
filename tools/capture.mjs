@@ -226,7 +226,7 @@ async function runSuite(port) {
       && !(await page.evaluate(() => document.querySelector('dialog')?.open))) break;
   }
   await page.close();
-  return { summary: result?.summary ?? 'no suite (older build or stopped)', errors };
+  return { summary: result?.summary ?? 'no suite (older build or stopped)', reports: result?.reports, errors };
 }
 
 // One column per build, one row per view, drawn on a canvas in the browser.
