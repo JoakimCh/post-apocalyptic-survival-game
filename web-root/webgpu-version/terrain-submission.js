@@ -1,4 +1,4 @@
-import { MAX_TILES, terrainEdgeFinder } from './tiles.js?v=native-25-fuel-canopy';
+import { MAX_TILES, terrainEdgeFinder } from './tiles.js?v=native-26-brick-courses';
 
 export const TERRAIN_INSTANCE_WORDS = 12;
 const dot = (x, y, z, axis) => x * axis[0] + y * axis[1] + z * axis[2];

@@ -1,11 +1,11 @@
-import { starterShop, shopPropsInTile } from './roadside-shop.js?v=native-25-fuel-canopy';
+import { starterShop, shopPropsInTile } from './roadside-shop.js?v=native-26-brick-courses';
 import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-1';
 import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-1';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-25-fuel-canopy';
-import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-25-fuel-canopy';
-import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-25-fuel-canopy';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-26-brick-courses';
+import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-26-brick-courses';
+import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-26-brick-courses';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-25-fuel-canopy';
+import { inRibbonWindow } from './river-ribbon.js?v=native-26-brick-courses';
 
 let seed;
 let ribbon;

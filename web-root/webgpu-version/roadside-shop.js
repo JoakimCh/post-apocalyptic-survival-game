@@ -1,3 +1,4 @@
+import { BRICK_BOX, ANGLE_STRIDE } from './prop-meshes.js?v=native-26-brick-courses';
 import { buildingFinishes } from '../shared/modular-building.js?v=roadside-1';
 import { masonryTints } from '../shared/masonry-tints.js?v=roadside-1';
 import { roadsideBuildingHeight, roadsideModularParts, roadsideStopAt, sitePoint } from '../shared/roadside-sites.js?v=roadside-1';
@@ -23,14 +24,16 @@ export function starterShop(seed, world) {
   const palette = { ...buildingFinishes[style], ...masonryTints[style][building.variant] };
   // The native prop rotation is in the XZ plane, opposite the site yaw.
   const angle = (2 * Math.PI - site.yaw) % (2 * Math.PI);
-  const instance = (position, y, width, height, length, hex) => {
+  const instance = (position, y, width, height, length, hex, brick = false) => {
     const rgb = (hex >> 16) | (hex & 0xff00) | ((hex & 255) << 16);
-    return [position.x, y - height / 2, position.z, height, width / 2, length / 2, angle, -rgb - 1];
+    const yaw = angle + (brick ? BRICK_BOX * ANGLE_STRIDE : 0);
+    return [position.x, y - height / 2, position.z, height, width / 2, length / 2, yaw, -rgb - 1];
   };
   const height = roadsideBuildingHeight(building);
   const shell = instance(center, building.y + height / 2, building.width, height, building.length, palette.wall);
   const detail = roadsideModularParts(building).flatMap(part => part.visible && !part.pitch
-    ? instance(sitePoint(site, part.x, part.z), part.y, part.width, part.height, part.length, palette[part.finish] ?? palette.wall)
+    ? instance(sitePoint(site, part.x, part.z), part.y, part.width, part.height, part.length,
+      palette[part.finish] ?? palette.wall, part.finish === 'wall')
     : []);
   detail.push(...fuelCanopy(site, building, instance, seed, world));
   return { ...center, shell, detail };

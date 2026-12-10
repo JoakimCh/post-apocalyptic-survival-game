@@ -1,6 +1,9 @@
 export const PROP = Object.freeze({ SCRUB: 1, SNAG: 2, CACTUS: 3, ROCK: 4, TREE: 5, RUIN: 6 });
 export const PROP_LIMIT = 8192;
 export const SHADOW_BUCKET = 7;
+// Wall boxes carry this kind so the fragment can draw brick courses. It is not a
+// mesh bucket: detailed meshes stop below the shadow bucket, so these stay boxes.
+export const BRICK_BOX = SHADOW_BUCKET;
 export const PROP_BUCKETS = SHADOW_BUCKET + 1;
 export const ANGLE_STRIDE = 8;
 export const SHADOW_VERTICES = 24;
