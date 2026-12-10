@@ -1,15 +1,16 @@
-import { createRenderTimer } from './render-timer.js?v=native-63-tumble';
-import { createGpuFence } from './gpu-fence.js?v=native-63-tumble';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-63-tumble';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-63-tumble';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-63-tumble';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-63-tumble';
-import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-63-tumble';
-import { patternLevels } from './surface-data.js?v=native-63-tumble';
-import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-63-tumble';
-import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-63-tumble';
-import { MAX_OPEN } from './building-interiors.js?v=native-63-tumble';
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-63-tumble';
+import { createRenderTimer } from './render-timer.js?v=native-64-effects';
+import { createGpuFence } from './gpu-fence.js?v=native-64-effects';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-64-effects';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-64-effects';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-64-effects';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-64-effects';
+import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader } from './shaders.js?v=native-64-effects';
+import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-64-effects';
+import { patternLevels } from './surface-data.js?v=native-64-effects';
+import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-64-effects';
+import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-64-effects';
+import { MAX_OPEN } from './building-interiors.js?v=native-64-effects';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-64-effects';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -308,6 +309,47 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       fragment: { module, entryPoint: riverMode === 'ribbon' ? 'riverFragment' : 'litFragment', targets: [{ format }] },
       depthStencil: depth,
     }));
+  // The car's tyre marks, multiplied over the ground, and its dust and smoke, blended over all.
+  const effectsModule = await compiled(device, carEffectsShader, 'car effects');
+  const [markPipeline, puffPipeline] = await Promise.all([
+    device.createRenderPipelineAsync({
+      layout: layout(), label: 'Tyre marks',
+      vertex: { module: effectsModule, entryPoint: 'markVertex', buffers: [{ arrayStride: MARK_VERTEX_WORDS * 4, attributes: [
+        { shaderLocation: 0, offset: 0, format: 'float32x3' },
+        { shaderLocation: 1, offset: 12, format: 'float32x3' },
+        { shaderLocation: 2, offset: 24, format: 'float32x2' },
+      ] }] },
+      fragment: { module: effectsModule, entryPoint: 'markFragment', targets: [{ format, blend: {
+        color: { srcFactor: 'dst', dstFactor: 'zero' },
+        alpha: { srcFactor: 'zero', dstFactor: 'one' },
+      } }] },
+      depthStencil: { ...depth, depthWriteEnabled: false, depthCompare: 'less-equal', depthBias: -40, depthBiasSlopeScale: -2 },
+    }),
+    device.createRenderPipelineAsync({
+      layout: layout(), label: 'Dust and smoke',
+      vertex: { module: effectsModule, entryPoint: 'puffVertex', buffers: [{ arrayStride: PUFF_WORDS * 4, stepMode: 'instance', attributes: [
+        { shaderLocation: 0, offset: 0, format: 'float32x4' },
+        { shaderLocation: 1, offset: 16, format: 'float32x4' },
+      ] }] },
+      fragment: { module: effectsModule, entryPoint: 'puffFragment', targets: [{ format, blend: {
+        color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
+        alpha: { srcFactor: 'zero', dstFactor: 'one' },
+      } }] },
+      depthStencil: { ...depth, depthWriteEnabled: false },
+    }),
+  ]);
+  const markBuffer = makeBuffer(MARK_SEGMENTS * 6 * MARK_VERTEX_WORDS * 4, GPUBufferUsage.VERTEX, 'Tyre marks');
+  const puffBuffer = makeBuffer(PUFF_COUNT * PUFF_WORDS * 4, GPUBufferUsage.VERTEX, 'Dust and smoke');
+  let markVertices = 0;
+  let puffCount = 0;
+  function uploadMarks(offsetWords, words) {
+    device.queue.writeBuffer(markBuffer, offsetWords * 4, words);
+  }
+  function setCarEffects(marks, puffData, puffs) {
+    markVertices = marks;
+    puffCount = puffs;
+    if (puffs) device.queue.writeBuffer(puffBuffer, 0, puffData, 0, puffs * PUFF_WORDS);
+  }
   let riverBuffer;
   let riverVertices = 0;
   function uploadRiver(vertices) {
@@ -539,6 +581,11 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       pass.setVertexBuffer(0, riverBuffer);
       pass.draw(riverVertices);
     }
+    if (markVertices) {
+      pass.setPipeline(markPipeline);
+      pass.setVertexBuffer(0, markBuffer);
+      pass.draw(markVertices);
+    }
     let propDraws = 0;
     if (propCount) {
       const drawGroup = usingResident ? residentDrawGroup : packedDrawGroup;
@@ -578,6 +625,11 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     }
     pass.setPipeline(skyPipeline);
     pass.draw(3);
+    if (puffCount) {
+      pass.setPipeline(puffPipeline);
+      pass.setVertexBuffer(0, puffBuffer);
+      pass.draw(6, puffCount);
+    }
     pass.end();
     if (timestampWrites) renderTimer.resolve(encoder);
     device.queue.submit([encoder.finish()]);
@@ -585,10 +637,10 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     const gpuWait = waitForGpu ? gpuFence.wait() : null;
     return { gpuRenderSample: renderTimer?.take(), gpuWait, submitMs: performance.now() - started, tiles: inView.length, width, height,
       propCandidates: propCount, propPreparationMs, terrainPreparationMs, terrainEdgeMs, terrainVisibilityMs, terrainInstancesMs,
-      terrainInstanceBytes, terrainEdgeCacheRebuilds: terrainSubmission.edgeCacheRebuilds, propStorageMode, propDataBytes, propPageBytes, drawCommands: 1 + Number(shading.near > 0) + Number(shading.far > 0) + propDraws + Number(hasHorizon) + Number(riverVertices > 0) };
+      terrainInstanceBytes, terrainEdgeCacheRebuilds: terrainSubmission.edgeCacheRebuilds, propStorageMode, propDataBytes, propPageBytes, drawCommands: 1 + Number(shading.near > 0) + Number(shading.far > 0) + propDraws + Number(hasHorizon) + Number(riverVertices > 0) + Number(markVertices > 0) + Number(puffCount > 0) };
   }
 
-  return { uploadTile, uploadHorizon, uploadRiver, render, setActors, timestampQuery, adapterMode: core ? 'core adapter' : 'compatibility adapter',
+  return { uploadTile, uploadHorizon, uploadRiver, render, setActors, uploadMarks, setCarEffects, timestampQuery, adapterMode: core ? 'core adapter' : 'compatibility adapter',
     gpuFenceReason: () => gpuFence.reason, timestampError: () => renderTimer?.failure ?? null,
     dispose: () => device.destroy() };
 }

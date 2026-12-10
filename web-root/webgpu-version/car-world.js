@@ -1,4 +1,4 @@
-import { BLOCKER_WORDS } from './collision.js?v=native-63-tumble';
+import { BLOCKER_WORDS } from './collision.js?v=native-64-effects';
 
 // The native world as the car's physics (shared/car-physics.js) sees it: the ground under a
 // wheel, including bridge decks and floors (the stream's supportAt, no higher than a little
@@ -12,7 +12,7 @@ const GRID_STEP = 2;
 const BOX_REFRESH = 0.12;
 
 export function createCarWorld(stream, seed, railway) {
-  const worker = new Worker(new URL('./car-surface-worker.js?v=native-63-tumble', import.meta.url), { type: 'module' });
+  const worker = new Worker(new URL('./car-surface-worker.js?v=native-64-effects', import.meta.url), { type: 'module' });
   worker.postMessage({ type: 'init', seed, railway });
   let grid = null;
   let asked = null;
@@ -20,12 +20,13 @@ export function createCarWorld(stream, seed, railway) {
   worker.onerror = event => console.error('Car surface worker failed', event.message);
 
   let probe = Infinity;
-  const pavedAt = (x, z) => {
-    if (!grid) return true;
+  // The grid cell under (x, z), or -1 off the grid.
+  const cellAt = (x, z) => {
+    if (!grid) return -1;
     const col = Math.floor((x - grid.x0) / grid.step);
     const row = Math.floor((z - grid.z0) / grid.step);
-    if (col < 0 || row < 0 || col >= grid.cells || row >= grid.cells) return true;
-    return grid.grid[row * grid.cells + col] === 1;
+    if (col < 0 || row < 0 || col >= grid.cells || row >= grid.cells) return -1;
+    return row * grid.cells + col;
   };
   const height = (x, z) => stream.supportAt(x, z, probe) ?? stream.heightAt(x, z) ?? 0;
 
@@ -54,8 +55,15 @@ export function createCarWorld(stream, seed, railway) {
       const dx = height(x + 0.3, z) - height(x - 0.3, z);
       const dz = height(x, z + 0.3) - height(x, z - 0.3);
       const length = Math.hypot(dx, 0.6, dz);
-      const paved = pavedAt(x, z);
-      return { height: h, nx: -dx / length, ny: 0.6 / length, nz: -dz / length, paved, drag: paved ? 0 : SAND_DRAG };
+      const cell = cellAt(x, z);
+      const paved = cell < 0 || grid.grid[cell] === 1;
+      return { height: h, nx: -dx / length, ny: 0.6 / length, nz: -dz / length, paved,
+        drag: paved ? 0 : SAND_DRAG * grid.drag[cell] / 255 };
+    },
+    // How grassy the loose ground is (0 to 1), for the dust.
+    greenAt(x, z) {
+      const cell = cellAt(x, z);
+      return cell < 0 ? 0 : grid.green[cell] / 255;
     },
     boxesNear(x, z, radius) {
       return boxes.filter(box => Math.abs(box.x - x) < radius + box.reach && Math.abs(box.z - z) < radius + box.reach);

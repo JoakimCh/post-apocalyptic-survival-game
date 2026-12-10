@@ -1,10 +1,11 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-63-tumble';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-63-tumble';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-63-tumble';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-63-tumble';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-63-tumble';
-import { MAX_OPEN } from './building-interiors.js?v=native-63-tumble';
-import { buildingShading } from './building-shading.js?v=native-63-tumble';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-64-effects';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-64-effects';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-64-effects';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-64-effects';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-64-effects';
+import { MAX_OPEN } from './building-interiors.js?v=native-64-effects';
+import { buildingShading } from './building-shading.js?v=native-64-effects';
+import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-11';
 
 const camera = /* wgsl */ `
 struct View {
@@ -942,5 +943,60 @@ struct MountainOut {
   let fade = smoothstep(view.quality.w - 2800.0, view.quality.w, range);
   let terrain = mix(in.rock, view.horizon.rgb, haze);
   return displayColor(mix(terrain, skyColor(normalize(in.relative)), fade));
+}
+`;
+
+// Tyre marks (multiplied over the ground) and the dust and smoke puffs (blended over everything),
+// laid and simulated by car-effects.js.
+export const carEffectsShader = camera + /* wgsl */ `
+struct MarkOut {
+  @builtin(position) position: vec4f,
+  @location(0) strength: f32,
+  @location(1) @interpolate(flat) kind: f32,
+  @location(2) tread: vec2f,
+  @location(3) fog: f32,
+}
+@vertex fn markVertex(@location(0) world: vec3f, @location(1) mark: vec3f, @location(2) tread: vec2f) -> MarkOut {
+  let life = select(${MARK_LIFE[ROAD].toFixed(1)}, ${MARK_LIFE[LOOSE].toFixed(1)}, mark.z > 0.5);
+  let age = view.eye.w - mark.x;
+  let strength = mark.y * (1.0 - smoothstep(life * 0.45, life, age)) * step(0.0, age);
+  return MarkOut(project(world), strength, mark.z, tread, distanceFog(length(world - view.eye.xyz)));
+}
+@fragment fn markFragment(in: MarkOut) -> @location(0) vec4f {
+  let across = abs(in.tread.x);
+  let edge = 1.0 - smoothstep(0.62, 1.0, across);
+  var shade: f32;
+  var tint: vec3f;
+  if (in.kind > 0.5) {
+    // A rut: tread blocks pressed into the ground, a raised lip along each side.
+    let blocks = step(0.5, fract(in.tread.y * 4.5 + step(0.0, in.tread.x) * 0.5));
+    shade = edge * (0.62 + 0.38 * blocks) * (1.0 - 0.35 * smoothstep(0.55, 0.85, across));
+    tint = vec3f(0.6, 0.53, 0.45);
+  } else {
+    // Rubber: streaks along the slide.
+    shade = edge * (0.75 + 0.25 * sin(in.tread.x * 19.0));
+    tint = vec3f(0.16, 0.16, 0.17);
+  }
+  // A multiplier on the stored colour: its square root, as the target holds the root of light.
+  let factor = mix(mix(vec3f(1.0), tint, clamp(in.strength * shade, 0.0, 1.0)), vec3f(1.0), in.fog);
+  return vec4f(sqrt(factor), 1.0);
+}
+struct PuffOut {
+  @builtin(position) position: vec4f,
+  @location(0) color: vec4f,
+  @location(1) corner: vec2f,
+  @location(2) fog: f32,
+}
+@vertex fn puffVertex(@builtin(vertex_index) vertex: u32, @location(0) place: vec4f, @location(1) tint: vec4f) -> PuffOut {
+  let corner = array<vec2f, 6>(vec2f(-1, -1), vec2f(1, -1), vec2f(-1, 1), vec2f(-1, 1), vec2f(1, -1), vec2f(1, 1))[vertex];
+  let world = place.xyz + (view.right.xyz * corner.x + view.up.xyz * corner.y) * place.w;
+  return PuffOut(project(world), tint, corner, distanceFog(length(world - view.eye.xyz)));
+}
+@fragment fn puffFragment(in: PuffOut) -> @location(0) vec4f {
+  let alpha = in.color.a * (1.0 - smoothstep(0.15, 1.0, length(in.corner)));
+  if (alpha < 0.004) { discard; }
+  // Lit from above: a little brighter on top.
+  let lit = in.color.rgb * max(0.1, view.sun.w) * (0.82 + 0.18 * in.corner.y);
+  return vec4f(displayColor(mix(lit, view.horizon.rgb, in.fog)).rgb, alpha);
 }
 `;

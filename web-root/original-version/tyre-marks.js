@@ -6,26 +6,10 @@ import * as THREE from 'three';
 // marks darken what lies under them (multiply blending), so they suit any light without lighting
 // of their own.
 
-export const ROAD = 0;
-export const LOOSE = 1;
-const SEGMENTS = 12000;
-const SPACING = 0.45;
-// Half the width of a tyre.
-const HALF_WIDTH = 0.11;
-// Seconds until a mark is gone, by kind.
-const LIFE = { [ROAD]: 150, [LOOSE]: 75 };
-const smoothstep = (a, b, x) => {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
+import { MARK_LIFE as LIFE, ROAD, LOOSE, createMarkRibbons, markStrength } from '../shared/car-effects.js?v=roadside-11';
 
-// How dark a mark this tyre leaves (0 none to 1 full), and of which kind.
-export function markStrength({ paved, rolling, slip }) {
-  const skid = smoothstep(1.2, 6, slip);
-  if (paved) return skid;
-  // Ruts wherever it rolls; deeper and wider spread where it slides.
-  return Math.max(skid, rolling > 0.4 || slip > 0.4 ? 0.32 : 0);
-}
+export { ROAD, LOOSE, markStrength };
+const SEGMENTS = 12000;
 
 export function createTyreMarks(scene) {
   const vertices = SEGMENTS * 4;
@@ -101,24 +85,16 @@ export function createTyreMarks(scene) {
   mesh.renderOrder = 1;
   scene.add(mesh);
 
-  let next = 0;
-  let used = 0;
-  // The end of each tyre's ribbon: its last centre and edges, or null where it was broken off.
-  const ends = [];
-
-  function addSegment(from, x, y, z, left, right, strength, kind, now, length) {
-    const slot = next;
-    next = (next + 1) % SEGMENTS;
-    used = Math.min(SEGMENTS, used + 1);
+  const ribbons = createMarkRibbons(SEGMENTS, (slot, from, to, kind, now, length) => {
     const v = slot * 4;
-    position.array.set([...from.left, ...from.right, ...left, ...right], v * 3);
-    mark.array.set([now, from.strength, kind, 0, now, from.strength, kind, 0, now, strength, kind, 0, now, strength, kind, 0], v * 4);
-    tread.array.set([-1, from.along, 1, from.along, -1, from.along + length, 1, from.along + length], v * 2);
+    position.array.set([...from.left, ...from.right, ...to.left, ...to.right], v * 3);
+    mark.array.set([now, from.strength, kind, 0, now, from.strength, kind, 0, now, to.strength, kind, 0, now, to.strength, kind, 0], v * 4);
+    tread.array.set([-1, from.along, 1, from.along, -1, to.along, 1, to.along], v * 2);
     for (const [attribute, size] of [[position, 3], [mark, 4], [tread, 2]]) {
       attribute.addUpdateRange(v * size, 4 * size);
       attribute.needsUpdate = true;
     }
-  }
+  });
 
   return {
     mesh,
@@ -127,51 +103,13 @@ export function createTyreMarks(scene) {
       time.value = now;
       mesh.visible = enabled;
       if (!enabled) {
-        ends.length = 0;
+        ribbons.breakOff();
         return;
       }
-      for (const [i, tyre] of tyres.entries()) {
-        const strength = tyre.contact ? markStrength(tyre) : 0;
-        const end = ends[i];
-        if (strength <= 0.01) {
-          ends[i] = null;
-          continue;
-        }
-        const kind = tyre.paved ? ROAD : LOOSE;
-        // Lay the mark across the direction the tyre moves, or across the car when it slides sideways.
-        let dx = end ? tyre.x - end.x : forward.x;
-        let dz = end ? tyre.z - end.z : forward.z;
-        const length = Math.hypot(dx, dz);
-        if (end && length < SPACING) continue;
-        if (!(length > 1e-4)) continue;
-        dx /= length;
-        dz /= length;
-        // Keep the edges on the same sides when the car reverses, or the segment twists.
-        if (end && dx * end.dx + dz * end.dz < 0) {
-          dx = -dx;
-          dz = -dz;
-        }
-        const y = tyre.y + 0.02;
-        const left = [tyre.x - dz * HALF_WIDTH, y, tyre.z + dx * HALF_WIDTH];
-        const right = [tyre.x + dz * HALF_WIDTH, y, tyre.z - dx * HALF_WIDTH];
-        // A long gap (a jump, a teleport) or a change of surface starts a new ribbon.
-        if (end && length < 3 && end.kind === kind) {
-          addSegment(end, tyre.x, y, tyre.z, left, right, strength, kind, now, length);
-          for (let k = 0; k < 3; k++) {
-            end.left[k] = left[k];
-            end.right[k] = right[k];
-          }
-          Object.assign(end, { x: tyre.x, z: tyre.z, dx, dz, strength, along: end.along + length });
-        } else {
-          ends[i] = { x: tyre.x, z: tyre.z, dx, dz, left, right, strength, kind, along: 0 };
-        }
-      }
-      geometry.setDrawRange(0, used * 6);
+      geometry.setDrawRange(0, ribbons.update(tyres, forward, now) * 6);
     },
     clear() {
-      ends.length = 0;
-      next = 0;
-      used = 0;
+      ribbons.clear();
       geometry.setDrawRange(0, 0);
     },
   };

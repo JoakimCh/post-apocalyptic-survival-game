@@ -1,26 +1,28 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-63-tumble';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-63-tumble';
-import { loadRailway } from './railway.js?v=native-63-tumble';
-import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-10';
-import { createCarWorld } from './car-world.js?v=native-63-tumble';
-import { carRecords, rotate } from './car-model.js?v=native-63-tumble';
-import { dogRecords, survivorRecords } from './figures.js?v=native-63-tumble';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-63-tumble';
-import { RefinementMotion } from './refinement-motion.js?v=native-63-tumble';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-63-tumble';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-63-tumble';
-import { TerrainMorph } from './terrain-morph.js?v=native-63-tumble';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-63-tumble';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-63-tumble';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-63-tumble';
-import { TerrainStream } from './stream.js?v=native-63-tumble';
-import { HorizonStream } from './horizon.js?v=native-63-tumble';
-import { setupInput } from './input.js?v=native-63-tumble';
-import { BuildingInteriors } from './building-interiors.js?v=native-63-tumble';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-63-tumble';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-10';
-import { gpuTimingReport } from './gpu-fence.js?v=native-63-tumble';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-63-tumble';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-64-effects';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-64-effects';
+import { loadRailway } from './railway.js?v=native-64-effects';
+import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-11';
+import { createCarWorld } from './car-world.js?v=native-64-effects';
+import { carRecords, rotate } from './car-model.js?v=native-64-effects';
+import { createCarEffects } from './car-effects.js?v=native-64-effects';
+import { createCarAudio } from '../shared/car-audio.js?v=roadside-11';
+import { dogRecords, survivorRecords } from './figures.js?v=native-64-effects';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-64-effects';
+import { RefinementMotion } from './refinement-motion.js?v=native-64-effects';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-64-effects';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-64-effects';
+import { TerrainMorph } from './terrain-morph.js?v=native-64-effects';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-64-effects';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-64-effects';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-64-effects';
+import { TerrainStream } from './stream.js?v=native-64-effects';
+import { HorizonStream } from './horizon.js?v=native-64-effects';
+import { setupInput } from './input.js?v=native-64-effects';
+import { BuildingInteriors } from './building-interiors.js?v=native-64-effects';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-64-effects';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-11';
+import { gpuTimingReport } from './gpu-fence.js?v=native-64-effects';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-64-effects';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -63,7 +65,7 @@ for (const tab of tabs) {
   });
 }
 
-const graphics = ['distance', 'horizon', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'refinementPriority', 'surface', 'roads', 'roadDetail', 'groundTexture', 'props', 'propStorage', 'propDetail', 'shadows', 'openBuildings', 'openDistance', 'benchmarkRoute', 'gpuFence'];
+const graphics = ['distance', 'horizon', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'refinementPriority', 'surface', 'roads', 'roadDetail', 'groundTexture', 'props', 'propStorage', 'propDetail', 'shadows', 'carEffects', 'openBuildings', 'openDistance', 'benchmarkRoute', 'gpuFence'];
 const controls = [...graphics, 'hour'];
 const sliders = new Map([...document.querySelectorAll('[data-metres], [data-stops]')]
   .map(control => [control.id, (control.dataset.metres ?? control.dataset.stops).split(' ')]));
@@ -274,6 +276,7 @@ function enterCar() {
     }
   }
   driving = true;
+  carAudio.setDriving(true);
   flying = false;
   chase.ready = false;
   $('walk').textContent = 'Fly';
@@ -282,6 +285,7 @@ function enterCar() {
 function leaveCar() {
   const { stream } = carContext;
   driving = false;
+  carAudio.setDriving(false);
   car.controls.throttle = car.controls.steer = 0;
   car.controls.handbrake = true;
   // Out of the driver's door, on the left.
@@ -295,7 +299,37 @@ function leaveCar() {
   $('drive').textContent = 'Car';
   $('drive-menu').textContent = 'Drive the car';
 }
-const toggleCar = () => (driving ? leaveCar() : enterCar());
+const toggleCar = () => {
+  if (driving) leaveCar();
+  else enterCar();
+  carAudio.unlock();
+};
+
+// What the car leaves behind and how it sounds, as in the original: tyre marks, dust and smoke
+// (car-effects.js, drawn by the renderer) and the engine and tyre noise (shared/car-audio.js).
+const carEffects = createCarEffects();
+const carAudio = createCarAudio();
+let nextCarSound = 0;
+// Browsers start sound only from a press or a click; the first one in the car does it.
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { if (driving) carAudio.unlock(); });
+document.addEventListener('visibilitychange', () => carAudio.setVisible(!document.hidden));
+function updateCarEffects(renderer, dt, seconds) {
+  const near = car && Math.hypot(car.position[0] - view.x, car.position[2] - view.z) < 300;
+  const tyres = near ? car.wheels.map(({ contact, paved, rolling, slip }) => contact
+    ? { contact: true, x: contact[0], y: contact[1], z: contact[2], paved, rolling, slip } : { contact: null }) : null;
+  const ahead = car ? rotate(car.orientation, [0, 0, -1]) : [0, 0, -1];
+  const velocity = car ? { x: car.velocity[0], z: car.velocity[2] } : { x: 0, z: 0 };
+  carEffects.update(tyres, { x: ahead[0], z: ahead[2] }, velocity, dt, seconds,
+    (x, z) => carWorld?.greenAt(x, z) ?? 0, options.carEffects !== 'off', options.carEffects === 'marks-dust');
+  carEffects.flush(renderer);
+  if (!driving || seconds < nextCarSound) return;
+  nextCarSound = seconds + 0.085;
+  const touching = tyres.filter(tyre => tyre.contact);
+  const loose = touching.length ? touching.filter(tyre => !tyre.paved).length / touching.length : 0;
+  const right = rotate(car.orientation, [1, 0, 0]);
+  const slide = Math.min(1, Math.abs(car.velocity[0] * right[0] + car.velocity[2] * right[2]) / 5);
+  carAudio.update(car.drivetrain, car.speed, loose, slide);
+}
 $('drive').addEventListener('click', () => { toggleCar(); canvas.focus({ preventScroll: true }); });
 $('drive-menu').addEventListener('click', () => {
   toggleCar();
@@ -557,7 +591,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-63-tumble', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-64-effects', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -723,6 +757,7 @@ try {
     }
     if (body) placeCamera(stream);
     renderer.setActors(Float32Array.from(records));
+    updateCarEffects(renderer, dt, now / 1000);
     const renderOptions = { ...options, hour: capture?.settings.time ?? options.hour };
     const mountainWindow = horizon.update(view, options.horizon, ground !== null && plan.gaps === 0);
     let metrics;

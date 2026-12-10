@@ -1,4 +1,4 @@
-import { ROOT, sampleHeight, tile } from './tiles.js?v=native-63-tumble';
+import { ROOT, sampleHeight, tile } from './tiles.js?v=native-64-effects';
 
 export const MORPH_SECONDS = 0.25;
 
