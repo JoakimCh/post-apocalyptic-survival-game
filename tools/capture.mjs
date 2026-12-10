@@ -9,6 +9,9 @@
 //   .cpuprofile per view for DevTools, and time by area, file and function in the log and
 //   capture.json. --ui: keep menus and HUD in shots. --cast: keep the original's survivor and dog.
 //   --no-shots: numbers only (HUD line, settle time, errors), no screenshots or grid.
+//   Native views that differ only in pose (x, y, z, yaw, pitch, hour) share one page load: the
+//   camera moves between them (window.captureMove), as a jump in the game would. --reload
+//   loads every view afresh instead.
 //
 // Three targets, same views and output:
 // - headless (default, the cloud workspace): Chromium with SwiftShader. Good for looks, not
@@ -245,6 +248,7 @@ async function openPage(port, view, errors) {
     if (remote) await page.evaluate(name => {
       const label = document.createElement('div');
       label.textContent = name;
+      label.dataset.captureLabel = '';
       label.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;padding:4px 8px;border-radius:4px;'
         + 'background:rgba(0,0,0,0.6);color:#fff;font:13px sans-serif;pointer-events:none';
       document.body.append(label);
@@ -295,6 +299,21 @@ async function shoot(page, view, file) {
     }
     await page.screenshot({ path: file });
   }
+}
+
+// Views that may share a page: native ones without a CPU profile, keyed by their query without
+// the pose; null for views that need their own page load.
+const POSE_KEYS = ['x', 'y', 'z', 'yaw', 'pitch', 'hour'];
+function shareKey(view) {
+  if (view.page !== 'webgpu-version' || args.reload === '1' || cpuSeconds || view.storage) return null;
+  const params = new URLSearchParams(withSettings(view.query));
+  for (const key of POSE_KEYS) params.delete(key);
+  params.sort();
+  return params.toString();
+}
+function poseOf(view) {
+  const params = new URLSearchParams(view.query);
+  return Object.fromEntries(POSE_KEYS.filter(key => params.has(key)).map(key => [key, Number(params.get(key))]));
 }
 
 function withSettings(query) {
@@ -367,16 +386,35 @@ try {
     const tree = checkout(build);
     const { server, port } = await serve(join(tree.root, 'web-root'));
     report.builds.push(tree.label);
+    // The page kept open for the next view that differs from it only in pose.
+    let live = null;
+    const closeLive = async () => {
+      await live?.page.close().catch(() => {});
+      live = null;
+    };
     try {
       for (const [row, view] of views.entries()) {
-        const errors = [];
         const file = join(out, `${build.replace(/[^\w.-]/g, '_')}-${view.name}.png`);
         let page;
+        let errors = [];
         let hud = '';
         let cpu = null;
         let settled = null;
         try {
-          page = await openPage(port, view, errors);
+          const key = shareKey(view);
+          if (key && live?.key === key && await live.page.evaluate(() => typeof window.captureMove === 'function')) {
+            ({ page, errors } = live);
+            errors.length = 0;
+            await page.evaluate(pose => window.captureMove(pose), poseOf(view));
+            if (remote) await page.evaluate(name => {
+              const label = document.querySelector('[data-capture-label]');
+              if (label) label.textContent = name;
+            }, `Capture: ${view.name}`);
+          } else {
+            await closeLive();
+            page = await openPage(port, view, errors);
+            if (key) live = { key, page, errors };
+          }
           settled = await settle(page, view);
           if (cpuSeconds) {
             const profile = await recordProfile(page, cpuSeconds);
@@ -394,7 +432,7 @@ try {
           if (error.fatal) throw error;
           errors.push(error.message);
         }
-        await page?.close();
+        if (page !== live?.page) await page?.close();
         report.shots.push({ build: tree.label, view: view.name, file, hud, settled, errors, ...(cpu && { cpu }) });
         // The HUD line when there is one; errors are counted here and listed in capture.json.
         const problems = errors.length ? `${errors.length} error${errors.length > 1 ? 's' : ''}: ${errors[0]}` : '';
@@ -402,6 +440,7 @@ try {
         console.log(`${tree.label} · ${view.name}: ${[hud, settling, problems].filter(Boolean).join(' · ') || 'ok'}`);
         if (cpu) console.log(formatSummary(cpu));
       }
+      await closeLive();
       if (suite) {
         const result = await runSuite(port);
         (report.suites ??= []).push({ build: tree.label, ...result });

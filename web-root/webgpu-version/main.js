@@ -1,30 +1,30 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-73-water';
-import { Wildlife } from './wildlife.js?v=native-73-water';
-import { WaterLayer } from './water.js?v=native-73-water';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-73-water';
-import { loadRailway } from './railway.js?v=native-73-water';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-74-capture';
+import { Wildlife } from './wildlife.js?v=native-74-capture';
+import { WaterLayer } from './water.js?v=native-74-capture';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-74-capture';
+import { loadRailway } from './railway.js?v=native-74-capture';
 import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-17';
-import { createCarWorld } from './car-world.js?v=native-73-water';
-import { carRecords, rotate } from './car-model.js?v=native-73-water';
-import { createCarEffects } from './car-effects.js?v=native-73-water';
+import { createCarWorld } from './car-world.js?v=native-74-capture';
+import { carRecords, rotate } from './car-model.js?v=native-74-capture';
+import { createCarEffects } from './car-effects.js?v=native-74-capture';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-17';
-import { dogRecords, survivorRecords } from './figures.js?v=native-73-water';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-73-water';
-import { RefinementMotion } from './refinement-motion.js?v=native-73-water';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-73-water';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-73-water';
-import { TerrainMorph } from './terrain-morph.js?v=native-73-water';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-73-water';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-73-water';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-73-water';
-import { TerrainStream } from './stream.js?v=native-73-water';
-import { HorizonStream } from './horizon.js?v=native-73-water';
-import { setupInput } from './input.js?v=native-73-water';
-import { BuildingInteriors } from './building-interiors.js?v=native-73-water';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-73-water';
+import { dogRecords, survivorRecords } from './figures.js?v=native-74-capture';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-74-capture';
+import { RefinementMotion } from './refinement-motion.js?v=native-74-capture';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-74-capture';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-74-capture';
+import { TerrainMorph } from './terrain-morph.js?v=native-74-capture';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-74-capture';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-74-capture';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-74-capture';
+import { TerrainStream } from './stream.js?v=native-74-capture';
+import { HorizonStream } from './horizon.js?v=native-74-capture';
+import { setupInput } from './input.js?v=native-74-capture';
+import { BuildingInteriors } from './building-interiors.js?v=native-74-capture';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-74-capture';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-17';
-import { gpuTimingReport } from './gpu-fence.js?v=native-73-water';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-73-water';
+import { gpuTimingReport } from './gpu-fence.js?v=native-74-capture';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-74-capture';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -239,6 +239,19 @@ const move = (x, z, yaw = 0.4, pitch = -0.20) => {
   flightGround = null;
   refinementMotion.reset();
   $('menu').open = false;
+};
+// The capture tool (tools/capture.mjs) moves between views in one page with this: a pose as in
+// the link (x, y, z, yaw, pitch; without y the camera comes down to eye height) and the hour.
+window.captureMove = pose => {
+  move(pose.x ?? view.x, pose.z ?? view.z, pose.yaw ?? view.yaw, Math.max(-1.45, Math.min(1.45, pose.pitch ?? view.pitch)));
+  if (pose.y != null) {
+    view.y = pose.y;
+    reachedGround = true;
+  }
+  if (pose.hour != null) {
+    $('hour').value = pose.hour;
+    syncControls();
+  }
 };
 
 function toggleWalk() {
@@ -611,7 +624,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-73-water', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-74-capture', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
