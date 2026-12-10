@@ -64,11 +64,12 @@ export function setupInput(canvas, stick, rise, sink, { bindings, mapper = null 
   });
   addEventListener('mouseup', event => { if (event.button === 2) aimHeld = false; });
   addEventListener('blur', () => { aimHeld = false; });
-  // Holding the right button, moving the mouse aims without a left drag, a little finer.
+  // Holding the right button, moving the mouse aims without a left drag (main.js halves look
+  // while aiming: 0.0032 rad a pixel across, as in the original).
   canvas.addEventListener('pointermove', event => {
     if (event.pointerType !== 'mouse' || !(event.buttons & 2) || currentLook !== undefined) return;
-    look.x += event.movementX * 0.8;
-    look.y += event.movementY * 0.65;
+    look.x += event.movementX * 1.6;
+    look.y += event.movementY * 1.3;
   });
 
   const thumb = stick.querySelector('span');

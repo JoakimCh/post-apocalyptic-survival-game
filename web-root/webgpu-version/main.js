@@ -1,41 +1,41 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-83-dogs';
-import { Wildlife } from './wildlife.js?v=native-83-dogs';
-import { WaterLayer } from './water.js?v=native-83-dogs';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-83-dogs';
-import { loadWorldPlan } from './railway.js?v=native-83-dogs';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-84-touch';
+import { Wildlife } from './wildlife.js?v=native-84-touch';
+import { WaterLayer } from './water.js?v=native-84-touch';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-84-touch';
+import { loadWorldPlan } from './railway.js?v=native-84-touch';
 import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-24';
-import { createCarWorld } from './car-world.js?v=native-83-dogs';
-import { carRecords, rotate } from './car-model.js?v=native-83-dogs';
-import { createCarEffects } from './car-effects.js?v=native-83-dogs';
+import { createCarWorld } from './car-world.js?v=native-84-touch';
+import { carRecords, rotate } from './car-model.js?v=native-84-touch';
+import { createCarEffects } from './car-effects.js?v=native-84-touch';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-24';
-import { dogRecords, survivorRecords } from './figures.js?v=native-83-dogs';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-83-dogs';
-import { RefinementMotion } from './refinement-motion.js?v=native-83-dogs';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-83-dogs';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-83-dogs';
-import { TerrainMorph } from './terrain-morph.js?v=native-83-dogs';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-83-dogs';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-83-dogs';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-83-dogs';
-import { TerrainStream } from './stream.js?v=native-83-dogs';
-import { HorizonStream } from './horizon.js?v=native-83-dogs';
-import { setupInput } from './input.js?v=native-83-dogs';
-import { BuildingInteriors } from './building-interiors.js?v=native-83-dogs';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-83-dogs';
+import { dogRecords, survivorRecords } from './figures.js?v=native-84-touch';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-84-touch';
+import { RefinementMotion } from './refinement-motion.js?v=native-84-touch';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-84-touch';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-84-touch';
+import { TerrainMorph } from './terrain-morph.js?v=native-84-touch';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-84-touch';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-84-touch';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-84-touch';
+import { TerrainStream } from './stream.js?v=native-84-touch';
+import { HorizonStream } from './horizon.js?v=native-84-touch';
+import { setupInput } from './input.js?v=native-84-touch';
+import { BuildingInteriors } from './building-interiors.js?v=native-84-touch';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-84-touch';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-24';
 import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-24';
 import { createWorldMap } from '../shared/world-map.js?v=roadside-24';
-import { createGear } from './gear.js?v=native-83-dogs';
-import { createShooting } from './shooting.js?v=native-83-dogs';
-import { createSurvival } from './survival.js?v=native-83-dogs';
+import { createGear } from './gear.js?v=native-84-touch';
+import { createShooting } from './shooting.js?v=native-84-touch';
+import { createSurvival } from './survival.js?v=native-84-touch';
 import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-24';
 import { visibleGear } from '../shared/inventory.js?v=roadside-24';
 import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-24';
 import { createKeyboardMenu } from '../shared/keyboard-menu.js?v=roadside-24';
 import { createGamepadMapper } from '../shared/gamepad-mapping.js?v=roadside-24';
 import { createGamepadMenu } from '../shared/gamepad-menu.js?v=roadside-24';
-import { gpuTimingReport } from './gpu-fence.js?v=native-83-dogs';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-83-dogs';
+import { gpuTimingReport } from './gpu-fence.js?v=native-84-touch';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-84-touch';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -547,7 +547,9 @@ function updateWeaponHud(armed) {
   const toggled = String(shooting.aimToggled);
   if ($('aim-touch').getAttribute('aria-pressed') !== toggled) $('aim-touch').setAttribute('aria-pressed', toggled);
   const empty = shooting.empty();
-  $('fire-touch').hidden = !(kind && shooting.aimToggled);
+  // The buttons on the right stay put: Gun last, Fire's place kept while a gun is out.
+  $('fire-touch').hidden = !kind;
+  $('fire-touch').classList.toggle('reserved', !shooting.aimToggled);
   const fireLabel = empty ? 'Reload' : 'Fire';
   if ($('fire-touch').textContent !== fireLabel) $('fire-touch').textContent = fireLabel;
   const aimLabel = empty && !shooting.aimToggled ? 'Reload' : 'Aim';
@@ -755,7 +757,7 @@ try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-83-dogs', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-84-touch', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -925,8 +927,10 @@ try {
       else if (driving) driveCar(moveInput, dt, now / 1000);
     } else if (!capture && !$('menu').open && !dialog.open) {
       if (moveInput.toggle) toggleWalk();
-      view.yaw -= moveInput.lookX * 0.004 + moveInput.padX * dt * 2.2;
-      view.pitch = Math.max(-1.45, Math.min(1.45, view.pitch - moveInput.lookY * 0.004 - moveInput.padY * dt * 2));
+      // Aiming, a drag turns half as far, for a steadier aim.
+      const lookRate = aiming ? 0.002 : 0.004;
+      view.yaw -= moveInput.lookX * lookRate + moveInput.padX * dt * 2.2;
+      view.pitch = Math.max(-1.45, Math.min(1.45, view.pitch - moveInput.lookY * lookRate - moveInput.padY * dt * 2));
       // Flying slows down near the ground, a roof or a floor, so a doorway is easy to line up.
       const below = flying ? stream.supportAt(view.x, view.z, view.y) ?? flightGround : null;
       const speed = (flying ? flightSpeed(below === null ? Infinity : view.y - below, moveInput.fast)
@@ -1010,7 +1014,7 @@ try {
         body: { x: survivor.x, y: survivor.y, z: survivor.z }, moving: Math.hypot(view.x - beforeX, view.z - beforeZ) > 0.5 * dt,
       });
     }
-    if (survival && !capture) {
+    if (survival && !capture && reachedGround) {
       const leader = driving && car ? { x: car.position[0], y: car.position[1], z: car.position[2] } : { x: view.x, y: view.y - EYE_HEIGHT, z: view.z };
       const step = Math.max(dt, 1e-3);
       const ground = stream.heightAt(leader.x, leader.z) ?? leader.y;

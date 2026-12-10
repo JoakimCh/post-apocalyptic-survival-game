@@ -120,5 +120,7 @@ header { z-index: 2; }
 #hit-flash { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px 40px #b0100a; opacity: 0; }
 #blackout { position: fixed; inset: 0; background: #000; pointer-events: none; opacity: 0; transition: opacity 0.6s; }
 #crosshair { position: fixed; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid #f2ecd8cc; border-radius: 50%; box-shadow: 0 0 2px #000a; pointer-events: none; }
+/* Keeps its place while the gun is out, so nothing moves under a finger. */
+#fire-touch.reserved { visibility: hidden; }
 #aim-touch[aria-pressed="true"] { background: #6b5a2d; }
 #action-hint { position: fixed; left: 50%; bottom: 22%; transform: translateX(-50%); padding: 6px 12px; border-radius: 6px; background: #18211de6; border: 1px solid #89927b9c; font-weight: 600; pointer-events: none; }

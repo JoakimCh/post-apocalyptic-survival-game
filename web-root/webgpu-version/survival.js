@@ -2,7 +2,7 @@ import { createFeralDogs } from '../shared/feral-dogs.js?v=roadside-24';
 import { createHealth, TREATMENTS } from '../shared/health.js?v=roadside-24';
 import { hasSupply, saveInventory, useSupply } from '../shared/inventory.js?v=roadside-24';
 import { terrainAt } from '../shared/terrain.js?v=roadside-24';
-import { dogRecords, FERAL_COATS } from './figures.js?v=native-83-dogs';
+import { dogRecords, FERAL_COATS } from './figures.js?v=native-84-touch';
 
 // Feral dogs and his health in the native build, as in the original: the packs' logic
 // (shared/feral-dogs.js) and his health (shared/health.js) are the original's own. Bites hurt
@@ -152,10 +152,11 @@ export function createSurvival({ seed, world, stream, gear, sounds, effects, hin
       for (const dog of ferals.dogs) {
         const pose = ferals.animation(dog);
         const lie = pose.mode === 'lie' || pose.mode === 'dead' ? (pose.mode === 'dead' ? pose.progress : 1) : 0;
-        // A dog placed before its ground loaded stands on the ground now.
+        // Drawn once its ground has loaded (not floating in an empty sky), on that ground.
         const ground = stream.heightAt(dog.x, dog.z);
+        if (ground === null) continue;
         dogRecords(out, {
-          x: dog.x, y: ground === null ? dog.y : ground + (dog.hop ?? 0), z: dog.z, yaw: dog.yaw, scale: dog.scale,
+          x: dog.x, y: ground + (dog.hop ?? 0), z: dog.z, yaw: dog.yaw, scale: dog.scale,
           phase: dog.distance * Math.PI * 2 / 1.1, stride: Math.min(1, dog.speed / 5),
           hostile: pose.hostile ?? 0, lie, dead: pose.mode === 'dead',
           wag: pose.mode === 'dead' ? 0 : Math.sin(dog.distance * 3) * 0.1,

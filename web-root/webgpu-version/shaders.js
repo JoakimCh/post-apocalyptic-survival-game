@@ -1,10 +1,10 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-83-dogs';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-83-dogs';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-83-dogs';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-83-dogs';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-83-dogs';
-import { MAX_OPEN } from './building-interiors.js?v=native-83-dogs';
-import { buildingShading } from './building-shading.js?v=native-83-dogs';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-84-touch';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-84-touch';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-84-touch';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-84-touch';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-84-touch';
+import { MAX_OPEN } from './building-interiors.js?v=native-84-touch';
+import { buildingShading } from './building-shading.js?v=native-84-touch';
 import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-24';
 
 // The water layer (water-worker.js): words per vertex, words per waterfall, how many falls and
