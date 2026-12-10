@@ -1,6 +1,6 @@
-import { mosaicRoadOpen } from './mosaic-layout.js?v=roadside-16';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=roadside-16';
-import { randomAt } from './terrain-noise.js?v=roadside-16';
+import { mosaicRoadOpen } from './mosaic-layout.js?v=roadside-17';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from './region-warp.js?v=roadside-17';
+import { randomAt } from './terrain-noise.js?v=roadside-17';
 
 // Each city's profile (the variables in docs/city-plan.md) and its street plan, rolled from the seed.
 // Worker-safe: no three.js, and no terrain import (terrain.js reads the city sites).

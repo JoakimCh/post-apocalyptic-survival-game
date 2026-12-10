@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=roadside-16';
-import { applyCityLamps } from './city-lamps.js?v=roadside-16';
-import { randomAt } from '../shared/terrain-noise.js?v=roadside-16';
-import { masonryTints } from '../shared/masonry-tints.js?v=roadside-16';
-import { buildingFinishes } from '../shared/modular-building.js?v=roadside-16';
-import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, rangeParts, roadsideBuildingHeight, roadsideFinishes as finishes, roadsideModularParts, rooftopSign, signLabels as labels } from '../shared/roadside-sites.js?v=roadside-16';
+import { buildingSurfaceMaterial } from './building-textures.js?v=roadside-17';
+import { applyCityLamps } from './city-lamps.js?v=roadside-17';
+import { randomAt } from '../shared/terrain-noise.js?v=roadside-17';
+import { masonryTints } from '../shared/masonry-tints.js?v=roadside-17';
+import { buildingFinishes } from '../shared/modular-building.js?v=roadside-17';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, rangeParts, roadsideBuildingHeight, roadsideFinishes as finishes, roadsideModularParts, rooftopSign, signLabels as labels } from '../shared/roadside-sites.js?v=roadside-17';
 
 // A colour scaled toward black, for plain boxes that stand in for darker textured walls.
 export const shade = (hex, k) => (Math.round((hex >> 16 & 255) * k) << 16) | (Math.round((hex >> 8 & 255) * k) << 8) | Math.round((hex & 255) * k);

@@ -1,4 +1,4 @@
-import { distanceToTile, MIN_TILE, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-72-leaves';
+import { distanceToTile, MIN_TILE, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-73-water';
 
 export const DETAIL_SAMPLE_INTERVAL_MS = 500;
 const COLS = 7;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BODY_HALF } from '../shared/car-physics.js?v=roadside-16';
+import { BODY_HALF } from '../shared/car-physics.js?v=roadside-17';
 import { BOXES, CELL, COLUMNS, PAD, ROWS, X0, Z0, createLabWorld } from './lab-world.js?v=car-lab-1';
 import { createLabCar } from './lab-cars.js?v=car-lab-1';
 import { runAll } from './scenarios.js?v=car-lab-1';

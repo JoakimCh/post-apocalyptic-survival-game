@@ -1,24 +1,27 @@
-import { blockersInTile } from './collision.js?v=native-72-leaves';
-import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-72-leaves';
-import { railBlockers, railProps } from './rail-models.js?v=native-72-leaves';
-import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-72-leaves';
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-16';
-import { railwayAt } from '../shared/railway-layout.js?v=roadside-16';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-72-leaves';
-import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-72-leaves';
-import { CHUNK_SIZE, groundColor, terrainAt, randomAt, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-16';
-import { cityLotClearing, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-16';
-import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-16';
-import { PLANT_CELL, PLANT_STRIDE, groundCoverAt, scatterPlants, skeletonsInArea } from '../shared/vegetation-scatter.js?v=roadside-16';
-import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-16';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-72-leaves';
-import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-72-leaves';
-import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-72-leaves';
+import { blockersInTile } from './collision.js?v=native-73-water';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-73-water';
+import { railBlockers, railProps } from './rail-models.js?v=native-73-water';
+import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-73-water';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-17';
+import { railwayAt } from '../shared/railway-layout.js?v=roadside-17';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-73-water';
+import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-73-water';
+import { CHUNK_SIZE, groundColor, terrainAt, randomAt, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-17';
+import { cityLotClearing, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-17';
+import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-17';
+import { PLANT_CELL, PLANT_STRIDE, groundCoverAt, scatterPlants, skeletonsInArea } from '../shared/vegetation-scatter.js?v=roadside-17';
+import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-17';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-73-water';
+import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-73-water';
+import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-73-water';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-72-leaves';
+import { inRibbonWindow } from './river-ribbon.js?v=native-73-water';
 
 let seed;
 let ribbon;
+// With the water layer (Graphics → Water: Detailed) rivers and lakes are drawn as their own
+// surface, so the terrain keeps its bed under them instead of the painted water level.
+let waterLayer = false;
 let world;
 let settlements;
 let buildings = true;
@@ -230,8 +233,7 @@ function build(t) {
     const pz = z + row * step;
     const terrain = sample(px, pz);
     const index = row * STRIDE + col;
-    const ribbonBed = ribbon && !terrain.lake && inRibbonWindow(px, pz);
-    const height = ribbonBed ? terrain.height : terrain.waterLevel ?? terrain.height;
+    const height = waterBed(terrain, px, pz, step) ? terrain.height : terrain.waterLevel ?? terrain.height;
     sampled[index] = terrain;
     steep[index] = Number(terrain.upland > 0.20)
       | Number(terrain.waterLevel !== null || terrain.riverBank > 0.20) << 1;
@@ -266,7 +268,7 @@ function build(t) {
       const nx = (yAt(left, row) - yAt(right, row)) / (right - left);
       const nz = (yAt(col, top) - yAt(col, bottom)) / (bottom - top);
       const magnitude = Math.hypot(nx, step, nz);
-      const water = terrain.waterLevel !== null && !(ribbon && !terrain.lake && inRibbonWindow(px, pz));
+      const water = terrain.waterLevel !== null && !waterBed(terrain, px, pz, step);
       const ground = water ? null : groundColor(px, pz, seed, terrain, step / magnitude,
         pigment, 0, nx / magnitude, nz / magnitude);
       const roadLimit = terrain.street?.half ?? ROAD_HALF_WIDTH;
@@ -320,10 +322,16 @@ function openBuilding({ id, x, z }) {
   self.postMessage({ type: 'building', id, props: records, blockers: solids }, [records.buffer, solids.buffer]);
 }
 
+// Where the terrain shows its bed rather than a painted water surface: under the water layer on
+// tiles fine enough to shape a river bed (8 m steps or finer). Coarser tiles keep the painted
+// level, which hides the water layer there (water.js lowers it with distance to stay below).
+const waterBed = (terrain, px, pz, step) => (waterLayer && step <= 8) || (ribbon && !terrain.lake && inRibbonWindow(px, pz));
+
 self.onmessage = ({ data }) => {
   if (data.type === 'init') {
     seed = data.seed;
     ribbon = data.ribbon;
+    waterLayer = Boolean(data.waterLayer);
     world = createWorldDefinition(seed);
     // The railway shapes the terrain (terrainAt reads world.railway) and brings its track.
     world.railway = data.railway ?? null;

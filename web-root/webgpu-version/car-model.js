@@ -1,5 +1,5 @@
-import { WHEEL_ANCHOR, WHEEL_LAYOUT, WHEEL_RADIUS } from '../shared/car-physics.js?v=roadside-16';
-import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-72-leaves';
+import { WHEEL_ANCHOR, WHEEL_LAYOUT, WHEEL_RADIUS } from '../shared/car-physics.js?v=roadside-17';
+import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-73-water';
 
 // The survivor's car as native box records, rebuilt from the physics pose every frame (drawn as
 // actors, renderer.js setActors). After the original's dark car (vehicle-models.js): a low body,

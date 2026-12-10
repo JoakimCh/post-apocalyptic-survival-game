@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { smoothstep } from './world-time.js?v=roadside-16';
-import { contactShadowTexture } from './vegetation.js?v=roadside-16';
+import { smoothstep } from './world-time.js?v=roadside-17';
+import { contactShadowTexture } from './vegetation.js?v=roadside-17';
 
 // The survivor's lantern. Like the city's "lit surfaces" it uses no three.js light: a real point
 // light is evaluated for every lit pixel on screen and recompiles the shaders when it comes and

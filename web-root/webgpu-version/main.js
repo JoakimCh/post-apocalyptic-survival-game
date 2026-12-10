@@ -1,29 +1,30 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-72-leaves';
-import { Wildlife } from './wildlife.js?v=native-72-leaves';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-72-leaves';
-import { loadRailway } from './railway.js?v=native-72-leaves';
-import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-16';
-import { createCarWorld } from './car-world.js?v=native-72-leaves';
-import { carRecords, rotate } from './car-model.js?v=native-72-leaves';
-import { createCarEffects } from './car-effects.js?v=native-72-leaves';
-import { createCarAudio } from '../shared/car-audio.js?v=roadside-16';
-import { dogRecords, survivorRecords } from './figures.js?v=native-72-leaves';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-72-leaves';
-import { RefinementMotion } from './refinement-motion.js?v=native-72-leaves';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-72-leaves';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-72-leaves';
-import { TerrainMorph } from './terrain-morph.js?v=native-72-leaves';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-72-leaves';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-72-leaves';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-72-leaves';
-import { TerrainStream } from './stream.js?v=native-72-leaves';
-import { HorizonStream } from './horizon.js?v=native-72-leaves';
-import { setupInput } from './input.js?v=native-72-leaves';
-import { BuildingInteriors } from './building-interiors.js?v=native-72-leaves';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-72-leaves';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-16';
-import { gpuTimingReport } from './gpu-fence.js?v=native-72-leaves';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-72-leaves';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-73-water';
+import { Wildlife } from './wildlife.js?v=native-73-water';
+import { WaterLayer } from './water.js?v=native-73-water';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-73-water';
+import { loadRailway } from './railway.js?v=native-73-water';
+import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-17';
+import { createCarWorld } from './car-world.js?v=native-73-water';
+import { carRecords, rotate } from './car-model.js?v=native-73-water';
+import { createCarEffects } from './car-effects.js?v=native-73-water';
+import { createCarAudio } from '../shared/car-audio.js?v=roadside-17';
+import { dogRecords, survivorRecords } from './figures.js?v=native-73-water';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-73-water';
+import { RefinementMotion } from './refinement-motion.js?v=native-73-water';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-73-water';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-73-water';
+import { TerrainMorph } from './terrain-morph.js?v=native-73-water';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-73-water';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-73-water';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-73-water';
+import { TerrainStream } from './stream.js?v=native-73-water';
+import { HorizonStream } from './horizon.js?v=native-73-water';
+import { setupInput } from './input.js?v=native-73-water';
+import { BuildingInteriors } from './building-interiors.js?v=native-73-water';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-73-water';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-17';
+import { gpuTimingReport } from './gpu-fence.js?v=native-73-water';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-73-water';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -66,7 +67,7 @@ for (const tab of tabs) {
   });
 }
 
-const graphics = ['distance', 'horizon', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'refinementPriority', 'surface', 'roads', 'roadDetail', 'groundTexture', 'props', 'propStorage', 'propDetail', 'leaves', 'treeDistance', 'grass', 'grassDistance', 'wildlife', 'shadows', 'carEffects', 'openBuildings', 'openDistance', 'benchmarkRoute', 'gpuFence'];
+const graphics = ['distance', 'horizon', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'refinementPriority', 'surface', 'roads', 'roadDetail', 'groundTexture', 'props', 'propStorage', 'propDetail', 'leaves', 'treeDistance', 'grass', 'grassDistance', 'wildlife', 'water', 'shadows', 'carEffects', 'openBuildings', 'openDistance', 'benchmarkRoute', 'gpuFence'];
 const controls = [...graphics, 'hour'];
 const sliders = new Map([...document.querySelectorAll('[data-metres], [data-stops]')]
   .map(control => [control.id, (control.dataset.metres ?? control.dataset.stops).split(' ')]));
@@ -143,6 +144,7 @@ $('quality').addEventListener('input', () => {
     localStorage.setItem(graphicsKey, JSON.stringify(preferences));
   } catch {}
   syncControls();
+  if (options.water !== waterAtStart) location.reload();
 });
 if (params.has('hour')) $('hour').value = params.get('hour');
 $('seed').value = seed;
@@ -191,6 +193,7 @@ function syncControls() {
   $('leaves').disabled = options.props !== 'detailed';
 }
 syncControls();
+const waterAtStart = options.water;
 $('hour').addEventListener('input', syncControls);
 for (const id of graphics) {
   const control = $(id);
@@ -206,6 +209,8 @@ for (const id of graphics) {
     try {
       localStorage.setItem(graphicsKey, JSON.stringify(preferences));
     } catch {}
+    // The water layer changes how the terrain is built, so it takes a fresh start.
+    if (options.water !== waterAtStart) location.reload();
     const url = new URL(location.href);
     const legacyEndpoint = id === 'lodNear' ? 'lod64' : id === 'lodFar' ? 'lod512' : null;
     if (url.searchParams.has(id) || (legacyEndpoint && (url.searchParams.has(legacyEndpoint) || url.searchParams.has('detail')))) {
@@ -529,7 +534,7 @@ function begin(kind) {
     roadDetailMetres: options.surface === 'textured' ? options.roadDetail : 0,
     groundTextureMetres: options.surface === 'textured' ? options.groundTexture : 0,
     props: options.props, propStorage: options.propStorage, detailedObjectMetres: options.props === 'detailed' ? options.propDetail : 0,
-    leaves: options.leaves, treeDistance: options.treeDistance, grass: options.grass, wildlife: options.wildlife, grassMetres: options.grass === 'off' ? 0 : options.grassDistance,
+    leaves: options.leaves, treeDistance: options.treeDistance, grass: options.grass, wildlife: options.wildlife, water: options.water, grassMetres: options.grass === 'off' ? 0 : options.grassDistance,
     openBuildings: options.openBuildings, openBuildingMetres: options.openDistance,
     contactShadows: options.shadows === 'on', waitForGpu: options.gpuFence === 'on',
     renderSize: [lastMetrics.width, lastMetrics.height], pixelRatio: options.scale,
@@ -606,7 +611,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-72-leaves', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-73-water', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -622,7 +627,8 @@ try {
     $('hud').textContent = 'Planning the railway…';
     railway = await loadRailway(seed);
   }
-  const stream = new TerrainStream(renderer, seed, setError, undefined, ribbon, buildingsShown, railway);
+  const waterLayer = options.water === 'detailed' && !ribbon ? new WaterLayer(seed, renderer) : null;
+  const stream = new TerrainStream(renderer, seed, setError, undefined, ribbon, buildingsShown, railway, Boolean(waterLayer));
   carContext = { stream, railway };
   const interiors = new BuildingInteriors(seed, setError, buildingsShown);
   stream.interiors = interiors;
@@ -773,6 +779,7 @@ try {
     if (body) placeCamera(stream);
     renderer.setActors(Float32Array.from(records));
     // Tumbleweeds and circling vultures (Graphics → Wildlife).
+    waterLayer?.update(view.x, view.z, options.distance);
     if (options.wildlife === 'on') {
       wildlife ??= new Wildlife(seed);
       const wildN = wildlife.update(view, dt, now / 1000, (x, z) => stream.heightAt(x, z));

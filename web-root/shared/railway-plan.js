@@ -1,7 +1,7 @@
-import { randomAt } from './terrain-noise.js?v=roadside-16';
-import { railPose, railwayIndex } from './railway-layout.js?v=roadside-16';
-import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=roadside-16';
-import { worldCities } from './world-definition.js?v=roadside-16';
+import { randomAt } from './terrain-noise.js?v=roadside-17';
+import { railPose, railwayIndex } from './railway-layout.js?v=roadside-17';
+import { CHUNK_SIZE, REGION_SIZE, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=roadside-17';
+import { worldCities } from './world-definition.js?v=roadside-17';
 
 const PLATFORM_HALF = 58;
 export const RAIL_MAX_GRADE = 0.025;

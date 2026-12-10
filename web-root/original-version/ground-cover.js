@@ -1,5 +1,5 @@
-import { CHUNK_SIZE, meshHeight } from '../shared/terrain.js?v=roadside-16';
-import { GROUND_COVER_DISTANCE, scatterGroundCover as scatterArea } from '../shared/vegetation-scatter.js?v=roadside-16';
+import { CHUNK_SIZE, meshHeight } from '../shared/terrain.js?v=roadside-17';
+import { GROUND_COVER_DISTANCE, scatterGroundCover as scatterArea } from '../shared/vegetation-scatter.js?v=roadside-17';
 
 export { GROUND_COVER_DISTANCE };
 

@@ -1,4 +1,4 @@
-import { createDrivetrain } from './drivetrain.js?v=roadside-16';
+import { createDrivetrain } from './drivetrain.js?v=roadside-17';
 
 // Our own car physics: one rigid chassis on four raycast wheels, with no physics library. It
 // needs only two things from the world (see createCar), so the same code runs in the car lab,

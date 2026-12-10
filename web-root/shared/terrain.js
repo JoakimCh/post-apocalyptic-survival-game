@@ -1,17 +1,17 @@
-import { railwayAt } from './railway-layout.js?v=roadside-16';
-import { railGround } from './railway-terrain.js?v=roadside-16';
-import { bridgeAtRegion } from './river-bridge.js?v=roadside-16';
-import { RIVER_SURFACE_OVERLAP, riverAt } from './river-plan.js?v=roadside-16';
-import { defineSummitLevel, mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=roadside-16';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=roadside-16';
-import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=roadside-16';
-import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=roadside-16';
-import { pointToStreet } from './city-plan.js?v=roadside-16';
-import { citiesNear } from './world-definition.js?v=roadside-16';
+import { railwayAt } from './railway-layout.js?v=roadside-17';
+import { railGround } from './railway-terrain.js?v=roadside-17';
+import { bridgeAtRegion } from './river-bridge.js?v=roadside-17';
+import { RIVER_SURFACE_OVERLAP, riverAt } from './river-plan.js?v=roadside-17';
+import { defineSummitLevel, mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=roadside-17';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=roadside-17';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=roadside-17';
+import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=roadside-17';
+import { pointToStreet } from './city-plan.js?v=roadside-17';
+import { citiesNear } from './world-definition.js?v=roadside-17';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
-export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=roadside-16';
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=roadside-17';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;

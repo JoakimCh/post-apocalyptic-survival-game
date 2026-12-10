@@ -1,18 +1,18 @@
-import { createRenderTimer } from './render-timer.js?v=native-72-leaves';
-import { createGpuFence } from './gpu-fence.js?v=native-72-leaves';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-72-leaves';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-72-leaves';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-72-leaves';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-72-leaves';
-import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-72-leaves';
-import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-72-leaves';
-import { patternLevels } from './surface-data.js?v=native-72-leaves';
-import { leafCardPixels } from '../shared/plant-shapes.js?v=roadside-16';
-import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-72-leaves';
-import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-72-leaves';
-import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-72-leaves';
-import { MAX_OPEN } from './building-interiors.js?v=native-72-leaves';
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-72-leaves';
+import { createRenderTimer } from './render-timer.js?v=native-73-water';
+import { createGpuFence } from './gpu-fence.js?v=native-73-water';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-73-water';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-73-water';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-73-water';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-73-water';
+import { FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-73-water';
+import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-73-water';
+import { patternLevels } from './surface-data.js?v=native-73-water';
+import { leafCardPixels } from '../shared/plant-shapes.js?v=roadside-17';
+import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-73-water';
+import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-73-water';
+import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-73-water';
+import { MAX_OPEN } from './building-interiors.js?v=native-73-water';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-73-water';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -370,6 +370,34 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       fragment: { module, entryPoint: riverMode === 'ribbon' ? 'riverFragment' : 'litFragment', targets: [{ format }] },
       depthStencil: depth,
     }));
+  // Rivers and lakes as their own surface, and the waterfalls' spray (Graphics → Water: Detailed).
+  const waterModule = await compiled(device, waterSurface, 'water');
+  const fallBuffer = makeBuffer(FALL_LIMIT * FALL_WORDS * 4, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST, 'Waterfalls');
+  const fallLayout = device.createBindGroupLayout({ entries: [
+    { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+  ] });
+  const fallGroup = device.createBindGroup({ layout: fallLayout, entries: [{ binding: 0, resource: { buffer: fallBuffer } }] });
+  const [waterPipeline, sprayPipeline] = await Promise.all([
+    device.createRenderPipelineAsync({
+      layout: layout(), label: 'Rivers and lakes',
+      vertex: { module: waterModule, entryPoint: 'waterVertex', buffers: [{ arrayStride: WATER_VERTEX_WORDS * 4, attributes: [
+        { shaderLocation: 0, offset: 0, format: 'float32x3' },
+        { shaderLocation: 1, offset: 12, format: 'float32x4' },
+        { shaderLocation: 2, offset: 28, format: 'float32x4' },
+      ] }] },
+      fragment: { module: waterModule, entryPoint: 'waterFragment', targets: [{ format }] },
+      depthStencil: depth,
+    }),
+    device.createRenderPipelineAsync({
+      layout: layout(fallLayout), label: 'Waterfall spray',
+      vertex: { module: waterModule, entryPoint: 'sprayVertex' },
+      fragment: { module: waterModule, entryPoint: 'sprayFragment', targets: [{ format, blend: {
+        color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
+        alpha: { srcFactor: 'zero', dstFactor: 'one' },
+      } }] },
+      depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'less' },
+    }),
+  ]);
   // The car's tyre marks, multiplied over the ground, and its dust and smoke, blended over all.
   const effectsModule = await compiled(device, carEffectsShader, 'car effects');
   const [markPipeline, puffPipeline] = await Promise.all([
@@ -410,6 +438,27 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     markVertices = marks;
     puffCount = puffs;
     if (puffs) device.queue.writeBuffer(puffBuffer, 0, puffData, 0, puffs * PUFF_WORDS);
+  }
+  let waterVertexBuffer;
+  let waterIndexBuffer;
+  let waterIndices = 0;
+  let fallCount = 0;
+  // The rivers and lakes in reach and their waterfalls (water.js), or nothing to leave the water
+  // painted on the terrain.
+  function setWater(water) {
+    waterVertexBuffer?.destroy();
+    waterIndexBuffer?.destroy();
+    waterVertexBuffer = waterIndexBuffer = null;
+    waterIndices = 0;
+    fallCount = 0;
+    if (!water?.indices.length) return;
+    waterVertexBuffer = makeBuffer(water.vertices.byteLength, GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST, 'Water surfaces');
+    device.queue.writeBuffer(waterVertexBuffer, 0, water.vertices);
+    waterIndexBuffer = makeBuffer(water.indices.byteLength, GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST, 'Water triangles');
+    device.queue.writeBuffer(waterIndexBuffer, 0, water.indices);
+    waterIndices = water.indices.length;
+    fallCount = Math.min(FALL_LIMIT, water.falls.length / FALL_WORDS);
+    if (fallCount) device.queue.writeBuffer(fallBuffer, 0, water.falls, 0, fallCount * FALL_WORDS);
   }
   let riverBuffer;
   let riverVertices = 0;
@@ -663,6 +712,12 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
         pass.drawIndexed(indices.length, shading.near);
       }
     }
+    if (waterIndices) {
+      pass.setPipeline(waterPipeline);
+      pass.setVertexBuffer(0, waterVertexBuffer);
+      pass.setIndexBuffer(waterIndexBuffer, 'uint32');
+      pass.drawIndexed(waterIndices);
+    }
     if (riverVertices) {
       pass.setPipeline(riverPipeline);
       pass.setVertexBuffer(0, riverBuffer);
@@ -734,6 +789,11 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     }
     pass.setPipeline(skyPipeline);
     pass.draw(3);
+    if (fallCount) {
+      pass.setPipeline(sprayPipeline);
+      pass.setBindGroup(1, fallGroup);
+      pass.draw(6, fallCount * FALL_PUFFS);
+    }
     if (puffCount) {
       pass.setPipeline(puffPipeline);
       pass.setVertexBuffer(0, puffBuffer);
@@ -746,10 +806,10 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     const gpuWait = waitForGpu ? gpuFence.wait() : null;
     return { gpuRenderSample: renderTimer?.take(), gpuWait, submitMs: performance.now() - started, tiles: inView.length, width, height,
       propCandidates: propCount, propPreparationMs, terrainPreparationMs, terrainEdgeMs, terrainVisibilityMs, terrainInstancesMs,
-      terrainInstanceBytes, terrainEdgeCacheRebuilds: terrainSubmission.edgeCacheRebuilds, propStorageMode, propDataBytes, propPageBytes, drawCommands: 1 + Number(shading.near > 0) + Number(shading.far > 0) + propDraws + Number(hasHorizon) + Number(riverVertices > 0) + Number(markVertices > 0) + Number(puffCount > 0) };
+      terrainInstanceBytes, terrainEdgeCacheRebuilds: terrainSubmission.edgeCacheRebuilds, propStorageMode, propDataBytes, propPageBytes, drawCommands: 1 + Number(shading.near > 0) + Number(shading.far > 0) + propDraws + Number(hasHorizon) + Number(riverVertices > 0) + Number(waterIndices > 0) + Number(fallCount > 0) + Number(markVertices > 0) + Number(puffCount > 0) };
   }
 
-  return { uploadTile, uploadHorizon, uploadRiver, render, setActors, setWildlife, uploadMarks, setCarEffects, timestampQuery, adapterMode: core ? 'core adapter' : 'compatibility adapter',
+  return { uploadTile, uploadHorizon, uploadRiver, setWater, render, setActors, setWildlife, uploadMarks, setCarEffects, timestampQuery, adapterMode: core ? 'core adapter' : 'compatibility adapter',
     gpuFenceReason: () => gpuFence.reason, timestampError: () => renderTimer?.failure ?? null,
     dispose: () => device.destroy() };
 }

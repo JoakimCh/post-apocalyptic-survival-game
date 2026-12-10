@@ -1,23 +1,12 @@
-import { RIVER_SURFACE_OVERLAP, riversInRegion } from '../shared/river-plan.js?v=roadside-16';
+import { riversInRegion } from '../shared/river-plan.js?v=roadside-17';
+import { lakeSurface, riverSurface } from '../shared/water-surfaces.js?v=roadside-17';
 import * as THREE from 'three';
-import { DISTRICT_SIZE, mosaicDistrictAt } from '../shared/mosaic-layout.js?v=roadside-16';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from '../shared/terrain.js?v=roadside-16';
-import { createWaterMaterial } from './water-material.js?v=roadside-16';
+import { DISTRICT_SIZE, mosaicDistrictAt } from '../shared/mosaic-layout.js?v=roadside-17';
+import { REGION_SIZE, regionAtWorld } from '../shared/terrain.js?v=roadside-17';
+import { createWaterMaterial } from './water-material.js?v=roadside-17';
 
 function reservoirMesh(lake, seed, material) {
-  const segments = 72;
-  const center = worldAtRegion(lake.u, lake.v, seed);
-  const positions = [center.x, lake.level, center.z];
-  const indices = [];
-  for (let i = 0; i < segments; i++) {
-    const angle = i * 2 * Math.PI / segments;
-    // The mesh reaches beneath the bank. Terrain occludes it at the irregular shoreline.
-    const u = lake.u + 1.27 * lake.radiusU * Math.cos(angle);
-    const v = lake.v + 1.27 * lake.radiusV * Math.sin(angle);
-    const point = worldAtRegion(u, v, seed);
-    positions.push(point.x, lake.level, point.z);
-    indices.push(0, 1 + (i + 1) % segments, 1 + i);
-  }
+  const { positions, indices } = lakeSurface(lake, seed);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setIndex(indices);
@@ -25,36 +14,12 @@ function reservoirMesh(lake, seed, material) {
   return new THREE.Mesh(geometry, material);
 }
 
-function riverMesh({ points }, material) {
-  const positions = [];
-  const indices = [];
-  const profiles = [];
-  const surface = [];
-  const bankOverlap = RIVER_SURFACE_OVERLAP;
-  for (const [i, point] of points.entries()) {
-    const a = points[Math.max(0, i - 1)];
-    const b = points[Math.min(points.length - 1, i + 1)];
-    const dx = b.x - a.x;
-    const dz = b.z - a.z;
-    const scale = bankOverlap / Math.hypot(dx, dz);
-    // Extend under the banks and sit just below the lake meshes where they overlap.
-    const y = point.level - 0.02;
-    positions.push(point.x - dz * point.leftWidth * scale, y, point.z + dx * point.leftWidth * scale,
-      point.x, y, point.z,
-      point.x + dz * point.rightWidth * scale, y, point.z - dx * point.rightWidth * scale);
-    for (const cross of [-bankOverlap, 0, bankOverlap]) profiles.push(point.along, cross, point.depth, point.riffle);
-    for (let column = 0; column < 3; column++) surface.push(point.flow, point.barSide, point.fall, point.foam);
-    if (i > 0) {
-      for (const side of [0, 1]) {
-        const start = 3 * (i - 1) + side;
-        indices.push(start, start + 3, start + 1, start + 1, start + 3, start + 4);
-      }
-    }
-  }
+function riverMesh(river, material) {
+  const { positions, indices, profiles, surfaces } = riverSurface(river);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('riverProfile', new THREE.Float32BufferAttribute(profiles, 4));
-  geometry.setAttribute('riverSurface', new THREE.Float32BufferAttribute(surface, 4));
+  geometry.setAttribute('riverSurface', new THREE.Float32BufferAttribute(surfaces, 4));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return new THREE.Mesh(geometry, material);
