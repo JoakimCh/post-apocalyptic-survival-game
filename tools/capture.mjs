@@ -185,8 +185,10 @@ async function openPage(port, view, errors) {
   // The GPU fence paces frames so the headless readback can complete (webgpu-readback.js).
   // The original draws the survivor and his dog in front of the camera; `cast=0` leaves them out
   // unless --cast asks for them.
-  const query = view.page === 'webgpu-version' && !remote ? `${view.query}&gpuFence=on`
-    : view.page === 'original-version' && args.cast !== '1' ? `${view.query}&cast=0` : view.query;
+  // --set overrides query keys of the native build's views and suites, e.g. --set distance=3072&objects=512.
+  const native = view.page === 'webgpu-version' ? withSettings(view.query) : view.query;
+  const query = view.page === 'webgpu-version' && !remote ? `${native}&gpuFence=on`
+    : view.page === 'original-version' && args.cast !== '1' ? `${view.query}&cast=0` : native;
   // Workers and streaming keep the network busy, so do not wait for `load`.
   if (!remote) page.once('close', () => browser.close());
   try {
@@ -233,6 +235,13 @@ async function shoot(page, view, file) {
     }
     await page.screenshot({ path: file });
   }
+}
+
+function withSettings(query) {
+  if (!args.set) return query;
+  const params = new URLSearchParams(query);
+  for (const [key, value] of new URLSearchParams(args.set)) params.set(key, value);
+  return params.toString();
 }
 
 async function runSuite(port) {

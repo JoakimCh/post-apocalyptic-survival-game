@@ -21,6 +21,7 @@ node tools/capture.mjs --device brave --views all --suite still,city-street
 | `--suite` | Benchmark cases to run in one page load per build: `still`, `city-street`, `city-orbit`, `river-valley`, `mosaic`. |
 | `--device` | `headless` (default), `tablet`, or `brave` (any Chromium browser on the PC with a debugging port; `--cdp` sets the port, default 9224). The PC's monitor sets its frame rate cap, not the tablet's 60 Hz. |
 | `--ui`, `--cast` | Shots show only the game's view. `--ui` keeps menus, minimap and HUD; `--cast` keeps the original's survivor and dog (left out with `cast=0`). |
+| `--set` | Query keys that override every native view and suite, e.g. `--set 'distance=3072&objects=512&roads=simple'`. |
 | `--profile` | Suites record a frame trace: per case, the count of frames over 32 ms and long tasks, and what the main thread did in the worst frame. |
 | `--wait`, `--size`, `--out`, `--keep` | Max settle time in seconds, viewport, output folder (default `captures/<time>`), keep worktrees. |
 
