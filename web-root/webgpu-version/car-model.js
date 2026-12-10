@@ -38,7 +38,7 @@ const BODY = [
   ]),
 ];
 
-function rotate(q, v) {
+export function rotate(q, v) {
   const [x, y, z, w] = q;
   const tx = 2 * (y * v[2] - z * v[1]);
   const ty = 2 * (z * v[0] - x * v[2]);

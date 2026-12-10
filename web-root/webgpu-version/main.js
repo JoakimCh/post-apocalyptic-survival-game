@@ -3,7 +3,7 @@ import { RIBBON_SEED } from './river-ribbon.js?v=native-61-wheels';
 import { loadRailway } from './railway.js?v=native-61-wheels';
 import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-9';
 import { createCarWorld } from './car-world.js?v=native-61-wheels';
-import { carRecords } from './car-model.js?v=native-61-wheels';
+import { carRecords, rotate } from './car-model.js?v=native-61-wheels';
 import { dogRecords, survivorRecords } from './figures.js?v=native-61-wheels';
 import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-61-wheels';
 import { RefinementMotion } from './refinement-motion.js?v=native-61-wheels';
@@ -379,10 +379,19 @@ function driveCar(input, dt, seconds) {
     car.controls.steer = Math.max(-1, Math.min(1, input.x));
     car.controls.handbrake = input.handbrake || input.y > 0.5;
   }
-  // A finer terrain tile can arrive and lift the ground through a car that settled on a coarse
-  // one: set it back on top rather than let the contacts throw it.
-  const under = carWorld.ground(car.position[0], car.position[2]).height;
-  if (car.position[1] < under) car.teleport(car.position[0], car.position[2], carYaw());
+  // A finer terrain tile can arrive and move the ground under a car that settled on a coarse
+  // one. Lifted through the nose, tail or middle, the contacts would throw it onto its nose;
+  // dropped away under a slow car, it would fall. Either way, set it back on the new ground.
+  const [cx, cy, cz] = car.position;
+  const under = carWorld.ground(cx, cz).height;
+  const slow = car.speed < 3;
+  const sunk = cy < under || slow && [-1.9, 0, 1.9].some(along => {
+    const [ox, oy, oz] = rotate(car.orientation, [0, -0.45, along]);
+    return cy + oy < carWorld.ground(cx + ox, cz + oz).height - 0.05;
+  });
+  const dropped = car.groundSeen !== undefined && car.groundSeen - under > 0.3 && slow;
+  if (sunk || dropped) car.teleport(cx, cz, carYaw());
+  car.groundSeen = carWorld.ground(car.position[0], car.position[2]).height;
   // On its side or its roof and nearly still for two seconds: set it back on its wheels.
   const [qx, qy, qz, qw] = car.orientation;
   const upright = 1 - 2 * (qx * qx + qz * qz);

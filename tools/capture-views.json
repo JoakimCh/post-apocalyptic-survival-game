@@ -73,6 +73,10 @@
       "page": "webgpu-version",
       "query": "seed=20261201&x=2216&y=51.1&z=1685&yaw=0.5&pitch=-0.18&hour=12&distance=1024&objects=256&scale=1&drive=0.6"
     },
+    "drive-sand": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=2216&y=51.1&z=1685&yaw=-0.7&pitch=-0.18&hour=12&distance=1024&objects=256&scale=1&drive=1"
+    },
     "walk": {
       "page": "webgpu-version",
       "query": "seed=20261201&x=2216&y=51.1&z=1685&yaw=0.5&pitch=-0.18&hour=12&distance=1024&objects=256&scale=1&mode=walk"
