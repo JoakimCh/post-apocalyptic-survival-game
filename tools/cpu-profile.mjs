@@ -92,7 +92,8 @@ export function summarizeProfile(profile, { top = 15 } = {}) {
     }
   }
   const frames = profile.frames || 0;
-  const round = (value, step) => Math.round(value / step) * step;
+  // Rounded to `step` (0.1, 0.01) without float noise in the printed figure.
+  const round = (value, step) => Number((Math.round(value / step) * step).toFixed(Math.max(0, -Math.floor(Math.log10(step)))));
   const ranked = (map, count = top) => [...map].sort((a, b) => b[1] - a[1]).slice(0, count)
     .map(([name, ms]) => ({ name, ms: round(ms, 0.1), share: span ? round(ms / span * 100, 0.1) : 0,
       perFrame: frames ? round(ms / frames, 0.01) : null }));
