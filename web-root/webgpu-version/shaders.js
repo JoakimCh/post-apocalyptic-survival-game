@@ -1,11 +1,11 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-77-worldplan';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-77-worldplan';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-77-worldplan';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-77-worldplan';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-77-worldplan';
-import { MAX_OPEN } from './building-interiors.js?v=native-77-worldplan';
-import { buildingShading } from './building-shading.js?v=native-77-worldplan';
-import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-18';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-78-sky';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-78-sky';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-78-sky';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-78-sky';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-78-sky';
+import { MAX_OPEN } from './building-interiors.js?v=native-78-sky';
+import { buildingShading } from './building-shading.js?v=native-78-sky';
+import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-19';
 
 // The water layer (water-worker.js): words per vertex, words per waterfall, how many falls and
 // how many spray puffs each.
@@ -27,6 +27,17 @@ struct View {
   quality: vec4f,
   mountainWindow: vec4f,
   surfaceQuality: vec4f,
+  // The sky and lights of the hour and weather (sky-light.js): zenith colour and night share,
+  // cloud colour and drift x, cloud cover (low, high, sheet) and drift z, ambient light and
+  // twilight share, sunlight, moonlight (the moon stands opposite the sun).
+  skyZenith: vec4f,
+  cloudLight: vec4f,
+  clouds: vec4f,
+  ambient: vec4f,
+  sunLight: vec4f,
+  moonLight: vec4f,
+  // The ambient light from below (the original's hemisphere light's ground colour).
+  groundLight: vec4f,
   // Centres of the open buildings, two per vec4; unused slots lie far away.
   open: array<vec4f, ${MAX_OPEN / 2}>,
 }
@@ -41,12 +52,16 @@ fn project(world: vec3f) -> vec4f {
 fn rgb(bits: u32) -> vec3f {
   return vec3f(f32(bits & 255u), f32((bits >> 8u) & 255u), f32((bits >> 16u) & 255u)) / 255.0;
 }
-fn illumination(normal: vec3f) -> f32 {
-  let daylight = view.sun.w;
-  return 0.20 + 0.40 * daylight + max(0.0, dot(normal, view.sun.xyz)) * daylight * 0.53;
+fn illumination(normal: vec3f) -> vec3f {
+  let toSun = dot(normal, view.sun.xyz);
+  // Sky light from above, the warm ground's from below: steep faces turned from the sun darken.
+  let ambient = mix(view.groundLight.rgb, view.ambient.rgb, 0.5 + 0.5 * normal.y);
+  return ambient + view.sunLight.rgb * max(0.0, toSun) + view.moonLight.rgb * max(0.0, -toSun);
 }
+// Aerial perspective as in the original: desert air is clear, so ranges pale gradually and stay
+// visible as layered silhouettes far beyond the streamed terrain.
 fn distanceFog(range: f32) -> f32 {
-  return 1.0 - exp2(-max(range - 130.0, 0.0) * view.horizon.w);
+  return 1.0 - exp(-max(range - 250.0, 0.0) / 7000.0);
 }
 fn shade(base: vec3f, normal: vec3f, world: vec3f) -> vec3f {
   return mix(base * illumination(normal), view.horizon.rgb, distanceFog(length(world - view.eye.xyz)));
@@ -276,12 +291,15 @@ struct SurfaceOut {
   @location(5) street: vec4f,
   @location(6) slope: vec3f,
   @location(7) rockMacroUV: vec2f,
+  @location(8) light: vec3f,
 }
 
 @vertex fn surfaceVertex(@location(0) coord: vec4u, instance: Tile) -> SurfaceOut {
   let g = groundVertex(coord, instance);
   let range = length(g.world - view.eye.xyz);
-  let light = illumination(g.normal);
+  // Bare rock darker and greyer on steep faces, as the original's ranges are.
+  let steep = 1.0 - smoothstep(0.68, 0.93, g.normal.y);
+  let light = illumination(g.normal) * mix(vec3f(1.0), vec3f(0.7, 0.72, 0.76), steep);
   let fog = distanceFog(range);
   var out: SurfaceOut;
   out.position = project(g.world);
@@ -292,7 +310,8 @@ struct SurfaceOut {
   let baked = mix(g.base, rockTint, rockWeight);
   out.baked = mix(baked * light, view.horizon.rgb, fog);
   out.world = g.world;
-  out.lighting = vec4f(light, g.water, range, fog);
+  out.lighting = vec4f(0.0, g.water, range, fog);
+  out.light = light;
   out.slope = g.normal;
   let warp = vec2f(sin(dot(g.world.xz, vec2f(0.027, 0.039))),
     sin(dot(g.world, vec3f(-0.009, 0.019, 0.026))));
@@ -482,7 +501,7 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
     let bands = textureSampleGrad(pattern, patternSampler, rockMacroUV, macroDx, macroDy).b;
     rockTone = 1.0 + (bands - 0.48) * macroWeight * 0.95;
   }
-  let baked = in.baked + in.ground.rgb * in.lighting.x * (1.0 - in.lighting.w) * (rockTone - 1.0);
+  let baked = in.baked + in.ground.rgb * in.light * (1.0 - in.lighting.w) * (rockTone - 1.0);
   // Keep the sharp reconstructed strip from sitting on top of the dark, baked road halo.
   let cleanShoulder = select(0.0,
     (1.0 - smoothstep(roadHalf + 5.0, roadHalf + 55.0, abs(cross))) *
@@ -507,7 +526,7 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
 
   let fog = in.lighting.w;
   let groundStrength = max(cleanShoulder, 1.0 - smoothstep(590.0, max(780.0, groundTextureRange), range));
-  let groundColor = mix(baked, mix(tone * in.lighting.x, view.horizon.rgb, fog), groundStrength);
+  let groundColor = mix(baked, mix(tone * in.light, view.horizon.rgb, fog), groundStrength);
   if (!nearRoad) { return displayColor(groundColor); }
 
   let roadStrength = 1.0 - smoothstep(roadRange * 0.77, roadRange, range);
@@ -523,7 +542,7 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
     * select(1.0, 0.0, city);
   let distantAsphalt = mix(mix(vec3f(0.077, 0.074, 0.071), vec3f(0.49, 0.46, 0.36), distantEdge),
     vec3f(0.74, 0.51, 0.13), distantStripe);
-  let roadColor = mix(distantAsphalt * in.lighting.x, view.horizon.rgb, fog);
+  let roadColor = mix(distantAsphalt * in.light, view.horizon.rgb, fog);
   let distant = mix(groundColor, roadColor, stripCoverage(cross, roadHalf, pixelHalf) * roadStrength);
   if (range >= 480.0) { return displayColor(distant); }
   {
@@ -562,7 +581,7 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
     tone *= 1.0 - 0.11 * shoulder;
     tone = mix(tone, exposedSand, pavement);
   }
-  let detailed = mix(tone * in.lighting.x, view.horizon.rgb, fog);
+  let detailed = mix(tone * in.light, view.horizon.rgb, fog);
   return displayColor(mix(detailed, distant, smoothstep(300.0, 480.0, range)));
 }
 `;
@@ -622,7 +641,7 @@ struct PropOut {
   // Plants: the final colour. Boxes: the record colour, unlit.
   @location(0) color: vec3f,
   // Boxes: illumination and fog.
-  @location(1) light: vec2f,
+  @location(1) light: vec4f,
   // Boxes: the point in the box frame, centred in x and z, from the base in y.
   @location(2) local: vec3f,
   // Surface code, face, and the record's colour words (detail y and w).
@@ -634,8 +653,8 @@ struct PropOut {
 }
 // Rooms get no direct sun, only the daylight through the openings (a little dimmer than a
 // shaded outside wall): brighter on floors than on ceilings.
-fn indoorIllumination(up: f32) -> f32 {
-  return 0.20 + view.sun.w * (0.36 + 0.06 * up);
+fn indoorIllumination(up: f32) -> vec3f {
+  return view.ambient.rgb * (0.93 + 0.1 * up);
 }
 // Leafy plants, succulents and dead wood keep their colours in their meshes and only a tint
 // in the record: their stand-ins take the mesh's main colour.
@@ -647,7 +666,7 @@ fn plantBase(species: u32, tint: vec3f) -> vec3f {
   return tint;
 }
 fn plantOut(position: vec4f, color: vec3f) -> PropOut {
-  return PropOut(position, color, vec2f(0.0), vec3f(0.0), vec4u(0u), vec4f(0.0), 0.0);
+  return PropOut(position, color, vec4f(0.0), vec3f(0.0), vec4u(0u), vec4f(0.0), 0.0);
 }
 // Far branching plants keep their silhouette with three crossed, tapered strips.
 fn branchProxy(p: Prop, vertex: u32, species: u32) -> PropOut {
@@ -739,7 +758,7 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
   out.position = project(world);
   out.color = rgb(u32(p.shape.w));
   let lit = select(illumination(vec3f(nxz.x, normal.y, nxz.y)), indoorIllumination(normal.y), indoorFace(p, face));
-  out.light = vec2f(lit, distanceFog(length(world - view.eye.xyz)));
+  out.light = vec4f(lit, distanceFog(length(world - view.eye.xyz)));
   out.local = local;
   out.tag = vec4u(u32(p.detail.x), face, u32(max(p.detail.y, 0.0)), u32(p.detail.w));
   out.dims = vec4f(half, height, p.detail.z);
@@ -777,7 +796,7 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
     // Masonry outside; the faces of a room are plastered.
     albedo = in.color * wallTone(style, along, in.local.y, footprint);
   }
-  return displayColor(mix(albedo * in.light.x, view.horizon.rgb, in.light.y));
+  return displayColor(mix(albedo * in.light.rgb, view.horizon.rgb, in.light.w));
 }
 `;
 
@@ -1136,13 +1155,58 @@ fn cullProp(index: u32) {
 `;
 
 const atmosphere = /* wgsl */ `
+fn skyHash(p: vec2f) -> f32 {
+  return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453);
+}
+// A star field on a latitude-longitude grid, as in the original's sky.
+fn stars(ray: vec3f) -> f32 {
+  let grid = vec2f(atan2(ray.z, ray.x) / 6.2831853, asin(clamp(ray.y, -1.0, 1.0)) / 3.1415927) * vec2f(425.0, 225.0);
+  let cell = floor(grid);
+  let roll = skyHash(cell);
+  let center = vec2f(skyHash(cell + 13.2), skyHash(cell + 27.3)) * 0.52 + 0.24;
+  let toStar = length(fract(grid) - center);
+  return step(0.965, roll) * (1.0 - smoothstep(0.055, 0.24, toStar)) * skyHash(cell + 4.6);
+}
+fn valueNoise(p: vec2f) -> f32 {
+  let i = floor(p);
+  let f = fract(p);
+  let u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(skyHash(i), skyHash(i + vec2f(1, 0)), u.x), mix(skyHash(i + vec2f(0, 1)), skyHash(i + vec2f(1, 1)), u.x), u.y);
+}
+// An octave of the cloud pattern, faded towards its mean where it gets finer than a pixel.
+fn cloudOctave(uv: vec2f, frequency: f32, blur: f32, salt: f32) -> f32 {
+  return mix(valueNoise(uv * frequency + salt), 0.5, smoothstep(0.25, 0.8, blur * frequency));
+}
 fn skyColor(dir: vec3f) -> vec3f {
-  let zenith = mix(vec3f(0.013, 0.022, 0.048), vec3f(0.12, 0.30, 0.52), view.sun.w);
-  let base = mix(view.horizon.rgb, zenith, pow(max(dir.y, 0.0), 0.55));
-  let towardSun = max(0.0, dot(dir, view.sun.xyz));
-  let disc = smoothstep(0.99945, 0.9998, towardSun);
-  let glow = pow(towardSun, 16.0) * 0.16;
-  return base + vec3f(1.0, 0.54, 0.21) * (disc + glow) * view.sun.w;
+  let altitude = max(dir.y, 0.0);
+  let night = view.skyZenith.w;
+  var color = mix(view.horizon.rgb, view.skyZenith.rgb, pow(altitude, 0.52));
+  let toSun = dot(dir, view.sun.xyz);
+  color += vec3f(1.0, 0.48, 0.17) * pow(max(toSun, 0.0), 12.0) * 0.16 * (1.0 - night);
+  color += vec3f(1.4, 1.03, 0.66) * smoothstep(0.99954, 0.99977, toSun);
+  color += vec3f(0.65, 0.74, 1.0) * smoothstep(0.99972, 0.99986, -toSun) * night;
+  let cover = view.clouds.xyz;
+  if (night > 0.0 && dir.y > 0.0) {
+    color += vec3f(0.58, 0.71, 1.0) * stars(dir) * night * (1.0 - cover.z * 0.98) * smoothstep(0.02, 0.22, altitude);
+  }
+  if (dir.y > 0.0 && dot(cover, vec3f(1.0)) > 0.0) {
+    // The original's cloud texture: cumulus, cirrus wisps and a sheet over a flat sky plane.
+    let p = dir.xz / (altitude + 0.14);
+    let drift = vec2f(view.cloudLight.w, view.clouds.w);
+    let uv = p * 0.55 + drift;
+    let blur = 0.004 / (altitude + 0.02);
+    let low = 0.62 * cloudOctave(uv, 5.0, blur, 0.0) + 0.26 * cloudOctave(uv, 13.0, blur, 17.0) + 0.12 * cloudOctave(uv, 31.0, blur, 41.0);
+    let sheetField = 0.75 * cloudOctave(uv, 6.0, blur, 73.0) + 0.25 * cloudOctave(uv, 19.0, blur, 91.0);
+    let wispUV = p * vec2f(0.35, 1.28) + drift * 0.72;
+    let wisps = 0.67 * cloudOctave(wispUV, 7.0, blur * 1.28, 23.0) + 0.33 * cloudOctave(wispUV, 21.0, blur * 1.28, 57.0);
+    let cumulus = smoothstep(0.57, 0.70, low);
+    let cirrus = smoothstep(0.47, 0.80, wisps);
+    let layer = mix(0.89, 1.0, sheetField);
+    let coverage = 1.0 - (1.0 - cumulus * cover.x) * (1.0 - cirrus * cover.y) * (1.0 - layer * cover.z);
+    let highlights = mix(0.64, 1.06, sheetField) + pow(max(toSun, 0.0), 9.0) * 0.18;
+    color = mix(color, view.cloudLight.rgb * highlights, coverage * smoothstep(0.005, 0.13, altitude));
+  }
+  return color;
 }
 `;
 
@@ -1186,14 +1250,12 @@ struct MountainOut {
   var out: MountainOut;
   out.position = vec4f(clip.xy, depth * clip.w, clip.w);
   out.relative = world - view.eye.xyz;
-  out.rock = rgb(sampled.y) * illumination(normal);
+  out.rock = rgb(sampled.y) * illumination(normal) * mix(vec3f(1.0), vec3f(0.7, 0.72, 0.76), 1.0 - smoothstep(0.68, 0.93, normal.y));
   return out;
 }
 @fragment fn horizonFragment(in: MountainOut) -> @location(0) vec4f {
   let range = length(in.relative.xz);
-  let farHaze = 1.0 - exp2(-range * 0.00018);
-  let handoff = smoothstep(view.quality.z, view.quality.z + 3600.0, range);
-  let haze = mix(distanceFog(length(in.relative)), farHaze, handoff);
+  let haze = distanceFog(length(in.relative));
   let fade = smoothstep(view.quality.w - 2800.0, view.quality.w, range);
   let terrain = mix(in.rock, view.horizon.rgb, haze);
   return displayColor(mix(terrain, skyColor(normalize(in.relative)), fade));
@@ -1253,7 +1315,7 @@ struct PuffOut {
   let alpha = in.color.a * (1.0 - smoothstep(0.15, 1.0, length(in.corner)));
   if (alpha < 0.004) { discard; }
   // Lit from above: a little brighter on top.
-  let lit = in.color.rgb * max(0.1, view.sun.w) * (0.82 + 0.18 * in.corner.y);
+  let lit = in.color.rgb * (view.ambient.rgb + view.sunLight.rgb + view.moonLight.rgb) * (0.82 + 0.18 * in.corner.y);
   return vec4f(displayColor(mix(lit, view.horizon.rgb, in.fog)).rgb, alpha);
 }
 `;
@@ -1370,7 +1432,7 @@ struct SprayOut {
 }
 @fragment fn sprayFragment(in: SprayOut) -> @location(0) vec4f {
   let edge = 1.0 - smoothstep(0.0, 1.0, dot(in.corner, in.corner));
-  let color = vec3f(0.59, 0.70, 0.71) * (0.55 + 0.45 * view.sun.w);
+  let color = vec3f(0.59, 0.70, 0.71) * (view.ambient.rgb + view.sunLight.rgb + view.moonLight.rgb) * 0.88;
   return vec4f(sqrt(color), edge * edge * in.opacity);
 }
 `;

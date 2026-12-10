@@ -1,17 +1,17 @@
-import { RIVER_HALF_WIDTH, basinRivers, plannedRiversInRegion } from '../shared/river-plan.js?v=roadside-18';
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=roadside-18';
-import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=roadside-18';
-import { createMinimap } from './minimap.js?v=roadside-18';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=roadside-18';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from '../shared/mosaic-layout.js?v=roadside-18';
-import { ridgeRoadPlan } from '../shared/ridge-road.js?v=roadside-18';
-import { roadsideStopAt } from '../shared/roadside-sites.js?v=roadside-18';
-import { REGION_SIZE, regionAtWorld, reliefSettingName, worldAtRegion } from '../shared/terrain.js?v=roadside-18';
-import { stateAt, worldCities } from '../shared/world-definition.js?v=roadside-18';
+import { RIVER_HALF_WIDTH, basinRivers, plannedRiversInRegion } from '../shared/river-plan.js?v=roadside-19';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=roadside-19';
+import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=roadside-19';
+import { createMinimap } from './minimap.js?v=roadside-19';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=roadside-19';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from '../shared/mosaic-layout.js?v=roadside-19';
+import { ridgeRoadPlan } from '../shared/ridge-road.js?v=roadside-19';
+import { roadsideStopAt } from '../shared/roadside-sites.js?v=roadside-19';
+import { REGION_SIZE, regionAtWorld, reliefSettingName, worldAtRegion } from '../shared/terrain.js?v=roadside-19';
+import { stateAt, worldCities } from '../shared/world-definition.js?v=roadside-19';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
-const RELIEF_WORKER = new URL('./map-worker.js?v=roadside-18', import.meta.url);
+const RELIEF_WORKER = new URL('./map-worker.js?v=roadside-19', import.meta.url);
 // Relief tiles are built in a worker and kept, so panning back is instant.
 const MIN_LEVEL = -2;
 const MAX_LEVEL = 4;

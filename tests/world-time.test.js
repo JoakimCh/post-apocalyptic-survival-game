@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clockLabel, skyState } from '../web-root/original-version/world-time.js';
+import { clockLabel, skyState } from '../web-root/shared/world-time.js';
 
 test('sunrise, daylight, and stars follow a repeating 24-hour cycle', () => {
   const dusk = skyState(42, 18, 'clear');
@@ -33,7 +33,7 @@ test('weather has distinct cloud layers and smooth seeded transitions', () => {
 });
 
 test('daylight lasts about 15 real minutes and the night about 5', async () => {
-  const { advanceHour, REAL_MS_PER_DAY } = await import('../web-root/original-version/world-time.js');
+  const { advanceHour, REAL_MS_PER_DAY } = await import('../web-root/shared/world-time.js');
   const minute = 60_000;
   const minutesBetween = (from, to) => {
     let ms = 0;

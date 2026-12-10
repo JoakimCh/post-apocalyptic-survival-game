@@ -1,4 +1,4 @@
-import { distanceToTile, MIN_TILE, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-77-worldplan';
+import { distanceToTile, MIN_TILE, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-78-sky';
 
 export const DETAIL_SAMPLE_INTERVAL_MS = 500;
 const COLS = 7;

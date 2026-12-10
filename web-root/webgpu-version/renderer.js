@@ -1,25 +1,26 @@
-import { createRenderTimer } from './render-timer.js?v=native-77-worldplan';
-import { createGpuFence } from './gpu-fence.js?v=native-77-worldplan';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-77-worldplan';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-77-worldplan';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-77-worldplan';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-77-worldplan';
-import { FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-77-worldplan';
-import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-77-worldplan';
-import { patternLevels } from './surface-data.js?v=native-77-worldplan';
-import { leafCardPixels } from '../shared/plant-shapes.js?v=roadside-18';
-import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-77-worldplan';
-import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-77-worldplan';
-import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-77-worldplan';
-import { MAX_OPEN } from './building-interiors.js?v=native-77-worldplan';
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-77-worldplan';
+import { createRenderTimer } from './render-timer.js?v=native-78-sky';
+import { createGpuFence } from './gpu-fence.js?v=native-78-sky';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-78-sky';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-78-sky';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-78-sky';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-78-sky';
+import { FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-78-sky';
+import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-78-sky';
+import { patternLevels } from './surface-data.js?v=native-78-sky';
+import { leafCardPixels } from '../shared/plant-shapes.js?v=roadside-19';
+import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-78-sky';
+import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-78-sky';
+import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-78-sky';
+import { MAX_OPEN } from './building-interiors.js?v=native-78-sky';
+import { skyLight } from './sky-light.js?v=native-78-sky';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-78-sky';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
 const INITIAL_RESIDENT_PAGES = 2 * PROP_LIMIT / PROP_PAGE_SIZE;
 const DRAW_BYTES = 16;
 // The frame uniform, ending in the centres of up to MAX_OPEN open buildings, two per vec4.
-const OPEN_WORDS = 44;
+const OPEN_WORDS = 72;
 const VIEW_WORDS = OPEN_WORDS + MAX_OPEN * 2;
 const FAR_AWAY = 1e9;
 
@@ -606,9 +607,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     const treeReach = options.treeDistance === 'edge' ? options.distance : Number(options.treeDistance ?? 0);
     const aspect = width / height;
     const basis = cameraBasis(camera.yaw, camera.pitch);
-    const sun = (options.hour - 6) * Math.PI / 12;
-    const daylight = Math.max(0.04, Math.min(1, Math.sin(sun) * 2.7 + 0.12));
-    const sunY = Math.sin(sun) * 0.9;
+    const light = skyLight(seed, options.hour, options.weather);
     const far = options.distance + 1100;
     frame.set([camera.x, camera.y, camera.z, seconds], 0);
     frame.set(basis.right, 4);
@@ -616,12 +615,9 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     frame.set(basis.forward, 12);
     frame[15] = treeReach;
     frame.set([FOCAL / aspect, FOCAL, far / (far - 0.35), 0.35 * far / (far - 0.35)], 16);
-    // Side lighting makes the terrain shape legible without a shadow-map pass.
-    const sunZ = 0.56;
-    const sunX = Math.cos(sun) * 0.62 - 0.43;
-    const length = Math.hypot(sunX, sunY, sunZ);
-    frame.set([sunX / length, sunY / length, sunZ / length, daylight], 20);
-    frame.set([0.052 + daylight * 0.30, 0.070 + daylight * 0.28, 0.105 + daylight * 0.25, 0.00029], 24);
+    // The sun, sky and lights of the hour and weather (sky-light.js, after the original's sky).
+    frame.set([...light.direction, light.daylight], 20);
+    frame.set([...light.horizon, 0.00029], 24);
     const propStarted = performance.now();
     const changed = stageProps(plan.shown, camera, options.objects, options.propStorage, open, treeReach);
     const propPreparationMs = performance.now() - propStarted;
@@ -641,6 +637,16 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     const grassDistance = options.grass === 'off' ? 0 : Number(options.grassDistance ?? 60);
     frame[42] = grassDistance;
     frame[43] = options.grass === 'sparse' ? 0.5 : 1;
+    // Clouds drift with the hour and the camera, as in the original.
+    const driftX = (options.hour * 0.041 + camera.x / 9000) % 1;
+    const driftZ = (options.hour * 0.023 + camera.z / 9000) % 1;
+    frame.set([...light.zenith, light.night], 44);
+    frame.set([...light.cloudLight, driftX], 48);
+    frame.set([...light.clouds, driftZ], 52);
+    frame.set([...light.ambient, light.twilight], 56);
+    frame.set([...light.sun, 0], 60);
+    frame.set([...light.moon, 0], 64);
+    frame.set([...light.ground, 0], 68);
     // The culling pass skips the closed shells of open buildings.
     frame.fill(FAR_AWAY, OPEN_WORDS);
     open.forEach((building, i) => frame.set([building.x, building.z], OPEN_WORDS + i * 2));

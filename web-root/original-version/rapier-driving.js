@@ -1,8 +1,8 @@
-import { cityGallery, galleryPavement } from './city-gallery.js?v=roadside-18';
-import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=roadside-18';
-import { ROAD_HALF_WIDTH, surfaceAt, terrainAt } from '../shared/terrain.js?v=roadside-18';
-import { createDrivetrain } from '../shared/drivetrain.js?v=roadside-18';
-import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=roadside-18';
+import { cityGallery, galleryPavement } from './city-gallery.js?v=roadside-19';
+import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=roadside-19';
+import { ROAD_HALF_WIDTH, surfaceAt, terrainAt } from '../shared/terrain.js?v=roadside-19';
+import { createDrivetrain } from '../shared/drivetrain.js?v=roadside-19';
+import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=roadside-19';
 
 export { loadRapier };
 

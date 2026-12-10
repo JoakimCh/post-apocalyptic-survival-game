@@ -191,6 +191,62 @@
     "original-rail-arch": {
       "page": "original-version",
       "query": "seed=20261201&x=13803.0&y=50.0&z=2326.0&yaw=-1.9051&pitch=-0.079&hour=12"
+    },
+    "sky-noon": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=3560&y=58&z=1856&yaw=-1.5708&pitch=0.12&hour=12&quality=normal&weather=clear"
+    },
+    "original-sky-noon": {
+      "page": "original-version",
+      "query": "seed=20261201&x=3560&y=58&z=1856&yaw=-1.5708&pitch=0.12&time=12&paused=1&weather=clear"
+    },
+    "sky-dusk": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=3560&y=58&z=1856&yaw=-1.5708&pitch=0.12&hour=19.2&quality=normal&weather=clear"
+    },
+    "original-sky-dusk": {
+      "page": "original-version",
+      "query": "seed=20261201&x=3560&y=58&z=1856&yaw=-1.5708&pitch=0.12&time=19.2&paused=1&weather=clear"
+    },
+    "sky-night": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=3560&y=58&z=1856&yaw=-1.5708&pitch=0.12&hour=23&quality=normal&weather=clear"
+    },
+    "original-sky-night": {
+      "page": "original-version",
+      "query": "seed=20261201&x=3560&y=58&z=1856&yaw=-1.5708&pitch=0.12&time=23&paused=1&weather=clear"
+    },
+    "sky-dawn": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=3560&y=58&z=1856&yaw=-1.5708&pitch=0.12&hour=6.3&quality=normal&weather=clear"
+    },
+    "original-sky-dawn": {
+      "page": "original-version",
+      "query": "seed=20261201&x=3560&y=58&z=1856&yaw=-1.5708&pitch=0.12&time=6.3&paused=1&weather=clear"
+    },
+    "sky-scattered": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=3560&y=58&z=1856&yaw=-1.5708&pitch=0.25&hour=15&weather=scattered&quality=normal"
+    },
+    "original-sky-scattered": {
+      "page": "original-version",
+      "query": "seed=20261201&x=3560&y=58&z=1856&yaw=-1.5708&pitch=0.25&time=15&paused=1&weather=scattered"
+    },
+    "sky-overcast": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=3560&y=58&z=1856&yaw=-1.5708&pitch=0.25&hour=15&weather=overcast&quality=normal"
+    },
+    "original-sky-overcast": {
+      "page": "original-version",
+      "query": "seed=20261201&x=3560&y=58&z=1856&yaw=-1.5708&pitch=0.25&time=15&paused=1&weather=overcast"
+    },
+    "sky-wispy": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=3560&y=58&z=1856&yaw=-1.5708&pitch=0.25&hour=15&weather=wispy&quality=normal"
+    },
+    "original-sky-wispy": {
+      "page": "original-version",
+      "query": "seed=20261201&x=3560&y=58&z=1856&yaw=-1.5708&pitch=0.25&time=15&paused=1&weather=wispy"
     }
   }
 }

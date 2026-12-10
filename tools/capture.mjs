@@ -235,7 +235,8 @@ async function openPage(port, view, errors) {
   // The original draws the survivor and his dog in front of the camera; `cast=0` leaves them out
   // unless --cast asks for them.
   // --set overrides query keys of the native build's views and suites, e.g. --set distance=3072&objects=512.
-  const native = view.page === 'webgpu-version' ? withSettings(view.query) : view.query;
+  // Native views hold their hour: the game clock otherwise runs (a minute of waiting is an hour).
+  const native = view.page === 'webgpu-version' ? withSettings(/(^|&)paused=/.test(view.query) ? view.query : `${view.query}&paused=1`) : view.query;
   const query = view.page === 'webgpu-version' && !remote ? `${native}&gpuFence=on`
     : view.page === 'original-version' && args.cast !== '1' ? `${view.query}&cast=0` : native;
   // Workers and streaming keep the network busy, so do not wait for `load`.

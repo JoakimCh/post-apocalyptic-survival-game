@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { createCarHeadlights, headlightStrength } from '../web-root/original-version/car-headlights.js';
 import { radialInput } from '../web-root/original-version/touch-stick.js';
-import { skyState } from '../web-root/original-version/world-time.js';
+import { skyState } from '../web-root/shared/world-time.js';
 
 test('analog touch movement has a dead zone and a gradual, bounded response', () => {
   assert.deepEqual(radialInput(0.05, 0.04), { x: 0, y: 0 });

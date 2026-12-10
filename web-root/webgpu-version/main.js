@@ -1,30 +1,31 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-77-worldplan';
-import { Wildlife } from './wildlife.js?v=native-77-worldplan';
-import { WaterLayer } from './water.js?v=native-77-worldplan';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-77-worldplan';
-import { loadWorldPlan } from './railway.js?v=native-77-worldplan';
-import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-18';
-import { createCarWorld } from './car-world.js?v=native-77-worldplan';
-import { carRecords, rotate } from './car-model.js?v=native-77-worldplan';
-import { createCarEffects } from './car-effects.js?v=native-77-worldplan';
-import { createCarAudio } from '../shared/car-audio.js?v=roadside-18';
-import { dogRecords, survivorRecords } from './figures.js?v=native-77-worldplan';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-77-worldplan';
-import { RefinementMotion } from './refinement-motion.js?v=native-77-worldplan';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-77-worldplan';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-77-worldplan';
-import { TerrainMorph } from './terrain-morph.js?v=native-77-worldplan';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-77-worldplan';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-77-worldplan';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-77-worldplan';
-import { TerrainStream } from './stream.js?v=native-77-worldplan';
-import { HorizonStream } from './horizon.js?v=native-77-worldplan';
-import { setupInput } from './input.js?v=native-77-worldplan';
-import { BuildingInteriors } from './building-interiors.js?v=native-77-worldplan';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-77-worldplan';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-18';
-import { gpuTimingReport } from './gpu-fence.js?v=native-77-worldplan';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-77-worldplan';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-78-sky';
+import { Wildlife } from './wildlife.js?v=native-78-sky';
+import { WaterLayer } from './water.js?v=native-78-sky';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-78-sky';
+import { loadWorldPlan } from './railway.js?v=native-78-sky';
+import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-19';
+import { createCarWorld } from './car-world.js?v=native-78-sky';
+import { carRecords, rotate } from './car-model.js?v=native-78-sky';
+import { createCarEffects } from './car-effects.js?v=native-78-sky';
+import { createCarAudio } from '../shared/car-audio.js?v=roadside-19';
+import { dogRecords, survivorRecords } from './figures.js?v=native-78-sky';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-78-sky';
+import { RefinementMotion } from './refinement-motion.js?v=native-78-sky';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-78-sky';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-78-sky';
+import { TerrainMorph } from './terrain-morph.js?v=native-78-sky';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-78-sky';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-78-sky';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-78-sky';
+import { TerrainStream } from './stream.js?v=native-78-sky';
+import { HorizonStream } from './horizon.js?v=native-78-sky';
+import { setupInput } from './input.js?v=native-78-sky';
+import { BuildingInteriors } from './building-interiors.js?v=native-78-sky';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-78-sky';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-19';
+import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-19';
+import { gpuTimingReport } from './gpu-fence.js?v=native-78-sky';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-78-sky';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -68,7 +69,7 @@ for (const tab of tabs) {
 }
 
 const graphics = ['distance', 'horizon', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'refinementPriority', 'surface', 'roads', 'roadDetail', 'groundTexture', 'props', 'propStorage', 'propDetail', 'leaves', 'treeDistance', 'grass', 'grassDistance', 'wildlife', 'water', 'shadows', 'carEffects', 'openBuildings', 'openDistance', 'benchmarkRoute', 'gpuFence'];
-const controls = [...graphics, 'hour'];
+const controls = [...graphics, 'hour', 'weather'];
 const sliders = new Map([...document.querySelectorAll('[data-metres], [data-stops]')]
   .map(control => [control.id, (control.dataset.metres ?? control.dataset.stops).split(' ')]));
 const controlValue = id => sliders.get(id)?.[$(id).value] ?? $(id).value;
@@ -147,6 +148,30 @@ $('quality').addEventListener('input', () => {
   if (options.water !== waterAtStart) location.reload();
 });
 if (params.has('hour')) $('hour').value = params.get('hour');
+if (params.has('weather') && [...$('weather').options].some(option => option.value === params.get('weather'))) {
+  $('weather').value = params.get('weather');
+}
+// The day and night go round as in the original (shared/world-time.js): about 15 real minutes
+// of daylight and 5 of night. The Hour slider sets the clock; `paused=1` stops it.
+const clock = { start: Number($('hour').value), at: performance.now(), paused: params.get('paused') === '1' };
+const clockHour = now => clock.paused ? clock.start : advanceHour(clock.start, Math.max(0, now - clock.at));
+function setClock(hour, now = performance.now()) {
+  // Keep the day count: the changing weather follows the whole clock.
+  clock.start = Math.floor(clockHour(now) / 24) * 24 + hour;
+  clock.at = now;
+}
+function showClock() {
+  $('pause-clock').textContent = clock.paused ? 'Resume clock' : 'Pause clock';
+  $('pause-clock').setAttribute('aria-pressed', String(clock.paused));
+}
+showClock();
+$('pause-clock').addEventListener('click', () => {
+  const now = performance.now();
+  clock.start = clockHour(now);
+  clock.at = now;
+  clock.paused = !clock.paused;
+  showClock();
+});
 $('seed').value = seed;
 $('seed').addEventListener('change', () => {
   const url = new URL(location.href);
@@ -194,7 +219,11 @@ function syncControls() {
 }
 syncControls();
 const waterAtStart = options.water;
-$('hour').addEventListener('input', syncControls);
+$('hour').addEventListener('input', () => {
+  setClock(Number($('hour').value));
+  syncControls();
+});
+$('weather').addEventListener('input', syncControls);
 for (const id of graphics) {
   const control = $(id);
   $(id).addEventListener(sliders.has(id) || control.type === 'number' ? 'change' : 'input', () => {
@@ -251,6 +280,7 @@ window.captureMove = pose => {
   }
   if (pose.hour != null) {
     $('hour').value = pose.hour;
+    setClock(Number(pose.hour));
     syncControls();
   }
 };
@@ -518,6 +548,8 @@ $('share').addEventListener('click', async () => {
   const url = new URL(location.href);
   url.searchParams.set('seed', seed);
   controls.forEach(id => url.searchParams.set(id, controlValue(id)));
+  if (clock.paused) url.searchParams.set('paused', '1');
+  else url.searchParams.delete('paused');
   Object.entries(view).forEach(([key, value]) => url.searchParams.set(key, value.toFixed(4)));
   try {
     await navigator.clipboard.writeText(url.href);
@@ -628,7 +660,7 @@ try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-77-worldplan', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-78-sky', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -806,7 +838,10 @@ try {
       renderer.setWildlife(wildlife.data, wildN);
     } else renderer.setWildlife(null, 0);
     updateCarEffects(renderer, dt, now / 1000);
-    const renderOptions = { ...options, hour: capture?.settings.time ?? options.hour };
+    options.hour = clockHour(now);
+    if (frameCount % 30 === 0 && document.activeElement !== $('hour')) $('hour').value = hourOfDay(options.hour).toFixed(2);
+    // Benchmarks keep their own hour under a clear sky.
+    const renderOptions = { ...options, hour: capture?.settings.time ?? options.hour, weather: capture ? 'clear' : options.weather };
     // The first horizon starts straight away, alongside the coverage tiles (it takes longest);
     // later ones wait until the ground round the camera is in.
     const mountainWindow = horizon.update(view, options.horizon, !horizon.resident || (ground !== null && plan.gaps === 0));
