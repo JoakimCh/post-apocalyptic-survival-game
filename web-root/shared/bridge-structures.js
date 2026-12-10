@@ -1,4 +1,4 @@
-import { randomAt } from './terrain-noise.js?v=roadside-12';
+import { randomAt } from './terrain-noise.js?v=roadside-13';
 
 export function roadBridgeStyle(seed, bridge) {
   const { u, v, halfSpan } = bridge;

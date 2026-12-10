@@ -1,18 +1,18 @@
-import { blockersInTile } from './collision.js?v=native-66-rock';
-import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-66-rock';
-import { railBlockers, railProps } from './rail-models.js?v=native-66-rock';
-import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-66-rock';
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-12';
-import { railwayAt } from '../shared/railway-layout.js?v=roadside-12';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-66-rock';
-import { pushPlant } from './prop-record.js?v=native-66-rock';
-import { CHUNK_SIZE, groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-12';
-import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-12';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-66-rock';
-import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-66-rock';
-import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-66-rock';
+import { blockersInTile } from './collision.js?v=native-67-profile';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-67-profile';
+import { railBlockers, railProps } from './rail-models.js?v=native-67-profile';
+import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-67-profile';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-13';
+import { railwayAt } from '../shared/railway-layout.js?v=roadside-13';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-67-profile';
+import { pushPlant } from './prop-record.js?v=native-67-profile';
+import { CHUNK_SIZE, groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-13';
+import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-13';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-67-profile';
+import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-67-profile';
+import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-67-profile';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-66-rock';
+import { inRibbonWindow } from './river-ribbon.js?v=native-67-profile';
 
 let seed;
 let ribbon;

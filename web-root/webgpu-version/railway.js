@@ -27,7 +27,7 @@ function cached(db, key) {
 
 function plan(seed) {
   return new Promise(resolve => {
-    const worker = new Worker(new URL('./railway-worker.js?v=native-66-rock', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./railway-worker.js?v=native-67-profile', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { worker.terminate(); resolve(data); };
     worker.onerror = event => {
       worker.terminate();

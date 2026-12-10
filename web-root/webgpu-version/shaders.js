@@ -1,11 +1,11 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-66-rock';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-66-rock';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-66-rock';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-66-rock';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-66-rock';
-import { MAX_OPEN } from './building-interiors.js?v=native-66-rock';
-import { buildingShading } from './building-shading.js?v=native-66-rock';
-import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-12';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-67-profile';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-67-profile';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-67-profile';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-67-profile';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-67-profile';
+import { MAX_OPEN } from './building-interiors.js?v=native-67-profile';
+import { buildingShading } from './building-shading.js?v=native-67-profile';
+import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-13';
 
 const camera = /* wgsl */ `
 struct View {

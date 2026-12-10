@@ -1,4 +1,4 @@
-import { randomAt } from './terrain.js?v=roadside-12';
+import { randomAt } from './terrain.js?v=roadside-13';
 
 // What the car's tyres leave behind, without any renderer: tyre marks laid as ribbons, and the
 // dust and smoke puffs they kick up. The original build (original-version/tyre-marks.js,
@@ -122,11 +122,12 @@ export function createPuffs(count) {
     Object.assign(puff, {
       x: tyre.x + (r(1) - 0.5) * 0.3, y: tyre.y + 0.15, z: tyre.z + (r(2) - 0.5) * 0.3,
       vx: velocity.x * (smoke ? 0.12 : 0.25) + (r(3) - 0.5) * 1.6,
-      vy: (smoke ? 0.5 : 0.9) + r(4) * (smoke ? 0.6 : 1.3),
+      vy: (smoke ? 0.5 : 0.6) + r(4) * (smoke ? 0.6 : 0.8),
       vz: velocity.z * (smoke ? 0.12 : 0.25) + (r(5) - 0.5) * 1.6,
-      age: 0, life: (smoke ? 1.6 : 1.4) + r(6) * 1.4,
-      size: 0.45 + r(7) * 0.3, grow: smoke ? 1.7 : 1.8,
-      alpha: smoke ? 0.34 : 0.46,
+      age: 0, life: (smoke ? 1.6 : 1.1) + r(6) * (smoke ? 1.4 : 0.9),
+      // Dust stays lower and smaller than smoke: big clouds from every wheel hid the road ahead.
+      size: smoke ? 0.45 + r(7) * 0.3 : 0.35 + r(7) * 0.2, grow: smoke ? 1.7 : 1.1,
+      alpha: smoke ? 0.34 : 0.4,
       color: smoke ? SMOKE : green > 0.5 ? GREEN_DUST : DUST,
     });
   }

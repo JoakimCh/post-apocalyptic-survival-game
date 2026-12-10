@@ -23,6 +23,7 @@ node tools/capture.mjs --device brave --views all --suite still,city-street
 | `--ui`, `--cast` | Shots show only the game's view. `--ui` keeps menus, minimap and HUD; `--cast` keeps the original's survivor and dog (left out with `cast=0`). |
 | `--set` | Query keys that override every native view and suite, e.g. `--set 'distance=3072&objects=512&roads=simple'`. |
 | `--profile` | Suites record a frame trace: per case, the count of frames over 32 ms and long tasks, and what the main thread did in the worst frame. |
+| `--cpu-profile 12` | After each view settles, the browser's CPU profiler records the main thread for that many seconds (`tools/cpu-profile.mjs`). The log and capture.json get time per frame by area (car physics, car effects, terrain streaming, rendering, ...), by file and by function, self and total; `<build>-<view>.cpuprofile` opens in Chrome DevTools (Performance → Load profile) as a flame chart. Main thread only: workers and GPU time are not in it (`profileGpu=1` gives GPU time). Headless numbers are only relative; use `--device tablet` or `brave` for real ones, e.g. `node tools/capture.mjs --device tablet --views drive-sand --cpu-profile 12`. |
 | `--wait`, `--size`, `--out`, `--keep` | Max settle time in seconds, viewport, output folder (default `captures/<time>`), keep worktrees. |
 
 The run writes one PNG per build and view, `grid.png` with one column per build, and `capture.json` with HUD lines, console errors and the suite summaries with full reports.

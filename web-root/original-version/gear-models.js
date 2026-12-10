@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GUN_COLOURS, pistolModel, rifleModel } from './gun-models.js?v=roadside-12';
+import { GUN_COLOURS, pistolModel, rifleModel } from './gun-models.js?v=roadside-13';
 
 // The gear the survivor's body inventory shows: a pistol in the thigh holster, a rifle slung
 // across his back, four magazine pouches on the front of his belt (each empty, or holding a

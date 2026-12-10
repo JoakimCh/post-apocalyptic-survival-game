@@ -3,9 +3,11 @@
 //
 //   node tools/capture.mjs [--builds working,main,<git ref>...] [--views shop,street-west|all]
 //     [--out captures/<time>] [--wait 20] [--size 1072x456] [--suite still,city-street]
-//     [--device headless|tablet|brave] [--cdp 9224] [--profile] [--ui] [--cast]
-//   --profile: frame trace in suites. --ui: keep menus and HUD in shots. --cast: keep the
-//   original's survivor and dog.
+//     [--device headless|tablet|brave] [--cdp 9224] [--profile] [--cpu-profile 10] [--ui] [--cast]
+//   --profile: frame trace in suites. --cpu-profile: after each view settles, record the main
+//   thread with the browser's CPU profiler for that many seconds (tools/cpu-profile.mjs): a
+//   .cpuprofile per view for DevTools, and time by area, file and function in the log and
+//   capture.json. --ui: keep menus and HUD in shots. --cast: keep the original's survivor and dog.
 //
 // Three targets, same views and output:
 // - headless (default, the cloud workspace): Chromium with SwiftShader. Good for looks, not
@@ -32,6 +34,7 @@ import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { formatSummary, recordProfile, summarizeProfile } from './cpu-profile.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = parseArgs(process.argv.slice(2));
@@ -42,6 +45,8 @@ const out = resolve(args.out ?? join('captures', new Date().toISOString().replac
 const presets = JSON.parse(readFileSync(join(repo, 'tools/capture-views.json'), 'utf8'));
 const views = selectViews(args.views ?? 'all');
 const suite = args.suite;
+// Seconds of CPU profile per view; the flag alone means 10.
+const cpuSeconds = args['cpu-profile'] ? (args['cpu-profile'] === '1' ? 10 : Number(args['cpu-profile'])) : 0;
 const tablet = args.device === 'tablet';
 // A browser of the PC's own, started with a debugging port (see docs/capture-and-benchmark.md).
 const brave = args.device === 'brave';
@@ -312,9 +317,17 @@ try {
         const file = join(out, `${build.replace(/[^\w.-]/g, '_')}-${view.name}.png`);
         let page;
         let hud = '';
+        let cpu = null;
         try {
           page = await openPage(port, view, errors);
           await settle(page, view);
+          if (cpuSeconds) {
+            const profile = await recordProfile(page, cpuSeconds);
+            const base = file.replace(/\.png$/, '');
+            writeFileSync(`${base}.cpuprofile`, JSON.stringify(profile));
+            cpu = summarizeProfile(profile);
+            writeFileSync(`${base}-profile.txt`, formatSummary(cpu) + '\n');
+          }
           hud = await hudLine(page);
           await shoot(page, view, file);
           files[row][column] = file;
@@ -322,10 +335,11 @@ try {
           errors.push(error.message);
         }
         await page?.close();
-        report.shots.push({ build: tree.label, view: view.name, file, hud, errors });
+        report.shots.push({ build: tree.label, view: view.name, file, hud, errors, ...(cpu && { cpu }) });
         // The HUD line when there is one; errors are counted here and listed in capture.json.
         const problems = errors.length ? `${errors.length} error${errors.length > 1 ? 's' : ''}: ${errors[0]}` : '';
         console.log(`${tree.label} · ${view.name}: ${[hud, problems].filter(Boolean).join(' · ') || 'ok'}`);
+        if (cpu) console.log(formatSummary(cpu));
       }
       if (suite) {
         const result = await runSuite(port);

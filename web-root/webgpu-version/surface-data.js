@@ -1,5 +1,5 @@
-import { PATTERN_SIZE, surfacePatternData } from '../shared/surface-patterns.js?v=roadside-12';
-import { ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-12';
+import { PATTERN_SIZE, surfacePatternData } from '../shared/surface-patterns.js?v=roadside-13';
+import { ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-13';
 
 export const WATER_SURFACE_COLOR = [0.027, 0.135, 0.14];
 
