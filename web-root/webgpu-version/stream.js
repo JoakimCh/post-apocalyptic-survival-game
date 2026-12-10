@@ -1,4 +1,4 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, orderedRequests, sampleHeight } from './tiles.js?v=native-28-pitched-roof';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, orderedRequests, sampleHeight } from './tiles.js?v=native-35-fuel-sign';
 
 const UPLOAD_BATCH = 4;
 
@@ -20,7 +20,7 @@ export class TerrainStream {
     this.inboxLimit = Math.max(UPLOAD_BATCH, workers * 3);
     this.refinementUploads = 0;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-28-pitched-roof', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-35-fuel-sign', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {

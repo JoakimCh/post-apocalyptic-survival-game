@@ -1,7 +1,7 @@
-import { BRICK_BOX, ANGLE_STRIDE } from './prop-meshes.js?v=native-28-pitched-roof';
+import { ANGLE_STRIDE, BRICK_BOX, SIGN_FRONT, SIGN_SIDE } from './prop-meshes.js?v=native-35-fuel-sign';
 import { buildingFinishes } from '../shared/modular-building.js?v=roadside-1';
 import { masonryTints } from '../shared/masonry-tints.js?v=roadside-1';
-import { roadsideBuildingHeight, roadsideModularParts, roadsideStopAt, sitePoint } from '../shared/roadside-sites.js?v=roadside-1';
+import { roadsideBuildingHeight, roadsideModularParts, roadsideStopAt, rooftopSign, sitePoint } from '../shared/roadside-sites.js?v=roadside-1';
 import { terrainAt } from '../shared/terrain.js?v=roadside-1';
 
 // The original fuel canopy uses this older four-colour set, not the wall palette.
@@ -24,9 +24,9 @@ export function starterShop(seed, world) {
   const palette = { ...buildingFinishes[style], ...masonryTints[style][building.variant] };
   // The native prop rotation is in the XZ plane, opposite the site yaw.
   const angle = (2 * Math.PI - site.yaw) % (2 * Math.PI);
-  const instance = (position, y, width, height, length, hex, brick = false, pitch = 0) => {
+  const instance = (position, y, width, height, length, hex, brick = false, pitch = 0, sign = 0) => {
     const rgb = (hex >> 16) | (hex & 0xff00) | ((hex & 255) << 16);
-    const yaw = angle + (brick ? BRICK_BOX * ANGLE_STRIDE : 0);
+    const yaw = angle + (brick ? BRICK_BOX : sign) * ANGLE_STRIDE;
     // A pitched box keeps its centre and packs the tilt into the height word.
     const packedHeight = pitch ? packPitchedHeight(height, pitch) : height;
     return [position.x, y - height / 2, position.z, packedHeight, width / 2, length / 2, yaw, -rgb - 1];
@@ -41,6 +41,7 @@ export function starterShop(seed, world) {
       palette[part.finish] ?? palette.wall, part.finish === 'wall', part.pitch || 0);
   });
   detail.push(...fuelCanopy(site, building, instance, seed, world));
+  detail.push(...fuelSigns(site, building, instance, seed, world));
   return { ...center, shell, detail };
 }
 
@@ -74,6 +75,30 @@ function fuelCanopy(site, building, instance, seed, world) {
   }
   boxes.push(instance(sitePoint(site, along, depth), canopyY, 12, 0.35, 6.4, trim));
   boxes.push(instance(sitePoint(site, along, depth), canopyY + 0.23, 11.85, 0.13, 6.29, roof));
+  return boxes.flat();
+}
+
+// Rooftop board and the roadside marker. The fragment paints FUEL on the road face
+// of the roof board and on both wide faces of the marker, the same places as the
+// original canvas signs. Posts and the pole stay plain boxes.
+function fuelSigns(site, building, instance, seed, world) {
+  const trim = CANOPY_FINISH[building.variant].trim;
+  const boxes = [];
+  const sign = rooftopSign(building);
+  if (sign) {
+    const { panel, posts } = sign;
+    boxes.push(instance(sitePoint(site, panel.x, panel.z), panel.y, panel.width, panel.height, panel.length,
+      trim, false, 0, SIGN_FRONT));
+    for (const post of posts) {
+      boxes.push(instance(sitePoint(site, post.x, post.z), post.y, post.width, post.height, post.length, 0x6d6352));
+    }
+  }
+  const markerX = -site.entry + (site.entry > 0 ? -5 : 5);
+  const markerZ = 12.5;
+  const foot = sitePoint(site, markerX, markerZ);
+  const ground = terrainAt(foot.x, foot.z, seed, world).height;
+  boxes.push(instance(foot, ground + 2.25, 0.24, 4.5, 0.28, 0x655d51));
+  boxes.push(instance(foot, ground + 4.6, 0.18, 0.92, 2.55, trim, false, 0, SIGN_SIDE));
   return boxes.flat();
 }
 

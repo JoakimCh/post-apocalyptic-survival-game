@@ -1,4 +1,4 @@
-import { ANGLE_STRIDE, PROP_LIMIT } from './prop-meshes.js?v=native-28-pitched-roof';
+import { ANGLE_STRIDE, PROP_LIMIT } from './prop-meshes.js?v=native-35-fuel-sign';
 
 export const PROP_PAGE_SIZE = 64;
 export const PROP_WORDS = 12;

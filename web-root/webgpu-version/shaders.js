@@ -1,7 +1,7 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-28-pitched-roof';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-28-pitched-roof';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-28-pitched-roof';
-import { ANGLE_STRIDE, BRICK_BOX, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-28-pitched-roof';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-35-fuel-sign';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-35-fuel-sign';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-35-fuel-sign';
+import { ANGLE_STRIDE, BRICK_BOX, PROP_LIMIT, PROP, SHADOW_BUCKET, SIGN_FRONT, SIGN_SIDE } from './prop-meshes.js?v=native-35-fuel-sign';
 
 const camera = /* wgsl */ `
 struct View {
@@ -58,7 +58,31 @@ fn brickTone(pattern: vec4f) -> f32 {
   let variation = 0.84 + 0.2 * fract(sin((fract(row * 0.173) + fract(floor(colF) * 0.271)) * 78.233) * 43758.5453);
   return select(1.0, select(variation, 0.62, mortar), pattern.w > 0.5);
 }
+fn fuelPaint(uv: vec2f, trim: vec3f) -> vec3f {
+  let cream = vec3f(0.886, 0.835, 0.702);
+  let border = uv.x < 0.06 || uv.x > 0.94 || uv.y < 0.08 || uv.y > 0.92;
+  // Block letters, five columns by seven rows, in the order F U E L.
+  let gx = clamp((uv.x - 0.16) / 0.68, 0.0, 0.999);
+  let gy = clamp((uv.y - 0.24) / 0.52, 0.0, 0.999);
+  let slot = floor(gx * 4.0);
+  let col = floor((gx * 4.0 - slot) * 5.0);
+  let row = floor((1.0 - gy) * 7.0);
+  let x = col;
+  let y = row;
+  let f = (y == 0.0) || (x == 0.0) || ((y == 3.0) && (x < 4.0));
+  let u = (((x == 0.0) || (x == 4.0)) && (y < 6.0)) || (((y == 6.0) && (x > 0.0)) && (x < 4.0));
+  let e = (x == 0.0) || (y == 0.0) || (y == 6.0) || ((y == 3.0) && (x < 4.0));
+  let l = (x == 0.0) || (y == 6.0);
+  let on = ((slot == 0.0) && f) || ((slot == 1.0) && u) || ((slot == 2.0) && e) || ((slot == 3.0) && l);
+  let show = ((((uv.x > 0.16) && (uv.x < 0.84)) && ((uv.y > 0.24) && (uv.y < 0.76))) && on) || border;
+  return select(trim, cream, show);
+}
 @fragment fn litFragment(in: VertexOut) -> @location(0) vec4f {
+  if (in.pattern.w > 2.5) {
+    let fog = in.pattern.w - 3.0;
+    let albedo = fuelPaint(in.pattern.xy, in.color);
+    return displayColor(mix(albedo * in.pattern.z, view.horizon.rgb, fog));
+  }
   return displayColor(in.color * brickTone(in.pattern));
 }
 `;
@@ -565,10 +589,21 @@ fn branchProxy(p: Prop, vertex: u32, species: u32) -> VertexOut {
   let rxz = turn * n.xz;
   var out: VertexOut;
   out.position = project(world);
-  out.color = shade(rgb(pigment) * (0.80 + point.y * 0.20), vec3f(rxz.x, n.y, rxz.y), world);
+  let normal = vec3f(rxz.x, n.y, rxz.y);
+  let gradient = 0.80 + point.y * 0.20;
+  let signSide = species == ${SIGN_SIDE}u;
+  let sign = species == ${SIGN_FRONT}u || signSide;
+  let painted = sign && select((point.z < -0.5), (abs(point.x) > 0.5), signSide);
+  let frame = select(vec3f(0.306, 0.282, 0.239), vec3f(0.427, 0.388, 0.322), signSide);
+  let surface = select(frame, rgb(pigment), !sign || painted);
+  out.color = select(shade(surface * gradient, normal, world), surface, painted);
   let tangent = vec2f(-rxz.y, rxz.x);
   let along = dot(world.xz, tangent);
-  out.pattern = vec4f(along, world.y, 0.0, select(0.0, 1.0, kind(p) == ${BRICK_BOX}u));
+  let u = select(point.x * 0.5 + 0.5, select(0.5 - point.z * 0.5, 0.5 + point.z * 0.5, (point.x < 0.0)), signSide);
+  let light = illumination(normal) * gradient;
+  let fog = distanceFog(length(world - view.eye.xyz));
+  let brick = vec4f(along, world.y, 0.0, select(0.0, 1.0, species == ${BRICK_BOX}u));
+  out.pattern = select(brick, vec4f(u, point.y, light, 3.0 + fog), painted);
   return out;
 }
 `;

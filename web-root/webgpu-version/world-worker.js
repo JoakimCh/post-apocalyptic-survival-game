@@ -1,11 +1,11 @@
-import { starterShop, shopPropsInTile } from './roadside-shop.js?v=native-28-pitched-roof';
+import { starterShop, shopPropsInTile } from './roadside-shop.js?v=native-35-fuel-sign';
 import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-1';
 import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-1';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-28-pitched-roof';
-import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-28-pitched-roof';
-import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-28-pitched-roof';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-35-fuel-sign';
+import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-35-fuel-sign';
+import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-35-fuel-sign';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-28-pitched-roof';
+import { inRibbonWindow } from './river-ribbon.js?v=native-35-fuel-sign';
 
 let seed;
 let ribbon;
