@@ -226,7 +226,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   let residentBuffer;
   const pageLimit = Math.min(MAX_TILES * 2,
     Math.floor(Math.min(device.limits.maxStorageBufferBindingSize, device.limits.maxBufferSize) / PAGE_BYTES));
-  const residency = new ResidentProps(pageLimit, uploadPropPage, INITIAL_RESIDENT_PAGES);
+  const residency = new ResidentProps(pageLimit, uploadPropPage);
   let propDataBytes = 0;
   let propPageBytes = 0;
 
