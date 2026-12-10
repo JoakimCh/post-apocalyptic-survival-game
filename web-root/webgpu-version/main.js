@@ -1,20 +1,21 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-50-bridges';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-50-bridges';
-import { RefinementMotion } from './refinement-motion.js?v=native-50-bridges';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-50-bridges';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-50-bridges';
-import { TerrainMorph } from './terrain-morph.js?v=native-50-bridges';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-50-bridges';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-50-bridges';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-50-bridges';
-import { TerrainStream } from './stream.js?v=native-50-bridges';
-import { HorizonStream } from './horizon.js?v=native-50-bridges';
-import { setupInput } from './input.js?v=native-50-bridges';
-import { BuildingInteriors } from './building-interiors.js?v=native-50-bridges';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-50-bridges';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-6';
-import { gpuTimingReport } from './gpu-fence.js?v=native-50-bridges';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-50-bridges';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-51-railway';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-51-railway';
+import { loadRailway } from './railway.js?v=native-51-railway';
+import { RefinementMotion } from './refinement-motion.js?v=native-51-railway';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-51-railway';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-51-railway';
+import { TerrainMorph } from './terrain-morph.js?v=native-51-railway';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-51-railway';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-51-railway';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-51-railway';
+import { TerrainStream } from './stream.js?v=native-51-railway';
+import { HorizonStream } from './horizon.js?v=native-51-railway';
+import { setupInput } from './input.js?v=native-51-railway';
+import { BuildingInteriors } from './building-interiors.js?v=native-51-railway';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-51-railway';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-7';
+import { gpuTimingReport } from './gpu-fence.js?v=native-51-railway';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-51-railway';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -319,7 +320,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-50-bridges', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-51-railway', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -329,7 +330,13 @@ try {
   }
   // `buildings=0` (or the older `shop=0`) takes a baseline without roadside stops and towns.
   const buildingsShown = params.get('buildings') !== '0' && params.get('shop') !== '0';
-  const stream = new TerrainStream(renderer, seed, setError, undefined, ribbon, buildingsShown);
+  // `rail=0` leaves the railway out. The terrain workers need its plan first (railway.js).
+  let railway = null;
+  if (params.get('rail') !== '0') {
+    $('hud').textContent = 'Planning the railway…';
+    railway = await loadRailway(seed);
+  }
+  const stream = new TerrainStream(renderer, seed, setError, undefined, ribbon, buildingsShown, railway);
   const interiors = new BuildingInteriors(seed, setError, buildingsShown);
   stream.interiors = interiors;
   const horizon = new HorizonStream(seed, renderer.uploadHorizon, preserveHorizonLowlands);

@@ -1,5 +1,5 @@
-import { buildingFinishes, DAMAGE_STRIPS, DOOR_HEIGHT, DOOR_WIDTH, SLAB, STOREY_HEIGHT, TOWN_TYPES, WALL } from '../shared/modular-building.js?v=roadside-6';
-import { FACADE_TYPES, SIGN_WORDS, STYLE, SURFACE_BITS, paletteColor } from './prop-record.js?v=native-50-bridges';
+import { buildingFinishes, DAMAGE_STRIPS, DOOR_HEIGHT, DOOR_WIDTH, SLAB, STOREY_HEIGHT, TOWN_TYPES, WALL } from '../shared/modular-building.js?v=roadside-7';
+import { FACADE_TYPES, SIGN_WORDS, STYLE, SURFACE_BITS, paletteColor } from './prop-record.js?v=native-51-railway';
 
 // WGSL for the box surfaces of buildings and signs. Tables come from the shared building
 // plan, so a change to a window size or a palette reaches both builds.
@@ -15,7 +15,8 @@ const vec3 = hex => {
 
 // Finishes by style index (STYLE order; index 0 borrows concrete's).
 const FINISH_NAMES = ['trim', 'floor', 'roof', 'door', 'foundation', 'glass', 'board', 'metal', 'sill', 'damage'];
-const styleNames = Object.keys(STYLE).map(name => (name === 'none' ? 'concrete' : name));
+// Styles past the buildings' (the railway's sleepers) have no finishes.
+const styleNames = Object.keys(STYLE).map(name => (name === 'none' ? 'concrete' : name)).filter(name => buildingFinishes[name]);
 const finishTable = styleNames.flatMap(style => FINISH_NAMES.map(name => vec3(buildingFinishes[style][name])));
 
 // The town types' openings: side window, ground-floor front window, bay and front bay.
@@ -142,6 +143,27 @@ fn wallTone(style: u32, along: f32, up: f32, footprint: f32) -> f32 {
     }
     default: { return 1.0; }
   }
+}
+
+// The railway's ballast, seen from above: old sleepers every 0.72 m, weathered to different
+// greys and browns, a few askew or gone; oil-dark between the rails and dusty on the shoulders.
+// s is the distance along the line, across the offset from its centre.
+fn sleeperAlbedo(s: f32, across: f32, ballast: vec3f, footprint: f32) -> vec3f {
+  let n = floor(s / 0.72);
+  let id = i32(n);
+  let askew = (hashAt(id, 3, 5303u) - 0.5) * select(0.05, 0.22, hashAt(id, 4, 6007u) < 0.12);
+  let f = s - n * 0.72 - 0.36 + across * askew + (hashAt(id, 5, 7121u) - 0.5) * 0.04;
+  let shift = (hashAt(id, 6, 8329u) - 0.5) * 0.08;
+  let gone = hashAt(id, 1, 977u) < 0.035;
+  let sleeper = !gone && abs(f) < 0.1175 && abs(across - shift) < 1.28;
+  let wear = hashAt(id, 2, 1013u);
+  let wood = mix(vec3f(0.094, 0.053, 0.033), vec3f(0.186, 0.154, 0.119), wear * wear * 0.8);
+  let sand = clamp((abs(across) - 1.3) / 0.9, 0.0, 1.0) * (0.55 + 0.45 * hashAt(i32(floor(s * 0.21)), 7, 911u));
+  let stone = ballast * select(1.0, 0.86, abs(across) < 1.0) * (1.0 + vec3f(0.42, 0.32, 0.12) * sand)
+    * (0.9 + 0.18 * hashAt(i32(floor(s * 6.0)), i32(floor(across * 6.0)), 4441u));
+  let near = select(stone, wood, sleeper);
+  let far = mix(stone, wood, select(0.0, 0.3, abs(across) < 1.28));
+  return mix(near, far, smoothstep(0.04, 0.16, footprint));
 }
 
 struct Opening {

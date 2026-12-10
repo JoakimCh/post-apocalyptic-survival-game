@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createPhysicsWorld, loadRapier, PHYSICS_STEP } from '../web-root/original-version/physics-world.js';
 import { railPose, railwayAt, railwayLanding, railwaySupport, stationAtPlatform } from '../web-root/shared/railway-layout.js';
-import { planRailway, RAIL_MAX_GRADE } from '../web-root/original-version/railway-plan.js';
+import { planRailway, RAIL_MAX_GRADE } from '../web-root/shared/railway-plan.js';
 import { createRailwayRide, railwayTripDetails } from '../web-root/original-version/railway-ride.js';
 import { tunnelTerrainIndices } from '../web-root/shared/railway-terrain.js';
 import { buildChunk, CHUNK_SIZE, indices, terrainAt, setReliefSetting } from '../web-root/shared/terrain.js';

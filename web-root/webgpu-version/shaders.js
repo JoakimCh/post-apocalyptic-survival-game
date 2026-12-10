@@ -1,10 +1,10 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-50-bridges';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-50-bridges';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-50-bridges';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-50-bridges';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-50-bridges';
-import { MAX_OPEN } from './building-interiors.js?v=native-50-bridges';
-import { buildingShading } from './building-shading.js?v=native-50-bridges';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-51-railway';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-51-railway';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-51-railway';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-51-railway';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-51-railway';
+import { MAX_OPEN } from './building-interiors.js?v=native-51-railway';
+import { buildingShading } from './building-shading.js?v=native-51-railway';
 
 const camera = /* wgsl */ `
 struct View {
@@ -640,6 +640,9 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
     let span = select(half.x, half.y, sides) * 2.0;
     let uv = vec2f(along / span + 0.5, in.local.y / in.dims.z);
     albedo = select(rgb(in.tag.z), signAlbedo(uv, vec2f(span, in.dims.z), fields & 15u, in.color), painted);
+  } else if (style == 5u && face == 4u) {
+    // Railway ballast: the segment's middle distance along the line comes in centimetres.
+    albedo = sleeperAlbedo(f32(in.tag.w) * 0.01 + in.local.z, in.local.x, in.color, footprint);
   } else if (face < 4u && ((u32(in.dims.w) >> face) & 1u) == 0u) {
     // Masonry outside; the faces of a room are plastered.
     albedo = in.color * wallTone(style, along, in.local.y, footprint);

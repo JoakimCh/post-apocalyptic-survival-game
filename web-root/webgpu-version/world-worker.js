@@ -1,14 +1,15 @@
-import { blockersInTile } from './collision.js?v=native-50-bridges';
-import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-50-bridges';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-50-bridges';
-import { pushPlant } from './prop-record.js?v=native-50-bridges';
-import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-6';
-import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-6';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-50-bridges';
-import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-50-bridges';
-import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-50-bridges';
+import { blockersInTile } from './collision.js?v=native-51-railway';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-51-railway';
+import { railBlockers, railProps } from './rail-models.js?v=native-51-railway';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-51-railway';
+import { pushPlant } from './prop-record.js?v=native-51-railway';
+import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-7';
+import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-7';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-51-railway';
+import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-51-railway';
+import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-51-railway';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-50-bridges';
+import { inRibbonWindow } from './river-ribbon.js?v=native-51-railway';
 
 let seed;
 let ribbon;
@@ -42,6 +43,8 @@ function siteContent(tile) {
   for (const bridge of bridgesInTile(tile, seed)) bridgeProps(props, bridge, seed, world, tile.size <= DETAIL_TILE);
   const reach = 40;
   for (const bridge of bridgesNearTile(tile, seed, reach)) bridgeBlockers(blockers, bridge, seed, world);
+  railProps(props, world.railway, tile, seed, world, tile.size <= DETAIL_TILE);
+  railBlockers(blockers, world.railway, tile, seed, world);
   if (!buildings) return { props, blockers: blockersInTile(blockers, tile), footprints };
   for (const entry of buildingsNear(world, seed, tile)) {
     buildingProps(props, entry, seed, world, tile.size <= DETAIL_TILE);
@@ -232,6 +235,8 @@ self.onmessage = ({ data }) => {
     seed = data.seed;
     ribbon = data.ribbon;
     world = createWorldDefinition(seed);
+    // The railway shapes the terrain (terrainAt reads world.railway) and brings its track.
+    world.railway = data.railway ?? null;
     settlements = worldCities(world);
     buildings = data.buildings !== false;
     const home = worldAtRegion(2.55, 3.15, seed);

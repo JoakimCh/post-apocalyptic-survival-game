@@ -4,7 +4,7 @@ import { bridgeDeckHeight, bridgeDecksForChunk, riverBridges } from '../web-root
 import { createPhysicsWorld, loadRapier, PHYSICS_STEP } from '../web-root/original-version/physics-world.js';
 import { riverAt, riverPlans } from '../web-root/shared/river-plan.js';
 import { mosaicCellAt, mosaicRoadOpen } from '../web-root/shared/mosaic-layout.js';
-import { planRailway } from '../web-root/original-version/railway-plan.js';
+import { planRailway } from '../web-root/shared/railway-plan.js';
 import { CHUNK_SIZE, REGION_SIZE, buildChunk, terrainAt, worldAtRegion } from '../web-root/shared/terrain.js';
 import { createWorldDefinition } from '../web-root/shared/world-definition.js';
 

@@ -1,4 +1,4 @@
-import { ANGLE_STRIDE } from './prop-meshes.js?v=native-50-bridges';
+import { ANGLE_STRIDE } from './prop-meshes.js?v=native-51-railway';
 
 // One prop record, as the worker writes it. The renderer appends four words of tile
 // data (see prop-storage.js), so the GPU reads four vec4s per prop:
@@ -31,7 +31,8 @@ export const SURFACE = Object.freeze({
 export const SURFACE_BITS = 3;
 
 // Wall patterns, in the order the shader's pattern switch uses.
-export const STYLE = Object.freeze({ none: 0, brick: 1, concrete: 2, timber: 3, adobe: 4 });
+// `sleepers` is the railway's ballast: sleepers painted across a box's top (rail-models.js).
+export const STYLE = Object.freeze({ none: 0, brick: 1, concrete: 2, timber: 3, adobe: 4, sleepers: 5 });
 const STYLE_SHIFT = SURFACE_BITS;
 
 // Words painted on signs, in the order of the shader's word table.

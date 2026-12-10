@@ -32,6 +32,26 @@
     "car-lab": {
       "page": "car-lab",
       "query": "compare=1"
+    },
+    "rail-station": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=-520.0&y=62.0&z=-690.0&yaw=0.5145&pitch=-0.241&hour=12&distance=1024&objects=256&scale=1"
+    },
+    "rail-truss": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=15350.0&y=44.0&z=7760.0&yaw=1.2641&pitch=-0.126&hour=12&distance=1024&objects=256&scale=1"
+    },
+    "rail-portal": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=6505.0&y=34.0&z=13995.0&yaw=-1.3886&pitch=-0.065&hour=12&distance=1024&objects=256&scale=1"
+    },
+    "rail-track": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=-470.0&y=50.8&z=-737.0&yaw=-1.5708&pitch=-0.032&hour=12&distance=1024&objects=256&scale=1"
+    },
+    "rail-arch": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=13803.0&y=50.0&z=2326.0&yaw=-1.9051&pitch=-0.079&hour=12&distance=1024&objects=256&scale=1"
     }
   }
 }

@@ -17,7 +17,7 @@ Each building is a handful of instances in the existing prop batch instead of hu
 
 **Settings.** **Explore → Graphics → Open buildings** sets how many may be open at once (off, 2, 4, 6, 10 or 16; 6 by default) and **Open building distance** how close their walls must be (10–50 m, 18 m by default; they close 12 m farther out). A faster device can open more buildings from farther away. The open buildings get their own share of the prop budget (1,024 records each), on top of the tiles' 8,192.
 
-Building records share one layout (`prop-record.js`): 12 words from the worker, 16 on the GPU. Palette colours are squared there because the renderer stores linear colour. The flying camera and the walker stop at oriented, pitched blocker boxes (`collision.js`): the building body, the solid outer parts and the forecourt. Add `buildings=0` to the query for a baseline without buildings (`shop=0` still works).
+Building records share one layout (`prop-record.js`): 12 words from the worker, 16 on the GPU. Palette colours are squared there because the renderer stores linear colour. The flying camera and the walker stop at oriented, pitched blocker boxes (`collision.js`): the building body, the solid outer parts and the forecourt. Add `buildings=0` to the query for a baseline without buildings (`shop=0` still works), and `rail=0` for one without the railway (`rail-models.js`).
 
 It uses the same Mosaic seed and terrain generator as the main game, with its own
 terrain stream, controls, render pipelines, and qualitative art choices.
