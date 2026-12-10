@@ -1,4 +1,4 @@
-import { distanceToTile, MIN_TILE, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-52-rail-index';
+import { distanceToTile, MIN_TILE, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-53-road-furniture';
 
 export const DETAIL_SAMPLE_INTERVAL_MS = 500;
 const COLS = 7;

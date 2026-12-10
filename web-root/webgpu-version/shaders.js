@@ -1,10 +1,10 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-52-rail-index';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-52-rail-index';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-52-rail-index';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-52-rail-index';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-52-rail-index';
-import { MAX_OPEN } from './building-interiors.js?v=native-52-rail-index';
-import { buildingShading } from './building-shading.js?v=native-52-rail-index';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-53-road-furniture';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-53-road-furniture';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-53-road-furniture';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-53-road-furniture';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-53-road-furniture';
+import { MAX_OPEN } from './building-interiors.js?v=native-53-road-furniture';
+import { buildingShading } from './building-shading.js?v=native-53-road-furniture';
 
 const camera = /* wgsl */ `
 struct View {

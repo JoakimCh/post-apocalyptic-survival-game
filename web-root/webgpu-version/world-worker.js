@@ -1,15 +1,18 @@
-import { blockersInTile } from './collision.js?v=native-52-rail-index';
-import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-52-rail-index';
-import { railBlockers, railProps } from './rail-models.js?v=native-52-rail-index';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-52-rail-index';
-import { pushPlant } from './prop-record.js?v=native-52-rail-index';
-import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-7';
-import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-7';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-52-rail-index';
-import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-52-rail-index';
-import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-52-rail-index';
+import { blockersInTile } from './collision.js?v=native-53-road-furniture';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-53-road-furniture';
+import { railBlockers, railProps } from './rail-models.js?v=native-53-road-furniture';
+import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-53-road-furniture';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-8';
+import { railwayAt } from '../shared/railway-layout.js?v=roadside-8';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-53-road-furniture';
+import { pushPlant } from './prop-record.js?v=native-53-road-furniture';
+import { CHUNK_SIZE, groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-8';
+import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-8';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-53-road-furniture';
+import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-53-road-furniture';
+import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-53-road-furniture';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-52-rail-index';
+import { inRibbonWindow } from './river-ribbon.js?v=native-53-road-furniture';
 
 let seed;
 let ribbon;
@@ -34,6 +37,16 @@ function sample(x, z) {
   return t;
 }
 
+// Wrecks and guardrails keep off roadside stops and their drives, town streets and the railway,
+// as in the original's terrain worker.
+function clearOfStops(x, z) {
+  if (sample(x, z).street) return false;
+  const track = railwayAt(world.railway, x, z, 6);
+  if (track && !(track.bore && track.s > track.bore.start + 14 && track.s < track.bore.end - 14)) return false;
+  return !roadsideStopsNearChunk(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE), seed, world)
+    .some(site => roadsideClearing(site, x, z) || roadsideAccessClear(site, x, z));
+}
+
 // A building belongs to the tile that holds its centre, so a refinement hands it to exactly
 // one child, which also lists its footprint. Its colliders go to every tile they reach.
 function siteContent(tile) {
@@ -44,6 +57,8 @@ function siteContent(tile) {
   const reach = 40;
   for (const bridge of bridgesNearTile(tile, seed, reach)) bridgeBlockers(blockers, bridge, seed, world);
   railProps(props, world.railway, tile, seed, world, tile.size <= DETAIL_TILE);
+  if (tile.size <= DETAIL_TILE) roadFurnitureProps(props, tile, seed, world, clearOfStops);
+  if (tile.size <= DETAIL_TILE) roadFurnitureBlockers(blockers, tile, seed, world, clearOfStops, reach);
   railBlockers(blockers, world.railway, tile, seed, world);
   if (!buildings) return { props, blockers: blockersInTile(blockers, tile), footprints };
   for (const entry of buildingsNear(world, seed, tile)) {

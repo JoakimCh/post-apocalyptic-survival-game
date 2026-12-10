@@ -1,8 +1,8 @@
-import { RIVER_SURFACE_OVERLAP, riversInRegion } from '../shared/river-plan.js?v=roadside-7';
+import { RIVER_SURFACE_OVERLAP, riversInRegion } from '../shared/river-plan.js?v=roadside-8';
 import * as THREE from 'three';
-import { DISTRICT_SIZE, mosaicDistrictAt } from '../shared/mosaic-layout.js?v=roadside-7';
-import { REGION_SIZE, regionAtWorld, worldAtRegion } from '../shared/terrain.js?v=roadside-7';
-import { createWaterMaterial } from './water-material.js?v=roadside-7';
+import { DISTRICT_SIZE, mosaicDistrictAt } from '../shared/mosaic-layout.js?v=roadside-8';
+import { REGION_SIZE, regionAtWorld, worldAtRegion } from '../shared/terrain.js?v=roadside-8';
+import { createWaterMaterial } from './water-material.js?v=roadside-8';
 
 function reservoirMesh(lake, seed, material) {
   const segments = 72;

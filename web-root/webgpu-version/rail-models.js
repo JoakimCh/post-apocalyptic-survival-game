@@ -1,9 +1,9 @@
-import { bridgePoint, throughTruss } from '../shared/bridge-structures.js?v=roadside-7';
-import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE } from '../shared/railway-layout.js?v=roadside-7';
-import { stationBoxes, stationSignPose } from '../shared/railway-structures.js?v=roadside-7';
-import { terrainAt } from '../shared/terrain.js?v=roadside-7';
-import { pushBlocker } from './collision.js?v=native-52-rail-index';
-import { paletteColor, pushBox, surfaceCode, wrapYaw } from './prop-record.js?v=native-52-rail-index';
+import { bridgePoint, throughTruss } from '../shared/bridge-structures.js?v=roadside-8';
+import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE } from '../shared/railway-layout.js?v=roadside-8';
+import { stationBoxes, stationSignPose } from '../shared/railway-structures.js?v=roadside-8';
+import { terrainAt } from '../shared/terrain.js?v=roadside-8';
+import { pushBlocker } from './collision.js?v=native-53-road-furniture';
+import { paletteColor, pushBox, surfaceCode, wrapYaw } from './prop-record.js?v=native-53-road-furniture';
 
 // The railway as native props: the plan the original plans (shared/railway-plan.js), drawn from
 // boxes. The original's railway-scene.js builds the same parts as ribbons and instanced boxes.

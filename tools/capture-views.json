@@ -52,6 +52,14 @@
     "rail-arch": {
       "page": "webgpu-version",
       "query": "seed=20261201&x=13803.0&y=50.0&z=2326.0&yaw=-1.9051&pitch=-0.079&hour=12&distance=1024&objects=256&scale=1"
+    },
+    "road-wreck": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=109.2&y=51.6&z=112.5&yaw=0.9098&pitch=-0.157&hour=12&distance=1024&objects=256&scale=1"
+    },
+    "road-guardrail": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=2208.1&y=51.4&z=1689.6&yaw=-2.6729&pitch=-0.034&hour=12&distance=1024&objects=256&scale=1"
     }
   }
 }

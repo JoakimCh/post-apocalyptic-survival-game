@@ -1,4 +1,4 @@
-import { RAIL_BED_HALF_WIDTH, railwayAt } from './railway-layout.js?v=roadside-7';
+import { RAIL_BED_HALF_WIDTH, railwayAt } from './railway-layout.js?v=roadside-8';
 
 const blend = (a, b, t) => {
   const f = Math.max(0, Math.min(1, (t - a) / (b - a)));
