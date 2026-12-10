@@ -258,19 +258,22 @@ async function openPage(port, view, errors) {
 const hudLine = page => page.evaluate(() => document.getElementById('hud')?.textContent ?? '');
 
 // Wait until the native HUD stops reporting loading or refinement, or until --wait.
+// Returns the seconds the native view took to settle, or null if it had not by then.
 async function settle(page, view) {
-  const deadline = Date.now() + waitSeconds * 1000;
+  const started = Date.now();
+  const deadline = started + waitSeconds * 1000;
   await page.waitForTimeout(3000);
   if (view.page !== 'webgpu-version') {
     await page.waitForTimeout(Math.max(0, deadline - Date.now()));
-    return;
+    return null;
   }
   while (Date.now() < deadline) {
     await ensureVisible(page);
     const hud = await hudLine(page);
-    if (hud.includes('FPS') && !/loading|refining|paused/.test(hud)) return;
+    if (hud.includes('FPS') && !/loading|refining|paused/.test(hud)) return (Date.now() - started) / 1000;
     await page.waitForTimeout(1000);
   }
+  return null;
 }
 
 async function shoot(page, view, file) {
@@ -370,9 +373,10 @@ try {
         let page;
         let hud = '';
         let cpu = null;
+        let settled = null;
         try {
           page = await openPage(port, view, errors);
-          await settle(page, view);
+          settled = await settle(page, view);
           if (cpuSeconds) {
             const profile = await recordProfile(page, cpuSeconds);
             const base = file.replace(/\.png$/, '');
@@ -388,10 +392,11 @@ try {
           errors.push(error.message);
         }
         await page?.close();
-        report.shots.push({ build: tree.label, view: view.name, file, hud, errors, ...(cpu && { cpu }) });
+        report.shots.push({ build: tree.label, view: view.name, file, hud, settled, errors, ...(cpu && { cpu }) });
         // The HUD line when there is one; errors are counted here and listed in capture.json.
         const problems = errors.length ? `${errors.length} error${errors.length > 1 ? 's' : ''}: ${errors[0]}` : '';
-        console.log(`${tree.label} · ${view.name}: ${[hud, problems].filter(Boolean).join(' · ') || 'ok'}`);
+        const settling = view.page !== 'webgpu-version' ? '' : settled === null ? `not settled in ${waitSeconds} s` : `settled in ${settled.toFixed(0)} s`;
+        console.log(`${tree.label} · ${view.name}: ${[hud, settling, problems].filter(Boolean).join(' · ') || 'ok'}`);
         if (cpu) console.log(formatSummary(cpu));
       }
       if (suite) {
