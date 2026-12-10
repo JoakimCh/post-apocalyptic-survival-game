@@ -23,7 +23,8 @@ terrain stream, controls, render pipelines, and qualitative art choices.
 - **Benchmark flight** defaults to **River valley flight v1**, a 12-second,
   2.56 km run heading west over the river valley at a fixed altitude on seed
   20261201. **Mosaic flight v1** is available from the route selector for
-  comparison with earlier reports. **Benchmark this view** holds the current
+  comparison with earlier reports. **City orbit** circles the generated city once,
+  looking inward, then flies into the centre. That run does not use camera collision. **Benchmark this view** holds the current
   camera still. Both wait for coarse coverage at the starting view. The flight
   gives refinements five seconds after coverage arrives and reports their
   status at the start of timing. The stationary run waits for all refinements

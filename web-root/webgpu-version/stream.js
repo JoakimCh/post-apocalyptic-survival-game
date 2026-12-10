@@ -1,5 +1,5 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, orderedRequests, sampleHeight } from './tiles.js?v=native-39-city-field';
-import { OCCUPANT_RADIUS, OCCUPANT_STEP, sphereBlocked } from './roadside-shop.js?v=native-39-city-field';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, orderedRequests, sampleHeight } from './tiles.js?v=native-41-city-orbit';
+import { OCCUPANT_RADIUS, OCCUPANT_STEP, sphereBlocked } from './roadside-shop.js?v=native-41-city-orbit';
 
 const UPLOAD_BATCH = 4;
 
@@ -21,7 +21,7 @@ export class TerrainStream {
     this.inboxLimit = Math.max(UPLOAD_BATCH, workers * 3);
     this.refinementUploads = 0;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-39-city-field', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-41-city-orbit', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {

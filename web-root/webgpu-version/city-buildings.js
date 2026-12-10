@@ -1,9 +1,9 @@
-import { BRICK_BOX, ANGLE_STRIDE } from './prop-meshes.js?v=native-39-city-field';
+import { BRICK_BOX, ANGLE_STRIDE } from './prop-meshes.js?v=native-41-city-orbit';
 import { buildingFinishes } from '../shared/modular-building.js?v=roadside-1';
 import { masonryTints } from '../shared/masonry-tints.js?v=roadside-1';
 import { cityLotsForChunk } from '../original-version/city-lots.js?v=roadside-1';
 import { CHUNK_SIZE } from '../shared/terrain.js?v=roadside-1';
-import { packPitchedHeight } from './roadside-shop.js?v=native-39-city-field';
+import { packPitchedHeight } from './roadside-shop.js?v=native-41-city-orbit';
 import { roadsideBuildingHeight, roadsideModularParts, sitePoint } from '../shared/roadside-sites.js?v=roadside-1';
 
 // The original draws a settlement from city-lots.js: lots along each street, each a modular

@@ -1,4 +1,4 @@
-import { ANGLE_STRIDE, PROP_LIMIT } from './prop-meshes.js?v=native-39-city-field';
+import { ANGLE_STRIDE, PROP_LIMIT } from './prop-meshes.js?v=native-41-city-orbit';
 
 export const PROP_PAGE_SIZE = 64;
 export const PROP_WORDS = 12;
