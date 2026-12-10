@@ -1,8 +1,8 @@
-import { cityGallery, galleryPavement } from './city-gallery.js?v=roadside-4';
-import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=roadside-4';
-import { ROAD_HALF_WIDTH, surfaceAt, terrainAt } from '../shared/terrain.js?v=roadside-4';
-import { createDrivetrain } from './drivetrain.js?v=roadside-4';
-import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=roadside-4';
+import { cityGallery, galleryPavement } from './city-gallery.js?v=roadside-5';
+import { CAR_LENGTH, CAR_WIDTH } from './road-vehicles.js?v=roadside-5';
+import { ROAD_HALF_WIDTH, surfaceAt, terrainAt } from '../shared/terrain.js?v=roadside-5';
+import { createDrivetrain } from '../shared/drivetrain.js?v=roadside-5';
+import { createPhysicsWorld, loadRapier, yawRotation } from './physics-world.js?v=roadside-5';
 
 export { loadRapier };
 
@@ -46,7 +46,9 @@ function slerp(a, b, t, out) {
 
 // The player car as an actor in the shared physics world. It steps at a fixed rate; `render(alpha)`
 // blends the last two steps so the car moves smoothly at any frame rate.
-export function createCarBody(physics, car, groundY, wheelLayout, seed, region) {
+// `surface(x, z)`, if given, replaces the game world's ground for grip and drag: it returns
+// { paved, drag, waterLevel } (the car lab uses it; see car-lab/).
+export function createCarBody(physics, car, groundY, wheelLayout, seed, region, surface = null) {
   const { RAPIER, world } = physics;
   const start = physics.toPhysics(car.x, groundY + WHEEL_RADIUS + SUSPENSION_REST - WHEEL_ANCHOR + 0.05, car.z);
   const chassis = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
@@ -187,9 +189,10 @@ export function createCarBody(physics, car, groundY, wheelLayout, seed, region) 
         const hit = vehicle.wheelIsInContact(i) ? vehicle.wheelContactPoint(i, contact) : null;
         const worldX = hit && hit.x + physics.offset.x;
         const worldZ = hit && hit.z + physics.offset.z;
-        const terrain = hit && terrainAt(worldX, worldZ, seed, region);
-        const paved = hit && (galleryPavement(cityGallery(region), worldX, worldZ) || terrain.roadDistance <= ROAD_HALF_WIDTH);
-        const drag = hit && !paved ? groundDrag(i, worldX, worldZ, terrain) : 0;
+        const custom = hit && surface?.(worldX, worldZ);
+        const terrain = hit && (custom ?? terrainAt(worldX, worldZ, seed, region));
+        const paved = hit && (custom ? custom.paved : galleryPavement(cityGallery(region), worldX, worldZ) || terrain.roadDistance <= ROAD_HALF_WIDTH);
+        const drag = hit && !paved ? (custom ? custom.drag : groundDrag(i, worldX, worldZ, terrain)) : 0;
         const water = hit && terrain.waterLevel !== null ? Math.max(0, terrain.waterLevel - hit.y) : 0;
         wading = Math.max(wading, water);
         const rearLocked = handbrake && !wheel.front;

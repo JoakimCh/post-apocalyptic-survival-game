@@ -12,7 +12,7 @@ import { HorizonStream } from './horizon.js?v=native-49-capture';
 import { setupInput } from './input.js?v=native-49-capture';
 import { BuildingInteriors } from './building-interiors.js?v=native-49-capture';
 import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-49-capture';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-4';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-5';
 import { gpuTimingReport } from './gpu-fence.js?v=native-49-capture';
 import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-49-capture';
 

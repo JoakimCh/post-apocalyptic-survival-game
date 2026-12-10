@@ -1,4 +1,4 @@
-import { buildingFinishes, DAMAGE_STRIPS, DOOR_HEIGHT, DOOR_WIDTH, SLAB, STOREY_HEIGHT, TOWN_TYPES, WALL } from '../shared/modular-building.js?v=roadside-4';
+import { buildingFinishes, DAMAGE_STRIPS, DOOR_HEIGHT, DOOR_WIDTH, SLAB, STOREY_HEIGHT, TOWN_TYPES, WALL } from '../shared/modular-building.js?v=roadside-5';
 import { FACADE_TYPES, SIGN_WORDS, STYLE, SURFACE_BITS, paletteColor } from './prop-record.js?v=native-49-capture';
 
 // WGSL for the box surfaces of buildings and signs. Tables come from the shared building

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createDrivetrain, IDLE_RPM, REDLINE_RPM } from '../web-root/original-version/drivetrain.js';
+import { createDrivetrain, IDLE_RPM, REDLINE_RPM } from '../web-root/shared/drivetrain.js';
 
 const tick = 1 / 60;
 

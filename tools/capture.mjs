@@ -158,7 +158,7 @@ async function launch(view) {
     }
     return remoteBrowser;
   }
-  return chromium.launch({ args: view?.page === 'original-version'
+  return chromium.launch({ args: view?.page !== 'webgpu-version'
     ? ['--use-angle=swiftshader', '--ignore-gpu-blocklist']
     : ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
 }
