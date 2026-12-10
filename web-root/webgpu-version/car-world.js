@@ -1,4 +1,4 @@
-import { BLOCKER_WORDS } from './collision.js?v=native-65-climb';
+import { BLOCKER_WORDS } from './collision.js?v=native-66-rock';
 
 // The native world as the car's physics (shared/car-physics.js) sees it: the ground under a
 // wheel, including bridge decks and floors (the stream's supportAt, no higher than a little
@@ -7,12 +7,14 @@ import { BLOCKER_WORDS } from './collision.js?v=native-65-climb';
 // Paving comes from a worker (car-surface-worker.js) as a grid around the car, asked for again
 // as the car nears its edge; until the first grid arrives everything counts as paved.
 const SAND_DRAG = 250;
+const LOOSE_GRIP = 0.75;
+const ROCK_GRIP = 0.95;
 const GRID_CELLS = 96;
 const GRID_STEP = 2;
 const BOX_REFRESH = 0.12;
 
 export function createCarWorld(stream, seed, railway) {
-  const worker = new Worker(new URL('./car-surface-worker.js?v=native-65-climb', import.meta.url), { type: 'module' });
+  const worker = new Worker(new URL('./car-surface-worker.js?v=native-66-rock', import.meta.url), { type: 'module' });
   worker.postMessage({ type: 'init', seed, railway });
   let grid = null;
   let asked = null;
@@ -58,7 +60,9 @@ export function createCarWorld(stream, seed, railway) {
       const cell = cellAt(x, z);
       const paved = cell < 0 || grid.grid[cell] === 1;
       return { height: h, nx: -dx / length, ny: 0.6 / length, nz: -dz / length, paved,
-        drag: paved ? 0 : SAND_DRAG * grid.drag[cell] / 255 };
+        drag: paved ? 0 : SAND_DRAG * grid.drag[cell] / 255,
+        // Bare rock grips nearly as well as asphalt, so steep rocky slopes can be climbed.
+        grip: paved ? undefined : LOOSE_GRIP + (ROCK_GRIP - LOOSE_GRIP) * grid.rocky[cell] / 255 };
     },
     // How grassy the loose ground is (0 to 1), for the dust.
     greenAt(x, z) {

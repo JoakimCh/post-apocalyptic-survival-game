@@ -1,28 +1,28 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-65-climb';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-65-climb';
-import { loadRailway } from './railway.js?v=native-65-climb';
-import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-11';
-import { createCarWorld } from './car-world.js?v=native-65-climb';
-import { carRecords, rotate } from './car-model.js?v=native-65-climb';
-import { createCarEffects } from './car-effects.js?v=native-65-climb';
-import { createCarAudio } from '../shared/car-audio.js?v=roadside-11';
-import { dogRecords, survivorRecords } from './figures.js?v=native-65-climb';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-65-climb';
-import { RefinementMotion } from './refinement-motion.js?v=native-65-climb';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-65-climb';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-65-climb';
-import { TerrainMorph } from './terrain-morph.js?v=native-65-climb';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-65-climb';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-65-climb';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-65-climb';
-import { TerrainStream } from './stream.js?v=native-65-climb';
-import { HorizonStream } from './horizon.js?v=native-65-climb';
-import { setupInput } from './input.js?v=native-65-climb';
-import { BuildingInteriors } from './building-interiors.js?v=native-65-climb';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-65-climb';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-11';
-import { gpuTimingReport } from './gpu-fence.js?v=native-65-climb';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-65-climb';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-66-rock';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-66-rock';
+import { loadRailway } from './railway.js?v=native-66-rock';
+import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-12';
+import { createCarWorld } from './car-world.js?v=native-66-rock';
+import { carRecords, rotate } from './car-model.js?v=native-66-rock';
+import { createCarEffects } from './car-effects.js?v=native-66-rock';
+import { createCarAudio } from '../shared/car-audio.js?v=roadside-12';
+import { dogRecords, survivorRecords } from './figures.js?v=native-66-rock';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-66-rock';
+import { RefinementMotion } from './refinement-motion.js?v=native-66-rock';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-66-rock';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-66-rock';
+import { TerrainMorph } from './terrain-morph.js?v=native-66-rock';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-66-rock';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-66-rock';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-66-rock';
+import { TerrainStream } from './stream.js?v=native-66-rock';
+import { HorizonStream } from './horizon.js?v=native-66-rock';
+import { setupInput } from './input.js?v=native-66-rock';
+import { BuildingInteriors } from './building-interiors.js?v=native-66-rock';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-66-rock';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-12';
+import { gpuTimingReport } from './gpu-fence.js?v=native-66-rock';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-66-rock';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -601,7 +601,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-65-climb', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-66-rock', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();

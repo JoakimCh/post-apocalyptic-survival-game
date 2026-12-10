@@ -1,11 +1,11 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-65-climb';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-65-climb';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-65-climb';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-65-climb';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-65-climb';
-import { MAX_OPEN } from './building-interiors.js?v=native-65-climb';
-import { buildingShading } from './building-shading.js?v=native-65-climb';
-import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-11';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-66-rock';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-66-rock';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-66-rock';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-66-rock';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-66-rock';
+import { MAX_OPEN } from './building-interiors.js?v=native-66-rock';
+import { buildingShading } from './building-shading.js?v=native-66-rock';
+import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-12';
 
 const camera = /* wgsl */ `
 struct View {
@@ -990,7 +990,10 @@ struct PuffOut {
 @vertex fn puffVertex(@builtin(vertex_index) vertex: u32, @location(0) place: vec4f, @location(1) tint: vec4f) -> PuffOut {
   let corner = array<vec2f, 6>(vec2f(-1, -1), vec2f(1, -1), vec2f(-1, 1), vec2f(-1, 1), vec2f(1, -1), vec2f(1, 1))[vertex];
   let world = place.xyz + (view.right.xyz * corner.x + view.up.xyz * corner.y) * place.w;
-  return PuffOut(project(world), tint, corner, distanceFog(length(world - view.eye.xyz)));
+  // Thinned close to the camera: a puff filling the screen hides the road and costs the most.
+  let range = length(world - view.eye.xyz);
+  let near = smoothstep(1.5, 6.0, length(place.xyz - view.eye.xyz));
+  return PuffOut(project(world), vec4f(tint.rgb, tint.a * (0.25 + 0.75 * near)), corner, distanceFog(range));
 }
 @fragment fn puffFragment(in: PuffOut) -> @location(0) vec4f {
   let alpha = in.color.a * (1.0 - smoothstep(0.15, 1.0, length(in.corner)));

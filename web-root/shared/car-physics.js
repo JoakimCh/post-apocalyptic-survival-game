@@ -1,4 +1,4 @@
-import { createDrivetrain } from './drivetrain.js?v=roadside-11';
+import { createDrivetrain } from './drivetrain.js?v=roadside-12';
 
 // Our own car physics: one rigid chassis on four raycast wheels, with no physics library. It
 // needs only two things from the world (see createCar), so the same code runs in the car lab,
@@ -90,8 +90,9 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 // A car in `world`, which answers:
-// - ground(x, z): { height, nx, ny, nz, paved, drag } at a point. `drag` is extra rolling drag in
-//   newtons, such as sand.
+// - ground(x, z): { height, nx, ny, nz, paved, drag, grip } at a point. `drag` is extra rolling
+//   drag in newtons, such as sand; `grip`, if given, the tyres' friction there instead of the
+//   paved or loose default.
 // - boxesNear(x, z, radius): boxes { x, y, z, hx, hy, hz, yaw } the body may hit (centre, half
 //   extents, turn about y). Optional.
 export function createCar(world, { x, z, yaw = 0, y = null }) {
@@ -217,7 +218,7 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
       const s = cross(f, normal);
       const along = dot(v, f);
       const across = dot(v, s);
-      const grip = (under.paved ? GRIP.paved : GRIP.loose) * load;
+      const grip = (under.grip ?? (under.paved ? GRIP.paved : GRIP.loose)) * load;
       const share = layout.front ? 'front' : 'rear';
       const locked = (handbrake && !layout.front) || !driving;
       // How much force would stop this wheel's share of the car within the step.
