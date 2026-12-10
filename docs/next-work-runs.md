@@ -30,7 +30,7 @@ Create a repeatable route that starts with the shop outside its detailed tile ra
 
 ## 2. Improve the shop where the comparison shows a gap
 
-Use matched screenshots from the road and near the entrance. Try one visual improvement at a time. The canopy and forecourt help identify the fuel stop from the road. Brick scale and wall trim matter up close. Choose the gap that stands out most at tablet viewing distance.
+Use matched screenshots from the road and near the entrance. Try one visual improvement at a time. The flat canopy, posts and pumps are now resident boxes, so the fuel stop reads from the road without a new shader. Brick scale and wall trim still matter up close. Painted signs, pitched roofs and shop collision remain.
 
 Reuse the original plans and palette. Keep instance packing and shading native. Try a small repeatable material pattern or a few additional resident instances before expanding the pipeline. Check the same stationary view and approach route after each change. Add shared collision shapes when the native walking experience needs them, with an explicit check that the doorway stays usable.
 

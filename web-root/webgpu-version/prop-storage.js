@@ -1,4 +1,4 @@
-import { ANGLE_STRIDE, PROP_LIMIT } from './prop-meshes.js?v=native-24-gpu-fence';
+import { ANGLE_STRIDE, PROP_LIMIT } from './prop-meshes.js?v=native-25-fuel-canopy';
 
 export const PROP_PAGE_SIZE = 64;
 export const PROP_WORDS = 12;
