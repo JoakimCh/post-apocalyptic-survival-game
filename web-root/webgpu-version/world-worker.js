@@ -1,13 +1,13 @@
-import { blockersInTile } from './collision.js?v=native-43-open-buildings';
-import { buildingBlockers, buildingId, buildingProps, buildingsNear, buildingsToOpen, DETAIL_TILE, interiorBlockers, interiorProps } from './site-models.js?v=native-43-open-buildings';
-import { pushPlant } from './prop-record.js?v=native-43-open-buildings';
+import { blockersInTile } from './collision.js?v=native-44-open-buildings';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-44-open-buildings';
+import { pushPlant } from './prop-record.js?v=native-44-open-buildings';
 import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-2';
 import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-2';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-43-open-buildings';
-import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-43-open-buildings';
-import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-43-open-buildings';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-44-open-buildings';
+import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-44-open-buildings';
+import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-44-open-buildings';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-43-open-buildings';
+import { inRibbonWindow } from './river-ribbon.js?v=native-44-open-buildings';
 
 let seed;
 let ribbon;
@@ -33,34 +33,19 @@ function sample(x, z) {
 }
 
 // A building belongs to the tile that holds its centre, so a refinement hands it to exactly
-// one child. Its colliders go to every tile they reach.
+// one child, which also lists its footprint. Its colliders go to every tile they reach.
 function siteContent(tile) {
   const props = [];
   const blockers = [];
-  if (!buildings) return { props, blockers };
-  for (const entry of buildingsNear(world, seed, tile)) buildingProps(props, entry, seed, world, tile.size <= DETAIL_TILE);
+  const footprints = [];
+  if (!buildings) return { props, blockers, footprints };
+  for (const entry of buildingsNear(world, seed, tile)) {
+    buildingProps(props, entry, seed, world, tile.size <= DETAIL_TILE);
+    buildingFootprint(footprints, entry);
+  }
   const reach = 40;
   for (const entry of buildingsNear(world, seed, tile, reach)) buildingBlockers(blockers, entry, seed, world);
-  return { props, blockers: blockersInTile(blockers, tile) };
-}
-
-// The buildings open around the camera, with their inner parts and colliders. `key` names
-// the set, so the main thread can skip an unchanged answer.
-function openRooms({ x, y, z, request }) {
-  const entries = buildings ? buildingsToOpen(world, seed, x, y, z) : [];
-  const ids = entries.map(entry => buildingId(entry.center));
-  const key = ids.slice().sort((a, b) => a - b).join(',');
-  const props = [];
-  const blockers = [];
-  for (const entry of entries) {
-    interiorProps(props, entry);
-    interiorBlockers(blockers, entry);
-  }
-  const centres = entries.flatMap(entry => [entry.center.x, entry.center.z]);
-  const propData = Float32Array.from(props);
-  const blockerData = Float32Array.from(blockers);
-  self.postMessage({ type: 'rooms', request, key, ids, centres, props: propData, blockers: blockerData },
-    [propData.buffer, blockerData.buffer]);
+  return { props, blockers: blockersInTile(blockers, tile), footprints };
 }
 
 function detail(tile, output) {
@@ -214,6 +199,7 @@ function build(t) {
   const sites = siteContent({ x, z, size });
   const props = detail({ x, z, size, heights }, sites.props);
   const blockers = Float32Array.from(sites.blockers);
+  const footprints = Float32Array.from(sites.footprints);
   const atlas = new Uint32Array(STRIDE * STRIDE * 4);
   const stepWorld = size / GRID;
   for (let row = 0; row < STRIDE; row++) {
@@ -225,8 +211,17 @@ function build(t) {
       atlas[dst + 2] = packSlopeNormal(heights, col, row, stepWorld);
     }
   }
-  self.postMessage({ type: 'tile', ...t, low, high, buffer, props, blockers, material, atlas },
-    [buffer, props.buffer, blockers.buffer, material.buffer, atlas.buffer]);
+  self.postMessage({ type: 'tile', ...t, low, high, buffer, props, blockers, footprints, material, atlas },
+    [buffer, props.buffer, blockers.buffer, footprints.buffer, material.buffer, atlas.buffer]);
+}
+
+// The open model of the building centred at (x, z): see buildingInterior.
+function openBuilding({ id, x, z }) {
+  const entry = buildingAt(world, seed, x, z);
+  const { props, blockers } = entry ? buildingInterior(entry) : { props: [], blockers: [] };
+  const records = Float32Array.from(props);
+  const solids = Float32Array.from(blockers);
+  self.postMessage({ type: 'building', id, props: records, blockers: solids }, [records.buffer, solids.buffer]);
 }
 
 self.onmessage = ({ data }) => {
@@ -244,11 +239,11 @@ self.onmessage = ({ data }) => {
       city: city && { x: city.x, z: city.z, name: city.name },
       from: worldAtRegion(1.05, 2.7, seed), to: worldAtRegion(1.05, 0.48, seed),
     });
-  } else if (data.type === 'rooms') {
+  } else if (data.type === 'building') {
     try {
-      openRooms(data);
+      openBuilding(data);
     } catch (error) {
-      self.postMessage({ type: 'rooms', request: data.request, error: error.message });
+      self.postMessage({ type: 'error', id: data.id, message: error.message });
     }
   } else {
     try {

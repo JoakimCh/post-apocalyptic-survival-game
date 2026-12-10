@@ -1,12 +1,3 @@
-// Flying speed in metres per second for a camera `clearance` metres above the floor under it:
-// walking pace indoors and along the street, 64 m/s at 100 m, and 250 m/s from about 800 m.
-export const FLIGHT_SPEED = Object.freeze({ floor: 4, perMetreLow: 0.6, lowLimit: 100, perMetreHigh: 0.27, max: 250 });
-export function flightSpeed(clearance) {
-  const { floor, perMetreLow, lowLimit, perMetreHigh, max } = FLIGHT_SPEED;
-  const above = Math.max(0, clearance);
-  return Math.min(max, floor + perMetreLow * Math.min(above, lowLimit) + perMetreHigh * Math.max(0, above - lowLimit));
-}
-
 export function setupInput(canvas, stick, rise, sink) {
   const keys = new Set();
   const look = { x: 0, y: 0 };

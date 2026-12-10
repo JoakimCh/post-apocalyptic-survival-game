@@ -1,4 +1,4 @@
-import { ANGLE_STRIDE } from './prop-meshes.js?v=native-43-open-buildings';
+import { ANGLE_STRIDE } from './prop-meshes.js?v=native-44-open-buildings';
 
 // One prop record, as the worker writes it. The renderer appends four words of tile
 // data (see prop-storage.js), so the GPU reads four vec4s per prop:
@@ -8,6 +8,9 @@ import { ANGLE_STRIDE } from './prop-meshes.js?v=native-43-open-buildings';
 //   ground tile x, tile z, tile size, atlas layer
 // Every number is an exact float: colours and codes stay below 2^24.
 export const RECORD_WORDS = 12;
+// A tile also lists the buildings whose centre it holds, for choosing which ones to open:
+// centre x and z (rounded as the records round them), footprint radius, and roof top.
+export const FOOTPRINT_WORDS = 4;
 export const GPU_RECORD_WORDS = 16;
 
 // Plants, rocks and ruins are NONE: the vertex shader shapes them from their kind.

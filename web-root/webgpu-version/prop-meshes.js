@@ -1,5 +1,7 @@
 export const PROP = Object.freeze({ SCRUB: 1, SNAG: 2, CACTUS: 3, ROCK: 4, TREE: 5, RUIN: 6 });
-export const PROP_LIMIT = 8192;
+// Room for the tiles' records in range and for up to 4096 of open buildings
+// (OPEN_RECORD_LIMIT in building-interiors.js), which are staged first.
+export const PROP_LIMIT = 12288;
 export const SHADOW_BUCKET = 7;
 // Added to a ruin's colour: the walker treats it as a building, and its proxy keeps upright walls.
 export const RUIN_FLAG = 1 << 24;

@@ -4,8 +4,8 @@ import { cityLotsForChunk } from '../shared/city-lots.js?v=roadside-2';
 import { rangeParts, roadsideBuildingHeight, roadsideFinishes, roadsideModularParts, roadsideStopsNearChunk,
   rooftopSign, signLabels, sitePoint } from '../shared/roadside-sites.js?v=roadside-2';
 import { CHUNK_SIZE, terrainAt } from '../shared/terrain.js?v=roadside-2';
-import { FACADE_TYPES, SURFACE, facadeFields, paletteColor, pushBox, signFields, surfaceCode, wrapYaw } from './prop-record.js?v=native-43-open-buildings';
-import { pushBlocker } from './collision.js?v=native-43-open-buildings';
+import { FACADE_TYPES, SURFACE, facadeFields, paletteColor, pushBox, signFields, surfaceCode, wrapYaw } from './prop-record.js?v=native-44-open-buildings';
+import { pushBlocker } from './collision.js?v=native-44-open-buildings';
 
 // Native models of the original's roadside stops and town lots.
 //
@@ -29,13 +29,6 @@ const MIN_BLOCKER_MASS = 0.2;
 export const DETAIL_TILE = 256;
 // Buildings, their forecourts and markers stay within this distance of the building's centre.
 const SITE_REACH = 40;
-// The nearest buildings are opened: drawn and collided from their real parts, rooms and stairs
-// included, in place of the facade shell. A building opens once the camera is this close to
-// its walls, so the swap happens where shell and parts look alike.
-export const OPEN_DISTANCE = 28;
-export const OPEN_LIMIT = 4;
-// Collision keeps every solid part above this volume once a building is open.
-const MIN_INTERIOR_BLOCKER = 0.004;
 
 const signColors = { plate: paletteColor(0x4e483d), post: paletteColor(0x6d6352), pole: paletteColor(0x655d51) };
 
@@ -46,14 +39,6 @@ const siteYaw = site => wrapYaw(-site.yaw);
 export function buildingStyle(building) {
   const style = building.modular.style;
   return { style, palette: { ...buildingFinishes[style], ...masonryTints[style][building.variant] } };
-}
-
-// A small positive id from the building's centre, exact in a float32. The renderer and the
-// collider match shells and stand-in boxes to opened buildings by it.
-export function buildingId(center) {
-  const x = Math.round(center.x * 4) & 0xfff;
-  const z = Math.round(center.z * 4) & 0xfff;
-  return (x << 12 | z) + 1;
 }
 
 // Everything about the building's envelope that the facade box and the collider share.
@@ -155,7 +140,7 @@ export function buildingBlockers(out, entry, seed, world) {
   const yaw = siteYaw(site);
   const shape = buildingEnvelope(building);
   pushBlocker(out, center.x, shape.base, center.z, shape.top - shape.base + shape.rise,
-    shape.outerWidth / 2, shape.outerLength / 2, yaw, 0, buildingId(center));
+    shape.outerWidth / 2, shape.outerLength / 2, yaw);
   for (const part of outerParts(building, shape)) {
     if (!part.solid || part.width * part.height * part.length < MIN_BLOCKER_MASS) continue;
     const at = sitePoint(site, part.x, part.z);
@@ -172,84 +157,121 @@ export function buildingBlockers(out, entry, seed, world) {
   }
 }
 
-// The modular parts that stand clear of the facade box: a flat roof's parapet and the walls'
-// windows are drawn by the facade shader, a gable's stepped end walls by the prism.
-export function outerParts(building, shape = buildingEnvelope(building)) {
-  const outside = outerTest(building, shape);
-  return roadsideModularParts(building).filter(outside);
-}
-
-// The parts an open building adds to its outer parts: walls with their openings, floors,
-// stairs, frames and furniture. Glass is left out so that windows can be seen through.
-export function innerParts(building, shape = buildingEnvelope(building)) {
-  const outside = outerTest(building, shape);
-  return roadsideModularParts(building).filter(part => part.visible && part.finish !== 'glass' && !outside(part));
-}
-
-function outerTest(building, shape) {
+// How the walls bound a building in site coordinates: the outer box that the facade shader
+// paints (grown by WALL_REACH) and the room volume inside the walls, floor to roof.
+function wallBounds(building, shape) {
   const { along, depth, width, length, y } = building;
-  const left = along - width / 2 - WALL / 2 - WALL_REACH;
-  const right = along + width / 2 + WALL / 2 + WALL_REACH;
-  const front = depth - length / 2 - WALL / 2 - WALL_REACH;
-  const back = depth + length / 2 + WALL / 2 + WALL_REACH;
-  const roofLine = y + shape.roof;
-  return part => {
-    if (part.interior || !part.visible) return false;
-    if (!(part.solid || part.finish === 'metal' || part.width * part.height * part.length >= MIN_LOOSE_MASS)) return false;
-    const halfX = part.width / 2;
-    const halfZ = part.length / 2;
-    const within = part.x - halfX > left && part.x + halfX < right && part.z - halfZ > front && part.z + halfZ < back;
-    const top = part.y + part.height / 2;
-    if (within && top <= shape.top + 0.01) return false;
-    // The prism stands in for the gable's stepped end walls, so only its slopes remain.
-    if (shape.gabled && within && part.finish === 'wall' && part.y > roofLine) return false;
-    return true;
+  return {
+    left: along - width / 2 - WALL / 2 - WALL_REACH,
+    right: along + width / 2 + WALL / 2 + WALL_REACH,
+    front: depth - length / 2 - WALL / 2 - WALL_REACH,
+    back: depth + length / 2 + WALL / 2 + WALL_REACH,
+    top: shape.top,
+    roofLine: y + shape.roof,
+    gabled: shape.gabled,
+    room: {
+      x0: along - width / 2 + WALL / 2, x1: along + width / 2 - WALL / 2,
+      z0: depth - length / 2 + WALL / 2, z1: depth + length / 2 - WALL / 2,
+      y0: y - 0.01, y1: y + shape.roof,
+    },
   };
 }
 
-// The buildings to open around the camera at (x, y, z), nearest first: those whose walls and
-// roof are within OPEN_DISTANCE, at most OPEN_LIMIT.
-export function buildingsToOpen(world, seed, x, y, z) {
-  const reach = OPEN_DISTANCE + 30;
-  const found = buildingsNear(world, seed, { x: x - reach, z: z - reach, size: 2 * reach })
-    .map(entry => {
-      const { width, length } = entry.building;
-      const beside = Math.hypot(entry.center.x - x, entry.center.z - z) - Math.hypot(width, length) / 2;
-      const gap = Math.max(beside, y - buildingEnvelope(entry.building).top);
-      return { entry, gap };
-    })
-    .filter(({ gap }) => gap <= OPEN_DISTANCE)
-    .sort((a, b) => a.gap - b.gap)
-    .slice(0, OPEN_LIMIT);
-  return found.map(({ entry }) => entry);
+const mass = part => part.width * part.height * part.length;
+
+// Whether the closed model (facade box and gable prism) already stands in for the part.
+function insideShell(part, bounds) {
+  const halfX = part.width / 2;
+  const halfZ = part.length / 2;
+  const within = part.x - halfX > bounds.left && part.x + halfX < bounds.right
+    && part.z - halfZ > bounds.front && part.z + halfZ < bounds.back;
+  if (!within) return false;
+  if (part.y + part.height / 2 <= bounds.top + 0.01) return true;
+  // The prism stands in for the gable's stepped end walls, so only its slopes remain.
+  return bounds.gabled && part.finish === 'wall' && part.y > bounds.roofLine;
 }
 
-// An open building's inner parts as prop records.
-export function interiorProps(out, entry) {
+// Parts drawn with the closed model at every detailed distance: outside the walls, and big
+// enough to read. Small loose parts (vigas, ladders, trim) wait for the open model.
+function drawnOutside(part, bounds) {
+  if (part.interior || !part.visible) return false;
+  if (!(part.solid || part.finish === 'metal' || mass(part) >= MIN_LOOSE_MASS)) return false;
+  return !insideShell(part, bounds);
+}
+
+// The modular parts that stand clear of the facade box: a flat roof's parapet and the walls'
+// windows are drawn by the facade shader, a gable's stepped end walls by the prism.
+export function outerParts(building, shape = buildingEnvelope(building)) {
+  const bounds = wallBounds(building, shape);
+  return roadsideModularParts(building).filter(part => drawnOutside(part, bounds));
+}
+
+// Outer parts that the closed model also gives a collider.
+function outerBlocker(part, bounds) {
+  return part.solid && mass(part) >= MIN_BLOCKER_MASS && drawnOutside(part, bounds);
+}
+
+// Which faces of a part look into the rooms, as bits in the prop shader's face order
+// (-z, +x, +z, -x, top, bottom). A point just off each face is tested against the room
+// volume; a pitched part (a stair flight, a rail) takes its centre's answer for every face.
+export function indoorFaces(part, room) {
+  const inside = (x, y, z) => x > room.x0 && x < room.x1 && z > room.z0 && z < room.z1 && y > room.y0 && y < room.y1;
+  if (part.pitch) return inside(part.x, part.y, part.z) ? 0b111111 : 0;
+  const off = 0.05;
+  const hx = part.width / 2 + off;
+  const hy = part.height / 2 + off;
+  const hz = part.length / 2 + off;
+  const probes = [[0, 0, -hz], [hx, 0, 0], [0, 0, hz], [-hx, 0, 0], [0, hy, 0], [0, -hy, 0]];
+  return probes.reduce((mask, [dx, dy, dz], face) =>
+    mask | (inside(part.x + dx, part.y + dy, part.z + dz) ? 1 << face : 0), 0);
+}
+
+// The open model of a building, for a camera close enough to look inside or to enter: the
+// shared plan's walls around real openings, window frames, sills and boards (no glass), floors, stairs and furniture
+// replace the facade box and the gable prism, whose records the renderer then skips (they
+// are found by the building's centre). The outer parts, signs and forecourt stay with the
+// tile. Blockers follow the same split: every solid part the tile does not already carry,
+// including the plan's invisible stair ramps and rails, which make the floors reachable.
+export function buildingInterior(entry) {
   const { site, building } = entry;
   const yaw = siteYaw(site);
   const { style, palette } = buildingStyle(building);
-  for (const part of innerParts(building)) {
+  const bounds = wallBounds(building, buildingEnvelope(building));
+  const props = [];
+  const blockers = [];
+  for (const part of roadsideModularParts(building)) {
     const at = sitePoint(site, part.x, part.z);
+    const base = part.y - part.height / 2;
+    if (part.solid && !outerBlocker(part, bounds)) {
+      pushBlocker(blockers, at.x, base, at.z, part.height, part.width / 2, part.length / 2, yaw, part.pitch || 0);
+    }
+    // Window glass is left out, so you can look into a building and out through the far side.
+    if (!part.visible || part.finish === 'glass' || drawnOutside(part, bounds)) continue;
     const wall = part.finish === 'wall' || part.finish === 'accent';
-    pushBox(out, {
-      x: at.x, y: part.y - part.height / 2, z: at.z, width: part.width, height: part.height, length: part.length, yaw,
+    pushBox(props, {
+      x: at.x, y: base, z: at.z, width: part.width, height: part.height, length: part.length, yaw,
       color: paletteColor(palette[part.finish] ?? palette.wall),
-      code: surfaceCode(SURFACE.BOX, wall ? style : 'none'), a: part.pitch || 0,
+      code: surfaceCode(SURFACE.BOX, wall ? style : 'none'), a: part.pitch || 0, b: indoorFaces(part, bounds.room),
     });
   }
+  return { props, blockers };
 }
 
-// An open building's solid parts, invisible ones included: the stair ramps and the rails
-// that keep feet out of the stairwell.
-export function interiorBlockers(out, entry) {
-  const { site, building } = entry;
-  const yaw = siteYaw(site);
-  for (const part of roadsideModularParts(building)) {
-    if (!part.solid || part.width * part.height * part.length < MIN_INTERIOR_BLOCKER) continue;
-    const at = sitePoint(site, part.x, part.z);
-    pushBlocker(out, at.x, part.y - part.height / 2, at.z, part.height, part.width / 2, part.length / 2, yaw, part.pitch || 0);
+// The open-model entry for a building centre, as a tile's building list names it.
+export function buildingAt(world, seed, x, z) {
+  let best = null;
+  for (const entry of buildingsNear(world, seed, { x: x - 1, z: z - 1, size: 2 })) {
+    const gap = Math.hypot(entry.center.x - x, entry.center.z - z);
+    if (gap < 0.05 && (!best || gap < best.gap)) best = { entry, gap };
   }
+  return best?.entry ?? null;
+}
+
+// A tile's footprint entry for the building (FOOTPRINT_WORDS).
+export function buildingFootprint(out, entry) {
+  const shape = buildingEnvelope(entry.building);
+  out.push(Math.fround(entry.center.x), Math.fround(entry.center.z),
+    Math.hypot(shape.outerWidth, shape.outerLength) / 2, shape.top + shape.rise);
 }
 
 // The rooftop board, or a sign on the wall or false front, as the original places them.

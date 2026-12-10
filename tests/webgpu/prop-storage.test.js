@@ -40,7 +40,8 @@ test('pressure evicts inactive pages and leaves the visible-count cap unchanged'
   assert.deepEqual(cache.prepare([{tile:b,count:64}], batches), { batchCount: 1, types: 1 << 3 });
   assert.equal(cache.tiles.has(a.layer), false);
   assert.equal(cache.prepare([{tile:a,count:1},{tile:b,count:65}], batches), null);
-  const many = Array.from({length: 80}, (_, i) => tile(i, 129));
+  // More tiles than the cap holds, whatever PROP_LIMIT is.
+  const many = Array.from({length: Math.ceil(PROP_LIMIT / 129) + 2}, (_, i) => tile(i, 129));
   const selected = selectPropTiles(many);
   assert.equal(selected.count, PROP_LIMIT);
   assert.ok(selected.selected.at(-1).count < 129);

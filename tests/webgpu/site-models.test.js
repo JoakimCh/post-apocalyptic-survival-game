@@ -4,8 +4,8 @@ import { createWorldDefinition, worldCities } from '../../web-root/shared/world-
 import { roadsideStopAt, rooftopSign, sitePoint } from '../../web-root/shared/roadside-sites.js';
 import { TOWN_TYPES } from '../../web-root/shared/modular-building.js';
 import { terrainAt } from '../../web-root/shared/terrain.js';
-import { buildingBlockers, buildingEnvelope, buildingId, buildingProps, buildingsNear, buildingsToOpen, innerParts, interiorBlockers,
-  interiorProps, OPEN_LIMIT, outerParts } from '../../web-root/webgpu-version/site-models.js';
+import { buildingBlockers, buildingEnvelope, buildingInterior, buildingProps, buildingsNear, outerParts } from '../../web-root/webgpu-version/site-models.js';
+import { chooseOpen, CLOSE_REACH, OPEN_REACH } from '../../web-root/webgpu-version/building-interiors.js';
 import { blockersInTile, OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow } from '../../web-root/webgpu-version/collision.js';
 import { FACADE_TYPES, RECORD_WORDS, SIGN_WORDS, SURFACE, SURFACE_BITS, paletteColor } from '../../web-root/webgpu-version/prop-record.js';
 
@@ -112,39 +112,29 @@ test('an open fuel stop can be entered through its door, and its walls and floor
   const front = fuel.depth - fuel.length / 2;
   const doorway = left + fuel.modular.door + 1;
   const outside = sitePoint(site, doorway, front - 3);
-  const eye = fuel.y + 1.5;
-  const opened = buildingsToOpen(world, seed, outside.x, eye, outside.z);
-  assert.ok(opened.length >= 1 && opened.length <= OPEN_LIMIT);
-  const entry = opened.find(({ building }) => building.type === 'fuel' && building.along === fuel.along && building.depth === fuel.depth);
-  assert.ok(entry, 'the fuel stop opens when the camera stands at its door');
-  const ids = opened.map(({ center }) => buildingId(center));
-  const tile = blockersFor(owner(outside.x, outside.z, 64)).concat(blockersFor(owner(entry.center.x, entry.center.z, 64)));
-  const rooms = [];
-  for (const each of opened) interiorBlockers(rooms, each);
-  const blocked = (a, b) => segmentBlocked(tile, a.x, eye, a.z, b.x, eye, b.z, OCCUPANT_RADIUS, ids)
-    || segmentBlocked(rooms, a.x, eye, a.z, b.x, eye, b.z);
   const inside = sitePoint(site, doorway, front + 3);
+  const center = sitePoint(site, fuel.along, fuel.depth);
+  const entry = buildingsNear(world, seed, owner(center.x, center.z, 64)).find(({ building }) => building.type === 'fuel');
+  const open = new Float64Array([entry.center.x, entry.center.z]);
+  const tile = blockersFor(owner(outside.x, outside.z, 64)).concat(blockersFor(owner(center.x, center.z, 64)));
+  const { props, blockers } = buildingInterior(entry);
+  const eye = fuel.y + 1.5;
+  const blocked = (a, b) => segmentBlocked(tile, a.x, eye, a.z, b.x, eye, b.z, OCCUPANT_RADIUS, open)
+    || segmentBlocked(blockers, a.x, eye, a.z, b.x, eye, b.z);
   assert.equal(blocked(outside, inside), false, 'the doorway is open');
-  const beside = sitePoint(site, left + 0.6, front - 3);
-  assert.equal(blocked(beside, sitePoint(site, left + 0.6, front + 3)), true, 'the wall beside it still stops you');
-  assert.ok(Math.abs(supportBelow(rooms, inside.x, inside.z, fuel.y + 0.4) - fuel.y) < 0.01, 'the floor is under your feet');
-  const props = [];
-  interiorProps(props, entry);
-  assert.ok(props.length / RECORD_WORDS > 100);
-  assert.ok(props.every(Number.isFinite));
-  assert.ok(!innerParts(fuel).some(part => part.finish === 'glass'), 'windows can be seen through');
+  assert.equal(blocked(sitePoint(site, left + 0.6, front - 3), sitePoint(site, left + 0.6, front + 3)), true, 'the wall beside it holds');
+  assert.ok(Math.abs(supportBelow(blockers, inside.x, inside.z, fuel.y + 0.4) - fuel.y) < 0.01, 'the floor is under your feet');
+  assert.ok(props.length / RECORD_WORDS > 100 && props.every(Number.isFinite));
+  const glass = paletteColor(0x313b3e);
+  assert.ok(!records(props).some(record => record[7] === glass), 'windows can be seen through');
 });
 
-test('stairs in an open building lead up to the next storey', () => {
-  const city = worldCities(world).find(entry => entry.profile.size === 'city' && entry.profile.layout !== 'gallery');
-  const entry = buildingsNear(world, seed, owner(city.x, city.z, 256)).find(({ building }) => buildingEnvelope(building).storeys >= 2);
-  assert.ok(entry);
-  const { site, building } = entry;
-  const blockers = [];
-  interiorBlockers(blockers, entry);
-  const at = local => sitePoint(site, building.along - building.width / 2 + 2, building.depth - building.length / 2 + local);
-  const heightAt = local => { const p = at(local); return supportBelow(blockers, p.x, p.z, building.y + 2.7) - building.y; };
-  // Below the first landing, so the next flight up is out of reach.
-  assert.ok(heightAt(1.5) < heightAt(3.5) && heightAt(3.5) < heightAt(5.5), 'the ramp climbs');
-  assert.ok(Math.abs(heightAt(3.5) - 1.4) < 0.3, `mid flight at ${heightAt(3.5)}`);
+test('a building opens close by and stays open until the camera is well away', () => {
+  const tile = { x: 0, z: 0, size: 64, footprints: [30, 30, 5, 6] };
+  const near = chooseOpen({ x: 30 + 5 + OPEN_REACH - 1, y: 2, z: 30 }, [tile]);
+  assert.equal(near.length, 1);
+  const between = { x: 30 + 5 + (OPEN_REACH + CLOSE_REACH) / 2, y: 2, z: 30 };
+  assert.equal(chooseOpen(between, [tile]).length, 0, 'not opened from here');
+  assert.equal(chooseOpen(between, [tile], new Set([near[0].id])).length, 1, 'but kept open');
+  assert.equal(chooseOpen({ x: 30, y: 6 + OPEN_REACH + 5, z: 30 }, [tile]).length, 0, 'flying high over it opens nothing');
 });

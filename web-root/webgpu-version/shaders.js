@@ -1,9 +1,10 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-43-open-buildings';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-43-open-buildings';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-43-open-buildings';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-43-open-buildings';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-43-open-buildings';
-import { buildingShading } from './building-shading.js?v=native-43-open-buildings';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-44-open-buildings';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-44-open-buildings';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-44-open-buildings';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-44-open-buildings';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-44-open-buildings';
+import { MAX_OPEN } from './building-interiors.js?v=native-44-open-buildings';
+import { buildingShading } from './building-shading.js?v=native-44-open-buildings';
 
 const camera = /* wgsl */ `
 struct View {
@@ -18,8 +19,8 @@ struct View {
   quality: vec4f,
   mountainWindow: vec4f,
   surfaceQuality: vec4f,
-  // Centres (x, z) of the buildings drawn from their real parts (renderer.js setRooms).
-  opened: array<vec4f, 2>,
+  // Centres of the open buildings, two per vec4; unused slots lie far away.
+  open: array<vec4f, ${MAX_OPEN / 2}>,
 }
 @group(0) @binding(0) var<uniform> view: View;
 fn project(world: vec3f) -> vec4f {
@@ -463,12 +464,21 @@ struct Prop {
 const propLimit = ${PROP_LIMIT}u;
 const angleStride = ${ANGLE_STRIDE}.0;
 const ruinFlag = ${RUIN_FLAG}u;
+const SURFACE_BOX = ${SURFACE.BOX}u;
+const SURFACE_FACADE = ${SURFACE.FACADE}u;
+const SURFACE_GABLE = ${SURFACE.GABLE}u;
+const SURFACE_SIGN = ${SURFACE.SIGN}u;
+const SURFACE_MASK = ${(1 << SURFACE_BITS) - 1}u;
 fn kind(p: Prop) -> u32 {
   return u32(p.shape.z / angleStride);
 }
 // Zero for plants, rocks and ruins, which the vertex shader shapes from their kind.
 fn surfaceOf(p: Prop) -> u32 {
-  return u32(p.detail.x) & ${(1 << SURFACE_BITS) - 1}u;
+  return u32(p.detail.x) & SURFACE_MASK;
+}
+// A plain box's faces that look into a building's rooms, one bit per face (site-models.js).
+fn indoorFace(p: Prop, face: u32) -> bool {
+  return surfaceOf(p) == SURFACE_BOX && ((u32(p.detail.z) >> face) & 1u) != 0u;
 }
 fn rotation(p: Prop) -> mat2x2f {
   let a = p.shape.z - f32(kind(p)) * angleStride;
@@ -506,6 +516,11 @@ struct PropOut {
   @location(4) @interpolate(flat) dims: vec4f,
   // The record's detail y as a number (a facade's foundation depth).
   @location(5) @interpolate(flat) value: f32,
+}
+// Rooms get no direct sun, only the daylight through the openings: brighter on floors than
+// on ceilings.
+fn indoorIllumination(up: f32) -> f32 {
+  return 0.12 + view.sun.w * (0.20 + 0.06 * up);
 }
 fn plantOut(position: vec4f, color: vec3f) -> PropOut {
   return PropOut(position, color, vec2f(0.0), vec3f(0.0), vec4u(0u), vec4f(0.0), 0.0);
@@ -590,7 +605,8 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
   var out: PropOut;
   out.position = project(world);
   out.color = rgb(u32(p.shape.w));
-  out.light = vec2f(illumination(vec3f(nxz.x, normal.y, nxz.y)), distanceFog(length(world - view.eye.xyz)));
+  let lit = select(illumination(vec3f(nxz.x, normal.y, nxz.y)), indoorIllumination(normal.y), indoorFace(p, face));
+  out.light = vec2f(lit, distanceFog(length(world - view.eye.xyz)));
   out.local = local;
   out.tag = vec4u(u32(p.detail.x), face, u32(max(p.detail.y, 0.0)), u32(p.detail.w));
   out.dims = vec4f(half, height, p.detail.z);
@@ -621,7 +637,8 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
     let span = select(half.x, half.y, sides) * 2.0;
     let uv = vec2f(along / span + 0.5, in.local.y / in.dims.z);
     albedo = select(rgb(in.tag.z), signAlbedo(uv, vec2f(span, in.dims.z), fields & 15u, in.color), painted);
-  } else if (face < 4u) {
+  } else if (face < 4u && ((u32(in.dims.w) >> face) & 1u) == 0u) {
+    // Masonry outside; the faces of a room are plastered.
     albedo = in.color * wallTone(style, along, in.local.y, footprint);
   }
   return displayColor(mix(albedo * in.light.x, view.horizon.rgb, in.light.y));
@@ -698,19 +715,19 @@ export const propsCull = camera + propData + /* wgsl */ `
 struct Draw { vertices: u32, instances: atomic<u32>, firstVertex: u32, firstInstance: u32 }
 @group(1) @binding(2) var<storage, read_write> draw: array<Draw>;
 @group(1) @binding(3) var<storage, read> propPages: array<vec2u>;
-// An open building's facade shell and gable give way to its real parts.
-fn openedShell(p: Prop) -> bool {
+// The closed shell (facade box and gable prism) of a building that is drawn open.
+fn openShell(p: Prop) -> bool {
   let surface = surfaceOf(p);
-  if (surface != ${SURFACE.FACADE}u && surface != ${SURFACE.GABLE}u) { return false; }
-  for (var i = 0u; i < 2u; i++) {
-    let o = view.opened[i];
-    if (all(abs(p.root.xz - o.xy) < vec2f(0.01)) || all(abs(p.root.xz - o.zw) < vec2f(0.01))) { return true; }
+  if (surface != SURFACE_FACADE && surface != SURFACE_GABLE) { return false; }
+  for (var i = 0u; i < ${MAX_OPEN / 2}u; i++) {
+    let pair = view.open[i];
+    if (all(abs(p.root.xz - pair.xy) < vec2f(0.01)) || all(abs(p.root.xz - pair.zw) < vec2f(0.01))) { return true; }
   }
   return false;
 }
 fn cullProp(index: u32) {
   let p = props[index];
-  if (openedShell(p)) { return; }
+  if (openShell(p)) { return; }
   let center = p.root.xyz + vec3f(0, p.root.w * 0.5, 0);
   let rel = center - view.eye.xyz;
   let radius = length(vec3f(p.shape.x, p.root.w * 0.5, p.shape.y));

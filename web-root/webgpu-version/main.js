@@ -1,17 +1,19 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-43-open-buildings';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-43-open-buildings';
-import { RefinementMotion } from './refinement-motion.js?v=native-43-open-buildings';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-43-open-buildings';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-43-open-buildings';
-import { TerrainMorph } from './terrain-morph.js?v=native-43-open-buildings';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-43-open-buildings';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-43-open-buildings';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-43-open-buildings';
-import { EYE_HEIGHT, STEP_HEIGHT, TerrainStream } from './stream.js?v=native-43-open-buildings';
-import { HorizonStream } from './horizon.js?v=native-43-open-buildings';
-import { flightSpeed, setupInput } from './input.js?v=native-43-open-buildings';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-44-open-buildings';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-44-open-buildings';
+import { RefinementMotion } from './refinement-motion.js?v=native-44-open-buildings';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-44-open-buildings';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-44-open-buildings';
+import { TerrainMorph } from './terrain-morph.js?v=native-44-open-buildings';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-44-open-buildings';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-44-open-buildings';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-44-open-buildings';
+import { TerrainStream } from './stream.js?v=native-44-open-buildings';
+import { HorizonStream } from './horizon.js?v=native-44-open-buildings';
+import { setupInput } from './input.js?v=native-44-open-buildings';
+import { BuildingInteriors } from './building-interiors.js?v=native-44-open-buildings';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-44-open-buildings';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-2';
-import { gpuTimingReport } from './gpu-fence.js?v=native-43-open-buildings';
+import { gpuTimingReport } from './gpu-fence.js?v=native-44-open-buildings';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -176,6 +178,7 @@ const refinementMotion = new RefinementMotion();
 const pollInput = setupInput(canvas, $('stick'), $('rise'), $('sink'));
 let flying = true;
 let flightGround = null;
+const walker = { fall: 0 };
 let reachedGround = params.has('y');
 let initialized = false;
 let metadata;
@@ -191,6 +194,7 @@ const move = (x, z, yaw = 0.4, pitch = -0.20) => {
 
 function toggleWalk() {
   flying = !flying;
+  walker.fall = 0;
   $('walk').textContent = flying ? 'Walk' : 'Fly';
 }
 $('walk').addEventListener('click', () => {
@@ -291,7 +295,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-43-open-buildings', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-44-open-buildings', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -300,8 +304,10 @@ try {
     worker.postMessage(seed);
   }
   // `buildings=0` (or the older `shop=0`) takes a baseline without roadside stops and towns.
-  const stream = new TerrainStream(renderer, seed, setError, undefined, ribbon,
-    params.get('buildings') !== '0' && params.get('shop') !== '0');
+  const buildingsShown = params.get('buildings') !== '0' && params.get('shop') !== '0';
+  const stream = new TerrainStream(renderer, seed, setError, undefined, ribbon, buildingsShown);
+  const interiors = new BuildingInteriors(seed, setError, buildingsShown);
+  stream.interiors = interiors;
   const horizon = new HorizonStream(seed, renderer.uploadHorizon, preserveHorizonLowlands);
   const terrainMorph = new TerrainMorph();
   let previousTime = 0;
@@ -355,11 +361,10 @@ try {
       if (moveInput.toggle) toggleWalk();
       view.yaw -= moveInput.lookX * 0.004 + moveInput.padX * dt * 2.2;
       view.pitch = Math.max(-1.45, Math.min(1.45, view.pitch - moveInput.lookY * 0.004 - moveInput.padY * dt * 2));
-      // Flying slows down near the floor under the camera (terrain, a roof or a storey), so
-      // doorways and rooms are easy to reach, and speeds up with height.
-      const floor = flightGround === null ? null : stream.floorAt(view.x, view.z, view.y - STEP_HEIGHT, flightGround);
-      const flyingSpeed = flightSpeed(floor === null ? 100 : view.y - floor) * (moveInput.fast ? 3 : 1);
-      const speed = (flying ? flyingSpeed : (moveInput.fast ? 9 : 5)) * dt;
+      // Flying slows down near the ground, a roof or a floor, so a doorway is easy to line up.
+      const below = flying ? stream.supportAt(view.x, view.z, view.y) ?? flightGround : null;
+      const speed = (flying ? flightSpeed(below === null ? Infinity : view.y - below, moveInput.fast)
+        : (moveInput.fast ? WALK_FAST : WALK_SPEED)) * dt;
       const { x: dx, z: dz } = moveInput;
       const length = Math.max(1, Math.hypot(dx, dz));
       const basis = cameraBasis(view.yaw, 0);
@@ -371,9 +376,8 @@ try {
         if (nextX === view.x || stream.pathClear(view.x, view.y, view.z, nextX, view.y, view.z)) view.x = nextX;
         if (nextZ === view.z || stream.pathClear(view.x, view.y, view.z, view.x, view.y, nextZ)) view.z = nextZ;
         if (nextY === view.y || stream.pathClear(view.x, view.y, view.z, view.x, nextY, view.z)) view.y = nextY;
-      } else {
-        if (stream.canWalk(nextX, view.z, view.y)) view.x = nextX;
-        if (stream.canWalk(view.x, nextZ, view.y)) view.z = nextZ;
+      } else if (reachedGround) {
+        walkStep(walker, stream, view, nextX, nextZ, dt);
       }
     }
 
@@ -393,6 +397,7 @@ try {
     }
     const streamStart = tracing ? performance.now() : 0;
     const plan = stream.update(look, options.distance, options.lodDistances, capture?.kind !== 'still', refinementPriority);
+    interiors.update(view, plan.shown);
     const streamMs = tracing ? performance.now() - streamStart : 0;
     const transitions = terrainMorph.update(plan, now / 1000, options.lodSmooth === 'on');
     const underfoot = stream.tileAt(view.x, view.z);
@@ -408,10 +413,10 @@ try {
           view.y = Math.max(view.y, ground + capture.route.clearance);
         }
       } else if (!capture) {
+        // The walker stands on terrain and structures (walkStep); the camera stays above the terrain.
         if (!reachedGround) view.y = ground + (flying ? 48 : EYE_HEIGHT);
-        // The walker stands on the terrain or on a floor, stair or step within reach of its feet.
-        const floor = stream.floorAt(view.x, view.z, view.y - EYE_HEIGHT, ground);
-        view.y = flying ? Math.max(view.y, floor + EYE_HEIGHT) : floor + EYE_HEIGHT;
+        // Inside a building the floors hold the camera, not a hillside under the foundation.
+        else if (flying && !stream.insideBuilding(view.x, view.z)) view.y = Math.max(view.y, ground + 1.8);
       } else if (!reachedGround) {
         view.y = ground + (flying ? 48 : EYE_HEIGHT);
         capture.previous.y = view.y;
@@ -424,7 +429,7 @@ try {
     let metrics;
     try {
       const timingToken = capture?.run?.flightStarted != null ? capture.started : undefined;
-      metrics = renderer.render(view, renderOptions, plan, now / 1000, mountainWindow, transitions, timingToken, holdForGpu);
+      metrics = renderer.render(view, renderOptions, plan, now / 1000, mountainWindow, transitions, timingToken, holdForGpu, interiors.open);
       gpuWait = metrics.gpuWait?.then(ms => {
         if (ms != null && capture) capture.gpuWait.push(ms);
         return ms;

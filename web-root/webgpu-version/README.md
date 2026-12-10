@@ -13,7 +13,7 @@ Each building is a handful of instances in the existing prop batch instead of hu
 - **Signs** painted from a small 5×7 font on the original faces (`FUEL`, `MOTEL`, …).
 - Within 256 m tiles, the parts that stand outside the walls: the fuel canopy, pumps and posts, roof pieces, aerials and the roadside marker.
 
-**Going inside.** The four nearest buildings within 28 m are opened: the worker builds them from the original's full part list (walls around every opening, floors, stairs, frames, furniture) into one extra resident prop group, and the cull drops their facade shells and gables in the same frame. Window glass is left out so you can look through a building and out the other side. Opened buildings collide with their real walls, so the flying camera fits through doors and windows, and the walker stands on floors, steps and stair ramps (`collision.js` `supportBelow`) and is stopped between knee and eye height. Inside a building's footprint the terrain no longer lifts the camera. A city street with four open buildings adds up to about 3,900 instances.
+**Going inside.** Buildings within 18 m of the camera open, and stay open until 30 m (at most six, `building-interiors.js`). A worker of their own builds them from the original's full part list: walls around every opening, frames, sills, boards, floors, stairs and furniture. Window glass is left out so that you can look through a building and out the other side. The renderer swaps a building in only once its parts have arrived, and the cull drops its facade shell and gable in the same frame. Faces that look into a room get no direct sun and plain plaster. Open buildings collide with their real walls, so the flying camera fits through doors and windows. The walker (`movement.js`) stands on floors, steps and stair ramps, climbs to the upper storeys and falls from ledges. Inside an open building the terrain no longer lifts the camera, because a hillside can rise above a floor cut into it.
 
 Building records share one layout (`prop-record.js`): 12 words from the worker, 16 on the GPU. Palette colours are squared there because the renderer stores linear colour. The flying camera and the walker stop at oriented, pitched blocker boxes (`collision.js`): the building body, the solid outer parts and the forecourt. Add `buildings=0` to the query for a baseline without buildings (`shop=0` still works).
 
@@ -25,9 +25,9 @@ terrain stream, controls, render pipelines, and qualitative art choices.
   benchmarks. The browser saves changes to graphics settings. Settings
   specified in a shared view take precedence when you open that link.
   Fly or walk with keyboard, touch, or gamepad. Flying speed follows the
-  height above the floor under the camera: 4 m/s at the floor (walking pace,
-  for doorways and rooms), 64 m/s at 100 m and 250 m/s from about 800 m. Fast
-  triples it. The walker follows the terrain and building floors and stairs.
+  height above the terrain, roof or floor below: 2.5 m/s at the floor, the
+  old 62 m/s from about 48 m, and up to 250 m/s from about 800 m. Fast
+  multiplies it by 3.4. The walker stands on terrain and building floors.
 - **Benchmark flight** defaults to **River valley flight v1**, a 12-second,
   2.56 km run heading west over the river valley at a fixed altitude on seed
   20261201. **Mosaic flight v1** is available from the route selector for
