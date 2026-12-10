@@ -1,7 +1,7 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-74-capture';
-import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-74-capture';
-import { RUIN_FLAG } from './prop-meshes.js?v=native-74-capture';
-import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-74-capture';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-75-timeline';
+import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-75-timeline';
+import { RUIN_FLAG } from './prop-meshes.js?v=native-75-timeline';
+import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-75-timeline';
 
 const QUERY_SIZES = [...LOD_TILE_SIZES, ROOT].toSorted((a, b) => a - b);
 
@@ -34,7 +34,7 @@ export class TerrainStream {
     // Open buildings (building-interiors.js) replace their shells' blockers with their parts.
     this.interiors = NO_OPEN;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-74-capture', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-75-timeline', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -46,6 +46,10 @@ export class TerrainStream {
         this.pending.delete(slot.key);
         slot.key = null;
         if (data.type === 'tile') {
+          // How long the workers spend on tiles, and how long a tile waits from request to arrival.
+          this.built = (this.built ?? 0) + 1;
+          this.buildMs = (this.buildMs ?? 0) + (data.buildMs ?? 0);
+          this.roundTripMs = (this.roundTripMs ?? 0) + performance.now() - slot.sent;
           this.inbox.push(data);
           this.inboxKeys.add(data.key);
           this.dirty = true;
@@ -154,6 +158,7 @@ export class TerrainStream {
       if (this.pending.has(next.key) || this.inboxKeys.has(next.key) || (this.errors.get(next.key) ?? 0) >= 2) continue;
       this.pending.add(next.key);
       slot.key = next.key;
+      slot.sent = performance.now();
       slot.worker.postMessage({ type: 'tile', tile: next });
       return;
     }

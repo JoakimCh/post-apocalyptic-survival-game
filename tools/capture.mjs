@@ -432,13 +432,15 @@ try {
           if (error.fatal) throw error;
           errors.push(error.message);
         }
-        if (page !== live?.page) await page?.close();
         report.shots.push({ build: tree.label, view: view.name, file, hud, settled, errors, ...(cpu && { cpu }) });
         // The HUD line when there is one; errors are counted here and listed in capture.json.
         const problems = errors.length ? `${errors.length} error${errors.length > 1 ? 's' : ''}: ${errors[0]}` : '';
-        const settling = view.page !== 'webgpu-version' ? '' : settled === null ? `not settled in ${waitSeconds} s` : `settled in ${settled.toFixed(0)} s`;
+        const timeline = view.page === 'webgpu-version' ? await page?.evaluate(() => window.captureTimeline).catch(() => null) : null;
+        const stages = timeline ? ` (covered ${timeline.covered?.toFixed(0) ?? '-'}, refined ${timeline.refined?.toFixed(0) ?? '-'}, horizon ${timeline.horizon?.toFixed(0) ?? '-'} s; up to ${timeline.peakRefinements} queued; ${timeline.tiles ?? 0} tiles, ${timeline.meanBuild ?? '-'} ms build, ${timeline.meanRoundTrip ?? '-'} ms round trip each)` : '';
+        const settling = view.page !== 'webgpu-version' ? '' : (settled === null ? `not settled in ${waitSeconds} s` : `settled in ${settled.toFixed(0)} s`) + stages;
         console.log(`${tree.label} · ${view.name}: ${[hud, settling, problems].filter(Boolean).join(' · ') || 'ok'}`);
         if (cpu) console.log(formatSummary(cpu));
+        if (page !== live?.page) await page?.close();
       }
       await closeLive();
       if (suite) {

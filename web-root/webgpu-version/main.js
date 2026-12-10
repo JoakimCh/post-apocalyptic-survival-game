@@ -1,30 +1,30 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-74-capture';
-import { Wildlife } from './wildlife.js?v=native-74-capture';
-import { WaterLayer } from './water.js?v=native-74-capture';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-74-capture';
-import { loadRailway } from './railway.js?v=native-74-capture';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-75-timeline';
+import { Wildlife } from './wildlife.js?v=native-75-timeline';
+import { WaterLayer } from './water.js?v=native-75-timeline';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-75-timeline';
+import { loadRailway } from './railway.js?v=native-75-timeline';
 import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-17';
-import { createCarWorld } from './car-world.js?v=native-74-capture';
-import { carRecords, rotate } from './car-model.js?v=native-74-capture';
-import { createCarEffects } from './car-effects.js?v=native-74-capture';
+import { createCarWorld } from './car-world.js?v=native-75-timeline';
+import { carRecords, rotate } from './car-model.js?v=native-75-timeline';
+import { createCarEffects } from './car-effects.js?v=native-75-timeline';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-17';
-import { dogRecords, survivorRecords } from './figures.js?v=native-74-capture';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-74-capture';
-import { RefinementMotion } from './refinement-motion.js?v=native-74-capture';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-74-capture';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-74-capture';
-import { TerrainMorph } from './terrain-morph.js?v=native-74-capture';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-74-capture';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-74-capture';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-74-capture';
-import { TerrainStream } from './stream.js?v=native-74-capture';
-import { HorizonStream } from './horizon.js?v=native-74-capture';
-import { setupInput } from './input.js?v=native-74-capture';
-import { BuildingInteriors } from './building-interiors.js?v=native-74-capture';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-74-capture';
+import { dogRecords, survivorRecords } from './figures.js?v=native-75-timeline';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-75-timeline';
+import { RefinementMotion } from './refinement-motion.js?v=native-75-timeline';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-75-timeline';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-75-timeline';
+import { TerrainMorph } from './terrain-morph.js?v=native-75-timeline';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-75-timeline';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-75-timeline';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-75-timeline';
+import { TerrainStream } from './stream.js?v=native-75-timeline';
+import { HorizonStream } from './horizon.js?v=native-75-timeline';
+import { setupInput } from './input.js?v=native-75-timeline';
+import { BuildingInteriors } from './building-interiors.js?v=native-75-timeline';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-75-timeline';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-17';
-import { gpuTimingReport } from './gpu-fence.js?v=native-74-capture';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-74-capture';
+import { gpuTimingReport } from './gpu-fence.js?v=native-75-timeline';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-75-timeline';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -243,6 +243,7 @@ const move = (x, z, yaw = 0.4, pitch = -0.20) => {
 // The capture tool (tools/capture.mjs) moves between views in one page with this: a pose as in
 // the link (x, y, z, yaw, pitch; without y the camera comes down to eye height) and the hour.
 window.captureMove = pose => {
+  window.captureTimeline = null;
   move(pose.x ?? view.x, pose.z ?? view.z, pose.yaw ?? view.yaw, Math.max(-1.45, Math.min(1.45, pose.pitch ?? view.pitch)));
   if (pose.y != null) {
     view.y = pose.y;
@@ -624,7 +625,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-74-capture', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-75-timeline', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -822,6 +823,22 @@ try {
       begin(suite.next === 'still' ? 'still' : 'flight');
     }
     frameCount++;
+    // When this view's coverage, refinement and horizon were first complete, in seconds since the
+    // page started or the last captureMove (the capture tool reports them).
+    const timeline = window.captureTimeline ??= { since: now };
+    const seconds = (now - timeline.since) / 1000;
+    if (plan.gaps === 0) timeline.covered ??= seconds;
+    if (plan.gaps === 0 && !plan.refinements) timeline.refined ??= seconds;
+    if (options.horizon === 0 || mountainWindow?.distance === options.horizon) timeline.horizon ??= seconds;
+    timeline.peakRefinements = Math.max(timeline.peakRefinements ?? 0, plan.refinements);
+    timeline.built ??= stream.built ?? 0;
+    timeline.tiles = (stream.built ?? 0) - timeline.built;
+    timeline.buildMs ??= stream.buildMs ?? 0;
+    timeline.roundTripMs ??= stream.roundTripMs ?? 0;
+    if (timeline.tiles) {
+      timeline.meanBuild = ((stream.buildMs - timeline.buildMs) / timeline.tiles).toFixed(0);
+      timeline.meanRoundTrip = ((stream.roundTripMs - timeline.roundTripMs) / timeline.tiles).toFixed(0);
+    }
     const horizonStatus = options.horizon === 0 || mountainWindow?.distance === options.horizon ? ''
       : horizon.failed ? ' · horizon unavailable' : ' · loading horizon';
     if (now - hudStart > 500) {

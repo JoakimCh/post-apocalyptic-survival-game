@@ -1,21 +1,21 @@
-import { blockersInTile } from './collision.js?v=native-74-capture';
-import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-74-capture';
-import { railBlockers, railProps } from './rail-models.js?v=native-74-capture';
-import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-74-capture';
+import { blockersInTile } from './collision.js?v=native-75-timeline';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-75-timeline';
+import { railBlockers, railProps } from './rail-models.js?v=native-75-timeline';
+import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-75-timeline';
 import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-17';
 import { railwayAt } from '../shared/railway-layout.js?v=roadside-17';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-74-capture';
-import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-74-capture';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-75-timeline';
+import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-75-timeline';
 import { CHUNK_SIZE, groundColor, terrainAt, randomAt, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-17';
 import { cityLotClearing, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-17';
 import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-17';
 import { PLANT_CELL, PLANT_STRIDE, groundCoverAt, scatterPlants, skeletonsInArea } from '../shared/vegetation-scatter.js?v=roadside-17';
 import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-17';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-74-capture';
-import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-74-capture';
-import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-74-capture';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-75-timeline';
+import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-75-timeline';
+import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-75-timeline';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-74-capture';
+import { inRibbonWindow } from './river-ribbon.js?v=native-75-timeline';
 
 let seed;
 let ribbon;
@@ -214,7 +214,7 @@ function detail(tile, output) {
   return Float32Array.from(output);
 }
 
-function build(t) {
+function build(t, started = performance.now()) {
   const { x, z, size } = t;
   const step = size / GRID;
   const buffer = new ArrayBuffer(STRIDE * STRIDE * 8);
@@ -309,7 +309,7 @@ function build(t) {
       atlas[dst + 2] = packSlopeNormal(heights, col, row, stepWorld);
     }
   }
-  self.postMessage({ type: 'tile', ...t, low, high, buffer, props, farTrees, blockers, footprints, material, atlas },
+  self.postMessage({ type: 'tile', ...t, buildMs: performance.now() - started, low, high, buffer, props, farTrees, blockers, footprints, material, atlas },
     [buffer, props.buffer, farTrees.buffer, blockers.buffer, footprints.buffer, material.buffer, atlas.buffer]);
 }
 
@@ -358,7 +358,8 @@ self.onmessage = ({ data }) => {
     }
   } else {
     try {
-      build(data.tile);
+      const started = performance.now();
+      build(data.tile, started);
     } catch (error) {
       self.postMessage({ type: 'error', key: data.tile.key, message: error.message });
     }
