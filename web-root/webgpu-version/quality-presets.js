@@ -15,12 +15,13 @@ export const QUALITY_PRESETS = Object.freeze({
     roadDetail: '1800', groundTexture: '200', props: 'detailed', propDetail: '140', shadows: 'on',
     openBuildings: '6', openDistance: '18',
   },
-  // The tablet holds 58 FPS in every benchmark here, at 6-10 ms of GPU time a frame. Render
-  // scale is what costs on it; distances and object counts cost little.
+  // The tablet held 58 FPS in every benchmark with 16 open buildings at 36 m, but the city orbit
+  // later dropped to 55 FPS with them (more props, a warm tablet), so 10 at 26 m. Render scale is
+  // what costs on it; distances cost little.
   normal: {
     distance: '3072', horizon: '32000', objects: '512', scale: '1', surface: 'textured', roads: 'detailed',
     roadDetail: '3200', groundTexture: '400', props: 'detailed', propDetail: '320', shadows: 'on',
-    openBuildings: '16', openDistance: '36',
+    openBuildings: '10', openDistance: '26',
   },
   // For stronger devices: on the tablet the city drops to 42-55 FPS.
   better: {

@@ -1,10 +1,10 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-59-fixes';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-59-fixes';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-59-fixes';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-59-fixes';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-59-fixes';
-import { MAX_OPEN } from './building-interiors.js?v=native-59-fixes';
-import { buildingShading } from './building-shading.js?v=native-59-fixes';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-60-tuning';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-60-tuning';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-60-tuning';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-60-tuning';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-60-tuning';
+import { MAX_OPEN } from './building-interiors.js?v=native-60-tuning';
+import { buildingShading } from './building-shading.js?v=native-60-tuning';
 
 const camera = /* wgsl */ `
 struct View {
@@ -394,7 +394,9 @@ fn agedRoad(base: vec3f, ground: vec3f, world: vec2f, along: f32, cross: f32, ro
     if (roll > 0.45) {
       let wander = (roadNoise(vec2f(along * 0.045, stretch)) - 0.5) * 3.2 + (roll - 0.7) * 4.0;
       let seal = line(cross - wander, 0.03 + 0.025 * roadNoise(vec2f(along * 0.3, 5.0)), max(0.02, pixel));
-      road = mix(road, tar, seal * near * (1.0 - smoothstep(0.08, 0.2, pixel)));
+      // In broken runs, not one unbroken line down the lane.
+      let runs = smoothstep(0.4, 0.5, roadNoise(vec2f(along * 0.09, stretch + 7.0)));
+      road = mix(road, tar, seal * runs * near * (1.0 - smoothstep(0.08, 0.2, pixel)));
     }
     // Repair patches: darker, newer rectangles of asphalt.
     let section = floor(along / 27.0);
