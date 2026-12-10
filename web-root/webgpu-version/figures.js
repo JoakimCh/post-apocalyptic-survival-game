@@ -1,4 +1,4 @@
-import { pushBox, wrapYaw } from './prop-record.js?v=native-60-tuning';
+import { pushBox, wrapYaw } from './prop-record.js?v=native-61-wheels';
 
 // The survivor and his dog as native box records, rebuilt each frame (drawn as actors with the
 // car). Colours and joint positions follow the original's survivor-model.js and dog-model.js.

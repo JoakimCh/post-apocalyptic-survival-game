@@ -1,4 +1,4 @@
-import { ANGLE_STRIDE } from './prop-meshes.js?v=native-60-tuning';
+import { ANGLE_STRIDE } from './prop-meshes.js?v=native-61-wheels';
 
 // One prop record, as the worker writes it. The renderer appends four words of tile
 // data (see prop-storage.js), so the GPU reads four vec4s per prop:
@@ -17,7 +17,8 @@ export const GPU_RECORD_WORDS = 16;
 // Every other surface is an oriented box.
 export const SURFACE = Object.freeze({
   NONE: 0,
-  // A plain box. detail: pitch about the box's x axis.
+  // A plain box. detail: pitch about the box's x axis; indoor face mask; and, unstyled, roll
+  // about its z axis (applied first: three.js 'YXZ' order with the native yaw's sign flipped).
   BOX: 1,
   // A modular building's walls, windows and doors, and a flat roof with its parapet.
   // detail: foundation depth, building seed, accent colour.

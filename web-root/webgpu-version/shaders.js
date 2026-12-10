@@ -1,10 +1,10 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-60-tuning';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-60-tuning';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-60-tuning';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-60-tuning';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-60-tuning';
-import { MAX_OPEN } from './building-interiors.js?v=native-60-tuning';
-import { buildingShading } from './building-shading.js?v=native-60-tuning';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-61-wheels';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-61-wheels';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-61-wheels';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-61-wheels';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-61-wheels';
+import { MAX_OPEN } from './building-interiors.js?v=native-61-wheels';
+import { buildingShading } from './building-shading.js?v=native-61-wheels';
 
 const camera = /* wgsl */ `
 struct View {
@@ -697,13 +697,21 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
     // The top edge folds onto the ridge, along x over the middle of the box.
     if (point.y > 0.5) { placed.z = 0.0; }
     if (face == 0u || face == 2u) { normal = normalize(vec3f(0.0, half.y, height * normal.z)); }
-  } else if (surface == SURFACE_BOX && p.detail.y != 0.0) {
-    // Pitched about the box's own x axis, around its centre.
-    let c = cos(p.detail.y);
-    let s = sin(p.detail.y);
-    let centred = placed.y - height * 0.5;
-    placed = vec3f(placed.x, centred * c - placed.z * s + height * 0.5, centred * s + placed.z * c);
-    normal = vec3f(normal.x, normal.y * c - normal.z * s, normal.y * s + normal.z * c);
+  } else if (surface == SURFACE_BOX) {
+    // Rolled about the box's own z axis (unstyled boxes only: the sleepers keep a number
+    // there), then pitched about its x axis, both around its centre.
+    let roll = select(0.0, p.detail.w, ((u32(p.detail.x) >> ${SURFACE_BITS}u) & 7u) == 0u);
+    if (roll != 0.0 || p.detail.y != 0.0) {
+      var centred = vec3f(placed.x, placed.y - height * 0.5, placed.z);
+      let cr = cos(roll);
+      let sr = sin(roll);
+      centred = vec3f(centred.x * cr - centred.y * sr, centred.x * sr + centred.y * cr, centred.z);
+      normal = vec3f(normal.x * cr - normal.y * sr, normal.x * sr + normal.y * cr, normal.z);
+      let c = cos(p.detail.y);
+      let s = sin(p.detail.y);
+      placed = vec3f(centred.x, centred.y * c - centred.z * s + height * 0.5, centred.y * s + centred.z * c);
+      normal = vec3f(normal.x, normal.y * c - normal.z * s, normal.y * s + normal.z * c);
+    }
   }
   let turn = rotation(p);
   let xz = turn * placed.xz;

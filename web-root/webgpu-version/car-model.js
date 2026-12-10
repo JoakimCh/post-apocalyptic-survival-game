@@ -1,10 +1,10 @@
 import { WHEEL_ANCHOR, WHEEL_LAYOUT, WHEEL_RADIUS } from '../shared/car-physics.js?v=roadside-9';
-import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-60-tuning';
+import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-61-wheels';
 
 // The survivor's car as native box records, rebuilt from the physics pose every frame (drawn as
 // actors, renderer.js setActors). After the original's dark car (vehicle-models.js): a low body,
-// glass cabin, bonnet scoop, twin round headlamps and exhausts. Native boxes yaw and pitch but do
-// not roll, so the body keeps level across its width; the wheels sit where the physics puts them.
+// glass cabin, bonnet scoop, twin round headlamps and exhausts. Every part takes the body's full
+// orientation (yaw, pitch and roll); the wheels sit where the physics puts them.
 //
 // Parts are in the model frame: x to the right, y up from the ground at rest, z backwards (the
 // nose at -z), as in shared/car-physics.js. RIDE is the chassis origin's height above the ground
@@ -46,28 +46,56 @@ function rotate(q, v) {
   return [v[0] + w * tx + (y * tz - z * ty), v[1] + w * ty + (z * tx - x * tz), v[2] + w * tz + (x * ty - y * tx)];
 }
 
+function multiply([ax, ay, az, aw], [bx, by, bz, bw]) {
+  return [aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+    aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz];
+}
+const turnY = angle => [0, Math.sin(angle / 2), 0, Math.cos(angle / 2)];
+const turnX = angle => [Math.sin(angle / 2), 0, 0, Math.cos(angle / 2)];
+
+// A quaternion as three.js 'YXZ' Euler angles: the native box turns by roll about its z axis,
+// then pitch about x, then yaw (prop-record.js SURFACE.BOX).
+export function eulerYXZ([x, y, z, w]) {
+  const m13 = 2 * (x * z + w * y), m23 = 2 * (y * z - w * x), m33 = 1 - 2 * (x * x + y * y);
+  const m21 = 2 * (x * y + w * z), m22 = 1 - 2 * (x * x + z * z);
+  const pitch = Math.asin(Math.max(-1, Math.min(1, -m23)));
+  if (Math.abs(m23) < 0.9999999) return { yaw: Math.atan2(m13, m33), pitch, roll: Math.atan2(m21, m22) };
+  const m11 = 1 - 2 * (y * y + z * z), m31 = 2 * (x * z - w * y);
+  return { yaw: Math.atan2(-m31, m11), pitch, roll: 0 };
+}
+
+// A tyre is a dozen-sided prism: six slabs across the wheel, each turned a further 30 degrees,
+// whose overlap is round. The hub is a smaller, wider hexagon in the same way, which shows the
+// spin.
+const TYRE_SLABS = 6;
+const HUB_SLABS = 3;
+const slab = (radius, slabs) => 2 * radius * Math.tan(Math.PI / (2 * slabs));
+
 // Records for the car at its physics pose: position, orientation (a quaternion), and each
 // wheel's suspension length, steering and spin.
 export function carRecords(out, car) {
   const q = car.orientation;
   const p = car.position;
-  const back = rotate(q, [0, 0, 1]);
-  // Three.js yaw and pitch of the body's long axis; the native prop yaw turns the other way.
-  const yaw = Math.atan2(back[0], back[2]);
-  const pitch = Math.asin(Math.max(-1, Math.min(1, -back[1])));
-  const place = (x, y, z, w, h, d, color, partYaw = yaw) => {
+  const place = (x, y, z, w, h, d, color, turn = q) => {
     const c = rotate(q, [x, y, z]);
+    const { yaw, pitch, roll } = eulerYXZ(turn);
     pushBox(out, { x: p[0] + c[0], y: p[1] + c[1] - h / 2, z: p[2] + c[2], width: w, height: h, length: d,
-      yaw: wrapYaw(-partYaw), color, a: pitch });
+      yaw: wrapYaw(-yaw), color, a: pitch, c: roll });
   };
   for (const [x, y, z, w, h, d, color] of BODY) place(x, y - RIDE, z, w, h, d, color);
   for (const [i, spot] of WHEEL_LAYOUT.entries()) {
     const wheel = car.wheels[i];
     const y = WHEEL_ANCHOR - wheel.length;
-    // The tyre, and a hub that turns with the wheel so rolling shows.
-    place(spot.x, y, spot.z, 0.23, 2 * WHEEL_RADIUS, 2 * WHEEL_RADIUS, RUBBER, yaw + wheel.steer);
-    const spin = wheel.rotation;
+    const steered = multiply(q, turnY(wheel.steer));
     const side = Math.sign(spot.x);
-    place(spot.x + side * 0.12, y + Math.sin(spin) * 0.16, spot.z - Math.cos(spin) * 0.16, 0.03, 0.09, 0.09, HUB, yaw + wheel.steer);
+    for (let k = 0; k < TYRE_SLABS; k++) {
+      place(spot.x, y, spot.z, 0.23, slab(WHEEL_RADIUS, TYRE_SLABS), 2 * WHEEL_RADIUS, RUBBER,
+        multiply(steered, turnX(wheel.rotation + k * Math.PI / TYRE_SLABS)));
+    }
+    const hub = rotate(turnY(wheel.steer), [side * 0.02, 0, 0]);
+    for (let k = 0; k < HUB_SLABS; k++) {
+      place(spot.x + hub[0], y, spot.z + hub[2], 0.24, slab(0.2, HUB_SLABS), 0.4, HUB,
+        multiply(steered, turnX(wheel.rotation + k * Math.PI / HUB_SLABS)));
+    }
   }
 }

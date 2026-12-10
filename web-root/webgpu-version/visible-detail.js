@@ -1,4 +1,4 @@
-import { distanceToTile, MIN_TILE, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-60-tuning';
+import { distanceToTile, MIN_TILE, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-61-wheels';
 
 export const DETAIL_SAMPLE_INTERVAL_MS = 500;
 const COLS = 7;

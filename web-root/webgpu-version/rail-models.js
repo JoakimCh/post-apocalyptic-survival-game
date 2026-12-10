@@ -2,8 +2,8 @@ import { bridgePoint, throughTruss } from '../shared/bridge-structures.js?v=road
 import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE } from '../shared/railway-layout.js?v=roadside-9';
 import { stationBoxes, stationSignPose } from '../shared/railway-structures.js?v=roadside-9';
 import { terrainAt } from '../shared/terrain.js?v=roadside-9';
-import { pushBlocker } from './collision.js?v=native-60-tuning';
-import { paletteColor, pushBox, SIGN_TEXT_MAX, SURFACE, surfaceCode, textSign, wrapYaw } from './prop-record.js?v=native-60-tuning';
+import { pushBlocker } from './collision.js?v=native-61-wheels';
+import { paletteColor, pushBox, SIGN_TEXT_MAX, SURFACE, surfaceCode, textSign, wrapYaw } from './prop-record.js?v=native-61-wheels';
 
 // The railway as native props: the plan the original plans (shared/railway-plan.js), drawn from
 // boxes. The original's railway-scene.js builds the same parts as ribbons and instanced boxes.
@@ -107,8 +107,10 @@ function trackProps(out, plan, tile, detailed) {
     const tone = 0.9 + 0.2 * hash(Math.floor(bed.s / 7.5));
     const ballast = (Math.round((COLORS.ballast & 255) * tone)) | Math.round((COLORS.ballast >> 8 & 255) * tone) << 8
       | Math.round((COLORS.ballast >> 16 & 255) * tone) << 16;
+    // A plain box would read c as its roll: only the sleeper style carries the distance there.
+    const sleepers = !crossing && detailed;
     pushBox(out, { ...bed, color: crossing ? COLORS.panels : ballast,
-      code: crossing || !detailed ? 1 : SLEEPERS, c: Math.round(bed.s * 100) });
+      code: sleepers ? SLEEPERS : 1, c: sleepers ? Math.round(bed.s * 100) : 0 });
     if (!detailed) continue;
     for (const side of [-1, 1]) {
       const rail = along(a, b, side * RAIL_GAUGE / 2, crossing ? 0.06 : SLEEPER_TOP, crossing ? 0.118 : RAIL_TOP, 0.075, 0.02);

@@ -1,10 +1,10 @@
 import { createHorizonGrid } from '../shared/horizon-grid.js?v=roadside-9';
 import { groundColor, heightAt, terrainAt } from '../shared/terrain.js?v=roadside-9';
 import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-9';
-import { HORIZON_STRIDE, LOWLAND_LIFT_START, horizonSampleHeight } from './horizon.js?v=native-60-tuning';
-import { packUnitNormal } from './tiles.js?v=native-60-tuning';
+import { HORIZON_STRIDE, LOWLAND_LIFT_START, horizonSampleHeight } from './horizon.js?v=native-61-wheels';
+import { packUnitNormal } from './tiles.js?v=native-61-wheels';
 
-import { packSurfaceColor, WATER_SURFACE_COLOR } from './surface-data.js?v=native-60-tuning';
+import { packSurfaceColor, WATER_SURFACE_COLOR } from './surface-data.js?v=native-61-wheels';
 
 let fill;
 let world;
