@@ -1,15 +1,15 @@
-import { createRenderTimer } from './render-timer.js?v=native-55-roads';
-import { createGpuFence } from './gpu-fence.js?v=native-55-roads';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-55-roads';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-55-roads';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-55-roads';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-55-roads';
-import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-55-roads';
-import { patternLevels } from './surface-data.js?v=native-55-roads';
-import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-55-roads';
-import { recordCount } from './prop-record.js?v=native-55-roads';
-import { MAX_OPEN } from './building-interiors.js?v=native-55-roads';
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-55-roads';
+import { createRenderTimer } from './render-timer.js?v=native-56-quality';
+import { createGpuFence } from './gpu-fence.js?v=native-56-quality';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-56-quality';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-56-quality';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-56-quality';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-56-quality';
+import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-56-quality';
+import { patternLevels } from './surface-data.js?v=native-56-quality';
+import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-56-quality';
+import { recordCount } from './prop-record.js?v=native-56-quality';
+import { MAX_OPEN } from './building-interiors.js?v=native-56-quality';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-56-quality';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;

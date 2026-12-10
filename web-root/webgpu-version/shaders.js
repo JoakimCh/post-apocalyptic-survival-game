@@ -1,10 +1,10 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-55-roads';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-55-roads';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-55-roads';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-55-roads';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-55-roads';
-import { MAX_OPEN } from './building-interiors.js?v=native-55-roads';
-import { buildingShading } from './building-shading.js?v=native-55-roads';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-56-quality';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-56-quality';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-56-quality';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-56-quality';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-56-quality';
+import { MAX_OPEN } from './building-interiors.js?v=native-56-quality';
+import { buildingShading } from './building-shading.js?v=native-56-quality';
 
 const camera = /* wgsl */ `
 struct View {

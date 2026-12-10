@@ -1,0 +1,45 @@
+// The Graphics → Quality presets. Each sets the controls it names, in the controls' own units
+// (metres for distance sliders, option values for menus); the rest keep their values. Normal
+// is the default, tuned on the reference tablet (Lenovo Tab M9, Chrome) to hold 60 Hz with
+// headroom; see docs/work-log for the sweep behind it. Changing any named control by hand makes
+// the quality Custom.
+export const QUALITY_PRESETS = Object.freeze({
+  basic: {
+    distance: '1024', horizon: '8000', objects: '160', scale: '0.7', surface: 'textured', roads: 'simple',
+    roadDetail: '1200', groundTexture: '100', props: 'sketch', propDetail: '80', shadows: 'off',
+    openBuildings: '2', openDistance: '14',
+  },
+  // About the defaults before the presets.
+  simple: {
+    distance: '1792', horizon: '16000', objects: '256', scale: '0.825', surface: 'textured', roads: 'simple',
+    roadDetail: '1800', groundTexture: '200', props: 'detailed', propDetail: '140', shadows: 'on',
+    openBuildings: '6', openDistance: '18',
+  },
+  // The tablet holds 58 FPS in every benchmark here, at 6-10 ms of GPU time a frame. Render
+  // scale is what costs on it; distances and object counts cost little.
+  normal: {
+    distance: '3072', horizon: '32000', objects: '512', scale: '1', surface: 'textured', roads: 'detailed',
+    roadDetail: '3200', groundTexture: '400', props: 'detailed', propDetail: '320', shadows: 'on',
+    openBuildings: '16', openDistance: '36',
+  },
+  // For stronger devices: on the tablet the city drops to 42-55 FPS.
+  better: {
+    distance: '4096', horizon: '32000', objects: '768', scale: '1.25', surface: 'textured', roads: 'detailed',
+    roadDetail: '3200', groundTexture: '600', props: 'detailed', propDetail: '480', shadows: 'on',
+    openBuildings: '16', openDistance: '50',
+  },
+  best: {
+    distance: '8192', horizon: '32000', objects: '2048', scale: '1.5', surface: 'textured', roads: 'detailed',
+    roadDetail: '3200', groundTexture: '800', props: 'detailed', propDetail: '640', shadows: 'on',
+    openBuildings: '16', openDistance: '50',
+  },
+});
+export const DEFAULT_QUALITY = 'normal';
+
+// The preset the given control values match, or 'custom'.
+export function matchingQuality(valueOf) {
+  for (const [name, preset] of Object.entries(QUALITY_PRESETS)) {
+    if (Object.entries(preset).every(([id, value]) => String(valueOf(id)) === value)) return name;
+  }
+  return 'custom';
+}

@@ -1,21 +1,22 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-55-roads';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-55-roads';
-import { loadRailway } from './railway.js?v=native-55-roads';
-import { RefinementMotion } from './refinement-motion.js?v=native-55-roads';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-55-roads';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-55-roads';
-import { TerrainMorph } from './terrain-morph.js?v=native-55-roads';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-55-roads';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-55-roads';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-55-roads';
-import { TerrainStream } from './stream.js?v=native-55-roads';
-import { HorizonStream } from './horizon.js?v=native-55-roads';
-import { setupInput } from './input.js?v=native-55-roads';
-import { BuildingInteriors } from './building-interiors.js?v=native-55-roads';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-55-roads';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-56-quality';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-56-quality';
+import { loadRailway } from './railway.js?v=native-56-quality';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-56-quality';
+import { RefinementMotion } from './refinement-motion.js?v=native-56-quality';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-56-quality';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-56-quality';
+import { TerrainMorph } from './terrain-morph.js?v=native-56-quality';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-56-quality';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-56-quality';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-56-quality';
+import { TerrainStream } from './stream.js?v=native-56-quality';
+import { HorizonStream } from './horizon.js?v=native-56-quality';
+import { setupInput } from './input.js?v=native-56-quality';
+import { BuildingInteriors } from './building-interiors.js?v=native-56-quality';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-56-quality';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-8';
-import { gpuTimingReport } from './gpu-fence.js?v=native-55-roads';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-55-roads';
+import { gpuTimingReport } from './gpu-fence.js?v=native-56-quality';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-56-quality';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -95,6 +96,11 @@ const oldCutoffs = terrainLodDistances(legacy('detail', 0.57),
   Object.fromEntries(LOD_TILE_SIZES.map(size => [size, legacy('lod' + size, 0)])));
 const oldEndpoints = { lodNear: oldCutoffs[64], lodFar: oldCutoffs[512] };
 const normalizeDistance = (control, value) => Math.max(Number(control.min), Math.min(Number(control.max), Math.round(value)));
+// A quality preset (quality-presets.js) sets its controls unless the link names them; Custom
+// keeps the saved controls. Without a saved choice the game starts at Normal.
+const qualityChoice = [params.get('quality'), preferences.quality].find(value => value === 'custom' || QUALITY_PRESETS[value])
+  ?? (Object.keys(preferences).some(key => graphics.includes(key)) ? 'custom' : DEFAULT_QUALITY);
+const qualityPreset = QUALITY_PRESETS[qualityChoice] ?? {};
 for (const id of graphics) {
   const control = $(id);
   if (control.type === 'number') {
@@ -107,13 +113,30 @@ for (const id of graphics) {
   }
   const stops = sliders.get(id);
   const choices = stops ?? [...control.options].map(option => option.value);
-  const choice = [params.get(id), preferences[id]].find(value => choices.includes(value));
+  const choice = [params.get(id), qualityPreset[id], preferences[id]].find(value => choices.includes(value));
   if (choice !== undefined) control.value = stops ? String(stops.indexOf(choice)) : choice;
   if (stops) {
     updateLabel(id);
     control.addEventListener('input', () => updateLabel(id));
   }
 }
+const showQuality = () => { $('quality').value = matchingQuality(controlValue); };
+showQuality();
+$('quality').addEventListener('input', () => {
+  const preset = QUALITY_PRESETS[$('quality').value];
+  if (!preset) { showQuality(); return; }
+  for (const [id, value] of Object.entries(preset)) {
+    const stops = sliders.get(id);
+    $(id).value = stops ? String(stops.indexOf(value)) : value;
+    if (stops) updateLabel(id);
+    preferences[id] = value;
+  }
+  preferences.quality = $('quality').value;
+  try {
+    localStorage.setItem(graphicsKey, JSON.stringify(preferences));
+  } catch {}
+  syncControls();
+});
 if (params.has('hour')) $('hour').value = params.get('hour');
 $('seed').value = seed;
 $('seed').addEventListener('change', () => {
@@ -168,6 +191,8 @@ for (const id of graphics) {
     syncControls();
     const choice = controlValue(id);
     preferences[id] = choice;
+    showQuality();
+    preferences.quality = $('quality').value;
     try {
       localStorage.setItem(graphicsKey, JSON.stringify(preferences));
     } catch {}
@@ -240,6 +265,7 @@ function begin(kind) {
     terrainLodMetres: options.lodDistances,
     lodNearMetres: options.lodNear, lodFarMetres: options.lodFar,
     lodIntermediateLevels: options.lodSteps, refinementPriority: options.refinementPriority, smoothLodTransitions: options.lodSmooth === 'on',
+    quality: $('quality').value,
     surface: options.surface,
     roads: options.roads,
     roadDetailMetres: options.surface === 'textured' ? options.roadDetail : 0,
@@ -321,7 +347,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-55-roads', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-56-quality', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
