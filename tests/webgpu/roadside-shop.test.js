@@ -27,6 +27,9 @@ test('the starter shop keeps a single tile owner through refinement', () => {
   const brick = parts.filter(part => part[6] >= BRICK_BOX * ANGLE_STRIDE);
   assert.ok(brick.length > 10, 'brick walls carry the course flag');
   assert.ok(brick.every(part => part[6] - BRICK_BOX * ANGLE_STRIDE < ANGLE_STRIDE));
+  // Torn roof joists are pitched. The height word is packed above 50; the canopy stays flat.
+  assert.ok(parts.filter(part => part[3] > 50).length >= 5);
+  assert.ok(deck[3] < 50);
   assert.deepEqual(shopPropsInTile(shop, { ...tile, x: tile.x + tile.size }), []);
   assert.deepEqual(shopPropsInTile({ ...shop, x: tile.x + tile.size }, tile), []);
 });

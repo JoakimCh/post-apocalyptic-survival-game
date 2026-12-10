@@ -1,4 +1,4 @@
-import { ROOT, sampleHeight, tile } from './tiles.js?v=native-26-brick-courses';
+import { ROOT, sampleHeight, tile } from './tiles.js?v=native-28-pitched-roof';
 
 export const MORPH_SECONDS = 0.25;
 

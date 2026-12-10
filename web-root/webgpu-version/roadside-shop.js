@@ -1,4 +1,4 @@
-import { BRICK_BOX, ANGLE_STRIDE } from './prop-meshes.js?v=native-26-brick-courses';
+import { BRICK_BOX, ANGLE_STRIDE } from './prop-meshes.js?v=native-28-pitched-roof';
 import { buildingFinishes } from '../shared/modular-building.js?v=roadside-1';
 import { masonryTints } from '../shared/masonry-tints.js?v=roadside-1';
 import { roadsideBuildingHeight, roadsideModularParts, roadsideStopAt, sitePoint } from '../shared/roadside-sites.js?v=roadside-1';
@@ -24,23 +24,36 @@ export function starterShop(seed, world) {
   const palette = { ...buildingFinishes[style], ...masonryTints[style][building.variant] };
   // The native prop rotation is in the XZ plane, opposite the site yaw.
   const angle = (2 * Math.PI - site.yaw) % (2 * Math.PI);
-  const instance = (position, y, width, height, length, hex, brick = false) => {
+  const instance = (position, y, width, height, length, hex, brick = false, pitch = 0) => {
     const rgb = (hex >> 16) | (hex & 0xff00) | ((hex & 255) << 16);
     const yaw = angle + (brick ? BRICK_BOX * ANGLE_STRIDE : 0);
-    return [position.x, y - height / 2, position.z, height, width / 2, length / 2, yaw, -rgb - 1];
+    // A pitched box keeps its centre and packs the tilt into the height word.
+    const packedHeight = pitch ? packPitchedHeight(height, pitch) : height;
+    return [position.x, y - height / 2, position.z, packedHeight, width / 2, length / 2, yaw, -rgb - 1];
   };
   const height = roadsideBuildingHeight(building);
   const shell = instance(center, building.y + height / 2, building.width, height, building.length, palette.wall);
-  const detail = roadsideModularParts(building).flatMap(part => part.visible && !part.pitch
-    ? instance(sitePoint(site, part.x, part.z), part.y, part.width, part.height, part.length,
-      palette[part.finish] ?? palette.wall, part.finish === 'wall')
-    : []);
+  const detail = roadsideModularParts(building).flatMap(part => {
+    // The original hides interior pieces until you are inside. Pitched ones are the
+    // torn-roof joists and the bent aerial; flat interior furniture stays as before.
+    if (!part.visible || (part.pitch && part.interior)) return [];
+    return instance(sitePoint(site, part.x, part.z), part.y, part.width, part.height, part.length,
+      palette[part.finish] ?? palette.wall, part.finish === 'wall', part.pitch || 0);
+  });
   detail.push(...fuelCanopy(site, building, instance, seed, world));
   return { ...center, shell, detail };
 }
 
+// Height in metres, or, when the box is pitched, 1/128 m ticks plus the pitch in
+// 1/256 rad above 50. Plants and flat boxes stay below that.
+export function packPitchedHeight(height, pitch) {
+  const hTicks = Math.round(height * 128);
+  const pTicks = Math.round((pitch + 2) * 256);
+  return hTicks + pTicks * 8192;
+}
+
 // Flat canopy, posts and two pumps. The original draws these as axis-aligned boxes
-// in front of the fuel stop, separate from the modular walls. Pitched roofs stay out.
+// in front of the fuel stop, separate from the modular walls.
 function fuelCanopy(site, building, instance, seed, world) {
   const along = building.along;
   const depth = building.forecourt?.depth ?? 19;
