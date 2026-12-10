@@ -240,6 +240,14 @@ async function openPage(port, view, errors) {
     if (tablet) wakeTablet();
     await page.goto(`http://127.0.0.1:${port}/${view.page}/?${query}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await ensureVisible(page);
+    // On a device someone may be watching: say what is running (screenshots hide it with the UI).
+    if (remote) await page.evaluate(name => {
+      const label = document.createElement('div');
+      label.textContent = name;
+      label.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;padding:4px 8px;border-radius:4px;'
+        + 'background:rgba(0,0,0,0.6);color:#fff;font:13px sans-serif;pointer-events:none';
+      document.body.append(label);
+    }, view.suite ? `Benchmark: ${view.suite}` : `Capture: ${view.name}`).catch(() => {});
   } catch (error) {
     if (remote) await page.close(); else await browser.close();
     throw error;
@@ -294,7 +302,7 @@ function withSettings(query) {
 
 async function runSuite(port) {
   const errors = [];
-  const view = { page: 'webgpu-version', query: `${presets.suiteView}&suite=${suite}${args.profile === '1' ? '&profileFrames=1' : ''}` };
+  const view = { name: 'suite', suite, page: 'webgpu-version', query: `${presets.suiteView}&suite=${suite}${args.profile === '1' ? '&profileFrames=1' : ''}` };
   const page = await openPage(port, view, errors);
   // About 1.5 minutes a case at most; a build without suites never opens the dialog.
   const started = Date.now();
