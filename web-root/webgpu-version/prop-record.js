@@ -1,4 +1,4 @@
-import { ANGLE_STRIDE } from './prop-meshes.js?v=native-53-road-furniture';
+import { ANGLE_STRIDE } from './prop-meshes.js?v=native-54-signs';
 
 // One prop record, as the worker writes it. The renderer appends four words of tile
 // data (see prop-storage.js), so the GPU reads four vec4s per prop:
@@ -61,6 +61,20 @@ export function facadeFields({ type, storeys, damaged, door }) {
   const index = FACADE_TYPES.indexOf(type);
   if (index < 0) throw new Error(`No facade rules for ${type}`);
   return index | (Math.max(1, Math.min(7, storeys)) << 4) | (damaged ? 1 << 7 : 0) | (Math.max(0, Math.min(63, door)) << 8);
+}
+
+// Free text on a sign: up to SIGN_TEXT_MAX letters from TEXT_ALPHABET, 5 bits each, two in the
+// code's fields and four each in the detail words b and c. A text sign with no letters is a
+// blank board with its border; one with letters has no border, so several can stand side by
+// side on a board as one line (see rail-models.js's station name board).
+export const TEXT_ALPHABET = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+export const SIGN_TEXT_MAX = 10;
+const TEXT_FLAG = 1 << 5;
+export function textSign(text, faces) {
+  const codes = [...text.toUpperCase()].map(letter => Math.max(0, TEXT_ALPHABET.indexOf(letter)));
+  if (codes.length > SIGN_TEXT_MAX) throw new Error(`Sign text over ${SIGN_TEXT_MAX} letters: ${text}`);
+  const pack = (from, count) => codes.slice(from, from + count).reduce((bits, code, i) => bits | code << (5 * i), 0);
+  return { fields: codes.length | SIGN_FACES[faces] << 4 | TEXT_FLAG | pack(0, 2) << 7, b: pack(2, 4), c: pack(6, 4) };
 }
 
 export function signFields(word, faces) {

@@ -1,10 +1,10 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-53-road-furniture';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-53-road-furniture';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-53-road-furniture';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-53-road-furniture';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-53-road-furniture';
-import { MAX_OPEN } from './building-interiors.js?v=native-53-road-furniture';
-import { buildingShading } from './building-shading.js?v=native-53-road-furniture';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-54-signs';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-54-signs';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-54-signs';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-54-signs';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-54-signs';
+import { MAX_OPEN } from './building-interiors.js?v=native-54-signs';
+import { buildingShading } from './building-shading.js?v=native-54-signs';
 
 const camera = /* wgsl */ `
 struct View {
@@ -639,7 +639,7 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
     let painted = select(face == 0u, face == 1u || face == 3u, sides);
     let span = select(half.x, half.y, sides) * 2.0;
     let uv = vec2f(along / span + 0.5, in.local.y / in.dims.z);
-    albedo = select(rgb(in.tag.z), signAlbedo(uv, vec2f(span, in.dims.z), fields & 15u, in.color), painted);
+    albedo = select(rgb(in.tag.z), signAlbedo(uv, vec2f(span, in.dims.z), fields, u32(in.dims.w), in.tag.w, in.color), painted);
   } else if (style == 5u && face == 4u) {
     // Railway ballast: the segment's middle distance along the line comes in centimetres.
     albedo = sleeperAlbedo(f32(in.tag.w) * 0.01 + in.local.z, in.local.x, in.color, footprint);

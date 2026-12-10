@@ -1,21 +1,21 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-53-road-furniture';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-53-road-furniture';
-import { loadRailway } from './railway.js?v=native-53-road-furniture';
-import { RefinementMotion } from './refinement-motion.js?v=native-53-road-furniture';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-53-road-furniture';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-53-road-furniture';
-import { TerrainMorph } from './terrain-morph.js?v=native-53-road-furniture';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-53-road-furniture';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-53-road-furniture';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-53-road-furniture';
-import { TerrainStream } from './stream.js?v=native-53-road-furniture';
-import { HorizonStream } from './horizon.js?v=native-53-road-furniture';
-import { setupInput } from './input.js?v=native-53-road-furniture';
-import { BuildingInteriors } from './building-interiors.js?v=native-53-road-furniture';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-53-road-furniture';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-54-signs';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-54-signs';
+import { loadRailway } from './railway.js?v=native-54-signs';
+import { RefinementMotion } from './refinement-motion.js?v=native-54-signs';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-54-signs';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-54-signs';
+import { TerrainMorph } from './terrain-morph.js?v=native-54-signs';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-54-signs';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-54-signs';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-54-signs';
+import { TerrainStream } from './stream.js?v=native-54-signs';
+import { HorizonStream } from './horizon.js?v=native-54-signs';
+import { setupInput } from './input.js?v=native-54-signs';
+import { BuildingInteriors } from './building-interiors.js?v=native-54-signs';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-54-signs';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-8';
-import { gpuTimingReport } from './gpu-fence.js?v=native-53-road-furniture';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-53-road-furniture';
+import { gpuTimingReport } from './gpu-fence.js?v=native-54-signs';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-54-signs';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -320,7 +320,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-53-road-furniture', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-54-signs', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();

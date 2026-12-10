@@ -1,5 +1,5 @@
 import { buildingFinishes, DAMAGE_STRIPS, DOOR_HEIGHT, DOOR_WIDTH, SLAB, STOREY_HEIGHT, TOWN_TYPES, WALL } from '../shared/modular-building.js?v=roadside-8';
-import { FACADE_TYPES, SIGN_WORDS, STYLE, SURFACE_BITS, paletteColor } from './prop-record.js?v=native-53-road-furniture';
+import { FACADE_TYPES, SIGN_WORDS, STYLE, SURFACE_BITS, TEXT_ALPHABET, paletteColor } from './prop-record.js?v=native-54-signs';
 
 // WGSL for the box surfaces of buildings and signs. Tables come from the shared building
 // plan, so a change to a window size or a palette reaches both builds.
@@ -31,8 +31,17 @@ const strips = DAMAGE_STRIPS.map(strip => `vec2f(${f(strip.width)}, ${f(strip.wa
 const roofStrips = DAMAGE_STRIPS.map(strip => `vec2f(${f(strip.width)}, ${f(strip.setback)})`);
 const type = name => `${FACADE_TYPES.indexOf(name)}u`;
 
-// 5 x 7 capitals for the sign words: one row per string, '#' lit.
+// 5 x 7 capitals for the signs: one row per string, '#' lit.
 const GLYPHS = {
+  ' ': ['.....', '.....', '.....', '.....', '.....', '.....', '.....'],
+  B: ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'],
+  G: ['.####', '#....', '#....', '#.###', '#...#', '#...#', '.###.'],
+  J: ['..###', '...#.', '...#.', '...#.', '...#.', '#..#.', '.##..'],
+  K: ['#...#', '#..#.', '#.#..', '##...', '#.#..', '#..#.', '#...#'],
+  Q: ['.###.', '#...#', '#...#', '#...#', '#.#.#', '#..#.', '.##.#'],
+  V: ['#...#', '#...#', '#...#', '#...#', '#...#', '.#.#.', '..#..'],
+  X: ['#...#', '#...#', '.#.#.', '..#..', '.#.#.', '#...#', '#...#'],
+  Z: ['#####', '....#', '...#.', '..#..', '.#...', '#....', '#####'],
   A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
   C: ['.####', '#....', '#....', '#....', '#....', '#....', '.####'],
   D: ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
@@ -52,7 +61,9 @@ const GLYPHS = {
   W: ['#...#', '#...#', '#...#', '#.#.#', '#.#.#', '#.#.#', '.#.#.'],
   Y: ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'],
 };
-const letters = Object.keys(GLYPHS);
+// In TEXT_ALPHABET's order, so a text sign's letter codes index the table directly.
+const letters = [...TEXT_ALPHABET];
+for (const letter of letters) if (!GLYPHS[letter]) throw new Error(`No glyph for ${letter}`);
 const MAX_WORD = Math.max(...SIGN_WORDS.map(word => word.length));
 for (const word of SIGN_WORDS) {
   for (const letter of word) if (!GLYPHS[letter]) throw new Error(`No glyph for ${letter} in ${word}`);
@@ -441,17 +452,29 @@ fn facadeAlbedo(face: u32, local: vec3f, half: vec2f, code: u32, wall: vec3f, ac
   return accent * tone;
 }
 
-// A sign board's painted face: border and word in cream on the board colour.
+// A sign board's painted face: border and word in cream on the board colour. A text sign
+// (bit 5 of its fields) carries its own letters in fields, b and c (prop-record.js textSign).
 // uv runs left to right and bottom to top as seen from the front; size is the face in metres.
-fn signAlbedo(uv: vec2f, size: vec2f, word: u32, board: vec3f) -> vec3f {
+fn signLetter(fields: u32, b: u32, c: u32, slot: u32) -> u32 {
+  if (slot < 2u) { return (fields >> (7u + 5u * slot)) & 31u; }
+  if (slot < 6u) { return (b >> (5u * (slot - 2u))) & 31u; }
+  return (c >> (5u * (slot - 6u))) & 31u;
+}
+fn signAlbedo(uv: vec2f, size: vec2f, fields: u32, b: u32, c: u32, board: vec3f) -> vec3f {
   let cream = ${vec3(0xe2d5b3)};
   let line = ${vec3(0xd4c5a4)};
+  let text = ((fields >> 5u) & 1u) != 0u;
+  let word = fields & 15u;
+  var count = word;
+  if (!text) { count = WORD_LENGTHS[word]; }
   let inset = min(size.x, size.y) * 0.07;
   let fromEdge = min(min(uv.x, 1.0 - uv.x) * size.x, min(uv.y, 1.0 - uv.y) * size.y);
-  if (fromEdge > inset && fromEdge < inset + max(0.025, size.y * 0.04)) { return line; }
-  let count = WORD_LENGTHS[word];
+  let border = !text || count == 0u;
+  if (border && fromEdge > inset && fromEdge < inset + max(0.025, size.y * 0.04)) { return line; }
+  if (count == 0u) { return board; }
   let columns = f32(count * 6u - 1u);
-  let cell = min(size.y * 0.62 / 7.0, size.x * 0.84 / columns);
+  // Text signs keep the cell to their height, so boxes side by side space their letters alike.
+  let cell = select(min(size.y * 0.62 / 7.0, size.x * 0.84 / columns), size.y * 0.62 / 7.0, text);
   let textWidth = columns * cell;
   let px = (uv.x * size.x - (size.x - textWidth) * 0.5) / cell;
   let py = (uv.y * size.y - (size.y - 7.0 * cell) * 0.5) / cell;
@@ -460,7 +483,9 @@ fn signAlbedo(uv: vec2f, size: vec2f, word: u32, board: vec3f) -> vec3f {
   let column = u32(px) % 6u;
   if (column == 5u) { return board; }
   let row = 6u - u32(py);
-  let glyph = GLYPHS[WORD_LETTERS[word * MAX_WORD + slot]];
+  var letter = signLetter(fields, b, c, slot);
+  if (!text) { letter = WORD_LETTERS[word * MAX_WORD + slot]; }
+  let glyph = GLYPHS[letter];
   let bits = select(glyph.x >> (row * 5u), glyph.y, row == 6u);
   return select(board, cream, ((bits >> (4u - column)) & 1u) != 0u);
 }

@@ -1,18 +1,18 @@
-import { blockersInTile } from './collision.js?v=native-53-road-furniture';
-import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-53-road-furniture';
-import { railBlockers, railProps } from './rail-models.js?v=native-53-road-furniture';
-import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-53-road-furniture';
+import { blockersInTile } from './collision.js?v=native-54-signs';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-54-signs';
+import { railBlockers, railProps } from './rail-models.js?v=native-54-signs';
+import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-54-signs';
 import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-8';
 import { railwayAt } from '../shared/railway-layout.js?v=roadside-8';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-53-road-furniture';
-import { pushPlant } from './prop-record.js?v=native-53-road-furniture';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-54-signs';
+import { pushPlant } from './prop-record.js?v=native-54-signs';
 import { CHUNK_SIZE, groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-8';
 import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-8';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-53-road-furniture';
-import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-53-road-furniture';
-import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-53-road-furniture';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-54-signs';
+import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-54-signs';
+import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-54-signs';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-53-road-furniture';
+import { inRibbonWindow } from './river-ribbon.js?v=native-54-signs';
 
 let seed;
 let ribbon;

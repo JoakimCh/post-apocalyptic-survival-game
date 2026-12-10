@@ -2,8 +2,8 @@ import { bridgePoint, throughTruss } from '../shared/bridge-structures.js?v=road
 import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE } from '../shared/railway-layout.js?v=roadside-8';
 import { stationBoxes, stationSignPose } from '../shared/railway-structures.js?v=roadside-8';
 import { terrainAt } from '../shared/terrain.js?v=roadside-8';
-import { pushBlocker } from './collision.js?v=native-53-road-furniture';
-import { paletteColor, pushBox, surfaceCode, wrapYaw } from './prop-record.js?v=native-53-road-furniture';
+import { pushBlocker } from './collision.js?v=native-54-signs';
+import { paletteColor, pushBox, SIGN_TEXT_MAX, SURFACE, surfaceCode, textSign, wrapYaw } from './prop-record.js?v=native-54-signs';
 
 // The railway as native props: the plan the original plans (shared/railway-plan.js), drawn from
 // boxes. The original's railway-scene.js builds the same parts as ribbons and instanced boxes.
@@ -234,11 +234,47 @@ function crossingBoxes(crossing, ground) {
   return boxes;
 }
 
+// The station's name board: a blank board with its border, and the name on both faces as rows
+// of text signs (each carries at most SIGN_TEXT_MAX letters), laid so each face reads left to right.
+const BOARD = 0x293638;
+function nameBoard(station) {
+  const pose = stationSignPose(station);
+  const centre = { x: pose.x, y: pose.y, z: pose.z };
+  const yaw = station.yaw;
+  const boxes = [{ ...centre, yaw, w: 0.08, h: 1.2, d: 6.4, color: BOARD, sign: { ...textSign('', 'sides') } }];
+  const name = station.name.toUpperCase().replace(/[^A-Z ]/g, '');
+  // Pieces of at most SIGN_TEXT_MAX letters, broken after a space where one is near.
+  const line = [];
+  for (let from = 0; from < name.length;) {
+    let to = Math.min(from + SIGN_TEXT_MAX, name.length);
+    const space = name.lastIndexOf(' ', to - 1);
+    if (to < name.length && space > from) to = space + 1;
+    line.push(name.slice(from, to));
+    from = to;
+  }
+  const letters = line.reduce((sum, chunk) => sum + chunk.length, 0);
+  const cell = Math.min(0.0709, 6.4 * 0.86 / (letters * 6));
+  const height = 7 * cell / 0.62;
+  const total = letters * 6 * cell;
+  for (const side of [-1, 1]) {
+    const nx = side * Math.cos(yaw), nz = -side * Math.sin(yaw);
+    // The sign's painted face is its -z face; its text runs towards its -x.
+    const faceYaw = Math.atan2(-nx, -nz);
+    const ax = Math.cos(faceYaw), az = -Math.sin(faceYaw);
+    let used = 0;
+    for (const chunk of line) {
+      const width = chunk.length * 6 * cell;
+      const along = total / 2 - used - width / 2;
+      used += width;
+      boxes.push({ x: centre.x + nx * 0.05 + ax * along, y: centre.y, z: centre.z + nz * 0.05 + az * along, yaw: faceYaw,
+        w: width, h: height, d: 0.02, color: BOARD, sign: textSign(chunk, 'front') });
+    }
+  }
+  return boxes;
+}
+
 function stationParts(station) {
-  const sign = stationSignPose(station);
-  // The name board, blank: the native signs paint only their fixed words.
-  return [...stationBoxes(station).map(box => ({ ...box, solid: box.h > 0.5 })),
-    { ...sign, yaw: sign.yaw, w: 0.08, h: 1.2, d: 6.4, color: 0x293638 }];
+  return [...stationBoxes(station).map(box => ({ ...box, solid: box.h > 0.5 })), ...nameBoard(station)];
 }
 
 // Every structure near the tile, as boxes in three.js's frame.
@@ -269,8 +305,9 @@ export function railProps(out, plan, tile, seed, world, detailed) {
   trackProps(out, plan, tile, detailed);
   for (const box of structures(plan, tile, seed, world, detailed, 0)) {
     if (!inside(tile, box.x, box.z)) continue;
+    const sign = box.sign && { code: surfaceCode(SURFACE.SIGN, 'none', box.sign.fields), a: paletteColor(box.color), b: box.sign.b, c: box.sign.c };
     pushBox(out, { x: box.x, y: box.y - box.h / 2, z: box.z, width: box.w, height: box.h, length: box.d,
-      yaw: nativeYaw(box.yaw ?? 0), color: paletteColor(box.color), a: box.pitch ?? 0 });
+      yaw: nativeYaw(box.yaw ?? 0), color: paletteColor(box.color), a: box.pitch ?? 0, ...sign });
   }
 }
 

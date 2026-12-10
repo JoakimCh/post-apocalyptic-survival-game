@@ -60,6 +60,14 @@
     "road-guardrail": {
       "page": "webgpu-version",
       "query": "seed=20261201&x=2208.1&y=51.4&z=1689.6&yaw=-2.6729&pitch=-0.034&hour=12&distance=1024&objects=256&scale=1"
+    },
+    "rail-sign": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=-541.34&y=52.09&z=-742.89&yaw=-3.1410&pitch=-0.033&hour=12&distance=1024&objects=256&scale=1"
+    },
+    "wreck-caved": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=296.68&y=52.11&z=27.82&yaw=0.8961&pitch=-0.223&hour=12&distance=1024&objects=256&scale=1"
     }
   }
 }

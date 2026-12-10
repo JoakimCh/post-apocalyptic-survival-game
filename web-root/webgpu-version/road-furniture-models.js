@@ -1,7 +1,7 @@
 import { CHUNK_SIZE, heightAt } from '../shared/terrain.js?v=roadside-8';
 import { guardrailsForChunk, railSpan, RAIL_HEIGHT, RAIL_WIDTH, WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-8';
-import { pushBlocker } from './collision.js?v=native-53-road-furniture';
-import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-53-road-furniture';
+import { pushBlocker } from './collision.js?v=native-54-signs';
+import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-54-signs';
 
 // The highways' wrecks and guardrails as native props, placed by the same shared plan as the
 // original's (shared/road-furniture.js, 128 m chunks). A wreck is a handful of boxes after the
@@ -39,39 +39,61 @@ function chunkContent(cx, cz, seed, world) {
 const inside = (tile, x, z) => x >= tile.x && x < tile.x + tile.size && z >= tile.z && z < tile.z + tile.size;
 
 // A wreck's parts in its own frame (x across, y up from the ground, z along with the nose at -z),
-// in the original model's units before it is scaled to the wreck type.
-function wreckParts(style) {
+// in the original model's units before it is scaled to the wreck type. Years in the sun have
+// faded the paint and rusted the sills; some roofs are caved in and some wrecks have lost a front
+// wheel and sit nose down. `roll` (0-1) picks the damage.
+const RUST = paletteColor(0x5b3c2b);
+const fade = (color, t) => {
+  const dust = paletteColor(0x7d6f5d);
+  let out = 0;
+  for (const shift of [0, 8, 16]) {
+    const a = color >> shift & 255, b = dust >> shift & 255;
+    out |= Math.round(a + (b - a) * t) << shift;
+  }
+  return out;
+};
+const hash = (x, z) => {
+  const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+};
+function wreckParts(style, roll) {
   const parts = [];
   const add = (x, y, z, w, h, d, color) => parts.push({ x, y, z, w, h, d, color });
-  const paint = PAINT[style];
+  const paint = fade(PAINT[style], 0.15 + 0.45 * ((roll * 7.13) % 1));
   const cabinLength = [0.83, 1.17, 0.66, 0.80][style];
   const cabinZ = style >= 2 ? -0.45 : 0.12;
-  add(0, 0.62, 0, 1.74, 0.3, 4.06, paint);
-  add(0, 0.38, 0, 1.6, 0.2, 3.9, BLACK);
-  add(0, 1.03, cabinZ, 1.3, 0.5, 1.75 * cabinLength, BLACK);
-  add(0, 1.33, cabinZ + 0.13, 1.24, 0.09, 1.40 * cabinLength, paint);
+  const caved = roll < 0.3 ? 0.13 : 0;
+  add(0, 0.66, 0, 1.74, 0.26, 4.06, paint);
+  add(0, 0.44, 0, 1.68, 0.2, 3.96, RUST);
+  add(0, 1.03 - caved / 2, cabinZ, 1.3, 0.5 - caved, 1.75 * cabinLength, BLACK);
+  add(0, 1.33 - caved, cabinZ + 0.13, 1.24, 0.09, 1.40 * cabinLength, paint);
   if (style === 2) for (const side of [-1, 1]) add(side * 0.77, 0.98, 1.26, 0.12, 0.21, 1.52, paint);
   if (style === 3) add(0, 1.16, 0.93, 1.64, 0.69, 2.08, paint);
   add(0, 0.47, -2.04, 1.69, 0.16, 0.21, BLACK);
   add(0, 0.47, 2.04, 1.69, 0.16, 0.21, BLACK);
   add(0, 0.65, -2.06, 0.84, 0.18, 0.075, BLACK);
+  const lost = roll > 0.7 ? (roll > 0.85 ? 1 : -1) : 0;
   for (const side of [-1, 1]) {
     add(side * 0.62, 0.67, -2.07, 0.34, 0.13, 0.05, METAL);
-    for (const z of [-1.33, 1.33]) add(side * 0.84, 0.35, z, 0.23, 0.7, 0.7, RUBBER);
+    for (const z of [-1.33, 1.33]) if (!(z < 0 && side === lost)) add(side * 0.84, 0.35, z, 0.23, 0.7, 0.7, RUBBER);
   }
-  return parts;
+  return { parts, pitch: lost ? -0.075 : 0 };
 }
-const WRECK_PARTS = WRECK_TYPES.map((_, style) => wreckParts(style));
 
 function wreckBoxes(out, wreck, y) {
   const { length, width, height } = WRECK_TYPES[wreck.style];
   const sx = width / CAR_WIDTH, sy = height / (wreck.style === 3 ? 1.5 : 1.4), sz = length / CAR_LENGTH;
+  const { parts, pitch } = wreckParts(wreck.style, hash(wreck.x, wreck.z));
   const cos = Math.cos(wreck.yaw), sin = Math.sin(wreck.yaw);
-  for (const part of WRECK_PARTS[wreck.style]) {
-    const lx = part.x * sx, lz = part.z * sz;
+  const pc = Math.cos(pitch), ps = Math.sin(pitch);
+  for (const part of parts) {
+    // Pitched about the axle line (x axis at the wheel centres), then yawed.
+    const cy = part.y * sy - 0.35, cz = part.z * sz;
+    const ly = cy * pc - cz * ps + 0.35, lz = cy * ps + cz * pc;
+    const lx = part.x * sx;
     // Three.js yaw: local x turns onto (cos, -sin), local z onto (sin, cos).
-    pushBox(out, { x: wreck.x + lx * cos + lz * sin, y: y + (part.y - part.h / 2) * sy, z: wreck.z - lx * sin + lz * cos,
-      width: part.w * sx, height: part.h * sy, length: part.d * sz, yaw: nativeYaw(wreck.yaw), color: part.color });
+    pushBox(out, { x: wreck.x + lx * cos + lz * sin, y: y + ly - part.h * sy / 2, z: wreck.z - lx * sin + lz * cos,
+      width: part.w * sx, height: part.h * sy, length: part.d * sz, yaw: nativeYaw(wreck.yaw), color: part.color, a: pitch });
   }
 }
 
