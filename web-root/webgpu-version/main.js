@@ -1,17 +1,17 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-39-city-field';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-39-city-field';
-import { RefinementMotion } from './refinement-motion.js?v=native-39-city-field';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-39-city-field';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-39-city-field';
-import { TerrainMorph } from './terrain-morph.js?v=native-39-city-field';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-39-city-field';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-39-city-field';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-39-city-field';
-import { TerrainStream } from './stream.js?v=native-39-city-field';
-import { HorizonStream } from './horizon.js?v=native-39-city-field';
-import { setupInput, touchFlightMultiplier } from './input.js?v=native-39-city-field';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-41-city-orbit';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-41-city-orbit';
+import { RefinementMotion } from './refinement-motion.js?v=native-41-city-orbit';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-41-city-orbit';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-41-city-orbit';
+import { TerrainMorph } from './terrain-morph.js?v=native-41-city-orbit';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-41-city-orbit';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-41-city-orbit';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-41-city-orbit';
+import { TerrainStream } from './stream.js?v=native-41-city-orbit';
+import { HorizonStream } from './horizon.js?v=native-41-city-orbit';
+import { setupInput, touchFlightMultiplier } from './input.js?v=native-41-city-orbit';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-1';
-import { gpuTimingReport } from './gpu-fence.js?v=native-39-city-field';
+import { gpuTimingReport } from './gpu-fence.js?v=native-41-city-orbit';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -236,10 +236,12 @@ function begin(kind) {
     renderSize: [lastMetrics.width, lastMetrics.height], pixelRatio: options.scale,
     antialias: false, browser: navigator.userAgent,
   };
-  if (route) {
+  if (route?.from && route?.to) {
     settings.flightPathMetres = Math.round(Math.hypot(route.to.x - route.from.x, route.to.z - route.from.z));
-    if (route.altitude !== undefined && seed === FLIGHT_REFERENCE_SEED) settings.flightAltitudeMetres = route.altitude;
+  } else if (route?.radius) {
+    settings.flightPathMetres = Math.round((2 * Math.PI + 1) * route.radius);
   }
+  if (route?.altitude !== undefined && seed === FLIGHT_REFERENCE_SEED) settings.flightAltitudeMetres = route.altitude;
   benchmark = {
     kind, previous, route, settings, started, run: null, coverageSince: null,
     trace: profileFrames ? createBenchmarkTrace() : null,
@@ -293,7 +295,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-39-city-field', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-41-city-orbit', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -348,11 +350,20 @@ try {
       const { run, route } = capture;
       const { from, to, altitude, pitch } = route;
       const p = run?.progress(now) ?? 0;
-      view.x = from.x + (to.x - from.x) * p;
-      view.z = from.z + (to.z - from.z) * p;
-      view.yaw = Math.atan2(from.x - to.x, from.z - to.z);
-      view.pitch = pitch;
-      if (altitude !== undefined) view.y = altitude;
+      if (route.sample) {
+        const pose = route.sample(p);
+        view.x = pose.x;
+        view.y = pose.y;
+        view.z = pose.z;
+        view.yaw = pose.yaw;
+        view.pitch = pose.pitch;
+      } else {
+        view.x = from.x + (to.x - from.x) * p;
+        view.z = from.z + (to.z - from.z) * p;
+        view.yaw = Math.atan2(from.x - to.x, from.z - to.z);
+        view.pitch = pitch;
+        if (altitude !== undefined) view.y = altitude;
+      }
     } else if (!capture && !$('menu').open && !dialog.open) {
       if (moveInput.toggle) toggleWalk();
       view.yaw -= moveInput.lookX * 0.004 + moveInput.padX * dt * 2.2;
@@ -399,7 +410,7 @@ try {
     const ground = underfoot ? terrainMorph.heightAt(underfoot, view.x, view.z, now / 1000) : null;
     flightGround = ground;
     if (ground !== null) {
-      if (capture?.kind === 'flight') {
+      if (capture?.kind === 'flight' && capture.route.collision !== false) {
         if (capture.route.altitude === undefined) {
           const target = ground + 48;
           view.y = capture.run?.flightStarted == null ? target : view.y + (target - view.y) * Math.min(1, dt * 12);

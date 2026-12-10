@@ -1,12 +1,12 @@
-import { starterShop, shopBlockersInTile, shopPropsInTile } from './roadside-shop.js?v=native-39-city-field';
-import { cityTileContent } from './city-buildings.js?v=native-39-city-field';
+import { starterShop, shopBlockersInTile, shopPropsInTile } from './roadside-shop.js?v=native-41-city-orbit';
+import { cityTileContent } from './city-buildings.js?v=native-41-city-orbit';
 import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-1';
 import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-1';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-39-city-field';
-import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-39-city-field';
-import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-39-city-field';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-41-city-orbit';
+import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-41-city-orbit';
+import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-41-city-orbit';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-39-city-field';
+import { inRibbonWindow } from './river-ribbon.js?v=native-41-city-orbit';
 
 let seed;
 let ribbon;

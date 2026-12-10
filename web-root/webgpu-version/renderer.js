@@ -1,16 +1,16 @@
-import { createRenderTimer } from './render-timer.js?v=native-39-city-field';
-import { createGpuFence } from './gpu-fence.js?v=native-39-city-field';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-39-city-field';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-39-city-field';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-39-city-field';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-39-city-field';
-import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-39-city-field';
+import { createRenderTimer } from './render-timer.js?v=native-41-city-orbit';
+import { createGpuFence } from './gpu-fence.js?v=native-41-city-orbit';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-41-city-orbit';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-41-city-orbit';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-41-city-orbit';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-41-city-orbit';
+import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-41-city-orbit';
 
-import { patternLevels } from './surface-data.js?v=native-39-city-field';
+import { patternLevels } from './surface-data.js?v=native-41-city-orbit';
 
-import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-39-city-field';
+import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-41-city-orbit';
 
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-39-city-field';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-41-city-orbit';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
