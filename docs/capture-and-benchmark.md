@@ -30,5 +30,5 @@ The run writes one PNG per build and view, `grid.png` with one column per build,
 - Headless WebGPU never presents a canvas, so the tool injects `tools/webgpu-readback.js`, which renders into an offscreen texture and reads it back. That needs the page's `gpuFence=on` option, which the tool adds. Builds older than the GPU fence (before 2026-12-10) can't be captured headless; we only compare the current build with newer ones and with the original game.
 - Each view gets a fresh browser, because a long-lived headless browser loses its WebGPU adapter after a few pages.
 - The original game needs its CDN imports; the tool serves them from `node_modules`, so run `npm ci` first.
-- Playwright is not a repo dependency. The tool finds it in the repo, in the global npm root, or in `/opt/node-tools`. On a PC: `npm i -g playwright` (Chromium is only needed for headless runs).
+- Playwright is not a repo dependency. The tool finds it in the repo, in the global npm root, or in `/opt/node-tools`. On a PC: `npm i -g playwright`; tablet mode needs no downloaded browser (the tablet also draws the grid).
 - Tablet mode uses `adb forward` for Chrome's DevTools and `adb reverse` for each build's port, and removes them when done.

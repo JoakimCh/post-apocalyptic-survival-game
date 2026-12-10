@@ -162,7 +162,9 @@ async function openPage(port, view, errors) {
   }
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
-    if (message.type() === 'error' && !message.text().includes('favicon')) errors.push(message.text().slice(0, 300));
+    if (message.type() !== 'error') return;
+    const where = message.location()?.url ?? '';
+    if (!`${message.text()} ${where}`.includes('favicon')) errors.push(`${message.text().slice(0, 300)}${where ? ` (${where})` : ''}`);
   });
   // The GPU fence paces frames so the headless readback can complete (webgpu-readback.js).
   const query = view.page === 'webgpu-version' && !tablet ? `${view.query}&gpuFence=on` : view.query;
@@ -224,8 +226,10 @@ async function runSuite(port) {
 }
 
 // One column per build, one row per view, drawn on a canvas in the browser.
-async function grid(browser, rows, columns) {
-  const page = await browser.newPage();
+async function grid(rows, columns) {
+  // On the PC the tablet's own Chrome draws it, so tablet mode needs no local browser.
+  const browser = tablet ? null : await chromium.launch();
+  const page = tablet ? await tabletBrowser.contexts()[0].newPage() : await browser.newPage();
   const images = rows.map(row => row.map(file => file && `data:image/png;base64,${readFileSync(file).toString('base64')}`));
   const png = await page.evaluate(async ({ images, columns, rowNames, size }) => {
     const width = Math.round(size[0] / 2);
@@ -252,6 +256,7 @@ async function grid(browser, rows, columns) {
     return canvas.toDataURL('image/png');
   }, { images, columns, rowNames: views.map(view => view.name), size });
   await page.close();
+  await browser?.close();
   return Buffer.from(png.split(',')[1], 'base64');
 }
 
@@ -281,7 +286,9 @@ try {
         }
         await page?.close();
         report.shots.push({ build: tree.label, view: view.name, file, hud, errors });
-        console.log(`${tree.label} · ${view.name}: ${errors.length ? errors.join('; ') : hud || 'ok'}`);
+        // The HUD line when there is one; errors are counted here and listed in capture.json.
+        const problems = errors.length ? `${errors.length} error${errors.length > 1 ? 's' : ''}: ${errors[0]}` : '';
+        console.log(`${tree.label} · ${view.name}: ${[hud, problems].filter(Boolean).join(' · ') || 'ok'}`);
       }
       if (suite) {
         const result = await runSuite(port);
@@ -298,12 +305,13 @@ try {
       if (args.keep !== '1') tree.cleanup();
     }
   }
-  // The grid is drawn locally even for tablet shots.
-  const browser = await chromium.launch();
-  writeFileSync(join(out, 'grid.png'), await grid(browser, files, report.builds));
-  await browser.close();
   writeFileSync(join(out, 'capture.json'), JSON.stringify(report, null, 2));
-  console.log(`Wrote ${out}/grid.png and capture.json`);
+  try {
+    writeFileSync(join(out, 'grid.png'), await grid(files, report.builds));
+    console.log(`Wrote ${out}/grid.png and capture.json`);
+  } catch (error) {
+    console.log(`Wrote ${out}/capture.json; no grid: ${error.message.split('\n')[0]}`);
+  }
 } finally {
   if (tabletBrowser) {
     await tabletBrowser.close();
