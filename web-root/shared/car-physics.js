@@ -1,4 +1,4 @@
-import { createDrivetrain } from './drivetrain.js?v=roadside-9';
+import { createDrivetrain } from './drivetrain.js?v=roadside-10';
 
 // Our own car physics: one rigid chassis on four raycast wheels, with no physics library. It
 // needs only two things from the world (see createCar), so the same code runs in the car lab,
@@ -20,6 +20,9 @@ const MAX_TRAVEL = 0.21;
 const STIFFNESS = 29;
 const COMPRESSION_DAMPING = 4.4;
 const RELAXATION_DAMPING = 5.5;
+// The most one wheel can push: a hard landing's bump stop, about three times the car's weight
+// over the four wheels. Past it the body's own contacts take over.
+const MAX_LOAD = 3 * CAR_MASS * 9.81;
 const AXLE_Z = 1.33;
 const TRACK_X = 0.84;
 export const WHEEL_LAYOUT = Object.freeze([
@@ -48,6 +51,7 @@ const RESTITUTION = 0.05;
 const CONTACT_FRICTION = 0.6;
 const POSITION_CORRECTION = 0.5;
 const SLOP = 0.005;
+const CRASH_SPIN_DAMPING = 4;
 
 const INVERSE_INERTIA = (() => {
   const [x, y, z] = [2 * BODY_HALF.x, 2 * BODY_HALF.y + 0.6, 2 * BODY_HALF.z];
@@ -131,10 +135,12 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
   // One contact of the body: push out along `normal` by `depth`, and stop it moving into the
   // surface, with a little bounce and friction.
   let corrections = 0;
+  let touches = 0;
   const correction = [0, 0, 0];
   function contact(r, normal, depth) {
     const v = pointVelocity(r);
     const vn = dot(v, normal);
+    touches++;
     if (vn < 0) {
       const k = 1 / CAR_MASS + dot(normal, cross(inverseInertia(cross(r, normal)), r));
       const jn = -(1 + RESTITUTION) * vn / k;
@@ -181,7 +187,10 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
       wheel.steer = layout.front ? steering : 0;
       const under = up[1] > 0.2 ? world.ground(anchor[0], anchor[2]) : null;
       const length = under ? (anchor[1] - under.height) / up[1] - WHEEL_RADIUS : Infinity;
-      if (!(length < SUSPENSION_REST)) {
+      // A wheel whose mount is already under the ground (a car falling on its side or rolling
+      // down a slope) leaves it to the body contacts: its spring, compressed far past the bump
+      // stop, would kick the car into a spin.
+      if (!(length < SUSPENSION_REST) || length < -WHEEL_RADIUS) {
         wheel.length = SUSPENSION_REST;
         wheel.contact = null;
         wheel.rolling = wheel.slip = wheel.grip = 0;
@@ -196,7 +205,7 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
       const closing = -dot(v, up);
       const damping = closing > 0 ? COMPRESSION_DAMPING : RELAXATION_DAMPING;
       const bump = Math.max(0, SUSPENSION_REST - MAX_TRAVEL - length) * 40;
-      const load = Math.max(0, CAR_MASS * (STIFFNESS * (SUSPENSION_REST - length + bump) + damping * closing) * Math.max(0.3, dot(up, normal)));
+      const load = Math.min(MAX_LOAD, Math.max(0, CAR_MASS * (STIFFNESS * (SUSPENSION_REST - length + bump) + damping * closing) * Math.max(0.3, dot(up, normal))));
       applyForce([up[0] * load, up[1] * load, up[2] * load], r);
 
       // The tyre's heading in the ground plane, and its sideways direction.
@@ -265,6 +274,7 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
 
   function collide() {
     corrections = 0;
+    touches = 0;
     correction.fill(0);
     const boxes = world.boxesNear?.(position[0], position[2], 6) ?? [];
     for (const point of HULL) {
@@ -293,6 +303,12 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
       }
     }
     if (corrections) for (let i = 0; i < 3; i++) position[i] += correction[i] * POSITION_CORRECTION / corrections;
+    // A body scraping or tumbling over the ground loses its spin to crumpling and gouging, which
+    // single point contacts do not model: without this a car rolls down a slope like a die.
+    if (touches) {
+      const keep = Math.exp(-CRASH_SPIN_DAMPING * STEP);
+      for (let i = 0; i < 3; i++) spin[i] *= keep;
+    }
   }
 
   return {
@@ -306,11 +322,24 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
     get speed() { return Math.hypot(velocity[0], velocity[2]); },
     get forwardSpeed() { return dot(velocity, rotate(orientation, [0, 0, -1])); },
     get drivetrain() { return drivetrain; },
-    // Place the car upright at rest.
-    teleport(tx, tz, tyaw = 0) {
-      const g = world.ground(tx, tz).height;
-      position.splice(0, 3, tx, g + WHEEL_RADIUS + SUSPENSION_REST - 0.085 - WHEEL_ANCHOR, tz);
+    // Place the car upright at rest; with `align`, square on the ground's slope instead of level.
+    teleport(tx, tz, tyaw = 0, { align = false } = {}) {
+      const under = world.ground(tx, tz);
+      const lift = WHEEL_RADIUS + SUSPENSION_REST - 0.085 - WHEEL_ANCHOR;
       orientation = yawQuaternion(tyaw);
+      if (align && under.ny < 0.999) {
+        // The turn that takes straight up to the ground's normal, after the yaw.
+        const axis = cross([0, 1, 0], [under.nx, under.ny, under.nz]);
+        const sin = Math.hypot(...axis);
+        const angle = Math.atan2(sin, under.ny);
+        const k = Math.sin(angle / 2) / sin;
+        const tilt = [axis[0] * k, axis[1] * k, axis[2] * k, Math.cos(angle / 2)];
+        const [ax, ay, az, aw] = tilt;
+        const [bx, by, bz, bw] = orientation;
+        orientation = [aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+          aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz];
+      }
+      position.splice(0, 3, tx, under.height + lift / (align ? Math.max(0.5, under.ny) : 1), tz);
       velocity.fill(0);
       spin.fill(0);
       steering = 0;

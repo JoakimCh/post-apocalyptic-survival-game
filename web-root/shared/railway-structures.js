@@ -1,4 +1,4 @@
-import { stationPlatformSide } from './railway-layout.js?v=roadside-9';
+import { stationPlatformSide } from './railway-layout.js?v=roadside-10';
 
 // Buildings and fittings of the railway, as boxes in world space: { x, y (centre), z, yaw, pitch,
 // w, h, d, color }, yawed in three.js's sense (local z turns onto (sin yaw, cos yaw)). Both builds

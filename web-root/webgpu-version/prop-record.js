@@ -1,4 +1,4 @@
-import { ANGLE_STRIDE } from './prop-meshes.js?v=native-62-ground';
+import { ANGLE_STRIDE } from './prop-meshes.js?v=native-63-tumble';
 
 // One prop record, as the worker writes it. The renderer appends four words of tile
 // data (see prop-storage.js), so the GPU reads four vec4s per prop:

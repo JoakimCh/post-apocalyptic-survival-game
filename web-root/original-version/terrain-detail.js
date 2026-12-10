@@ -1,4 +1,4 @@
-import { CHUNK_SIZE } from '../shared/terrain.js?v=roadside-9';
+import { CHUNK_SIZE } from '../shared/terrain.js?v=roadside-10';
 
 export const TERRAIN_DETAIL_END = 380;
 

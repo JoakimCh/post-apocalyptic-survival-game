@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createLabWorld } from '../web-root/car-lab/lab-world.js';
 import { createLabCar } from '../web-root/car-lab/lab-cars.js';
 import { SCENARIOS } from '../web-root/car-lab/scenarios.js';
+import { createCar } from '../web-root/shared/car-physics.js';
 
 const world = createLabWorld();
 const own = start => createLabCar('own', world, start);
@@ -32,4 +33,44 @@ test('the car comes to rest on its springs on flat ground', async () => {
   for (let i = 0; i < 180; i++) car.step(1 / 60);
   assert.ok(car.speed < 0.01);
   assert.ok(car.wheels.every(wheel => wheel.contact));
+});
+
+// A plane falling toward +x at `degrees`.
+function slope(degrees) {
+  const t = Math.tan(degrees * Math.PI / 180);
+  const l = Math.hypot(t, 1);
+  return { ground: x => ({ height: -t * x, nx: t / l, ny: 1 / l, nz: 0, paved: false, drag: 250 }), t };
+}
+
+test('a car falling on its side on a steep slope tumbles and settles, without being kicked', () => {
+  for (const degrees of [20, 30]) {
+    for (const roll of [Math.PI / 2, -Math.PI / 2, Math.PI]) {
+      const world = slope(degrees);
+      const car = createCar(world, { x: 0, z: 0, yaw: 0, y: 1.2 });
+      car.orientation.splice(0, 4, 0, 0, Math.sin(roll / 2), Math.cos(roll / 2));
+      car.controls.driving = false;
+      let highest = 0;
+      for (let i = 0; i < 120 * 10; i++) {
+        car.step();
+        highest = Math.max(highest, car.position[1] + world.t * car.position[0]);
+      }
+      // The wheels' springs used to fire from under the ground and throw it metres up, spinning.
+      assert.ok(highest < 1.6, `${degrees}° roll ${roll.toFixed(2)}: ${highest.toFixed(2)} m above the slope`);
+      assert.ok(Math.hypot(...car.spin) < 0.3, `${degrees}° still spinning at ${Math.hypot(...car.spin).toFixed(2)}`);
+    }
+  }
+});
+
+test('a car set back on its wheels square on a steep slope, facing downhill, stays upright', () => {
+  const world = slope(30);
+  const car = createCar(world, { x: 0, z: 0 });
+  // Facing +x, downhill: forward (-sin yaw, -cos yaw) = (1, 0).
+  car.teleport(0, 0, -Math.PI / 2, { align: true });
+  car.controls.driving = false;
+  for (let i = 0; i < 120 * 3; i++) {
+    car.step();
+    const [qx, , qz] = car.orientation;
+    assert.ok(1 - 2 * (qx * qx + qz * qz) > 0.8);
+  }
+  assert.ok(car.wheels.every(wheel => wheel.contact), 'all four wheels on the ground');
 });

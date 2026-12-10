@@ -1,5 +1,5 @@
-import { ROAD_HALF_WIDTH, terrainAt } from '../shared/terrain.js?v=roadside-9';
-import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-9';
+import { ROAD_HALF_WIDTH, terrainAt } from '../shared/terrain.js?v=roadside-10';
+import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-10';
 
 // Which ground is paved, for the car's tyres (car-world.js): a grid of 1s (asphalt) and 0s
 // (sand, gravel) around a point, planned off the main thread.
