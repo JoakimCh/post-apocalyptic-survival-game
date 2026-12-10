@@ -1,7 +1,9 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-41-city-orbit';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-41-city-orbit';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-41-city-orbit';
-import { ANGLE_STRIDE, BRICK_BOX, PROP_LIMIT, PROP, SHADOW_BUCKET, SIGN_FRONT, SIGN_SIDE } from './prop-meshes.js?v=native-41-city-orbit';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-42-building-shells';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-42-building-shells';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-42-building-shells';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-42-building-shells';
+import { SURFACE_BITS } from './prop-record.js?v=native-42-building-shells';
+import { buildingShading } from './building-shading.js?v=native-42-building-shells';
 
 const camera = /* wgsl */ `
 struct View {
@@ -44,46 +46,9 @@ fn displayColor(linear: vec3f) -> vec4f {
 struct VertexOut {
   @builtin(position) position: vec4f,
   @location(0) color: vec3f,
-  // xy is the wall's along-and-up position in metres. w is 1 on a brick wall.
-  @location(1) pattern: vec4f,
-}
-// The original brick texture repeats every 2 m by 1.28 m, eight bricks across and
-// sixteen courses down: 0.25 m by 0.08 m, staggered on alternate courses.
-fn brickTone(pattern: vec4f) -> f32 {
-  let rowF = pattern.y * 12.5;
-  let row = floor(rowF);
-  let odd = fract(row * 0.5) > 0.25;
-  let colF = pattern.x * 4.0 + select(0.0, 0.5, odd);
-  let mortar = fract(rowF) < 0.125 || fract(colF) < 0.0625;
-  let variation = 0.84 + 0.2 * fract(sin((fract(row * 0.173) + fract(floor(colF) * 0.271)) * 78.233) * 43758.5453);
-  return select(1.0, select(variation, 0.62, mortar), pattern.w > 0.5);
-}
-fn fuelPaint(uv: vec2f, trim: vec3f) -> vec3f {
-  let cream = vec3f(0.886, 0.835, 0.702);
-  let border = uv.x < 0.06 || uv.x > 0.94 || uv.y < 0.08 || uv.y > 0.92;
-  // Block letters, five columns by seven rows, in the order F U E L.
-  let gx = clamp((uv.x - 0.16) / 0.68, 0.0, 0.999);
-  let gy = clamp((uv.y - 0.24) / 0.52, 0.0, 0.999);
-  let slot = floor(gx * 4.0);
-  let col = floor((gx * 4.0 - slot) * 5.0);
-  let row = floor((1.0 - gy) * 7.0);
-  let x = col;
-  let y = row;
-  let f = (y == 0.0) || (x == 0.0) || ((y == 3.0) && (x < 4.0));
-  let u = (((x == 0.0) || (x == 4.0)) && (y < 6.0)) || (((y == 6.0) && (x > 0.0)) && (x < 4.0));
-  let e = (x == 0.0) || (y == 0.0) || (y == 6.0) || ((y == 3.0) && (x < 4.0));
-  let l = (x == 0.0) || (y == 6.0);
-  let on = ((slot == 0.0) && f) || ((slot == 1.0) && u) || ((slot == 2.0) && e) || ((slot == 3.0) && l);
-  let show = ((((uv.x > 0.16) && (uv.x < 0.84)) && ((uv.y > 0.24) && (uv.y < 0.76))) && on) || border;
-  return select(trim, cream, show);
 }
 @fragment fn litFragment(in: VertexOut) -> @location(0) vec4f {
-  if (in.pattern.w > 2.5) {
-    let fog = in.pattern.w - 3.0;
-    let albedo = fuelPaint(in.pattern.xy, in.color);
-    return displayColor(mix(albedo * in.pattern.z, view.horizon.rgb, fog));
-  }
-  return displayColor(in.color * brickTone(in.pattern));
+  return displayColor(in.color);
 }
 `;
 
@@ -239,7 +204,7 @@ fn groundVertex(coord: vec4u, instance: Tile) -> GroundVertex {
 export const riverRibbonShader = camera + /* wgsl */ `
 @vertex fn riverFlatVertex(@location(0) world: vec3f) -> VertexOut {
   let ripple = cos(dot(world.xz, vec2f(0.12, -0.13)) + view.eye.w * 1.4) * 0.08;
-  return VertexOut(project(world), shade(vec3f(0.027, 0.135, 0.14) * (1.12 + ripple), vec3f(0, 1, 0), world), vec4f(0.0));
+  return VertexOut(project(world), shade(vec3f(0.027, 0.135, 0.14) * (1.12 + ripple), vec3f(0, 1, 0), world));
 }
 struct RiverOut {
   @builtin(position) position: vec4f,
@@ -269,7 +234,6 @@ export const terrain = camera + terrainGrid + /* wgsl */ `
   var out: VertexOut;
   out.position = project(g.world);
   out.color = shade(g.base, g.normal, g.world);
-  out.pattern = vec4f(0.0);
   return out;
 }
 @vertex fn distantVertex(@location(0) coord: vec4u, instance: Tile) -> VertexOut {
@@ -282,7 +246,6 @@ export const terrain = camera + terrainGrid + /* wgsl */ `
   var out: VertexOut;
   out.position = project(g.world);
   out.color = shade(base, g.normal, g.world);
-  out.pattern = vec4f(0.0);
   return out;
 }
 `;
@@ -487,16 +450,23 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
 `;
 
 const propData = /* wgsl */ `
+// One prop record (prop-record.js) plus the tile that owns it.
 struct Prop {
   root: vec4f,
   shape: vec4f,
+  detail: vec4f,
   ground: vec4f,
 }
 @group(1) @binding(0) var<storage, read> props: array<Prop>;
 const propLimit = ${PROP_LIMIT}u;
 const angleStride = ${ANGLE_STRIDE}.0;
+const ruinFlag = ${RUIN_FLAG}u;
 fn kind(p: Prop) -> u32 {
   return u32(p.shape.z / angleStride);
+}
+// Zero for plants, rocks and ruins, which the vertex shader shapes from their kind.
+fn surfaceOf(p: Prop) -> u32 {
+  return u32(p.detail.x) & ${(1 << SURFACE_BITS) - 1}u;
 }
 fn rotation(p: Prop) -> mat2x2f {
   let a = p.shape.z - f32(kind(p)) * angleStride;
@@ -506,7 +476,7 @@ fn rotation(p: Prop) -> mat2x2f {
 }
 `;
 
-export const propsDraw = camera + propData + /* wgsl */ `
+export const propsDraw = camera + propData + buildingShading + /* wgsl */ `
 @group(1) @binding(1) var<storage, read> shown: array<u32>;
 const corners = array<vec3f, 8>(
   vec3f(-1,0,-1), vec3f(1,0,-1), vec3f(1,0,1), vec3f(-1,0,1),
@@ -516,11 +486,30 @@ const order = array<u32, 36>(
   0,5,1, 0,4,5, 1,6,2, 1,5,6, 2,7,3, 2,6,7, 3,4,0, 3,7,4,
   4,6,5, 4,7,6, 0,1,2, 0,2,3
 );
+// Face order: -z (a building's front), +x, +z, -x, top, bottom.
 const normals = array<vec3f, 6>(
   vec3f(0,0,-1), vec3f(1,0,0), vec3f(0,0,1), vec3f(-1,0,0), vec3f(0,1,0), vec3f(0,-1,0)
 );
+struct PropOut {
+  @builtin(position) position: vec4f,
+  // Plants: the final colour. Boxes: the record colour, unlit.
+  @location(0) color: vec3f,
+  // Boxes: illumination and fog.
+  @location(1) light: vec2f,
+  // Boxes: the point in the box frame, centred in x and z, from the base in y.
+  @location(2) local: vec3f,
+  // Surface code, face, and the record's colour words (detail y and w).
+  @location(3) @interpolate(flat) tag: vec4u,
+  // Half width, half length, height, and the record's detail z.
+  @location(4) @interpolate(flat) dims: vec4f,
+  // The record's detail y as a number (a facade's foundation depth).
+  @location(5) @interpolate(flat) value: f32,
+}
+fn plantOut(position: vec4f, color: vec3f) -> PropOut {
+  return PropOut(position, color, vec2f(0.0), vec3f(0.0), vec4u(0u), vec4f(0.0), 0.0);
+}
 // Far branching plants keep their silhouette with three crossed, tapered strips.
-fn branchProxy(p: Prop, vertex: u32, species: u32) -> VertexOut {
+fn branchProxy(p: Prop, vertex: u32, species: u32) -> PropOut {
   let limb = vertex / 12u;
   let plane = (vertex % 12u) / 6u;
   let uv = array<vec2f, 6>(vec2f(-1,0), vec2f(1,0), vec2f(-1,1),
@@ -543,68 +532,97 @@ fn branchProxy(p: Prop, vertex: u32, species: u32) -> VertexOut {
   let turn = rotation(p);
   let xz = turn * (local.xz * p.shape.xy);
   let world = p.root.xyz + vec3f(xz.x, local.y * p.root.w, xz.y);
-  var out: VertexOut;
-  out.position = project(world);
   let n = turn * side.zx;
-  out.color = shade(rgb(u32(p.shape.w)) * select(0.78, 1.05, limb > 0u), vec3f(n.x, 0.36, n.y), world);
-  out.pattern = vec4f(0.0);
-  return out;
+  return plantOut(project(world),
+    shade(rgb(u32(p.shape.w)) * select(0.78, 1.05, limb > 0u), vec3f(n.x, 0.36, n.y), world));
 }
-@vertex fn propVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> VertexOut {
-  let p = props[shown[instance]];
-  // Negative packed RGB tags a box part while preserving all 24 color bits.
-  let box = p.shape.w < 0.0;
-  let pigment = u32(select(p.shape.w, -p.shape.w - 1.0, box));
-  let species = kind(p);
-  if ((u32(view.limits.w) & 1u) != 0u && (species == ${PROP.SNAG}u
-    || species == ${PROP.CACTUS}u || species == ${PROP.TREE}u)) {
-    return branchProxy(p, vertex, species);
-  }
-  let building = pigment >= 16777216u;
+// Plants, rocks and ruins: a box tapered and broken by kind.
+fn plantVertex(p: Prop, vertex: u32) -> PropOut {
+  let pigment = u32(p.shape.w);
+  let building = pigment >= ruinFlag;
   let corner = order[vertex];
   let point = corners[corner];
   let top = select(1.0, select(0.30 + f32(corner % 3u) * 0.13, 0.93, building), point.y > 0.5);
   let damage = select(0.68 + f32(corner % 3u) * 0.13, 0.55 + f32((corner * 3u) % 4u) * 0.15, building);
   let turn = rotation(p);
-  let half = p.shape.xy;
-  let encodedHeight = p.root.w;
-  let pitchedBox = box && encodedHeight > 50.0;
-  let hTicks = encodedHeight - floor(encodedHeight / 8192.0) * 8192.0;
-  let pTicks = floor(encodedHeight / 8192.0);
-  let boxHeight = select(encodedHeight, hTicks / 128.0, pitchedBox);
-  let boxPitch = select(0.0, pTicks / 256.0 - 2.0, pitchedBox);
-  let center = p.root.xyz + vec3f(0.0, boxHeight * 0.5, 0.0);
-  let local = vec3f(point.x * half.x, (point.y - 0.5) * boxHeight, point.z * half.y);
-  let cosine = cos(boxPitch);
-  let sine = sin(boxPitch);
-  let spun = vec3f(local.x, local.y * cosine - local.z * sine, local.y * sine + local.z * cosine);
-  let face = normals[vertex / 6u];
-  let spunNormal = vec3f(face.x, face.y * cosine - face.z * sine, face.y * sine + face.z * cosine);
-  let plantXz = turn * (point.xz * half * top);
-  let plant = p.root.xyz + vec3f(plantXz.x, point.y * p.root.w * damage, plantXz.y);
-  let boxXz = turn * spun.xz;
-  let boxed = center + vec3f(boxXz.x, spun.y, boxXz.y);
-  let world = select(plant, boxed, box);
-  let n = select(face, spunNormal, box);
+  let xz = turn * (point.xz * p.shape.xy * top);
+  let world = p.root.xyz + vec3f(xz.x, point.y * p.root.w * damage, xz.y);
+  let n = normals[vertex / 6u];
   let rxz = turn * n.xz;
-  var out: VertexOut;
+  return plantOut(project(world), shade(rgb(pigment) * (0.80 + point.y * 0.20), vec3f(rxz.x, n.y, rxz.y), world));
+}
+@vertex fn propVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> PropOut {
+  let p = props[shown[instance]];
+  let surface = surfaceOf(p);
+  if (surface == 0u) {
+    let species = kind(p);
+    if ((u32(view.limits.w) & 1u) != 0u && (species == ${PROP.SNAG}u
+      || species == ${PROP.CACTUS}u || species == ${PROP.TREE}u)) {
+      return branchProxy(p, vertex, species);
+    }
+    return plantVertex(p, vertex);
+  }
+  let face = vertex / 6u;
+  let point = corners[order[vertex]];
+  let half = p.shape.xy;
+  let height = p.root.w;
+  var local = vec3f(point.x * half.x, point.y * height, point.z * half.y);
+  var normal = normals[face];
+  var placed = local;
+  if (surface == SURFACE_GABLE) {
+    // The top edge folds onto the ridge, along x over the middle of the box.
+    if (point.y > 0.5) { placed.z = 0.0; }
+    if (face == 0u || face == 2u) { normal = normalize(vec3f(0.0, half.y, height * normal.z)); }
+  } else if (surface == SURFACE_BOX && p.detail.y != 0.0) {
+    // Pitched about the box's own x axis, around its centre.
+    let c = cos(p.detail.y);
+    let s = sin(p.detail.y);
+    let centred = placed.y - height * 0.5;
+    placed = vec3f(placed.x, centred * c - placed.z * s + height * 0.5, centred * s + placed.z * c);
+    normal = vec3f(normal.x, normal.y * c - normal.z * s, normal.y * s + normal.z * c);
+  }
+  let turn = rotation(p);
+  let xz = turn * placed.xz;
+  let world = p.root.xyz + vec3f(xz.x, placed.y, xz.y);
+  let nxz = turn * normal.xz;
+  var out: PropOut;
   out.position = project(world);
-  let normal = vec3f(rxz.x, n.y, rxz.y);
-  let gradient = 0.80 + point.y * 0.20;
-  let signSide = species == ${SIGN_SIDE}u;
-  let sign = species == ${SIGN_FRONT}u || signSide;
-  let painted = sign && select((point.z < -0.5), (abs(point.x) > 0.5), signSide);
-  let frame = select(vec3f(0.306, 0.282, 0.239), vec3f(0.427, 0.388, 0.322), signSide);
-  let surface = select(frame, rgb(pigment), !sign || painted);
-  out.color = select(shade(surface * gradient, normal, world), surface, painted);
-  let tangent = vec2f(-rxz.y, rxz.x);
-  let along = dot(world.xz, tangent);
-  let u = select(point.x * 0.5 + 0.5, select(0.5 - point.z * 0.5, 0.5 + point.z * 0.5, (point.x < 0.0)), signSide);
-  let light = illumination(normal) * gradient;
-  let fog = distanceFog(length(world - view.eye.xyz));
-  let brick = vec4f(along, world.y, 0.0, select(0.0, 1.0, species == ${BRICK_BOX}u));
-  out.pattern = select(brick, vec4f(u, point.y, light, 3.0 + fog), painted);
+  out.color = rgb(u32(p.shape.w));
+  out.light = vec2f(illumination(vec3f(nxz.x, normal.y, nxz.y)), distanceFog(length(world - view.eye.xyz)));
+  out.local = local;
+  out.tag = vec4u(u32(p.detail.x), face, u32(max(p.detail.y, 0.0)), u32(p.detail.w));
+  out.dims = vec4f(half, height, p.detail.z);
+  out.value = p.detail.y;
   return out;
+}
+@fragment fn propFragment(in: PropOut) -> @location(0) vec4f {
+  // Derivatives first, while every fragment of the quad is still on the same path.
+  let footprint = max(length(dpdx(in.local)), length(dpdy(in.local)));
+  let code = in.tag.x;
+  let surface = code & SURFACE_MASK;
+  if (surface == 0u) { return displayColor(in.color); }
+  let face = in.tag.y;
+  let style = (code >> STYLE_SHIFT) & 7u;
+  let half = in.dims.xy;
+  // Along the face from the viewer's left, and up from the base.
+  let along = select(select(-in.local.z, in.local.z, face == 3u), select(-in.local.x, in.local.x, face == 2u), face == 0u || face == 2u);
+  var albedo = in.color;
+  if (surface == SURFACE_FACADE) {
+    albedo = facadeAlbedo(face, in.local, half, code, in.color, rgb(in.tag.w), in.value, u32(in.dims.w), footprint);
+  } else if (surface == SURFACE_GABLE) {
+    let end = face == 1u || face == 3u;
+    albedo = select(rgb(in.tag.z), in.color * wallTone(style, along, in.local.y, footprint), end);
+  } else if (surface == SURFACE_SIGN) {
+    let fields = code >> FIELD_SHIFT;
+    let sides = ((fields >> 4u) & 1u) != 0u;
+    let painted = select(face == 0u, face == 1u || face == 3u, sides);
+    let span = select(half.x, half.y, sides) * 2.0;
+    let uv = vec2f(along / span + 0.5, in.local.y / in.dims.z);
+    albedo = select(rgb(in.tag.z), signAlbedo(uv, vec2f(span, in.dims.z), fields & 15u, in.color), painted);
+  } else if (face < 4u) {
+    albedo = in.color * wallTone(style, along, in.local.y, footprint);
+  }
+  return displayColor(mix(albedo * in.light.x, view.horizon.rgb, in.light.y));
 }
 `;
 
@@ -624,7 +642,6 @@ export const detailedProps = camera + propData + /* wgsl */ `
   out.position = project(world);
   let contact = mix(0.70, 1.0, smoothstep(0.0, 0.40, point.y));
   out.color = shade(rgb(u32(p.shape.w)) * point.w * contact, vec3f(rxz.x, n.y, rxz.y), world);
-  out.pattern = vec4f(0.0);
   return out;
 }
 `;
@@ -700,7 +717,7 @@ fn cullProp(index: u32) {
   let bucket = select(0u, species, detailed);
   let slot = atomicAdd(&draw[bucket].instances, 1u);
   shown[bucket * propLimit + slot] = index;
-  if ((settings & 2u) != 0u && p.shape.w >= 0.0 && range < 62.0 && pixelRadius >= 3.0) {
+  if ((settings & 2u) != 0u && surfaceOf(p) == 0u && range < 62.0 && pixelRadius >= 3.0) {
     let shadow = atomicAdd(&draw[${SHADOW_BUCKET}u].instances, 1u);
     shown[${SHADOW_BUCKET}u * propLimit + shadow] = index;
   }

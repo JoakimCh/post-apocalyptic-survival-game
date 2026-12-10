@@ -1,19 +1,21 @@
-import { ANGLE_STRIDE, PROP_LIMIT } from './prop-meshes.js?v=native-41-city-orbit';
+import { PROP_LIMIT } from './prop-meshes.js?v=native-42-building-shells';
+import { GPU_RECORD_WORDS, RECORD_WORDS, recordKind } from './prop-record.js?v=native-42-building-shells';
 
 export const PROP_PAGE_SIZE = 64;
-export const PROP_WORDS = 12;
-const WORKER_WORDS = 8;
+// The GPU record is the worker's record plus the owning tile (x, z, size, atlas layer).
+export const PROP_WORDS = GPU_RECORD_WORDS;
+const WORKER_WORDS = RECORD_WORDS;
 
 export function packProps(tile, start, count, target, offset = 0) {
   let types = 0;
   for (let i = start; i < start + count; i++, offset += PROP_WORDS) {
     const index = i * WORKER_WORDS;
     for (let j = 0; j < WORKER_WORDS; j++) target[offset + j] = tile.props[index + j];
-    target[offset + 8] = tile.x;
-    target[offset + 9] = tile.z;
-    target[offset + 10] = tile.size;
-    target[offset + 11] = tile.layer;
-    types |= 1 << Math.floor(tile.props[index + 6] / ANGLE_STRIDE);
+    target[offset + WORKER_WORDS] = tile.x;
+    target[offset + WORKER_WORDS + 1] = tile.z;
+    target[offset + WORKER_WORDS + 2] = tile.size;
+    target[offset + WORKER_WORDS + 3] = tile.layer;
+    types |= 1 << recordKind(tile.props, i);
   }
   return types;
 }
@@ -91,7 +93,7 @@ export class ResidentProps {
         else {
           // The final tile can be truncated by the existing visible prop budget.
           for (let j = i * PROP_PAGE_SIZE; j < i * PROP_PAGE_SIZE + take; j++) {
-            types |= 1 << Math.floor(tile.props[j * WORKER_WORDS + 6] / ANGLE_STRIDE);
+            types |= 1 << recordKind(tile.props, j);
           }
         }
         remaining -= take;

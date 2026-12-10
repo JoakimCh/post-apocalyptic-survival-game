@@ -1,12 +1,23 @@
-import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=roadside-1';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=roadside-1';
-import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=roadside-1';
+import { createModularBuilding, modularStoreyHeights } from './modular-building.js?v=roadside-2';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=roadside-2';
+import { CHUNK_SIZE, REGION_SIZE, randomAt, regionAtWorld, terrainAt, worldAtRegion } from './terrain.js?v=roadside-2';
 
 const CACHE_LIMIT = 384;
 const plans = new Map();
 export const HALF_FRONTAGE = 29;
 export const LOT_BACK = 43;
 export const LOT_FRONT = 13;
+
+// The older four-colour set for roadside stops: their canopies, signs and plain walls.
+export const roadsideFinishes = [
+  { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },
+  { wall: 0x958d73, roof: 0x555957, trim: 0x527674 },
+  { wall: 0xb88569, roof: 0x474743, trim: 0x8a713f },
+  { wall: 0xa4aa9c, roof: 0x665944, trim: 0x625a76 },
+];
+// The word each building type paints on its sign.
+export const signLabels = { fuel: 'FUEL', motel: 'MOTEL', diner: 'DINER', works: 'FACTORY', apartments: 'APARTMENTS',
+  warehouse: 'WAREHOUSE', school: 'SCHOOL', shop: 'STORE' };
 
 export function sitePoint(site, along, depth) {
   return { x: site.x + site.rightX * along + site.backX * depth,

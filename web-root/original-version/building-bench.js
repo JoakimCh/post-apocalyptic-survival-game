@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=roadside-1';
-import { buildingFinishes, createModularBuilding, modularStoreyHeights, STOREY_HEIGHT } from '../shared/modular-building.js?v=roadside-1';
-import { randomAt } from '../shared/terrain-noise.js?v=roadside-1';
+import { buildingSurfaceMaterial } from './building-textures.js?v=roadside-2';
+import { buildingFinishes, createModularBuilding, modularStoreyHeights, STOREY_HEIGHT } from '../shared/modular-building.js?v=roadside-2';
+import { randomAt } from '../shared/terrain-noise.js?v=roadside-2';
 
 // A standalone benchmark for drawing a town of modular buildings on flat ground, with no world.
 // The same buildings are drawn in several ways and the camera flies one fixed route for each:
@@ -16,7 +16,7 @@ const POOL_SMALL = 16;
 const POOL_LARGE = 48;
 const WALL_KEYS = new Set(['brick', 'concrete', 'timber'].flatMap(kind => [kind, kind + '-worn']));
 
-// Roughly a town's mix (src/city-lots.js).
+// Roughly a town's mix (shared/city-lots.js).
 const TYPES = {
   house: { width: [8, 11], length: [8, 10], weight: 0.3 },
   shop: { width: [9, 14], length: [12, 16], weight: 0.15 },

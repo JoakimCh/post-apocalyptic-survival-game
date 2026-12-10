@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { cityLots } from '../web-root/original-version/city-lots.js';
+import { cityLots } from '../web-root/shared/city-lots.js';
 import { createTownBatches } from '../web-root/original-version/town-batches.js';
 import { createWorldDefinition, worldCities } from '../web-root/shared/world-definition.js';
 

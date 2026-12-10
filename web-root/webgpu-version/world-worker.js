@@ -1,18 +1,19 @@
-import { starterShop, shopBlockersInTile, shopPropsInTile } from './roadside-shop.js?v=native-41-city-orbit';
-import { cityTileContent } from './city-buildings.js?v=native-41-city-orbit';
-import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-1';
-import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-1';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-41-city-orbit';
-import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-41-city-orbit';
-import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-41-city-orbit';
+import { blockersInTile } from './collision.js?v=native-42-building-shells';
+import { buildingBlockers, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-42-building-shells';
+import { pushPlant } from './prop-record.js?v=native-42-building-shells';
+import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-2';
+import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-2';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-42-building-shells';
+import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-42-building-shells';
+import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-42-building-shells';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-41-city-orbit';
+import { inRibbonWindow } from './river-ribbon.js?v=native-42-building-shells';
 
 let seed;
 let ribbon;
 let world;
 let settlements;
-let shop;
+let buildings = true;
 const cache = new Map();
 const mix = (a, b, w) => a + (b - a) * w;
 const clamp = t => Math.max(0, Math.min(1, t));
@@ -31,9 +32,20 @@ function sample(x, z) {
   return t;
 }
 
-function detail(tile, cityProps) {
+// A building belongs to the tile that holds its centre, so a refinement hands it to exactly
+// one child. Its colliders go to every tile they reach.
+function siteContent(tile) {
+  const props = [];
+  const blockers = [];
+  if (!buildings) return { props, blockers };
+  for (const entry of buildingsNear(world, seed, tile)) buildingProps(props, entry, seed, world, tile.size <= DETAIL_TILE);
+  const reach = 40;
+  for (const entry of buildingsNear(world, seed, tile, reach)) buildingBlockers(blockers, entry, seed, world);
+  return { props, blockers: blockersInTile(blockers, tile) };
+}
+
+function detail(tile, output) {
   const { x, z, size } = tile;
-  const output = [...shopPropsInTile(shop, tile), ...cityProps];
   const coarse = size > 256;
   // Coarse patches use a small subset of the same world-space placements for long object ranges.
   const spacing = coarse ? size / 8 : 16;
@@ -75,8 +87,7 @@ function detail(tile, cityProps) {
       }
       if (coarse && type !== PROP.TREE && type !== PROP.SNAG && (type !== PROP.ROCK || height < 1.8)) continue;
       const ground = sampleHeight(tile, px, pz);
-      output.push(px, ground - 0.04, pz, height, radius, radius * 0.85,
-        type * ANGLE_STRIDE + rnd(34) * 6.283, pigment);
+      pushPlant(output, px, ground - 0.04, pz, height, radius, radius * 0.85, type, rnd(34) * 6.283, pigment);
     }
   }
   // Ruined blocks use the actual settlement positions. Scatter is fixed in world space so a
@@ -94,8 +105,8 @@ function detail(tile, cityProps) {
         if (t.waterLevel !== null || t.roadDistance < 11) continue;
         const roll = randomAt(ix, iz, seed ^ 9001);
         const pigment = color(0.25 + roll * 0.13, 0.23 + roll * 0.10, 0.20 + roll * 0.08);
-        output.push(px, sampleHeight(tile, px, pz) - 0.17, pz, 3 + roll ** 2 * 15, 3.5 + roll * 5, 5 + roll * 6,
-          PROP.RUIN * ANGLE_STRIDE, pigment + 16777216);
+        pushPlant(output, px, sampleHeight(tile, px, pz) - 0.17, pz, 3 + roll ** 2 * 15, 3.5 + roll * 5, 5 + roll * 6,
+          PROP.RUIN, 0, pigment + RUIN_FLAG);
       }
     }
   }
@@ -181,12 +192,9 @@ function build(t) {
     fillCoverageGrid(heights, pixels, (index, a, b) => fillRoadMaterial(material, routes, index, a, b),
       (col, row) => sampled[row * STRIDE + col] !== undefined);
   }
-  const city = cityTileContent(world, { x, z, size });
-  const props = detail({ x, z, size, heights }, city.props);
-  const shopBlocks = shopBlockersInTile(shop, { x, z, size });
-  const blockers = new Float32Array(shopBlocks.length + city.blockers.length);
-  blockers.set(shopBlocks);
-  blockers.set(city.blockers, shopBlocks.length);
+  const sites = siteContent({ x, z, size });
+  const props = detail({ x, z, size, heights }, sites.props);
+  const blockers = Float32Array.from(sites.blockers);
   const atlas = new Uint32Array(STRIDE * STRIDE * 4);
   const stepWorld = size / GRID;
   for (let row = 0; row < STRIDE; row++) {
@@ -208,7 +216,7 @@ self.onmessage = ({ data }) => {
     ribbon = data.ribbon;
     world = createWorldDefinition(seed);
     settlements = worldCities(world);
-    shop = data.shop ? starterShop(seed, world) : null;
+    buildings = data.buildings !== false;
     const home = worldAtRegion(2.55, 3.15, seed);
     const city = settlements.find(entry => entry.profile?.layout !== 'gallery' && entry.profile?.size === 'city')
       ?? settlements[0];

@@ -1,0 +1,450 @@
+import { buildingFinishes, DAMAGE_STRIPS, DOOR_HEIGHT, DOOR_WIDTH, SLAB, STOREY_HEIGHT, TOWN_TYPES, WALL } from '../shared/modular-building.js?v=roadside-2';
+import { FACADE_TYPES, SIGN_WORDS, STYLE, SURFACE, SURFACE_BITS, paletteColor } from './prop-record.js?v=native-42-building-shells';
+
+// WGSL for the box surfaces of buildings and signs. Tables come from the shared building
+// plan, so a change to a window size or a palette reaches both builds.
+
+const f = value => {
+  const text = String(value);
+  return text.includes('.') || text.includes('e') ? text : `${text}.0`;
+};
+const vec3 = hex => {
+  const packed = paletteColor(hex);
+  return `vec3f(${[0, 8, 16].map(shift => f(((packed >> shift) & 255) / 255)).join(', ')})`;
+};
+
+// Finishes by style index (STYLE order; index 0 borrows concrete's).
+const FINISH_NAMES = ['trim', 'floor', 'roof', 'door', 'foundation', 'glass', 'board', 'metal', 'sill', 'damage'];
+const styleNames = Object.keys(STYLE).map(name => (name === 'none' ? 'concrete' : name));
+const finishTable = styleNames.flatMap(style => FINISH_NAMES.map(name => vec3(buildingFinishes[style][name])));
+
+// The town types' openings: side window, ground-floor front window, bay and front bay.
+const townTypes = FACADE_TYPES.filter(type => TOWN_TYPES[type]);
+const firstTown = FACADE_TYPES.indexOf(townTypes[0]);
+if (!townTypes.every((type, i) => FACADE_TYPES.indexOf(type) === firstTown + i)) throw new Error('Town facade types must be contiguous');
+const opening = spec => `vec3f(${f(spec.width)}, ${f(spec.low)}, ${f(spec.high)})`;
+const townWindows = townTypes.map(type => opening(TOWN_TYPES[type].window));
+const townFronts = townTypes.map(type => opening(TOWN_TYPES[type].front ?? TOWN_TYPES[type].window));
+const townBays = townTypes.map(type => `vec2f(${f(TOWN_TYPES[type].bay)}, ${f(TOWN_TYPES[type].frontBay ?? TOWN_TYPES[type].bay)})`);
+const strips = DAMAGE_STRIPS.map(strip => `vec2f(${f(strip.width)}, ${f(strip.wall)})`);
+const roofStrips = DAMAGE_STRIPS.map(strip => `vec2f(${f(strip.width)}, ${f(strip.setback)})`);
+const type = name => `${FACADE_TYPES.indexOf(name)}u`;
+
+// 5 x 7 capitals for the sign words: one row per string, '#' lit.
+const GLYPHS = {
+  A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  C: ['.####', '#....', '#....', '#....', '#....', '#....', '.####'],
+  D: ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
+  E: ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
+  F: ['#####', '#....', '#....', '####.', '#....', '#....', '#....'],
+  H: ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  I: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '#####'],
+  L: ['#....', '#....', '#....', '#....', '#....', '#....', '#####'],
+  M: ['#...#', '##.##', '#.#.#', '#.#.#', '#...#', '#...#', '#...#'],
+  N: ['#...#', '##..#', '#.#.#', '#..##', '#...#', '#...#', '#...#'],
+  O: ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+  P: ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....'],
+  R: ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
+  S: ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'],
+  T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'],
+  U: ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+  W: ['#...#', '#...#', '#...#', '#.#.#', '#.#.#', '#.#.#', '.#.#.'],
+  Y: ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'],
+};
+const letters = Object.keys(GLYPHS);
+const MAX_WORD = Math.max(...SIGN_WORDS.map(word => word.length));
+for (const word of SIGN_WORDS) {
+  for (const letter of word) if (!GLYPHS[letter]) throw new Error(`No glyph for ${letter} in ${word}`);
+}
+// Rows 0-5 in the low 30 bits, row 6 in a second word; bit 4 of a row is its left column.
+const glyphBits = letters.map(letter => {
+  const rows = GLYPHS[letter].map(row => [...row].reduce((bits, cell) => bits << 1 | (cell === '#' ? 1 : 0), 0));
+  const low = rows.slice(0, 6).reduce((bits, row, i) => bits | row << (i * 5), 0) >>> 0;
+  return `vec2u(${low}u, ${rows[6]}u)`;
+});
+const wordLetters = SIGN_WORDS.flatMap(word => Array.from({ length: MAX_WORD }, (_, i) => `${i < word.length ? letters.indexOf(word[i]) : 0}u`));
+const wordLengths = SIGN_WORDS.map(word => `${word.length}u`);
+
+export const buildingShading = /* wgsl */ `
+const SURFACE_BOX = ${SURFACE.BOX}u;
+const SURFACE_FACADE = ${SURFACE.FACADE}u;
+const SURFACE_GABLE = ${SURFACE.GABLE}u;
+const SURFACE_SIGN = ${SURFACE.SIGN}u;
+const SURFACE_MASK = ${(1 << SURFACE_BITS) - 1}u;
+const STYLE_SHIFT = ${SURFACE_BITS}u;
+const FIELD_SHIFT = ${SURFACE_BITS + 3}u;
+const STYLE_ADOBE = ${STYLE.adobe}u;
+const STOREY = ${f(STOREY_HEIGHT)};
+const WALL = ${f(WALL)};
+const SLAB = ${f(SLAB)};
+const DOOR_WIDTH = ${f(DOOR_WIDTH)};
+const DOOR_HEIGHT = ${f(DOOR_HEIGHT)};
+const PARAPET_CORNICE = 0.18;
+const PLINTH = 0.44;
+const INTERIOR = vec3f(0.018, 0.016, 0.014);
+const FIRST_TOWN = ${firstTown}u;
+const TYPE_APARTMENTS = ${type('apartments')};
+const TYPE_MOTEL = ${type('motel')};
+const TYPE_WORKS = ${type('works')};
+const TYPE_DINER = ${type('diner')};
+const TYPE_WAREHOUSE = ${type('warehouse')};
+const TYPE_CHURCH = ${type('church')};
+const FINISH_COUNT = ${FINISH_NAMES.length}u;
+const FINISHES = array<vec3f, ${finishTable.length}>(${finishTable.join(', ')});
+const TOWN_WINDOWS = array<vec3f, ${townTypes.length}>(${townWindows.join(', ')});
+const TOWN_FRONTS = array<vec3f, ${townTypes.length}>(${townFronts.join(', ')});
+const TOWN_BAYS = array<vec2f, ${townTypes.length}>(${townBays.join(', ')});
+const WALL_STRIPS = array<vec2f, ${strips.length}>(${strips.join(', ')});
+const ROOF_STRIPS = array<vec2f, ${roofStrips.length}>(${roofStrips.join(', ')});
+const GLYPHS = array<vec2u, ${glyphBits.length}>(${glyphBits.join(', ')});
+const WORD_LETTERS = array<u32, ${wordLetters.length}>(${wordLetters.join(', ')});
+const WORD_LENGTHS = array<u32, ${wordLengths.length}>(${wordLengths.join(', ')});
+const MAX_WORD = ${MAX_WORD}u;
+
+fn finish(style: u32, index: u32) -> vec3f {
+  return FINISHES[style * FINISH_COUNT + index];
+}
+const TRIM = 0u; const FLOOR = 1u; const ROOF = 2u; const DOOR = 3u; const FOUNDATION = 4u;
+const GLASS = 5u; const BOARD = 6u; const METAL = 7u; const SILL = 8u; const DAMAGE = 9u;
+
+// The shared randomAt (terrain-noise.js), bit for bit.
+fn hashAt(x: i32, z: i32, seed: u32) -> f32 {
+  var value = (bitcast<u32>(x) * 0x45d9f3bu) ^ (bitcast<u32>(z) * 0x27d4eb2du) ^ seed;
+  value = (value ^ (value >> 16u)) * 0x45d9f3bu;
+  return f32(value ^ (value >> 16u)) / 4294967296.0;
+}
+// createModularBuilding's roll(a, b). Math.round rounds halves up, unlike WGSL round().
+fn roll(a: f32, b: f32, seed: u32) -> f32 {
+  return hashAt(i32(floor(a * 7.0 + 0.5)), i32(floor(b * 13.0 + 0.5)), seed ^ 0x51c3u);
+}
+
+// A tiling tone for a wall material, faded out once its features are smaller than a pixel.
+fn wallTone(style: u32, along: f32, up: f32, footprint: f32) -> f32 {
+  switch style {
+    case 1u: {
+      // The original brick texture: 0.25 m by 0.08 m courses, staggered.
+      let row = floor(up * 12.5);
+      let column = along * 4.0 + select(0.0, 0.5, fract(row * 0.5) > 0.25);
+      let mortar = fract(up * 12.5) < 0.125 || fract(column) < 0.0625;
+      let tone = select(0.86 + 0.2 * hashAt(i32(floor(column)), i32(row), 1971u), 0.66, mortar);
+      return mix(tone, 0.9, smoothstep(0.03, 0.07, footprint));
+    }
+    case 2u: {
+      // Cast concrete in 2.5 m panels with faint seams.
+      let seam = min(fract(along * 0.4), fract(up * 0.4));
+      let tone = select(1.0, 0.86, seam < 0.012) * (0.94 + 0.08 * hashAt(i32(floor(along * 0.4)), i32(floor(up * 0.4)), 4201u));
+      return mix(tone, 0.97, smoothstep(0.05, 0.2, footprint));
+    }
+    case 3u: {
+      // Weatherboards 0.2 m tall, each a slightly different tone.
+      let board = floor(up * 5.0);
+      let tone = select(0.9 + 0.14 * hashAt(i32(board), i32(floor(along * 0.25)), 811u), 0.7, fract(up * 5.0) < 0.1);
+      return mix(tone, 0.92, smoothstep(0.03, 0.08, footprint));
+    }
+    case 4u: {
+      let blotch = hashAt(i32(floor(along * 0.7)), i32(floor(up * 0.9)), 4701u);
+      return 0.93 + 0.09 * blotch;
+    }
+    default: { return 1.0; }
+  }
+}
+
+struct Opening {
+  // The wall panel around the opening, along the wall.
+  start: f32,
+  end: f32,
+  // 0: no opening, 1: window, 2: entrance, 3: loading door.
+  kind: u32,
+  center: f32,
+  size: vec3f,
+}
+
+fn plainPanel(start: f32, end: f32) -> Opening {
+  return Opening(start, end, 0u, 0.0, vec3f(0.0));
+}
+
+fn openingKind(size: vec3f) -> u32 {
+  return select(1u, 3u, size.y <= 0.0);
+}
+
+// adobeOpening in modular-building.js.
+fn adobeSize(size: vec3f, buildingType: u32, adobe: bool) -> vec3f {
+  if (!adobe || size.y <= 0.0) { return size; }
+  if (buildingType == TYPE_CHURCH) { return vec3f(0.55, 2.9, 4.1); }
+  if (buildingType == TYPE_WAREHOUSE) { return vec3f(0.9, 3.9, 4.6); }
+  return vec3f(min(size.x, 0.8), 1.05, 1.85);
+}
+
+// One of townFacade's bays: windows evenly spaced between start and end.
+fn bayAt(u: f32, start: f32, end: f32, pitch: f32, size: vec3f, fixed: f32, adobe: bool, seed: u32) -> Opening {
+  let count = floor((end - start) / pitch);
+  if (count < 1.0 || size.x <= 0.0) { return plainPanel(start, end); }
+  let step = (end - start) / count;
+  let k = clamp(floor((u - start) / step), 0.0, count - 1.0);
+  let first = start + k * step;
+  if (size.x >= step - 0.3) { return plainPanel(first, first + step); }
+  var placed = size;
+  var offset = 0.0;
+  if (adobe && size.y > 0.0) {
+    let slack = max(0.0, (step - size.x) / 2.0 - 0.45);
+    offset = (roll(start + k * 3.7, fixed + 1.3, seed) - 0.5) * 2.0 * slack;
+    placed.y = size.y + (roll(k, fixed + start, seed) - 0.5) * 0.24;
+  }
+  return Opening(first, first + step, openingKind(placed), first + step * 0.5 + offset, placed);
+}
+
+fn panelWith(start: f32, end: f32, size: vec3f, kind: u32) -> Opening {
+  return Opening(start, end, kind, (start + end) * 0.5, size);
+}
+
+// The opening, if any, in the wall panel at u on one face and storey. Mirrors the town
+// facade and the roadside layout in createModularBuilding.
+fn openingAt(face: u32, u: f32, buildingType: u32, width: f32, length: f32, door: f32,
+  ground: bool, top: bool, damaged: bool, adobe: bool, seed: u32) -> Opening {
+  let wide = vec3f(1.62, 0.95, 2.08);
+  let small = vec3f(0.66, 1.0, 2.02);
+  let entry = vec3f(DOOR_WIDTH, 0.0, DOOR_HEIGHT);
+  let fixed = select(select(0.0, width, face == 1u), length, face == 2u);
+  let breachStart = width - 3.0;
+  let breachEnd = width - 1.0;
+  if (buildingType >= FIRST_TOWN) {
+    let town = buildingType - FIRST_TOWN;
+    let side = adobeSize(TOWN_WINDOWS[town], buildingType, adobe);
+    let bay = select(TOWN_BAYS[town].x, max(3.4, TOWN_BAYS[town].x * 1.45), adobe);
+    if (face == 0u) {
+      let front = adobeSize(select(TOWN_WINDOWS[town], TOWN_FRONTS[town], ground), buildingType, adobe);
+      if (u < 0.6) { return plainPanel(WALL * 0.5, 0.6); }
+      if (u < door) { return bayAt(u, 0.6, door, select(TOWN_BAYS[town].y, bay, adobe), front, fixed, adobe, seed); }
+      if (u < door + 2.0) {
+        return panelWith(door, door + 2.0, select(side, entry, ground), select(1u, 2u, ground));
+      }
+      if (u < width - 0.6) {
+        return bayAt(u, door + 2.0, width - 0.6, bay, select(front, side, buildingType == TYPE_WAREHOUSE), fixed, adobe, seed);
+      }
+      return plainPanel(width - 0.6, width - WALL * 0.5);
+    }
+    if (face == 2u) {
+      if (u < breachStart) { return bayAt(u, WALL * 0.5, breachStart, bay, side, fixed, adobe, seed); }
+      if (u < breachEnd) { return plainPanel(breachStart, breachEnd); }
+      return plainPanel(breachEnd, width - WALL * 0.5);
+    }
+    return bayAt(u, WALL * 0.5, length - WALL * 0.5, bay, side, fixed, adobe, seed);
+  }
+  if (face == 0u) {
+    if (u < 1.0) { return plainPanel(WALL * 0.5, 1.0); }
+    if (u < 3.0) { return panelWith(1.0, 3.0, wide, 1u); }
+    if (u < door) {
+      if (buildingType == TYPE_APARTMENTS || buildingType == TYPE_MOTEL) {
+        let metre = floor(u);
+        if (fract(metre * 0.5) > 0.25) { return panelWith(metre, metre + 1.0, small, 1u); }
+        return plainPanel(metre, metre + 1.0);
+      }
+      return plainPanel(3.0, door);
+    }
+    if (u < door + 2.0) {
+      let doorway = ground || buildingType == TYPE_APARTMENTS;
+      return panelWith(door, door + 2.0, select(wide, entry, doorway), select(1u, 2u, doorway));
+    }
+    if (u < width - 3.0) { return plainPanel(door + 2.0, width - 3.0); }
+    if (u < width - 1.0) { return panelWith(width - 3.0, width - 1.0, wide, 1u); }
+    return plainPanel(width - 1.0, width - WALL * 0.5);
+  }
+  if (face == 2u) {
+    if (u < breachStart) { return plainPanel(WALL * 0.5, breachStart); }
+    if (u < breachEnd) {
+      if (damaged && top) { return plainPanel(breachStart, breachEnd); }
+      return panelWith(breachStart, breachEnd, wide, 1u);
+    }
+    return plainPanel(breachEnd, width - WALL * 0.5);
+  }
+  if (u < 3.0) { return plainPanel(WALL * 0.5, 3.0); }
+  if (u < 4.0) { return panelWith(3.0, 4.0, small, 1u); }
+  if (buildingType == TYPE_WORKS && face == 1u) {
+    if (u < 7.0) { return plainPanel(4.0, 7.0); }
+    if (u < 12.0) { return panelWith(7.0, 12.0, vec3f(4.4, 0.0, 3.4), 3u); }
+    return plainPanel(12.0, length - WALL * 0.5);
+  }
+  return plainPanel(4.0, length - WALL * 0.5);
+}
+
+struct Paint {
+  color: vec3f,
+  // 1 where the wall material's tone applies.
+  patterned: f32,
+}
+
+// What a window, doorway or loading door shows at (du, y) from its centre and storey floor.
+fn openingPaint(o: Opening, du: f32, y: f32, bottom: f32, fixed: f32, style: u32, adobe: bool, seed: u32) -> Paint {
+  let span = o.size.x;
+  let low = o.size.y;
+  let high = o.size.z;
+  let half = span * 0.5;
+  let inside = abs(du) < half && y > low && y < high;
+  if (o.kind == 2u) {
+    // The entrance: the door leaf stands propped open beside it, so this is the dark room.
+    if (inside) { return Paint(INTERIOR, 0.0); }
+    if (adobe && y > high && y < high + 0.22 && abs(du) < half + 0.3) { return Paint(finish(style, BOARD), 0.0); }
+    return Paint(vec3f(-1.0), 1.0);
+  }
+  if (o.kind == 3u) {
+    if (adobe) {
+      if (y > high && y < high + 0.28 && abs(du) < half + 0.35) { return Paint(finish(style, BOARD), 0.0); }
+      if (inside) { return Paint(select(INTERIOR, finish(style, DOOR), du < -0.03), 0.0); }
+      return Paint(vec3f(-1.0), 1.0);
+    }
+    // A roller door stuck part way down.
+    if (y > high && y < high + 0.24 && abs(du) < half + 0.15) { return Paint(finish(style, TRIM), 0.0); }
+    let down = high * (0.25 + 0.5 * roll(o.center, 5.0, seed));
+    if (inside) {
+      let slat = select(1.0, 0.82, fract((high - y) * 8.0) < 0.12);
+      return Paint(select(INTERIOR, finish(style, METAL) * slat, y > high - down), 0.0);
+    }
+    return Paint(vec3f(-1.0), 1.0);
+  }
+  let fill = roll(o.center + fixed * 3.1, bottom + low, seed);
+  let height = high - low;
+  if (adobe) {
+    if (y > high && y < high + 0.18 && abs(du) < half + 0.25) { return Paint(finish(style, BOARD), 0.0); }
+    if (!inside) { return Paint(vec3f(-1.0), 1.0); }
+    if (fill < 0.4) { return Paint(finish(style, DOOR), 0.0); }
+    if (fill >= 0.6 && fill < 0.75) {
+      let board = abs(y - (low + height * 0.3)) < 0.08 || abs(y - (low + height * 0.7)) < 0.08;
+      if (board) { return Paint(finish(style, BOARD), 0.0); }
+    }
+    return Paint(INTERIOR, 0.0);
+  }
+  if (y > low - 0.07 && y <= low && abs(du) < half + 0.11) { return Paint(finish(style, SILL), 0.0); }
+  if (y >= high && y < high + 0.14 && abs(du) < half + 0.08) { return Paint(finish(style, SILL), 0.0); }
+  var boards = false;
+  if (fill >= 0.56 && fill < 0.86 && y > low && y < high && abs(du) < half + 0.09) {
+    // Boards nailed across, a few of them missing.
+    let count = max(2.0, floor(height / 0.32 + 0.5));
+    let index = floor((y - low) / height * count);
+    let centre = low + (index + 0.5) * height / count;
+    boards = abs(y - centre) < 0.085 && roll(o.center + index, fill * 9.0, seed) >= 0.18;
+    if (boards) { return Paint(finish(style, BOARD) * (0.9 + 0.1 * fract(index * 0.37)), 0.0); }
+  }
+  if (!inside) { return Paint(vec3f(-1.0), 1.0); }
+  if (abs(du) > half - 0.06 || y > high - 0.06) { return Paint(finish(style, TRIM), 0.0); }
+  let glass = finish(style, GLASS) + view.horizon.rgb * 0.05;
+  if (fill < 0.38) { return Paint(glass, 0.0); }
+  if (fill < 0.56) {
+    // Broken: a jagged lower pane and a shard hanging from the top.
+    let lower = abs(du + span * 0.12) < span * 0.37 && y < low + height * 0.42;
+    let shard = abs(du - span * 0.22) < span * 0.2 && y > high - height * 0.25;
+    return Paint(select(INTERIOR, glass, lower || shard), 0.0);
+  }
+  return Paint(INTERIOR, 0.0);
+}
+
+// A facade box: walls, windows, doors, slab edges, plinth, parapet and roof, in building
+// coordinates (x from the front-left corner along the front, z from the front towards the back).
+fn facadeAlbedo(face: u32, local: vec3f, half: vec2f, code: u32, wall: vec3f, accent: vec3f,
+  foundation: f32, seed: u32, footprint: f32) -> vec3f {
+  let style = (code >> STYLE_SHIFT) & 7u;
+  let fields = code >> FIELD_SHIFT;
+  let buildingType = fields & 15u;
+  let storeys = (fields >> 4u) & 7u;
+  let damaged = ((fields >> 7u) & 1u) != 0u;
+  let door = f32((fields >> 8u) & 63u);
+  let adobe = style == STYLE_ADOBE;
+  let width = half.x * 2.0 - WALL;
+  let length = half.y * 2.0 - WALL;
+  let x = local.x + width * 0.5;
+  let z = local.z + length * 0.5;
+  let y = local.y - foundation - SLAB;
+  let tall = buildingType == TYPE_WORKS || buildingType == TYPE_WAREHOUSE || buildingType == TYPE_CHURCH;
+  let levelHeight = select(STOREY, select(select(5.6, 4.6, buildingType == TYPE_WORKS), 6.4, buildingType == TYPE_CHURCH), tall);
+  let roof = select(f32(storeys) * STOREY, levelHeight, tall);
+  if (face == 4u) {
+    // The roof deck inside a parapet rim, open over a collapsed corner.
+    let rim = min(min(x + WALL * 0.5, width + WALL * 0.5 - x), min(z + WALL * 0.5, length + WALL * 0.5 - z));
+    if (damaged && x > width - 3.0 && x < width - 1.0) {
+      var edge = width - 3.0;
+      for (var i = 0u; i < ${DAMAGE_STRIPS.length}u; i++) {
+        let strip = ROOF_STRIPS[i];
+        if (x < edge + strip.x) {
+          let setback = length - strip.y;
+          if (z > setback) { return INTERIOR; }
+          if (z > setback - 0.14) { return finish(style, DAMAGE); }
+          break;
+        }
+        edge += strip.x;
+      }
+    }
+    if (rim < WALL) { return select(accent, wall, adobe) * wallTone(style, x + z, 0.0, footprint); }
+    return finish(style, ROOF) * (0.92 + 0.08 * hashAt(i32(floor(x * 0.5)), i32(floor(z * 0.5)), 77u));
+  }
+  let alongX = face == 0u || face == 2u;
+  let u = select(z, x, alongX);
+  let wallLength = select(length, width, alongX);
+  // Pattern coordinates run the same way round the building, so courses meet at the corners.
+  let along = select(select(z, length - z, face == 1u), select(width - x, x, face == 0u), alongX);
+  let tone = wallTone(style, along, local.y, footprint);
+  if (y < 0.0) { return finish(style, FOUNDATION); }
+  if (y >= roof) {
+    if (adobe) { return wall * tone; }
+    if (y < roof + PARAPET_CORNICE) { return finish(style, SILL); }
+    return accent * tone;
+  }
+  let storey = min(floor(y / STOREY), f32(storeys) - 1.0);
+  let bottom = storey * STOREY;
+  let level = y - bottom;
+  let top = storey == f32(storeys) - 1.0;
+  let ceiling = select(STOREY, levelHeight, tall);
+  // The slab edge between storeys, and the roof slab; adobe plaster covers both.
+  if (level > ceiling - SLAB) {
+    if (adobe) { return wall * tone; }
+    return finish(style, select(FLOOR, ROOF, top));
+  }
+  // Corner posts.
+  if (u < WALL * 0.5 || u > wallLength - WALL * 0.5) { return accent * tone; }
+  let ground = storey == 0.0;
+  let fixed = select(select(0.0, width, face == 1u), length, face == 2u);
+  let o = openingAt(face, u, buildingType, width, length, door, ground, top, damaged, adobe, seed);
+  // A darker plinth along the base, broken at the entrance.
+  let atEntrance = face == 0u && abs(u - (door + 1.0)) < DOOR_WIDTH * 0.5 + 0.1;
+  if (y < PLINTH && !atEntrance) { return finish(style, FOUNDATION); }
+  // The upper wall of a collapsed back corner: broken strips and open sky into the room.
+  if (damaged && top && face == 2u && u > width - 3.0 && u < width - 1.0) {
+    var edge = width - 3.0;
+    for (var i = 0u; i < ${DAMAGE_STRIPS.length}u; i++) {
+      let strip = WALL_STRIPS[i];
+      if (u < edge + strip.x) {
+        if (level > strip.y) { return INTERIOR; }
+        if (level > strip.y - 0.16) { return finish(style, DAMAGE); }
+        return wall * tone;
+      }
+      edge += strip.x;
+    }
+  }
+  if (o.kind == 0u) { return wall * tone; }
+  let paint = openingPaint(o, u - o.center, level, bottom, fixed, style, adobe, seed);
+  if (paint.color.x >= 0.0) { return paint.color; }
+  return accent * tone;
+}
+
+// A sign board's painted face: border and word in cream on the board colour.
+// uv runs left to right and bottom to top as seen from the front; size is the face in metres.
+fn signAlbedo(uv: vec2f, size: vec2f, word: u32, board: vec3f) -> vec3f {
+  let cream = ${vec3(0xe2d5b3)};
+  let line = ${vec3(0xd4c5a4)};
+  let inset = min(size.x, size.y) * 0.07;
+  let fromEdge = min(min(uv.x, 1.0 - uv.x) * size.x, min(uv.y, 1.0 - uv.y) * size.y);
+  if (fromEdge > inset && fromEdge < inset + max(0.025, size.y * 0.04)) { return line; }
+  let count = WORD_LENGTHS[word];
+  let columns = f32(count * 6u - 1u);
+  let cell = min(size.y * 0.62 / 7.0, size.x * 0.84 / columns);
+  let textWidth = columns * cell;
+  let px = (uv.x * size.x - (size.x - textWidth) * 0.5) / cell;
+  let py = (uv.y * size.y - (size.y - 7.0 * cell) * 0.5) / cell;
+  if (px < 0.0 || py < 0.0 || px >= columns || py >= 7.0) { return board; }
+  let slot = u32(px) / 6u;
+  let column = u32(px) % 6u;
+  if (column == 5u) { return board; }
+  let row = 6u - u32(py);
+  let glyph = GLYPHS[WORD_LETTERS[word * MAX_WORD + slot]];
+  let bits = select(glyph.x >> (row * 5u), glyph.y, row == 6u);
+  return select(board, cream, ((bits >> (4u - column)) & 1u) != 0u);
+}
+`;

@@ -1,21 +1,13 @@
 import * as THREE from 'three';
-import { buildingSurfaceMaterial } from './building-textures.js?v=roadside-1';
-import { applyCityLamps } from './city-lamps.js?v=roadside-1';
-import { randomAt } from '../shared/terrain-noise.js?v=roadside-1';
-import { masonryTints } from '../shared/masonry-tints.js?v=roadside-1';
-import { buildingFinishes } from '../shared/modular-building.js?v=roadside-1';
-import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, rangeParts, roadsideBuildingHeight, roadsideModularParts, rooftopSign } from '../shared/roadside-sites.js?v=roadside-1';
+import { buildingSurfaceMaterial } from './building-textures.js?v=roadside-2';
+import { applyCityLamps } from './city-lamps.js?v=roadside-2';
+import { randomAt } from '../shared/terrain-noise.js?v=roadside-2';
+import { masonryTints } from '../shared/masonry-tints.js?v=roadside-2';
+import { buildingFinishes } from '../shared/modular-building.js?v=roadside-2';
+import { HALF_FRONTAGE, LOT_BACK, LOT_FRONT, rangeParts, roadsideBuildingHeight, roadsideFinishes as finishes, roadsideModularParts, rooftopSign, signLabels as labels } from '../shared/roadside-sites.js?v=roadside-2';
 
-const finishes = [
-  { wall: 0xb1a695, roof: 0x514b3d, trim: 0x9b5036 },
-  { wall: 0x958d73, roof: 0x555957, trim: 0x527674 },
-  { wall: 0xb88569, roof: 0x474743, trim: 0x8a713f },
-  { wall: 0xa4aa9c, roof: 0x665944, trim: 0x625a76 },
-];
 // A colour scaled toward black, for plain boxes that stand in for darker textured walls.
 export const shade = (hex, k) => (Math.round((hex >> 16 & 255) * k) << 16) | (Math.round((hex >> 8 & 255) * k) << 8) | Math.round((hex & 255) * k);
-const labels = { fuel: 'FUEL', motel: 'MOTEL', diner: 'DINER', works: 'FACTORY', apartments: 'APARTMENTS',
-  warehouse: 'WAREHOUSE', school: 'SCHOOL', shop: 'STORE' };
 
 // `cityLamps`: shared lamp uniforms. City buildings light themselves from them at night.
 export function createRoadsideModels(cityLamps) {

@@ -1,11 +1,11 @@
-import { randomAt } from './terrain-noise.js?v=roadside-1';
+import { randomAt } from './terrain-noise.js?v=roadside-2';
 // Structural positions are in metres, relative to the front-left grid intersection.
 export const STOREY_HEIGHT = 2.8;
 export const WALL = 0.22;
-const SLAB = 0.18;
+export const SLAB = 0.18;
 export const DOOR_WIDTH = 1.15;
 export const DOOR_HEIGHT = 2.2;
-const DAMAGE_STRIPS = [
+export const DAMAGE_STRIPS = [
   { width: 0.32, setback: 1.0, wall: 1.65 },
   { width: 0.45, setback: 1.65, wall: 0.86 },
   { width: 0.57, setback: 2.3, wall: 0.38 },
@@ -41,7 +41,7 @@ for (const finishes of Object.values(buildingFinishes)) {
 
 // The town types (step 5 of docs/city-plan.md). Each sets its windows (`window` on the sides and
 // back, `front` on the ground floor where it differs), how far apart they are, and its roof.
-const TOWN_TYPES = {
+export const TOWN_TYPES = {
   house: { window: { width: 1.0, low: 0.9, high: 2.1 }, bay: 2.4, gable: 0.55, porch: true },
   shop: { window: { width: 1.62, low: 0.95, high: 2.08 }, front: { width: 2.3, low: 0.45, high: 2.4 }, bay: 2.7, falseFront: true },
   warehouse: { window: { width: 1.6, low: 3.7, high: 4.7 }, front: { width: 4.2, low: 0, high: 4.1 }, bay: 6, frontBay: 6.2 },

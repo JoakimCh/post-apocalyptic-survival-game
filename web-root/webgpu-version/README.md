@@ -2,13 +2,18 @@
 
 [Open the native experiment](https://joakimch.github.io/post-apocalyptic-survival-game/web-root/webgpu-version/).
 
-## Roadside shop prototype
+## Buildings
 
-[Compare the starter shop](https://joakimch.github.io/post-apocalyptic-survival-game/web-root/webgpu-version/?seed=20261201&x=2077&y=42.6&z=2361&yaw=2.8411&pitch=-0.06&distance=1024&objects=256&hour=12) at the first roadside stop. The original and WebGPU builds share its site plan, structural parts, and color palette. The native build uses one box for the distant silhouette. Tiles at 128 m and finer use the visible, axis-aligned structural and interior parts. One tile owns the entire shop, and the renderer reuses the existing resident prop buffers and draw batches.
+[Compare the starter fuel stop](https://joakimch.github.io/post-apocalyptic-survival-game/web-root/webgpu-version/?seed=20261201&x=2077&y=42.6&z=2361&yaw=2.8411&pitch=-0.06&distance=1024&objects=256&hour=12) at the first roadside stop. Roadside stops and city lots come from the same shared plans as the original game (`shared/roadside-sites.js`, `shared/city-lots.js`, `shared/modular-building.js`), with the same palette and sign labels.
 
-Add `shop=0` to the WebGPU query to take a baseline at the same pose. The native version has flat colors. The fuel stop's flat canopy, posts and two pumps are extra resident boxes in front of the door, using the original placement. Brick walls use the original course size, 0.25 m by 0.08 m, shaded in the existing box draw. Pitched pieces on the roof, the broken joists and the bent aerial, use the same box batch with the original tilt. The rooftop board and the roadside marker paint FUEL in that same draw, on the faces the original canvases used. The flying camera stops at the original solid boxes for this building and its pumps, so it does not pass through the walls or the doorway. The ground still lifts the camera over the terrain.
+Each building is a handful of instances in the existing prop batch instead of hundreds of parts:
 
-Settlements other than the building gallery use the original street lots. Each lot is a modular building in the same box batch. Tiles coarser than 64 m draw the original far shell, a body and a roof. The 64 m tiles keep the walls, roof, foundation, door and the large accent masses, and leave out window trim. The flying camera tests one body box per building, with the same sphere test as the fuel stop.
+- One **facade shell** box. Its fragment shader (`building-shading.js`) draws the windows, doors, plinth, floor bands, parapet, roof and damage procedurally. The layout rules and the seeded random numbers are ports of `createModularBuilding`, so the openings land where the original puts them.
+- One **gable** prism for pitched roofs.
+- **Signs** painted from a small 5×7 font on the original faces (`FUEL`, `MOTEL`, …).
+- Within 256 m tiles, the parts that stand outside the walls: the fuel canopy, pumps and posts, roof pieces, aerials and the roadside marker.
+
+Building records share one layout (`prop-record.js`): 12 words from the worker, 16 on the GPU. Palette colours are squared there because the renderer stores linear colour. The flying camera and the walker stop at oriented, pitched blocker boxes (`collision.js`): the building body, the solid outer parts and the forecourt. Add `buildings=0` to the query for a baseline without buildings (`shop=0` still works).
 
 It uses the same Mosaic seed and terrain generator as the main game, with its own
 terrain stream, controls, render pipelines, and qualitative art choices.
@@ -23,8 +28,9 @@ terrain stream, controls, render pipelines, and qualitative art choices.
 - **Benchmark flight** defaults to **River valley flight v1**, a 12-second,
   2.56 km run heading west over the river valley at a fixed altitude on seed
   20261201. **Mosaic flight v1** is available from the route selector for
-  comparison with earlier reports. **City orbit** circles the generated city once,
-  looking inward, then flies into the centre. That run does not use camera collision. **Benchmark this view** holds the current
+  comparison with earlier reports. **City orbit v2** circles the generated city
+  once at 260 m, looking at its centre and holding 32 m over the ground, then
+  flies into the centre. That run does not use camera collision. **Benchmark this view** holds the current
   camera still. Both wait for coarse coverage at the starting view. The flight
   gives refinements five seconds after coverage arrives and reports their
   status at the start of timing. The stationary run waits for all refinements
@@ -149,9 +155,9 @@ the same finite difference the vertex shader used to take from four neighbors.
 Settled vertices read that normal from the one texel they already load. Parent
 blends and coarse edges still sample the tiles they mix with. Tiles wholly
 outside the road, shoulder, and rock-macro range skip the textured fragment
-shader and use the per-vertex color instead. Resident prop pages are allocated
-once, up to the storage-buffer cap, so the buffer does not copy itself as the
-cache grows.
+shader and use the per-vertex color instead. Resident prop pages start at
+room for twice the prop limit and double with one GPU copy when the cache needs
+more, up to the storage-buffer cap.
 
 Benchmarks count missing **1,024 m coverage tiles** and frames waiting for
 **detail refinement** separately. These tile counts describe a different

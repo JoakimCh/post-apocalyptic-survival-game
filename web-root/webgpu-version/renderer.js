@@ -1,19 +1,18 @@
-import { createRenderTimer } from './render-timer.js?v=native-41-city-orbit';
-import { createGpuFence } from './gpu-fence.js?v=native-41-city-orbit';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-41-city-orbit';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-41-city-orbit';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-41-city-orbit';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-41-city-orbit';
-import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-41-city-orbit';
-
-import { patternLevels } from './surface-data.js?v=native-41-city-orbit';
-
-import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-41-city-orbit';
-
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-41-city-orbit';
+import { createRenderTimer } from './render-timer.js?v=native-42-building-shells';
+import { createGpuFence } from './gpu-fence.js?v=native-42-building-shells';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-42-building-shells';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-42-building-shells';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-42-building-shells';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-42-building-shells';
+import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-42-building-shells';
+import { patternLevels } from './surface-data.js?v=native-42-building-shells';
+import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-42-building-shells';
+import { recordCount } from './prop-record.js?v=native-42-building-shells';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-42-building-shells';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
+const INITIAL_RESIDENT_PAGES = 2 * PROP_LIMIT / PROP_PAGE_SIZE;
 const DRAW_BYTES = 16;
 const VIEW_WORDS = 44;
 
@@ -173,12 +172,28 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   let propDataBytes = 0;
   let propPageBytes = 0;
 
-  function uploadPropPage(page, data, words) {
-    if (!residentBuffer) {
-      residentBuffer = makeBuffer(pageLimit * PAGE_BYTES, GPUBufferUsage.STORAGE, 'Resident prop data');
-      residentDrawGroup = propsGroup(propDrawLayout, [residentBuffer, visible]);
-      residentCullGroup = propsGroup(propCullLayout, [residentBuffer, visible, args, propPages]);
+  // The resident buffer starts with room for two full candidate sets and doubles when the
+  // page cache needs more; reserving the full page limit up front would hold tens of
+  // megabytes on a tablet that usually needs a few.
+  function reserveResidentPages(pages) {
+    if (residentBuffer && pages * PAGE_BYTES <= residentBuffer.size) return;
+    const old = residentBuffer;
+    const current = old ? old.size / PAGE_BYTES : 0;
+    const capacity = Math.min(pageLimit, Math.max(pages, INITIAL_RESIDENT_PAGES, current * 2));
+    residentBuffer = makeBuffer(capacity * PAGE_BYTES,
+      GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST, 'Resident prop data');
+    if (old) {
+      const encoder = device.createCommandEncoder();
+      encoder.copyBufferToBuffer(old, 0, residentBuffer, 0, old.size);
+      device.queue.submit([encoder.finish()]);
+      device.queue.onSubmittedWorkDone().then(() => old.destroy(), () => old.destroy());
     }
+    residentDrawGroup = propsGroup(propDrawLayout, [residentBuffer, visible]);
+    residentCullGroup = propsGroup(propCullLayout, [residentBuffer, visible, args, propPages]);
+  }
+
+  function uploadPropPage(page, data, words) {
+    reserveResidentPages(page + 1);
     device.queue.writeBuffer(residentBuffer, page * PAGE_BYTES, data, 0, words);
     propDataBytes += words * Float32Array.BYTES_PER_ELEMENT;
   }
@@ -219,7 +234,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     device.createRenderPipelineAsync({
       layout: layout(propDrawLayout), label: 'Indirect prop draw',
       vertex: { module: propsSource, entryPoint: 'propVertex' },
-      fragment: { module: propsSource, entryPoint: 'litFragment', targets: [{ format }] },
+      fragment: { module: propsSource, entryPoint: 'propFragment', targets: [{ format }] },
       depthStencil: depth,
     }),
     device.createComputePipelineAsync({
@@ -325,7 +340,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     const candidates = objects > 0 ? shown.filter(t => t.props.length && (t.size <= 256 || objects > 1024)
       && distanceToTile(camera.x, camera.z, t) <= objects + 96) : [];
     const keys = candidates.map(t => t.key + ':' + t.layer);
-    const propsInRange = candidates.reduce((count, tile) => count + tile.props.length / 8, 0);
+    const propsInRange = candidates.reduce((count, tile) => count + recordCount(tile.props), 0);
     // Above the cap, nearest-first order determines which tiles contribute.
     if (propsInRange <= PROP_LIMIT) keys.sort();
     const stamp = mode + '/' + keys.join(',');

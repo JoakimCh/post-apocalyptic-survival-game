@@ -1,17 +1,17 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-41-city-orbit';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-41-city-orbit';
-import { RefinementMotion } from './refinement-motion.js?v=native-41-city-orbit';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-41-city-orbit';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-41-city-orbit';
-import { TerrainMorph } from './terrain-morph.js?v=native-41-city-orbit';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-41-city-orbit';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-41-city-orbit';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-41-city-orbit';
-import { TerrainStream } from './stream.js?v=native-41-city-orbit';
-import { HorizonStream } from './horizon.js?v=native-41-city-orbit';
-import { setupInput, touchFlightMultiplier } from './input.js?v=native-41-city-orbit';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-1';
-import { gpuTimingReport } from './gpu-fence.js?v=native-41-city-orbit';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-42-building-shells';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-42-building-shells';
+import { RefinementMotion } from './refinement-motion.js?v=native-42-building-shells';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-42-building-shells';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-42-building-shells';
+import { TerrainMorph } from './terrain-morph.js?v=native-42-building-shells';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-42-building-shells';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-42-building-shells';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-42-building-shells';
+import { TerrainStream } from './stream.js?v=native-42-building-shells';
+import { HorizonStream } from './horizon.js?v=native-42-building-shells';
+import { setupInput, touchFlightMultiplier } from './input.js?v=native-42-building-shells';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-2';
+import { gpuTimingReport } from './gpu-fence.js?v=native-42-building-shells';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -236,11 +236,7 @@ function begin(kind) {
     renderSize: [lastMetrics.width, lastMetrics.height], pixelRatio: options.scale,
     antialias: false, browser: navigator.userAgent,
   };
-  if (route?.from && route?.to) {
-    settings.flightPathMetres = Math.round(Math.hypot(route.to.x - route.from.x, route.to.z - route.from.z));
-  } else if (route?.radius) {
-    settings.flightPathMetres = Math.round((2 * Math.PI + 1) * route.radius);
-  }
+  if (route) settings.flightPathMetres = Math.round(route.lengthMetres);
   if (route?.altitude !== undefined && seed === FLIGHT_REFERENCE_SEED) settings.flightAltitudeMetres = route.altitude;
   benchmark = {
     kind, previous, route, settings, started, run: null, coverageSince: null,
@@ -295,7 +291,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-41-city-orbit', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-42-building-shells', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -303,7 +299,9 @@ try {
     worker.onerror = event => setError(event.message);
     worker.postMessage(seed);
   }
-  const stream = new TerrainStream(renderer, seed, setError, undefined, ribbon, params.get('shop') !== '0');
+  // `buildings=0` (or the older `shop=0`) takes a baseline without roadside stops and towns.
+  const stream = new TerrainStream(renderer, seed, setError, undefined, ribbon,
+    params.get('buildings') !== '0' && params.get('shop') !== '0');
   const horizon = new HorizonStream(seed, renderer.uploadHorizon, preserveHorizonLowlands);
   const terrainMorph = new TerrainMorph();
   let previousTime = 0;
@@ -347,23 +345,12 @@ try {
     const beforeX = view.x, beforeZ = view.z;
     const moveInput = pollInput();
     if (capture?.kind === 'flight') {
-      const { run, route } = capture;
-      const { from, to, altitude, pitch } = route;
-      const p = run?.progress(now) ?? 0;
-      if (route.sample) {
-        const pose = route.sample(p);
-        view.x = pose.x;
-        view.y = pose.y;
-        view.z = pose.z;
-        view.yaw = pose.yaw;
-        view.pitch = pose.pitch;
-      } else {
-        view.x = from.x + (to.x - from.x) * p;
-        view.z = from.z + (to.z - from.z) * p;
-        view.yaw = Math.atan2(from.x - to.x, from.z - to.z);
-        view.pitch = pitch;
-        if (altitude !== undefined) view.y = altitude;
-      }
+      const pose = capture.route.sample(capture.run?.progress(now) ?? 0);
+      view.x = pose.x;
+      view.z = pose.z;
+      view.yaw = pose.yaw;
+      view.pitch = pose.pitch;
+      if (pose.y !== undefined) view.y = pose.y;
     } else if (!capture && !$('menu').open && !dialog.open) {
       if (moveInput.toggle) toggleWalk();
       view.yaw -= moveInput.lookX * 0.004 + moveInput.padX * dt * 2.2;
@@ -383,8 +370,8 @@ try {
         if (nextZ === view.z || stream.pathClear(view.x, view.y, view.z, view.x, view.y, nextZ)) view.z = nextZ;
         if (nextY === view.y || stream.pathClear(view.x, view.y, view.z, view.x, nextY, view.z)) view.y = nextY;
       } else {
-        if (stream.canWalk(nextX, view.z)) view.x = nextX;
-        if (stream.canWalk(view.x, nextZ)) view.z = nextZ;
+        if (stream.canWalk(nextX, view.z, view.y)) view.x = nextX;
+        if (stream.canWalk(view.x, nextZ, view.y)) view.z = nextZ;
       }
     }
 
@@ -410,13 +397,13 @@ try {
     const ground = underfoot ? terrainMorph.heightAt(underfoot, view.x, view.z, now / 1000) : null;
     flightGround = ground;
     if (ground !== null) {
-      if (capture?.kind === 'flight' && capture.route.collision !== false) {
+      if (capture?.kind === 'flight') {
         if (capture.route.altitude === undefined) {
-          const target = ground + 48;
+          const target = ground + capture.route.clearance;
           view.y = capture.run?.flightStarted == null ? target : view.y + (target - view.y) * Math.min(1, dt * 12);
         } else if (seed !== FLIGHT_REFERENCE_SEED) {
           // The fixed-altitude course was surveyed on the reference seed.
-          view.y = Math.max(view.y, ground + 48);
+          view.y = Math.max(view.y, ground + capture.route.clearance);
         }
       } else if (!capture) {
         if (!reachedGround) view.y = ground + (flying ? 48 : 1.8);

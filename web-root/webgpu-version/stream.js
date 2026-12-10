@@ -1,10 +1,15 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, orderedRequests, sampleHeight } from './tiles.js?v=native-41-city-orbit';
-import { OCCUPANT_RADIUS, OCCUPANT_STEP, sphereBlocked } from './roadside-shop.js?v=native-41-city-orbit';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, sampleHeight } from './tiles.js?v=native-42-building-shells';
+import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked } from './collision.js?v=native-42-building-shells';
+import { RUIN_FLAG } from './prop-meshes.js?v=native-42-building-shells';
+import { RECORD_WORDS } from './prop-record.js?v=native-42-building-shells';
 
 const UPLOAD_BATCH = 4;
+// Half the finest tile, so a piece of a swept move never skips a tile.
+const MAX_SWEEP_PIECE = MIN_TILE / 2;
+const WALKER_RADIUS = 0.26;
 
 export class TerrainStream {
-  constructor(renderer, seed, onFailure, workers = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)), ribbon = false, shop = true) {
+  constructor(renderer, seed, onFailure, workers = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)), ribbon = false, buildings = true) {
     this.renderer = renderer;
     this.available = new Map();
     this.pending = new Set();
@@ -21,7 +26,7 @@ export class TerrainStream {
     this.inboxLimit = Math.max(UPLOAD_BATCH, workers * 3);
     this.refinementUploads = 0;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-41-city-orbit', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-42-building-shells', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -50,7 +55,7 @@ export class TerrainStream {
         onFailure(event.message || 'A terrain worker stopped.');
         worker.terminate();
       };
-      worker.postMessage({ type: 'init', seed, ribbon, shop });
+      worker.postMessage({ type: 'init', seed, ribbon, buildings });
       return slot;
     });
   }
@@ -155,38 +160,34 @@ export class TerrainStream {
     return found ? sampleHeight(found, x, z) : null;
   }
 
-  canWalk(x, z) {
+  // The walker stops at ruins and at the buildings' solid boxes.
+  canWalk(x, z, y) {
     const tile = this.tileAt(x, z);
     if (!tile) return false;
     const props = tile.props;
-    for (let i = 0; i < props.length; i += 8) {
-      if (props[i + 7] < 16777216) continue;
-      if (Math.abs(x - props[i]) < props[i + 4] + 0.26
-        && Math.abs(z - props[i + 2]) < props[i + 5] + 0.26) return false;
+    for (let i = 0; i < props.length; i += RECORD_WORDS) {
+      if (props[i + 7] < RUIN_FLAG) continue;
+      if (Math.abs(x - props[i]) < props[i + 4] + WALKER_RADIUS
+        && Math.abs(z - props[i + 2]) < props[i + 5] + WALKER_RADIUS) return false;
     }
-    return true;
+    return !pointBlocked(tile.blockers, x, y, z, WALKER_RADIUS);
   }
 
-  // The flying camera, and anything else that should not pass through the fuel stop.
-  // Mountains are not in this list: the camera is already held above the terrain height.
-  canOccupy(x, y, z, radius = OCCUPANT_RADIUS) {
-    const tile = this.tileAt(x, z);
-    if (!tile?.blockers?.length) return true;
-    return !sphereBlocked(tile.blockers, x, y, z, radius);
-  }
-
-  // Sample the segment. A single end test misses a thin wall when the frame moves farther than the wall.
-  pathClear(fromX, fromY, fromZ, toX, toY, toZ, radius = OCCUPANT_RADIUS) {
-    const distance = Math.hypot(toX - fromX, toY - fromY, toZ - fromZ);
-    const steps = Math.ceil(distance / OCCUPANT_STEP);
-    for (let step = 1; step <= steps; step++) {
-      const t = step / steps;
-      if (!this.canOccupy(
-        fromX + (toX - fromX) * t,
-        fromY + (toY - fromY) * t,
-        fromZ + (toZ - fromZ) * t,
-        radius,
-      )) return false;
+  // Whether a sphere can move from a to b without touching a building. Mountains are not
+  // blockers: the camera is held above the terrain after each move. A long move (a frame
+  // hitch) is split so that each piece starts or ends in every tile it can touch.
+  pathClear(ax, ay, az, bx, by, bz, radius = OCCUPANT_RADIUS) {
+    const pieces = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / MAX_SWEEP_PIECE));
+    for (let k = 0; k < pieces; k++) {
+      const t0 = k / pieces;
+      const t1 = (k + 1) / pieces;
+      const x0 = ax + (bx - ax) * t0, y0 = ay + (by - ay) * t0, z0 = az + (bz - az) * t0;
+      const x1 = ax + (bx - ax) * t1, y1 = ay + (by - ay) * t1, z1 = az + (bz - az) * t1;
+      const first = this.tileAt(x0, z0);
+      const last = this.tileAt(x1, z1);
+      for (const tile of first === last ? [first] : [first, last]) {
+        if (tile?.blockers?.length && segmentBlocked(tile.blockers, x0, y0, z0, x1, y1, z1, radius)) return false;
+      }
     }
     return true;
   }

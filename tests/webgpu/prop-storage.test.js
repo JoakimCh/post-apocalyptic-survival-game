@@ -2,14 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PROP_LIMIT } from '../../web-root/webgpu-version/prop-meshes.js';
 import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, selectPropTiles } from '../../web-root/webgpu-version/prop-storage.js';
+import { pushPlant } from '../../web-root/webgpu-version/prop-record.js';
 
 function tile(layer, count, species = 3) {
-  const props = new Float32Array(count * 8);
-  for (let i = 0; i < count; i++) {
-    props[i * 8] = i;
-    props[i * 8 + 6] = species * 8;
-  }
-  return { layer, props, x: layer * 64, z: 64, size: 128 };
+  const props = [];
+  for (let i = 0; i < count; i++) pushPlant(props, i, 0, 0, 0, 0, 0, species, 0, 0);
+  return { layer, props: Float32Array.from(props), x: layer * 64, z: 64, size: 128 };
 }
 
 test('resident pages survive candidate changes and reuse space when their atlas slot is recycled', () => {
@@ -21,7 +19,8 @@ test('resident pages survive candidate changes and reuse space when their atlas 
   const prepare = (...tiles) => cache.prepare(selectPropTiles(tiles).selected, batches);
   assert.deepEqual(prepare(a), { batchCount: 2, types: 1 << 3 });
   assert.deepEqual([...batches.slice(0, 4)], [0, 64, 64, 1]);
-  assert.deepEqual([...uploads[1][1]], [64, 0, 0, 0, 0, 0, 24, 0, 320, 64, 128, 5]);
+  assert.deepEqual([...uploads[1][1]], [64, 0, 0, 0, 0, 0, 24, 0, 0, 0, 0, 0, 320, 64, 128, 5]);
+  assert.equal(PROP_WORDS, 16);
   assert.deepEqual(prepare(a,b), { batchCount: 3, types: (1 << 3) | (1 << 4) });
   prepare(b);
   prepare(a);
