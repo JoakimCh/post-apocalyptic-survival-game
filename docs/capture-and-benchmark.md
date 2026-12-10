@@ -1,6 +1,6 @@
 # Screenshots and benchmarks
 
-One tool, `tools/capture.mjs`, takes screenshots and runs benchmark suites for one or more builds in a single run. It works the same in a cloud workspace (headless Chromium) and on a PC with the tablet plugged in. Output is kept short on purpose: one line per shot and one line per benchmark case. Everything else goes to disk.
+One tool, `tools/capture.mjs`, takes screenshots and runs benchmark suites for one or more builds in a single run. It works the same in a cloud workspace (headless Chromium), on a PC with the tablet plugged in, and in a browser on the PC itself. Output is kept short on purpose: one line per shot and one line per benchmark case. Everything else goes to disk.
 
 ```sh
 # Current checkout against main, two views, plus a quick suite
@@ -8,6 +8,10 @@ node tools/capture.mjs --builds working,main --views shop,street-west --suite st
 
 # Same on the tablet's real GPU (USB debugging on, Chrome open on the tablet)
 node tools/capture.mjs --device tablet --builds working --views all --suite still,city-street,city-orbit
+
+# Same on the PC's own GPU, in Brave started with a debugging port
+brave-browser --enable-features=Vulkan --remote-debugging-port=9224 &
+node tools/capture.mjs --device brave --views all --suite still,city-street
 ```
 
 | Option | Meaning |
@@ -15,7 +19,8 @@ node tools/capture.mjs --device tablet --builds working --views all --suite stil
 | `--builds` | Comma list. `working` is this checkout with uncommitted changes. A branch name means `origin/<branch>` (fetch first). Any other git ref is checked out into a temporary worktree under `.capture/`. |
 | `--views` | Names from `tools/capture-views.json`, `all`, or raw `name=<query>`. Views with `"page": "original-version"` open the original game. |
 | `--suite` | Benchmark cases to run in one page load per build: `still`, `city-street`, `city-orbit`, `river-valley`, `mosaic`. |
-| `--device` | `headless` (default) or `tablet`. |
+| `--device` | `headless` (default), `tablet`, or `brave` (any Chromium browser on the PC with a debugging port; `--cdp` sets the port, default 9224). The PC's monitor sets its frame rate cap, not the tablet's 60 Hz. |
+| `--ui`, `--cast` | Shots show only the game's view. `--ui` keeps menus, minimap and HUD; `--cast` keeps the original's survivor and dog (left out with `cast=0`). |
 | `--profile` | Suites record a frame trace: per case, the count of frames over 32 ms and long tasks, and what the main thread did in the worst frame. |
 | `--wait`, `--size`, `--out`, `--keep` | Max settle time in seconds, viewport, output folder (default `captures/<time>`), keep worktrees. |
 

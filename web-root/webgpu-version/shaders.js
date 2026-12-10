@@ -1,10 +1,10 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-48-world-query';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-48-world-query';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-48-world-query';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-48-world-query';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-48-world-query';
-import { MAX_OPEN } from './building-interiors.js?v=native-48-world-query';
-import { buildingShading } from './building-shading.js?v=native-48-world-query';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-49-capture';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-49-capture';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-49-capture';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-49-capture';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-49-capture';
+import { MAX_OPEN } from './building-interiors.js?v=native-49-capture';
+import { buildingShading } from './building-shading.js?v=native-49-capture';
 
 const camera = /* wgsl */ `
 struct View {

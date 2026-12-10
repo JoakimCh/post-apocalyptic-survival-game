@@ -1,13 +1,13 @@
-import { blockersInTile } from './collision.js?v=native-48-world-query';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-48-world-query';
-import { pushPlant } from './prop-record.js?v=native-48-world-query';
-import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-3';
-import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-3';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-48-world-query';
-import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-48-world-query';
-import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-48-world-query';
+import { blockersInTile } from './collision.js?v=native-49-capture';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-49-capture';
+import { pushPlant } from './prop-record.js?v=native-49-capture';
+import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-4';
+import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-4';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-49-capture';
+import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-49-capture';
+import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-49-capture';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-48-world-query';
+import { inRibbonWindow } from './river-ribbon.js?v=native-49-capture';
 
 let seed;
 let ribbon;

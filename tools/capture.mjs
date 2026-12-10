@@ -3,14 +3,18 @@
 //
 //   node tools/capture.mjs [--builds working,main,<git ref>...] [--views shop,street-west|all]
 //     [--out captures/<time>] [--wait 20] [--size 1072x456] [--suite still,city-street]
-//     [--device headless|tablet] [--profile]  (--profile: frame trace in suites)
+//     [--device headless|tablet|brave] [--cdp 9224] [--profile] [--ui] [--cast]
+//   --profile: frame trace in suites. --ui: keep menus and HUD in shots. --cast: keep the
+//   original's survivor and dog.
 //
-// Two targets, same views and output:
+// Three targets, same views and output:
 // - headless (default, the cloud workspace): Chromium with SwiftShader. Good for looks, not
 //   for speed: its frame rates only show that a run completed.
 // - tablet (a PC with ADB): drives the tablet's own Chrome over the DevTools protocol, so
 //   shots and suites come from the real GPU. The script forwards the ports itself; the
 //   tablet needs USB debugging on and Chrome open.
+// - brave (the PC itself): drives a desktop browser started with a debugging port (--cdp,
+//   default 9224), for the PC's own GPU.
 //
 // Each build is a git ref checked out into a temporary worktree (`working` is this checkout,
 // uncommitted changes included) and served on its own port. Every view is opened with a fresh
@@ -39,9 +43,13 @@ const presets = JSON.parse(readFileSync(join(repo, 'tools/capture-views.json'), 
 const views = selectViews(args.views ?? 'all');
 const suite = args.suite;
 const tablet = args.device === 'tablet';
-const DEVTOOLS_PORT = 9222;
+// A browser of the PC's own, started with a debugging port (see docs/capture-and-benchmark.md).
+const brave = args.device === 'brave';
+// Both drive a real browser over the DevTools protocol; only the tablet needs ADB.
+const remote = tablet || brave;
+const DEVTOOLS_PORT = brave ? Number(args.cdp ?? 9224) : 9222;
 const adb = (...list) => execFileSync('adb', list, { encoding: 'utf8' });
-let tabletBrowser = null;
+let remoteBrowser = null;
 
 function parseArgs(list) {
   const parsed = {};
@@ -143,12 +151,12 @@ async function routeLibraries(page) {
 // A fresh browser per page: a long-lived headless browser loses its WebGPU adapter after a
 // few pages, and the original build's WebGL wants its own GPU flags.
 async function launch(view) {
-  if (tablet) {
-    if (!tabletBrowser) {
-      adb('forward', `tcp:${DEVTOOLS_PORT}`, 'localabstract:chrome_devtools_remote');
-      tabletBrowser = await chromium.connectOverCDP(`http://127.0.0.1:${DEVTOOLS_PORT}`);
+  if (remote) {
+    if (!remoteBrowser) {
+      if (tablet) adb('forward', `tcp:${DEVTOOLS_PORT}`, 'localabstract:chrome_devtools_remote');
+      remoteBrowser = await chromium.connectOverCDP(`http://127.0.0.1:${DEVTOOLS_PORT}`);
     }
-    return tabletBrowser;
+    return remoteBrowser;
   }
   return chromium.launch({ args: view?.page === 'original-version'
     ? ['--use-angle=swiftshader', '--ignore-gpu-blocklist']
@@ -158,9 +166,11 @@ async function launch(view) {
 async function openPage(port, view, errors) {
   const browser = await launch(view);
   // The tablet keeps its own screen size and presents normally; headless needs the readback.
-  const page = tablet ? await browser.contexts()[0].newPage()
+  const page = remote ? await browser.contexts()[0].newPage()
     : await browser.newPage({ viewport: { width: size[0], height: size[1] } });
-  if (!tablet) {
+  // A desktop window takes the requested size, so its shots line up with the others.
+  if (brave) await page.setViewportSize({ width: size[0], height: size[1] });
+  if (!remote) {
     await page.addInitScript({ path: join(repo, 'tools/webgpu-readback.js') });
     await routeLibraries(page);
   }
@@ -171,13 +181,16 @@ async function openPage(port, view, errors) {
     if (!`${message.text()} ${where}`.includes('favicon')) errors.push(`${message.text().slice(0, 300)}${where ? ` (${where})` : ''}`);
   });
   // The GPU fence paces frames so the headless readback can complete (webgpu-readback.js).
-  const query = view.page === 'webgpu-version' && !tablet ? `${view.query}&gpuFence=on` : view.query;
+  // The original draws the survivor and his dog in front of the camera; `cast=0` leaves them out
+  // unless --cast asks for them.
+  const query = view.page === 'webgpu-version' && !remote ? `${view.query}&gpuFence=on`
+    : view.page === 'original-version' && args.cast !== '1' ? `${view.query}&cast=0` : view.query;
   // Workers and streaming keep the network busy, so do not wait for `load`.
-  if (!tablet) page.once('close', () => browser.close());
+  if (!remote) page.once('close', () => browser.close());
   try {
     await page.goto(`http://127.0.0.1:${port}/${view.page}/?${query}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
   } catch (error) {
-    if (tablet) await page.close(); else await browser.close();
+    if (remote) await page.close(); else await browser.close();
     throw error;
   }
   return page;
@@ -201,12 +214,21 @@ async function settle(page, view) {
 }
 
 async function shoot(page, view, file) {
-  if (view.page === 'webgpu-version' && !tablet) {
+  if (view.page === 'webgpu-version' && !remote) {
     const data = await Promise.race([page.evaluate(() => window.captureFrame()),
       new Promise(done => setTimeout(() => done('error:no frame within 20 s'), 20000))]);
     if (data.startsWith('error')) throw new Error(data);
     writeFileSync(file, Buffer.from(data.split(',')[1], 'base64'));
   } else {
+    // Only the picture: menus, buttons and the HUD stay out unless --ui asks for them.
+    // The game's view is the largest canvas; the minimap is a canvas too.
+    if (args.ui !== '1') {
+      await page.evaluate(() => {
+        const view = [...document.querySelectorAll('canvas')].reduce((a, b) => (b.width * b.height > a.width * a.height ? b : a));
+        view.dataset.captureView = '';
+      });
+      await page.addStyleTag({ content: '* { visibility: hidden !important; } [data-capture-view] { visibility: visible !important; }' });
+    }
     await page.screenshot({ path: file });
   }
 }
@@ -231,9 +253,9 @@ async function runSuite(port) {
 
 // One column per build, one row per view, drawn on a canvas in the browser.
 async function grid(rows, columns) {
-  // On the PC the tablet's own Chrome draws it, so tablet mode needs no local browser.
-  const browser = tablet ? null : await chromium.launch();
-  const page = tablet ? await tabletBrowser.contexts()[0].newPage() : await browser.newPage();
+  // A connected browser draws it itself, so the PC modes need no downloaded browser.
+  const browser = remote ? null : await chromium.launch();
+  const page = remote ? await remoteBrowser.contexts()[0].newPage() : await browser.newPage();
   const images = rows.map(row => row.map(file => file && `data:image/png;base64,${readFileSync(file).toString('base64')}`));
   const png = await page.evaluate(async ({ images, columns, rowNames, size }) => {
     const width = Math.round(size[0] / 2);
@@ -318,9 +340,9 @@ try {
     console.log(`Wrote ${out}/capture.json; no grid: ${error.message.split('\n')[0]}`);
   }
 } finally {
-  if (tabletBrowser) {
-    await tabletBrowser.close();
-    adb('forward', '--remove', `tcp:${DEVTOOLS_PORT}`);
+  if (remoteBrowser) {
+    await remoteBrowser.close();
+    if (tablet) adb('forward', '--remove', `tcp:${DEVTOOLS_PORT}`);
   }
   if (existsSync(join(repo, '.capture')) && args.keep !== '1') rmSync(join(repo, '.capture'), { recursive: true, force: true });
 }

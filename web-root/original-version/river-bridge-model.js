@@ -1,10 +1,10 @@
-import { masonryArch, roadBridgeStyle, throughTruss } from './bridge-structures.js?v=roadside-3';
+import { masonryArch, roadBridgeStyle, throughTruss } from './bridge-structures.js?v=roadside-4';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { heightAt } from '../shared/terrain.js?v=roadside-3';
-import { railSpan } from './road-vehicles.js?v=roadside-3';
-import { riverBridgesInRegion } from '../shared/river-bridge.js?v=roadside-3';
-import { REGION_SIZE } from '../shared/region-warp.js?v=roadside-3';
+import { heightAt } from '../shared/terrain.js?v=roadside-4';
+import { railSpan } from './road-vehicles.js?v=roadside-4';
+import { riverBridgesInRegion } from '../shared/river-bridge.js?v=roadside-4';
+import { REGION_SIZE } from '../shared/region-warp.js?v=roadside-4';
 
 // Builds the river bridges near the player, each once. `prepare(material)` lets the caller adjust the
 // materials (the lantern's light, the stencil). Returns `update(x, z, range)`, which shows only the

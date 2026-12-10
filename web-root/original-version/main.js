@@ -1,79 +1,79 @@
-import { riverAt, riversInRegion } from '../shared/river-plan.js?v=roadside-3';
-import { createStationTravel } from './station-travel.js?v=roadside-3';
-import { createInspectionCar } from './railway-vehicle.js?v=roadside-3';
-import { railPose, railwayAt, railwayLanding, stationAtPlatform } from '../shared/railway-layout.js?v=roadside-3';
-import { createRailwayRide } from './railway-ride.js?v=roadside-3';
-import { createRailwayScene } from './railway-scene.js?v=roadside-3';
-import { addRiverBridges } from './river-bridge-model.js?v=roadside-3';
-import { createWaterRipples } from './water-ripples.js?v=roadside-3';
-import { createCityLighting } from './city-lighting.js?v=roadside-3';
-import { createCityLampUniforms } from './city-lamps.js?v=roadside-3';
-import { cityGallery } from './city-gallery.js?v=roadside-3';
-import { Foreground } from './foreground.js?v=roadside-3';
-import { createCarHeadlights } from './car-headlights.js?v=roadside-3';
-import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-3';
-import { createWorldMap } from './world-map.js?v=roadside-3';
-import { createRoadsideModels } from './roadside-models.js?v=roadside-3';
-import { roadsideStopAt, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-3';
-import { createMosaicWater } from './mosaic-features.js?v=roadside-3';
+import { riverAt, riversInRegion } from '../shared/river-plan.js?v=roadside-4';
+import { createStationTravel } from './station-travel.js?v=roadside-4';
+import { createInspectionCar } from './railway-vehicle.js?v=roadside-4';
+import { railPose, railwayAt, railwayLanding, stationAtPlatform } from '../shared/railway-layout.js?v=roadside-4';
+import { createRailwayRide } from './railway-ride.js?v=roadside-4';
+import { createRailwayScene } from './railway-scene.js?v=roadside-4';
+import { addRiverBridges } from './river-bridge-model.js?v=roadside-4';
+import { createWaterRipples } from './water-ripples.js?v=roadside-4';
+import { createCityLighting } from './city-lighting.js?v=roadside-4';
+import { createCityLampUniforms } from './city-lamps.js?v=roadside-4';
+import { cityGallery } from './city-gallery.js?v=roadside-4';
+import { Foreground } from './foreground.js?v=roadside-4';
+import { createCarHeadlights } from './car-headlights.js?v=roadside-4';
+import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-4';
+import { createWorldMap } from './world-map.js?v=roadside-4';
+import { createRoadsideModels } from './roadside-models.js?v=roadside-4';
+import { roadsideStopAt, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-4';
+import { createMosaicWater } from './mosaic-features.js?v=roadside-4';
 import * as THREE from 'three';
-import { CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, regionAtWorld, reliefSettingName, setReliefSetting, surfaceAt, terrainAt, worldAtRegion } from '../shared/terrain.js?v=roadside-3';
-import { createTerrainMaterials } from './surface.js?v=roadside-3';
-import { createVegetation } from './vegetation.js?v=roadside-3';
-import { createAtmosphere } from './sky.js?v=roadside-3';
-import { createDistantCities } from './distant-cities.js?v=roadside-3';
-import { createDistantTerrain } from './distant-terrain.js?v=roadside-3';
-import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=roadside-3';
-import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=roadside-3';
-import { createVehicleModels } from './vehicle-models.js?v=roadside-3';
-import { createCarAudio } from './car-audio.js?v=roadside-3';
-import { createDrivetrain } from './drivetrain.js?v=roadside-3';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-3';
-import { createTerrainScene } from './terrain-scene.js?v=roadside-3';
-import { createExplorerInput } from './input.js?v=roadside-3';
-import { createGamepadMapper } from './gamepad-mapping.js?v=roadside-3';
-import { createGamepadMenu } from './gamepad-menu.js?v=roadside-3';
-import { createKeyBindings } from './key-bindings.js?v=roadside-3';
-import { createKeyboardMenu } from './keyboard-menu.js?v=roadside-3';
-import { chooseInteraction } from './interactions.js?v=roadside-3';
-import { createAdaptiveResolution } from './adaptive-resolution.js?v=roadside-3';
-import { MAX_TERRAIN_DETAIL, MIN_TERRAIN_DETAIL, TERRAIN_DETAIL_STEP, loadGraphics, saveGraphics } from './graphics-settings.js?v=roadside-3';
-import { createBlobShadow } from './blob-shadows.js?v=roadside-3';
-import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=roadside-3';
-import { createSurvivor } from './survivor-model.js?v=roadside-3';
-import { createSurvivorAnimator } from './survivor-animation.js?v=roadside-3';
-import { createSurvivorController } from './survivor-controller.js?v=roadside-3';
-import { createDog } from './dog-model.js?v=roadside-3';
-import { createDogAnimator } from './dog-animation.js?v=roadside-3';
-import { createDogController } from './dog-controller.js?v=roadside-3';
-import { createSkeletons } from './skeletons.js?v=roadside-3';
-import { createScavengerBirds } from './scavenger-birds.js?v=roadside-3';
-import { createTumbleweeds } from './tumbleweeds.js?v=roadside-3';
-import { createTyreMarks } from './tyre-marks.js?v=roadside-3';
-import { createCarDust } from './car-dust.js?v=roadside-3';
-import { createTreeImpostors } from './tree-impostors.js?v=roadside-3';
-import { applyLantern, createFlashlightModel, createLanternModel, lanternStrength } from './lantern.js?v=roadside-3';
-import { burnLight, hasSupply, loadInventory, refuelLight, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=roadside-3';
-import { createHealth, fallDamage, TREATMENTS } from './health.js?v=roadside-3';
-import { createInjuries } from './injury-models.js?v=roadside-3';
-import { createBloodDrops } from './blood-drops.js?v=roadside-3';
-import { createFeralDogs } from './feral-dogs.js?v=roadside-3';
-import { createFeralDogView } from './feral-dog-view.js?v=roadside-3';
-import { createDogGear, createSurvivorGear } from './gear-models.js?v=roadside-3';
-import { createInventoryPanel } from './inventory-panel.js?v=roadside-3';
-import { createWeapons, WEAPONS } from './weapons.js?v=roadside-3';
-import { createWeaponRig } from './weapon-rig.js?v=roadside-3';
-import { rollLoot, wreckId } from './wreck-loot.js?v=roadside-3';
-import { createSoundEffects } from './sound-effects.js?v=roadside-3';
-import { createShootingRanges } from './shooting-range.js?v=roadside-3';
-import { createShotEffects } from './shot-effects.js?v=roadside-3';
-import { findCarSpot } from './car-summon.js?v=roadside-3';
-import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=roadside-3';
-import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=roadside-3';
+import { CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, regionAtWorld, reliefSettingName, setReliefSetting, surfaceAt, terrainAt, worldAtRegion } from '../shared/terrain.js?v=roadside-4';
+import { createTerrainMaterials } from './surface.js?v=roadside-4';
+import { createVegetation } from './vegetation.js?v=roadside-4';
+import { createAtmosphere } from './sky.js?v=roadside-4';
+import { createDistantCities } from './distant-cities.js?v=roadside-4';
+import { createDistantTerrain } from './distant-terrain.js?v=roadside-4';
+import { advanceHour, clockLabel, hourOfDay } from './world-time.js?v=roadside-4';
+import { WRECK_TYPES, advanceCar, parkedCar } from './road-vehicles.js?v=roadside-4';
+import { createVehicleModels } from './vehicle-models.js?v=roadside-4';
+import { createCarAudio } from './car-audio.js?v=roadside-4';
+import { createDrivetrain } from './drivetrain.js?v=roadside-4';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-4';
+import { createTerrainScene } from './terrain-scene.js?v=roadside-4';
+import { createExplorerInput } from './input.js?v=roadside-4';
+import { createGamepadMapper } from './gamepad-mapping.js?v=roadside-4';
+import { createGamepadMenu } from './gamepad-menu.js?v=roadside-4';
+import { createKeyBindings } from './key-bindings.js?v=roadside-4';
+import { createKeyboardMenu } from './keyboard-menu.js?v=roadside-4';
+import { chooseInteraction } from './interactions.js?v=roadside-4';
+import { createAdaptiveResolution } from './adaptive-resolution.js?v=roadside-4';
+import { MAX_TERRAIN_DETAIL, MIN_TERRAIN_DETAIL, TERRAIN_DETAIL_STEP, loadGraphics, saveGraphics } from './graphics-settings.js?v=roadside-4';
+import { createBlobShadow } from './blob-shadows.js?v=roadside-4';
+import { CAR_CAMERA, createFollowCamera } from './follow-camera.js?v=roadside-4';
+import { createSurvivor } from './survivor-model.js?v=roadside-4';
+import { createSurvivorAnimator } from './survivor-animation.js?v=roadside-4';
+import { createSurvivorController } from './survivor-controller.js?v=roadside-4';
+import { createDog } from './dog-model.js?v=roadside-4';
+import { createDogAnimator } from './dog-animation.js?v=roadside-4';
+import { createDogController } from './dog-controller.js?v=roadside-4';
+import { createSkeletons } from './skeletons.js?v=roadside-4';
+import { createScavengerBirds } from './scavenger-birds.js?v=roadside-4';
+import { createTumbleweeds } from './tumbleweeds.js?v=roadside-4';
+import { createTyreMarks } from './tyre-marks.js?v=roadside-4';
+import { createCarDust } from './car-dust.js?v=roadside-4';
+import { createTreeImpostors } from './tree-impostors.js?v=roadside-4';
+import { applyLantern, createFlashlightModel, createLanternModel, lanternStrength } from './lantern.js?v=roadside-4';
+import { burnLight, hasSupply, loadInventory, refuelLight, saveInventory, searchWreck, useSupply, visibleGear, wreckSearched } from './inventory.js?v=roadside-4';
+import { createHealth, fallDamage, TREATMENTS } from './health.js?v=roadside-4';
+import { createInjuries } from './injury-models.js?v=roadside-4';
+import { createBloodDrops } from './blood-drops.js?v=roadside-4';
+import { createFeralDogs } from './feral-dogs.js?v=roadside-4';
+import { createFeralDogView } from './feral-dog-view.js?v=roadside-4';
+import { createDogGear, createSurvivorGear } from './gear-models.js?v=roadside-4';
+import { createInventoryPanel } from './inventory-panel.js?v=roadside-4';
+import { createWeapons, WEAPONS } from './weapons.js?v=roadside-4';
+import { createWeaponRig } from './weapon-rig.js?v=roadside-4';
+import { rollLoot, wreckId } from './wreck-loot.js?v=roadside-4';
+import { createSoundEffects } from './sound-effects.js?v=roadside-4';
+import { createShootingRanges } from './shooting-range.js?v=roadside-4';
+import { createShotEffects } from './shot-effects.js?v=roadside-4';
+import { findCarSpot } from './car-summon.js?v=roadside-4';
+import { closeOnBackdrop, dropFocus, releaseClickedButtons } from './game-dialogs.js?v=roadside-4';
+import { saveSweep, summarizeRun, sweepConfigs, sweepReport, sweepSummary, takeSweep } from './benchmark-sweep.js?v=roadside-4';
 import {
   MAX_DRAW_RADIUS, MIN_DRAW_RADIUS, MAX_OBJECT_DISTANCE, MIN_OBJECT_DISTANCE,
   OBJECT_DISTANCE_STEP, readExplorerState, writeExplorerState,
-} from './explorer-url.js?v=roadside-3';
+} from './explorer-url.js?v=roadside-4';
 
 const DEFAULT_SEED = 20261201;
 const MAX_PIXEL_RATIO = 1.6;
@@ -94,7 +94,7 @@ function showError(message) {
 
 function loadRailway(region) {
   return new Promise(resolve => {
-    const worker = new Worker(new URL('./railway-worker.js?v=roadside-3', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./railway-worker.js?v=roadside-4', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { worker.terminate(); resolve(data); };
     worker.onerror = error => {
       worker.terminate();
@@ -123,6 +123,7 @@ async function start() {
   const params = new URLSearchParams(location.search);
   const saved = readExplorerState(params);
   const seedParam = params.get('seed');
+  const hideCast = params.get('cast') === '0';
   const seed = Number.isInteger(Number(seedParam)) && seedParam !== null ? Number(seedParam) | 0 : DEFAULT_SEED;
   // How mountainous the world is (developer console, World tab): flat, normal or dramatic. The
   // terrain workers take it with the world definition.
@@ -510,10 +511,10 @@ async function start() {
 
   // Rapier loads in the background. Until it is ready he follows the terrain and the car uses basic driving.
   const physicsReady = (async () => {
-    vehiclePhysics = await import('./rapier-driving.js?v=roadside-3');
+    vehiclePhysics = await import('./rapier-driving.js?v=roadside-4');
     await vehiclePhysics.loadRapier();
-    const { createPhysicsWorld } = await import('./physics-world.js?v=roadside-3');
-    const { plantColliders } = await import('./plant-colliders.js?v=roadside-3');
+    const { createPhysicsWorld } = await import('./physics-world.js?v=roadside-4');
+    const { plantColliders } = await import('./plant-colliders.js?v=roadside-4');
     const wheelLayout = wheels.map(({ mount, front }) => ({ x: mount.position.x, z: mount.position.z, front }));
     physics = createPhysicsWorld({ origin: survivor.state, extraColliders: plantColliders(seed) });
     carBody = vehiclePhysics.createCarBody(physics, car, groundAt(car.x, car.z), wheelLayout, seed, region);
@@ -2772,7 +2773,12 @@ async function start() {
       const scale = resolution.frame(now, frameMs);
       if (scale !== null) setRenderScale(scale);
     }
+    // `cast=0` leaves the survivor and his dog out of the picture (tools/capture.mjs compares
+    // landscapes); only drawing is affected, so the game itself carries on unchanged.
+    const cast = hideCast ? [survivorRoot, dogRoot, survivorShadow.mesh, dogShadow.mesh].map(object => [object, object.visible]) : null;
+    for (const [object] of cast ?? []) object.visible = false;
     renderer.render(scene, camera);
+    for (const [object, visible] of cast ?? []) object.visible = visible;
     if (flight) {
       const { missing } = stream;
       const settled = missing === 0 && stream.pending.size === 0 && terrain.queued === 0;
