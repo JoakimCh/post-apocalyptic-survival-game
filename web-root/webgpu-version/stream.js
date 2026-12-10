@@ -1,7 +1,7 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-51-railway';
-import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-51-railway';
-import { RUIN_FLAG } from './prop-meshes.js?v=native-51-railway';
-import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-51-railway';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-52-rail-index';
+import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-52-rail-index';
+import { RUIN_FLAG } from './prop-meshes.js?v=native-52-rail-index';
+import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-52-rail-index';
 
 const QUERY_SIZES = [...LOD_TILE_SIZES, ROOT].toSorted((a, b) => a - b);
 
@@ -34,7 +34,7 @@ export class TerrainStream {
     // Open buildings (building-interiors.js) replace their shells' blockers with their parts.
     this.interiors = NO_OPEN;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-51-railway', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-52-rail-index', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {

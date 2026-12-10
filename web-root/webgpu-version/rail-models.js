@@ -2,8 +2,8 @@ import { bridgePoint, throughTruss } from '../shared/bridge-structures.js?v=road
 import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE } from '../shared/railway-layout.js?v=roadside-7';
 import { stationBoxes, stationSignPose } from '../shared/railway-structures.js?v=roadside-7';
 import { terrainAt } from '../shared/terrain.js?v=roadside-7';
-import { pushBlocker } from './collision.js?v=native-51-railway';
-import { paletteColor, pushBox, surfaceCode, wrapYaw } from './prop-record.js?v=native-51-railway';
+import { pushBlocker } from './collision.js?v=native-52-rail-index';
+import { paletteColor, pushBox, surfaceCode, wrapYaw } from './prop-record.js?v=native-52-rail-index';
 
 // The railway as native props: the plan the original plans (shared/railway-plan.js), drawn from
 // boxes. The original's railway-scene.js builds the same parts as ribbons and instanced boxes.
@@ -41,10 +41,42 @@ const position = (at, offset, height) => ({
 // Deep inside a bore the track is out of sight under the hill.
 const buried = (point, plan) => point.bore && Math.min(point.s - point.bore.start, point.bore.end - point.s) > 8;
 
+// Segment ends by the 64 m cell holding the segment's middle, so a detailed tile reads only its
+// own cells rather than the whole line.
+const CELL = 64;
+const cellIndex = new WeakMap();
+function segmentsByCell(plan) {
+  let cells = cellIndex.get(plan);
+  if (cells) return cells;
+  cells = new Map();
+  const { points } = plan;
+  for (let i = 1; i < points.length; i++) {
+    const key = `${Math.floor((points[i - 1].x + points[i].x) / 2 / CELL)},${Math.floor((points[i - 1].z + points[i].z) / 2 / CELL)}`;
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(i);
+  }
+  cellIndex.set(plan, cells);
+  return cells;
+}
+
 // The plan's segments whose middle lies in the tile, every `step` points on a coarse tile.
 function trackSegments(plan, tile, step) {
   const out = [];
   const { points } = plan;
+  if (step === 1 && tile.size <= 1024) {
+    const cells = segmentsByCell(plan);
+    for (let cz = Math.floor(tile.z / CELL); cz * CELL < tile.z + tile.size; cz++) {
+      for (let cx = Math.floor(tile.x / CELL); cx * CELL < tile.x + tile.size; cx++) {
+        for (const i of cells.get(`${cx},${cz}`) ?? []) {
+          const a = points[i - 1], b = points[i];
+          if (!inside(tile, (a.x + b.x) / 2, (a.z + b.z) / 2)) continue;
+          if (buried(a, plan) && buried(b, plan)) continue;
+          out.push([a, b]);
+        }
+      }
+    }
+    return out;
+  }
   for (let i = step; i < points.length + step - 1; i += step) {
     const a = points[i - step], b = points[Math.min(i, points.length - 1)];
     if (!inside(tile, (a.x + b.x) / 2, (a.z + b.z) / 2)) continue;

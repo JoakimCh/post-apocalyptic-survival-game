@@ -1,15 +1,15 @@
-import { blockersInTile } from './collision.js?v=native-51-railway';
-import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-51-railway';
-import { railBlockers, railProps } from './rail-models.js?v=native-51-railway';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-51-railway';
-import { pushPlant } from './prop-record.js?v=native-51-railway';
+import { blockersInTile } from './collision.js?v=native-52-rail-index';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-52-rail-index';
+import { railBlockers, railProps } from './rail-models.js?v=native-52-rail-index';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-52-rail-index';
+import { pushPlant } from './prop-record.js?v=native-52-rail-index';
 import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-7';
 import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-7';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-51-railway';
-import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-51-railway';
-import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-51-railway';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-52-rail-index';
+import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-52-rail-index';
+import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-52-rail-index';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-51-railway';
+import { inRibbonWindow } from './river-ribbon.js?v=native-52-rail-index';
 
 let seed;
 let ribbon;
