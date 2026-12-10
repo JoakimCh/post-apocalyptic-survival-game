@@ -1,17 +1,17 @@
-import { createRenderTimer } from './render-timer.js?v=native-69-nature';
-import { createGpuFence } from './gpu-fence.js?v=native-69-nature';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-69-nature';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-69-nature';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-69-nature';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-69-nature';
-import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-69-nature';
-import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-69-nature';
-import { patternLevels } from './surface-data.js?v=native-69-nature';
-import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-69-nature';
-import { IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-69-nature';
-import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-69-nature';
-import { MAX_OPEN } from './building-interiors.js?v=native-69-nature';
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-69-nature';
+import { createRenderTimer } from './render-timer.js?v=native-70-forms';
+import { createGpuFence } from './gpu-fence.js?v=native-70-forms';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-70-forms';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-70-forms';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-70-forms';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-70-forms';
+import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-70-forms';
+import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-70-forms';
+import { patternLevels } from './surface-data.js?v=native-70-forms';
+import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-70-forms';
+import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-70-forms';
+import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-70-forms';
+import { MAX_OPEN } from './building-interiors.js?v=native-70-forms';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-70-forms';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -85,7 +85,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   const patternSampler = device.createSampler({
     addressModeU: 'repeat', addressModeV: 'repeat', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear',
   });
-  const { meshes, vertices: meshVertices, ranges: meshRanges, wild: wildMeshes } = propMeshes();
+  const { meshes, slots: drawSlots, forms: meshForms, vertices: meshVertices, ranges: meshRanges, wild: wildMeshes } = propMeshes();
   const wildVertices = Math.max(...Object.values(wildMeshes));
   const meshBuffer = makeBuffer(meshVertices.byteLength, GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE, 'Low-poly prop mesh library');
   device.queue.writeBuffer(meshBuffer, 0, meshVertices);
@@ -93,9 +93,9 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   device.queue.writeBuffer(meshRangeBuffer, 0, meshRanges);
   // One uniform slot per bucket, picked with a dynamic offset for each mesh draw.
   const MESH_DRAW_STRIDE = 256;
-  const meshDraws = makeBuffer(PROP_BUCKETS * MESH_DRAW_STRIDE, GPUBufferUsage.UNIFORM, 'Mesh draw buckets');
-  const meshDrawData = new Uint32Array(PROP_BUCKETS * MESH_DRAW_STRIDE / 4);
-  for (let bucket = 0; bucket < PROP_BUCKETS; bucket++) meshDrawData[bucket * MESH_DRAW_STRIDE / 4] = bucket;
+  const meshDraws = makeBuffer(DRAW_SLOTS * MESH_DRAW_STRIDE, GPUBufferUsage.UNIFORM, 'Mesh draw slots');
+  const meshDrawData = new Uint32Array(DRAW_SLOTS * MESH_DRAW_STRIDE / 4);
+  for (let slot = 0; slot < DRAW_SLOTS; slot++) meshDrawData.set([slot % PROP_BUCKETS, slot], slot * MESH_DRAW_STRIDE / 4);
   device.queue.writeBuffer(meshDraws, 0, meshDrawData);
   const meshLayout = device.createBindGroupLayout({ entries: [
     { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
@@ -120,9 +120,9 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   }
   const propBuffer = makeBuffer(PROP_LIMIT * PROP_WORDS * 4, GPUBufferUsage.STORAGE, 'Props in range');
   const propPages = makeBuffer(PROP_LIMIT * 8, GPUBufferUsage.STORAGE, 'Active prop pages');
-  const visible = makeBuffer(PROP_LIMIT * PROP_BUCKETS * 4, GPUBufferUsage.STORAGE, 'Culled prop buckets');
-  const args = makeBuffer(PROP_BUCKETS * DRAW_BYTES, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT, 'Prop indirect draws');
-  const drawTemplate = Uint32Array.from(meshes.flatMap(mesh => [mesh.count, 0, mesh.first, 0]));
+  const visible = makeBuffer(PROP_LIMIT * DRAW_SLOTS * 4, GPUBufferUsage.STORAGE, 'Culled prop buckets');
+  const args = makeBuffer(DRAW_SLOTS * DRAW_BYTES, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT, 'Prop indirect draws');
+  const drawTemplate = Uint32Array.from(drawSlots.flatMap(mesh => [mesh.count, 0, mesh.first, 0]));
   device.queue.writeBuffer(args, 0, drawTemplate);
   const masks = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
   const frameLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: masks, buffer: { type: 'uniform' } }] });
@@ -685,9 +685,12 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
         pass.setPipeline(meshPipeline);
         for (let bucket = 1; bucket < IMPOSTOR_BUCKET; bucket++) {
           if (bucket === PROP.GRASS || (propTypes & (1 << bucketKind(bucket))) === 0) continue;
-          pass.setBindGroup(2, meshGroup, [bucket * MESH_DRAW_STRIDE]);
-          pass.drawIndirect(args, bucket * DRAW_BYTES);
-          propDraws++;
+          for (let form = 0; form < (meshForms[bucket] ?? 1); form++) {
+            const slot = form * PROP_BUCKETS + bucket;
+            pass.setBindGroup(2, meshGroup, [slot * MESH_DRAW_STRIDE]);
+            pass.drawIndirect(args, slot * DRAW_BYTES);
+            propDraws++;
+          }
         }
         if (propTypes & (1 << PROP.TREE | 1 << PROP.BUSH)) {
           pass.setPipeline(impostorPipeline);

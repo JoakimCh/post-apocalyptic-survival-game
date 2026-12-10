@@ -534,6 +534,9 @@ function bird({ vertex }) {
 // kind with one form repeats it). `dims` names the mesh whose size a mid crown shares;
 // `fixed` keeps the coordinates as they are (unit meshes) or sets the scale.
 export const VARIANTS = 4;
+// Indirect draws: one per bucket and form, `form * PROP_BUCKETS + bucket`, so each plant runs only
+// its own form's vertices. Form 0 of a bucket is the bucket's own slot.
+export const DRAW_SLOTS = PROP_BUCKETS * VARIANTS;
 const one = build => tools => build(tools, 0);
 const SHAPES = [
   [PROP.SCRUB, scrub], [PROP.SNAG, snag], [PROP.CACTUS, cactus], [PROP.ROCK, rock], [PROP.TREE, leafy(true, false)],
@@ -547,7 +550,7 @@ const SHAPES = [
 // the record's half width and height, and each variant's size in metres at scale 1
 // (`dims[bucket][variant]`): the world worker sizes a plant's record from it. `ranges` holds
 // each variant's first vertex and count (bucket * VARIANTS + variant); a bucket's draw covers
-// its largest variant and the shader collapses the vertices a smaller one does not use.
+// its largest variant; `slots` holds one draw per form (DRAW_SLOTS), which the renderer uses.
 let library;
 export function propMeshes() {
   if (library) return library;
@@ -618,6 +621,14 @@ export function propMeshes() {
   }
   meshes.push({ first: 0, count: IMPOSTOR_VERTICES });
   meshes.push({ first: 0, count: SHADOW_VERTICES });
-  library = { vertices: Float32Array.from(packed), meshes, dims, ranges, wild };
+  const forms = {};
+  for (const { bucket, variants } of built) forms[bucket] = variants.length;
+  const slots = Array.from({ length: DRAW_SLOTS }, (_, slot) => {
+    const bucket = slot % PROP_BUCKETS;
+    const form = Math.floor(slot / PROP_BUCKETS);
+    if ((forms[bucket] ?? 1) > 1) return { first: 0, count: ranges[(bucket * VARIANTS + form) * 2 + 1] };
+    return form === 0 ? meshes[bucket] : { first: 0, count: 0 };
+  });
+  library = { vertices: Float32Array.from(packed), meshes, slots, forms, dims, ranges, wild };
   return library;
 }

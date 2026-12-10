@@ -1,10 +1,10 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-69-nature';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-69-nature';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-69-nature';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS } from './prop-meshes.js?v=native-69-nature';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-69-nature';
-import { MAX_OPEN } from './building-interiors.js?v=native-69-nature';
-import { buildingShading } from './building-shading.js?v=native-69-nature';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-70-forms';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-70-forms';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-70-forms';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-70-forms';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-70-forms';
+import { MAX_OPEN } from './building-interiors.js?v=native-70-forms';
+import { buildingShading } from './building-shading.js?v=native-70-forms';
 import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-15';
 
 const camera = /* wgsl */ `
@@ -790,13 +790,13 @@ fn meshVertexOf(bucket: u32, variant: u32, vertex: u32) -> MeshVertex {
 
 export const detailedProps = camera + propData + meshLibrary + /* wgsl */ `
 @group(1) @binding(1) var<storage, read> shown: array<u32>;
-// The bucket this draw shows, set per draw with a dynamic offset.
+// The bucket and draw slot (bucket and form) this draw shows, set per draw with a dynamic offset.
 @group(2) @binding(2) var<uniform> meshDraw: vec4u;
 @vertex fn meshVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> VertexOut {
   let bucket = meshDraw.x;
-  let p = props[shown[bucket * propLimit + instance]];
+  let p = props[shown[meshDraw.y * propLimit + instance]];
   var out: VertexOut;
-  let mesh = meshVertexOf(bucket, u32(p.detail.y), vertex);
+  let mesh = meshVertexOf(bucket, meshDraw.y / ${PROP_BUCKETS}u, vertex);
   if (!mesh.used) {
     out.position = vec4f(0.0, 0.0, -2.0, 1.0);
     out.color = vec3f(0.0);
@@ -1088,8 +1088,13 @@ fn cullProp(index: u32) {
   } else if (detailedMode && leafy) {
     bucket = ${IMPOSTOR_BUCKET}u;
   }
-  let slot = atomicAdd(&draw[bucket].instances, 1u);
-  shown[bucket * propLimit + slot] = index;
+  // Detailed meshes draw per form, so each plant runs only its own form's vertices.
+  var drawSlot = bucket;
+  if (detailed && species != ${PROP.RUIN}u && species != ${PROP.SKULL}u) {
+    drawSlot = bucket + ${PROP_BUCKETS}u * min(u32(max(p.detail.y, 0.0)), ${VARIANTS - 1}u);
+  }
+  let slot = atomicAdd(&draw[drawSlot].instances, 1u);
+  shown[drawSlot * propLimit + slot] = index;
   if ((settings & 2u) != 0u && surfaceOf(p) == 0u && !low && range < 62.0 && pixelRadius >= 3.0) {
     let shadow = atomicAdd(&draw[${SHADOW_BUCKET}u].instances, 1u);
     shown[${SHADOW_BUCKET}u * propLimit + shadow] = index;

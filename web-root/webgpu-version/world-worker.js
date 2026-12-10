@@ -1,21 +1,21 @@
-import { blockersInTile } from './collision.js?v=native-69-nature';
-import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-69-nature';
-import { railBlockers, railProps } from './rail-models.js?v=native-69-nature';
-import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-69-nature';
+import { blockersInTile } from './collision.js?v=native-70-forms';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-70-forms';
+import { railBlockers, railProps } from './rail-models.js?v=native-70-forms';
+import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-70-forms';
 import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-15';
 import { railwayAt } from '../shared/railway-layout.js?v=roadside-15';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-69-nature';
-import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-69-nature';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-70-forms';
+import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-70-forms';
 import { CHUNK_SIZE, groundColor, terrainAt, randomAt, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-15';
 import { cityLotClearing, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-15';
 import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-15';
 import { PLANT_CELL, PLANT_STRIDE, groundCoverAt, scatterPlants, skeletonsInArea } from '../shared/vegetation-scatter.js?v=roadside-15';
 import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-15';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-69-nature';
-import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-69-nature';
-import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-69-nature';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-70-forms';
+import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-70-forms';
+import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-70-forms';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-69-nature';
+import { inRibbonWindow } from './river-ribbon.js?v=native-70-forms';
 
 let seed;
 let ribbon;

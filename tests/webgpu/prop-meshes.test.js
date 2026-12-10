@@ -44,3 +44,19 @@ test('every prop mesh variant is a well-formed range scaled to its record', () =
   assert.equal(meshes[IMPOSTOR_BUCKET].count, 6);
   assert.equal(meshes[SHADOW_BUCKET].count, 24);
 });
+
+test('each form of a bucket has its own draw slot with only its own vertices', async () => {
+  const { DRAW_SLOTS, PROP_BUCKETS, VARIANTS, propMeshes } = await import('../../web-root/webgpu-version/prop-meshes.js');
+  const { meshes, slots, forms, ranges } = propMeshes();
+  assert.equal(slots.length, DRAW_SLOTS);
+  assert.equal(DRAW_SLOTS, PROP_BUCKETS * VARIANTS);
+  for (let bucket = 0; bucket < PROP_BUCKETS; bucket++) {
+    const count = forms[bucket] ?? 1;
+    for (let form = 0; form < VARIANTS; form++) {
+      const slot = slots[form * PROP_BUCKETS + bucket];
+      if (count > 1) assert.equal(slot.count, ranges[(bucket * VARIANTS + form) * 2 + 1]);
+      else assert.equal(slot.count, form === 0 ? meshes[bucket].count : 0);
+      assert.ok(slot.count <= meshes[bucket].count);
+    }
+  }
+});
