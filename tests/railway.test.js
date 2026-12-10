@@ -6,7 +6,7 @@ import { planRailway, RAIL_MAX_GRADE } from '../web-root/original-version/railwa
 import { createRailwayRide, railwayTripDetails } from '../web-root/original-version/railway-ride.js';
 import { tunnelTerrainIndices } from '../web-root/shared/railway-terrain.js';
 import { buildChunk, CHUNK_SIZE, indices, terrainAt, setReliefSetting } from '../web-root/shared/terrain.js';
-import { roadBridgeStyle, throughTruss } from '../web-root/original-version/bridge-structures.js';
+import { roadBridgeStyle, throughTruss } from '../web-root/shared/bridge-structures.js';
 import { riverBridges } from '../web-root/shared/river-bridge.js';
 import { createSurvivorController } from '../web-root/original-version/survivor-controller.js';
 import { createWorldDefinition } from '../web-root/shared/world-definition.js';

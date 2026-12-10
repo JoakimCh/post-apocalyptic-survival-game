@@ -17,7 +17,7 @@ node tools/capture.mjs --device brave --views all --suite still,city-street
 | Option | Meaning |
 | --- | --- |
 | `--builds` | Comma list. `working` is this checkout with uncommitted changes. A branch name means `origin/<branch>` (fetch first). Any other git ref is checked out into a temporary worktree under `.capture/`. |
-| `--views` | Names from `tools/capture-views.json`, `all`, or raw `name=<query>`. Views with `"page": "original-version"` open the original game. |
+| `--views` | Names from `tools/capture-views.json`, `all`, or raw `name=<query>` (the native build) or `name=original-version:<query>`. Views with `"page": "original-version"` open the original game. |
 | `--suite` | Benchmark cases to run in one page load per build: `still`, `city-street`, `city-orbit`, `river-valley`, `mosaic`. |
 | `--device` | `headless` (default), `tablet`, or `brave` (any Chromium browser on the PC with a debugging port; `--cdp` sets the port, default 9224). The PC's monitor sets its frame rate cap, not the tablet's 60 Hz. |
 | `--ui`, `--cast` | Shots show only the game's view. `--ui` keeps menus, minimap and HUD; `--cast` keeps the original's survivor and dog (left out with `cast=0`). |

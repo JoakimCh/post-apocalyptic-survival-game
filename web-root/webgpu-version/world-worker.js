@@ -1,13 +1,14 @@
-import { blockersInTile } from './collision.js?v=native-49-capture';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-49-capture';
-import { pushPlant } from './prop-record.js?v=native-49-capture';
-import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-5';
-import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-5';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-49-capture';
-import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-49-capture';
-import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-49-capture';
+import { blockersInTile } from './collision.js?v=native-50-bridges';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-50-bridges';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-50-bridges';
+import { pushPlant } from './prop-record.js?v=native-50-bridges';
+import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-6';
+import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-6';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-50-bridges';
+import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-50-bridges';
+import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-50-bridges';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-49-capture';
+import { inRibbonWindow } from './river-ribbon.js?v=native-50-bridges';
 
 let seed;
 let ribbon;
@@ -38,12 +39,14 @@ function siteContent(tile) {
   const props = [];
   const blockers = [];
   const footprints = [];
-  if (!buildings) return { props, blockers, footprints };
+  for (const bridge of bridgesInTile(tile, seed)) bridgeProps(props, bridge, seed, world, tile.size <= DETAIL_TILE);
+  const reach = 40;
+  for (const bridge of bridgesNearTile(tile, seed, reach)) bridgeBlockers(blockers, bridge, seed, world);
+  if (!buildings) return { props, blockers: blockersInTile(blockers, tile), footprints };
   for (const entry of buildingsNear(world, seed, tile)) {
     buildingProps(props, entry, seed, world, tile.size <= DETAIL_TILE);
     buildingFootprint(footprints, entry);
   }
-  const reach = 40;
   for (const entry of buildingsNear(world, seed, tile, reach)) buildingBlockers(blockers, entry, seed, world);
   return { props, blockers: blockersInTile(blockers, tile), footprints };
 }

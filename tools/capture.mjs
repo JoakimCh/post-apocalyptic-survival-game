@@ -72,8 +72,10 @@ function selectViews(choice) {
   });
 }
 
+// A raw query opens the native build; `page:query` (original-version:, car-lab:) another page.
 function presetFields(query) {
-  return { page: 'webgpu-version', query };
+  const page = query.match(/^([\w-]+):(.*)$/);
+  return page ? { page: page[1], query: page[2] } : { page: 'webgpu-version', query };
 }
 
 // Playwright is not a dependency of the game; use a local install if there is one, else the

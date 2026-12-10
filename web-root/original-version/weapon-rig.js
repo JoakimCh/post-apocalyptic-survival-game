@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { pistolModel, rifleModel } from './gun-models.js?v=roadside-5';
+import { pistolModel, rifleModel } from './gun-models.js?v=roadside-6';
 
 // The gun in his hands, and his hands on it. Runs each frame after the animator
 // (src/survivor-animation.js), which sets the torso, head and legs: the rig places the gun from

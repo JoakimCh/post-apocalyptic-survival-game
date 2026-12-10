@@ -1,10 +1,10 @@
-import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=roadside-5';
-import { applyLantern } from './lantern.js?v=roadside-5';
+import { TERRAIN_DETAIL_END } from './terrain-detail.js?v=roadside-6';
+import { applyLantern } from './lantern.js?v=roadside-6';
 import * as THREE from 'three';
-import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-5';
-import { terrainDistanceFade } from './terrain-fade.js?v=roadside-5';
-import { PATTERN_SIZE, surfacePatternData } from '../shared/surface-patterns.js?v=roadside-5';
-import { HORIZON_GEOLOGY_GLSL, HORIZON_TINT, HORIZON_TRANSITION_GLSL, geologySeed } from './terrain-transition.js?v=roadside-5';
+import { REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-6';
+import { terrainDistanceFade } from './terrain-fade.js?v=roadside-6';
+import { PATTERN_SIZE, surfacePatternData } from '../shared/surface-patterns.js?v=roadside-6';
+import { HORIZON_GEOLOGY_GLSL, HORIZON_TINT, HORIZON_TRANSITION_GLSL, geologySeed } from './terrain-transition.js?v=roadside-6';
 
 function createSurfacePattern(seed, variant) {
   const texture = new THREE.DataTexture(surfacePatternData(seed, variant), PATTERN_SIZE, PATTERN_SIZE);
