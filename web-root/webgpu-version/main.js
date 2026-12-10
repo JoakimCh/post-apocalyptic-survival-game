@@ -1,31 +1,32 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-78-sky';
-import { Wildlife } from './wildlife.js?v=native-78-sky';
-import { WaterLayer } from './water.js?v=native-78-sky';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-78-sky';
-import { loadWorldPlan } from './railway.js?v=native-78-sky';
-import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-19';
-import { createCarWorld } from './car-world.js?v=native-78-sky';
-import { carRecords, rotate } from './car-model.js?v=native-78-sky';
-import { createCarEffects } from './car-effects.js?v=native-78-sky';
-import { createCarAudio } from '../shared/car-audio.js?v=roadside-19';
-import { dogRecords, survivorRecords } from './figures.js?v=native-78-sky';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-78-sky';
-import { RefinementMotion } from './refinement-motion.js?v=native-78-sky';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-78-sky';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-78-sky';
-import { TerrainMorph } from './terrain-morph.js?v=native-78-sky';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-78-sky';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-78-sky';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-78-sky';
-import { TerrainStream } from './stream.js?v=native-78-sky';
-import { HorizonStream } from './horizon.js?v=native-78-sky';
-import { setupInput } from './input.js?v=native-78-sky';
-import { BuildingInteriors } from './building-interiors.js?v=native-78-sky';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-78-sky';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-19';
-import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-19';
-import { gpuTimingReport } from './gpu-fence.js?v=native-78-sky';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-78-sky';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-79-map';
+import { Wildlife } from './wildlife.js?v=native-79-map';
+import { WaterLayer } from './water.js?v=native-79-map';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-79-map';
+import { loadWorldPlan } from './railway.js?v=native-79-map';
+import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-20';
+import { createCarWorld } from './car-world.js?v=native-79-map';
+import { carRecords, rotate } from './car-model.js?v=native-79-map';
+import { createCarEffects } from './car-effects.js?v=native-79-map';
+import { createCarAudio } from '../shared/car-audio.js?v=roadside-20';
+import { dogRecords, survivorRecords } from './figures.js?v=native-79-map';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-79-map';
+import { RefinementMotion } from './refinement-motion.js?v=native-79-map';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-79-map';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-79-map';
+import { TerrainMorph } from './terrain-morph.js?v=native-79-map';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-79-map';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-79-map';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-79-map';
+import { TerrainStream } from './stream.js?v=native-79-map';
+import { HorizonStream } from './horizon.js?v=native-79-map';
+import { setupInput } from './input.js?v=native-79-map';
+import { BuildingInteriors } from './building-interiors.js?v=native-79-map';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-79-map';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-20';
+import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-20';
+import { createWorldMap } from '../shared/world-map.js?v=roadside-20';
+import { gpuTimingReport } from './gpu-fence.js?v=native-79-map';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-79-map';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -201,6 +202,13 @@ const numericOptions = new Set(['lodNear', 'lodFar', 'lodSteps', 'distance', 'ho
 const optionValue = id => numericOptions.has(id) ? Number(controlValue(id)) : controlValue(id);
 const options = {};
 let wildlife = null;
+let worldMap = null;
+addEventListener('keydown', event => {
+  if (event.code !== 'KeyM' || event.repeat || event.target.matches('input, select, textarea')) return;
+  if (!worldMap || $('result').open) return;
+  event.preventDefault();
+  worldMap.toggle();
+});
 function syncControls() {
   for (const id of controls) options[id] = optionValue(id);
   options.lodFar = Math.max(options.lodNear, options.lodFar);
@@ -660,7 +668,7 @@ try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-78-sky', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-79-map', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -680,6 +688,14 @@ try {
   const terrainWorkers = Number(params.get('workers')) || undefined;
   const stream = new TerrainStream(renderer, seed, setError, terrainWorkers, ribbon, buildingsShown, railway, Boolean(waterLayer),
     worldPlan?.world);
+  // The world map and minimap (shared/world-map.js, as in the original): M or the minimap opens it.
+  if (worldPlan?.world) {
+    worldMap = createWorldMap({ ...worldPlan.world, railway: worldPlan.railway }, () => ({ x: view.x, z: view.z, yaw: view.yaw }),
+      { teleport: ({ x, z }) => { $('map-dialog').close(); move(x, z, view.yaw, view.pitch); } });
+    $('navigation-hud').hidden = false;
+    $('minimap-open').addEventListener('click', () => worldMap.toggle());
+    $('map-dialog').addEventListener('close', () => canvas.focus({ preventScroll: true }));
+  }
   carContext = { stream, railway };
   const interiors = new BuildingInteriors(seed, setError, buildingsShown);
   stream.interiors = interiors;
@@ -839,6 +855,7 @@ try {
     } else renderer.setWildlife(null, 0);
     updateCarEffects(renderer, dt, now / 1000);
     options.hour = clockHour(now);
+    worldMap?.update(now);
     if (frameCount % 30 === 0 && document.activeElement !== $('hour')) $('hour').value = hourOfDay(options.hour).toFixed(2);
     // Benchmarks keep their own hour under a clear sky.
     const renderOptions = { ...options, hour: capture?.settings.time ?? options.hour, weather: capture ? 'clear' : options.weather };

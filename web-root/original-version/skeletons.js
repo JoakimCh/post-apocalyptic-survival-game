@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { randomAt } from '../shared/terrain.js?v=roadside-19';
-import { SKELETON_CELL, SKELETON_KINDS, skeletonInCell } from '../shared/vegetation-scatter.js?v=roadside-19';
-import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-19';
-import { applyLantern } from './lantern.js?v=roadside-19';
+import { randomAt } from '../shared/terrain.js?v=roadside-20';
+import { SKELETON_CELL, SKELETON_KINDS, skeletonInCell } from '../shared/vegetation-scatter.js?v=roadside-20';
+import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-20';
+import { applyLantern } from './lantern.js?v=roadside-20';
 
 // Bleached animal skeletons lying out in the open: cattle, horses, coyotes, a lone horned skull
 // and half-buried ribcages. They are seeded on a grid like the plants, kept off roads, water and

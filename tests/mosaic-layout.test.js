@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen } from '../web-root/shared/mosaic-layout.js';
-import { nearestRoad, planRoadRoute, waypointRoads } from '../web-root/original-version/road-navigation.js';
+import { nearestRoad, planRoadRoute, waypointRoads } from '../web-root/shared/road-navigation.js';
 import { guardrailsForChunk, parkedCar, wrecksForChunk } from '../web-root/original-version/road-vehicles.js';
 import { CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, buildChunk, meshHeight, regionAtWorld, terrainAt, worldAtRegion } from '../web-root/shared/terrain.js';
 

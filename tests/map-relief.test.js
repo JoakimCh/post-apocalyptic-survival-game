@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { TILE_SAMPLES, reliefTile } from '../web-root/original-version/map-relief.js';
+import { TILE_SAMPLES, reliefTile } from '../web-root/shared/map-relief.js';
 
 test('map relief tiles are opaque, shaded pictures of the land', () => {
   const pixels = reliefTile(1234, 0, 0, 0);

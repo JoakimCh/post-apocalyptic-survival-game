@@ -1,8 +1,8 @@
-import { bridgePoint, masonryArch, throughTruss } from '../shared/bridge-structures.js?v=roadside-19';
+import { bridgePoint, masonryArch, throughTruss } from '../shared/bridge-structures.js?v=roadside-20';
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE } from '../shared/railway-layout.js?v=roadside-19';
-import { stationBoxes, stationSignPose } from '../shared/railway-structures.js?v=roadside-19';
+import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE } from '../shared/railway-layout.js?v=roadside-20';
+import { stationBoxes, stationSignPose } from '../shared/railway-structures.js?v=roadside-20';
 
 const SECTION_LENGTH = 230;
 const SLEEPER_SPACING = 0.72;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mosaicDistrictAt, mosaicRoadOpen } from '../web-root/shared/mosaic-layout.js';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from '../web-root/original-version/road-navigation.js';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from '../web-root/shared/road-navigation.js';
 import { REGION_SIZE } from '../web-root/shared/terrain.js';
 
 const seed = 20261201;

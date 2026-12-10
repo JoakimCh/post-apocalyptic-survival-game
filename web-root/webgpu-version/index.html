@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a201d">
   <title>Wasteland Explorer · Native WebGPU</title>
-  <link rel="stylesheet" href="./style.css?v=native-78-sky">
+  <link rel="stylesheet" href="./style.css?v=native-79-map">
 </head>
 <body>
   <canvas id="world" aria-label="Interactive wasteland" tabindex="0"></canvas>
@@ -239,7 +239,7 @@
           <button id="city" type="button" disabled>Go to city</button>
           <button id="share" type="button">Copy view link</button>
         </div>
-        <p class="help">WASD to move, drag to look, Space / Ctrl to change altitude, Shift to speed up, F to fly or walk, C to get in or out of the car (W/S drive and brake, A/D steer, Space handbrake).</p>
+        <p class="help">WASD to move, drag to look, Space / Ctrl to change altitude, Shift to speed up, F to fly or walk, C to get in or out of the car (W/S drive and brake, A/D steer, Space handbrake), M for the map.</p>
         <a href="../original-version/">Original Three.js game</a>
       </section>
     </details>
@@ -249,6 +249,42 @@
     <button type="button" id="stick" aria-label="Drag to move"><span></span></button>
     <div class="altitude"><button type="button" id="rise" aria-label="Fly up">↑</button><button type="button" id="sink" aria-label="Fly down">↓</button><button type="button" id="drive" aria-label="Get in or out of the car">Car</button></div>
   </div>
+  <aside id="navigation-hud" aria-label="Navigation" hidden>
+    <button type="button" id="minimap-open" aria-label="Open world map (M)" aria-haspopup="dialog" aria-keyshortcuts="M">
+      <canvas id="minimap-canvas" aria-hidden="true"></canvas>
+    </button>
+    <output id="map-waypoint" hidden></output>
+  </aside>
+  <!-- The world map (shared/world-map.js), as in the original game. -->
+  <dialog id="map-dialog" aria-labelledby="map-title">
+    <div class="map-layout">
+      <header class="dialog-toolbar">
+        <h2 id="map-title">World map</h2>
+        <output id="map-status"></output>
+        <button type="button" id="map-close" autofocus>Close</button>
+      </header>
+      <canvas id="map-canvas" tabindex="0" aria-label="World grid showing state borders, roads, water, and cities"></canvas>
+      <div class="map-controls">
+        <button type="button" id="map-minus" aria-label="Zoom out">−</button>
+        <button type="button" id="map-plus" aria-label="Zoom in">+</button>
+        <button type="button" id="map-center">Center on me</button>
+        <button type="button" id="map-states">All states</button>
+        <select id="map-destinations" aria-label="Choose a city">
+          <option value="">Choose a city</option>
+        </select>
+        <button type="button" id="map-clear" disabled>Clear waypoint</button>
+        <button type="button" id="map-teleport" disabled title="Fast travel to the waypoint">Teleport</button>
+      </div>
+      <div class="map-legend">
+        <span class="map-state-key">State border</span>
+        <span class="map-road-key">Road</span>
+        <span class="map-route-key">Route</span>
+        <span class="map-water-key">Water</span>
+        <span class="map-city-key">City</span>
+        <span class="map-player-key">You</span>
+      </div>
+    </div>
+  </dialog>
   <div id="error" role="alert" hidden>
     <p id="error-message"></p>
     <a href="../original-version/">Open the original game</a>
@@ -262,6 +298,6 @@
       <button id="close" type="button">Stop</button>
     </div>
   </dialog>
-  <script type="module" src="./main.js?v=native-78-sky"></script>
+  <script type="module" src="./main.js?v=native-79-map"></script>
 </body>
 </html>

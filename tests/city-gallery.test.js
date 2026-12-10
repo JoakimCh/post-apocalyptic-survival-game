@@ -3,7 +3,7 @@ import { cityLightFixtures, cityLightStrength, createCityLighting } from '../web
 import { createCityLampUniforms } from '../web-root/original-version/city-lamps.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cityGallery, galleryBuildingsForChunk, galleryPavement, galleryPropColliders, galleryWrecks } from '../web-root/original-version/city-gallery.js';
+import { cityGallery, galleryBuildingsForChunk, galleryPavement, galleryPropColliders, galleryWrecks } from '../web-root/shared/city-gallery.js';
 import { modularStoreyHeights, STOREY_HEIGHT } from '../web-root/shared/modular-building.js';
 import { createPhysicsWorld, loadRapier, PHYSICS_STEP } from '../web-root/original-version/physics-world.js';
 import { roadsideBuildingHeight, roadsideColliders, rooftopSign, sitePoint } from '../web-root/shared/roadside-sites.js';
