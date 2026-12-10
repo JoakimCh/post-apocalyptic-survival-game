@@ -1,10 +1,10 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-76-buildspeed';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-76-buildspeed';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-76-buildspeed';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-76-buildspeed';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-76-buildspeed';
-import { MAX_OPEN } from './building-interiors.js?v=native-76-buildspeed';
-import { buildingShading } from './building-shading.js?v=native-76-buildspeed';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-77-worldplan';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-77-worldplan';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-77-worldplan';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-77-worldplan';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-77-worldplan';
+import { MAX_OPEN } from './building-interiors.js?v=native-77-worldplan';
+import { buildingShading } from './building-shading.js?v=native-77-worldplan';
 import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-18';
 
 // The water layer (water-worker.js): words per vertex, words per waterfall, how many falls and

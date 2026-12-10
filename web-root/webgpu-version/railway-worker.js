@@ -1,5 +1,10 @@
 import { planRailway } from '../shared/railway-plan.js?v=roadside-18';
 import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-18';
 
-// Plans the seed's railway off the main thread (about a second on a desktop, several on the tablet).
-self.onmessage = ({ data: seed }) => self.postMessage(planRailway(createWorldDefinition(seed)));
+// Plans the seed's world and its railway off the main thread (about two seconds on a desktop,
+// several on the tablet). The world definition goes along for the other workers (without the
+// railway, which each worker that wants it adds).
+self.onmessage = ({ data: seed }) => {
+  const world = createWorldDefinition(seed);
+  self.postMessage({ world, railway: planRailway(world) });
+};

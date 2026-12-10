@@ -4,8 +4,8 @@ import { cityLotsForChunk } from '../shared/city-lots.js?v=roadside-18';
 import { rangeParts, roadsideBuildingHeight, roadsideFinishes, roadsideModularParts, roadsideStopsNearChunk,
   rooftopSign, signLabels, sitePoint } from '../shared/roadside-sites.js?v=roadside-18';
 import { CHUNK_SIZE, terrainAt } from '../shared/terrain.js?v=roadside-18';
-import { FACADE_TYPES, SURFACE, facadeFields, paletteColor, pushBox, signFields, surfaceCode, wrapYaw } from './prop-record.js?v=native-76-buildspeed';
-import { pushBlocker } from './collision.js?v=native-76-buildspeed';
+import { FACADE_TYPES, SURFACE, facadeFields, paletteColor, pushBox, signFields, surfaceCode, wrapYaw } from './prop-record.js?v=native-77-worldplan';
+import { pushBlocker } from './collision.js?v=native-77-worldplan';
 
 // Native models of the original's roadside stops and town lots.
 //

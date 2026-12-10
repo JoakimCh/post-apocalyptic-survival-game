@@ -1,30 +1,30 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-76-buildspeed';
-import { Wildlife } from './wildlife.js?v=native-76-buildspeed';
-import { WaterLayer } from './water.js?v=native-76-buildspeed';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-76-buildspeed';
-import { loadRailway } from './railway.js?v=native-76-buildspeed';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-77-worldplan';
+import { Wildlife } from './wildlife.js?v=native-77-worldplan';
+import { WaterLayer } from './water.js?v=native-77-worldplan';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-77-worldplan';
+import { loadWorldPlan } from './railway.js?v=native-77-worldplan';
 import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-18';
-import { createCarWorld } from './car-world.js?v=native-76-buildspeed';
-import { carRecords, rotate } from './car-model.js?v=native-76-buildspeed';
-import { createCarEffects } from './car-effects.js?v=native-76-buildspeed';
+import { createCarWorld } from './car-world.js?v=native-77-worldplan';
+import { carRecords, rotate } from './car-model.js?v=native-77-worldplan';
+import { createCarEffects } from './car-effects.js?v=native-77-worldplan';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-18';
-import { dogRecords, survivorRecords } from './figures.js?v=native-76-buildspeed';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-76-buildspeed';
-import { RefinementMotion } from './refinement-motion.js?v=native-76-buildspeed';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-76-buildspeed';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-76-buildspeed';
-import { TerrainMorph } from './terrain-morph.js?v=native-76-buildspeed';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-76-buildspeed';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-76-buildspeed';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-76-buildspeed';
-import { TerrainStream } from './stream.js?v=native-76-buildspeed';
-import { HorizonStream } from './horizon.js?v=native-76-buildspeed';
-import { setupInput } from './input.js?v=native-76-buildspeed';
-import { BuildingInteriors } from './building-interiors.js?v=native-76-buildspeed';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-76-buildspeed';
+import { dogRecords, survivorRecords } from './figures.js?v=native-77-worldplan';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-77-worldplan';
+import { RefinementMotion } from './refinement-motion.js?v=native-77-worldplan';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-77-worldplan';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-77-worldplan';
+import { TerrainMorph } from './terrain-morph.js?v=native-77-worldplan';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-77-worldplan';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-77-worldplan';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-77-worldplan';
+import { TerrainStream } from './stream.js?v=native-77-worldplan';
+import { HorizonStream } from './horizon.js?v=native-77-worldplan';
+import { setupInput } from './input.js?v=native-77-worldplan';
+import { BuildingInteriors } from './building-interiors.js?v=native-77-worldplan';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-77-worldplan';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-18';
-import { gpuTimingReport } from './gpu-fence.js?v=native-76-buildspeed';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-76-buildspeed';
+import { gpuTimingReport } from './gpu-fence.js?v=native-77-worldplan';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-77-worldplan';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -628,7 +628,7 @@ try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-76-buildspeed', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-77-worldplan', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -638,21 +638,20 @@ try {
   }
   // `buildings=0` (or the older `shop=0`) takes a baseline without roadside stops and towns.
   const buildingsShown = params.get('buildings') !== '0' && params.get('shop') !== '0';
-  // `rail=0` leaves the railway out. The terrain workers need its plan first (railway.js).
-  let railway = null;
-  if (params.get('rail') !== '0') {
-    $('hud').textContent = 'Planning the railway…';
-    railway = await loadRailway(seed);
-  }
+  // The world and railway plans (railway.js). `rail=0` leaves the railway out.
+  $('hud').textContent = 'Planning the world…';
+  const worldPlan = await loadWorldPlan(seed);
+  const railway = params.get('rail') !== '0' ? worldPlan?.railway ?? null : null;
   startup.railway = performance.now() / 1000;
   const waterLayer = options.water === 'detailed' && !ribbon ? new WaterLayer(seed, renderer) : null;
   // `workers=N` sets how many terrain workers build tiles (default: up to 3).
   const terrainWorkers = Number(params.get('workers')) || undefined;
-  const stream = new TerrainStream(renderer, seed, setError, terrainWorkers, ribbon, buildingsShown, railway, Boolean(waterLayer));
+  const stream = new TerrainStream(renderer, seed, setError, terrainWorkers, ribbon, buildingsShown, railway, Boolean(waterLayer),
+    worldPlan?.world);
   carContext = { stream, railway };
   const interiors = new BuildingInteriors(seed, setError, buildingsShown);
   stream.interiors = interiors;
-  const horizon = new HorizonStream(seed, renderer.uploadHorizon, preserveHorizonLowlands);
+  const horizon = new HorizonStream(seed, renderer.uploadHorizon, preserveHorizonLowlands, worldPlan?.world);
   const terrainMorph = new TerrainMorph();
   let previousTime = 0;
   let hudStart = performance.now();
@@ -808,7 +807,9 @@ try {
     } else renderer.setWildlife(null, 0);
     updateCarEffects(renderer, dt, now / 1000);
     const renderOptions = { ...options, hour: capture?.settings.time ?? options.hour };
-    const mountainWindow = horizon.update(view, options.horizon, ground !== null && plan.gaps === 0);
+    // The first horizon starts straight away, alongside the coverage tiles (it takes longest);
+    // later ones wait until the ground round the camera is in.
+    const mountainWindow = horizon.update(view, options.horizon, !horizon.resident || (ground !== null && plan.gaps === 0));
     let metrics;
     try {
       const timingToken = capture?.run?.flightStarted != null ? capture.started : undefined;

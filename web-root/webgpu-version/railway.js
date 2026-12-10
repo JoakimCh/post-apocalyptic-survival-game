@@ -1,8 +1,11 @@
-// The railway plan for a seed (shared/railway-plan.js): from the browser's cache when this build
-// has planned it before, otherwise from a worker, then cached. The plan shapes the terrain (cuts,
-// fills and embankments), so the terrain workers need it before they build any tile.
-// Change PLAN_VERSION whenever the plan's code or the terrain it samples changes.
-const PLAN_VERSION = 'rail-1';
+// The world definition and railway plan for a seed (shared/world-definition.js,
+// shared/railway-plan.js): from the browser's cache when this build has planned them before,
+// otherwise from a worker, then cached. The plan shapes the terrain (cuts, fills and
+// embankments), so the terrain workers need it before they build any tile; the world definition
+// saves each worker planning it again. The cache key holds both builds' cache tags, so a new
+// version of the code plans afresh (rotating the tags rewrites the shared one below).
+const SHARED_TAG = 'roadside-18';
+const PLAN_VERSION = `world-1:${SHARED_TAG}:${new URL(import.meta.url).searchParams.get('v')}`;
 const STORE = 'plans';
 
 function openCache() {
@@ -27,7 +30,7 @@ function cached(db, key) {
 
 function plan(seed) {
   return new Promise(resolve => {
-    const worker = new Worker(new URL('./railway-worker.js?v=native-76-buildspeed', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./railway-worker.js?v=native-77-worldplan', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { worker.terminate(); resolve(data); };
     worker.onerror = event => {
       worker.terminate();
@@ -38,14 +41,20 @@ function plan(seed) {
   });
 }
 
-export async function loadRailway(seed) {
+// { world, railway }, or null when planning failed.
+export async function loadWorldPlan(seed) {
   const key = `${PLAN_VERSION}:${seed}`;
   const db = await openCache();
   const hit = db && await cached(db, key);
   if (hit) return hit;
   const result = await plan(seed);
   if (db && result) {
-    try { db.transaction(STORE, 'readwrite').objectStore(STORE).put(result, key); } catch { /* cache is optional */ }
+    try {
+      // Older versions' plans are of no further use.
+      const store = db.transaction(STORE, 'readwrite').objectStore(STORE);
+      store.clear();
+      store.put(result, key);
+    } catch { /* cache is optional */ }
   }
   return result;
 }

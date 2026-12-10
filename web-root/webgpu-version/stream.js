@@ -1,7 +1,7 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-76-buildspeed';
-import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-76-buildspeed';
-import { RUIN_FLAG } from './prop-meshes.js?v=native-76-buildspeed';
-import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-76-buildspeed';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-77-worldplan';
+import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-77-worldplan';
+import { RUIN_FLAG } from './prop-meshes.js?v=native-77-worldplan';
+import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-77-worldplan';
 
 const QUERY_SIZES = [...LOD_TILE_SIZES, ROOT].toSorted((a, b) => a - b);
 
@@ -15,7 +15,7 @@ const BODY_HEIGHTS = [0.55, 1.1, 1.6];
 const NO_OPEN = { open: [], centres: new Float64Array(0) };
 
 export class TerrainStream {
-  constructor(renderer, seed, onFailure, workers = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)), ribbon = false, buildings = true, railway = null, waterLayer = false) {
+  constructor(renderer, seed, onFailure, workers = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)), ribbon = false, buildings = true, railway = null, waterLayer = false, world = null) {
     this.renderer = renderer;
     this.available = new Map();
     this.pending = new Set();
@@ -34,7 +34,7 @@ export class TerrainStream {
     // Open buildings (building-interiors.js) replace their shells' blockers with their parts.
     this.interiors = NO_OPEN;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-76-buildspeed', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-77-worldplan', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -67,7 +67,7 @@ export class TerrainStream {
         onFailure(event.message || 'A terrain worker stopped.');
         worker.terminate();
       };
-      worker.postMessage({ type: 'init', seed, ribbon, buildings, railway, waterLayer });
+      worker.postMessage({ type: 'init', seed, ribbon, buildings, railway, waterLayer, world });
       return slot;
     });
   }

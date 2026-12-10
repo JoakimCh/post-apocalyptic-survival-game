@@ -29,7 +29,9 @@ export function horizonIndices() {
 }
 
 export class HorizonStream {
-  constructor(seed, upload, preserveLowlands = false) {
+  // `world`: the planned world definition (railway.js), so the worker need not plan it again.
+  constructor(seed, upload, preserveLowlands = false, world = null) {
+    this.world = world;
     this.preserveLowlands = preserveLowlands;
     this.seed = seed;
     this.upload = upload;
@@ -57,7 +59,7 @@ export class HorizonStream {
       };
       try {
         if (!this.worker) {
-          const worker = new Worker(new URL('./horizon-worker.js?v=native-76-buildspeed', import.meta.url), { type: 'module' });
+          const worker = new Worker(new URL('./horizon-worker.js?v=native-77-worldplan', import.meta.url), { type: 'module' });
           this.worker = worker;
           worker.onmessage = ({ data }) => {
             this.resident = this.pending;
@@ -67,7 +69,8 @@ export class HorizonStream {
           worker.onerror = fail;
         }
         this.pending = { x, z, left: x - half, top: z - half, step, distance, margin: half - distance };
-        this.worker.postMessage({ ...this.pending, seed: this.seed, preserveLowlands: this.preserveLowlands });
+        this.worker.postMessage({ ...this.pending, seed: this.seed, preserveLowlands: this.preserveLowlands, world: this.world });
+        this.world = null;
       } catch (error) {
         fail(error);
       }

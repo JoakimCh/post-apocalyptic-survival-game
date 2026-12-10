@@ -1,18 +1,18 @@
 import { createHorizonGrid } from '../shared/horizon-grid.js?v=roadside-18';
 import { groundColor, heightAt, terrainAt } from '../shared/terrain.js?v=roadside-18';
 import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-18';
-import { HORIZON_STRIDE, LOWLAND_LIFT_START, horizonSampleHeight } from './horizon.js?v=native-76-buildspeed';
-import { packUnitNormal } from './tiles.js?v=native-76-buildspeed';
+import { HORIZON_STRIDE, LOWLAND_LIFT_START, horizonSampleHeight } from './horizon.js?v=native-77-worldplan';
+import { packUnitNormal } from './tiles.js?v=native-77-worldplan';
 
-import { packSurfaceColor, WATER_SURFACE_COLOR } from './surface-data.js?v=native-76-buildspeed';
+import { packSurfaceColor, WATER_SURFACE_COLOR } from './surface-data.js?v=native-77-worldplan';
 
 let fill;
 let world;
 let previousStep;
-self.onmessage = ({ data: { left, top, seed, step, preserveLowlands } }) => {
+self.onmessage = ({ data: { left, top, seed, step, preserveLowlands, world: planned } }) => {
   if (step !== previousStep) {
     previousStep = step;
-    world ??= createWorldDefinition(seed);
+    world ??= planned ?? createWorldDefinition(seed);
     const reach = step * 0.35;
     fill = createHorizonGrid(HORIZON_STRIDE, (px, pz) => {
       // Favor nearby high points so the coarse grid retains recognizable ridgelines.
