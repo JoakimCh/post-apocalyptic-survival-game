@@ -1,4 +1,4 @@
-import { ROOT, sampleHeight, tile } from './tiles.js?v=native-35-fuel-sign';
+import { ROOT, sampleHeight, tile } from './tiles.js?v=native-36-fuel-collision';
 
 export const MORPH_SECONDS = 0.25;
 

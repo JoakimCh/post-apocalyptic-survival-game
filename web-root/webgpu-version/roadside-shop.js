@@ -1,7 +1,7 @@
-import { ANGLE_STRIDE, BRICK_BOX, SIGN_FRONT, SIGN_SIDE } from './prop-meshes.js?v=native-35-fuel-sign';
+import { ANGLE_STRIDE, BRICK_BOX, SIGN_FRONT, SIGN_SIDE } from './prop-meshes.js?v=native-36-fuel-collision';
 import { buildingFinishes } from '../shared/modular-building.js?v=roadside-1';
 import { masonryTints } from '../shared/masonry-tints.js?v=roadside-1';
-import { roadsideBuildingHeight, roadsideModularParts, roadsideStopAt, rooftopSign, sitePoint } from '../shared/roadside-sites.js?v=roadside-1';
+import { roadsideBuildingHeight, roadsideColliders, roadsideModularParts, roadsideStopAt, rooftopSign, sitePoint } from '../shared/roadside-sites.js?v=roadside-1';
 import { terrainAt } from '../shared/terrain.js?v=roadside-1';
 
 // The original fuel canopy uses this older four-colour set, not the wall palette.
@@ -42,7 +42,89 @@ export function starterShop(seed, world) {
   });
   detail.push(...fuelCanopy(site, building, instance, seed, world));
   detail.push(...fuelSigns(site, building, instance, seed, world));
-  return { ...center, shell, detail };
+  return { ...center, shell, detail, blockers: fuelStopBlockers(site, building) };
+}
+
+// Same radius as the original survivor capsule. Callers pass their own radius.
+export const OCCUPANT_RADIUS = 0.3;
+// Thin walls are 0.22 m. A fast flight can move several metres in one frame, so a sweep
+// steps no farther than this or it would pass through a wall between samples.
+export const OCCUPANT_STEP = 0.2;
+
+// Solid boxes from the shared roadside colliders, limited to the fuel building and its pumps.
+// The site's other building and the shooting range are not drawn here, so they do not block.
+// Words: x, y, z, height, halfWidth, halfLength, yaw, pitch.
+function fuelStopBlockers(site, building) {
+  const front = building.depth - building.length / 2 - 3;
+  const back = building.depth + building.length / 2 + 2;
+  const left = building.along - building.width / 2 - 2;
+  const right = building.along + building.width / 2 + 2;
+  const pumpDepth = building.forecourt?.depth ?? 19;
+  const local = (x, z) => {
+    const dx = x - site.x;
+    const dz = z - site.z;
+    return {
+      along: dx * site.rightX + dz * site.rightZ,
+      depth: dx * site.backX + dz * site.backZ,
+    };
+  };
+  const boxes = roadsideColliders(site).filter(box => {
+    const { along, depth } = local(box.x, box.z);
+    if (along > left && along < right && depth > front && depth < back) return true;
+    return Math.abs(along - building.along) < 6 && Math.abs(depth - pumpDepth) < 2;
+  });
+  const packed = new Float32Array(boxes.length * 8);
+  boxes.forEach((box, i) => {
+    const offset = i * 8;
+    packed[offset] = box.x;
+    packed[offset + 1] = box.y;
+    packed[offset + 2] = box.z;
+    packed[offset + 3] = box.height;
+    packed[offset + 4] = box.width / 2;
+    packed[offset + 5] = box.length / 2;
+    packed[offset + 6] = box.yaw;
+    packed[offset + 7] = box.pitch || 0;
+  });
+  return packed;
+}
+
+// True when a sphere overlaps one of the packed boxes. The box is yawed, then pitched,
+// the same order as the original Rapier cuboid. The radius grows the box, which is enough
+// to keep a camera or a later object out of the walls.
+export function sphereBlocked(blockers, x, y, z, radius) {
+  if (!blockers?.length) return false;
+  for (let i = 0; i < blockers.length; i += 8) {
+    const dx = x - blockers[i];
+    const dy = y - blockers[i + 1];
+    const dz = z - blockers[i + 2];
+    const cosine = Math.cos(blockers[i + 6]);
+    const sine = Math.sin(blockers[i + 6]);
+    const localX = dx * cosine - dz * sine;
+    const yawedZ = dx * sine + dz * cosine;
+    const pitch = blockers[i + 7];
+    const pitchCos = Math.cos(pitch);
+    const pitchSin = Math.sin(pitch);
+    const localY = dy * pitchCos + yawedZ * pitchSin;
+    const localZ = -dy * pitchSin + yawedZ * pitchCos;
+    if (Math.abs(localX) < blockers[i + 4] + radius
+      && Math.abs(localY) < blockers[i + 3] / 2 + radius
+      && Math.abs(localZ) < blockers[i + 5] + radius) return true;
+  }
+  return false;
+}
+
+// Any tile the boxes overlap carries the same list, so a refinement boundary through
+// the doorway still stops the camera. Tiles that miss the shop carry none.
+export function shopBlockersInTile(shop, { x, z, size }) {
+  const blockers = shop?.blockers;
+  if (!blockers?.length) return new Float32Array();
+  for (let i = 0; i < blockers.length; i += 8) {
+    const hx = blockers[i + 4] + 1;
+    const hz = blockers[i + 5] + 1;
+    if (blockers[i] + hx > x && blockers[i] - hx < x + size
+      && blockers[i + 2] + hz > z && blockers[i + 2] - hz < z + size) return blockers;
+  }
+  return new Float32Array();
 }
 
 // Height in metres, or, when the box is pitched, 1/128 m ticks plus the pitch in

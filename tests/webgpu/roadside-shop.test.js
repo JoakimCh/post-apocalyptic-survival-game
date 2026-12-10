@@ -4,7 +4,9 @@ import { createWorldDefinition } from '../../web-root/shared/world-definition.js
 import { roadsideStopAt, sitePoint } from '../../web-root/shared/roadside-sites.js';
 import { ANGLE_STRIDE, BRICK_BOX, SIGN_FRONT, SIGN_SIDE } from '../../web-root/webgpu-version/prop-meshes.js';
 import { rooftopSign } from '../../web-root/shared/roadside-sites.js';
-import { shopPropsInTile, starterShop } from '../../web-root/webgpu-version/roadside-shop.js';
+import { DOOR_WIDTH } from '../../web-root/shared/modular-building.js';
+import { OCCUPANT_RADIUS, shopBlockersInTile, shopPropsInTile, sphereBlocked, starterShop } from '../../web-root/webgpu-version/roadside-shop.js';
+import { terrainAt } from '../../web-root/shared/terrain.js';
 
 test('the starter shop keeps a single tile owner through refinement', () => {
   const seed = 20261201;
@@ -41,4 +43,27 @@ test('the starter shop keeps a single tile owner through refinement', () => {
   assert.equal(parts.filter(part => kindOf(part) === SIGN_SIDE).length, 1);
   assert.deepEqual(shopPropsInTile(shop, { ...tile, x: tile.x + tile.size }), []);
   assert.deepEqual(shopPropsInTile({ ...shop, x: tile.x + tile.size }, tile), []);
+
+  // The flying camera uses the original solid boxes. The doorway stays open, the wall and a pump do not.
+  const blockers = shop.blockers;
+  assert.equal(blockers.length % 8, 0);
+  assert.ok(blockers.length / 8 > 20 && blockers.length / 8 < 200);
+  const throughDoor = fuel.y + 1.1;
+  const doorAlong = fuel.along - fuel.width / 2 + fuel.modular.door + 1;
+  const doorDepth = fuel.depth - fuel.length / 2;
+  const at = (along, depth, y = throughDoor) => ({ ...sitePoint(site, along, depth), y });
+  const blocked = point => sphereBlocked(blockers, point.x, point.y, point.z, OCCUPANT_RADIUS);
+  assert.equal(blocked(at(doorAlong, doorDepth + 0.2)), false, 'the doorway stays open');
+  assert.equal(blocked(at(doorAlong, doorDepth + 0.2, 42.6)), true, 'the header stops a camera at the top of the door');
+  assert.equal(blocked(at(doorAlong + 0.9, doorDepth)), true, 'the wall beside the door blocks');
+  assert.equal(blocked(at(fuel.along - 4, 19, terrainAt(sitePoint(site, fuel.along - 4, 19).x, sitePoint(site, fuel.along - 4, 19).z, seed, createWorldDefinition(seed)).height + 0.7)), true);
+  assert.equal(blocked({ x: 2077, y: 42.6, z: 2361 }), false, 'the shop pose is clear');
+  assert.equal(blocked(at(doorAlong + 0.9, doorDepth, 80)), false, 'open sky above the wall is clear');
+  const motel = site.buildings.find(entry => entry.type !== 'fuel');
+  assert.equal(blocked(at(motel.along, motel.depth)), false, 'the undrawn motel is not a collider');
+  const hinge = doorAlong + DOOR_WIDTH / 2;
+  assert.equal(blocked(at(hinge, doorDepth - 0.7)), true, 'the propped door blocks');
+  const doorTile = { x: Math.floor(at(doorAlong, doorDepth).x / 64) * 64, z: Math.floor(at(doorAlong, doorDepth).z / 64) * 64, size: 64 };
+  assert.ok(shopBlockersInTile(shop, doorTile).length > 0);
+  assert.equal(shopBlockersInTile(shop, { x: tile.x + 512, z: tile.z, size: 64 }).length, 0);
 });

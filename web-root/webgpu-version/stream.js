@@ -1,4 +1,5 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, orderedRequests, sampleHeight } from './tiles.js?v=native-35-fuel-sign';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, orderedRequests, sampleHeight } from './tiles.js?v=native-36-fuel-collision';
+import { OCCUPANT_RADIUS, OCCUPANT_STEP, sphereBlocked } from './roadside-shop.js?v=native-36-fuel-collision';
 
 const UPLOAD_BATCH = 4;
 
@@ -20,7 +21,7 @@ export class TerrainStream {
     this.inboxLimit = Math.max(UPLOAD_BATCH, workers * 3);
     this.refinementUploads = 0;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-35-fuel-sign', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-36-fuel-collision', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -162,6 +163,30 @@ export class TerrainStream {
       if (props[i + 7] < 16777216) continue;
       if (Math.abs(x - props[i]) < props[i + 4] + 0.26
         && Math.abs(z - props[i + 2]) < props[i + 5] + 0.26) return false;
+    }
+    return true;
+  }
+
+  // The flying camera, and anything else that should not pass through the fuel stop.
+  // Mountains are not in this list: the camera is already held above the terrain height.
+  canOccupy(x, y, z, radius = OCCUPANT_RADIUS) {
+    const tile = this.tileAt(x, z);
+    if (!tile?.blockers?.length) return true;
+    return !sphereBlocked(tile.blockers, x, y, z, radius);
+  }
+
+  // Sample the segment. A single end test misses a thin wall when the frame moves farther than the wall.
+  pathClear(fromX, fromY, fromZ, toX, toY, toZ, radius = OCCUPANT_RADIUS) {
+    const distance = Math.hypot(toX - fromX, toY - fromY, toZ - fromZ);
+    const steps = Math.ceil(distance / OCCUPANT_STEP);
+    for (let step = 1; step <= steps; step++) {
+      const t = step / steps;
+      if (!this.canOccupy(
+        fromX + (toX - fromX) * t,
+        fromY + (toY - fromY) * t,
+        fromZ + (toZ - fromZ) * t,
+        radius,
+      )) return false;
     }
     return true;
   }

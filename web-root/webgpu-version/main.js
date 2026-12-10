@@ -1,17 +1,17 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-35-fuel-sign';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-35-fuel-sign';
-import { RefinementMotion } from './refinement-motion.js?v=native-35-fuel-sign';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-35-fuel-sign';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-35-fuel-sign';
-import { TerrainMorph } from './terrain-morph.js?v=native-35-fuel-sign';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-35-fuel-sign';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-35-fuel-sign';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-35-fuel-sign';
-import { TerrainStream } from './stream.js?v=native-35-fuel-sign';
-import { HorizonStream } from './horizon.js?v=native-35-fuel-sign';
-import { setupInput, touchFlightMultiplier } from './input.js?v=native-35-fuel-sign';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-36-fuel-collision';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-36-fuel-collision';
+import { RefinementMotion } from './refinement-motion.js?v=native-36-fuel-collision';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-36-fuel-collision';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-36-fuel-collision';
+import { TerrainMorph } from './terrain-morph.js?v=native-36-fuel-collision';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-36-fuel-collision';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-36-fuel-collision';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-36-fuel-collision';
+import { TerrainStream } from './stream.js?v=native-36-fuel-collision';
+import { HorizonStream } from './horizon.js?v=native-36-fuel-collision';
+import { setupInput, touchFlightMultiplier } from './input.js?v=native-36-fuel-collision';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-1';
-import { gpuTimingReport } from './gpu-fence.js?v=native-35-fuel-sign';
+import { gpuTimingReport } from './gpu-fence.js?v=native-36-fuel-collision';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -293,7 +293,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-35-fuel-sign', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-36-fuel-collision', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -365,9 +365,16 @@ try {
       const basis = cameraBasis(view.yaw, 0);
       const nextX = view.x + (basis.right[0] * dx - basis.forward[0] * dz) * speed / length;
       const nextZ = view.z + (basis.right[2] * dx - basis.forward[2] * dz) * speed / length;
-      if (flying || stream.canWalk(nextX, view.z)) view.x = nextX;
-      if (flying || stream.canWalk(view.x, nextZ)) view.z = nextZ;
-      if (flying) view.y += moveInput.y * speed;
+      const nextY = view.y + (flying ? moveInput.y * speed : 0);
+      if (flying) {
+        // Slide along a wall. Each axis is a short sweep, and a still camera skips it.
+        if (nextX === view.x || stream.pathClear(view.x, view.y, view.z, nextX, view.y, view.z)) view.x = nextX;
+        if (nextZ === view.z || stream.pathClear(view.x, view.y, view.z, view.x, view.y, nextZ)) view.z = nextZ;
+        if (nextY === view.y || stream.pathClear(view.x, view.y, view.z, view.x, nextY, view.z)) view.y = nextY;
+      } else {
+        if (stream.canWalk(nextX, view.z)) view.x = nextX;
+        if (stream.canWalk(view.x, nextZ)) view.z = nextZ;
+      }
     }
 
     const horizontalScale = lastMetrics ? lastMetrics.width / lastMetrics.height / FOCAL : 1;

@@ -1,11 +1,11 @@
-import { starterShop, shopPropsInTile } from './roadside-shop.js?v=native-35-fuel-sign';
+import { starterShop, shopBlockersInTile, shopPropsInTile } from './roadside-shop.js?v=native-36-fuel-collision';
 import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-1';
 import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-1';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-35-fuel-sign';
-import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-35-fuel-sign';
-import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-35-fuel-sign';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-36-fuel-collision';
+import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-36-fuel-collision';
+import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-36-fuel-collision';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-35-fuel-sign';
+import { inRibbonWindow } from './river-ribbon.js?v=native-36-fuel-collision';
 
 let seed;
 let ribbon;
@@ -179,6 +179,7 @@ function build(t) {
       (col, row) => sampled[row * STRIDE + col] !== undefined);
   }
   const props = detail({ x, z, size, heights });
+  const blockers = new Float32Array(shopBlockersInTile(shop, { x, z, size }));
   const atlas = new Uint32Array(STRIDE * STRIDE * 4);
   const stepWorld = size / GRID;
   for (let row = 0; row < STRIDE; row++) {
@@ -190,8 +191,8 @@ function build(t) {
       atlas[dst + 2] = packSlopeNormal(heights, col, row, stepWorld);
     }
   }
-  self.postMessage({ type: 'tile', ...t, low, high, buffer, props, material, atlas },
-    [buffer, props.buffer, material.buffer, atlas.buffer]);
+  self.postMessage({ type: 'tile', ...t, low, high, buffer, props, blockers, material, atlas },
+    [buffer, props.buffer, blockers.buffer, material.buffer, atlas.buffer]);
 }
 
 self.onmessage = ({ data }) => {

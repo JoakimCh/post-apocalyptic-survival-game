@@ -1,4 +1,4 @@
-import { ANGLE_STRIDE, PROP_LIMIT } from './prop-meshes.js?v=native-35-fuel-sign';
+import { ANGLE_STRIDE, PROP_LIMIT } from './prop-meshes.js?v=native-36-fuel-collision';
 
 export const PROP_PAGE_SIZE = 64;
 export const PROP_WORDS = 12;

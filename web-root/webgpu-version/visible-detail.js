@@ -1,4 +1,4 @@
-import { distanceToTile, MIN_TILE, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-35-fuel-sign';
+import { distanceToTile, MIN_TILE, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-36-fuel-collision';
 
 export const DETAIL_SAMPLE_INTERVAL_MS = 500;
 const COLS = 7;
