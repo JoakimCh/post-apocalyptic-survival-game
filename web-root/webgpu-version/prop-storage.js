@@ -1,5 +1,5 @@
-import { PROP_LIMIT, TILE_PROP_LIMIT } from './prop-meshes.js?v=native-68-vegetation';
-import { GPU_RECORD_WORDS, RECORD_WORDS, recordKind } from './prop-record.js?v=native-68-vegetation';
+import { PROP_LIMIT, TILE_PROP_LIMIT } from './prop-meshes.js?v=native-69-nature';
+import { GPU_RECORD_WORDS, RECORD_WORDS, recordKind } from './prop-record.js?v=native-69-nature';
 
 export const PROP_PAGE_SIZE = 64;
 // The GPU record is the worker's record plus the owning tile (x, z, size, atlas layer).
@@ -41,8 +41,12 @@ const residentKey = tile => tile.residentKey ?? tile.layer;
 // Each GPU workgroup reads a page of at most 64 props. Tiles keep their pages
 // while resident, and pages can be reclaimed independently without moving other tiles.
 export class ResidentProps {
-  constructor(pageLimit, upload) {
+  // `pageBudget` is how many pages to fill before reusing the pages of tiles out of range: the
+  // budget grows (up to pageLimit) only when the props in range alone need more, so the GPU
+  // buffer behind the pages rarely has to grow and be copied mid-flight.
+  constructor(pageLimit, upload, pageBudget = pageLimit) {
     this.pageLimit = pageLimit;
+    this.pageBudget = Math.min(pageLimit, pageBudget);
     this.upload = upload;
     this.tiles = new Map();
     this.free = [];
@@ -64,11 +68,14 @@ export class ResidentProps {
     for (const { tile } of selected) {
       if (!this.tiles.has(residentKey(tile))) needed += Math.ceil(tile.props.length / (WORKER_WORDS * PROP_PAGE_SIZE));
     }
-    const available = () => this.pageLimit - this.next + this.free.length;
+    const available = () => this.pageBudget - this.next + this.free.length;
     if (needed > available()) {
       for (const key of this.tiles.keys()) {
         if (!active.has(key)) this.release(key);
         if (available() >= needed) break;
+      }
+      while (available() < needed && this.pageBudget < this.pageLimit) {
+        this.pageBudget = Math.min(this.pageLimit, this.pageBudget * 2);
       }
       if (available() < needed) return null;
     }

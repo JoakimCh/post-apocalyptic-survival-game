@@ -6,13 +6,13 @@
 export const QUALITY_PRESETS = Object.freeze({
   basic: {
     distance: '1024', horizon: '8000', objects: '160', scale: '0.7', surface: 'textured', roads: 'simple',
-    roadDetail: '1200', groundTexture: '100', props: 'sketch', propDetail: '80', leaves: 'solid', grass: 'off', grassDistance: '30', shadows: 'off',
+    roadDetail: '1200', groundTexture: '100', props: 'sketch', propDetail: '80', leaves: 'solid', treeDistance: '0', grass: 'off', grassDistance: '30', wildlife: 'off', shadows: 'off',
     openBuildings: '2', openDistance: '14',
   },
   // About the defaults before the presets.
   simple: {
     distance: '1792', horizon: '16000', objects: '256', scale: '0.825', surface: 'textured', roads: 'simple',
-    roadDetail: '1800', groundTexture: '200', props: 'detailed', propDetail: '140', leaves: 'close', grass: 'sparse', grassDistance: '45', shadows: 'on',
+    roadDetail: '1800', groundTexture: '200', props: 'detailed', propDetail: '140', leaves: 'close', treeDistance: '1500', grass: 'sparse', grassDistance: '45', wildlife: 'on', shadows: 'on',
     openBuildings: '6', openDistance: '18',
   },
   // The tablet held 58 FPS in every benchmark with 16 open buildings at 36 m, but the city orbit
@@ -20,18 +20,18 @@ export const QUALITY_PRESETS = Object.freeze({
   // what costs on it; distances cost little.
   normal: {
     distance: '3072', horizon: '32000', objects: '512', scale: '1', surface: 'textured', roads: 'detailed',
-    roadDetail: '3200', groundTexture: '400', props: 'detailed', propDetail: '320', leaves: 'big', grass: 'dense', grassDistance: '60', shadows: 'on',
+    roadDetail: '3200', groundTexture: '400', props: 'detailed', propDetail: '320', leaves: 'big', treeDistance: 'edge', grass: 'dense', grassDistance: '60', wildlife: 'on', shadows: 'on',
     openBuildings: '10', openDistance: '26',
   },
   // For stronger devices: on the tablet the city drops to 42-55 FPS.
   better: {
     distance: '4096', horizon: '32000', objects: '768', scale: '1.25', surface: 'textured', roads: 'detailed',
-    roadDetail: '3200', groundTexture: '600', props: 'detailed', propDetail: '480', leaves: 'big', grass: 'dense', grassDistance: '90', shadows: 'on',
+    roadDetail: '3200', groundTexture: '600', props: 'detailed', propDetail: '480', leaves: 'big', treeDistance: 'edge', grass: 'dense', grassDistance: '90', wildlife: 'on', shadows: 'on',
     openBuildings: '16', openDistance: '50',
   },
   best: {
     distance: '8192', horizon: '32000', objects: '2048', scale: '1.5', surface: 'textured', roads: 'detailed',
-    roadDetail: '3200', groundTexture: '800', props: 'detailed', propDetail: '640', leaves: 'big', grass: 'dense', grassDistance: '120', shadows: 'on',
+    roadDetail: '3200', groundTexture: '800', props: 'detailed', propDetail: '640', leaves: 'big', treeDistance: 'edge', grass: 'dense', grassDistance: '120', wildlife: 'on', shadows: 'on',
     openBuildings: '16', openDistance: '50',
   },
 });

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { randomAt } from '../shared/terrain.js?v=roadside-14';
-import { SKELETON_CELL, SKELETON_KINDS, skeletonInCell } from '../shared/vegetation-scatter.js?v=roadside-14';
-import { thermalsNear } from './scavenger-birds.js?v=roadside-14';
-import { applyLantern } from './lantern.js?v=roadside-14';
+import { randomAt } from '../shared/terrain.js?v=roadside-15';
+import { SKELETON_CELL, SKELETON_KINDS, skeletonInCell } from '../shared/vegetation-scatter.js?v=roadside-15';
+import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-15';
+import { applyLantern } from './lantern.js?v=roadside-15';
 
 // Bleached animal skeletons lying out in the open: cattle, horses, coyotes, a lone horned skull
 // and half-buried ribcages. They are seeded on a grid like the plants, kept off roads, water and
@@ -189,8 +189,7 @@ export function skeletonsNear(x, z, seed, region, distance) {
   // The carcasses under the vultures.
   for (const thermal of thermalsNear(x, z, seed, region, distance)) {
     if (!thermal.carcass || Math.hypot(thermal.x - x, thermal.z - z) > distance) continue;
-    const r = randomAt(Math.round(thermal.x), Math.round(thermal.z), seed);
-    found.push({ kind: r < 0.6 ? 'cattle' : 'horse', x: thermal.x, z: thermal.z, yaw: r * 40, scale: 1 });
+    found.push(thermalCarcass(thermal, seed));
   }
   return found;
 }

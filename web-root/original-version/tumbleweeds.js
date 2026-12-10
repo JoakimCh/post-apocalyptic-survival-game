@@ -1,50 +1,20 @@
 import * as THREE from 'three';
-import { tubeGeometry } from './plant-mesh.js?v=roadside-14';
-import { randomAt, surfaceAt, terrainAt } from '../shared/terrain.js?v=roadside-14';
-import { applyLantern } from './lantern.js?v=roadside-14';
+import { tubeGeometry } from './plant-mesh.js?v=roadside-15';
+import { randomAt } from '../shared/terrain.js?v=roadside-15';
+import { WIND_DIRECTION, gustAt, tumbleweedGround, tumbleweedPaths } from '../shared/wildlife.js?v=roadside-15';
+import { applyLantern } from './lantern.js?v=roadside-15';
 
 // A few tumbleweeds rolling with the wind on open, dry ground near the camera. They follow the
 // same wind direction and gust fronts as the plant shader, bounce over the ground, and start
 // again upwind once they have rolled out of view.
 
-export const WIND_DIRECTION = Object.freeze({ x: 0.86, z: 0.5 });
+export { WIND_DIRECTION, gustAt };
 const COUNT = 6;
 const REACH = 110;
 
-// How hard the wind blows at (x, z) at `time` (seconds): 0 calm to 1 at the height of a gust.
-// Matches the gust fronts in vegetation.js.
-export function gustAt(x, z, time) {
-  const along = x * WIND_DIRECTION.x + z * WIND_DIRECTION.z;
-  const front = (0.5 + 0.5 * Math.sin(along * 0.045 - time * 0.55)) *
-    (0.65 + 0.35 * Math.sin((-0.5 * x + 0.86 * z) * 0.021 + time * 0.13));
-  return front * front;
-}
-
-// A loose ball of thin, tangled stems: curling arcs across the ball between random points.
+// A loose ball of thin, tangled stems (shared/wildlife.js).
 export function tumbleweedGeometry(seed = 1) {
-  const paths = [];
-  const direction = (u, v) => {
-    const theta = u * Math.PI * 2;
-    const y = v * 2 - 1;
-    const ring = Math.sqrt(1 - y * y);
-    return [Math.cos(theta) * ring, y, Math.sin(theta) * ring];
-  };
-  for (let i = 0; i < 60; i++) {
-    const r = k => randomAt(i, k, seed ^ 0x7b1e);
-    const a = direction(r(1), r(2));
-    const b = direction(r(3), r(4));
-    const points = [];
-    for (let t = 0; t <= 3; t++) {
-      const f = t / 3;
-      const p = a.map((value, k) => value + (b[k] - value) * f);
-      const length = Math.hypot(...p) || 1;
-      // Out near the surface of the ball, wobbling in and out along the way.
-      const radius = 0.72 + 0.26 * r(5 + t);
-      points.push(p.map(value => value / length * radius));
-    }
-    paths.push({ points, radii: [0.014, 0.016, 0.013, 0.008], end: 'point', main: true });
-  }
-  const geometry = tubeGeometry(paths, 0);
+  const geometry = tubeGeometry(tumbleweedPaths(seed), 0);
   const count = geometry.getAttribute('position').count;
   const colors = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) colors.set([0.36, 0.29, 0.18].map(v => v * (0.75 + 0.5 * randomAt(i, 3, seed))), i * 3);
@@ -67,12 +37,7 @@ export function createTumbleweeds(scene, seed, region) {
   const axis = new THREE.Vector3(WIND_DIRECTION.z, 0, -WIND_DIRECTION.x);
 
   // Open, dry ground: no water, settlement or green patch.
-  const open = (x, z) => {
-    const terrain = terrainAt(x, z, seed, region);
-    if (terrain.submerged || terrain.site > 0.3 || terrain.upland > 0.5) return false;
-    const { rock, scrub } = surfaceAt(x, z, seed, terrain, 0.97);
-    return rock < 0.3 && scrub < 0.25;
-  };
+  const open = (x, z) => tumbleweedGround(x, z, seed, region);
 
   // Start a weed upwind of the camera, out to the side a little.
   function spawn(weed, cx, cz, groundAt, anywhere) {

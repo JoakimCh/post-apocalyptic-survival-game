@@ -112,6 +112,30 @@
     "original-veg-desert-high": {
       "page": "original-version",
       "query": "seed=20261201&x=3780&y=68&z=1344&yaw=-1.5708&pitch=-0.22&hour=12"
+    },
+    "veg-cactus": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=3533&y=36.5&z=1145.3&yaw=-1.5708&pitch=-0.12&hour=12&quality=normal"
+    },
+    "original-veg-cactus": {
+      "page": "original-version",
+      "query": "seed=20261201&x=3533&y=36.5&z=1145.3&yaw=-1.5708&pitch=-0.12&hour=12"
+    },
+    "vultures": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=1365&y=480&z=-165&yaw=0.63&pitch=0.4&hour=12&quality=normal"
+    },
+    "original-vultures": {
+      "page": "original-version",
+      "query": "seed=20261201&x=1365&y=480&z=-165&yaw=0.63&pitch=0.4&hour=12"
+    },
+    "tumbleweeds": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=2236&y=42&z=570&yaw=0&pitch=-0.06&hour=12&quality=normal"
+    },
+    "original-tumbleweeds": {
+      "page": "original-version",
+      "query": "seed=20261201&x=2236&y=42&z=570&yaw=0&pitch=-0.06&hour=12"
     }
   }
 }

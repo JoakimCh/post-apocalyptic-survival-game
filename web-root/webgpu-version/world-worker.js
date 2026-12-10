@@ -1,20 +1,21 @@
-import { blockersInTile } from './collision.js?v=native-68-vegetation';
-import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-68-vegetation';
-import { railBlockers, railProps } from './rail-models.js?v=native-68-vegetation';
-import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-68-vegetation';
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-14';
-import { railwayAt } from '../shared/railway-layout.js?v=roadside-14';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-68-vegetation';
-import { pushGrass, pushPlant } from './prop-record.js?v=native-68-vegetation';
-import { CHUNK_SIZE, groundColor, terrainAt, randomAt, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-14';
-import { cityLotClearing, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-14';
-import { PLANT_CELL, PLANT_STRIDE, groundCoverAt, scatterPlants, skeletonsInArea } from '../shared/vegetation-scatter.js?v=roadside-14';
-import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-14';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-68-vegetation';
-import { DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-68-vegetation';
-import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-68-vegetation';
+import { blockersInTile } from './collision.js?v=native-69-nature';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-69-nature';
+import { railBlockers, railProps } from './rail-models.js?v=native-69-nature';
+import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-69-nature';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-15';
+import { railwayAt } from '../shared/railway-layout.js?v=roadside-15';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-69-nature';
+import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-69-nature';
+import { CHUNK_SIZE, groundColor, terrainAt, randomAt, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-15';
+import { cityLotClearing, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-15';
+import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-15';
+import { PLANT_CELL, PLANT_STRIDE, groundCoverAt, scatterPlants, skeletonsInArea } from '../shared/vegetation-scatter.js?v=roadside-15';
+import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-15';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-69-nature';
+import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-69-nature';
+import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-69-nature';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-68-vegetation';
+import { inRibbonWindow } from './river-ribbon.js?v=native-69-nature';
 
 let seed;
 let ribbon;
@@ -77,7 +78,8 @@ const TINTS = {
   scrub: tone => [0.15 + tone * 0.10, 0.16 + tone * 0.10, 0.055 + tone * 0.07],
   snags: tone => [0.075 + tone * 0.08, 0.05 + tone * 0.06, 0.036 + tone * 0.05],
   rocks: tone => [0.19 + tone * 0.14, 0.15 + tone * 0.115, 0.105 + tone * 0.085],
-  cacti: tone => [0.12 + tone * 0.09, 0.23 + tone * 0.13, 0.10 + tone * 0.08],
+  // Darker than the original's tint: the native light is brighter on its smooth cactus arms.
+  cacti: tone => [0.12 + tone * 0.09, 0.23 + tone * 0.13, 0.10 + tone * 0.08].map(v => v * 0.6),
   leafy: tone => [0.78 + tone * 0.45, 0.92 + tone * 0.16, 0.8 + tone * 0.1].map(v => v / LEAFY_GAIN),
   succulents: tone => [0.85 + tone * 0.3, 0.85 + tone * 0.3, 0.85 + tone * 0.28].map(v => v / DESERT_GAIN),
   deadwood: tone => [0.8 + tone * 0.35, 0.8 + tone * 0.33, 0.8 + tone * 0.3].map(v => v / DESERT_GAIN),
@@ -87,10 +89,10 @@ const PLANT_LISTS = [
   ['cacti', PROP.CACTUS, 'cacti'], ['bushes', PROP.BUSH, 'leafy'], ['leafyTrees', PROP.TREE, 'leafy'],
   ['succulents', PROP.SUCCULENT, 'succulents'], ['deadwood', PROP.DEADWOOD, 'deadwood'],
 ];
-// Bones: the kind's mesh and its scale (a cow is 1).
+// Bones: the kind's mesh, its form and its scale (a cow is 1).
 const SKELETON_FORMS = {
-  cattle: [PROP.CARCASS, 1], horse: [PROP.CARCASS, 1.05], coyote: [PROP.CARCASS, 0.42],
-  skull: [PROP.SKULL, 1], ribs: [PROP.CARCASS, 0.55],
+  cattle: [PROP.CARCASS, 0, 1], horse: [PROP.CARCASS, 1, 1.05], coyote: [PROP.CARCASS, 2, 0.42],
+  skull: [PROP.SKULL, 0, 1], ribs: [PROP.CARCASS, 3, 1],
 };
 
 // Plants, rocks, grass and bones from the shared rules (shared/vegetation-scatter.js), the same
@@ -118,27 +120,32 @@ function vegetation(tile, output) {
         rollLimit: coarse ? (size > 512 ? 0.03 : 0.05) : 0.25 });
       for (const [list, kind, tint] of PLANT_LISTS) {
         const data = plants[list];
-        const { radius, height } = dims[kind];
         for (let i = 0; i < data.length; i += PLANT_STRIDE) {
           const plantSize = data[i + 4];
           const tone = data[i + 5];
+          const variant = data[i + 6];
+          const { radius, height } = dims[kind][variant];
           const stretch = 0.83 + tone * 0.38;
           pushPlant(output, ax + data[i], data[i + 1], az + data[i + 2], height * plantSize * stretch,
-            radius * plantSize, radius * plantSize, kind, data[i + 3], color(...TINTS[tint](tone)));
+            radius * plantSize, radius * plantSize, kind, data[i + 3], color(...TINTS[tint](tone)), variant);
         }
       }
       if (size <= MIN_TILE) grassCells(tile, ax, az, area, stops, allowed, output);
     }
   }
   if (coarse) return;
-  for (const bones of skeletonsInArea(x, z, size, seed, world)) {
-    const [kind, scale] = SKELETON_FORMS[bones.kind];
-    const { radius, height } = dims[kind];
+  // The skeletons, and a carcass under each thermal where the vultures circle.
+  const carcasses = thermalsNear(x + size / 2, z + size / 2, seed, world, size)
+    .filter(thermal => thermal.carcass && thermal.x >= x && thermal.x < x + size && thermal.z >= z && thermal.z < z + size)
+    .map(thermal => thermalCarcass(thermal, seed));
+  for (const bones of [...skeletonsInArea(x, z, size, seed, world), ...carcasses]) {
+    const [kind, variant, scale] = SKELETON_FORMS[bones.kind];
+    const { radius, height } = dims[kind][variant];
     const s = scale * bones.scale;
-    const y = sampleHeight(tile, bones.x, bones.z) - (bones.kind === 'ribs' ? 0.12 : 0.02);
+    const y = sampleHeight(tile, bones.x, bones.z) - 0.02;
     const tone = randomAt(Math.round(bones.x), Math.round(bones.z), seed);
     pushPlant(output, bones.x, y, bones.z, height * s, radius * s, radius * s, kind, bones.yaw,
-      color(0.9 + 0.1 * tone, 0.9 + 0.1 * tone, 0.88 + 0.1 * tone));
+      color(0.9 + 0.1 * tone, 0.9 + 0.1 * tone, 0.88 + 0.1 * tone), variant);
   }
 }
 
@@ -164,6 +171,18 @@ function grassCells(tile, ax, az, area, stops, allowed, output) {
       pushGrass(output, px, y, pz, cover.green, cover.dry);
     }
   }
+}
+
+// Leafy and dead trees at least 3 m tall.
+function treeRecords(props) {
+  const trees = [];
+  for (let i = 0; i < props.length; i += RECORD_WORDS) {
+    const kind = Math.floor(props[i + 6] / ANGLE_STRIDE);
+    if (props[i + 8] === 0 && (kind === PROP.TREE || kind === PROP.SNAG) && props[i + 3] >= 3) {
+      for (let k = 0; k < RECORD_WORDS; k++) trees.push(props[i + k]);
+    }
+  }
+  return Float32Array.from(trees);
 }
 
 function detail(tile, output) {
@@ -273,6 +292,8 @@ function build(t) {
   }
   const sites = siteContent({ x, z, size });
   const props = detail({ x, z, size, heights }, sites.props);
+  // The tall trees again on their own, for drawing far beyond the object distance.
+  const farTrees = treeRecords(props);
   const blockers = Float32Array.from(sites.blockers);
   const footprints = Float32Array.from(sites.footprints);
   const atlas = new Uint32Array(STRIDE * STRIDE * 4);
@@ -286,8 +307,8 @@ function build(t) {
       atlas[dst + 2] = packSlopeNormal(heights, col, row, stepWorld);
     }
   }
-  self.postMessage({ type: 'tile', ...t, low, high, buffer, props, blockers, footprints, material, atlas },
-    [buffer, props.buffer, blockers.buffer, footprints.buffer, material.buffer, atlas.buffer]);
+  self.postMessage({ type: 'tile', ...t, low, high, buffer, props, farTrees, blockers, footprints, material, atlas },
+    [buffer, props.buffer, farTrees.buffer, blockers.buffer, footprints.buffer, material.buffer, atlas.buffer]);
 }
 
 // The open model of the building centred at (x, z): see buildingInterior.

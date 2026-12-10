@@ -1,5 +1,6 @@
-import { cactusShape, leafyShape, plantShape, tubeArrays } from '../shared/plant-shapes.js?v=roadside-14';
-import { randomAt } from '../shared/terrain.js?v=roadside-14';
+import { cactusShape, leafyShape, plantShape, tubeArrays } from '../shared/plant-shapes.js?v=roadside-15';
+import { birdShape, tumbleweedPaths } from '../shared/wildlife.js?v=roadside-15';
+import { randomAt } from '../shared/terrain.js?v=roadside-15';
 
 // Prop kinds, stored in each record. Plants, rocks, bones and ruins are shaped by their kind.
 export const PROP = Object.freeze({
@@ -14,6 +15,11 @@ export const TREE_MID_BUCKET = 13;
 export const BUSH_MID_BUCKET = 14;
 export const IMPOSTOR_BUCKET = 15;
 export const SHADOW_BUCKET = 16;
+// Meshes outside the record buckets, for the moving wildlife (wildlife.js): a tumbleweed and a
+// vulture, drawn in metres as they are.
+export const TUMBLEWEED_MESH = 17;
+export const BIRD_MESH = 18;
+const MESH_SLOTS = BIRD_MESH + 1;
 // Room for the tiles' records in range and, staged ahead of them, the open buildings'
 // (building-interiors.js): up to OPEN_RECORDS_EACH for each of at most 16 open buildings.
 export const TILE_PROP_LIMIT = 16384;
@@ -100,6 +106,7 @@ function builder(bucket, vertices) {
   }
   // Grey vertices from `start` on become bone, darkened by their grey level; black ones the
   // eye sockets.
+  const vertex = (point, normal, extra, color) => vertices.push(...point, extra, ...unit(normal), bucket, ...color, 0);
   const mark = () => vertices.length;
   function paint(start) {
     for (let i = start; i < vertices.length; i += MESH_VERTEX_WORDS) {
@@ -108,7 +115,7 @@ function builder(bucket, vertices) {
       vertices.splice(i + 8, 3, ...(r < 0.01 ? SOCKET : BONE.map(v => v * Math.min(1, r))));
     }
   }
-  return { triangle, quad, tube, lump, paths, mark, paint };
+  return { triangle, quad, tube, lump, paths, mark, paint, vertex };
 }
 
 // A unit icosahedron, split `detail` times: its triangles as corner triples.
@@ -132,17 +139,17 @@ function icosahedron(detail) {
 
 // Dry scrub, dead trees and cacti: the original's branch paths, white so the record's tint
 // gives the colour.
-const scrub = ({ paths }) => paths(plantShape(SHAPE_SEED, 2, false), 1);
-const snag = ({ paths }) => paths(plantShape(SHAPE_SEED, 0, true), 1);
-const cactus = ({ paths }) => paths(cactusShape(1), 1);
+const scrub = ({ paths }, variant) => paths(plantShape(SHAPE_SEED, variant, false), 1);
+const snag = ({ paths }, variant) => paths(plantShape(SHAPE_SEED, variant, true), 1);
+const cactus = ({ paths }, variant) => paths(cactusShape(variant), 1);
 
 // A boulder: a squashed, lumpy icosahedron, flat at the base (the original's rockShape).
-function rock({ triangle }) {
+function rock({ triangle }, variant) {
   const bend = ([x, y, z]) => {
-    const broad = randomAt(Math.round(x * 3 + y * 7), Math.round(z * 5), SHAPE_SEED ^ 1);
-    const fine = randomAt(Math.round(x * 30 + y * 90), Math.round(z * 60), SHAPE_SEED ^ 1 ^ 0x51);
+    const broad = randomAt(Math.round(x * 3 + y * 7), Math.round(z * 5), SHAPE_SEED ^ variant);
+    const fine = randomAt(Math.round(x * 30 + y * 90), Math.round(z * 60), SHAPE_SEED ^ variant ^ 0x51);
     const scale = 0.72 + 0.36 * broad + 0.18 * fine;
-    return [x * scale, Math.max(-0.25, y * scale * 0.53), z * scale * 0.78];
+    return [x * scale, Math.max(-0.25, y * scale * (0.40 + variant * 0.13)), z * scale * 0.78];
   };
   for (const face of icosahedron(1)) triangle(...face.map(bend), 1);
 }
@@ -156,8 +163,8 @@ const LEAF_LIGHT = [0.15, 0.2, 0.065];
 // Leafy colours are stored brighter and the records' tints darker, to fit the tint in a byte.
 export const LEAFY_GAIN = 1.25;
 const leafColor = (light, tone) => LEAF.map((v, k) => (v + (LEAF_LIGHT[k] - v) * light) * tone * LEAFY_GAIN * 0.85);
-const leafy = (isTree, mid) => ({ triangle, paths }) => {
-  const { paths: wood, clumps } = leafyShape(SHAPE_SEED, isTree ? 0 : 1, isTree);
+const leafy = (isTree, mid) => ({ triangle, paths }, variant) => {
+  const { paths: wood, clumps } = leafyShape(SHAPE_SEED, variant, isTree);
   if (isTree || !mid) paths(wood, BARK.map(v => v * LEAFY_GAIN), mid ? 2 : 0);
   const middle = [0, 1, 2].map(k => clumps.reduce((sum, { center }) => sum + center[k], 0) / clumps.length);
   const span = Math.max(...clumps.map(({ center }) => Math.hypot(center[0] - middle[0], center[2] - middle[2]))) + 1;
@@ -166,8 +173,8 @@ const leafy = (isTree, mid) => ({ triangle, paths }) => {
     return unit(out);
   };
   clumps.forEach(({ center, radius, squash }, c) => {
-    const random = k => randomAt(c * 13 + k, isTree ? 3 : 4, SHAPE_SEED ^ 0xca7d);
-    const clumpTone = 0.88 + 0.24 * randomAt(c, 0, SHAPE_SEED ^ 0x7c1e);
+    const random = k => randomAt(c * 13 + k, variant * 2 + (isTree ? 3 : 4), SHAPE_SEED ^ 0xca7d);
+    const clumpTone = 0.88 + 0.24 * randomAt(c, variant, SHAPE_SEED ^ 0x7c1e);
     const core = mid ? 1.05 : 0.7;
     const place = dir => {
       const lump = 0.74 + 0.44 * randomAt(Math.round(dir[0] * 9 + c * 31), Math.round(dir[1] * 9 + dir[2] * 23), SHAPE_SEED ^ 0x1ea5);
@@ -219,56 +226,160 @@ const leafy = (isTree, mid) => ({ triangle, paths }) => {
   });
 };
 
-// An agave: a low rosette of thick, upturned leaves (the original's succulent variant 0).
+// Desert plants after the original's desert-plants.js: 0 agave rosette, 1 yucca, 2 ocotillo,
+// 3 prickly pear.
 const AGAVE = [0.15, 0.19, 0.145];
 const AGAVE_TIP = [0.2, 0.2, 0.13];
+const YUCCA = [0.14, 0.17, 0.075];
+const OCOTILLO = [0.14, 0.12, 0.095];
+const OCOTILLO_LEAF = [0.11, 0.15, 0.05];
+const PAD = [0.12, 0.18, 0.07];
+const FRUIT = [0.32, 0.06, 0.09];
+const WOOD_DARK = [0.11, 0.095, 0.08];
 export const DESERT_GAIN = 1.2;
-function agave({ triangle }) {
-  const shade = (color, k) => color.map(v => v * k * DESERT_GAIN);
-  const leaves = 18;
-  for (let i = 0; i < leaves; i++) {
-    const angle = i * 2.3999632297;
-    const ring = i / leaves;
-    const length = 0.8 - 0.35 * ring;
-    const rise = 0.4 + 0.55 * ring;
-    const tip = [Math.cos(angle) * length * (1 - rise * 0.5), length * rise + 0.05, Math.sin(angle) * length * (1 - rise * 0.5)];
-    const base = [0, 0.05, 0];
-    const width = 0.11 * (1 - ring * 0.35);
-    const dx = tip[0] - base[0];
-    const dz = tip[2] - base[2];
-    const flat = Math.hypot(dx, dz) || 1;
-    const across = [-dz / flat * width, 0, dx / flat * width];
-    const left = [base[0] + across[0], base[1], base[2] + across[2]];
-    const right = [base[0] - across[0], base[1], base[2] - across[2]];
-    const ridge = [base[0], base[1] - width * 0.6, base[2]];
-    const top = [base[0], base[1] + width * 0.35, base[2]];
-    const color = shade(AGAVE, 0.7 + 0.3 * ring);
-    const tipColor = shade(AGAVE_TIP, 1);
-    const mixed = color.map((v, k) => (v + tipColor[k]) / 2);
-    triangle(left, tip, top, mixed);
-    triangle(top, tip, right, mixed);
-    triangle(right, tip, ridge, color);
-    triangle(ridge, tip, left, color);
+const gained = (color, k = 1) => color.map(v => v * k * DESERT_GAIN);
+// A thick, tapering leaf from `base` to `tip`, with a ridge along its back.
+function thickLeaf(triangle, base, tip, width, color, tipColor) {
+  const dx = tip[0] - base[0];
+  const dz = tip[2] - base[2];
+  const flat = Math.hypot(dx, dz) || 1;
+  const across = [-dz / flat * width, 0, dx / flat * width];
+  const left = [base[0] + across[0], base[1], base[2] + across[2]];
+  const right = [base[0] - across[0], base[1], base[2] - across[2]];
+  const ridge = [base[0], base[1] - width * 0.6, base[2]];
+  const top = [base[0], base[1] + width * 0.35, base[2]];
+  const mixed = color.map((v, k) => (v + tipColor[k]) / 2);
+  triangle(left, tip, top, mixed);
+  triangle(top, tip, right, mixed);
+  triangle(right, tip, ridge, color);
+  triangle(ridge, tip, left, color);
+}
+function succulent({ triangle, paths }, variant) {
+  let next = 0;
+  const random = () => randomAt(next++, variant, SHAPE_SEED ^ 0x5cc1e);
+  if (variant === 0) {
+    const leaves = 18;
+    for (let i = 0; i < leaves; i++) {
+      const angle = i * 2.3999632297;
+      const ring = i / leaves;
+      const length = 0.8 - 0.35 * ring;
+      const rise = 0.4 + 0.55 * ring;
+      const tip = [Math.cos(angle) * length * (1 - rise * 0.5), length * rise + 0.05, Math.sin(angle) * length * (1 - rise * 0.5)];
+      thickLeaf(triangle, [0, 0.05, 0], tip, 0.11 * (1 - ring * 0.35), gained(AGAVE, 0.7 + 0.3 * ring), gained(AGAVE_TIP));
+    }
+  } else if (variant === 1) {
+    // Yucca: a short shaggy trunk with a burst of thin, stiff leaves and a flower stalk.
+    const height = 1.1 + 0.5 * random();
+    const lean = (random() - 0.5) * 0.3;
+    paths([{ points: [[0, -0.05, 0], [lean * 0.5, height * 0.5, 0], [lean, height, 0]], radii: [0.1, 0.085, 0.07], end: 'dome', main: true }],
+      y => gained(WOOD_DARK, 0.9 + 0.3 * Math.min(1, y)));
+    const head = [lean, height, 0];
+    const count = 34;
+    for (let i = 0; i < count; i++) {
+      const theta = i * 2.3999632297;
+      const up = -0.35 + 1.3 * (i + 0.5) / count;
+      const ring = Math.sqrt(1 - Math.min(0.95, up * up));
+      const dir = [Math.cos(theta) * ring, up, Math.sin(theta) * ring];
+      const length = 0.55 + 0.15 * random();
+      thickLeaf(triangle, head, head.map((v, k) => v + dir[k] * length), 0.04, gained(YUCCA, 0.75), gained(YUCCA, 1.2));
+    }
+    paths([{ points: [head, [head[0], head[1] + 0.9, 0]], radii: [0.025, 0.01], end: 'point' }], gained([0.32, 0.29, 0.2]));
+  } else if (variant === 2) {
+    // Ocotillo: long, whip-like stems fanning up from one base, with small leaves after rain.
+    const list = [];
+    for (let i = 0; i < 12; i++) {
+      const angle = i * 2.3999632297 + random() * 0.5;
+      const spread = 0.25 + 0.4 * random();
+      const length = 2.4 + 1.6 * random();
+      const x = Math.cos(angle) * spread * length;
+      const z = Math.sin(angle) * spread * length;
+      list.push({ points: [[0, -0.05, 0], [x * 0.35, length * 0.45, z * 0.35], [x, length * 0.95, z]],
+        radii: [0.035, 0.026, 0.008], end: 'point', main: true });
+    }
+    paths(list, y => gained(y > 1.2 ? OCOTILLO_LEAF : OCOTILLO));
+  } else {
+    // Prickly pear: flat oval pads growing from one another, a few with red fruit on the rim.
+    const pads = [];
+    const grow = (from, angle, depth, parentTilt = 0) => {
+      const tilt = depth === 0 ? (random() - 0.5) * 0.4 : parentTilt * 0.6 + (random() < 0.5 ? -1 : 1) * (0.45 + 0.5 * random());
+      const size = 0.26 - depth * 0.03;
+      const center = [from[0] + Math.sin(tilt) * size * Math.cos(angle), from[1] + Math.cos(tilt) * size * 0.95,
+        from[2] + Math.sin(tilt) * size * Math.sin(angle)];
+      pads.push({ center, angle, tilt, size });
+      if (depth < 3) {
+        const children = depth === 0 ? 3 : random() < 0.6 ? 2 : 1;
+        for (let c = 0; c < children; c++) {
+          const top = [center[0] + Math.sin(tilt) * size * Math.cos(angle), center[1] + Math.cos(tilt) * size * 0.9,
+            center[2] + Math.sin(tilt) * size * Math.sin(angle)];
+          grow(top, angle + (random() - 0.5) * 0.8, depth + 1, tilt);
+        }
+      }
+    };
+    grow([0, -0.05, 0], random() * Math.PI, 0);
+    // Scale, then turn about z by the tilt and about y by -angle (as three.js applies them).
+    const place = ({ center, angle, tilt, size }, [x, y, z]) => {
+      let p = [x * size * 0.75, y * size, z * 0.07];
+      p = [p[0] * Math.cos(tilt) - p[1] * Math.sin(tilt), p[0] * Math.sin(tilt) + p[1] * Math.cos(tilt), p[2]];
+      const c = Math.cos(-angle);
+      const sn = Math.sin(-angle);
+      p = [p[0] * c + p[2] * sn, p[1], -p[0] * sn + p[2] * c];
+      return p.map((v, k) => v + center[k]);
+    };
+    pads.forEach((pad, i) => {
+      const tone = 0.85 + 0.3 * randomAt(i, variant, SHAPE_SEED);
+      for (const face of icosahedron(0)) triangle(...face.map(point => place(pad, point)), gained(PAD, tone));
+      if (i > 3 && randomAt(i, 7, SHAPE_SEED) < 0.4) {
+        const at = [pad.center[0], pad.center[1] + pad.size * 0.95, pad.center[2]];
+        for (const face of icosahedron(0)) triangle(...face.map(d => d.map((v, k) => at[k] + v * 0.045)), gained(FRUIT));
+      }
+    });
   }
 }
 
-// A fallen log with a broken branch or two (the original's dead wood variant 0).
+// Dead wood after the original: 0 fallen log, 1 branch pile, 2 stump, 3 stump with its
+// fallen trunk.
 const WOOD = [0.2, 0.18, 0.155];
-function log({ paths }) {
+function deadwood({ paths }, variant) {
   let next = 0;
-  const random = () => randomAt(next++, 0, SHAPE_SEED ^ 0xdead);
-  const length = 3.2 + random();
-  const radius = 0.2;
-  const y = radius * 0.7;
-  const bend = (random() - 0.5) * 0.4;
-  const half = length / 2;
-  const list = [{ points: [[-half, y, 0], [0, y + 0.05, bend], [half, y * 0.85, bend * 0.5]],
-    radii: [radius, radius * 0.85, radius * 0.6], end: 'dome', main: true }];
-  for (let i = 0; i < 2; i++) {
-    const at = -half * 0.4 + length * 0.6 * random();
-    const side = random() < 0.5 ? -1 : 1;
-    list.push({ points: [[at, y + radius * 0.5, bend * 0.5], [at + 0.3, y + 0.35 + 0.3 * random(), bend * 0.5 + side * 0.4]],
-      radii: [radius * 0.35, radius * 0.15], end: 'point' });
+  const random = () => randomAt(next++, variant, SHAPE_SEED ^ 0xdead);
+  const log = (length, radius, y = radius * 0.7) => {
+    const bend = (random() - 0.5) * 0.4;
+    const half = length / 2;
+    const list = [{ points: [[-half, y, 0], [0, y + 0.05, bend], [half, y * 0.85, bend * 0.5]],
+      radii: [radius, radius * 0.85, radius * 0.6], end: 'dome', main: true }];
+    for (let i = 0; i < 2; i++) {
+      const at = -half * 0.4 + length * 0.6 * random();
+      const side = random() < 0.5 ? -1 : 1;
+      list.push({ points: [[at, y + radius * 0.5, bend * 0.5], [at + 0.3, y + 0.35 + 0.3 * random(), bend * 0.5 + side * 0.4]],
+        radii: [radius * 0.35, radius * 0.15], end: 'point' });
+    }
+    return list;
+  };
+  const stump = (height, radius) => {
+    const list = [{ points: [[0, -0.1, 0], [0, height * 0.6, 0], [0.02, height, 0]],
+      radii: [radius * 1.15, radius, radius * 0.95], end: 'dome', main: true }];
+    for (let i = 0; i < 3; i++) {
+      const angle = i * 2.1 + random();
+      const base = [Math.cos(angle) * radius * 0.6, height, Math.sin(angle) * radius * 0.6];
+      list.push({ points: [base, [base[0] * 1.1, height + 0.12 + 0.2 * random(), base[2] * 1.1]],
+        radii: [radius * 0.3, radius * 0.04], end: 'point' });
+    }
+    for (let i = 0; i < 4; i++) {
+      const angle = i * Math.PI / 2 + random() * 0.6;
+      list.push({ points: [[0, height * 0.25, 0], [Math.cos(angle) * radius * 2.2, -0.04, Math.sin(angle) * radius * 2.2]],
+        radii: [radius * 0.45, radius * 0.12], end: 'point' });
+    }
+    return list;
+  };
+  let list;
+  if (variant === 0) list = log(3.2 + random(), 0.2);
+  else if (variant === 1) {
+    list = [...log(1.8, 0.09), ...log(1.5, 0.07, 0.15).map(path => ({
+      ...path, points: path.points.map(([x, y, z]) => [z + 0.2, y, x * 0.9]) }))];
+  } else if (variant === 2) list = stump(0.55 + 0.3 * random(), 0.22);
+  else {
+    list = [...stump(0.4, 0.2), ...log(2.6, 0.18).map(path => ({
+      ...path, points: path.points.map(([x, y, z]) => [x + 1.6, y, z + 0.4]) }))];
   }
   // Bleached on top, darker and weathered underneath.
   paths(list, height => WOOD.map(v => v * DESERT_GAIN * (0.75 + 0.6 * Math.max(0, Math.min(1, height * 2)))));
@@ -285,12 +396,12 @@ function bones(builder, salt) {
   const random = () => randomAt(next++, 17, SHAPE_SEED ^ salt);
   const bone = () => BONE.map((v, k) => v + (OLD_BONE[k] - v) * random() * 0.8);
   const rod = (points, radii, color = bone(), end = 'dome') => builder.paths([{ points, radii, end, main: true }], color, 1);
-  const skull = ([x, y, z], size) => {
+  const skull = ([x, y, z], size, horns = true, long = 1) => {
     builder.lump([x, y, z + size * 0.05], size * 0.42, size * 0.75, size * 0.45, 1, 0.4);
-    rod([[x, y + size * 0.36, z - size * 0.2], [x, y + size * 0.2, z - size * 1.25]], [size * 0.3, size * 0.16]);
+    rod([[x, y + size * 0.36, z - size * 0.2], [x, y + size * 0.2, z - size * (0.5 + 0.75 * long)]], [size * 0.3, size * 0.16]);
     for (const side of [-1, 1]) {
       builder.lump([x + side * size * 0.34, y + size * 0.42, z - size * 0.28], size * 0.13, size * 0.18, size * 0.13, 0, side);
-      rod([[x + side * size * 0.3, y + size * 0.62, z + size * 0.15], [x + side * size * 1.05, y + size * 0.72, z + size * 0.1],
+      if (horns) rod([[x + side * size * 0.3, y + size * 0.62, z + size * 0.15], [x + side * size * 1.05, y + size * 0.72, z + size * 0.1],
         [x + side * size * 1.55, y + size * 1.05, z - size * 0.05], [x + side * size * 1.7, y + size * 1.5, z - size * 0.2]],
       [size * 0.11, size * 0.085, size * 0.06, size * 0.015], HORN, 'point');
     }
@@ -298,21 +409,31 @@ function bones(builder, salt) {
   // The lumps take a grey level: paint them bone (and the eye sockets dark) afterwards.
   return { rod, skull, random, bone };
 }
-function carcass(builder) {
+// Variants: 0 cattle (horned), 1 horse (long skull), 2 coyote, 3 half-buried ribs.
+function carcass(builder, variant) {
   const start = builder.mark();
-  const { rod, skull, random } = bones(builder, 0x5e1e);
-  rod([[0, 0.05, -0.9], [0.06, 0.06, -0.2], [0.02, 0.05, 0.5], [0, 0.05, 1.15]], [0.05, 0.055, 0.05, 0.035]);
-  skull([0.05, 0, -1.22], 0.3);
-  const pairs = 11;
-  for (let i = 0; i < pairs; i++) {
-    const z = -0.55 + 0.85 * i / (pairs - 1);
-    const length = 0.36 + 0.12 * Math.sin(i / (pairs - 1) * Math.PI);
-    const arc = random() < 0.25 ? 1.1 : 2.1;
+  const { rod, skull, random } = bones(builder, 0x5e1e + variant);
+  const rib = (z, length, arc, spineY) => {
     const points = Array.from({ length: 5 }, (_, k) => {
       const a = Math.PI - arc * k / 4;
-      return [length + length * Math.cos(a), 0.08 + length * Math.sin(a), z];
+      return [length + length * Math.cos(a), spineY + length * Math.sin(a), z];
     });
     rod(points, [0.025, 0.022, 0.02, 0.018, 0.012], undefined, 'point');
+  };
+  if (variant === 3) {
+    for (let i = 0; i < 7; i++) rib(-0.4 + i * 0.13, 0.38 + 0.08 * Math.sin(i / 6 * Math.PI), random() < 0.3 ? 1.0 : 1.9, -0.12);
+    rod([[0.02, 0.03, -0.5], [0, 0.04, 0.45]], [0.045, 0.035]);
+    rod([[0.6, 0.03, -0.1], [0.95, 0.03, -0.4]], [0.035, 0.03]);
+    builder.paint(start);
+    return;
+  }
+  const long = [1, 1.5, 1.3][variant];
+  rod([[0, 0.05, -0.9], [0.06, 0.06, -0.2], [0.02, 0.05, 0.5], [0, 0.05, 1.15]], [0.05, 0.055, 0.05, 0.035]);
+  skull([0.05, 0, -1.22], 0.3, variant === 0, long);
+  const pairs = [11, 12, 9][variant];
+  for (let i = 0; i < pairs; i++) {
+    const z = -0.55 + 0.85 * i / (pairs - 1);
+    rib(z, 0.36 + 0.12 * Math.sin(i / (pairs - 1) * Math.PI), random() < 0.25 ? 1.1 : 2.1, 0.08);
   }
   builder.lump([0.05, 0.02, 0.98], 0.24, 0.12, 0.17, 1, 1.3);
   for (let i = 0; i < 6; i++) {
@@ -393,62 +514,110 @@ function ruin({ quad }) {
   }
 }
 
-// Builders for each bucket from 1, in order. `dims` names the mesh whose size a mid crown
-// shares; `fixed` keeps the coordinates as they are (unit meshes) or sets the scale.
+// A tumbleweed, stems in dry straw shades.
+function tumbleweed({ paths }) {
+  let next = 0;
+  paths(tumbleweedPaths(SHAPE_SEED), () => [0.36, 0.29, 0.18].map(v => v * (0.75 + 0.5 * randomAt(next++, 3, SHAPE_SEED))));
+}
+// A vulture; the extra value is the wing span position, by which the shader folds the wings.
+function bird({ vertex }) {
+  const { positions, colors, wings } = birdShape();
+  const at = (array, i) => [array[i * 3], array[i * 3 + 1], array[i * 3 + 2]];
+  for (let i = 0; i < wings.length; i += 3) {
+    const points = [at(positions, i), at(positions, i + 1), at(positions, i + 2)];
+    const normal = unit(cross(sub(points[1], points[0]), sub(points[2], points[0])));
+    for (let k = 0; k < 3; k++) vertex(points[k], normal, wings[i + k], at(colors, i + k));
+  }
+}
+
+// Builders for each bucket from 1, in order, each called for variants 0 to VARIANTS - 1 (a
+// kind with one form repeats it). `dims` names the mesh whose size a mid crown shares;
+// `fixed` keeps the coordinates as they are (unit meshes) or sets the scale.
+export const VARIANTS = 4;
+const one = build => tools => build(tools, 0);
 const SHAPES = [
   [PROP.SCRUB, scrub], [PROP.SNAG, snag], [PROP.CACTUS, cactus], [PROP.ROCK, rock], [PROP.TREE, leafy(true, false)],
-  [PROP.RUIN, ruin, { fixed: { radius: 1, height: 1 } }], [PROP.BUSH, leafy(false, false)], [PROP.SUCCULENT, agave],
-  [PROP.DEADWOOD, log], [PROP.GRASS, grass, { fixed: { radius: 4, height: 1 } }], [PROP.CARCASS, carcass],
-  [PROP.SKULL, hornedSkull], [TREE_MID_BUCKET, leafy(true, true), { dims: PROP.TREE }],
+  [PROP.RUIN, one(ruin), { fixed: { radius: 1, height: 1 }, single: true }], [PROP.BUSH, leafy(false, false)],
+  [PROP.SUCCULENT, succulent], [PROP.DEADWOOD, deadwood], [PROP.GRASS, one(grass), { fixed: { radius: 4, height: 1 }, single: true }],
+  [PROP.CARCASS, carcass], [PROP.SKULL, one(hornedSkull), { single: true }], [TREE_MID_BUCKET, leafy(true, true), { dims: PROP.TREE }],
   [BUSH_MID_BUCKET, leafy(false, true), { dims: PROP.BUSH }],
 ];
 
-// The mesh library: every bucket's vertices, scaled so that x and z span -1..1 and y 0..1 for
-// the record's half width and height, and each kind's size in metres at scale 1 (`dims`): the
-// world worker sizes a plant's record from it.
+// The mesh library: every bucket's variants, scaled so that x and z span -1..1 and y 0..1 for
+// the record's half width and height, and each variant's size in metres at scale 1
+// (`dims[bucket][variant]`): the world worker sizes a plant's record from it. `ranges` holds
+// each variant's first vertex and count (bucket * VARIANTS + variant); a bucket's draw covers
+// its largest variant and the shader collapses the vertices a smaller one does not use.
 let library;
 export function propMeshes() {
   if (library) return library;
   const packed = [];
   const meshes = [{ first: 0, count: 36 }];
   const dims = {};
-  const built = SHAPES.map(([bucket, build, { fixed, dims: shared } = {}]) => {
-    const raw = [];
-    build(builder(bucket, raw));
-    let size = fixed;
-    if (!size) {
-      let radius = 0;
-      let height = 0;
-      for (let i = 0; i < raw.length; i += MESH_VERTEX_WORDS) {
-        radius = Math.max(radius, Math.abs(raw[i]), Math.abs(raw[i + 2]));
-        height = Math.max(height, raw[i + 1]);
-      }
-      size = { radius, height };
+  const ranges = new Uint32Array(MESH_SLOTS * VARIANTS * 2);
+  const measure = raw => {
+    let radius = 0;
+    let height = 0;
+    for (let i = 0; i < raw.length; i += MESH_VERTEX_WORDS) {
+      radius = Math.max(radius, Math.abs(raw[i]), Math.abs(raw[i + 2]));
+      height = Math.max(height, raw[i + 1]);
     }
-    return { bucket, raw, size, shared };
+    return { radius, height };
+  };
+  const built = SHAPES.map(([bucket, build, { fixed, dims: shared, single } = {}]) => {
+    const variants = Array.from({ length: single ? 1 : VARIANTS }, (_, variant) => {
+      const raw = [];
+      build(builder(bucket, raw), variant);
+      return { raw, size: fixed ?? measure(raw) };
+    });
+    return { bucket, variants, shared };
   });
+  for (const { bucket, variants } of built) dims[bucket] = variants.map(({ size }) => size);
   // A mid crown and its full plant share one size: the larger of the two.
-  for (const { bucket, size, shared } of built) dims[bucket] = size;
-  for (const { size, shared } of built) {
-    if (shared) dims[shared] = { radius: Math.max(dims[shared].radius, size.radius), height: Math.max(dims[shared].height, size.height) };
+  for (const { variants, shared } of built) {
+    if (!shared) continue;
+    variants.forEach(({ size }, v) => {
+      const full = dims[shared][v];
+      dims[shared][v] = { radius: Math.max(full.radius, size.radius), height: Math.max(full.height, size.height) };
+    });
   }
   for (const entry of built) if (entry.shared) dims[entry.bucket] = dims[entry.shared];
-  for (const { bucket, raw } of built) {
-    const size = dims[bucket];
-    const scale = [size.radius, size.height, size.radius];
+  for (const { bucket, variants } of built) {
+    let largest = 0;
+    variants.forEach(({ raw }, v) => {
+      const size = dims[bucket][v];
+      const scale = [size.radius, size.height, size.radius];
+      const first = packed.length / MESH_VERTEX_WORDS;
+      for (let i = 0; i < raw.length; i += MESH_VERTEX_WORDS) {
+        const vertex = raw.slice(i, i + MESH_VERTEX_WORDS);
+        for (let k = 0; k < 3; k++) vertex[k] /= scale[k];
+        // Normals take the inverse transpose of the scaling.
+        const normal = unit([0, 1, 2].map(k => vertex[4 + k] * scale[k]));
+        vertex.splice(4, 3, ...normal);
+        packed.push(...vertex);
+      }
+      const count = packed.length / MESH_VERTEX_WORDS - first;
+      largest = Math.max(largest, count);
+      for (let k = v; k < VARIANTS; k += variants.length) ranges.set([first, count], (bucket * VARIANTS + k) * 2);
+    });
+    while (dims[bucket].length < VARIANTS) dims[bucket].push(dims[bucket][0]);
+    // Grass keeps a plain vertex range (its pipeline reads the vertex buffer); the others
+    // pull their variant's vertices.
+    meshes.push(bucket === PROP.GRASS ? { first: ranges[bucket * VARIANTS * 2], count: largest } : { first: 0, count: largest });
+  }
+  // The wildlife meshes, unscaled, after every record bucket's.
+  const wild = {};
+  for (const [slot, build] of [[TUMBLEWEED_MESH, tumbleweed], [BIRD_MESH, bird]]) {
+    const raw = [];
+    build(builder(slot, raw));
     const first = packed.length / MESH_VERTEX_WORDS;
-    for (let i = 0; i < raw.length; i += MESH_VERTEX_WORDS) {
-      const vertex = raw.slice(i, i + MESH_VERTEX_WORDS);
-      for (let k = 0; k < 3; k++) vertex[k] /= scale[k];
-      // Normals take the inverse transpose of the scaling.
-      const normal = unit([0, 1, 2].map(k => vertex[4 + k] * scale[k]));
-      vertex.splice(4, 3, ...normal);
-      packed.push(...vertex);
-    }
-    meshes.push({ first, count: packed.length / MESH_VERTEX_WORDS - first });
+    packed.push(...raw);
+    const count = raw.length / MESH_VERTEX_WORDS;
+    for (let v = 0; v < VARIANTS; v++) ranges.set([first, count], (slot * VARIANTS + v) * 2);
+    wild[slot] = count;
   }
   meshes.push({ first: 0, count: IMPOSTOR_VERTICES });
   meshes.push({ first: 0, count: SHADOW_VERTICES });
-  library = { vertices: Float32Array.from(packed), meshes, dims };
+  library = { vertices: Float32Array.from(packed), meshes, dims, ranges, wild };
   return library;
 }

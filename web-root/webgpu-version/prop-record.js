@@ -1,4 +1,4 @@
-import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-68-vegetation';
+import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-69-nature';
 
 // One prop record, as the worker writes it. The renderer appends four words of tile
 // data (see prop-storage.js), so the GPU reads four vec4s per prop:
@@ -85,8 +85,9 @@ export function signFields(word, faces) {
 }
 
 // A plant, rock or ruin: the shader shapes it from `kind`.
-export function pushPlant(out, x, y, z, height, radiusX, radiusZ, kind, yaw, color) {
-  out.push(x, y, z, height, radiusX, radiusZ, kind * ANGLE_STRIDE + yaw, color, 0, 0, 0, 0);
+// `variant` picks one of the kind's mesh forms (detail y).
+export function pushPlant(out, x, y, z, height, radiusX, radiusZ, kind, yaw, color, variant = 0) {
+  out.push(x, y, z, height, radiusX, radiusZ, kind * ANGLE_STRIDE + yaw, color, 0, variant, 0, 0);
 }
 
 // A grass patch over one plant cell centred on (x, z): the shares of its tufts that are green

@@ -1,16 +1,17 @@
-import { createRenderTimer } from './render-timer.js?v=native-68-vegetation';
-import { createGpuFence } from './gpu-fence.js?v=native-68-vegetation';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-68-vegetation';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-68-vegetation';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-68-vegetation';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-68-vegetation';
-import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors } from './shaders.js?v=native-68-vegetation';
-import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-68-vegetation';
-import { patternLevels } from './surface-data.js?v=native-68-vegetation';
-import { IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-68-vegetation';
-import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-68-vegetation';
-import { MAX_OPEN } from './building-interiors.js?v=native-68-vegetation';
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-68-vegetation';
+import { createRenderTimer } from './render-timer.js?v=native-69-nature';
+import { createGpuFence } from './gpu-fence.js?v=native-69-nature';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-69-nature';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-69-nature';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-69-nature';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-69-nature';
+import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-69-nature';
+import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-69-nature';
+import { patternLevels } from './surface-data.js?v=native-69-nature';
+import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-69-nature';
+import { IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-69-nature';
+import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-69-nature';
+import { MAX_OPEN } from './building-interiors.js?v=native-69-nature';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-69-nature';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -84,9 +85,39 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   const patternSampler = device.createSampler({
     addressModeU: 'repeat', addressModeV: 'repeat', magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear',
   });
-  const { meshes, vertices: meshVertices } = propMeshes();
-  const meshBuffer = makeBuffer(meshVertices.byteLength, GPUBufferUsage.VERTEX, 'Low-poly prop mesh library');
+  const { meshes, vertices: meshVertices, ranges: meshRanges, wild: wildMeshes } = propMeshes();
+  const wildVertices = Math.max(...Object.values(wildMeshes));
+  const meshBuffer = makeBuffer(meshVertices.byteLength, GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE, 'Low-poly prop mesh library');
   device.queue.writeBuffer(meshBuffer, 0, meshVertices);
+  const meshRangeBuffer = makeBuffer(meshRanges.byteLength, GPUBufferUsage.STORAGE, 'Prop mesh variants');
+  device.queue.writeBuffer(meshRangeBuffer, 0, meshRanges);
+  // One uniform slot per bucket, picked with a dynamic offset for each mesh draw.
+  const MESH_DRAW_STRIDE = 256;
+  const meshDraws = makeBuffer(PROP_BUCKETS * MESH_DRAW_STRIDE, GPUBufferUsage.UNIFORM, 'Mesh draw buckets');
+  const meshDrawData = new Uint32Array(PROP_BUCKETS * MESH_DRAW_STRIDE / 4);
+  for (let bucket = 0; bucket < PROP_BUCKETS; bucket++) meshDrawData[bucket * MESH_DRAW_STRIDE / 4] = bucket;
+  device.queue.writeBuffer(meshDraws, 0, meshDrawData);
+  const meshLayout = device.createBindGroupLayout({ entries: [
+    { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+    { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+    { binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: 16 } },
+  ] });
+  const meshGroup = device.createBindGroup({ layout: meshLayout, entries: [
+    { binding: 0, resource: { buffer: meshBuffer } },
+    { binding: 1, resource: { buffer: meshRangeBuffer } },
+    { binding: 2, resource: { buffer: meshDraws, size: 16 } },
+  ] });
+  // Tumbleweeds and birds, rewritten every frame (wildlife.js).
+  const wildBuffer = makeBuffer(WILD_LIMIT * WILD_WORDS * 4, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST, 'Wildlife');
+  const wildLayout = device.createBindGroupLayout({ entries: [
+    { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+  ] });
+  const wildGroup = device.createBindGroup({ layout: wildLayout, entries: [{ binding: 0, resource: { buffer: wildBuffer } }] });
+  let wildCount = 0;
+  function setWildlife(data, count) {
+    wildCount = Math.min(count, WILD_LIMIT);
+    if (wildCount) device.queue.writeBuffer(wildBuffer, 0, data, 0, wildCount * WILD_WORDS);
+  }
   const propBuffer = makeBuffer(PROP_LIMIT * PROP_WORDS * 4, GPUBufferUsage.STORAGE, 'Props in range');
   const propPages = makeBuffer(PROP_LIMIT * 8, GPUBufferUsage.STORAGE, 'Active prop pages');
   const visible = makeBuffer(PROP_LIMIT * PROP_BUCKETS * 4, GPUBufferUsage.STORAGE, 'Culled prop buckets');
@@ -102,8 +133,9 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     compiled(device, propsDraw, 'props'), compiled(device, propsCull, 'prop culling'),
     compiled(device, detailedProps, 'prop meshes'), compiled(device, contactShadows, 'contact shadows'),
   ]);
-  const [grassSource, impostorSource] = await Promise.all([
+  const [grassSource, impostorSource, wildSource] = await Promise.all([
     compiled(device, grassPatches, 'grass patches'), compiled(device, leafyImpostors, 'leafy impostors'),
+    compiled(device, wildlifeDraw, 'wildlife'),
   ]);
   const horizonLayout = device.createBindGroupLayout({
     entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } }],
@@ -194,7 +226,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   let residentBuffer;
   const pageLimit = Math.min(MAX_TILES * 2,
     Math.floor(Math.min(device.limits.maxStorageBufferBindingSize, device.limits.maxBufferSize) / PAGE_BYTES));
-  const residency = new ResidentProps(pageLimit, uploadPropPage);
+  const residency = new ResidentProps(pageLimit, uploadPropPage, INITIAL_RESIDENT_PAGES);
   let propDataBytes = 0;
   let propPageBytes = 0;
 
@@ -239,7 +271,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       { shaderLocation: 2, offset: 32, format: 'float32x4' },
     ],
   }];
-  const [terrainPipeline, distantPipeline, surfacePipeline, skyPipeline, propPipeline, cullPipeline, residentCullPipeline, meshPipeline, shadowPipeline, horizonPipeline, grassPipeline, impostorPipeline] = await Promise.all([
+  const [terrainPipeline, distantPipeline, surfacePipeline, skyPipeline, propPipeline, cullPipeline, residentCullPipeline, meshPipeline, shadowPipeline, horizonPipeline, grassPipeline, wildPipeline, impostorPipeline] = await Promise.all([
     device.createRenderPipelineAsync({
       layout: layout(terrainLayout), label: 'Terrain grid',
       vertex: { module: terrainSource, entryPoint: 'terrainVertex', buffers: terrainBuffers },
@@ -279,8 +311,8 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       compute: { module: cullSource, entryPoint: 'cullResident' },
     }),
     device.createRenderPipelineAsync({
-      layout: layout(propDrawLayout), label: 'Near props by mesh type',
-      vertex: { module: meshSource, entryPoint: 'meshVertex', buffers: meshBuffers },
+      layout: layout(propDrawLayout, meshLayout), label: 'Near props by mesh type',
+      vertex: { module: meshSource, entryPoint: 'meshVertex' },
       fragment: { module: meshSource, entryPoint: 'litFragment', targets: [{ format }] },
       depthStencil: depth,
     }),
@@ -303,6 +335,12 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       layout: layout(propDrawLayout, terrainLayout), label: 'Grass patches on the ground',
       vertex: { module: grassSource, entryPoint: 'grassVertex', buffers: meshBuffers },
       fragment: { module: grassSource, entryPoint: 'litFragment', targets: [{ format }] },
+      depthStencil: depth,
+    }),
+    device.createRenderPipelineAsync({
+      layout: layout(wildLayout, meshLayout), label: 'Tumbleweeds and birds',
+      vertex: { module: wildSource, entryPoint: 'wildVertex' },
+      fragment: { module: wildSource, entryPoint: 'litFragment', targets: [{ format }] },
       depthStencil: depth,
     }),
     device.createRenderPipelineAsync({
@@ -429,10 +467,27 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     return source;
   }
 
-  function stageProps(shown, camera, objects, mode, open) {
+  // A tile's trees alone (the worker's farTrees), for tiles beyond the object distance.
+  const farSources = new WeakMap();
+  function farSource(tile) {
+    let source = farSources.get(tile);
+    if (!source) {
+      const key = 'far:' + tile.key;
+      source = { key, residentKey: key + ':' + tile.layer, layer: tile.layer, x: tile.x, z: tile.z, size: tile.size, props: tile.farTrees };
+      farSources.set(tile, source);
+    }
+    return source;
+  }
+
+  function stageProps(shown, camera, objects, mode, open, treeReach = 0) {
     // Open buildings come first: they are the nearest records and must never be cut.
-    const candidates = open.map(openSource).concat(objects > 0 ? shown.filter(t => t.props.length && (t.size <= 256 || objects > 1024)
-      && distanceToTile(camera.x, camera.z, t) <= objects + 96) : []);
+    const near = objects > 0 ? shown.filter(t => t.props.length && (t.size <= 256 || objects > 1024)
+      && distanceToTile(camera.x, camera.z, t) <= objects + 96) : [];
+    // Past them, only the trees, out to the tree distance (nearest first, so a cut drops the farthest).
+    const nearKeys = new Set(near.map(t => t.key));
+    const far = treeReach > 0 ? shown.filter(t => t.farTrees?.length && !nearKeys.has(t.key)
+      && distanceToTile(camera.x, camera.z, t) <= treeReach + 64).map(farSource) : [];
+    const candidates = open.map(openSource).concat(near, far);
     const keys = candidates.map(t => t.key + ':' + t.layer);
     const propsInRange = candidates.reduce((count, tile) => count + recordCount(tile.props), 0);
     // Above the cap, nearest-first order determines which tiles contribute.
@@ -492,6 +547,8 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   function render(camera, options, plan, seconds, mountainWindow, transitions, timingToken, waitForGpu = false, open = []) {
     const started = performance.now();
     resize(options.scale);
+    // Distant trees: how far trees reach beyond the object distance ('edge': the terrain's).
+    const treeReach = options.treeDistance === 'edge' ? options.distance : Number(options.treeDistance ?? 0);
     const aspect = width / height;
     const basis = cameraBasis(camera.yaw, camera.pitch);
     const sun = (options.hour - 6) * Math.PI / 12;
@@ -502,6 +559,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     frame.set(basis.right, 4);
     frame.set(basis.up, 8);
     frame.set(basis.forward, 12);
+    frame[15] = treeReach;
     frame.set([FOCAL / aspect, FOCAL, far / (far - 0.35), 0.35 * far / (far - 0.35)], 16);
     // Side lighting makes the terrain shape legible without a shadow-map pass.
     const sunZ = 0.56;
@@ -510,7 +568,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     frame.set([sunX / length, sunY / length, sunZ / length, daylight], 20);
     frame.set([0.052 + daylight * 0.30, 0.070 + daylight * 0.28, 0.105 + daylight * 0.25, 0.00029], 24);
     const propStarted = performance.now();
-    const changed = stageProps(plan.shown, camera, options.objects, options.propStorage, open);
+    const changed = stageProps(plan.shown, camera, options.objects, options.propStorage, open, treeReach);
     const propPreparationMs = performance.now() - propStarted;
     const detailed = options.props === 'detailed';
     const shadows = options.shadows === 'on';
@@ -625,9 +683,9 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       propDraws++;
       if (detailed) {
         pass.setPipeline(meshPipeline);
-        pass.setVertexBuffer(0, meshBuffer);
         for (let bucket = 1; bucket < IMPOSTOR_BUCKET; bucket++) {
           if (bucket === PROP.GRASS || (propTypes & (1 << bucketKind(bucket))) === 0) continue;
+          pass.setBindGroup(2, meshGroup, [bucket * MESH_DRAW_STRIDE]);
           pass.drawIndirect(args, bucket * DRAW_BYTES);
           propDraws++;
         }
@@ -644,6 +702,13 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
         pass.drawIndirect(args, PROP.GRASS * DRAW_BYTES);
         propDraws++;
       }
+    }
+    if (wildCount) {
+      pass.setPipeline(wildPipeline);
+      pass.setBindGroup(1, wildGroup);
+      pass.setBindGroup(2, meshGroup, [0]);
+      pass.draw(wildVertices, wildCount);
+      propDraws++;
     }
     if (actorCount) {
       pass.setPipeline(propPipeline);
@@ -675,7 +740,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       terrainInstanceBytes, terrainEdgeCacheRebuilds: terrainSubmission.edgeCacheRebuilds, propStorageMode, propDataBytes, propPageBytes, drawCommands: 1 + Number(shading.near > 0) + Number(shading.far > 0) + propDraws + Number(hasHorizon) + Number(riverVertices > 0) + Number(markVertices > 0) + Number(puffCount > 0) };
   }
 
-  return { uploadTile, uploadHorizon, uploadRiver, render, setActors, uploadMarks, setCarEffects, timestampQuery, adapterMode: core ? 'core adapter' : 'compatibility adapter',
+  return { uploadTile, uploadHorizon, uploadRiver, render, setActors, setWildlife, uploadMarks, setCarEffects, timestampQuery, adapterMode: core ? 'core adapter' : 'compatibility adapter',
     gpuFenceReason: () => gpuFence.reason, timestampError: () => renderTimer?.failure ?? null,
     dispose: () => device.destroy() };
 }

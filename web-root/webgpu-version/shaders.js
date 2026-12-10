@@ -1,11 +1,11 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-68-vegetation';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-68-vegetation';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-68-vegetation';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET } from './prop-meshes.js?v=native-68-vegetation';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-68-vegetation';
-import { MAX_OPEN } from './building-interiors.js?v=native-68-vegetation';
-import { buildingShading } from './building-shading.js?v=native-68-vegetation';
-import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-14';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-69-nature';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-69-nature';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-69-nature';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS } from './prop-meshes.js?v=native-69-nature';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-69-nature';
+import { MAX_OPEN } from './building-interiors.js?v=native-69-nature';
+import { buildingShading } from './building-shading.js?v=native-69-nature';
+import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-15';
 
 const camera = /* wgsl */ `
 struct View {
@@ -774,22 +774,45 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
 }
 `;
 
-export const detailedProps = camera + propData + /* wgsl */ `
+// Mesh vertices pulled from storage: a variant's range per bucket (prop-meshes.js), three vec4s
+// per vertex (position and extra, normal and bucket, colour).
+const meshLibrary = /* wgsl */ `
+@group(2) @binding(0) var<storage, read> meshData: array<vec4f>;
+@group(2) @binding(1) var<storage, read> meshRanges: array<vec2u>;
+struct MeshVertex { point: vec4f, face: vec4f, paint: vec4f, used: bool }
+fn meshVertexOf(bucket: u32, variant: u32, vertex: u32) -> MeshVertex {
+  let range = meshRanges[bucket * ${VARIANTS}u + min(variant, ${VARIANTS - 1}u)];
+  if (vertex >= range.y) { return MeshVertex(vec4f(0.0), vec4f(0.0), vec4f(0.0), false); }
+  let base = (range.x + vertex) * 3u;
+  return MeshVertex(meshData[base], meshData[base + 1u], meshData[base + 2u], true);
+}
+`;
+
+export const detailedProps = camera + propData + meshLibrary + /* wgsl */ `
 @group(1) @binding(1) var<storage, read> shown: array<u32>;
-@vertex fn meshVertex(@location(0) point: vec4f, @location(1) face: vec4f, @location(2) paint: vec4f,
-  @builtin(instance_index) instance: u32) -> VertexOut {
-  let p = props[shown[u32(face.w) * propLimit + instance]];
+// The bucket this draw shows, set per draw with a dynamic offset.
+@group(2) @binding(2) var<uniform> meshDraw: vec4u;
+@vertex fn meshVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> VertexOut {
+  let bucket = meshDraw.x;
+  let p = props[shown[bucket * propLimit + instance]];
+  var out: VertexOut;
+  let mesh = meshVertexOf(bucket, u32(p.detail.y), vertex);
+  if (!mesh.used) {
+    out.position = vec4f(0.0, 0.0, -2.0, 1.0);
+    out.color = vec3f(0.0);
+    return out;
+  }
+  let point = mesh.point;
   let scale = max(vec3f(0.05), vec3f(p.shape.x, p.root.w, p.shape.y));
   let pos = point.xyz * scale;
   let turn = rotation(p);
   let xz = turn * pos.xz;
   let world = p.root.xyz + vec3f(xz.x, pos.y, xz.y);
-  let n = normalize(face.xyz / scale);
+  let n = normalize(mesh.face.xyz / scale);
   let rxz = turn * n.xz;
-  var out: VertexOut;
   out.position = project(world);
   let contact = mix(0.70, 1.0, smoothstep(0.0, 0.40, point.y));
-  out.color = shade(rgb(u32(p.shape.w)) * paint.rgb * contact, vec3f(rxz.x, n.y, rxz.y), world);
+  out.color = shade(rgb(u32(p.shape.w)) * mesh.paint.rgb * contact, vec3f(rxz.x, n.y, rxz.y), world);
   return out;
 }
 `;
@@ -797,6 +820,42 @@ export const detailedProps = camera + propData + /* wgsl */ `
 const propHash = /* wgsl */ `
 fn hash21(q: vec2f) -> f32 {
   return fract(sin(dot(q, vec2f(12.9898, 78.233))) * 43758.5453);
+}
+`;
+
+// Tumbleweeds and vultures (wildlife.js): free instances of the wildlife meshes, posed like a
+// three.js object (Euler YXZ), the birds' wings folded about their long axis by the flap.
+export const wildlifeDraw = camera + meshLibrary + /* wgsl */ `
+struct Wild { place: vec4f, pose: vec4f, mesh: vec4f }
+@group(1) @binding(0) var<storage, read> wild: array<Wild>;
+fn turnZ(p: vec3f, a: f32) -> vec3f { return vec3f(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a), p.z); }
+fn turnX(p: vec3f, a: f32) -> vec3f { return vec3f(p.x, p.y * cos(a) - p.z * sin(a), p.y * sin(a) + p.z * cos(a)); }
+fn turnY(p: vec3f, a: f32) -> vec3f { return vec3f(p.x * cos(a) + p.z * sin(a), p.y, -p.x * sin(a) + p.z * cos(a)); }
+@vertex fn wildVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> VertexOut {
+  let w = wild[instance];
+  let mesh = meshVertexOf(u32(w.mesh.x), 0u, vertex);
+  var out: VertexOut;
+  if (!mesh.used) {
+    out.position = vec4f(0.0, 0.0, -2.0, 1.0);
+    out.color = vec3f(0.0);
+    return out;
+  }
+  var p = mesh.point.xyz;
+  var n = mesh.face.xyz;
+  let wing = mesh.point.w;
+  if (wing != 0.0) {
+    let fold = w.pose.w * (0.7 + 0.6 * abs(wing)) * sign(wing);
+    p = turnZ(p, fold);
+    n = turnZ(n, fold);
+  }
+  p = turnY(turnX(turnZ(p, w.pose.z), w.pose.y), w.pose.x);
+  n = turnY(turnX(turnZ(n, w.pose.z), w.pose.y), w.pose.x);
+  let world = w.place.xyz + p * w.place.w;
+  out.position = project(world);
+  // Both faces lit alike: thin wings and stems are seen from either side.
+  let lit = select(n, -n, dot(n, view.eye.xyz - world) < 0.0);
+  out.color = shade(mesh.paint.rgb, lit, world);
+  return out;
 }
 `;
 
@@ -991,7 +1050,10 @@ fn cullProp(index: u32) {
   let range = length(rel.xz);
   let z = dot(rel, view.forward.xyz);
   let margin = radius * 2.1;
-  if (range > view.limits.x + radius || z < -radius
+  // Trees reach out to Distant trees (forward.w), past the object distance.
+  let tall = kind(p) == ${PROP.TREE}u || kind(p) == ${PROP.SNAG}u;
+  let reach = select(view.limits.x, max(view.limits.x, view.forward.w), tall && surfaceOf(p) == 0u);
+  if (range > reach + radius || z < -radius
     || abs(dot(rel, view.right.xyz)) > z / view.lens.x + margin
     || abs(dot(rel, view.up.xyz)) > z / view.lens.y + margin
     || radius * view.limits.z < max(z, 1.0) * 0.6) { return; }

@@ -1,6 +1,6 @@
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=roadside-14';
-import { noise } from './terrain-noise.js?v=roadside-14';
-import { riverPlans, riversInRegion } from './river-plan.js?v=roadside-14';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=roadside-15';
+import { noise } from './terrain-noise.js?v=roadside-15';
+import { riverPlans, riversInRegion } from './river-plan.js?v=roadside-15';
 
 export const BRIDGE_HALF_WIDTH = 5.8;
 const mix = (a, b, t) => a + (b - a) * t;
