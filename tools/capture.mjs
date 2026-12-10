@@ -55,6 +55,34 @@ const remote = tablet || brave;
 const DEVTOOLS_PORT = brave ? Number(args.cdp ?? 9224) : 9222;
 const adb = (...list) => execFileSync('adb', list, { encoding: 'utf8' });
 let remoteBrowser = null;
+// The tablet turns its screen off and locks after a few idle minutes (DevTools use does not
+// count as use), and Chrome then stops drawing the hidden page. Wake and unlock it (no PIN)
+// before each page and every 30 s while the tool runs.
+const wakeTablet = () => {
+  try {
+    adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
+    adb('shell', 'wm', 'dismiss-keyguard');
+  } catch (error) {
+    console.log(`Could not wake the tablet: ${error.message.split('\n')[0]}`);
+  }
+};
+let tabletAwake = null;
+if (tablet) {
+  wakeTablet();
+  tabletAwake = setInterval(wakeTablet, 30_000);
+  tabletAwake.unref();
+}
+// A connected browser's page must be on screen to draw; stop early with a reason if it is not.
+async function ensureVisible(page) {
+  if (!remote) return;
+  for (let tries = 0; tries < 5; tries++) {
+    if (await page.evaluate(() => document.visibilityState === 'visible')) return;
+    if (tablet) wakeTablet();
+    await page.bringToFront();
+    await page.waitForTimeout(2000);
+  }
+  throw Object.assign(new Error('the page stays hidden (screen locked or Chrome not in front), so it cannot draw; stopping'), { fatal: true });
+}
 
 function parseArgs(list) {
   const parsed = {};
@@ -197,7 +225,9 @@ async function openPage(port, view, errors) {
   // Workers and streaming keep the network busy, so do not wait for `load`.
   if (!remote) page.once('close', () => browser.close());
   try {
+    if (tablet) wakeTablet();
     await page.goto(`http://127.0.0.1:${port}/${view.page}/?${query}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await ensureVisible(page);
   } catch (error) {
     if (remote) await page.close(); else await browser.close();
     throw error;
@@ -216,6 +246,7 @@ async function settle(page, view) {
     return;
   }
   while (Date.now() < deadline) {
+    await ensureVisible(page);
     const hud = await hudLine(page);
     if (hud.includes('FPS') && !/loading|refining|paused/.test(hud)) return;
     await page.waitForTimeout(1000);
@@ -259,6 +290,7 @@ async function runSuite(port) {
   let result = null;
   while (!result && Date.now() < deadline) {
     await page.waitForTimeout(5000);
+    await ensureVisible(page);
     result = await page.evaluate(() => window.benchmarkSuiteResult ?? null);
     if (!result && Date.now() - started > 45_000
       && !(await page.evaluate(() => document.querySelector('dialog')?.open))) break;
@@ -332,6 +364,7 @@ try {
           await shoot(page, view, file);
           files[row][column] = file;
         } catch (error) {
+          if (error.fatal) throw error;
           errors.push(error.message);
         }
         await page?.close();
@@ -365,6 +398,7 @@ try {
     console.log(`Wrote ${out}/capture.json; no grid: ${error.message.split('\n')[0]}`);
   }
 } finally {
+  clearInterval(tabletAwake);
   if (remoteBrowser) {
     await remoteBrowser.close();
     if (tablet) adb('forward', '--remove', `tcp:${DEVTOOLS_PORT}`);
