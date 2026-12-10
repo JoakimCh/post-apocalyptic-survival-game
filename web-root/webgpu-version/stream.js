@@ -1,12 +1,19 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, sampleHeight } from './tiles.js?v=native-42-building-shells';
-import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked } from './collision.js?v=native-42-building-shells';
-import { RUIN_FLAG } from './prop-meshes.js?v=native-42-building-shells';
-import { RECORD_WORDS } from './prop-record.js?v=native-42-building-shells';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, sampleHeight } from './tiles.js?v=native-43-open-buildings';
+import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinBuilding } from './collision.js?v=native-43-open-buildings';
+import { RUIN_FLAG } from './prop-meshes.js?v=native-43-open-buildings';
+import { RECORD_WORDS } from './prop-record.js?v=native-43-open-buildings';
 
 const UPLOAD_BATCH = 4;
 // Half the finest tile, so a piece of a swept move never skips a tile.
 const MAX_SWEEP_PIECE = MIN_TILE / 2;
 const WALKER_RADIUS = 0.26;
+// The walker's body is tested at the knee and the eye; anything lower is a step to stand on.
+export const EYE_HEIGHT = 1.8;
+export const STEP_HEIGHT = 0.5;
+const KNEE_HEIGHT = STEP_HEIGHT + 0.05;
+// The open buildings are rechecked when the camera crosses a cell of this size.
+const ROOM_CELL = 4;
+const NO_ROOMS = Object.freeze({ key: '', ids: [], centres: [], props: new Float32Array(0), blockers: new Float32Array(0) });
 
 export class TerrainStream {
   constructor(renderer, seed, onFailure, workers = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)), ribbon = false, buildings = true) {
@@ -25,14 +32,23 @@ export class TerrainStream {
     this.queueIndex = 0;
     this.inboxLimit = Math.max(UPLOAD_BATCH, workers * 3);
     this.refinementUploads = 0;
+    // Buildings near the camera drawn and collided from their real parts (site-models.js).
+    this.rooms = NO_ROOMS;
+    this.roomCell = null;
+    this.roomRequest = 0;
+    this.roomsPending = false;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-42-building-shells', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-43-open-buildings', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
           slot.ready = true;
           slot.metadata = data;
           this.dispatch(slot, false);
+          return;
+        }
+        if (data.type === 'rooms') {
+          this.receiveRooms(data);
           return;
         }
         this.pending.delete(slot.key);
@@ -134,7 +150,32 @@ export class TerrainStream {
       this.dirty = this.inbox.length > 0;
     }
     for (const slot of this.workers) this.dispatch(slot, true);
+    this.requestRooms(view);
     return this.plan;
+  }
+
+  // Ask a worker which buildings to open whenever the camera enters a new cell. One request
+  // is in flight at a time; a cell crossed meanwhile is asked for when it returns.
+  requestRooms(view) {
+    const cell = [view.x, view.y, view.z].map(v => Math.floor(v / ROOM_CELL)).join('/');
+    if (this.roomsPending || cell === this.roomCell) return;
+    const slot = this.workers.find(entry => entry.ready);
+    if (!slot) return;
+    this.roomCell = cell;
+    this.roomsPending = true;
+    slot.worker.postMessage({ type: 'rooms', x: view.x, y: view.y, z: view.z, request: ++this.roomRequest });
+  }
+
+  receiveRooms(data) {
+    this.roomsPending = false;
+    if (data.error) {
+      // Ask again on the next cell rather than retrying a failing spot every frame.
+      console.warn(`Opening buildings failed: ${data.error}`);
+      return;
+    }
+    if (data.key === this.rooms.key) return;
+    this.rooms = data;
+    this.renderer.setRooms?.(data);
   }
 
   dispatch(slot, allowPrefetch) {
@@ -160,7 +201,7 @@ export class TerrainStream {
     return found ? sampleHeight(found, x, z) : null;
   }
 
-  // The walker stops at ruins and at the buildings' solid boxes.
+  // The walker stops at ruins and at solid boxes between knee and eye height. `y` is the eye.
   canWalk(x, z, y) {
     const tile = this.tileAt(x, z);
     if (!tile) return false;
@@ -170,13 +211,35 @@ export class TerrainStream {
       if (Math.abs(x - props[i]) < props[i + 4] + WALKER_RADIUS
         && Math.abs(z - props[i + 2]) < props[i + 5] + WALKER_RADIUS) return false;
     }
-    return !pointBlocked(tile.blockers, x, y, z, WALKER_RADIUS);
+    const { ids, blockers } = this.rooms;
+    const knee = y - EYE_HEIGHT + KNEE_HEIGHT;
+    for (const at of [knee, y]) {
+      if (pointBlocked(tile.blockers, x, at, z, WALKER_RADIUS, ids)) return false;
+      if (pointBlocked(blockers, x, at, z, WALKER_RADIUS)) return false;
+    }
+    return true;
+  }
+
+  // The floor under (x, z) for someone standing at `foot`: a floor, stair or step that is at
+  // most a step above the feet, or the terrain. Inside a building the terrain is ignored: a
+  // slope or a coarse tile can rise above the floor where the foundation is cut into a hill.
+  floorAt(x, z, foot, ground) {
+    const tile = this.tileAt(x, z);
+    const limit = foot + STEP_HEIGHT;
+    const { ids, blockers } = this.rooms;
+    const indoors = tile?.blockers?.length ? withinBuilding(tile.blockers, x, z) : false;
+    const floor = Math.max(indoors ? -Infinity : ground,
+      tile?.blockers?.length ? supportBelow(tile.blockers, x, z, limit, ids) : -Infinity,
+      supportBelow(blockers, x, z, limit));
+    return floor === -Infinity ? ground : floor;
   }
 
   // Whether a sphere can move from a to b without touching a building. Mountains are not
   // blockers: the camera is held above the terrain after each move. A long move (a frame
   // hitch) is split so that each piece starts or ends in every tile it can touch.
   pathClear(ax, ay, az, bx, by, bz, radius = OCCUPANT_RADIUS) {
+    const { ids, blockers } = this.rooms;
+    if (blockers.length && segmentBlocked(blockers, ax, ay, az, bx, by, bz, radius)) return false;
     const pieces = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / MAX_SWEEP_PIECE));
     for (let k = 0; k < pieces; k++) {
       const t0 = k / pieces;
@@ -186,7 +249,7 @@ export class TerrainStream {
       const first = this.tileAt(x0, z0);
       const last = this.tileAt(x1, z1);
       for (const tile of first === last ? [first] : [first, last]) {
-        if (tile?.blockers?.length && segmentBlocked(tile.blockers, x0, y0, z0, x1, y1, z1, radius)) return false;
+        if (tile?.blockers?.length && segmentBlocked(tile.blockers, x0, y0, z0, x1, y1, z1, radius, ids)) return false;
       }
     }
     return true;

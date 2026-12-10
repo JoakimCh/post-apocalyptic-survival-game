@@ -1,4 +1,4 @@
-import { ROOT, sampleHeight, tile } from './tiles.js?v=native-42-building-shells';
+import { ROOT, sampleHeight, tile } from './tiles.js?v=native-43-open-buildings';
 
 export const MORPH_SECONDS = 0.25;
 

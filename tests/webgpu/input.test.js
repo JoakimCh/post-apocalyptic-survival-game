@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { touchFlightMultiplier } from '../../web-root/webgpu-version/input.js';
+import { flightSpeed } from '../../web-root/webgpu-version/input.js';
 
-test('touch cruise boosts gradually above the ground and tops out at four times speed', () => {
-  assert.equal(touchFlightMultiplier(-20), 1);
-  assert.equal(touchFlightMultiplier(60), 1);
-  assert.equal(touchFlightMultiplier(430), 2.5);
-  assert.equal(touchFlightMultiplier(800), 4);
-  assert.equal(touchFlightMultiplier(5000), 4);
+test('flight is slow near the floor and speeds up with height', () => {
+  assert.equal(flightSpeed(-20), 4);
+  assert.equal(flightSpeed(0), 4);
+  assert.ok(flightSpeed(2) < 6, 'about walking pace through a doorway');
+  assert.equal(flightSpeed(100), 64);
+  assert.ok(flightSpeed(400) > 140);
+  assert.equal(flightSpeed(5000), 250);
+  for (let h = 0; h < 1000; h += 10) assert.ok(flightSpeed(h + 10) >= flightSpeed(h));
 });

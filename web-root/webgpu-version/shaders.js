@@ -1,9 +1,9 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-42-building-shells';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-42-building-shells';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-42-building-shells';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-42-building-shells';
-import { SURFACE_BITS } from './prop-record.js?v=native-42-building-shells';
-import { buildingShading } from './building-shading.js?v=native-42-building-shells';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-43-open-buildings';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-43-open-buildings';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-43-open-buildings';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-43-open-buildings';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-43-open-buildings';
+import { buildingShading } from './building-shading.js?v=native-43-open-buildings';
 
 const camera = /* wgsl */ `
 struct View {
@@ -18,6 +18,8 @@ struct View {
   quality: vec4f,
   mountainWindow: vec4f,
   surfaceQuality: vec4f,
+  // Centres (x, z) of the buildings drawn from their real parts (renderer.js setRooms).
+  opened: array<vec4f, 2>,
 }
 @group(0) @binding(0) var<uniform> view: View;
 fn project(world: vec3f) -> vec4f {
@@ -696,8 +698,19 @@ export const propsCull = camera + propData + /* wgsl */ `
 struct Draw { vertices: u32, instances: atomic<u32>, firstVertex: u32, firstInstance: u32 }
 @group(1) @binding(2) var<storage, read_write> draw: array<Draw>;
 @group(1) @binding(3) var<storage, read> propPages: array<vec2u>;
+// An open building's facade shell and gable give way to its real parts.
+fn openedShell(p: Prop) -> bool {
+  let surface = surfaceOf(p);
+  if (surface != ${SURFACE.FACADE}u && surface != ${SURFACE.GABLE}u) { return false; }
+  for (var i = 0u; i < 2u; i++) {
+    let o = view.opened[i];
+    if (all(abs(p.root.xz - o.xy) < vec2f(0.01)) || all(abs(p.root.xz - o.zw) < vec2f(0.01))) { return true; }
+  }
+  return false;
+}
 fn cullProp(index: u32) {
   let p = props[index];
+  if (openedShell(p)) { return; }
   let center = p.root.xyz + vec3f(0, p.root.w * 0.5, 0);
   let rel = center - view.eye.xyz;
   let radius = length(vec3f(p.shape.x, p.root.w * 0.5, p.shape.y));

@@ -1,17 +1,17 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-42-building-shells';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-42-building-shells';
-import { RefinementMotion } from './refinement-motion.js?v=native-42-building-shells';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-42-building-shells';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-42-building-shells';
-import { TerrainMorph } from './terrain-morph.js?v=native-42-building-shells';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-42-building-shells';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-42-building-shells';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-42-building-shells';
-import { TerrainStream } from './stream.js?v=native-42-building-shells';
-import { HorizonStream } from './horizon.js?v=native-42-building-shells';
-import { setupInput, touchFlightMultiplier } from './input.js?v=native-42-building-shells';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-43-open-buildings';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-43-open-buildings';
+import { RefinementMotion } from './refinement-motion.js?v=native-43-open-buildings';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-43-open-buildings';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-43-open-buildings';
+import { TerrainMorph } from './terrain-morph.js?v=native-43-open-buildings';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-43-open-buildings';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-43-open-buildings';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-43-open-buildings';
+import { EYE_HEIGHT, STEP_HEIGHT, TerrainStream } from './stream.js?v=native-43-open-buildings';
+import { HorizonStream } from './horizon.js?v=native-43-open-buildings';
+import { flightSpeed, setupInput } from './input.js?v=native-43-open-buildings';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-2';
-import { gpuTimingReport } from './gpu-fence.js?v=native-42-building-shells';
+import { gpuTimingReport } from './gpu-fence.js?v=native-43-open-buildings';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -291,7 +291,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-42-building-shells', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-43-open-buildings', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -355,11 +355,13 @@ try {
       if (moveInput.toggle) toggleWalk();
       view.yaw -= moveInput.lookX * 0.004 + moveInput.padX * dt * 2.2;
       view.pitch = Math.max(-1.45, Math.min(1.45, view.pitch - moveInput.lookY * 0.004 - moveInput.padY * dt * 2));
-      const speed = (flying ? (moveInput.fast ? 210 : 62) : (moveInput.fast ? 9 : 5)) * dt;
-      const length = Math.max(1, Math.hypot(moveInput.x, moveInput.z));
-      const boost = flying && flightGround !== null ? touchFlightMultiplier(view.y - flightGround) - 1 : 0;
-      const dx = moveInput.x + moveInput.touchX * boost;
-      const dz = moveInput.z + moveInput.touchZ * boost;
+      // Flying slows down near the floor under the camera (terrain, a roof or a storey), so
+      // doorways and rooms are easy to reach, and speeds up with height.
+      const floor = flightGround === null ? null : stream.floorAt(view.x, view.z, view.y - STEP_HEIGHT, flightGround);
+      const flyingSpeed = flightSpeed(floor === null ? 100 : view.y - floor) * (moveInput.fast ? 3 : 1);
+      const speed = (flying ? flyingSpeed : (moveInput.fast ? 9 : 5)) * dt;
+      const { x: dx, z: dz } = moveInput;
+      const length = Math.max(1, Math.hypot(dx, dz));
       const basis = cameraBasis(view.yaw, 0);
       const nextX = view.x + (basis.right[0] * dx - basis.forward[0] * dz) * speed / length;
       const nextZ = view.z + (basis.right[2] * dx - basis.forward[2] * dz) * speed / length;
@@ -406,11 +408,12 @@ try {
           view.y = Math.max(view.y, ground + capture.route.clearance);
         }
       } else if (!capture) {
-        if (!reachedGround) view.y = ground + (flying ? 48 : 1.8);
-        if (!flying) view.y = ground + 1.8;
-        else view.y = Math.max(view.y, ground + 1.8);
+        if (!reachedGround) view.y = ground + (flying ? 48 : EYE_HEIGHT);
+        // The walker stands on the terrain or on a floor, stair or step within reach of its feet.
+        const floor = stream.floorAt(view.x, view.z, view.y - EYE_HEIGHT, ground);
+        view.y = flying ? Math.max(view.y, floor + EYE_HEIGHT) : floor + EYE_HEIGHT;
       } else if (!reachedGround) {
-        view.y = ground + (flying ? 48 : 1.8);
+        view.y = ground + (flying ? 48 : EYE_HEIGHT);
         capture.previous.y = view.y;
       }
       reachedGround = true;

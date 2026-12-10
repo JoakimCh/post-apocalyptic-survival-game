@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blockersInTile, pointBlocked, pushBlocker, segmentBlocked } from '../../web-root/webgpu-version/collision.js';
+import { BLOCKER_WORDS, blockersInTile, pointBlocked, pushBlocker, segmentBlocked, supportBelow } from '../../web-root/webgpu-version/collision.js';
 
 // The prop vertex shader's transform: yaw with mat2x2(c, s, -s, c), then up from the base.
 function shaderPoint([x, y, z, , , , yaw], local) {
@@ -40,6 +40,26 @@ test('a rotated box reaches every tile it overlaps', () => {
   const wall = [];
   // 20 m long, turned 90 degrees: it runs along x across the tile border at x = 64.
   pushBlocker(wall, 60, 0, 30, 3, 0.11, 10, Math.PI / 2);
-  assert.equal(blockersInTile(wall, { x: 64, z: 0, size: 64 }).length, 8);
+  assert.equal(blockersInTile(wall, { x: 64, z: 0, size: 64 }).length, BLOCKER_WORDS);
   assert.equal(blockersInTile(wall, { x: 128, z: 0, size: 64 }).length, 0);
+});
+
+test('an open building skips its stand-in box, and floors and ramps carry a walker', () => {
+  const boxes = [];
+  pushBlocker(boxes, 0, 0, 0, 6, 4, 4, 0.3, 0, 77);
+  assert.equal(pointBlocked(boxes, 0, 2, 0), true);
+  assert.equal(pointBlocked(boxes, 0, 2, 0, 0.3, [77]), false);
+  const floor = [];
+  pushBlocker(floor, 0, -0.18, 0, 0.18, 3, 3, 0.4);
+  assert.ok(Math.abs(supportBelow(floor, 1, 1, 0.5)) < 1e-9);
+  assert.equal(supportBelow(floor, 1, 1, -0.5), -Infinity, 'out of reach below the feet');
+  assert.equal(supportBelow(floor, 5, 5, 0.5), -Infinity, 'beside it');
+  // A ramp pitched like the stairs: its -z end is low and its +z end high.
+  const ramp = [];
+  const pitch = -Math.atan2(2.8, 5);
+  pushBlocker(ramp, 0, 1.4 - 0.09, 0, 0.18, 1, Math.hypot(5, 2.8) / 2, 0, pitch);
+  const low = supportBelow(ramp, 0, -2, 4);
+  const high = supportBelow(ramp, 0, 2, 4);
+  assert.ok(low < high);
+  assert.ok(Math.abs(high - low - 4 * 2.8 / 5) < 0.01, 'climbs at the stairs\' slope');
 });

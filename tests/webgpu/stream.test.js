@@ -51,7 +51,8 @@ test('a finished worker takes another coverage request before the next frame, wi
   stream.update(camera, 3072, terrainLodDistances(0.57));
   const unique = new Set();
   for (let i = 0; i < stream.inboxLimit; i++) {
-    const { tile: request } = worker.sent.at(-1);
+    // The camera also asks which buildings to open; only tile requests count here.
+    const { tile: request } = worker.sent.filter(message => message.type === 'tile').at(-1);
     assert.equal(request.phase, 'coverage');
     assert.ok(!unique.has(request.key));
     unique.add(request.key);
@@ -59,5 +60,5 @@ test('a finished worker takes another coverage request before the next frame, wi
   }
   assert.equal(stream.inbox.length, stream.inboxLimit);
   assert.equal(stream.pending.size, 0);
-  assert.equal(worker.sent.length, stream.inboxLimit + 1);
+  assert.equal(worker.sent.filter(message => message.type === 'tile').length, stream.inboxLimit);
 });

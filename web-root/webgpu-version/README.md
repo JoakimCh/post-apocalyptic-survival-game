@@ -13,6 +13,8 @@ Each building is a handful of instances in the existing prop batch instead of hu
 - **Signs** painted from a small 5×7 font on the original faces (`FUEL`, `MOTEL`, …).
 - Within 256 m tiles, the parts that stand outside the walls: the fuel canopy, pumps and posts, roof pieces, aerials and the roadside marker.
 
+**Going inside.** The four nearest buildings within 28 m are opened: the worker builds them from the original's full part list (walls around every opening, floors, stairs, frames, furniture) into one extra resident prop group, and the cull drops their facade shells and gables in the same frame. Window glass is left out so you can look through a building and out the other side. Opened buildings collide with their real walls, so the flying camera fits through doors and windows, and the walker stands on floors, steps and stair ramps (`collision.js` `supportBelow`) and is stopped between knee and eye height. Inside a building's footprint the terrain no longer lifts the camera. A city street with four open buildings adds up to about 3,900 instances.
+
 Building records share one layout (`prop-record.js`): 12 words from the worker, 16 on the GPU. Palette colours are squared there because the renderer stores linear colour. The flying camera and the walker stop at oriented, pitched blocker boxes (`collision.js`): the building body, the solid outer parts and the forecourt. Add `buildings=0` to the query for a baseline without buildings (`shop=0` still works).
 
 It uses the same Mosaic seed and terrain generator as the main game, with its own
@@ -22,9 +24,10 @@ terrain stream, controls, render pipelines, and qualitative art choices.
   views. **Explore → Graphics** has distance sliders, render settings, and
   benchmarks. The browser saves changes to graphics settings. Settings
   specified in a shared view take precedence when you open that link.
-  Fly or walk with keyboard, touch, or gamepad. The touch stick keeps the
-  usual speed near the ground and gradually reaches four times that speed
-  at 800 m above it. The walker follows the rendered terrain and stops at simplified ruin footprints.
+  Fly or walk with keyboard, touch, or gamepad. Flying speed follows the
+  height above the floor under the camera: 4 m/s at the floor (walking pace,
+  for doorways and rooms), 64 m/s at 100 m and 250 m/s from about 800 m. Fast
+  triples it. The walker follows the terrain and building floors and stairs.
 - **Benchmark flight** defaults to **River valley flight v1**, a 12-second,
   2.56 km run heading west over the river valley at a fixed altitude on seed
   20261201. **Mosaic flight v1** is available from the route selector for

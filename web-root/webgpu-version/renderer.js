@@ -1,20 +1,25 @@
-import { createRenderTimer } from './render-timer.js?v=native-42-building-shells';
-import { createGpuFence } from './gpu-fence.js?v=native-42-building-shells';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-42-building-shells';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-42-building-shells';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-42-building-shells';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-42-building-shells';
-import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-42-building-shells';
-import { patternLevels } from './surface-data.js?v=native-42-building-shells';
-import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-42-building-shells';
-import { recordCount } from './prop-record.js?v=native-42-building-shells';
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-42-building-shells';
+import { createRenderTimer } from './render-timer.js?v=native-43-open-buildings';
+import { createGpuFence } from './gpu-fence.js?v=native-43-open-buildings';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-43-open-buildings';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-43-open-buildings';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-43-open-buildings';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-43-open-buildings';
+import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-43-open-buildings';
+import { patternLevels } from './surface-data.js?v=native-43-open-buildings';
+import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-43-open-buildings';
+import { recordCount } from './prop-record.js?v=native-43-open-buildings';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-43-open-buildings';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
 const INITIAL_RESIDENT_PAGES = 2 * PROP_LIMIT / PROP_PAGE_SIZE;
 const DRAW_BYTES = 16;
-const VIEW_WORDS = 44;
+// The last two vec4s hold the centres (x, z) of the open buildings, whose shells the cull skips.
+const VIEW_WORDS = 52;
+const OPENED_WORDS = 44;
+const OPENED_SLOTS = 4;
+// The open buildings' parts are one extra prop "tile", kept resident under this key.
+const ROOM_LAYER = -1;
 
 export function cameraBasis(yaw, pitch) {
   const sin = Math.sin(yaw);
@@ -313,6 +318,18 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   let visibilityStamp;
   let width = 0;
   let height = 0;
+  let roomTile = null;
+  const opened = new Float32Array(OPENED_SLOTS * 2).fill(1e9);
+
+  // Swap in a new set of open buildings: their parts, and the shells the cull leaves out.
+  // Both change in the same frame, so a building is never drawn twice or not at all.
+  function setRooms({ key, props, centres }) {
+    if (residency.release(ROOM_LAYER) && usingResident) propStamp = undefined;
+    roomTile = props.length ? { key: 'rooms/' + key, layer: ROOM_LAYER, props, x: 0, z: 0, size: 0 } : null;
+    opened.fill(1e9);
+    opened.set(centres.slice(0, OPENED_SLOTS * 2));
+    propStamp = undefined;
+  }
 
   function uploadTile(layer, data, material) {
     if (residency.release(layer) && usingResident) propStamp = undefined;
@@ -339,6 +356,8 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   function stageProps(shown, camera, objects, mode) {
     const candidates = objects > 0 ? shown.filter(t => t.props.length && (t.size <= 256 || objects > 1024)
       && distanceToTile(camera.x, camera.z, t) <= objects + 96) : [];
+    // The open buildings come first, so the prop budget never drops the room you stand in.
+    if (roomTile && objects > 0) candidates.unshift(roomTile);
     const keys = candidates.map(t => t.key + ':' + t.layer);
     const propsInRange = candidates.reduce((count, tile) => count + recordCount(tile.props), 0);
     // Above the cap, nearest-first order determines which tiles contribute.
@@ -426,6 +445,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     frame.set([options.groundTexture, propDetail, options.distance, mountainWindow?.distance ?? 0], 32);
     if (hasHorizon) frame.set(horizonWindowUniforms(mountainWindow), 36);
     frame[40] = options.roadDetail;
+    frame.set(opened, OPENED_WORDS);
     device.queue.writeBuffer(uniforms, 0, frame);
 
     const terrainStarted = performance.now();
@@ -542,7 +562,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       terrainInstanceBytes, terrainEdgeCacheRebuilds: terrainSubmission.edgeCacheRebuilds, propStorageMode, propDataBytes, propPageBytes, drawCommands: 1 + Number(shading.near > 0) + Number(shading.far > 0) + propDraws + Number(hasHorizon) + Number(riverVertices > 0) };
   }
 
-  return { uploadTile, uploadHorizon, uploadRiver, render, timestampQuery, adapterMode: core ? 'core adapter' : 'compatibility adapter',
+  return { uploadTile, uploadHorizon, uploadRiver, setRooms, render, timestampQuery, adapterMode: core ? 'core adapter' : 'compatibility adapter',
     gpuFenceReason: () => gpuFence.reason, timestampError: () => renderTimer?.failure ?? null,
     dispose: () => device.destroy() };
 }

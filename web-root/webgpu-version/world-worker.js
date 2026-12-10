@@ -1,13 +1,13 @@
-import { blockersInTile } from './collision.js?v=native-42-building-shells';
-import { buildingBlockers, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-42-building-shells';
-import { pushPlant } from './prop-record.js?v=native-42-building-shells';
+import { blockersInTile } from './collision.js?v=native-43-open-buildings';
+import { buildingBlockers, buildingId, buildingProps, buildingsNear, buildingsToOpen, DETAIL_TILE, interiorBlockers, interiorProps } from './site-models.js?v=native-43-open-buildings';
+import { pushPlant } from './prop-record.js?v=native-43-open-buildings';
 import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-2';
 import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-2';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-42-building-shells';
-import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-42-building-shells';
-import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-42-building-shells';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-43-open-buildings';
+import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-43-open-buildings';
+import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-43-open-buildings';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-42-building-shells';
+import { inRibbonWindow } from './river-ribbon.js?v=native-43-open-buildings';
 
 let seed;
 let ribbon;
@@ -42,6 +42,25 @@ function siteContent(tile) {
   const reach = 40;
   for (const entry of buildingsNear(world, seed, tile, reach)) buildingBlockers(blockers, entry, seed, world);
   return { props, blockers: blockersInTile(blockers, tile) };
+}
+
+// The buildings open around the camera, with their inner parts and colliders. `key` names
+// the set, so the main thread can skip an unchanged answer.
+function openRooms({ x, y, z, request }) {
+  const entries = buildings ? buildingsToOpen(world, seed, x, y, z) : [];
+  const ids = entries.map(entry => buildingId(entry.center));
+  const key = ids.slice().sort((a, b) => a - b).join(',');
+  const props = [];
+  const blockers = [];
+  for (const entry of entries) {
+    interiorProps(props, entry);
+    interiorBlockers(blockers, entry);
+  }
+  const centres = entries.flatMap(entry => [entry.center.x, entry.center.z]);
+  const propData = Float32Array.from(props);
+  const blockerData = Float32Array.from(blockers);
+  self.postMessage({ type: 'rooms', request, key, ids, centres, props: propData, blockers: blockerData },
+    [propData.buffer, blockerData.buffer]);
 }
 
 function detail(tile, output) {
@@ -225,6 +244,12 @@ self.onmessage = ({ data }) => {
       city: city && { x: city.x, z: city.z, name: city.name },
       from: worldAtRegion(1.05, 2.7, seed), to: worldAtRegion(1.05, 0.48, seed),
     });
+  } else if (data.type === 'rooms') {
+    try {
+      openRooms(data);
+    } catch (error) {
+      self.postMessage({ type: 'rooms', request: data.request, error: error.message });
+    }
   } else {
     try {
       build(data.tile);
