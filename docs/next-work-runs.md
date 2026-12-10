@@ -10,7 +10,7 @@ This is the starting point for a new chat about the game. Each run is a focused 
 
 ## Current baseline
 
-The first native roadside shop shares the original site's placement, structural parts, and color palette. Coarser tiles show one silhouette box. Tiles of 128 m and finer show the shop's visible axis-aligned parts through the existing resident prop batches. The native prototype has flat colors and no shop collision. Add `shop=0` for the same scene without the shop.
+The first native roadside shop shares the original site's placement, structural parts, and color palette. Coarser tiles show one silhouette box. Tiles of 128 m and finer show the shop's visible axis-aligned parts through the existing resident prop batches. The native prototype has flat colors. The flying camera stops on the fuel stop's solid boxes. Add `shop=0` for the same scene without the shop.
 
 Four stationary runs on the Lenovo Tab M9, with one Brave tab at 1072 × 456, put both settings at 58.4–58.5 FPS and 17.2–17.3 ms p95 frame time. Both peaked at nine draws. Enabling the shop increased peak prop candidates from 852 to 1,075. The resident prop buffers uploaded zero bytes during the measured intervals. These are settled-view measurements. The cost of first arriving at the shop and refining its tile is still open.
 
@@ -30,9 +30,9 @@ Create a repeatable route that starts with the shop outside its detailed tile ra
 
 ## 2. Improve the shop where the comparison shows a gap
 
-Use matched screenshots from the road and near the entrance. Try one visual improvement at a time. The flat canopy, posts and pumps are now resident boxes, so the fuel stop reads from the road without a new shader. Brick walls use the original 0.25 m by 0.08 m courses in that same draw. The torn roof's pitched joists and the bent aerial now tilt in that batch too. The rooftop board and roadside marker paint FUEL on the original faces. Shop collision remains.
+Use matched screenshots from the road and near the entrance. Try one visual improvement at a time. The flat canopy, posts and pumps are now resident boxes, so the fuel stop reads from the road without a new shader. Brick walls use the original 0.25 m by 0.08 m courses in that same draw. The torn roof's pitched joists and the bent aerial now tilt in that batch too. The rooftop board and roadside marker paint FUEL on the original faces. The flying camera now stops on the fuel stop's shared solid boxes, and the doorway stays open. The walker is unchanged.
 
-Reuse the original plans and palette. Keep instance packing and shading native. Try a small repeatable material pattern or a few additional resident instances before expanding the pipeline. Check the same stationary view and approach route after each change. Add shared collision shapes when the native walking experience needs them, with an explicit check that the doorway stays usable.
+Reuse the original plans and palette. Keep instance packing and shading native. Try a small repeatable material pattern or a few additional resident instances before expanding the pipeline. Check the same stationary view and approach route after each change. The fuel stop's shared boxes already stop the flying camera, with the doorway left open. A later object can use that same test.
 
 ## 3. Share time of day to make comparisons easier
 
