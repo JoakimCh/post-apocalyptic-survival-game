@@ -1,32 +1,36 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-79-map';
-import { Wildlife } from './wildlife.js?v=native-79-map';
-import { WaterLayer } from './water.js?v=native-79-map';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-79-map';
-import { loadWorldPlan } from './railway.js?v=native-79-map';
-import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-20';
-import { createCarWorld } from './car-world.js?v=native-79-map';
-import { carRecords, rotate } from './car-model.js?v=native-79-map';
-import { createCarEffects } from './car-effects.js?v=native-79-map';
-import { createCarAudio } from '../shared/car-audio.js?v=roadside-20';
-import { dogRecords, survivorRecords } from './figures.js?v=native-79-map';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-79-map';
-import { RefinementMotion } from './refinement-motion.js?v=native-79-map';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-79-map';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-79-map';
-import { TerrainMorph } from './terrain-morph.js?v=native-79-map';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-79-map';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-79-map';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-79-map';
-import { TerrainStream } from './stream.js?v=native-79-map';
-import { HorizonStream } from './horizon.js?v=native-79-map';
-import { setupInput } from './input.js?v=native-79-map';
-import { BuildingInteriors } from './building-interiors.js?v=native-79-map';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-79-map';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-20';
-import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-20';
-import { createWorldMap } from '../shared/world-map.js?v=roadside-20';
-import { gpuTimingReport } from './gpu-fence.js?v=native-79-map';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-79-map';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-80-controls';
+import { Wildlife } from './wildlife.js?v=native-80-controls';
+import { WaterLayer } from './water.js?v=native-80-controls';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-80-controls';
+import { loadWorldPlan } from './railway.js?v=native-80-controls';
+import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-21';
+import { createCarWorld } from './car-world.js?v=native-80-controls';
+import { carRecords, rotate } from './car-model.js?v=native-80-controls';
+import { createCarEffects } from './car-effects.js?v=native-80-controls';
+import { createCarAudio } from '../shared/car-audio.js?v=roadside-21';
+import { dogRecords, survivorRecords } from './figures.js?v=native-80-controls';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-80-controls';
+import { RefinementMotion } from './refinement-motion.js?v=native-80-controls';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-80-controls';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-80-controls';
+import { TerrainMorph } from './terrain-morph.js?v=native-80-controls';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-80-controls';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-80-controls';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-80-controls';
+import { TerrainStream } from './stream.js?v=native-80-controls';
+import { HorizonStream } from './horizon.js?v=native-80-controls';
+import { setupInput } from './input.js?v=native-80-controls';
+import { BuildingInteriors } from './building-interiors.js?v=native-80-controls';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-80-controls';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-21';
+import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-21';
+import { createWorldMap } from '../shared/world-map.js?v=roadside-21';
+import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-21';
+import { createKeyboardMenu } from '../shared/keyboard-menu.js?v=roadside-21';
+import { createGamepadMapper } from '../shared/gamepad-mapping.js?v=roadside-21';
+import { createGamepadMenu } from '../shared/gamepad-menu.js?v=roadside-21';
+import { gpuTimingReport } from './gpu-fence.js?v=native-80-controls';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-80-controls';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -203,10 +207,12 @@ const optionValue = id => numericOptions.has(id) ? Number(controlValue(id)) : co
 const options = {};
 let wildlife = null;
 let worldMap = null;
+// While the map is open its own keys apply; M (or the bound map key) closes it again.
 addEventListener('keydown', event => {
-  if (event.code !== 'KeyM' || event.repeat || event.target.matches('input, select, textarea')) return;
-  if (!worldMap || $('result').open) return;
+  if (!worldMap?.open || event.repeat || event.target.matches('input, select, textarea')) return;
+  if (keyBindings.action(event.code) !== 'map') return;
   event.preventDefault();
+  event.stopImmediatePropagation();
   worldMap.toggle();
 });
 function syncControls() {
@@ -258,7 +264,14 @@ for (const id of graphics) {
 }
 
 const refinementMotion = new RefinementMotion();
-const pollInput = setupInput(canvas, $('stick'), $('rise'), $('sink'));
+// Keys and controller layouts, as in the original (shared/key-bindings.js, gamepad-mapping.js),
+// set in the menu's Keyboard and Controller tabs.
+const keyBindings = createKeyBindings();
+const gamepadMapper = createGamepadMapper();
+const pollInput = setupInput(canvas, $('stick'), $('rise'), $('sink'), { bindings: keyBindings, mapper: gamepadMapper });
+createKeyboardMenu({ panel: $('panel-keyboard'), keys: keyBindings, isVisible: () => $('menu').open && !$('panel-keyboard').hidden });
+createGamepadMenu({ panel: $('panel-controller'), mapper: gamepadMapper, pausePad: pollInput.pausePad,
+  isVisible: () => $('menu').open && !$('panel-controller').hidden });
 // `mode=walk` in the link starts on foot, behind the survivor.
 let flying = params.get('mode') !== 'walk';
 let flightGround = null;
@@ -668,7 +681,7 @@ try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-79-map', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-80-controls', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -744,7 +757,15 @@ try {
     if (body && !capture) Object.assign(view, body);
     body = null;
     const beforeX = view.x, beforeZ = view.z;
-    const moveInput = pollInput();
+    let moveInput = pollInput();
+    // The map takes the controller while it is open (pan, zoom, centre; Back or B closes it).
+    if (worldMap && !capture && (moveInput.map || (worldMap.open && moveInput.pad.mapBack))) worldMap.toggle();
+    // In the car the pad's Y is the handbrake, as in the original, not fly or walk.
+    if (driving && moveInput.pad.flyToggle) moveInput = { ...moveInput, toggle: false };
+    if (worldMap?.open) {
+      worldMap.gamepad(moveInput.pad, dt);
+      moveInput = { ...moveInput, x: 0, z: 0, y: 0, padX: 0, padY: 0, toggle: false, car: false };
+    }
     if (capture?.kind === 'flight') {
       const pose = capture.route.sample(capture.run?.progress(now) ?? 0);
       view.x = pose.x;

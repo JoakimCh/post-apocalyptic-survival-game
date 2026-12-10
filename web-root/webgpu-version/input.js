@@ -1,21 +1,35 @@
-export function setupInput(canvas, stick, rise, sink) {
+import { createGamepadControls } from '../shared/gamepad-controls.js?v=roadside-21';
+
+// Keyboard, mouse, touch and controller. Keys are read as actions through the player's bindings
+// (`bindings`, shared/key-bindings.js, set in the menu's Keyboard tab); controllers through the
+// original's controls (shared/gamepad-controls.js) and the player's layout (`mapper`,
+// shared/gamepad-mapping.js, set in the Controller tab).
+export function setupInput(canvas, stick, rise, sink, { bindings, mapper = null } = {}) {
   const keys = new Set();
+  // One-shot actions pressed since the last poll: a quick tap can start and end between frames.
+  const tapped = new Set();
   const look = { x: 0, y: 0 };
   let currentLook;
   let currentStick;
   let sx = 0;
   let sz = 0;
   let vertical = 0;
+  let padPaused = false;
+  const readPad = createGamepadControls(mapper);
   const focus = () => canvas.focus({ preventScroll: true });
 
   addEventListener('keydown', event => {
     if (event.target.matches('input, select, textarea, button, summary') || document.querySelector('dialog[open]')) return;
-    if (['KeyW','KeyA','KeyS','KeyD','Space','ControlLeft','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyF','KeyC'].includes(event.code)) {
-      event.preventDefault();
-      keys.add(event.code);
-    }
+    const action = bindings?.action(event.code);
+    if (!action) return;
+    event.preventDefault();
+    keys.add(action);
+    if (!event.repeat) tapped.add(action);
   });
-  addEventListener('keyup', event => keys.delete(event.code));
+  addEventListener('keyup', event => {
+    const action = bindings?.action(event.code);
+    if (action) keys.delete(action);
+  });
   addEventListener('blur', () => { keys.clear(); vertical = 0; sx = sz = 0; });
 
   canvas.addEventListener('pointerdown', event => {
@@ -69,27 +83,27 @@ export function setupInput(canvas, stick, rise, sink) {
     button.addEventListener('lostpointercapture', () => { if (vertical === direction) vertical = 0; });
   }
 
-  let previousToggle = false;
-  let previousCar = false;
-  const axis = value => Math.abs(value ?? 0) > 0.16 ? value : 0;
-  const press = key => Number(keys.has(key));
-  return () => {
-    const pad = navigator.getGamepads?.().find(p => p?.connected);
-    const toggleKey = Boolean(press('KeyF') || pad?.buttons[3]?.pressed);
-    const carKey = Boolean(press('KeyC') || pad?.buttons[2]?.pressed);
+  const pressedOnce = id => tapped.has(id);
+  const held = id => Number(keys.has(id));
+  const poll = () => {
+    const pad = readPad(navigator.getGamepads?.() ?? [], !padPaused);
     const result = {
-      x: sx + press('KeyD') + press('ArrowRight') - press('KeyA') - press('ArrowLeft') + axis(pad?.axes[0]),
-      z: sz + press('KeyS') + press('ArrowDown') - press('KeyW') - press('ArrowUp') + axis(pad?.axes[1]),
-      y: vertical + press('Space') - press('ControlLeft') + Number(Boolean(pad?.buttons[7]?.pressed)) - Number(Boolean(pad?.buttons[6]?.pressed)),
-      lookX: look.x, lookY: look.y, padX: axis(pad?.axes[2]), padY: axis(pad?.axes[3]),
-      fast: Boolean(press('ShiftLeft') || press('ShiftRight') || pad?.buttons[10]?.pressed),
-      toggle: toggleKey && !previousToggle,
-      car: carKey && !previousCar,
-      handbrake: Boolean(press('Space') || pad?.buttons[1]?.pressed),
+      x: sx + held('right') - held('left') + pad.moveX,
+      z: sz + held('back') - held('forward') + pad.moveZ,
+      y: vertical + held('flyUp') + held('jump') - held('flyDown') + pad.climb,
+      lookX: look.x, lookY: look.y, padX: pad.lookX, padY: pad.lookY,
+      fast: Boolean(held('run') || pad.fast),
+      toggle: pressedOnce('flight') || pad.flyToggle,
+      car: pressedOnce('interact') || pressedOnce('summon') || pad.interact || pad.summon,
+      map: pressedOnce('map') || pad.toggleMap,
+      handbrake: Boolean(held('jump') || pad.handbrake),
+      pad,
     };
-    previousToggle = toggleKey;
-    previousCar = carKey;
+    tapped.clear();
     look.x = look.y = 0;
     return result;
   };
+  // The Controller tab holds the pad while a button is being set.
+  poll.pausePad = paused => { padPaused = paused; };
+  return poll;
 }

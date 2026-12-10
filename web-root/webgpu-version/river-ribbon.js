@@ -1,4 +1,4 @@
-import { riversInRegion } from '../shared/river-plan.js?v=roadside-20';
+import { riversInRegion } from '../shared/river-plan.js?v=roadside-21';
 
 // Limit the first experiment to the reference flight's valley and its surroundings.
 export const RIBBON_VERTEX_WORDS = 5;

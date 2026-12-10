@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a201d">
   <title>Wasteland Explorer · Native WebGPU</title>
-  <link rel="stylesheet" href="./style.css?v=native-79-map">
+  <link rel="stylesheet" href="./style.css?v=native-80-controls">
 </head>
 <body>
   <canvas id="world" aria-label="Interactive wasteland" tabindex="0"></canvas>
@@ -15,7 +15,34 @@
       <div class="tabs" role="tablist" aria-label="Explorer menu">
         <button type="button" role="tab" id="explore-tab" aria-selected="true" aria-controls="explore-panel">World</button>
         <button type="button" role="tab" id="graphics-tab" aria-selected="false" aria-controls="graphics-panel" tabindex="-1">Graphics</button>
+        <button type="button" role="tab" id="keyboard-tab" aria-selected="false" aria-controls="panel-keyboard" tabindex="-1">Keyboard</button>
+        <button type="button" role="tab" id="controller-tab" aria-selected="false" aria-controls="panel-controller" tabindex="-1">Controller</button>
       </div>
+      <!-- Keyboard and controller set-up (shared/keyboard-menu.js, shared/gamepad-menu.js), as in the original. -->
+      <section id="panel-keyboard" role="tabpanel" aria-labelledby="keyboard-tab" hidden>
+        <p class="pad-status">Click a key to change it, then press the new key. Each action takes two keys.</p>
+        <div class="actions"><button type="button" id="key-reset">Reset to default</button></div>
+        <p id="key-status" class="pad-prompt key-status" role="status"></p>
+        <table class="pad-slots key-slots">
+          <thead><tr><th scope="col">Action</th><th scope="col">Key</th><th scope="col">Other key</th></tr></thead>
+          <tbody id="key-slots"></tbody>
+        </table>
+      </section>
+      <section id="panel-controller" role="tabpanel" aria-labelledby="controller-tab" hidden>
+        <p id="pad-status" class="pad-status">No controller found.</p>
+        <pre id="pad-live" class="pad-live" aria-label="Raw controller input"></pre>
+        <div class="actions">
+          <button type="button" id="pad-setup-all">Set up all buttons</button>
+          <button type="button" id="pad-reset">Reset to default</button>
+          <button type="button" id="pad-skip" hidden>Skip</button>
+          <button type="button" id="pad-cancel" hidden>Done</button>
+        </div>
+        <p id="pad-prompt" class="pad-prompt" role="status" hidden></p>
+        <table class="pad-slots">
+          <thead><tr><th scope="col">Control</th><th scope="col">Does</th><th scope="col">On your pad</th><th scope="col"></th></tr></thead>
+          <tbody id="pad-slots"></tbody>
+        </table>
+      </section>
       <section id="graphics-panel" role="tabpanel" aria-labelledby="graphics-tab" hidden>
         <label>Quality
           <select id="quality" title="Sets the distances and detail below. Normal suits the reference tablet.">
@@ -239,7 +266,7 @@
           <button id="city" type="button" disabled>Go to city</button>
           <button id="share" type="button">Copy view link</button>
         </div>
-        <p class="help">WASD to move, drag to look, Space / Ctrl to change altitude, Shift to speed up, F to fly or walk, C to get in or out of the car (W/S drive and brake, A/D steer, Space handbrake), M for the map.</p>
+        <p class="help">WASD to move, drag to look, E / Q (or Space) to change altitude, Shift to speed up, G to fly or walk, F or C to get in or out of the car (W/S drive and brake, A/D steer, Space handbrake), M for the map. Keys and controller buttons can be changed in their tabs.</p>
         <a href="../original-version/">Original Three.js game</a>
       </section>
     </details>
@@ -298,6 +325,6 @@
       <button id="close" type="button">Stop</button>
     </div>
   </dialog>
-  <script type="module" src="./main.js?v=native-79-map"></script>
+  <script type="module" src="./main.js?v=native-80-controls"></script>
 </body>
 </html>

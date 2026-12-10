@@ -1,4 +1,4 @@
-import { ROOT, sampleHeight, tile } from './tiles.js?v=native-79-map';
+import { ROOT, sampleHeight, tile } from './tiles.js?v=native-80-controls';
 
 export const MORPH_SECONDS = 0.25;
 

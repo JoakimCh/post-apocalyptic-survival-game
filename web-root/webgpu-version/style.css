@@ -79,3 +79,22 @@ textarea { width: 100%; height: min(54vh, 430px); background: #111816; color: in
   #map-dialog { width: calc(100vw - 12px); height: calc(100dvh - 12px); }
   .map-controls { gap: 5px; padding: 7px 8px; }
 }
+
+/* Keyboard and controller tabs, after the original's. */
+.pad-status { margin: 10px 0 4px; font-size: 13px; }
+.pad-live { margin: 0; padding: 6px 8px; min-height: 2.6em; font: 12px/1.35 ui-monospace, monospace; white-space: pre-wrap; background: #111816; border-radius: 4px; }
+.pad-prompt { margin: 8px 0 0; padding: 6px 8px; font-weight: 600; background: #4a4226; border-radius: 4px; }
+.pad-slots { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 13px; }
+.pad-slots th, .pad-slots td { padding: 3px 6px 3px 0; text-align: left; vertical-align: middle; }
+.pad-slots thead th { font-weight: 600; opacity: 0.75; border-bottom: 1px solid #99917b; }
+.pad-slots tbody th { white-space: nowrap; }
+.pad-slots .pad-source { white-space: nowrap; opacity: 0.85; }
+.pad-slots button { min-height: 28px; padding: 0 8px; margin: 0; }
+.pad-slots tr.pad-active { background: #4a4226; }
+.key-status:empty { display: none; }
+.key-slots .key-group th { padding-top: 10px; font-weight: 600; opacity: 0.75; border-bottom: 1px solid #99917b; }
+.key-slots tbody th { white-space: normal; }
+.key-slots .key-button { min-width: 72px; }
+.key-slots .key-button.key-waiting { background: #4a4226; }
+header { z-index: 2; }
+#navigation-hud { z-index: 1; }

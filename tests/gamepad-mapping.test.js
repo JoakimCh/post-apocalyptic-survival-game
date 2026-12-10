@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createGamepadControls } from '../web-root/original-version/gamepad-controls.js';
-import { SLOTS, createGamepadMapper, detectSource, guessBinding, translatePad } from '../web-root/original-version/gamepad-mapping.js';
+import { createGamepadControls } from '../web-root/shared/gamepad-controls.js';
+import { SLOTS, createGamepadMapper, detectSource, guessBinding, translatePad } from '../web-root/shared/gamepad-mapping.js';
 
 const memory = () => {
   const data = new Map();

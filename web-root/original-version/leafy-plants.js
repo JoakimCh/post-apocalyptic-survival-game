@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { tubeGeometry } from './plant-mesh.js?v=roadside-20';
-import { LEAF, LEAF_LIGHT, leafCardPixels, leafCards, leafyShape } from '../shared/plant-shapes.js?v=roadside-20';
-import { randomAt } from '../shared/terrain.js?v=roadside-20';
+import { tubeGeometry } from './plant-mesh.js?v=roadside-21';
+import { LEAF, LEAF_LIGHT, leafCardPixels, leafCards, leafyShape } from '../shared/plant-shapes.js?v=roadside-21';
+import { randomAt } from '../shared/terrain.js?v=roadside-21';
 
 // Living plants for the green patches: leafy bushes and small trees with rounded crowns, like
 // the mesquite and desert willow that grow where there is a little more water. Each shape is

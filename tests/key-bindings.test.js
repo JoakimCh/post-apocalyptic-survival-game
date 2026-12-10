@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { KEY_ACTIONS, createKeyBindings, keyLabel } from '../web-root/original-version/key-bindings.js';
+import { KEY_ACTIONS, createKeyBindings, keyLabel } from '../web-root/shared/key-bindings.js';
 import { chooseInteraction } from '../web-root/original-version/interactions.js';
 
 const memory = () => {

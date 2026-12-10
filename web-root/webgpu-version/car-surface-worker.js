@@ -1,5 +1,5 @@
-import { ROAD_HALF_WIDTH, surfaceAt, terrainAt } from '../shared/terrain.js?v=roadside-20';
-import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-20';
+import { ROAD_HALF_WIDTH, surfaceAt, terrainAt } from '../shared/terrain.js?v=roadside-21';
+import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-21';
 
 // The ground under the car's tyres (car-world.js), as grids around a point planned off the main
 // thread: `grid` 1 where paved; `drag` how much the loose ground holds a wheel back (0 to 255

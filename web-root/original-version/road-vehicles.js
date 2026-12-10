@@ -1,17 +1,17 @@
-import { bridgeDeckHeight } from '../shared/river-bridge.js?v=roadside-20';
-import { roadPoint } from '../shared/road-furniture.js?v=roadside-20';
-import { roadsideBlocksMove } from '../shared/roadside-sites.js?v=roadside-20';
-import { mosaicDistrictAt } from '../shared/mosaic-layout.js?v=roadside-20';
+import { bridgeDeckHeight } from '../shared/river-bridge.js?v=roadside-21';
+import { roadPoint } from '../shared/road-furniture.js?v=roadside-21';
+import { roadsideBlocksMove } from '../shared/roadside-sites.js?v=roadside-21';
+import { mosaicDistrictAt } from '../shared/mosaic-layout.js?v=roadside-21';
 import {
   CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, heightAt,
   raisedRoad, randomAt, regionAtWorld, worldAtRegion,
-} from '../shared/terrain.js?v=roadside-20';
+} from '../shared/terrain.js?v=roadside-21';
 
-import { TOP_SPEED } from '../shared/drivetrain.js?v=roadside-20';
+import { TOP_SPEED } from '../shared/drivetrain.js?v=roadside-21';
 
 export const CAR_WIDTH = 1.8;
 export const CAR_LENGTH = 4.2;
-export { guardrailsForChunk, railSpan, RAIL_HEIGHT, RAIL_WIDTH, WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-20';
+export { guardrailsForChunk, railSpan, RAIL_HEIGHT, RAIL_WIDTH, WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-21';
 
 export function parkedCar(seed, region, firstStop) {
   if (firstStop) {

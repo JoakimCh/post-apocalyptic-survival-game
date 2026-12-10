@@ -1,4 +1,4 @@
-import { randomAt } from './terrain.js?v=roadside-20';
+import { randomAt } from './terrain.js?v=roadside-21';
 
 // Plant forms as branch paths (see tubeArrays below), shared by both builds: dry scrub, dead
 // trees, saguaro-like cacti, and the leafy trees and bushes of the green patches.

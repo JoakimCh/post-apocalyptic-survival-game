@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createGamepadControls } from '../web-root/original-version/gamepad-controls.js';
+import { createGamepadControls } from '../web-root/shared/gamepad-controls.js';
 
 function gamepad(id = 'Bluetooth gamepad', mapping = 'standard') {
   return {

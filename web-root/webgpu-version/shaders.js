@@ -1,11 +1,11 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-79-map';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-79-map';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-79-map';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-79-map';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-79-map';
-import { MAX_OPEN } from './building-interiors.js?v=native-79-map';
-import { buildingShading } from './building-shading.js?v=native-79-map';
-import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-20';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-80-controls';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-80-controls';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-80-controls';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-80-controls';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-80-controls';
+import { MAX_OPEN } from './building-interiors.js?v=native-80-controls';
+import { buildingShading } from './building-shading.js?v=native-80-controls';
+import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-21';
 
 // The water layer (water-worker.js): words per vertex, words per waterfall, how many falls and
 // how many spray puffs each.
@@ -1167,11 +1167,19 @@ fn stars(ray: vec3f) -> f32 {
   let toStar = length(fract(grid) - center);
   return step(0.965, roll) * (1.0 - smoothstep(0.055, 0.24, toStar)) * skyHash(cell + 4.6);
 }
+// An integer hash for the cloud lattice: sin-based hashes lose precision on large arguments on
+// some mobile GPUs, which showed as hard-edged blocks in the clouds.
+fn latticeHash(cell: vec2i) -> f32 {
+  var h = (bitcast<u32>(cell.x) * 0x45d9f3bu) ^ (bitcast<u32>(cell.y) * 0x27d4eb2du);
+  h = (h ^ (h >> 16u)) * 0x45d9f3bu;
+  h = h ^ (h >> 16u);
+  return f32(h >> 8u) / 16777216.0;
+}
 fn valueNoise(p: vec2f) -> f32 {
-  let i = floor(p);
+  let i = vec2i(floor(p));
   let f = fract(p);
   let u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(skyHash(i), skyHash(i + vec2f(1, 0)), u.x), mix(skyHash(i + vec2f(0, 1)), skyHash(i + vec2f(1, 1)), u.x), u.y);
+  return mix(mix(latticeHash(i), latticeHash(i + vec2i(1, 0)), u.x), mix(latticeHash(i + vec2i(0, 1)), latticeHash(i + vec2i(1, 1)), u.x), u.y);
 }
 // An octave of the cloud pattern, faded towards its mean where it gets finer than a pixel.
 fn cloudOctave(uv: vec2f, frequency: f32, blur: f32, salt: f32) -> f32 {
