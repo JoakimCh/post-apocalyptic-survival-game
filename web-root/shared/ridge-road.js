@@ -1,5 +1,5 @@
-import { mountainRelief, saltedRandom } from './terrain-noise.js?v=roadside-23';
-import { REGION_SIZE, cellUplift, reliefStyleAt, worldAtRegion } from './region-warp.js?v=roadside-23';
+import { mountainRelief, saltedRandom } from './terrain-noise.js?v=roadside-24';
+import { REGION_SIZE, cellUplift, reliefStyleAt, worldAtRegion } from './region-warp.js?v=roadside-24';
 
 const plans = new WeakMap();
 const lerp = (a, b, t) => a + (b - a) * t;

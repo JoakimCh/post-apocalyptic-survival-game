@@ -1,4 +1,4 @@
-import { pushBox, wrapYaw } from './prop-record.js?v=native-82-guns';
+import { pushBox, wrapYaw } from './prop-record.js?v=native-83-dogs';
 
 // The survivor and his dog as native box records, rebuilt each frame (drawn as actors with the
 // car). Colours and joint positions follow the original's survivor-model.js and dog-model.js.
@@ -26,12 +26,12 @@ const mix = (a, b, t) => a + (b - a) * t;
 
 // Writes boxes for one figure at (x, y, z) turned by `yaw` (three.js sense: its back, +z, points
 // along (sin yaw, cos yaw)).
-function poser(out, { x, y, z, yaw }) {
+function poser(out, { x, y, z, yaw, scale: k = 1 }) {
   const cos = Math.cos(yaw);
   const sin = Math.sin(yaw);
   const box = (cx, cy, cz, w, h, d, color, pitch = 0, turn = 0) => {
-    pushBox(out, { x: x + cx * cos + cz * sin, y: y + cy - h / 2, z: z - cx * sin + cz * cos,
-      width: w, height: h, length: d, yaw: wrapYaw(-(yaw + turn)), color, a: pitch });
+    pushBox(out, { x: x + (cx * cos + cz * sin) * k, y: y + (cy - h / 2) * k, z: z + (-cx * sin + cz * cos) * k,
+      width: w * k, height: h * k, length: d * k, yaw: wrapYaw(-(yaw + turn)), color, a: pitch });
   };
   // A limb of length `length` hanging from (jx, jy, jz), swung by `angle`; returns its far end.
   const limb = (jx, jy, jz, length, w, d, color, angle, turn = 0) => {
@@ -55,6 +55,14 @@ function plant(out, start, y) {
 
 // The survivor: 1.8 m tall. `phase` runs the walk cycle (radians), `stride` (0-1) how far it
 // swings: 0 standing, about 0.6 walking, 1 running.
+// Feral dogs (shared/feral-dogs.js) in the original's coats (dog-model.js FERAL_COATS).
+export const FERAL_COATS = [
+  { coat: [0.29, 0.23, 0.155], saddle: [0.11, 0.09, 0.07], pale: [0.45, 0.39, 0.30], muzzle: [0.10, 0.075, 0.06] },
+  { coat: [0.33, 0.165, 0.08], saddle: [0.12, 0.065, 0.04], pale: [0.43, 0.30, 0.19], muzzle: [0.08, 0.05, 0.035] },
+  { coat: [0.19, 0.18, 0.17], saddle: [0.05, 0.05, 0.048], pale: [0.34, 0.32, 0.29], muzzle: [0.05, 0.045, 0.04] },
+  { coat: [0.38, 0.29, 0.18], saddle: [0.18, 0.13, 0.075], pale: [0.50, 0.43, 0.32], muzzle: [0.12, 0.09, 0.06] },
+].map(coat => Object.fromEntries(Object.entries(coat).map(([name, rgb]) => [name, linear(rgb)])));
+
 export function survivorRecords(out, figure) {
   const start = out.length;
   const { box, limb } = poser(out, figure);
@@ -123,38 +131,41 @@ export function survivorRecords(out, figure) {
 }
 
 // The dog: about 0.6 m at the shoulder. A trot moves diagonal legs together; `wag` swings the
-// tail; `sit` (0-1) lowers the hindquarters.
-export function dogRecords(out, figure) {
+// tail; `sit` (0-1) lowers the hindquarters; `lie` (0-1) folds the legs under it; `hostile`
+// (0-1) drops the head and tail; `dead` lays the head down. `colors` a coat (FERAL_COATS) over
+// his dog's; `collar` false for a feral dog. `scale` sizes the whole dog.
+export function dogRecords(out, figure, colors = DOG, collar = true) {
   const start = out.length;
   const { box, limb } = poser(out, figure);
-  const { phase = 0, stride = 0, wag = 0, sit = 0 } = figure;
+  const { phase = 0, stride = 0, wag = 0, sit = 0, lie = 0, hostile = 0, dead = false } = figure;
   const drop = 0.2 * sit;
   for (const [front, side, z, y] of [[true, 1, -0.2, 0.47], [true, -1, -0.2, 0.47], [false, 1, 0.26, 0.47], [false, -1, 0.26, 0.47]]) {
     const diagonal = front === (side > 0) ? 0 : Math.PI;
     const swing = Math.sin(phase + diagonal) * 0.6 * stride;
     const hip = front ? y : y - drop;
-    const knee = limb(side * (front ? 0.085 : 0.095), hip, z, front ? 0.22 : 0.2, 0.07, 0.08, DOG.coat,
-      front ? swing : swing - 0.35 - sit * 0.9);
-    const foot = limb(knee[0], knee[1], knee[2], front ? 0.21 : 0.17, 0.05, 0.06, DOG.pale,
-      front ? swing * 0.5 : swing * 0.5 + 0.35 + sit * 1.1);
-    box(foot[0], foot[1] - 0.02, foot[2] - 0.03, 0.06, 0.04, 0.08, DOG.pale);
+    const upper = mix(front ? swing : swing - 0.35 - sit * 0.9, front ? 1.45 : 1.3, lie);
+    const lower = mix(front ? swing * 0.5 : swing * 0.5 + 0.35 + sit * 1.1, front ? 1.5 : -1.4, lie);
+    const knee = limb(side * (front ? 0.085 : 0.095), hip, z, front ? 0.22 : 0.2, 0.07, 0.08, colors.coat, upper);
+    const foot = limb(knee[0], knee[1], knee[2], front ? 0.21 : 0.17, 0.05, 0.06, colors.pale, lower);
+    box(foot[0], foot[1] - 0.02, foot[2] - 0.03, 0.06, 0.04, 0.08, colors.pale);
   }
   const back = Math.atan2(drop, 0.36);
-  box(0, 0.5 - drop / 2, 0.04, 0.21, 0.22, 0.52, DOG.coat, -back);
-  box(0, 0.615 - drop / 2, 0.06, 0.17, 0.03, 0.42, DOG.saddle, -back);
-  box(0, 0.42 - drop / 2, -0.06, 0.15, 0.06, 0.36, DOG.pale, -back);
-  // Neck and head, nodding a little with the trot.
-  const nod = 0.06 * stride * Math.sin(phase * 2);
-  box(0, 0.62, -0.3, 0.12, 0.2, 0.12, DOG.coat, -0.6);
-  box(0, 0.64, -0.26, 0.14, 0.04, 0.06, DOG.collar, -0.6);
-  box(0, 0.75 + nod, -0.4, 0.15, 0.15, 0.17, DOG.coat);
-  box(0, 0.71 + nod, -0.52, 0.09, 0.08, 0.13, DOG.muzzle);
-  box(0, 0.735 + nod, -0.585, 0.04, 0.03, 0.02, DOG.nose);
+  box(0, 0.5 - drop / 2, 0.04, 0.21, 0.22, 0.52, colors.coat, -back);
+  box(0, 0.615 - drop / 2, 0.06, 0.17, 0.03, 0.42, colors.saddle, -back);
+  box(0, 0.42 - drop / 2, -0.06, 0.15, 0.06, 0.36, colors.pale, -back);
+  // Neck and head, nodding a little with the trot; low and forward when hostile, down when dead.
+  const nod = 0.06 * stride * Math.sin(phase * 2) - 0.1 * hostile - (dead ? 0.2 : 0);
+  const reach = -0.06 * hostile;
+  box(0, 0.62, -0.3, 0.12, 0.2, 0.12, colors.coat, -0.6 - 0.4 * hostile);
+  if (collar) box(0, 0.64, -0.26, 0.14, 0.04, 0.06, DOG.collar, -0.6);
+  box(0, 0.75 + nod, -0.4 + reach, 0.15, 0.15, 0.17, colors.coat);
+  box(0, 0.71 + nod, -0.52 + reach, 0.09, 0.08, 0.13, colors.muzzle);
+  box(0, 0.735 + nod, -0.585 + reach, 0.04, 0.03, 0.02, DOG.nose);
   for (const side of [-1, 1]) {
-    box(side * 0.055, 0.85 + nod, -0.37, 0.04, 0.08, 0.05, DOG.saddle);
-    box(side * 0.05, 0.78 + nod, -0.486, 0.02, 0.02, 0.01, DOG.eye);
+    box(side * 0.055, 0.85 + nod - 0.04 * hostile, -0.37 + reach, 0.04, 0.08, 0.05, colors.saddle, -0.5 * hostile);
+    box(side * 0.05, 0.78 + nod, -0.486 + reach, 0.02, 0.02, 0.01, DOG.eye);
   }
-  // The tail, held up and wagging.
-  limb(0, 0.57 - drop, 0.29, 0.3, 0.05, 0.05, DOG.coat, -2.3 + sit * 0.8, wag);
+  // The tail, held up and wagging, or low behind a hostile dog.
+  limb(0, 0.57 - drop, 0.29, 0.3, 0.05, 0.05, colors.coat, mix(-2.3 + sit * 0.8, -0.5, Math.max(hostile, dead ? 1 : 0)), wag);
   plant(out, start, figure.y);
 }

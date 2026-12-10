@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FERAL, createFeralDogs, denAt } from '../web-root/original-version/feral-dogs.js';
+import { FERAL, createFeralDogs, denAt } from '../web-root/shared/feral-dogs.js';
 
 const open = () => ({ city: null, roadDistance: 500, submerged: false });
 const flat = () => 0;

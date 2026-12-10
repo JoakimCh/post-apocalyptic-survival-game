@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { tubeGeometry } from './plant-mesh.js?v=roadside-23';
-import { randomAt } from '../shared/terrain.js?v=roadside-23';
+import { tubeGeometry } from './plant-mesh.js?v=roadside-24';
+import { randomAt } from '../shared/terrain.js?v=roadside-24';
 
 // More desert plants and dead wood, each a mesh with its own vertex colours.
 //   Succulents: 0 agave rosette, 1 yucca, 2 ocotillo, 3 prickly pear.

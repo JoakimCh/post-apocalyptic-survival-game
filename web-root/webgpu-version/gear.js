@@ -1,9 +1,9 @@
-import { CHUNK_SIZE } from '../shared/terrain.js?v=roadside-23';
-import { WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-23';
-import { furnitureClear } from '../shared/furniture-clearance.js?v=roadside-23';
-import { loadInventory, saveInventory, searchWreck, wreckSearched } from '../shared/inventory.js?v=roadside-23';
-import { createInventoryPanel } from '../shared/inventory-panel.js?v=roadside-23';
-import { rollLoot, wreckId } from '../shared/wreck-loot.js?v=roadside-23';
+import { CHUNK_SIZE } from '../shared/terrain.js?v=roadside-24';
+import { WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-24';
+import { furnitureClear } from '../shared/furniture-clearance.js?v=roadside-24';
+import { loadInventory, saveInventory, searchWreck, wreckSearched } from '../shared/inventory.js?v=roadside-24';
+import { createInventoryPanel } from '../shared/inventory-panel.js?v=roadside-24';
+import { rollLoot, wreckId } from '../shared/wreck-loot.js?v=roadside-24';
 
 // His gear and the wrecks he can search, as in the original (shared/inventory.js,
 // inventory-panel.js, wreck-loot.js; saved per world in this browser, shared with the original).
@@ -79,6 +79,7 @@ export function createGear({ seed, world, dialog, state, onOpenChange = () => {}
   }
   return {
     inventory,
+    context,
     get open() { return dialog.open; },
     get near() { return near; },
     update,

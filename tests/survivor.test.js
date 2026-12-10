@@ -89,7 +89,7 @@ test('dropping out of flight falls under gravity and lands heavily', async () =>
 });
 
 test('a long fall reports a hard landing for fall damage; dropping out of flight never does', async () => {
-  const { fallDamage } = await import('../web-root/original-version/health.js');
+  const { fallDamage } = await import('../web-root/shared/health.js');
   const soft = await setup({ flying: true });
   soft.survivor.toggleFlight();
   let landed = null;

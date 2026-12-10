@@ -89,6 +89,14 @@
       "page": "webgpu-version",
       "query": "seed=20261201&x=2216&y=51.1&z=1685&yaw=0.5&pitch=-0.05&hour=12&distance=1024&objects=256&scale=1&mode=walk&gun=pistol"
     },
+    "ferals-den": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=230&z=3410&yaw=0&pitch=-0.12&time=12&paused=1&weather=clear&quality=normal&mode=walk"
+    },
+    "original-ferals-den": {
+      "page": "original-version",
+      "query": "seed=20261201&x=230&z=3410&yaw=0&pitch=-0.12&time=12&paused=1&weather=clear&mode=walk"
+    },
     "veg-green": {
       "page": "webgpu-version",
       "query": "seed=20261201&x=3560&y=51.2&z=1856&yaw=-1.5708&pitch=-0.05&hour=12&quality=normal"

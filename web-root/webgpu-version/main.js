@@ -1,40 +1,41 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-82-guns';
-import { Wildlife } from './wildlife.js?v=native-82-guns';
-import { WaterLayer } from './water.js?v=native-82-guns';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-82-guns';
-import { loadWorldPlan } from './railway.js?v=native-82-guns';
-import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-23';
-import { createCarWorld } from './car-world.js?v=native-82-guns';
-import { carRecords, rotate } from './car-model.js?v=native-82-guns';
-import { createCarEffects } from './car-effects.js?v=native-82-guns';
-import { createCarAudio } from '../shared/car-audio.js?v=roadside-23';
-import { dogRecords, survivorRecords } from './figures.js?v=native-82-guns';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-82-guns';
-import { RefinementMotion } from './refinement-motion.js?v=native-82-guns';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-82-guns';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-82-guns';
-import { TerrainMorph } from './terrain-morph.js?v=native-82-guns';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-82-guns';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-82-guns';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-82-guns';
-import { TerrainStream } from './stream.js?v=native-82-guns';
-import { HorizonStream } from './horizon.js?v=native-82-guns';
-import { setupInput } from './input.js?v=native-82-guns';
-import { BuildingInteriors } from './building-interiors.js?v=native-82-guns';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-82-guns';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-23';
-import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-23';
-import { createWorldMap } from '../shared/world-map.js?v=roadside-23';
-import { createGear } from './gear.js?v=native-82-guns';
-import { createShooting } from './shooting.js?v=native-82-guns';
-import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-23';
-import { visibleGear } from '../shared/inventory.js?v=roadside-23';
-import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-23';
-import { createKeyboardMenu } from '../shared/keyboard-menu.js?v=roadside-23';
-import { createGamepadMapper } from '../shared/gamepad-mapping.js?v=roadside-23';
-import { createGamepadMenu } from '../shared/gamepad-menu.js?v=roadside-23';
-import { gpuTimingReport } from './gpu-fence.js?v=native-82-guns';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-82-guns';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-83-dogs';
+import { Wildlife } from './wildlife.js?v=native-83-dogs';
+import { WaterLayer } from './water.js?v=native-83-dogs';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-83-dogs';
+import { loadWorldPlan } from './railway.js?v=native-83-dogs';
+import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-24';
+import { createCarWorld } from './car-world.js?v=native-83-dogs';
+import { carRecords, rotate } from './car-model.js?v=native-83-dogs';
+import { createCarEffects } from './car-effects.js?v=native-83-dogs';
+import { createCarAudio } from '../shared/car-audio.js?v=roadside-24';
+import { dogRecords, survivorRecords } from './figures.js?v=native-83-dogs';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-83-dogs';
+import { RefinementMotion } from './refinement-motion.js?v=native-83-dogs';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-83-dogs';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-83-dogs';
+import { TerrainMorph } from './terrain-morph.js?v=native-83-dogs';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-83-dogs';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-83-dogs';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-83-dogs';
+import { TerrainStream } from './stream.js?v=native-83-dogs';
+import { HorizonStream } from './horizon.js?v=native-83-dogs';
+import { setupInput } from './input.js?v=native-83-dogs';
+import { BuildingInteriors } from './building-interiors.js?v=native-83-dogs';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-83-dogs';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-24';
+import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-24';
+import { createWorldMap } from '../shared/world-map.js?v=roadside-24';
+import { createGear } from './gear.js?v=native-83-dogs';
+import { createShooting } from './shooting.js?v=native-83-dogs';
+import { createSurvival } from './survival.js?v=native-83-dogs';
+import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-24';
+import { visibleGear } from '../shared/inventory.js?v=roadside-24';
+import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-24';
+import { createKeyboardMenu } from '../shared/keyboard-menu.js?v=roadside-24';
+import { createGamepadMapper } from '../shared/gamepad-mapping.js?v=roadside-24';
+import { createGamepadMenu } from '../shared/gamepad-menu.js?v=roadside-24';
+import { gpuTimingReport } from './gpu-fence.js?v=native-83-dogs';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-83-dogs';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -214,6 +215,8 @@ let worldMap = null;
 let gear = null;
 // His guns (shooting.js) and the original's sound effects: shots, reloads, dirt and ricochets.
 let shooting = null;
+// Feral dogs and his health (survival.js).
+let survival = null;
 const sounds = createSoundEffects();
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => sounds.unlock(), { capture: true });
 document.addEventListener('visibilitychange', () => sounds.setVisible(!document.hidden));
@@ -500,7 +503,34 @@ function placeCamera(stream, aim = 0) {
   if (ground !== null) view.y = Math.max(view.y, ground + 0.4);
 }
 
+// His health when hurt, a red rim as he is hit, and black while he is out cold.
+let healthText = null;
+function updateHealthHud() {
+  const { health } = survival;
+  const h = health.state.health;
+  const text = survival.knockedOut ? '' : survival.treating ? `${survival.treating.kind === 'medkit' ? 'Using the medkit' : 'Bandaging'}…`
+    : h < 99.5 || health.state.bleeding ? `${health.level[0].toUpperCase()}${health.level.slice(1)} · ${Math.round(h)}${health.state.bleeding ? ' · bleeding' : ''}` : '';
+  if (text !== healthText) {
+    healthText = text;
+    $('health-status').textContent = text;
+    $('health-status').hidden = !text;
+    $('heal-touch').hidden = !(h < 99.5 || health.state.bleeding);
+  }
+  const red = survival.redness;
+  $('hit-flash').hidden = red < 0.01;
+  $('hit-flash').style.opacity = red.toFixed(2);
+  const black = survival.knockedOut;
+  if (black && $('blackout').hidden) {
+    $('blackout').hidden = false;
+    requestAnimationFrame(() => { $('blackout').style.opacity = '1'; });
+  } else if (!black && !$('blackout').hidden && $('blackout').style.opacity === '1') {
+    $('blackout').style.opacity = '0';
+    setTimeout(() => { if ($('blackout').style.opacity === '0') $('blackout').hidden = true; }, 700);
+  }
+}
+
 // The gun's HUD line, the crosshair while aiming, and the touch Gun, Aim and Fire buttons.
+let healRequested = false;
 const autoGun = ['pistol', 'rifle'].includes(params.get('gun')) ? { kind: params.get('gun'), drawn: false } : null;
 let weaponText = null;
 function updateWeaponHud(armed) {
@@ -725,7 +755,7 @@ try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-82-guns', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-83-dogs', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -772,6 +802,9 @@ try {
       if (!flying && !driving) action();
       else flashNote(driving ? 'Get out of the car first' : 'Land first');
     });
+    survival = createSurvival({ seed, world: worldPlan.world, stream, gear, sounds, effects: carEffects, hint: flashNote });
+    shooting.targets = survival;
+    $('heal-touch').addEventListener('click', () => healRequested = true);
     tap('gun-touch', () => shooting.draw(null));
     tap('aim-touch', () => shooting.toggleAim());
     tap('fire-touch', () => shooting.requestFire());
@@ -849,7 +882,10 @@ try {
     } else if (moveInput.interact) moveInput = { ...moveInput, car: true };
 
     // Guns on foot: 1 and 2 (RB cycles) draw or put away, R (LB) reloads, LT with none out draws one.
-    const armed = shooting && !capture && !flying && !driving && reachedGround;
+    const out = survival?.knockedOut ?? false;
+    // Out cold: he lies still until he comes to.
+    if (out) moveInput = { ...moveInput, x: 0, z: 0, y: 0, toggle: false, car: false, interact: false, fire: false, aim: false };
+    const armed = shooting && !capture && !flying && !driving && reachedGround && !out;
     const free = !$('menu').open && !dialog.open && !gear?.open && !worldMap?.open;
     if (shooting && !capture && free) {
       const asked = moveInput.pistol ? 'pistol' : moveInput.rifle ? 'rifle' : moveInput.cycleWeapon ? null : undefined;
@@ -860,10 +896,18 @@ try {
       if (armed && moveInput.pad.aim && !shooting.weapons.drawn && !shooting.wasPadAim) shooting.draw(null);
       shooting.wasPadAim = moveInput.pad.aim;
       if (armed && moveInput.reload) shooting.reload();
-      // `gun=pistol` or `gun=rifle` in the link draws it once he stands and holds it aimed
-      // (screenshots of the guns).
-      if (autoGun && armed && !autoGun.drawn) autoGun.drawn = shooting.draw(autoGun.kind) ?? true;
+      if (survival && (moveInput.heal || healRequested) && survival.heal({ onFoot: armed, aiming: shooting.weapons.state.aim > 0.3,
+        running: moveInput.fast && Math.hypot(moveInput.x, moveInput.z) > 0.3 })) {
+        if (shooting.weapons.drawn) shooting.weapons.holster(true);
+        shooting.setAimToggle(false);
+      }
     }
+    healRequested = false;
+    // `gun=pistol` or `gun=rifle` in the link draws it once he stands and holds it aimed
+    // (screenshots of the guns).
+    if (shooting && !capture && autoGun && armed && !autoGun.drawn) autoGun.drawn = shooting.draw(autoGun.kind) ?? true;
+    // Busy with a bandage, his hands are full.
+    if (survival?.treating && shooting.weapons.drawn) shooting.weapons.holster(true);
     const aiming = (shooting?.weapons.state.aim ?? 0) > 0.3;
 
     if (capture?.kind === 'flight') {
@@ -966,6 +1010,19 @@ try {
         body: { x: survivor.x, y: survivor.y, z: survivor.z }, moving: Math.hypot(view.x - beforeX, view.z - beforeZ) > 0.5 * dt,
       });
     }
+    if (survival && !capture) {
+      const leader = driving && car ? { x: car.position[0], y: car.position[1], z: car.position[2] } : { x: view.x, y: view.y - EYE_HEIGHT, z: view.z };
+      const step = Math.max(dt, 1e-3);
+      const ground = stream.heightAt(leader.x, leader.z) ?? leader.y;
+      const hour = hourOfDay(options.hour);
+      survival.update(dt, {
+        ...leader, vx: (view.x - beforeX) / step, vz: (view.z - beforeZ) / step,
+        onFoot: !flying && !driving && reachedGround, raised: leader.y - ground,
+      }, driving && car ? { x: car.position[0], z: car.position[2], yaw: carYaw(), speed: car.speed } : null,
+      hour < 6 || hour >= 19.5, Math.hypot(view.x - beforeX, view.z - beforeZ) > 0.3 * dt);
+      survival.records(records);
+      updateHealthHud();
+    }
     if (!capture && thirdPerson()) {
       walkFigure(dt);
       // Aiming, he faces the view.
@@ -983,6 +1040,8 @@ try {
     lastEye = [view.x, view.y, view.z];
     sounds.setListener(view.x, view.y, view.z, view.yaw);
     if (shooting) updateWeaponHud(armed);
+    // ↑ and ↓ only fly; on foot and in the car their room goes to the gun buttons.
+    if ($('rise').hidden === flying) $('rise').hidden = $('sink').hidden = !flying;
     renderer.setActors(Float32Array.from(records));
     // Tumbleweeds and circling vultures (Graphics → Wildlife).
     waterLayer?.update(view.x, view.z, options.distance);

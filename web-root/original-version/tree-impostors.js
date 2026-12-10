@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { CHUNK_SIZE } from '../shared/terrain.js?v=roadside-23';
-import { tubeGeometry } from './plant-mesh.js?v=roadside-23';
-import { plantShape } from './vegetation-shapes.js?v=roadside-23';
-import { leafyGeometry } from './leafy-plants.js?v=roadside-23';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=roadside-23';
-import { LEAFY_TREE, SNAG } from './vegetation-data.js?v=roadside-23';
+import { CHUNK_SIZE } from '../shared/terrain.js?v=roadside-24';
+import { tubeGeometry } from './plant-mesh.js?v=roadside-24';
+import { plantShape } from './vegetation-shapes.js?v=roadside-24';
+import { leafyGeometry } from './leafy-plants.js?v=roadside-24';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=roadside-24';
+import { LEAFY_TREE, SNAG } from './vegetation-data.js?v=roadside-24';
 
 // Distant trees as flat stand-ins ("impostors"): a picture of each tree variant, rendered once
 // into a small atlas, drawn on a card that turns to face the camera. They take over from the

@@ -1,6 +1,6 @@
-import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=roadside-23';
-import { projectRidgeRoad, ridgeRoadPlan } from './ridge-road.js?v=roadside-23';
-import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=roadside-23';
+import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=roadside-24';
+import { projectRidgeRoad, ridgeRoadPlan } from './ridge-road.js?v=roadside-24';
+import { REGION_SIZE, worldAtRegion } from './region-warp.js?v=roadside-24';
 
 const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const samePoint = (a, b) => a.u === b.u && a.v === b.v;

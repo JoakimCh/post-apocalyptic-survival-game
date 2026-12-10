@@ -44,7 +44,7 @@ Done on 2026-12-10 ([log](work-log/2026-12-10-17-20.md)): the native build place
 
 ## 5. Native gameplay: follow-ups
 
-Done on 2026-12-10 ([log](work-log/2026-12-10-23-16.md)): the world map and minimap, keyboard and controller remapping, the gear screen with wreck looting, and guns (1/2 draw, right mouse aim, click fire, R reload; touch Gun/Aim/Fire; pad LT/RT/RB/LB) with the original's sounds. Views `aim-rifle` and `aim-pistol` (`gun=` in the link). Left, roughly in order: feral dogs (`original-version/feral-dogs.js` is Three-free: move it to shared, draw them as box figures, hook `ferals.raycast` into `shooting.js`) with health, bleeding and bandages (`health.js`); muzzle flash and ejected cases; shooting-range cans; searched wrecks showing an open boot; touch Jump; sleep and the lantern.
+Done on 2026-12-10 ([log](work-log/2026-12-10-23-16.md)): the world map and minimap, keyboard and controller remapping, the gear screen with wreck looting, and guns (1/2 draw, right mouse aim, click fire, R reload; touch Gun/Aim/Fire; pad LT/RT/RB/LB) with the original's sounds. Views `aim-rifle` and `aim-pistol` (`gun=` in the link). Feral dogs and his health followed (`shared/feral-dogs.js`, `shared/health.js`, native `survival.js`: bites, bleeding, H to bandage, passing out; dogs drawn as box figures in the feral coats; view `ferals-den` + `original-` twin). Left, roughly in order: his own dog growling at ferals, blood drops and pools, injury looks on him (limp, stoop), muzzle flash and ejected cases; shooting-range cans; searched wrecks showing an open boot; touch Jump; sleep and the lantern.
 
 ## Close each run
 

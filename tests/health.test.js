@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { NATURAL_CEILING, createHealth, fallDamage } from '../web-root/original-version/health.js';
+import { NATURAL_CEILING, createHealth, fallDamage } from '../web-root/shared/health.js';
 
 const run = (health, seconds) => {
   for (let t = 0; t < seconds; t += 0.1) health.update(0.1);

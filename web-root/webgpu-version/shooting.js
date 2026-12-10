@@ -1,5 +1,5 @@
-import { createWeapons, WEAPONS } from '../shared/weapons.js?v=roadside-23';
-import { saveInventory } from '../shared/inventory.js?v=roadside-23';
+import { createWeapons, WEAPONS } from '../shared/weapons.js?v=roadside-24';
+import { saveInventory } from '../shared/inventory.js?v=roadside-24';
 
 // His guns in the native build, as in the original: 1 and 2 (or the touch Gun button, or RB)
 // draw the pistol or rifle, the right mouse button (touch Aim, LT) raises it, a click (Fire, RT)
@@ -39,7 +39,9 @@ export function castShot(stream, ox, oy, oz, dx, dy, dz, range) {
   return null;
 }
 
-export function createShooting({ seed, inventory, stream, sounds, effects, hint }) {
+// `targets` (optional): the feral dogs (survival.js): shotFired(x, z), raycast(origin,
+// direction, range) and shoot(hit, kind, direction, at).
+export function createShooting({ seed, inventory, stream, sounds, effects, hint, targets = null }) {
   const weapons = createWeapons(inventory);
   let aimToggled = false;
   let fireRequested = false;
@@ -90,6 +92,13 @@ export function createShooting({ seed, inventory, stream, sounds, effects, hint 
     // Smoke at the muzzle: a step ahead of his hands along the shot.
     const muzzle = [body.x + dx * (kind === 'rifle' ? 1.1 : 0.6), body.y + 1.45 + dy * 0.6, body.z + dz * (kind === 'rifle' ? 1.1 : 0.6)];
     effects.burst(...muzzle, { count: 3, color: [0.8, 0.79, 0.76], size: 0.07, grow: 1.6, alpha: 0.35, life: 0.5, speed: 0.3, rise: 0.25 });
+    targets?.shotFired(body.x, body.z);
+    const dogHit = targets?.raycast(origin, [dx, dy, dz], hit ? hit.distance : spec.range);
+    if (dogHit) {
+      targets.shoot(dogHit, kind, [dx, dy, dz], origin.map((v, i) => v + [dx, dy, dz][i] * dogHit.distance));
+      saveInventory(seed, inventory());
+      return;
+    }
     globalThis.nativeDebug ??= {};
     globalThis.nativeDebug.lastShot = { origin, direction: [dx, dy, dz], hit };
     if (hit) {
@@ -107,6 +116,7 @@ export function createShooting({ seed, inventory, stream, sounds, effects, hint 
     draw,
     reload,
     get aimToggled() { return aimToggled; },
+    set targets(value) { targets = value; },
     setAimToggle(on) { aimToggled = on && !!weapons.drawn; },
     // The touch Aim button: aims, or reloads an empty gun.
     toggleAim() {
