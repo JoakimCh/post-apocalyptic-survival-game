@@ -1,9 +1,9 @@
-import { riversInRegion } from '../shared/river-plan.js?v=roadside-22';
-import { lakeSurface, riverSurface } from '../shared/water-surfaces.js?v=roadside-22';
+import { riversInRegion } from '../shared/river-plan.js?v=roadside-23';
+import { lakeSurface, riverSurface } from '../shared/water-surfaces.js?v=roadside-23';
 import * as THREE from 'three';
-import { DISTRICT_SIZE, mosaicDistrictAt } from '../shared/mosaic-layout.js?v=roadside-22';
-import { REGION_SIZE, regionAtWorld } from '../shared/terrain.js?v=roadside-22';
-import { createWaterMaterial } from './water-material.js?v=roadside-22';
+import { DISTRICT_SIZE, mosaicDistrictAt } from '../shared/mosaic-layout.js?v=roadside-23';
+import { REGION_SIZE, regionAtWorld } from '../shared/terrain.js?v=roadside-23';
+import { createWaterMaterial } from './water-material.js?v=roadside-23';
 
 function reservoirMesh(lake, seed, material) {
   const { positions, indices } = lakeSurface(lake, seed);

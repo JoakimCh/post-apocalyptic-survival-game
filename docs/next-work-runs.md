@@ -34,13 +34,17 @@ Partly answered: **City street v1** drives down Saltridge's main streets at stre
 
 Use matched screenshots of the fuel stop and of the city streets in both builds. Building looks now live in `building-shading.js`, which ports the original layout rules, so fix differences there rather than adding instances. Known gaps: long blank walls look plainer than the original's textures, and the camera at the shop pose sits higher than in the original. (Open buildings have no glass on purpose, so you can see through them. The road strip up the mountain and the ragged street edges were a native paint bug, fixed on 2026-12-10.)
 
-## 3. Share time of day to make comparisons easier
+## 3. Time of day and sky: done
 
-Review `web-root/original-version/world-time.js` and the native renderer's hour-to-sun calculation. Share the renderer-independent clock and time inputs first. Capture the same pose near dawn, at noon, and near dusk. The native renderer can choose its own lighting and fog costs. Add seeded weather inputs when both builds have a use for them.
+Done on 2026-12-10 ([log](work-log/2026-12-10-23-16.md)): the clock (`shared/world-time.js`) and the original's sky (stars, moon, clouds, twilight, weather) run in the native build, checked on the tablet at no FPS cost. Views `sky-noon`, `sky-dusk`, `sky-night`, `sky-dawn`, `sky-scattered`, `sky-overcast`, `sky-wispy` and their `original-` twins compare them.
 
 ## 4. Vegetation: follow-ups
 
 Done on 2026-12-10 ([log](work-log/2026-12-10-17-20.md)): the native build places plants, grass, rocks and bones with the original's rules (`shared/vegetation-scatter.js`), draws big-leaf trees and bushes, grass patches and distant leafy cards, and has Tree leaves / Grass / Grass distance settings in the presets. Views `veg-green`, `veg-green-high`, `veg-desert`, `veg-desert-high` and their `original-` twins compare the builds. Round 2 the same day ([log](work-log/2026-12-10-18-40.md)) added the original's four forms per plant kind (and its cactus shapes), tumbleweeds and vultures, and distant trees out to the terrain edge; prop storage now evicts out-of-range pages before it grows, the likely cause of the City street hitch. Left: rocks a shade lighter than the original's, and confirming on the tablet that the hitch is gone over more runs.
+
+## 5. Native gameplay: follow-ups
+
+Done on 2026-12-10 ([log](work-log/2026-12-10-23-16.md)): the world map and minimap, keyboard and controller remapping, the gear screen with wreck looting, and guns (1/2 draw, right mouse aim, click fire, R reload; touch Gun/Aim/Fire; pad LT/RT/RB/LB) with the original's sounds. Views `aim-rifle` and `aim-pistol` (`gun=` in the link). Left, roughly in order: feral dogs (`original-version/feral-dogs.js` is Three-free: move it to shared, draw them as box figures, hook `ferals.raycast` into `shooting.js`) with health, bleeding and bandages (`health.js`); muzzle flash and ejected cases; shooting-range cans; searched wrecks showing an open boot; touch Jump; sleep and the lantern.
 
 ## Close each run
 

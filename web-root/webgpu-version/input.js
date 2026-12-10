@@ -1,4 +1,4 @@
-import { createGamepadControls } from '../shared/gamepad-controls.js?v=roadside-22';
+import { createGamepadControls } from '../shared/gamepad-controls.js?v=roadside-23';
 
 // Keyboard, mouse, touch and controller. Keys are read as actions through the player's bindings
 // (`bindings`, shared/key-bindings.js, set in the menu's Keyboard tab); controllers through the
@@ -47,6 +47,28 @@ export function setupInput(canvas, stick, rise, sink, { bindings, mapper = null 
   });
   canvas.addEventListener('lostpointercapture', event => {
     if (currentLook?.id === event.pointerId) currentLook = undefined;
+  });
+
+  // The right mouse button aims a drawn gun; a left click while it is held fires. Mouse events,
+  // not pointer events: a second button pressed while the first is held arrives only as its own
+  // mousedown. Touch taps also send a mousedown afterwards; those are ignored.
+  let aimHeld = false;
+  let fireTapped = false;
+  let lastPointerType = 'mouse';
+  canvas.addEventListener('contextmenu', event => event.preventDefault());
+  canvas.addEventListener('pointerdown', event => { lastPointerType = event.pointerType; }, { capture: true });
+  canvas.addEventListener('mousedown', event => {
+    if (lastPointerType !== 'mouse') return;
+    if (event.button === 2) aimHeld = true;
+    else if (event.button === 0 && aimHeld) fireTapped = true;
+  });
+  addEventListener('mouseup', event => { if (event.button === 2) aimHeld = false; });
+  addEventListener('blur', () => { aimHeld = false; });
+  // Holding the right button, moving the mouse aims without a left drag, a little finer.
+  canvas.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse' || !(event.buttons & 2) || currentLook !== undefined) return;
+    look.x += event.movementX * 0.8;
+    look.y += event.movementY * 0.65;
   });
 
   const thumb = stick.querySelector('span');
@@ -99,9 +121,13 @@ export function setupInput(canvas, stick, rise, sink, { bindings, mapper = null 
       map: pressedOnce('map') || pad.toggleMap,
       gear: pressedOnce('gear'),
       handbrake: Boolean(held('jump') || pad.handbrake),
+      pistol: pressedOnce('pistol'), rifle: pressedOnce('rifle'),
+      cycleWeapon: pad.cycleWeapon, reload: pressedOnce('reload') || pad.reload,
+      aim: aimHeld || pad.aim, fire: fireTapped || pad.fire,
       pad,
     };
     tapped.clear();
+    fireTapped = false;
     look.x = look.y = 0;
     return result;
   };

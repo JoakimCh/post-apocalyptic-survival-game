@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { startingInventory } from '../web-root/shared/inventory.js';
-import { createWeapons } from '../web-root/original-version/weapons.js';
+import { createWeapons } from '../web-root/shared/weapons.js';
 
 const run = (weapons, seconds, aiming) => {
   for (let t = 0; t < seconds; t += 0.05) weapons.update(0.05, aiming);

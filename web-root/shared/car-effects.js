@@ -1,4 +1,4 @@
-import { randomAt } from './terrain.js?v=roadside-22';
+import { randomAt } from './terrain.js?v=roadside-23';
 
 // What the car's tyres leave behind, without any renderer: tyre marks laid as ribbons, and the
 // dust and smoke puffs they kick up. The original build (original-version/tyre-marks.js,
@@ -168,6 +168,21 @@ export function createPuffs(count) {
     },
     clear() {
       for (const puff of puffs) puff.life = 0;
+    },
+    // A burst of `count` puffs at (x, y, z) that is not from a tyre: a bullet kicking up dirt, the
+    // smoke at a muzzle. `color` linear rgb; `speed` how fast they fly apart; `rise` upward.
+    burst(x, y, z, { count = 4, color = DUST, size = 0.15, grow = 1.2, alpha = 0.5, life = 0.7, speed = 1.2, rise = 0.6 } = {}) {
+      for (let k = 0; k < count; k++) {
+        const puff = puffs[cursor];
+        cursor = (cursor + 1) % puffs.length;
+        const r = j => randomAt(serial, j, 0x5b07);
+        serial++;
+        Object.assign(puff, {
+          x, y: y - size * 0.7, z,
+          vx: (r(1) - 0.5) * 2 * speed, vy: rise + r(2) * speed, vz: (r(3) - 0.5) * 2 * speed,
+          age: 0, life: life * (0.7 + r(4) * 0.6), size: size * (0.8 + r(5) * 0.4), grow, alpha, color,
+        });
+      }
     },
   };
 }

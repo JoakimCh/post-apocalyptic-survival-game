@@ -115,4 +115,7 @@ header { z-index: 2; }
 .inventory-cell.selected { border-color: #efcf87; background: #4a4632; box-shadow: 0 0 0 2px #efcf87; }
 @media (max-width: 680px) { #inventory-dialog { width: calc(100vw - 12px); height: calc(100dvh - 12px); } }
 /* What F does here (search a wreck). */
+#weapon-status { position: fixed; right: 14px; top: 64px; padding: 4px 10px; border-radius: 6px; background: #18211dd0; border: 1px solid #89927b9c; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; }
+#crosshair { position: fixed; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid #f2ecd8cc; border-radius: 50%; box-shadow: 0 0 2px #000a; pointer-events: none; }
+#aim-touch[aria-pressed="true"] { background: #6b5a2d; }
 #action-hint { position: fixed; left: 50%; bottom: 22%; transform: translateX(-50%); padding: 6px 12px; border-radius: 6px; background: #18211de6; border: 1px solid #89927b9c; font-weight: 600; pointer-events: none; }

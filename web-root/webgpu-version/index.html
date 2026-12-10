@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a201d">
   <title>Wasteland Explorer · Native WebGPU</title>
-  <link rel="stylesheet" href="./style.css?v=native-81-gear">
+  <link rel="stylesheet" href="./style.css?v=native-82-guns">
 </head>
 <body>
   <canvas id="world" aria-label="Interactive wasteland" tabindex="0"></canvas>
@@ -267,7 +267,7 @@
           <button id="city" type="button" disabled>Go to city</button>
           <button id="share" type="button">Copy view link</button>
         </div>
-        <p class="help">WASD to move, drag to look, E / Q (or Space) to change altitude, Shift to speed up, G to fly or walk, F to search a wreck or get in or out of the car, C for the car, I for gear (W/S drive and brake, A/D steer, Space handbrake), M for the map. Keys and controller buttons can be changed in their tabs.</p>
+        <p class="help">WASD to move, drag to look, E / Q (or Space) to change altitude, Shift to speed up, G to fly or walk, F to search a wreck or get in or out of the car, C for the car, I for gear, 1 / 2 to draw the pistol or rifle, right mouse to aim, click to fire, R to reload (W/S drive and brake, A/D steer, Space handbrake), M for the map. Keys and controller buttons can be changed in their tabs.</p>
         <a href="../original-version/">Original Three.js game</a>
       </section>
     </details>
@@ -275,7 +275,7 @@
   </header>
   <div id="touch" aria-label="Touch movement">
     <button type="button" id="stick" aria-label="Drag to move"><span></span></button>
-    <div class="altitude"><button type="button" id="rise" aria-label="Fly up">↑</button><button type="button" id="sink" aria-label="Fly down">↓</button><button type="button" id="drive" aria-label="Get in or out of the car">Car</button><button type="button" id="search-touch" hidden>Search</button><button type="button" id="gear-touch" aria-label="Gear (I)">Gear</button></div>
+    <div class="altitude"><button type="button" id="rise" aria-label="Fly up">↑</button><button type="button" id="sink" aria-label="Fly down">↓</button><button type="button" id="drive" aria-label="Get in or out of the car">Car</button><button type="button" id="search-touch" hidden>Search</button><button type="button" id="gear-touch" aria-label="Gear (I)">Gear</button><button type="button" id="gun-touch" aria-label="Draw a gun or put it away (1, 2)">Gun</button><button type="button" id="aim-touch" aria-pressed="false" hidden>Aim</button><button type="button" id="fire-touch" hidden>Fire</button></div>
   </div>
   <aside id="navigation-hud" aria-label="Navigation" hidden>
     <button type="button" id="minimap-open" aria-label="Open world map (M)" aria-haspopup="dialog" aria-keyshortcuts="M">
@@ -314,6 +314,8 @@
     </div>
   </dialog>
   <output id="action-hint" hidden></output>
+  <output id="weapon-status" hidden></output>
+  <div id="crosshair" hidden></div>
   <!-- His gear, the car's trunk and searched wrecks (shared/inventory-panel.js), as in the original. -->
   <dialog id="inventory-dialog" aria-labelledby="inventory-title">
     <div class="dialog-layout">
@@ -338,6 +340,6 @@
       <button id="close" type="button">Stop</button>
     </div>
   </dialog>
-  <script type="module" src="./main.js?v=native-81-gear"></script>
+  <script type="module" src="./main.js?v=native-82-guns"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import { pushBox, wrapYaw } from './prop-record.js?v=native-81-gear';
+import { pushBox, wrapYaw } from './prop-record.js?v=native-82-guns';
 
 // The survivor and his dog as native box records, rebuilt each frame (drawn as actors with the
 // car). Colours and joint positions follow the original's survivor-model.js and dog-model.js.
@@ -17,6 +17,12 @@ const DOG = Object.fromEntries(Object.entries({
   coat: [0.40, 0.27, 0.15], saddle: [0.13, 0.095, 0.07], pale: [0.62, 0.50, 0.35], muzzle: [0.10, 0.075, 0.06],
   nose: [0.025, 0.022, 0.02], collar: [0.30, 0.09, 0.06], eye: [0.03, 0.02, 0.015],
 }).map(([name, rgb]) => [name, linear(rgb)]));
+
+// The guns' colours, from the original's gun-models.js (sRGB hex, made linear).
+const GUN = Object.fromEntries(Object.entries({
+  steel: 0x3b3a37, grip: 0x3a2c22, wood: 0x6a4a2e, magazine: 0x2a2926, sight: 0x111110,
+}).map(([name, hex]) => [name, linear([hex >> 16, hex >> 8 & 255, hex & 255].map(c => (c / 255) ** 2.2))]));
+const mix = (a, b, t) => a + (b - a) * t;
 
 // Writes boxes for one figure at (x, y, z) turned by `yaw` (three.js sense: its back, +z, points
 // along (sin yaw, cos yaw)).
@@ -54,6 +60,11 @@ export function survivorRecords(out, figure) {
   const { box, limb } = poser(out, figure);
   const { phase = 0, stride = 0 } = figure;
   const lean = 0.08 * stride;
+  // `weapon`: weapons.pose() (shared/weapons.js) or null; `gear`: which guns hang on him.
+  const gun = figure.weapon;
+  const aimAngle = Math.PI / 2 + Math.max(-1, Math.min(1, gun?.pitch ?? 0));
+  const kick = (gun?.recoil ?? 0) * 0.18;
+  let rightHand = null;
   for (const side of [-1, 1]) {
     const swing = side * Math.sin(phase) * 0.55 * stride;
     // The knee bends as the leg comes forward and lifts the foot.
@@ -61,12 +72,42 @@ export function survivorRecords(out, figure) {
     const knee = limb(side * 0.095, 0.93, 0, 0.42, 0.15, 0.17, MAN.trousers, swing);
     const foot = limb(side * 0.1, knee[1], knee[2], 0.4, 0.12, 0.14, MAN.trousers, swing - bend);
     box(side * 0.1, foot[1] - 0.055, foot[2] - 0.05, 0.13, 0.11, 0.27, MAN.boots, 0);
-    // Arms swing against the legs, the elbows a little bent.
-    const arm = -swing * 0.75;
-    const elbow = limb(side * 0.235, 1.44, 0, 0.29, 0.11, 0.12, MAN.jacket, arm);
-    const hand = limb(side * 0.24, elbow[1], elbow[2], 0.26, 0.09, 0.1, MAN.jacket, arm + 0.25 + 0.2 * stride);
-    box(side * 0.24, hand[1] + 0.02, hand[2], 0.09, 0.1, 0.1, MAN.glove);
+    // Arms swing against the legs, the elbows a little bent; a drawn gun brings them up.
+    let arm = -swing * 0.75;
+    let fore = arm + 0.25 + 0.2 * stride;
+    let turn = 0;
+    if (gun && (side > 0 || gun.kind === 'rifle' || gun.aim > 0)) {
+      const raised = side > 0 ? [mix(0.35, aimAngle, gun.aim), mix(1.2, aimAngle, gun.aim)]
+        : gun.kind === 'rifle' ? [mix(0.3, aimAngle - 0.25, gun.aim), mix(1.35, aimAngle + 0.05, gun.aim)]
+          : [aimAngle * 0.95, aimAngle];
+      arm = mix(arm, raised[0] + kick, gun.draw);
+      fore = mix(fore, raised[1] + kick, gun.draw);
+      // Both hands meet on a pistol; on a rifle the left one reaches along the fore-end.
+      turn = side * (gun.kind === 'pistol' ? 0.32 : 0.18) * gun.aim * gun.draw;
+    }
+    const elbow = limb(side * 0.235, 1.44, 0, 0.29, 0.11, 0.12, MAN.jacket, arm, turn);
+    const hand = limb(elbow[0], elbow[1], elbow[2], 0.26, 0.09, 0.1, MAN.jacket, fore, turn * 1.6);
+    box(hand[0], hand[1] + 0.02, hand[2], 0.09, 0.1, 0.1, MAN.glove);
+    if (side > 0) rightHand = { hand, fore };
   }
+  if (gun && gun.draw > 0.35) {
+    // The gun in his right hand, along the forearm.
+    const [hx, hy, hz] = rightHand.hand;
+    const pitch = rightHand.fore - Math.PI / 2;
+    const along = (d, up = 0) => [hx, hy + Math.sin(pitch) * d + Math.cos(pitch) * up, hz - Math.cos(pitch) * d + Math.sin(pitch) * up];
+    if (gun.kind === 'pistol') {
+      box(...along(0.07, 0.07), 0.035, 0.035, 0.2, GUN.steel, pitch);
+      box(...along(0.0, 0.0), 0.03, 0.11, 0.045, GUN.grip, pitch);
+    } else {
+      box(...along(0.25, 0.06), 0.045, 0.06, 0.85, GUN.wood, pitch);
+      box(...along(0.55, 0.08), 0.025, 0.025, 0.4, GUN.steel, pitch);
+      box(...along(0.12, 0.13), 0.035, 0.035, 0.18, GUN.sight, pitch);
+      box(...along(0.15, -0.02), 0.03, 0.1, 0.06, GUN.magazine, pitch);
+    }
+  }
+  // Holstered: the pistol at his right hip, the rifle slung across his back.
+  if (figure.gear?.pistol) box(0.22, 0.97, 0.02, 0.04, 0.17, 0.1, GUN.grip, 0.15);
+  if (figure.gear?.rifle) box(0.05, 1.25, 0.27, 0.05, 0.95, 0.06, GUN.wood, 0.08);
   box(0, 0.965, 0, 0.34, 0.17, 0.21, MAN.trousers);
   box(0, 1.02, 0, 0.35, 0.05, 0.22, MAN.belt);
   box(0, 1.27, 0.01, 0.42, 0.46, 0.25, MAN.jacket, lean);

@@ -1,4 +1,4 @@
-import { createMarkRibbons, createPuffs } from '../shared/car-effects.js?v=roadside-22';
+import { createMarkRibbons, createPuffs } from '../shared/car-effects.js?v=roadside-23';
 
 // The car's tyre marks and its dust and smoke for the native renderer (renderer.js
 // setCarEffects), laid and simulated by the shared code the original build uses.
@@ -42,15 +42,12 @@ export function createCarEffects() {
         ribbons.clear();
         markCount = 0;
       }
-      if (dustOn) {
-        puffCount = puffs.update(tyres, velocity, delta, (i, x, y, z, size, r, g, bl, alpha) => {
-          puffData.set([x, y, z, size, r, g, bl, alpha], i * PUFF_WORDS);
-        }, greenAt);
-      } else {
-        puffs.clear();
-        puffCount = 0;
-      }
+      // The setting turns off the car's dust; shot puffs (burst) still fly.
+      puffCount = puffs.update(dustOn ? tyres : null, velocity, delta, (i, x, y, z, size, r, g, bl, alpha) => {
+        puffData.set([x, y, z, size, r, g, bl, alpha], i * PUFF_WORDS);
+      }, greenAt);
     },
+    burst: (x, y, z, style) => puffs.burst(x, y, z, style),
     // Hands the renderer what changed: upload(firstSlot, words, slotCount) for each fresh run of
     // mark quads, then the counts.
     flush(renderer) {

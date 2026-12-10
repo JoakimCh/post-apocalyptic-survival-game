@@ -1,5 +1,5 @@
-import { planRailway } from '../shared/railway-plan.js?v=roadside-22';
-import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-22';
+import { planRailway } from '../shared/railway-plan.js?v=roadside-23';
+import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-23';
 
 // Plans the seed's world and its railway off the main thread (about two seconds on a desktop,
 // several on the tablet). The world definition goes along for the other workers (without the

@@ -1,4 +1,4 @@
-import { randomAt, surfaceAt, terrainAt } from './terrain.js?v=roadside-22';
+import { randomAt, surfaceAt, terrainAt } from './terrain.js?v=roadside-23';
 
 // Moving nature shared by both builds: tumbleweeds rolling with the wind and vultures circling
 // over thermals (each with a carcass under it). The rules and the shapes came from the original
