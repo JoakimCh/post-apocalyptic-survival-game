@@ -1,25 +1,26 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-57-car';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-57-car';
-import { loadRailway } from './railway.js?v=native-57-car';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-58-survivor';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-58-survivor';
+import { loadRailway } from './railway.js?v=native-58-survivor';
 import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-9';
-import { createCarWorld } from './car-world.js?v=native-57-car';
-import { carRecords } from './car-model.js?v=native-57-car';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-57-car';
-import { RefinementMotion } from './refinement-motion.js?v=native-57-car';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-57-car';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-57-car';
-import { TerrainMorph } from './terrain-morph.js?v=native-57-car';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-57-car';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-57-car';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-57-car';
-import { TerrainStream } from './stream.js?v=native-57-car';
-import { HorizonStream } from './horizon.js?v=native-57-car';
-import { setupInput } from './input.js?v=native-57-car';
-import { BuildingInteriors } from './building-interiors.js?v=native-57-car';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-57-car';
+import { createCarWorld } from './car-world.js?v=native-58-survivor';
+import { carRecords } from './car-model.js?v=native-58-survivor';
+import { dogRecords, survivorRecords } from './figures.js?v=native-58-survivor';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-58-survivor';
+import { RefinementMotion } from './refinement-motion.js?v=native-58-survivor';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-58-survivor';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-58-survivor';
+import { TerrainMorph } from './terrain-morph.js?v=native-58-survivor';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-58-survivor';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-58-survivor';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-58-survivor';
+import { TerrainStream } from './stream.js?v=native-58-survivor';
+import { HorizonStream } from './horizon.js?v=native-58-survivor';
+import { setupInput } from './input.js?v=native-58-survivor';
+import { BuildingInteriors } from './building-interiors.js?v=native-58-survivor';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-58-survivor';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-9';
-import { gpuTimingReport } from './gpu-fence.js?v=native-57-car';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-57-car';
+import { gpuTimingReport } from './gpu-fence.js?v=native-58-survivor';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-58-survivor';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -210,7 +211,8 @@ for (const id of graphics) {
 
 const refinementMotion = new RefinementMotion();
 const pollInput = setupInput(canvas, $('stick'), $('rise'), $('sink'));
-let flying = true;
+// `mode=walk` in the link starts on foot, behind the survivor.
+let flying = params.get('mode') !== 'walk';
 let flightGround = null;
 const walker = { fall: 0 };
 let reachedGround = params.has('y');
@@ -280,6 +282,7 @@ function leaveCar() {
   const z = car.position[2] + Math.sin(yaw) * 2.3;
   const ground = stream.supportAt(x, z, car.position[1] + 1) ?? car.position[1];
   Object.assign(view, { x, z, y: ground + EYE_HEIGHT, yaw, pitch: -0.1 });
+  survivor.shown = false;
   walker.fall = 0;
   $('drive').textContent = 'Car';
   $('drive-menu').textContent = 'Drive the car';
@@ -291,6 +294,75 @@ $('drive-menu').addEventListener('click', () => {
   $('menu').open = false;
   canvas.focus({ preventScroll: true });
 });
+
+// The survivor and his dog. Walking is seen from behind him: the walker's eye-level pose
+// (`body`) moves as before, and the camera stands back from his head along the view. The dog
+// follows him, or the car while he drives, and sits when left waiting.
+const survivor = { x: 0, y: 0, z: 0, yaw: 0, phase: 0, stride: 0, shown: false };
+const dog = { x: 0, y: 0, z: 0, yaw: 0, phase: 0, stride: 0, wag: 0, sit: 0, vx: 0, vz: 0, idle: 0, placed: false };
+let body = null;
+const thirdPerson = () => !flying && !driving && reachedGround;
+function walkFigure(dt) {
+  const feet = view.y - EYE_HEIGHT;
+  const dx = view.x - survivor.x, dz = view.z - survivor.z;
+  const moved = survivor.shown ? Math.hypot(dx, dz) : 0;
+  const speed = dt > 0 ? moved / dt : 0;
+  if (moved > 1e-3 && moved < 3) {
+    const heading = Math.atan2(-dx, -dz);
+    let turn = heading - survivor.yaw;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    survivor.yaw += turn * Math.min(1, dt * 12);
+  } else if (!survivor.shown) survivor.yaw = view.yaw;
+  survivor.stride += (Math.min(1, speed / 8.5) - survivor.stride) * Math.min(1, dt * 8);
+  survivor.phase += moved * Math.PI / 1.35;
+  Object.assign(survivor, { x: view.x, y: feet, z: view.z, shown: true });
+}
+function followDog(dt, stream, seconds) {
+  const leader = driving ? { x: car.position[0], z: car.position[2], yaw: carYaw() } : survivor;
+  if (!dog.placed || Math.hypot(dog.x - leader.x, dog.z - leader.z) > 90) {
+    Object.assign(dog, { x: leader.x - Math.cos(leader.yaw) * 1.3, z: leader.z + Math.sin(leader.yaw) * 1.3, vx: 0, vz: 0, placed: true });
+  }
+  // Beside his left leg and a little behind; well clear of a car.
+  const side = driving ? 2.6 : 1.1, behind = driving ? 3.5 : 0.7;
+  const tx = leader.x - Math.cos(leader.yaw) * side + Math.sin(leader.yaw) * behind;
+  const tz = leader.z + Math.sin(leader.yaw) * side + Math.cos(leader.yaw) * behind;
+  const gap = Math.hypot(tx - dog.x, tz - dog.z);
+  const want = gap < 0.5 ? 0 : Math.min(driving ? 17 : 10, (gap - 0.3) * 2.8);
+  const ux = gap > 1e-3 ? (tx - dog.x) / gap : 0, uz = gap > 1e-3 ? (tz - dog.z) / gap : 0;
+  const blend = Math.min(1, dt * 5);
+  dog.vx += (ux * want - dog.vx) * blend;
+  dog.vz += (uz * want - dog.vz) * blend;
+  const speed = Math.hypot(dog.vx, dog.vz);
+  dog.x += dog.vx * dt;
+  dog.z += dog.vz * dt;
+  const ground = stream.supportAt(dog.x, dog.z, dog.y + 0.6) ?? stream.heightAt(dog.x, dog.z);
+  if (ground !== null) dog.y = ground;
+  const heading = speed > 0.3 ? Math.atan2(-dog.vx, -dog.vz) : Math.atan2(dog.x - leader.x, dog.z - leader.z);
+  let turn = heading - dog.yaw;
+  turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+  dog.yaw += turn * Math.min(1, dt * (speed > 0.3 ? 10 : 3));
+  dog.stride = Math.min(1, speed / 5);
+  dog.phase += speed * dt * Math.PI * 2 / 1.1;
+  dog.idle = speed < 0.2 ? dog.idle + dt : 0;
+  dog.sit += ((dog.idle > 3 ? 1 : 0) - dog.sit) * Math.min(1, dt * 3);
+  dog.wag = Math.sin(seconds * (speed > 0.3 ? 7 : 11)) * (0.35 + 0.25 * (1 - dog.sit));
+}
+// The camera behind and above his head, pulled in where a wall would come between.
+function placeCamera(stream) {
+  const head = { x: view.x, y: view.y - EYE_HEIGHT + 1.65, z: view.z };
+  const pitch = Math.max(-1.1, Math.min(0.7, view.pitch));
+  const fx = -Math.sin(view.yaw) * Math.cos(pitch), fy = Math.sin(pitch), fz = -Math.cos(view.yaw) * Math.cos(pitch);
+  let distance = 3.4;
+  for (let tries = 0; tries < 4; tries++) {
+    if (stream.pathClear(head.x, head.y, head.z, head.x - fx * distance, head.y - fy * distance + 0.35, head.z - fz * distance, 0.2)) break;
+    distance *= 0.55;
+  }
+  view.x = head.x - fx * distance;
+  view.y = head.y - fy * distance + 0.35;
+  view.z = head.z - fz * distance;
+  const ground = stream.heightAt(view.x, view.z);
+  if (ground !== null) view.y = Math.max(view.y, ground + 0.4);
+}
 
 // One frame of the car: physics in fixed 120 Hz steps, then the chase camera behind it.
 // `drive=0.6` in the link gets into the car once the ground has loaded and holds that throttle,
@@ -334,6 +406,7 @@ function driveCar(input, dt, seconds) {
   view.yaw = Math.atan2(chase.x - px, chase.z - pz);
   view.pitch = Math.atan2(py + 0.9 - chase.y, Math.hypot(chase.x - px, chase.z - pz));
 }
+if (!flying) $('walk').textContent = 'Fly';
 $('walk').addEventListener('click', () => {
   toggleWalk();
   $('menu').open = false;
@@ -451,7 +524,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-57-car', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-58-survivor', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -511,6 +584,9 @@ try {
     const elapsed = Math.max(0, (now - previousRaf) / 1000);
     const dt = Math.min(0.05, elapsed);
     previousTime = now;
+    // Back to the walker's own pose; the camera stood behind him for the last frame.
+    if (body && !capture) Object.assign(view, body);
+    body = null;
     const beforeX = view.x, beforeZ = view.z;
     const moveInput = pollInput();
     if (capture?.kind === 'flight') {
@@ -593,13 +669,27 @@ try {
       reachedGround = true;
     }
 
+    const records = [];
     if (car) {
       // A parked car keeps settling; far away it waits.
       if (!driving && Math.hypot(car.position[0] - view.x, car.position[2] - view.z) < 300) driveCar(moveInput, dt, now / 1000);
-      const records = [];
       carRecords(records, car);
-      renderer.setActors(Float32Array.from(records));
     }
+    // They wait where the explorer first comes down, until he walks.
+    if (!capture && !survivor.shown && reachedGround && ground !== null) {
+      Object.assign(survivor, { x: view.x, y: stream.supportAt(view.x, view.z, ground + 2) ?? ground, z: view.z, yaw: view.yaw, shown: true });
+    }
+    if (!capture && thirdPerson()) {
+      walkFigure(dt);
+      body = { ...view };
+    }
+    if (!capture && survivor.shown) {
+      followDog(dt, stream, now / 1000);
+      if (!driving) survivorRecords(records, survivor);
+      dogRecords(records, dog);
+    }
+    if (body) placeCamera(stream);
+    renderer.setActors(Float32Array.from(records));
     const renderOptions = { ...options, hour: capture?.settings.time ?? options.hour };
     const mountainWindow = horizon.update(view, options.horizon, ground !== null && plan.gaps === 0);
     let metrics;

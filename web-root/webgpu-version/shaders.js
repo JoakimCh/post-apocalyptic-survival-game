@@ -1,10 +1,10 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-57-car';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-57-car';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-57-car';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-57-car';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-57-car';
-import { MAX_OPEN } from './building-interiors.js?v=native-57-car';
-import { buildingShading } from './building-shading.js?v=native-57-car';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-58-survivor';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-58-survivor';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-58-survivor';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-58-survivor';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-58-survivor';
+import { MAX_OPEN } from './building-interiors.js?v=native-58-survivor';
+import { buildingShading } from './building-shading.js?v=native-58-survivor';
 
 const camera = /* wgsl */ `
 struct View {
