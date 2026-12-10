@@ -1,15 +1,15 @@
-import { createRenderTimer } from './render-timer.js?v=native-54-signs';
-import { createGpuFence } from './gpu-fence.js?v=native-54-signs';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-54-signs';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-54-signs';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-54-signs';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-54-signs';
-import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-54-signs';
-import { patternLevels } from './surface-data.js?v=native-54-signs';
-import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-54-signs';
-import { recordCount } from './prop-record.js?v=native-54-signs';
-import { MAX_OPEN } from './building-interiors.js?v=native-54-signs';
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-54-signs';
+import { createRenderTimer } from './render-timer.js?v=native-55-roads';
+import { createGpuFence } from './gpu-fence.js?v=native-55-roads';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-55-roads';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-55-roads';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-55-roads';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-55-roads';
+import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-55-roads';
+import { patternLevels } from './surface-data.js?v=native-55-roads';
+import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-55-roads';
+import { recordCount } from './prop-record.js?v=native-55-roads';
+import { MAX_OPEN } from './building-interiors.js?v=native-55-roads';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-55-roads';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -444,6 +444,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     frame.set([options.groundTexture, propDetail, options.distance, mountainWindow?.distance ?? 0], 32);
     if (hasHorizon) frame.set(horizonWindowUniforms(mountainWindow), 36);
     frame[40] = options.roadDetail;
+    frame[41] = options.roads === 'simple' ? 0 : 1;
     // The culling pass skips the closed shells of open buildings.
     frame.fill(FAR_AWAY, OPEN_WORDS);
     open.forEach((building, i) => frame.set([building.x, building.z], OPEN_WORDS + i * 2));

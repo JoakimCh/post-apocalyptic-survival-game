@@ -1,21 +1,21 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-54-signs';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-54-signs';
-import { loadRailway } from './railway.js?v=native-54-signs';
-import { RefinementMotion } from './refinement-motion.js?v=native-54-signs';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-54-signs';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-54-signs';
-import { TerrainMorph } from './terrain-morph.js?v=native-54-signs';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-54-signs';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-54-signs';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-54-signs';
-import { TerrainStream } from './stream.js?v=native-54-signs';
-import { HorizonStream } from './horizon.js?v=native-54-signs';
-import { setupInput } from './input.js?v=native-54-signs';
-import { BuildingInteriors } from './building-interiors.js?v=native-54-signs';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-54-signs';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-55-roads';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-55-roads';
+import { loadRailway } from './railway.js?v=native-55-roads';
+import { RefinementMotion } from './refinement-motion.js?v=native-55-roads';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-55-roads';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-55-roads';
+import { TerrainMorph } from './terrain-morph.js?v=native-55-roads';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-55-roads';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-55-roads';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-55-roads';
+import { TerrainStream } from './stream.js?v=native-55-roads';
+import { HorizonStream } from './horizon.js?v=native-55-roads';
+import { setupInput } from './input.js?v=native-55-roads';
+import { BuildingInteriors } from './building-interiors.js?v=native-55-roads';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-55-roads';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-8';
-import { gpuTimingReport } from './gpu-fence.js?v=native-54-signs';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-54-signs';
+import { gpuTimingReport } from './gpu-fence.js?v=native-55-roads';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-55-roads';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -58,7 +58,7 @@ for (const tab of tabs) {
   });
 }
 
-const graphics = ['distance', 'horizon', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'refinementPriority', 'surface', 'roadDetail', 'groundTexture', 'props', 'propStorage', 'propDetail', 'shadows', 'openBuildings', 'openDistance', 'benchmarkRoute', 'gpuFence'];
+const graphics = ['distance', 'horizon', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'refinementPriority', 'surface', 'roads', 'roadDetail', 'groundTexture', 'props', 'propStorage', 'propDetail', 'shadows', 'openBuildings', 'openDistance', 'benchmarkRoute', 'gpuFence'];
 const controls = [...graphics, 'hour'];
 const sliders = new Map([...document.querySelectorAll('[data-metres], [data-stops]')]
   .map(control => [control.id, (control.dataset.metres ?? control.dataset.stops).split(' ')]));
@@ -154,7 +154,7 @@ function syncControls() {
   $('lod-summary').textContent = [...bands].reverse()
     .map(([metres, size]) => `${number.format(metres)} m → ${size} m tiles`).join(' · ');
 
-  $('groundTexture').disabled = $('roadDetail').disabled = options.surface !== 'textured';
+  $('groundTexture').disabled = $('roadDetail').disabled = $('roads').disabled = options.surface !== 'textured';
   $('propDetail').disabled = options.props !== 'detailed';
 }
 syncControls();
@@ -241,6 +241,7 @@ function begin(kind) {
     lodNearMetres: options.lodNear, lodFarMetres: options.lodFar,
     lodIntermediateLevels: options.lodSteps, refinementPriority: options.refinementPriority, smoothLodTransitions: options.lodSmooth === 'on',
     surface: options.surface,
+    roads: options.roads,
     roadDetailMetres: options.surface === 'textured' ? options.roadDetail : 0,
     groundTextureMetres: options.surface === 'textured' ? options.groundTexture : 0,
     props: options.props, propStorage: options.propStorage, detailedObjectMetres: options.props === 'detailed' ? options.propDetail : 0,
@@ -320,7 +321,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-54-signs', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-55-roads', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();

@@ -1,10 +1,10 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-54-signs';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-54-signs';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-54-signs';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-54-signs';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-54-signs';
-import { MAX_OPEN } from './building-interiors.js?v=native-54-signs';
-import { buildingShading } from './building-shading.js?v=native-54-signs';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-55-roads';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-55-roads';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-55-roads';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-55-roads';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-55-roads';
+import { MAX_OPEN } from './building-interiors.js?v=native-55-roads';
+import { buildingShading } from './building-shading.js?v=native-55-roads';
 
 const camera = /* wgsl */ `
 struct View {
@@ -327,6 +327,103 @@ fn line(distance: f32, width: f32, aa: f32) -> f32 {
   return 1.0 - smoothstep(max(0.0, width - aa), width + aa, abs(distance));
 }
 
+// Hashes and noise for the detailed roads, from integer cells so large world coordinates keep
+// their precision.
+fn roadHash(cell: vec2i) -> vec2f {
+  var h = vec2u(bitcast<u32>(cell.x) * 1664525u + 1013904223u, bitcast<u32>(cell.y) * 22695477u + 7u);
+  h.x += h.y * 1664525u;
+  h.y += h.x * 1664525u;
+  h = h ^ (h >> vec2u(16u));
+  h.x += h.y * 1664525u;
+  h.y += h.x * 1664525u;
+  h = h ^ (h >> vec2u(16u));
+  return vec2f(h) / 4294967296.0;
+}
+fn roadNoise(p: vec2f) -> f32 {
+  let i = vec2i(floor(p));
+  let f = fract(p);
+  let u = f * f * (3.0 - 2.0 * f);
+  let a = roadHash(i).x;
+  let b = roadHash(i + vec2i(1, 0)).x;
+  let c = roadHash(i + vec2i(0, 1)).x;
+  let d = roadHash(i + vec2i(1, 1)).x;
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+// Distance to the nearest border between irregular cells (F2 - F1), for crazed asphalt.
+fn cellBorder(p: vec2f) -> f32 {
+  let i = vec2i(floor(p));
+  let f = fract(p);
+  var d1 = 8.0;
+  var d2 = 8.0;
+  for (var y = -1; y <= 1; y++) {
+    for (var x = -1; x <= 1; x++) {
+      let g = vec2f(f32(x), f32(y));
+      let r = g + roadHash(i + vec2i(x, y)) * 0.85 + 0.075 - f;
+      let d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+    }
+  }
+  return (sqrt(d2) - sqrt(d1)) * 0.5;
+}
+
+// The Detailed road style: aged asphalt, crazing in worn stretches, tar-sealed cracks, repair
+// patches, potholes and sand blown in from the shoulders. Highways only get the features laid
+// out along the road (sealed cracks, patches); town streets get the rest.
+fn agedRoad(base: vec3f, ground: vec3f, world: vec2f, along: f32, cross: f32, roadHalf: f32,
+    city: bool, range: f32, pixel: f32) -> vec3f {
+  let near = 1.0 - smoothstep(110.0, 170.0, range);
+  // Bleached by the sun; paint keeps its tone.
+  let bleach = mix(1.42, 1.0, smoothstep(0.12, 0.3, max(base.r, base.g)));
+  var road = base * mix(1.0, bleach, near) * (0.92 + 0.16 * roadNoise(world * 0.11));
+  let worn = smoothstep(0.55, 0.82, roadNoise(world * 0.03 + 17.0));
+  // Crazing: fine cracks round cells about 1.3 m across, faded out once a crack is under a pixel.
+  let crackWidth = max(0.012, pixel * 0.5);
+  let crackFade = (1.0 - smoothstep(0.03, 0.09, pixel)) * near;
+  if (crackFade * worn > 0.01) {
+    let border = cellBorder(world / 1.3) * 1.3;
+    // Not every border has opened: the cracks come and go along their length.
+    let open = smoothstep(0.35, 0.6, roadNoise(world * 1.7 + 3.0));
+    road = mix(road, base * 0.55, (1.0 - smoothstep(crackWidth * 0.5, crackWidth, border)) * worn * open * crackFade);
+  }
+  let tar = vec3f(0.028, 0.026, 0.024);
+  if (!city) {
+    // Sealed cracks: tar lines wandering along the road in some 40 m stretches.
+    let stretch = floor(along / 41.0);
+    let roll = roadHash(vec2i(i32(stretch), 91)).x;
+    if (roll > 0.45) {
+      let wander = (roadNoise(vec2f(along * 0.045, stretch)) - 0.5) * 3.2 + (roll - 0.7) * 4.0;
+      let seal = line(cross - wander, 0.03 + 0.025 * roadNoise(vec2f(along * 0.3, 5.0)), max(0.02, pixel));
+      road = mix(road, tar, seal * near * (1.0 - smoothstep(0.08, 0.2, pixel)));
+    }
+    // Repair patches: darker, newer rectangles of asphalt.
+    let section = floor(along / 27.0);
+    let p = roadHash(vec2i(i32(section), 37));
+    if (p.x > 0.62) {
+      let start = 3.0 + p.y * 14.0;
+      let span = 2.5 + p.x * 6.0;
+      let local = along - section * 27.0;
+      let side = select(-1.0, 1.0, roadHash(vec2i(i32(section), 38)).x > 0.5);
+      let inPatch = step(start, local) * step(local, start + span)
+        * step(0.2, cross * side) * step(cross * side, 2.2 + p.y * 1.5);
+      road = mix(road, base * (0.72 + 0.1 * roadNoise(world * 0.8)), inPatch * near);
+    }
+  }
+  // Potholes: rare, with a dark hollow and a pale broken rim.
+  let hole = roadHash(vec2i(floor(world / 9.0)) + vec2i(311, 17));
+  if (hole.x > 0.86) {
+    let centre = (floor(world / 9.0) + 0.2 + 0.6 * roadHash(vec2i(floor(world / 9.0)) + vec2i(5, 3))) * 9.0;
+    let radius = 0.25 + hole.y * 0.45;
+    let d = length(world - centre) / radius + (roadNoise(world * 3.0) - 0.5) * 0.5;
+    road = mix(road, mix(base * 1.5, tar * 1.4, smoothstep(0.8, 0.6, d)), (1.0 - smoothstep(0.95, 1.1, d)) * near);
+  }
+  // Sand blown in from the shoulders in drifts, thicker where the wind has piled it.
+  let inside = roadHalf - abs(cross);
+  let reach = 0.3 + 3.2 * pow(roadNoise(vec2f(world.x * 0.06, world.y * 0.06) + 41.0), 2.2);
+  let drift = (1.0 - smoothstep(reach - 0.5, reach + 0.35 * roadNoise(world * 0.9), inside))
+    * (0.55 + 0.45 * roadNoise(world * 0.35));
+  return mix(road, ground * 0.95, clamp(drift, 0.0, 1.0) * mix(0.55, 1.0, near));
+}
+
 // Intersect a pixel footprint with a strip. Subpixel markings contribute partial coverage.
 fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
   return max(0.0, min(offset + pixelHalf, halfWidth) - max(offset - pixelHalf, -halfWidth))
@@ -446,7 +543,11 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
       breakup = (1.0 - smoothstep(0.68, 1.12, footprint + (roadGrain.r - 0.5) * 0.55))
         * step(0.63, roll) * (1.0 - smoothstep(72.0, 155.0, range));
     }
-    let exposedSand = mix(markings, tone * 0.72, breakup * 0.76);
+    var surfaceColor = markings;
+    if (view.surfaceQuality.y > 0.5) {
+      surfaceColor = agedRoad(markings, tone, in.world.xz, along, cross, roadHalf, city, range, pixelHalf);
+    }
+    let exposedSand = mix(surfaceColor, tone * 0.72, breakup * 0.76);
     tone *= 1.0 - 0.11 * shoulder;
     tone = mix(tone, exposedSand, pavement);
   }

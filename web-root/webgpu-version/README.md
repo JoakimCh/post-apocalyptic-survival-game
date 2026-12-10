@@ -73,6 +73,10 @@ Shoulders, edge lines, center dashes, faded paint, and exposed sand share the
 terrain shader. The original game's repeating sand, gravel, rock, and scrub
 pattern adds near-ground texture with a mip chain for grazing views. It is
 sampled once in the nearby terrain shader. Distant terrain keeps its baked colors.
+**Road surface** (Textured only) picks **Detailed** (default) or **Simple**. Detailed
+adds, within about 170 m: sun-bleached asphalt, crazing in worn stretches, tar-sealed
+cracks and repair patches along highways, rare potholes, and sand drifted in from the
+shoulders (`agedRoad` in `shaders.js`). Simple keeps the plain asphalt and markings.
 Both settings use the same terrain draw. **Road detail distance** defaults to
 **1,800 m** and reaches **3,200 m**. Coarse coverage tiles carry road
 coordinates so the distant shader can draw pavement and simplified,
