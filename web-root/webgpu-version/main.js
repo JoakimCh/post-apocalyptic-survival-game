@@ -806,6 +806,8 @@ try {
     });
     survival = createSurvival({ seed, world: worldPlan.world, stream, gear, sounds, effects: carEffects, hint: flashNote });
     shooting.targets = survival;
+    // For the developer console and test scripts (the original has wastelandDebug).
+    globalThis.nativeDebug = Object.assign(globalThis.nativeDebug ?? {}, { survival, shooting, view });
     $('heal-touch').addEventListener('click', () => healRequested = true);
     tap('gun-touch', () => shooting.draw(null));
     tap('aim-touch', () => shooting.toggleAim());
