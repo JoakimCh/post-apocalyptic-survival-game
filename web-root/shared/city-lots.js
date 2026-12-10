@@ -1,6 +1,6 @@
-import { ADOBE_STOREYS } from './modular-building.js?v=roadside-2';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=roadside-2';
-import { worldCities } from './world-definition.js?v=roadside-2';
+import { ADOBE_STOREYS } from './modular-building.js?v=roadside-3';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=roadside-3';
+import { worldCities } from './world-definition.js?v=roadside-3';
 
 // Lots and buildings along each settlement's streets (step 3 of docs/city-plan.md). Worker-safe.
 //
@@ -13,6 +13,11 @@ import { worldCities } from './world-definition.js?v=roadside-2';
 
 const SIDEWALK = 2;
 const GAP = 1.5;
+// Street frontage fills up: few empty lots, fewest along main streets and avenues, where
+// buildings also stand closer together.
+// Hamlets stay scattered.
+const MAIN_DENSITY = { hamlet: 0, town: 0.9, city: 0.94 };
+const SIDE_DENSITY_BONUS = { hamlet: 0.05, town: 0.15, city: 0.2 };
 // The most the ground may fall across a footprint; the foundation makes up the difference.
 const MAX_FALL = 2.4;
 // Frontage and depth ranges in metres, and the setback from the asphalt edge to the front wall.
@@ -203,12 +208,13 @@ export function cityLots(world, city) {
           placed.every(lot => !overlaps(span, lot)) &&
           corners.every(({ x, z }) => Math.hypot(x - city.x, z - city.z) < flat);
         if (!clear) {
-          cursor += 4;
+          cursor += 2;
           continue;
         }
-        cursor += width + 2 + r(6) * 4;
-        // Empty lots, more of them in thinly settled places.
-        if (r(7) > profile.density) continue;
+        cursor += width + (main ? 1 + r(6) * 2 : 2 + r(6) * 3);
+        // Empty lots, more of them in thinly settled places and off the main streets.
+        const density = Math.min(1, profile.density + SIDE_DENSITY_BONUS[profile.size]);
+        if (r(7) > (main ? Math.max(density, MAIN_DENSITY[profile.size]) : density)) continue;
         const centre = at(front + length / 2);
         const building = fit({ seed, world, r, type, spec, width, length, centre, backX, backZ, profile, main, pooled: !!designs, village });
         if (!building) continue;

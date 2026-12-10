@@ -1,27 +1,33 @@
-import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-44-open-buildings';
-import { distanceToTile } from './tiles.js?v=native-44-open-buildings';
+import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-45-street-bench';
+import { OPEN_PROP_LIMIT, OPEN_RECORDS_EACH } from './prop-meshes.js?v=native-45-street-bench';
+import { distanceToTile } from './tiles.js?v=native-45-street-bench';
 
 // Which buildings are open: drawn and collided as the shared plan's walls, floors, stairs and
 // furniture instead of one facade box. A building opens when the camera comes within
 // OPEN_REACH of its footprint and closes again beyond CLOSE_REACH, so standing at the edge
 // does not swap it back and forth. The open model is built in a worker of its own and swapped
 // in only once it has arrived, so a building is never missing.
-export const OPEN_REACH = 18;
-export const CLOSE_REACH = 30;
-export const MAX_OPEN = 6;
-// Prop records the open buildings may add on top of the tiles' budget.
-export const OPEN_RECORD_LIMIT = 4096;
+//
+// How many open at once and how close a building must be are graphics settings (Open
+// buildings, Open building distance): a stronger device can open more, from farther away.
+export const OPEN_DEFAULTS = Object.freeze({ count: 6, reach: 18 });
+export const CLOSE_MARGIN = 12;
+export const OPEN_REACH = OPEN_DEFAULTS.reach;
+export const CLOSE_REACH = OPEN_REACH + CLOSE_MARGIN;
+// The most open buildings any setting allows; the frame uniform has room for this many.
+export const MAX_OPEN = OPEN_PROP_LIMIT / OPEN_RECORDS_EACH;
 // Built models kept for a camera that turns back.
-const CACHE_LIMIT = 16;
+const CACHE_MODELS = 2;
 
 // The building ids the camera wants open, nearest first. `open` keeps a building open out to
 // CLOSE_REACH. The gap is measured to the footprint circle and, above the building, to its top,
 // so flying high over a town opens nothing.
-export function chooseOpen(view, tiles, open = new Set(), limit = MAX_OPEN) {
+export function chooseOpen(view, tiles, open = new Set(), limit = OPEN_DEFAULTS.count, reach = OPEN_REACH) {
+  const close = reach + CLOSE_MARGIN;
   const wanted = [];
   for (const tile of tiles) {
     const footprints = tile.footprints;
-    if (!footprints?.length || distanceToTile(view.x, view.z, tile) > CLOSE_REACH) continue;
+    if (!footprints?.length || distanceToTile(view.x, view.z, tile) > close) continue;
     for (let i = 0; i < footprints.length; i += FOOTPRINT_WORDS) {
       const x = footprints[i];
       const z = footprints[i + 1];
@@ -31,7 +37,7 @@ export function chooseOpen(view, tiles, open = new Set(), limit = MAX_OPEN) {
       const gap = Math.hypot(Math.max(0, edge), above);
       const id = buildingId(x, z);
       // The building the camera stands in ranks first.
-      if (gap < (open.has(id) ? CLOSE_REACH : OPEN_REACH)) wanted.push({ id, x, z, radius, rank: edge + above });
+      if (gap < (open.has(id) ? close : reach)) wanted.push({ id, x, z, radius, rank: edge + above });
     }
   }
   return wanted.sort((a, b) => a.rank - b.rank).slice(0, limit);
@@ -48,7 +54,7 @@ export class BuildingInteriors {
     this.centres = new Float64Array(0);
     this.version = 0;
     if (!buildings) return;
-    this.worker = new Worker(new URL('./world-worker.js?v=native-44-open-buildings', import.meta.url), { type: 'module' });
+    this.worker = new Worker(new URL('./world-worker.js?v=native-45-street-bench', import.meta.url), { type: 'module' });
     this.worker.onmessage = ({ data }) => {
       if (data.type !== 'building') {
         if (data.type === 'error') onFailure(`Building model failed: ${data.message}`);
@@ -64,9 +70,12 @@ export class BuildingInteriors {
   }
 
   // Choose the open buildings for this view and return whether the set changed.
-  update(view, tiles) {
+  // `settings` are the graphics options: how many may be open, and from how far.
+  update(view, tiles, { count, reach } = OPEN_DEFAULTS) {
     if (!this.worker) return false;
-    const wanted = chooseOpen(view, tiles, this.openIds);
+    const limit = Math.max(0, Math.min(MAX_OPEN, count));
+    const wanted = limit ? chooseOpen(view, tiles, this.openIds, limit, reach) : [];
+    this.cacheLimit = Math.max(16, limit * CACHE_MODELS);
     let records = 0;
     const open = [];
     for (const { id, x, z, radius } of wanted) {
@@ -79,9 +88,9 @@ export class BuildingInteriors {
       model.used = performance.now();
       // Until its model arrives, the building stays closed.
       if (!model.ready) continue;
-      const count = model.props.length / RECORD_WORDS;
-      if (records + count > OPEN_RECORD_LIMIT) continue;
-      records += count;
+      const size = model.props.length / RECORD_WORDS;
+      if (records + size > limit * OPEN_RECORDS_EACH) continue;
+      records += size;
       open.push(model);
     }
     this.trim();
@@ -97,10 +106,11 @@ export class BuildingInteriors {
   }
 
   trim() {
-    if (this.models.size <= CACHE_LIMIT) return;
+    const keep = this.cacheLimit ?? 16;
+    if (this.models.size <= keep) return;
     const idle = [...this.models.values()].filter(model => !this.openIds.has(model.id))
       .sort((a, b) => a.used - b.used);
-    for (const model of idle.slice(0, this.models.size - CACHE_LIMIT)) this.models.delete(model.id);
+    for (const model of idle.slice(0, this.models.size - keep)) this.models.delete(model.id);
   }
 
   dispose() {

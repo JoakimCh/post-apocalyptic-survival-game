@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PROP_LIMIT } from '../../web-root/webgpu-version/prop-meshes.js';
+import { PROP_LIMIT, TILE_PROP_LIMIT } from '../../web-root/webgpu-version/prop-meshes.js';
 import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, selectPropTiles } from '../../web-root/webgpu-version/prop-storage.js';
 import { pushPlant } from '../../web-root/webgpu-version/prop-record.js';
 
@@ -43,6 +43,9 @@ test('pressure evicts inactive pages and leaves the visible-count cap unchanged'
   // More tiles than the cap holds, whatever PROP_LIMIT is.
   const many = Array.from({length: Math.ceil(PROP_LIMIT / 129) + 2}, (_, i) => tile(i, 129));
   const selected = selectPropTiles(many);
-  assert.equal(selected.count, PROP_LIMIT);
+  assert.equal(selected.count, TILE_PROP_LIMIT);
+  // Open buildings' records come on top of the tiles' share.
+  assert.equal(selectPropTiles(many, 1000).count, TILE_PROP_LIMIT + 1000);
+  assert.equal(selectPropTiles(many, 1e9).count, PROP_LIMIT);
   assert.ok(selected.selected.at(-1).count < 129);
 });

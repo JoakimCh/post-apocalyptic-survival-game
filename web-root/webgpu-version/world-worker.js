@@ -1,13 +1,13 @@
-import { blockersInTile } from './collision.js?v=native-44-open-buildings';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-44-open-buildings';
-import { pushPlant } from './prop-record.js?v=native-44-open-buildings';
-import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-2';
-import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-2';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-44-open-buildings';
-import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-44-open-buildings';
-import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-44-open-buildings';
+import { blockersInTile } from './collision.js?v=native-45-street-bench';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-45-street-bench';
+import { pushPlant } from './prop-record.js?v=native-45-street-bench';
+import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-3';
+import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-3';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-45-street-bench';
+import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-45-street-bench';
+import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-45-street-bench';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-44-open-buildings';
+import { inRibbonWindow } from './river-ribbon.js?v=native-45-street-bench';
 
 let seed;
 let ribbon;
@@ -236,7 +236,12 @@ self.onmessage = ({ data }) => {
       ?? settlements[0];
     self.postMessage({
       type: 'ready', home,
-      city: city && { x: city.x, z: city.z, name: city.name },
+      city: city && {
+        x: city.x, z: city.z, name: city.name,
+        // The main streets, for the street-level benchmark (flight-route.js).
+        mains: city.streets.filter(street => street.kind === 'main')
+          .map(({ x0, z0, x1, z1, width }) => ({ x0, z0, x1, z1, width })),
+      },
       from: worldAtRegion(1.05, 2.7, seed), to: worldAtRegion(1.05, 0.48, seed),
     });
   } else if (data.type === 'building') {

@@ -1,15 +1,15 @@
-import { createRenderTimer } from './render-timer.js?v=native-44-open-buildings';
-import { createGpuFence } from './gpu-fence.js?v=native-44-open-buildings';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-44-open-buildings';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-44-open-buildings';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-44-open-buildings';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-44-open-buildings';
-import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-44-open-buildings';
-import { patternLevels } from './surface-data.js?v=native-44-open-buildings';
-import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-44-open-buildings';
-import { recordCount } from './prop-record.js?v=native-44-open-buildings';
-import { MAX_OPEN } from './building-interiors.js?v=native-44-open-buildings';
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-44-open-buildings';
+import { createRenderTimer } from './render-timer.js?v=native-45-street-bench';
+import { createGpuFence } from './gpu-fence.js?v=native-45-street-bench';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-45-street-bench';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-45-street-bench';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-45-street-bench';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-45-street-bench';
+import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-45-street-bench';
+import { patternLevels } from './surface-data.js?v=native-45-street-bench';
+import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-45-street-bench';
+import { recordCount } from './prop-record.js?v=native-45-street-bench';
+import { MAX_OPEN } from './building-interiors.js?v=native-45-street-bench';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-45-street-bench';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -363,7 +363,8 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     const stamp = mode + '/' + keys.join(',');
     if (stamp === propStamp) return false;
     propStamp = stamp;
-    const { selected, count } = selectPropTiles(candidates);
+    const reserved = open.reduce((sum, building) => sum + recordCount(building.props), 0);
+    const { selected, count } = selectPropTiles(candidates, reserved);
     propCount = count;
     propTypes = 0;
     propBatchCount = 0;

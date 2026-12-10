@@ -1,6 +1,6 @@
-import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=roadside-2';
-import { REGION_SIZE, cellUplift, worldAtRegion } from './region-warp.js?v=roadside-2';
-import { noise, saltedRandom } from './terrain-noise.js?v=roadside-2';
+import { DISTRICT_SIZE, mosaicCellAt, mosaicDistrictAt, mosaicBaseRoadOpen, reservoirDistance } from './mosaic-layout.js?v=roadside-3';
+import { REGION_SIZE, cellUplift, worldAtRegion } from './region-warp.js?v=roadside-3';
+import { noise, saltedRandom } from './terrain-noise.js?v=roadside-3';
 
 // Rivers are planned from the cell layout alone, before the land is shaped, and the land is then
 // shaped round them. Each runs downhill from a source (a lake's outlet, or a

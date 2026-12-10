@@ -1,5 +1,5 @@
-import { PROP_LIMIT } from './prop-meshes.js?v=native-44-open-buildings';
-import { GPU_RECORD_WORDS, RECORD_WORDS, recordKind } from './prop-record.js?v=native-44-open-buildings';
+import { PROP_LIMIT, TILE_PROP_LIMIT } from './prop-meshes.js?v=native-45-street-bench';
+import { GPU_RECORD_WORDS, RECORD_WORDS, recordKind } from './prop-record.js?v=native-45-street-bench';
 
 export const PROP_PAGE_SIZE = 64;
 // The GPU record is the worker's record plus the owning tile (x, z, size, atlas layer).
@@ -20,8 +20,11 @@ export function packProps(tile, start, count, target, offset = 0) {
   return types;
 }
 
-export function selectPropTiles(candidates) {
-  let remaining = PROP_LIMIT;
+// Candidates in order until the budget is spent. The first `reserved` records (the open
+// buildings) come on top of the tiles' own TILE_PROP_LIMIT.
+export function selectPropTiles(candidates, reserved = 0) {
+  const limit = Math.min(PROP_LIMIT, TILE_PROP_LIMIT + reserved);
+  let remaining = limit;
   const selected = [];
   for (const tile of candidates) {
     const count = Math.min(remaining, tile.props.length / WORKER_WORDS);
@@ -29,7 +32,7 @@ export function selectPropTiles(candidates) {
     remaining -= count;
     if (!remaining) break;
   }
-  return { selected, count: PROP_LIMIT - remaining };
+  return { selected, count: limit - remaining };
 }
 
 // Pages are kept per source: a terrain tile's atlas layer, or an open building's own key.

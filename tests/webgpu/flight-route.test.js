@@ -69,3 +69,27 @@ test('the city orbit circles the generated city facing its centre, then flies in
   assert.ok(radius(route.sample(1)) < 1e-6);
   assert.ok(Math.abs(route.lengthMetres - (2 * Math.PI + 1) * route.radius) < 1e-6);
 });
+
+test('the city street flight drives down the main streets at street level, past the frontages', () => {
+  const world = createWorldDefinition(FLIGHT_REFERENCE_SEED);
+  const city = worldCities(world).find(entry => entry.profile.size === 'city' && entry.profile.layout !== 'gallery');
+  const mains = city.streets.filter(street => street.kind === 'main');
+  const route = flightRoute('city-street', { city: { ...city, mains } });
+  assert.equal(route.name, 'City street v1');
+  assert.ok(route.lengthMetres > 250, `${route.lengthMetres} m`);
+  assert.ok(route.clearance < 3, 'street level');
+  // Every pose stays on a main street's asphalt.
+  const onStreet = pose => mains.some(({ x0, z0, x1, z1, width }) => {
+    const dx = x1 - x0, dz = z1 - z0;
+    const t = Math.max(0, Math.min(1, ((pose.x - x0) * dx + (pose.z - z0) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(x0 + dx * t - pose.x, z0 + dz * t - pose.z) < width / 2;
+  });
+  let previous = route.sample(0);
+  for (let p = 0.02; p <= 1; p += 0.02) {
+    const pose = route.sample(p);
+    assert.ok(onStreet(pose), `on the street at ${p.toFixed(2)}`);
+    assert.equal(pose.y, undefined);
+    assert.ok(looksAt(previous, pose) > 0.5, `looking within 60 degrees of where it goes at ${p.toFixed(2)}`);
+    previous = pose;
+  }
+});

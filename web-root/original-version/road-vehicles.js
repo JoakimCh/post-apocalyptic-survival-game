@@ -1,13 +1,13 @@
-import { bridgeAtRegion, bridgeDeckHeight } from '../shared/river-bridge.js?v=roadside-2';
-import { roadsideBlocksMove } from '../shared/roadside-sites.js?v=roadside-2';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from '../shared/mosaic-layout.js?v=roadside-2';
-import { ridgeRoadPlan, ridgeRoadPointAt } from '../shared/ridge-road.js?v=roadside-2';
+import { bridgeAtRegion, bridgeDeckHeight } from '../shared/river-bridge.js?v=roadside-3';
+import { roadsideBlocksMove } from '../shared/roadside-sites.js?v=roadside-3';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from '../shared/mosaic-layout.js?v=roadside-3';
+import { ridgeRoadPlan, ridgeRoadPointAt } from '../shared/ridge-road.js?v=roadside-3';
 import {
   CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, heightAt,
   raisedRoad, randomAt, regionAtWorld, worldAtRegion,
-} from '../shared/terrain.js?v=roadside-2';
+} from '../shared/terrain.js?v=roadside-3';
 
-import { TOP_SPEED } from './drivetrain.js?v=roadside-2';
+import { TOP_SPEED } from './drivetrain.js?v=roadside-3';
 
 const SLOTS_PER_ROAD = 8;
 export const CAR_WIDTH = 1.8;

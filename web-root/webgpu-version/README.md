@@ -15,6 +15,8 @@ Each building is a handful of instances in the existing prop batch instead of hu
 
 **Going inside.** Buildings within 18 m of the camera open, and stay open until 30 m (at most six, `building-interiors.js`). A worker of their own builds them from the original's full part list: walls around every opening, frames, sills, boards, floors, stairs and furniture. Window glass is left out so that you can look through a building and out the other side. The renderer swaps a building in only once its parts have arrived, and the cull drops its facade shell and gable in the same frame. Faces that look into a room get no direct sun and plain plaster. Open buildings collide with their real walls, so the flying camera fits through doors and windows. The walker (`movement.js`) stands on floors, steps and stair ramps, climbs to the upper storeys and falls from ledges. Inside an open building the terrain no longer lifts the camera, because a hillside can rise above a floor cut into it.
 
+**Settings.** **Explore → Graphics → Open buildings** sets how many may be open at once (off, 2, 4, 6, 10 or 16; 6 by default) and **Open building distance** how close their walls must be (10–50 m, 18 m by default; they close 12 m farther out). A faster device can open more buildings from farther away. The open buildings get their own share of the prop budget (1,024 records each), on top of the tiles' 8,192.
+
 Building records share one layout (`prop-record.js`): 12 words from the worker, 16 on the GPU. Palette colours are squared there because the renderer stores linear colour. The flying camera and the walker stop at oriented, pitched blocker boxes (`collision.js`): the building body, the solid outer parts and the forecourt. Add `buildings=0` to the query for a baseline without buildings (`shop=0` still works).
 
 It uses the same Mosaic seed and terrain generator as the main game, with its own
@@ -31,7 +33,10 @@ terrain stream, controls, render pipelines, and qualitative art choices.
 - **Benchmark flight** defaults to **River valley flight v1**, a 12-second,
   2.56 km run heading west over the river valley at a fixed altitude on seed
   20261201. **Mosaic flight v1** is available from the route selector for
-  comparison with earlier reports. **City orbit v2** circles the generated city
+  comparison with earlier reports. **City street v1** drives down the city's two
+  main streets at 2.2 m above the road, round the corner where they cross: it
+  tests the open buildings and the near tile refinements. The report gives the
+  peak number of open buildings and how often the open set changed. **City orbit v2** circles the generated city
   once at 260 m, looking at its centre and holding 32 m over the ground, then
   flies into the centre. That run does not use camera collision. **Benchmark this view** holds the current
   camera still. Both wait for coarse coverage at the starting view. The flight
