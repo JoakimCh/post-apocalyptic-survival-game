@@ -190,6 +190,13 @@ async function launch(view) {
     if (!remoteBrowser) {
       if (tablet) adb('forward', `tcp:${DEVTOOLS_PORT}`, 'localabstract:chrome_devtools_remote');
       remoteBrowser = await chromium.connectOverCDP(`http://127.0.0.1:${DEVTOOLS_PORT}`);
+      // Other tabs cost time on the device (Joakim's rule: close them before testing). A blank
+      // tab stays so the browser keeps a window.
+      const [context] = remoteBrowser.contexts();
+      const others = context.pages();
+      if (tablet) await context.newPage();
+      for (const other of others) await other.close().catch(() => {});
+      if (others.length) console.log(`Closed ${others.length} other tab${others.length > 1 ? 's' : ''}`);
     }
     return remoteBrowser;
   }
