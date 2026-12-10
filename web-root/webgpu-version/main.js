@@ -628,7 +628,9 @@ try {
     railway = await loadRailway(seed);
   }
   const waterLayer = options.water === 'detailed' && !ribbon ? new WaterLayer(seed, renderer) : null;
-  const stream = new TerrainStream(renderer, seed, setError, undefined, ribbon, buildingsShown, railway, Boolean(waterLayer));
+  // `workers=N` sets how many terrain workers build tiles (default: up to 3).
+  const terrainWorkers = Number(params.get('workers')) || undefined;
+  const stream = new TerrainStream(renderer, seed, setError, terrainWorkers, ribbon, buildingsShown, railway, Boolean(waterLayer));
   carContext = { stream, railway };
   const interiors = new BuildingInteriors(seed, setError, buildingsShown);
   stream.interiors = interiors;
