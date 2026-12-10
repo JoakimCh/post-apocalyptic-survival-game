@@ -1,7 +1,7 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-25-fuel-canopy';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-25-fuel-canopy';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-25-fuel-canopy';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-25-fuel-canopy';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-26-brick-courses';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-26-brick-courses';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-26-brick-courses';
+import { ANGLE_STRIDE, BRICK_BOX, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-26-brick-courses';
 
 const camera = /* wgsl */ `
 struct View {
@@ -44,9 +44,22 @@ fn displayColor(linear: vec3f) -> vec4f {
 struct VertexOut {
   @builtin(position) position: vec4f,
   @location(0) color: vec3f,
+  // xy is the wall's along-and-up position in metres. w is 1 on a brick wall.
+  @location(1) pattern: vec4f,
+}
+// The original brick texture repeats every 2 m by 1.28 m, eight bricks across and
+// sixteen courses down: 0.25 m by 0.08 m, staggered on alternate courses.
+fn brickTone(pattern: vec4f) -> f32 {
+  let rowF = pattern.y * 12.5;
+  let row = floor(rowF);
+  let odd = fract(row * 0.5) > 0.25;
+  let colF = pattern.x * 4.0 + select(0.0, 0.5, odd);
+  let mortar = fract(rowF) < 0.125 || fract(colF) < 0.0625;
+  let variation = 0.84 + 0.2 * fract(sin((fract(row * 0.173) + fract(floor(colF) * 0.271)) * 78.233) * 43758.5453);
+  return select(1.0, select(variation, 0.62, mortar), pattern.w > 0.5);
 }
 @fragment fn litFragment(in: VertexOut) -> @location(0) vec4f {
-  return displayColor(in.color);
+  return displayColor(in.color * brickTone(in.pattern));
 }
 `;
 
@@ -202,7 +215,7 @@ fn groundVertex(coord: vec4u, instance: Tile) -> GroundVertex {
 export const riverRibbonShader = camera + /* wgsl */ `
 @vertex fn riverFlatVertex(@location(0) world: vec3f) -> VertexOut {
   let ripple = cos(dot(world.xz, vec2f(0.12, -0.13)) + view.eye.w * 1.4) * 0.08;
-  return VertexOut(project(world), shade(vec3f(0.027, 0.135, 0.14) * (1.12 + ripple), vec3f(0, 1, 0), world));
+  return VertexOut(project(world), shade(vec3f(0.027, 0.135, 0.14) * (1.12 + ripple), vec3f(0, 1, 0), world), vec4f(0.0));
 }
 struct RiverOut {
   @builtin(position) position: vec4f,
@@ -232,6 +245,7 @@ export const terrain = camera + terrainGrid + /* wgsl */ `
   var out: VertexOut;
   out.position = project(g.world);
   out.color = shade(g.base, g.normal, g.world);
+  out.pattern = vec4f(0.0);
   return out;
 }
 @vertex fn distantVertex(@location(0) coord: vec4u, instance: Tile) -> VertexOut {
@@ -244,6 +258,7 @@ export const terrain = camera + terrainGrid + /* wgsl */ `
   var out: VertexOut;
   out.position = project(g.world);
   out.color = shade(base, g.normal, g.world);
+  out.pattern = vec4f(0.0);
   return out;
 }
 `;
@@ -508,6 +523,7 @@ fn branchProxy(p: Prop, vertex: u32, species: u32) -> VertexOut {
   out.position = project(world);
   let n = turn * side.zx;
   out.color = shade(rgb(u32(p.shape.w)) * select(0.78, 1.05, limb > 0u), vec3f(n.x, 0.36, n.y), world);
+  out.pattern = vec4f(0.0);
   return out;
 }
 @vertex fn propVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> VertexOut {
@@ -533,6 +549,9 @@ fn branchProxy(p: Prop, vertex: u32, species: u32) -> VertexOut {
   var out: VertexOut;
   out.position = project(world);
   out.color = shade(rgb(pigment) * (0.80 + point.y * 0.20), vec3f(rxz.x, n.y, rxz.y), world);
+  let tangent = vec2f(-rxz.y, rxz.x);
+  let along = dot(world.xz, tangent);
+  out.pattern = vec4f(along, world.y, 0.0, select(0.0, 1.0, kind(p) == ${BRICK_BOX}u));
   return out;
 }
 `;
@@ -553,6 +572,7 @@ export const detailedProps = camera + propData + /* wgsl */ `
   out.position = project(world);
   let contact = mix(0.70, 1.0, smoothstep(0.0, 0.40, point.y));
   out.color = shade(rgb(u32(p.shape.w)) * point.w * contact, vec3f(rxz.x, n.y, rxz.y), world);
+  out.pattern = vec4f(0.0);
   return out;
 }
 `;

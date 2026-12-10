@@ -1,17 +1,17 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-25-fuel-canopy';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-25-fuel-canopy';
-import { RefinementMotion } from './refinement-motion.js?v=native-25-fuel-canopy';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-25-fuel-canopy';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-25-fuel-canopy';
-import { TerrainMorph } from './terrain-morph.js?v=native-25-fuel-canopy';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-25-fuel-canopy';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-25-fuel-canopy';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-25-fuel-canopy';
-import { TerrainStream } from './stream.js?v=native-25-fuel-canopy';
-import { HorizonStream } from './horizon.js?v=native-25-fuel-canopy';
-import { setupInput, touchFlightMultiplier } from './input.js?v=native-25-fuel-canopy';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-26-brick-courses';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-26-brick-courses';
+import { RefinementMotion } from './refinement-motion.js?v=native-26-brick-courses';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-26-brick-courses';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-26-brick-courses';
+import { TerrainMorph } from './terrain-morph.js?v=native-26-brick-courses';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-26-brick-courses';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-26-brick-courses';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-26-brick-courses';
+import { TerrainStream } from './stream.js?v=native-26-brick-courses';
+import { HorizonStream } from './horizon.js?v=native-26-brick-courses';
+import { setupInput, touchFlightMultiplier } from './input.js?v=native-26-brick-courses';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-1';
-import { gpuTimingReport } from './gpu-fence.js?v=native-25-fuel-canopy';
+import { gpuTimingReport } from './gpu-fence.js?v=native-26-brick-courses';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -293,7 +293,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-25-fuel-canopy', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-26-brick-courses', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();

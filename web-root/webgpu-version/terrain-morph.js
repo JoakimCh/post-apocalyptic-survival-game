@@ -1,4 +1,4 @@
-import { ROOT, sampleHeight, tile } from './tiles.js?v=native-25-fuel-canopy';
+import { ROOT, sampleHeight, tile } from './tiles.js?v=native-26-brick-courses';
 
 export const MORPH_SECONDS = 0.25;
 
