@@ -1,18 +1,20 @@
-import { blockersInTile } from './collision.js?v=native-67-profile';
-import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-67-profile';
-import { railBlockers, railProps } from './rail-models.js?v=native-67-profile';
-import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-67-profile';
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-13';
-import { railwayAt } from '../shared/railway-layout.js?v=roadside-13';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-67-profile';
-import { pushPlant } from './prop-record.js?v=native-67-profile';
-import { CHUNK_SIZE, groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-13';
-import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-13';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-67-profile';
-import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-67-profile';
-import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-67-profile';
+import { blockersInTile } from './collision.js?v=native-68-vegetation';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-68-vegetation';
+import { railBlockers, railProps } from './rail-models.js?v=native-68-vegetation';
+import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-68-vegetation';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-14';
+import { railwayAt } from '../shared/railway-layout.js?v=roadside-14';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-68-vegetation';
+import { pushGrass, pushPlant } from './prop-record.js?v=native-68-vegetation';
+import { CHUNK_SIZE, groundColor, terrainAt, randomAt, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-14';
+import { cityLotClearing, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-14';
+import { PLANT_CELL, PLANT_STRIDE, groundCoverAt, scatterPlants, skeletonsInArea } from '../shared/vegetation-scatter.js?v=roadside-14';
+import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-14';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-68-vegetation';
+import { DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-68-vegetation';
+import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-68-vegetation';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-67-profile';
+import { inRibbonWindow } from './river-ribbon.js?v=native-68-vegetation';
 
 let seed;
 let ribbon;
@@ -69,52 +71,104 @@ function siteContent(tile) {
   return { props, blockers: blockersInTile(blockers, tile), footprints };
 }
 
-function detail(tile, output) {
+// The original's tints for each list (vegetation-data.js), in linear colour. Leafy plants,
+// succulents and dead wood carry their own colours in the mesh, so their tints are scaled to fit.
+const TINTS = {
+  scrub: tone => [0.15 + tone * 0.10, 0.16 + tone * 0.10, 0.055 + tone * 0.07],
+  snags: tone => [0.075 + tone * 0.08, 0.05 + tone * 0.06, 0.036 + tone * 0.05],
+  rocks: tone => [0.19 + tone * 0.14, 0.15 + tone * 0.115, 0.105 + tone * 0.085],
+  cacti: tone => [0.12 + tone * 0.09, 0.23 + tone * 0.13, 0.10 + tone * 0.08],
+  leafy: tone => [0.78 + tone * 0.45, 0.92 + tone * 0.16, 0.8 + tone * 0.1].map(v => v / LEAFY_GAIN),
+  succulents: tone => [0.85 + tone * 0.3, 0.85 + tone * 0.3, 0.85 + tone * 0.28].map(v => v / DESERT_GAIN),
+  deadwood: tone => [0.8 + tone * 0.35, 0.8 + tone * 0.33, 0.8 + tone * 0.3].map(v => v / DESERT_GAIN),
+};
+const PLANT_LISTS = [
+  ['scrub', PROP.SCRUB, 'scrub'], ['snags', PROP.SNAG, 'snags'], ['rocks', PROP.ROCK, 'rocks'],
+  ['cacti', PROP.CACTUS, 'cacti'], ['bushes', PROP.BUSH, 'leafy'], ['leafyTrees', PROP.TREE, 'leafy'],
+  ['succulents', PROP.SUCCULENT, 'succulents'], ['deadwood', PROP.DEADWOOD, 'deadwood'],
+];
+// Bones: the kind's mesh and its scale (a cow is 1).
+const SKELETON_FORMS = {
+  cattle: [PROP.CARCASS, 1], horse: [PROP.CARCASS, 1.05], coyote: [PROP.CARCASS, 0.42],
+  skull: [PROP.SKULL, 1], ribs: [PROP.CARCASS, 0.55],
+};
+
+// Plants, rocks, grass and bones from the shared rules (shared/vegetation-scatter.js), the same
+// places as the original game's. They are scattered per 128 m chunk, as the original does, with
+// the chunk's roadside stops and town lots cleared. Coarse tiles keep a sparse set of the same
+// placements (trees and big rocks), so a refinement only adds to what was there.
+function vegetation(tile, output) {
   const { x, z, size } = tile;
   const coarse = size > 256;
-  // Coarse patches use a small subset of the same world-space placements for long object ranges.
-  const spacing = coarse ? size / 8 : 16;
-  for (let gz = z; gz < z + size; gz += spacing) {
-    for (let gx = x; gx < x + size; gx += spacing) {
-      const rnd = salt => saltedRandom(gx / 16, gz / 16, seed, salt);
-      if (rnd(82) > 0.32) continue;
-      const roll = rnd(51);
-      const tone = rnd(64);
-      if (coarse && roll > 0.24 && (roll <= 0.76 || tone <= 0.89)) continue;
-      const px = gx + rnd(14) * 16;
-      const pz = gz + rnd(71) * 16;
-      const t = sample(px, pz);
-      if (t.waterLevel !== null || t.roadDistance < 7 || t.site > 0.55) continue;
-      const green = t.shore > 0.25 || t.riverBank > 0.4 || t.meadow > 0.4;
-      const sizeRoll = rnd(93);
-      let type = PROP.SCRUB;
-      let height = 0.58 + sizeRoll * 1.35;
-      let radius = height * 0.56;
-      let pigment = green ? color(0.15 + tone * 0.045, 0.22 + tone * 0.065, 0.082)
-        : color(0.20 + tone * 0.09, 0.18 + tone * 0.048, 0.095);
-      if (roll > (green ? 0.90 : 0.76)) {
-        type = PROP.ROCK;
-        const boulder = tone > 0.89 && t.upland > 0.08;
-        height = boulder ? 1.8 + sizeRoll * 2.5 : 0.28 + sizeRoll ** 2 * 1.5;
-        radius = height * (boulder ? 1.02 : 1.32);
-        pigment = color(0.21 + tone * 0.068, 0.19 + tone * 0.044, 0.157 + tone * 0.042);
-      } else if (roll < (green ? 0.24 : 0.087)) {
-        type = green ? PROP.TREE : PROP.SNAG;
-        height = 2.8 + sizeRoll * 5.35;
-        radius = height * (green ? 0.48 : 0.43);
-        pigment = green ? color(0.10 + tone * 0.045, 0.17 + tone * 0.077, 0.067)
-          : color(0.115 + tone * 0.045, 0.085 + tone * 0.028, 0.051);
-      } else if (!green && roll < 0.32 && t.upland < 0.48 && t.wash < 0.50) {
-        type = PROP.CACTUS;
-        height = 1.22 + sizeRoll * 3.05;
-        radius = height * 0.35;
-        pigment = color(0.107 + tone * 0.05, 0.18 + tone * 0.09, 0.095);
+  const area = Math.min(size, CHUNK_SIZE);
+  const { dims } = propMeshes();
+  for (let az = z; az < z + size; az += area) {
+    for (let ax = x; ax < x + size; ax += area) {
+      const cx = Math.floor(ax / CHUNK_SIZE);
+      const cz = Math.floor(az / CHUNK_SIZE);
+      const stops = roadsideStopsNearChunk(cx, cz, seed, world);
+      const townSites = cityLotsNearChunk(world, cx, cz);
+      const allowed = (px, pz) => {
+        const track = railwayAt(world.railway, px, pz, 6);
+        if (track && !(track.bore && track.s > track.bore.start + 14 && track.s < track.bore.end - 14)) return false;
+        return !cityLotClearing(townSites, px, pz) && !sample(px, pz).street;
+      };
+      const heightAt = (lx, lz) => sampleHeight(tile, ax + lx, az + lz);
+      const plants = scatterPlants({ x0: ax, z0: az, size: area, seed, region: world, heightAt, coarse, stops, allowed,
+        rollLimit: coarse ? (size > 512 ? 0.03 : 0.05) : 0.25 });
+      for (const [list, kind, tint] of PLANT_LISTS) {
+        const data = plants[list];
+        const { radius, height } = dims[kind];
+        for (let i = 0; i < data.length; i += PLANT_STRIDE) {
+          const plantSize = data[i + 4];
+          const tone = data[i + 5];
+          const stretch = 0.83 + tone * 0.38;
+          pushPlant(output, ax + data[i], data[i + 1], az + data[i + 2], height * plantSize * stretch,
+            radius * plantSize, radius * plantSize, kind, data[i + 3], color(...TINTS[tint](tone)));
+        }
       }
-      if (coarse && type !== PROP.TREE && type !== PROP.SNAG && (type !== PROP.ROCK || height < 1.8)) continue;
-      const ground = sampleHeight(tile, px, pz);
-      pushPlant(output, px, ground - 0.04, pz, height, radius, radius * 0.85, type, rnd(34) * 6.283, pigment);
+      if (size <= MIN_TILE) grassCells(tile, ax, az, area, stops, allowed, output);
     }
   }
+  if (coarse) return;
+  for (const bones of skeletonsInArea(x, z, size, seed, world)) {
+    const [kind, scale] = SKELETON_FORMS[bones.kind];
+    const { radius, height } = dims[kind];
+    const s = scale * bones.scale;
+    const y = sampleHeight(tile, bones.x, bones.z) - (bones.kind === 'ribs' ? 0.12 : 0.02);
+    const tone = randomAt(Math.round(bones.x), Math.round(bones.z), seed);
+    pushPlant(output, bones.x, y, bones.z, height * s, radius * s, radius * s, kind, bones.yaw,
+      color(0.9 + 0.1 * tone, 0.9 + 0.1 * tone, 0.88 + 0.1 * tone));
+  }
+}
+
+// Grass in the finest tiles: one record per plant cell with the shares of green grass and dry
+// stubble at its centre (the original's ground cover rules), drawn as a patch of tufts.
+function grassCells(tile, ax, az, area, stops, allowed, output) {
+  for (let gz = az; gz < az + area; gz += PLANT_CELL) {
+    for (let gx = ax; gx < ax + area; gx += PLANT_CELL) {
+      const px = gx + PLANT_CELL / 2;
+      const pz = gz + PLANT_CELL / 2;
+      if (!allowed(px, pz) || stops.some(site => roadsideClearing(site, px, pz))) continue;
+      const terrain = terrainAt(px, pz, seed, world);
+      // The whole cell must keep off the road and the water.
+      if (terrain.waterLevel !== null || terrain.roadDistance - PLANT_CELL * 0.72 < ROAD_HALF_WIDTH + ROAD_SHOULDER * 0.5) continue;
+      const y = sampleHeight(tile, px, pz);
+      const dx = (sampleHeight(tile, px + 2, pz) - sampleHeight(tile, px - 2, pz)) / 4;
+      const dz = (sampleHeight(tile, px, pz + 2) - sampleHeight(tile, px, pz - 2)) / 4;
+      const normalY = 1 / Math.hypot(1, dx, dz);
+      // Bare rock on steep ground.
+      if (1 - normalY > 0.14) continue;
+      const cover = groundCoverAt(px, pz, seed, world, normalY, terrain);
+      if (!cover || cover.green + cover.dry < 0.03) continue;
+      pushGrass(output, px, y, pz, cover.green, cover.dry);
+    }
+  }
+}
+
+function detail(tile, output) {
+  const { x, z, size } = tile;
+  vegetation(tile, output);
   // Ruined blocks use the actual settlement positions. Scatter is fixed in world space so a
   // refinement never duplicates the buildings from its parent.
   for (const city of settlements) {

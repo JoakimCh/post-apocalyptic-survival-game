@@ -80,6 +80,38 @@
     "walk": {
       "page": "webgpu-version",
       "query": "seed=20261201&x=2216&y=51.1&z=1685&yaw=0.5&pitch=-0.18&hour=12&distance=1024&objects=256&scale=1&mode=walk"
+    },
+    "veg-green": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=3560&y=51.2&z=1856&yaw=-1.5708&pitch=-0.05&hour=12&quality=normal"
+    },
+    "original-veg-green": {
+      "page": "original-version",
+      "query": "seed=20261201&x=3560&y=51.2&z=1856&yaw=-1.5708&pitch=-0.05&hour=12"
+    },
+    "veg-green-high": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=3520&y=78&z=1856&yaw=-1.5708&pitch=-0.22&hour=12&quality=normal"
+    },
+    "original-veg-green-high": {
+      "page": "original-version",
+      "query": "seed=20261201&x=3520&y=78&z=1856&yaw=-1.5708&pitch=-0.22&hour=12"
+    },
+    "veg-desert": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=3820&y=41.8&z=1344&yaw=-1.5708&pitch=-0.05&hour=12&quality=normal"
+    },
+    "original-veg-desert": {
+      "page": "original-version",
+      "query": "seed=20261201&x=3820&y=41.8&z=1344&yaw=-1.5708&pitch=-0.05&hour=12"
+    },
+    "veg-desert-high": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=3780&y=68&z=1344&yaw=-1.5708&pitch=-0.22&hour=12&quality=normal"
+    },
+    "original-veg-desert-high": {
+      "page": "original-version",
+      "query": "seed=20261201&x=3780&y=68&z=1344&yaw=-1.5708&pitch=-0.22&hour=12"
     }
   }
 }

@@ -1,170 +1,19 @@
-import { roadsideClearing } from '../shared/roadside-sites.js?v=roadside-13';
-import { scatterGroundCover } from './ground-cover.js?v=roadside-13';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, meshHeight, noise, saltedRandom, surfaceAt, terrainAt } from '../shared/terrain.js?v=roadside-13';
+import { roadsideClearing } from '../shared/roadside-sites.js?v=roadside-14';
+import { scatterGroundCover } from './ground-cover.js?v=roadside-14';
+import { PLANT_STRIDE, PLANT_VARIANTS, scatterPlants } from '../shared/vegetation-scatter.js?v=roadside-14';
+import { CHUNK_SIZE, meshHeight } from '../shared/terrain.js?v=roadside-14';
 
-const CELL_SIZE = 8;
-const CELLS = CHUNK_SIZE / CELL_SIZE;
-export const PLANT_VARIANTS = 4;
-export const PLANT_STRIDE = 7;
-const smoothstep = (a, b, x) => {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
+export { PLANT_STRIDE, PLANT_VARIANTS, clearOfRocks } from '../shared/vegetation-scatter.js?v=roadside-14';
 
+// The plants of one chunk (see shared/vegetation-scatter.js), local to the chunk, standing on its
+// drawn mesh.
 export function scatterVegetation(cx, cz, seed, positions, coarse = false, region, stops = [], allowed = () => true) {
-  const scrub = [];
-  const snags = [];
-  const rocks = [];
-  const cacti = [];
-  const bushes = [];
-  const leafyTrees = [];
-  const succulents = [];
-  const deadwood = [];
-  for (let row = 0; row < CELLS; row++) {
-    for (let col = 0; col < CELLS; col++) {
-      const cellX = cx * CELLS + col;
-      const cellZ = cz * CELLS + row;
-      const sample = salt => saltedRandom(cellX, cellZ, seed, salt);
-      const roll = sample(0x63885);
-      if (roll > 0.25) continue;
-      const x = (col + sample(0x4a6c1)) * CELL_SIZE;
-      const z = (row + sample(0x4c911)) * CELL_SIZE;
-      const worldX = cx * CHUNK_SIZE + x;
-      const worldZ = cz * CHUNK_SIZE + z;
-      if (!allowed(worldX, worldZ) || stops.some(site => roadsideClearing(site, worldX, worldZ))) continue;
-      const terrain = terrainAt(worldX, worldZ, seed, region);
-      if (terrain.submerged || terrain.roadDistance < ROAD_HALF_WIDTH + ROAD_SHOULDER + 1.5) continue;
-      const slope = Math.hypot(
-        terrainAt(worldX + 2, worldZ, seed, region).height - terrain.height,
-        terrainAt(worldX, worldZ + 2, seed, region).height - terrain.height,
-      ) / 2;
-      const { rock, gravel, scrub: cover } =
-        surfaceAt(worldX, worldZ, seed, terrain, 1 / Math.hypot(1, slope));
-      const y = meshHeight(positions, x, z, coarse);
-      // Washes: the dry bed stays open with small stones; the banks either side hold the most plants.
-      const washBed = smoothstep(0.72, 0.95, terrain.wash);
-      const washBank = Math.min(1, 4 * terrain.wash * (1 - terrain.wash)) * (1 - washBed);
-      // Big boulders gather where slopes meet the valley and on rocky ground, rarely on open sand.
-      const slopeFoot = smoothstep(0.03, 0.12, terrain.upland) * (1 - smoothstep(0.4, 0.65, terrain.upland));
-      const boulderChance = (0.004 + 0.10 * rock + 0.13 * slopeFoot + 0.05 * gravel * slopeFoot) *
-        (1 - terrain.site) * (1 - terrain.wash);
-      // Nothing loose rests on a cliff: big boulders stop at about 35°, smaller stones at about 42°.
-      const steep = slope > 0.9;
-      if (!steep && sample(0x95269) < 0.035 + 0.53 * gravel + 0.44 * rock * (1 - rock) + 0.3 * washBed + 0.18 * slopeFoot) {
-        const sizeRoll = sample(0x61b56);
-        const scale = sample(0x851de) < boulderChance && slope < 0.7
-          ? 2.8 + 3.8 * sizeRoll
-          : washBed > 0.5 ? 0.35 + 0.5 * sizeRoll
-            : (0.42 + 1.7 * sizeRoll ** 2) * (0.6 + gravel + rock);
-        if (!coarse || scale >= 0.8) rocks.push(x, y - 0.10 * scale, z, sample(0x856a1) * Math.PI * 2, scale,
-          sample(0x15293), Math.floor(sample(0x57f3e) * PLANT_VARIANTS));
-      }
-      const patch = noise(worldX / 58, worldZ / 58, seed ^ 0x25e41);
-      const openGround = (1 - 0.60 * rock) * (1 - 0.92 * washBed) * (1 - 0.78 * terrain.site) *
-        (1 - smoothstep(0.75, 1.0, slope));
-      // Shrubs and trees grow in loose groups with open ground between them.
-      const clump = smoothstep(0.42, 0.72, noise(worldX / 26, worldZ / 26, seed ^ 0x4c1a3));
-      const hillside = terrain.upland > 0.04 && terrain.upland < 0.64;
-      // Low floodplain terraces hold pockets of growth. Exposed gravel bars stay sparse.
-      const riparian = (terrain.riverBank ?? 0) * (1 - 0.72 * (terrain.riverGravel ?? 0)) *
-        smoothstep(0.35, 0.7, 0.57 * patch + 0.43 * clump) * (1 - smoothstep(0.23, 0.56, slope));
-      const treeDensity = (hillside && slope < 0.48
-        ? (0.009 + 0.046 * patch ** 2 + 0.04 * cover) * (0.6 + 0.8 * clump)
-        : cover > 0.28 ? 0.027 * cover : 0) * openGround + (0.045 * washBank +
-          (0.07 + 0.08 * clump) * terrain.shore + 0.15 * riparian + 0.05 * clump * (terrain.meadow ?? 0)) * openGround;
-      // Green ground (the terrain's scrub colour) holds living plants: leafy bushes and small
-      // trees instead of dry scrub and dead trees, and few cacti.
-      // A lake shore and a meadow are green too: an oasis keeps living trees.
-      const green = Math.max(smoothstep(0.25, 0.55, cover), smoothstep(0.04, 0.34, riparian),
-        smoothstep(0.3, 0.7, terrain.meadow ?? 0), smoothstep(0.3, 0.8, terrain.shore));
-      const cactusDensity = patch > 0.58 && terrain.upland < 0.55 && slope < 0.4
-        ? 0.13 * (patch - 0.58) * openGround * (1 - 0.6 * green)
-        : 0;
-      const shrubDensity = (0.02 + 0.30 * cover + 0.055 * patch ** 3 + 0.16 * washBank + 0.19 * riparian) * openGround *
-        (0.35 + 1.3 * clump);
-      // Now and then a succulent or a piece of dead wood as well, at its own spot in the cell.
-      const extra = sample(0x3e11);
-      const succulentChance = (0.065 * (1 - green) * openGround * (terrain.upland < 0.7 ? 1 : 0.3) +
-        0.05 * rock * (1 - rock)) * (1 - washBed);
-      const deadwoodChance = (0.012 * (1 - green) + 0.05 * washBank + 0.02 * smoothstep(0.04, 0.4, terrain.upland)) *
-        openGround * (1 - terrain.site);
-      if (extra < succulentChance + deadwoodChance) {
-        const succulent = extra < succulentChance;
-        const ex = (col + sample(0x3e12)) * CELL_SIZE;
-        const ez = (row + sample(0x3e13)) * CELL_SIZE;
-        // Its own spot can be up to a cell away, so check that one for roads, water and sites too.
-        const extraX = cx * CHUNK_SIZE + ex;
-        const extraZ = cz * CHUNK_SIZE + ez;
-        const extraGround = terrainAt(extraX, extraZ, seed, region);
-        const extraClear = allowed(extraX, extraZ) && !extraGround.submerged &&
-          extraGround.roadDistance >= ROAD_HALF_WIDTH + ROAD_SHOULDER + 1 &&
-          !stops.some(site => roadsideClearing(site, extraX, extraZ));
-        const pick = sample(0x3e15);
-        // Agave and yucca on rocky slopes, ocotillo on hillsides, prickly pear and yucca on the flats.
-        const variant = !succulent ? Math.floor(pick * PLANT_VARIANTS)
-          : rock > 0.3 || terrain.upland > 0.3 ? (pick < 0.55 ? 0 : pick < 0.8 ? 2 : 1)
-            : (pick < 0.4 ? 3 : pick < 0.65 ? 1 : pick < 0.85 ? 0 : 2);
-        const extraSize = (succulent ? 0.7 + 0.6 * sample(0x3e16) : 0.8 + 0.4 * sample(0x3e16));
-        if (extraClear && (!coarse || (succulent && extraSize >= 0.9))) {
-          (succulent ? succulents : deadwood).push(ex, meshHeight(positions, ex, ez, coarse) - 0.035, ez,
-            sample(0x3e17) * Math.PI * 2, extraSize, sample(0x3e18), variant);
-        }
-      }
-      if (roll >= treeDensity + cactusDensity + shrubDensity) continue;
-      const isTree = roll < treeDensity;
-      const isCactus = !isTree && roll < treeDensity + cactusDensity;
-      const living = !isCactus && sample(0x1eaf1) < green;
-      const plants = isTree ? (living ? leafyTrees : snags) : isCactus ? cacti : living ? bushes : scrub;
-      const size = plants === leafyTrees ? 0.75 + sample(0x85d6fa) * 0.55
-        : (isTree ? 0.8 : isCactus ? 0.68 : 0.43) + sample(0x85d6fa) * 0.88;
-      if (coarse && !isTree && size < 0.8) continue;
-      plants.push(x, y - 0.035, z,
-        sample(0x6bc53) * Math.PI * 2, size, sample(0x993ba),
-        Math.floor(sample(0xf1381) * PLANT_VARIANTS));
-      // In a dense group a shrub often has a smaller companion close by.
-      if ((plants === scrub || plants === bushes) && clump > 0.55 && sample(0x7a11d) < 0.6) {
-        const angle = sample(0x7a12d) * Math.PI * 2;
-        const distance = 1.3 + 1.4 * sample(0x7a13d);
-        const sx = x + Math.cos(angle) * distance;
-        const sz = z + Math.sin(angle) * distance;
-        const companion = size * (0.55 + 0.3 * sample(0x7a14d));
-        if (sx > 0.5 && sx < CHUNK_SIZE - 0.5 && sz > 0.5 && sz < CHUNK_SIZE - 0.5 &&
-            terrain.roadDistance > ROAD_HALF_WIDTH + ROAD_SHOULDER + 1.5 + distance && (!coarse || companion >= 0.8)) {
-          plants.push(sx, meshHeight(positions, sx, sz, coarse) - 0.035, sz, sample(0x7a15d) * Math.PI * 2, companion,
-            sample(0x7a16d), Math.floor(sample(0x7a17d) * PLANT_VARIANTS));
-        }
-      }
-    }
-  }
-  return {
-    scrub: clearOfRocks(scrub, rocks), snags: clearOfRocks(snags, rocks),
-    rocks: Float32Array.from(rocks), cacti: clearOfRocks(cacti, rocks),
-    bushes: clearOfRocks(bushes, rocks), leafyTrees: clearOfRocks(leafyTrees, rocks),
-    succulents: clearOfRocks(succulents, rocks), deadwood: clearOfRocks(deadwood, rocks),
-    // Grass and stubble only matter close up, so distant tiles have none.
-    grass: coarse ? EMPTY : clearOfRocks(scatterGroundCover(cx, cz, seed, positions, region, allowed,
-      (x, z) => stops.some(site => roadsideClearing(site, x, z))), rocks),
-  };
-}
-
-// Plants stand at the terrain height, so one rooted inside a rock pokes out of its top. Drop any
-// plant whose base lies within a rock's footprint (rocks are about 0.8 of their scale across in
-// their narrow direction). Both lists hold PLANT_STRIDE values per item: x, y, z, turn, scale, ...
-export function clearOfRocks(plants, rocks) {
-  const kept = [];
-  for (let i = 0; i < plants.length; i += PLANT_STRIDE) {
-    const x = plants[i];
-    const z = plants[i + 2];
-    let blocked = false;
-    for (let r = 0; r < rocks.length && !blocked; r += PLANT_STRIDE) {
-      const reach = rocks[r + 4] * 0.85;
-      const dx = rocks[r] - x;
-      const dz = rocks[r + 2] - z;
-      blocked = dx * dx + dz * dz < reach * reach;
-    }
-    if (!blocked) for (let k = 0; k < PLANT_STRIDE; k++) kept.push(plants[i + k]);
-  }
-  return Float32Array.from(kept);
+  const x0 = cx * CHUNK_SIZE;
+  const z0 = cz * CHUNK_SIZE;
+  return scatterPlants({ x0, z0, size: CHUNK_SIZE, seed, region, coarse, stops, allowed,
+    heightAt: (x, z) => meshHeight(positions, x, z, coarse),
+    groundCover: () => scatterGroundCover(cx, cz, seed, positions, region, allowed,
+      (x, z) => stops.some(site => roadsideClearing(site, x, z))) });
 }
 
 // Plant kinds. Rocks have one shape; the others have near, mid and far levels of detail.

@@ -1,4 +1,4 @@
-import { HORIZON_GRID_STEP, horizonVertex } from './terrain.js?v=roadside-13';
+import { HORIZON_GRID_STEP, horizonVertex } from './terrain.js?v=roadside-14';
 
 // A window of horizon samples that scrolls with the player. A shift keeps the samples it already
 // has and evaluates only the newly exposed rows and columns.

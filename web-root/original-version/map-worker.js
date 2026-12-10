@@ -1,5 +1,5 @@
-import { reliefTile } from './map-relief.js?v=roadside-13';
-import { setReliefSetting } from '../shared/region-warp.js?v=roadside-13';
+import { reliefTile } from './map-relief.js?v=roadside-14';
+import { setReliefSetting } from '../shared/region-warp.js?v=roadside-14';
 
 // Builds world-map relief tiles away from the game's frame loop.
 self.onmessage = ({ data: { key, seed, level, tileU, tileV, relief } }) => {

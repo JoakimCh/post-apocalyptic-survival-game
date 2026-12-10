@@ -1,11 +1,11 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-67-profile';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-67-profile';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-67-profile';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-67-profile';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-67-profile';
-import { MAX_OPEN } from './building-interiors.js?v=native-67-profile';
-import { buildingShading } from './building-shading.js?v=native-67-profile';
-import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-13';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-68-vegetation';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-68-vegetation';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-68-vegetation';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET } from './prop-meshes.js?v=native-68-vegetation';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-68-vegetation';
+import { MAX_OPEN } from './building-interiors.js?v=native-68-vegetation';
+import { buildingShading } from './building-shading.js?v=native-68-vegetation';
+import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-14';
 
 const camera = /* wgsl */ `
 struct View {
@@ -630,6 +630,15 @@ struct PropOut {
 fn indoorIllumination(up: f32) -> f32 {
   return 0.20 + view.sun.w * (0.36 + 0.06 * up);
 }
+// Leafy plants, succulents and dead wood keep their colours in their meshes and only a tint
+// in the record: their stand-ins take the mesh's main colour.
+fn plantBase(species: u32, tint: vec3f) -> vec3f {
+  if (species == ${PROP.TREE}u || species == ${PROP.BUSH}u) { return tint * vec3f(0.12, 0.17, 0.055) * ${LEAFY_GAIN.toFixed(2)}; }
+  if (species == ${PROP.SUCCULENT}u) { return tint * vec3f(0.15, 0.19, 0.145) * ${DESERT_GAIN.toFixed(2)}; }
+  if (species == ${PROP.DEADWOOD}u) { return tint * vec3f(0.2, 0.18, 0.155) * ${DESERT_GAIN.toFixed(2)}; }
+  if (species == ${PROP.CARCASS}u || species == ${PROP.SKULL}u) { return tint * vec3f(0.78, 0.74, 0.64); }
+  return tint;
+}
 fn plantOut(position: vec4f, color: vec3f) -> PropOut {
   return PropOut(position, color, vec2f(0.0), vec3f(0.0), vec4u(0u), vec4f(0.0), 0.0);
 }
@@ -659,7 +668,7 @@ fn branchProxy(p: Prop, vertex: u32, species: u32) -> PropOut {
   let world = p.root.xyz + vec3f(xz.x, local.y * p.root.w, xz.y);
   let n = turn * side.zx;
   return plantOut(project(world),
-    shade(rgb(u32(p.shape.w)) * select(0.78, 1.05, limb > 0u), vec3f(n.x, 0.36, n.y), world));
+    shade(plantBase(species, rgb(u32(p.shape.w))) * select(0.78, 1.05, limb > 0u), vec3f(n.x, 0.36, n.y), world));
 }
 // Plants, rocks and ruins: a box tapered and broken by kind.
 fn plantVertex(p: Prop, vertex: u32) -> PropOut {
@@ -674,7 +683,8 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
   let world = p.root.xyz + vec3f(xz.x, point.y * p.root.w * damage, xz.y);
   let n = normals[vertex / 6u];
   let rxz = turn * n.xz;
-  return plantOut(project(world), shade(rgb(pigment) * (0.80 + point.y * 0.20), vec3f(rxz.x, n.y, rxz.y), world));
+  let base = select(plantBase(kind(p), rgb(pigment)), rgb(pigment), building);
+  return plantOut(project(world), shade(base * (0.80 + point.y * 0.20), vec3f(rxz.x, n.y, rxz.y), world));
 }
 @vertex fn propVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> PropOut {
   let p = props[shown[instance]];
@@ -766,7 +776,7 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
 
 export const detailedProps = camera + propData + /* wgsl */ `
 @group(1) @binding(1) var<storage, read> shown: array<u32>;
-@vertex fn meshVertex(@location(0) point: vec4f, @location(1) face: vec4f,
+@vertex fn meshVertex(@location(0) point: vec4f, @location(1) face: vec4f, @location(2) paint: vec4f,
   @builtin(instance_index) instance: u32) -> VertexOut {
   let p = props[shown[u32(face.w) * propLimit + instance]];
   let scale = max(vec3f(0.05), vec3f(p.shape.x, p.root.w, p.shape.y));
@@ -779,7 +789,135 @@ export const detailedProps = camera + propData + /* wgsl */ `
   var out: VertexOut;
   out.position = project(world);
   let contact = mix(0.70, 1.0, smoothstep(0.0, 0.40, point.y));
-  out.color = shade(rgb(u32(p.shape.w)) * point.w * contact, vec3f(rxz.x, n.y, rxz.y), world);
+  out.color = shade(rgb(u32(p.shape.w)) * paint.rgb * contact, vec3f(rxz.x, n.y, rxz.y), world);
+  return out;
+}
+`;
+
+const propHash = /* wgsl */ `
+fn hash21(q: vec2f) -> f32 {
+  return fract(sin(dot(q, vec2f(12.9898, 78.233))) * 43758.5453);
+}
+`;
+
+// Leafy trees and bushes beyond the detailed distance: one card each, turned to the camera about
+// the vertical, with a crown of leafy blobs cut out in the fragment shader (and a trunk for trees).
+export const leafyImpostors = camera + propData + propHash + /* wgsl */ `
+@group(1) @binding(1) var<storage, read> shown: array<u32>;
+struct ImpostorOut {
+  @builtin(position) position: vec4f,
+  // Across in metres over the height, and up from the base (0-1).
+  @location(0) q: vec2f,
+  @location(1) leaf: vec3f,
+  @location(2) bark: vec3f,
+  // Bush (1) or tree (0), the card's own random number, and half its width over its height.
+  @location(3) @interpolate(flat) form: vec3f,
+}
+@vertex fn impostorVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> ImpostorOut {
+  let p = props[shown[${IMPOSTOR_BUCKET}u * propLimit + instance]];
+  let corner = array<vec2f, 6>(vec2f(-1,0), vec2f(1,0), vec2f(-1,1), vec2f(-1,1), vec2f(1,0), vec2f(1,1))[vertex];
+  let toEye = normalize(view.eye.xz - p.root.xz + vec2f(0.001, 0.0));
+  let side = vec2f(-toEye.y, toEye.x);
+  let half = max(p.shape.x, p.shape.y);
+  let height = p.root.w;
+  let world = p.root.xyz + vec3f(side.x * corner.x * half, corner.y * height, side.y * corner.x * half);
+  let tint = rgb(u32(p.shape.w)) * ${LEAFY_GAIN.toFixed(2)};
+  // Lit as a round crown seen from here: half towards the viewer, half upward.
+  let normal = normalize(vec3f(toEye.x, 0.9, toEye.y));
+  var out: ImpostorOut;
+  out.position = project(world);
+  out.q = vec2f(corner.x * half / height, corner.y);
+  out.leaf = shade(vec3f(0.11, 0.16, 0.05) * tint, normal, world);
+  out.bark = shade(vec3f(0.115, 0.085, 0.062) * tint, vec3f(toEye.x, 0.2, toEye.y), world);
+  out.form = vec3f(select(0.0, 1.0, kind(p) == ${PROP.BUSH}u), hash21(p.root.xz), half / height);
+  return out;
+}
+fn blob(q: vec2f, centre: vec2f, radius: f32) -> f32 {
+  return length(q - centre) - radius;
+}
+@fragment fn impostorFragment(in: ImpostorOut) -> @location(0) vec4f {
+  let q = in.q;
+  let w = in.form.z;
+  let r = in.form.y;
+  let bush = in.form.x > 0.5;
+  // Crown blobs, placed in the card's width so any proportion fills it.
+  var d: f32;
+  var top: f32;
+  if (bush) {
+    d = blob(q, vec2f(0.0, 0.52), 0.42);
+    d = min(d, blob(q, vec2f(-w * 0.55, 0.36), w * 0.42));
+    d = min(d, blob(q, vec2f(w * 0.55, 0.38 + 0.1 * r), w * 0.40));
+    top = 0.95;
+  } else {
+    d = blob(q, vec2f(0.0, 0.76), w * 0.42);
+    d = min(d, blob(q, vec2f(-w * 0.58, 0.60 + 0.08 * r), w * 0.38));
+    d = min(d, blob(q, vec2f(w * 0.6, 0.62 - 0.06 * r), w * 0.36));
+    d = min(d, blob(q, vec2f(-w * 0.22, 0.88), w * 0.30));
+    d = min(d, blob(q, vec2f(w * 0.3, 0.86 + 0.04 * r), w * 0.30));
+    d = min(d, blob(q, vec2f(w * 0.1 * (r - 0.5), 0.52), w * 0.34));
+    top = 1.0;
+  }
+  // A ragged edge of leaves, and a few gaps.
+  let cell = floor(q * vec2f(26.0, 22.0) + r * 17.0);
+  let ragged = hash21(cell) - 0.5;
+  let crown = d < 0.035 * ragged;
+  let trunk = !bush && abs(q.x) < max(0.022, w * 0.07) && q.y < 0.62;
+  if (!crown && !trunk) { discard; }
+  if (crown) {
+    // Lighter towards the top and the sunlit rim, darker inside.
+    let light = clamp(0.55 + 0.6 * (q.y - 0.55) / top - 1.6 * max(-d - 0.12, 0.0) + 0.25 * ragged, 0.35, 1.15);
+    return displayColor(in.leaf * light);
+  }
+  return displayColor(in.bark);
+}
+`;
+
+// Grass: each record is a patch of tufts over one plant cell. The tufts follow the ground, take
+// green grass or dry stubble by the cell's shares, and shrink away towards the grass distance.
+export const grassPatches = camera + propData + atlasAddress + propHash + /* wgsl */ `
+@group(1) @binding(1) var<storage, read> shown: array<u32>;
+@group(2) @binding(0) var heights: texture_2d<u32>;
+fn heightAt(at: vec2i, layer: i32) -> f32 {
+  return bitcast<f32>(textureLoad(heights, atlasAddress(at, layer), 0).x);
+}
+fn groundHeight(xz: vec2f, tile: vec4f) -> f32 {
+  let uv = clamp((xz - tile.xy) / tile.z * 16.0, vec2f(0.0), vec2f(16.0));
+  let q = min(vec2i(uv), vec2i(15));
+  let t = uv - vec2f(q);
+  let layer = i32(tile.w);
+  let a = heightAt(q, layer);
+  let b = heightAt(q + vec2i(1,0), layer);
+  let c = heightAt(q + vec2i(0,1), layer);
+  let d = heightAt(q + vec2i(1,1), layer);
+  return select(d + (1.0-t.x)*(c-d) + (1.0-t.y)*(b-d),
+    a + t.x*(b-a) + t.y*(c-a), t.x+t.y <= 1.0);
+}
+@vertex fn grassVertex(@location(0) point: vec4f, @location(1) face: vec4f, @location(2) paint: vec4f,
+  @builtin(instance_index) instance: u32) -> VertexOut {
+  let p = props[shown[${PROP.GRASS}u * propLimit + instance]];
+  var out: VertexOut;
+  out.color = vec3f(0.0);
+  let anchor = p.root.xz + paint.yz;
+  let roll = hash21(anchor * 1.37 + point.w * 91.0);
+  let tone = hash21(anchor.yx * 0.71 + 3.1);
+  let density = view.surfaceQuality.w;
+  let green = roll < p.detail.y * density;
+  let dry = !green && roll < (p.detail.y + p.detail.z) * density;
+  let range = distance(anchor, view.eye.xz);
+  let reach = view.surfaceQuality.z;
+  let fade = 1.0 - smoothstep(reach * 0.65, reach, range);
+  if ((!green && !dry) || fade <= 0.0) {
+    out.position = vec4f(0.0, 0.0, -2.0, 1.0);
+    return out;
+  }
+  let size = select(0.55, 0.7, green) + 0.6 * hash21(anchor + 5.3);
+  let xz = anchor + (point.xz * 4.0 - paint.yz) * size;
+  let y = groundHeight(xz, p.ground) - 0.02 + point.y * size * fade;
+  let world = vec3f(xz.x, y, xz.y);
+  let color = select(vec3f(0.3 + tone * 0.1, 0.23 + tone * 0.08, 0.13 + tone * 0.05),
+    vec3f(0.115 + tone * 0.06, 0.155 + tone * 0.055, 0.045 + tone * 0.025), green);
+  out.position = project(world);
+  out.color = shade(color * paint.x, normalize(face.xyz / vec3f(4.0, 1.0, 4.0)), world);
   return out;
 }
 `;
@@ -859,14 +997,38 @@ fn cullProp(index: u32) {
     || radius * view.limits.z < max(z, 1.0) * 0.6) { return; }
   let settings = u32(view.limits.w);
   let species = kind(p);
+  if (species == ${PROP.GRASS}u) {
+    // Grass only near the camera, in its own draw; none when its distance is zero.
+    if (range < view.surfaceQuality.z + 6.0) {
+      let slot = atomicAdd(&draw[${PROP.GRASS}u].instances, 1u);
+      shown[${PROP.GRASS}u * propLimit + slot] = index;
+    }
+    return;
+  }
   let pixelRadius = radius * view.limits.z / max(z, 1.0);
   let detailRange = view.quality.y * select(1.0, 1.75, species == ${PROP.RUIN}u);
-  let detailed = (settings & 1u) != 0u && species > 0u && species < ${SHADOW_BUCKET}u
+  let detailedMode = (settings & 1u) != 0u;
+  let detailed = detailedMode && species > 0u && species < ${TREE_MID_BUCKET}u
     && range < detailRange && pixelRadius >= 7.0;
-  let bucket = select(0u, species, detailed);
+  let leafy = species == ${PROP.TREE}u || species == ${PROP.BUSH}u;
+  // Low dead wood and bones vanish beyond the detailed distance.
+  let low = species == ${PROP.DEADWOOD}u || species == ${PROP.CARCASS}u || species == ${PROP.SKULL}u;
+  if (low && !detailed) { return; }
+  var bucket = 0u;
+  if (detailed) {
+    bucket = species;
+    // Big leaves while the plant is large on screen (Graphics → Tree leaves), the solid crown beyond.
+    let leafMode = (settings >> 2u) & 3u;
+    let leafPixels = select(select(1.0e9, 80.0, leafMode == 1u), 30.0, leafMode == 0u);
+    if (leafy && pixelRadius < leafPixels) {
+      bucket = select(${BUSH_MID_BUCKET}u, ${TREE_MID_BUCKET}u, species == ${PROP.TREE}u);
+    }
+  } else if (detailedMode && leafy) {
+    bucket = ${IMPOSTOR_BUCKET}u;
+  }
   let slot = atomicAdd(&draw[bucket].instances, 1u);
   shown[bucket * propLimit + slot] = index;
-  if ((settings & 2u) != 0u && surfaceOf(p) == 0u && range < 62.0 && pixelRadius >= 3.0) {
+  if ((settings & 2u) != 0u && surfaceOf(p) == 0u && !low && range < 62.0 && pixelRadius >= 3.0) {
     let shadow = atomicAdd(&draw[${SHADOW_BUCKET}u].instances, 1u);
     shown[${SHADOW_BUCKET}u * propLimit + shadow] = index;
   }

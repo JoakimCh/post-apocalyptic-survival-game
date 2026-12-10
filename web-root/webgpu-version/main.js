@@ -1,28 +1,28 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-67-profile';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-67-profile';
-import { loadRailway } from './railway.js?v=native-67-profile';
-import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-13';
-import { createCarWorld } from './car-world.js?v=native-67-profile';
-import { carRecords, rotate } from './car-model.js?v=native-67-profile';
-import { createCarEffects } from './car-effects.js?v=native-67-profile';
-import { createCarAudio } from '../shared/car-audio.js?v=roadside-13';
-import { dogRecords, survivorRecords } from './figures.js?v=native-67-profile';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-67-profile';
-import { RefinementMotion } from './refinement-motion.js?v=native-67-profile';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-67-profile';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-67-profile';
-import { TerrainMorph } from './terrain-morph.js?v=native-67-profile';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-67-profile';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-67-profile';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-67-profile';
-import { TerrainStream } from './stream.js?v=native-67-profile';
-import { HorizonStream } from './horizon.js?v=native-67-profile';
-import { setupInput } from './input.js?v=native-67-profile';
-import { BuildingInteriors } from './building-interiors.js?v=native-67-profile';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-67-profile';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-13';
-import { gpuTimingReport } from './gpu-fence.js?v=native-67-profile';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-67-profile';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-68-vegetation';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-68-vegetation';
+import { loadRailway } from './railway.js?v=native-68-vegetation';
+import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-14';
+import { createCarWorld } from './car-world.js?v=native-68-vegetation';
+import { carRecords, rotate } from './car-model.js?v=native-68-vegetation';
+import { createCarEffects } from './car-effects.js?v=native-68-vegetation';
+import { createCarAudio } from '../shared/car-audio.js?v=roadside-14';
+import { dogRecords, survivorRecords } from './figures.js?v=native-68-vegetation';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-68-vegetation';
+import { RefinementMotion } from './refinement-motion.js?v=native-68-vegetation';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-68-vegetation';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-68-vegetation';
+import { TerrainMorph } from './terrain-morph.js?v=native-68-vegetation';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-68-vegetation';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-68-vegetation';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-68-vegetation';
+import { TerrainStream } from './stream.js?v=native-68-vegetation';
+import { HorizonStream } from './horizon.js?v=native-68-vegetation';
+import { setupInput } from './input.js?v=native-68-vegetation';
+import { BuildingInteriors } from './building-interiors.js?v=native-68-vegetation';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-68-vegetation';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-14';
+import { gpuTimingReport } from './gpu-fence.js?v=native-68-vegetation';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-68-vegetation';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -65,7 +65,7 @@ for (const tab of tabs) {
   });
 }
 
-const graphics = ['distance', 'horizon', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'refinementPriority', 'surface', 'roads', 'roadDetail', 'groundTexture', 'props', 'propStorage', 'propDetail', 'shadows', 'carEffects', 'openBuildings', 'openDistance', 'benchmarkRoute', 'gpuFence'];
+const graphics = ['distance', 'horizon', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'refinementPriority', 'surface', 'roads', 'roadDetail', 'groundTexture', 'props', 'propStorage', 'propDetail', 'leaves', 'grass', 'grassDistance', 'shadows', 'carEffects', 'openBuildings', 'openDistance', 'benchmarkRoute', 'gpuFence'];
 const controls = [...graphics, 'hour'];
 const sliders = new Map([...document.querySelectorAll('[data-metres], [data-stops]')]
   .map(control => [control.id, (control.dataset.metres ?? control.dataset.stops).split(' ')]));
@@ -169,7 +169,7 @@ const view = {
   x: getNumber('x', 0), z: getNumber('z', 0), y: getNumber('y', 0),
   yaw: getNumber('yaw', 0.4), pitch: Math.max(-1.45, Math.min(1.45, getNumber('pitch', -0.20))),
 };
-const numericOptions = new Set(['lodNear', 'lodFar', 'lodSteps', 'distance', 'horizon', 'objects', 'scale', 'hour', 'roadDetail', 'groundTexture', 'propDetail', 'openBuildings', 'openDistance']);
+const numericOptions = new Set(['lodNear', 'lodFar', 'lodSteps', 'distance', 'horizon', 'objects', 'scale', 'hour', 'roadDetail', 'groundTexture', 'propDetail', 'grassDistance', 'openBuildings', 'openDistance']);
 const optionValue = id => numericOptions.has(id) ? Number(controlValue(id)) : controlValue(id);
 const options = {};
 function syncControls() {
@@ -185,6 +185,8 @@ function syncControls() {
 
   $('groundTexture').disabled = $('roadDetail').disabled = $('roads').disabled = options.surface !== 'textured';
   $('propDetail').disabled = options.props !== 'detailed';
+  $('grassDistance').disabled = options.grass === 'off';
+  $('leaves').disabled = options.props !== 'detailed';
 }
 syncControls();
 $('hour').addEventListener('input', syncControls);
@@ -525,6 +527,7 @@ function begin(kind) {
     roadDetailMetres: options.surface === 'textured' ? options.roadDetail : 0,
     groundTextureMetres: options.surface === 'textured' ? options.groundTexture : 0,
     props: options.props, propStorage: options.propStorage, detailedObjectMetres: options.props === 'detailed' ? options.propDetail : 0,
+    leaves: options.leaves, grass: options.grass, grassMetres: options.grass === 'off' ? 0 : options.grassDistance,
     openBuildings: options.openBuildings, openBuildingMetres: options.openDistance,
     contactShadows: options.shadows === 'on', waitForGpu: options.gpuFence === 'on',
     renderSize: [lastMetrics.width, lastMetrics.height], pixelRatio: options.scale,
@@ -601,7 +604,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-67-profile', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-68-vegetation', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();

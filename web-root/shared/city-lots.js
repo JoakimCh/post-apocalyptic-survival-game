@@ -1,6 +1,6 @@
-import { ADOBE_STOREYS } from './modular-building.js?v=roadside-13';
-import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=roadside-13';
-import { worldCities } from './world-definition.js?v=roadside-13';
+import { ADOBE_STOREYS } from './modular-building.js?v=roadside-14';
+import { CHUNK_SIZE, ROAD_HALF_WIDTH, randomAt, terrainAt } from './terrain.js?v=roadside-14';
+import { worldCities } from './world-definition.js?v=roadside-14';
 
 // Lots and buildings along each settlement's streets (step 3 of docs/city-plan.md). Worker-safe.
 //

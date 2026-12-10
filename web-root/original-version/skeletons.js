@@ -1,22 +1,22 @@
 import * as THREE from 'three';
-import { randomAt, ROAD_HALF_WIDTH, terrainAt } from '../shared/terrain.js?v=roadside-13';
-import { thermalsNear } from './scavenger-birds.js?v=roadside-13';
-import { applyLantern } from './lantern.js?v=roadside-13';
+import { randomAt } from '../shared/terrain.js?v=roadside-14';
+import { SKELETON_CELL, SKELETON_KINDS, skeletonInCell } from '../shared/vegetation-scatter.js?v=roadside-14';
+import { thermalsNear } from './scavenger-birds.js?v=roadside-14';
+import { applyLantern } from './lantern.js?v=roadside-14';
 
 // Bleached animal skeletons lying out in the open: cattle, horses, coyotes, a lone horned skull
 // and half-buried ribcages. They are seeded on a grid like the plants, kept off roads, water and
 // settlements, and one lies under every thermal where the scavenger birds circle. Each kind is a
 // single instanced mesh. They have no colliders, so he walks over them like low scrub.
 
-const CELL = 56;
-const CHANCE = 0.075;
+const CELL = SKELETON_CELL;
 const MAX_PER_KIND = 48;
 const BONE = [0.80, 0.76, 0.66];
 const OLD_BONE = [0.62, 0.57, 0.48];
 const SOCKET = [0.07, 0.06, 0.05];
 const HORN = [0.30, 0.25, 0.19];
 
-export const SKELETON_KINDS = ['cattle', 'horse', 'coyote', 'skull', 'ribs'];
+export { SKELETON_KINDS };
 
 // A small geometry builder: each part is a three.js primitive placed with a matrix and painted one colour.
 function createParts(seed) {
@@ -180,20 +180,10 @@ export function skeletonsNear(x, z, seed, region, distance) {
   const reach = Math.ceil(distance / CELL);
   const ci = Math.floor(x / CELL);
   const cj = Math.floor(z / CELL);
-  const open = (px, pz) => {
-    const ground = terrainAt(px, pz, seed, region);
-    return !ground.submerged && ground.roadDistance > ROAD_HALF_WIDTH + 3 && ground.site < 0.2;
-  };
   for (let j = cj - reach; j <= cj + reach; j++) {
     for (let i = ci - reach; i <= ci + reach; i++) {
-      const r = k => randomAt(i * 3 + k, j * 11 - k * 5, seed ^ 0x5e1e7);
-      if (r(0) >= CHANCE) continue;
-      const px = (i + r(1)) * CELL;
-      const pz = (j + r(2)) * CELL;
-      if (Math.hypot(px - x, pz - z) > distance || !open(px, pz)) continue;
-      const pick = r(3);
-      const kind = pick < 0.3 ? 'cattle' : pick < 0.45 ? 'horse' : pick < 0.65 ? 'coyote' : pick < 0.85 ? 'skull' : 'ribs';
-      found.push({ kind, x: px, z: pz, yaw: r(4) * Math.PI * 2, scale: 0.85 + 0.3 * r(5) });
+      const bones = skeletonInCell(i, j, seed, region);
+      if (bones && Math.hypot(bones.x - x, bones.z - z) <= distance) found.push(bones);
     }
   }
   // The carcasses under the vultures.
