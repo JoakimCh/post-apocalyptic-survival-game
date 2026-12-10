@@ -1,5 +1,5 @@
-import { roadsideClearing } from './roadside-sites.js?v=roadside-17';
-import { ROAD_HALF_WIDTH, ROAD_SHOULDER, noise, randomAt, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=roadside-17';
+import { roadsideClearing } from './roadside-sites.js?v=roadside-18';
+import { ROAD_HALF_WIDTH, ROAD_SHOULDER, noise, randomAt, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=roadside-18';
 
 // Where plants, rocks, grass and bones grow, for both builds. The rules came from the original
 // game's terrain worker (vegetation-data.js, ground-cover.js, skeletons.js); each build draws the
@@ -25,7 +25,7 @@ export function greenness(terrain, cover, riparian = 0) {
 
 // Plants and rocks in a square area of whole plant cells: `x0`, `z0` in world metres (multiples
 // of PLANT_CELL) and `size` metres across. `heightAt(x, z)` is the drawn ground height at local
-// (x, z). `coarse` keeps only what still shows from far away. `rollLimit` below 0.25 skips the
+// (x, z). `allowed(x, z, terrain)` gets the terrain sample there. `coarse` keeps only what still shows from far away. `rollLimit` below 0.25 skips the
 // cells that could hold only small plants, for a cheap sparse set (trees and big rocks first).
 // `groundCover(heightAt)` may return the grass list. The original game calls this per chunk.
 export function scatterPlants({ x0, z0, size, seed, region, heightAt, coarse = false, stops = [], allowed = () => true,
@@ -52,8 +52,8 @@ export function scatterPlants({ x0, z0, size, seed, region, heightAt, coarse = f
       const z = (row + sample(0x4c911)) * PLANT_CELL;
       const worldX = x0 + x;
       const worldZ = z0 + z;
-      if (!allowed(worldX, worldZ) || stops.some(site => roadsideClearing(site, worldX, worldZ))) continue;
       const terrain = terrainAt(worldX, worldZ, seed, region);
+      if (!allowed(worldX, worldZ, terrain) || stops.some(site => roadsideClearing(site, worldX, worldZ))) continue;
       if (terrain.submerged || terrain.roadDistance < ROAD_HALF_WIDTH + ROAD_SHOULDER + 1.5) continue;
       const slope = Math.hypot(
         terrainAt(worldX + 2, worldZ, seed, region).height - terrain.height,
@@ -116,7 +116,7 @@ export function scatterPlants({ x0, z0, size, seed, region, heightAt, coarse = f
         const extraX = x0 + ex;
         const extraZ = z0 + ez;
         const extraGround = terrainAt(extraX, extraZ, seed, region);
-        const extraClear = allowed(extraX, extraZ) && !extraGround.submerged &&
+        const extraClear = allowed(extraX, extraZ, extraGround) && !extraGround.submerged &&
           extraGround.roadDistance >= ROAD_HALF_WIDTH + ROAD_SHOULDER + 1 &&
           !stops.some(site => roadsideClearing(site, extraX, extraZ));
         const pick = sample(0x3e15);

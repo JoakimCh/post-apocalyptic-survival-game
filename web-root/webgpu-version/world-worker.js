@@ -1,21 +1,21 @@
-import { blockersInTile } from './collision.js?v=native-75-timeline';
-import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-75-timeline';
-import { railBlockers, railProps } from './rail-models.js?v=native-75-timeline';
-import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-75-timeline';
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-17';
-import { railwayAt } from '../shared/railway-layout.js?v=roadside-17';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-75-timeline';
-import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-75-timeline';
-import { CHUNK_SIZE, groundColor, terrainAt, randomAt, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-17';
-import { cityLotClearing, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-17';
-import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-17';
-import { PLANT_CELL, PLANT_STRIDE, groundCoverAt, scatterPlants, skeletonsInArea } from '../shared/vegetation-scatter.js?v=roadside-17';
-import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-17';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-75-timeline';
-import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-75-timeline';
-import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-75-timeline';
+import { blockersInTile } from './collision.js?v=native-76-buildspeed';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-76-buildspeed';
+import { railBlockers, railProps } from './rail-models.js?v=native-76-buildspeed';
+import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-76-buildspeed';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-18';
+import { railwayAt } from '../shared/railway-layout.js?v=roadside-18';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-76-buildspeed';
+import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-76-buildspeed';
+import { CHUNK_SIZE, groundColor, terrainAt, randomAt, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-18';
+import { cityLotClearing, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-18';
+import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-18';
+import { PLANT_CELL, PLANT_STRIDE, groundCoverAt, scatterPlants, skeletonsInArea } from '../shared/vegetation-scatter.js?v=roadside-18';
+import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-18';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-76-buildspeed';
+import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-76-buildspeed';
+import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-76-buildspeed';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-75-timeline';
+import { inRibbonWindow } from './river-ribbon.js?v=native-76-buildspeed';
 
 let seed;
 let ribbon;
@@ -25,20 +25,27 @@ let waterLayer = false;
 let world;
 let settlements;
 let buildings = true;
-const cache = new Map();
+// Terrain samples by position, in two generations: when the newer fills, it becomes the older and
+// the oldest generation is dropped. (Deleting a big Map's oldest key one at a time cost ~10 µs a
+// sample in V8, more than the sample itself.)
+let cache = new Map();
+let olderCache = new Map();
 const mix = (a, b, w) => a + (b - a) * w;
 const clamp = t => Math.max(0, Math.min(1, t));
 const smooth = t => clamp(t) ** 2 * (3 - 2 * clamp(t));
 
 function sample(x, z) {
   const key = x + '/' + z;
-  let t = cache.get(key);
+  let t = cache.get(key) ?? olderCache.get(key);
   if (!t) {
     const { height, upland, waterLevel, lake, wash, shore, gravelBar, roadDistance, site, meadow,
       street, riverBank, riverGravel, fan, bedEdge, u, v, openU, openV } = terrainAt(x, z, seed, world);
     t = { height, upland, waterLevel, lake, wash, shore, gravelBar, roadDistance, site, meadow, street, riverBank, riverGravel, fan, bedEdge, u, v, openU, openV };
     cache.set(key, t);
-    if (cache.size > 24000) cache.delete(cache.keys().next().value);
+    if (cache.size >= 12000) {
+      olderCache = cache;
+      cache = new Map();
+    }
   }
   return t;
 }
@@ -113,10 +120,11 @@ function vegetation(tile, output) {
       const cz = Math.floor(az / CHUNK_SIZE);
       const stops = roadsideStopsNearChunk(cx, cz, seed, world);
       const townSites = cityLotsNearChunk(world, cx, cz);
-      const allowed = (px, pz) => {
+      // Plant spots fall anywhere: their samples come from the scatter, not the tile cache.
+      const allowed = (px, pz, terrain) => {
         const track = railwayAt(world.railway, px, pz, 6);
         if (track && !(track.bore && track.s > track.bore.start + 14 && track.s < track.bore.end - 14)) return false;
-        return !cityLotClearing(townSites, px, pz) && !sample(px, pz).street;
+        return !cityLotClearing(townSites, px, pz) && !terrain.street;
       };
       const heightAt = (lx, lz) => sampleHeight(tile, ax + lx, az + lz);
       const plants = scatterPlants({ x0: ax, z0: az, size: area, seed, region: world, heightAt, coarse, stops, allowed,
@@ -159,8 +167,8 @@ function grassCells(tile, ax, az, area, stops, allowed, output) {
     for (let gx = ax; gx < ax + area; gx += PLANT_CELL) {
       const px = gx + PLANT_CELL / 2;
       const pz = gz + PLANT_CELL / 2;
-      if (!allowed(px, pz) || stops.some(site => roadsideClearing(site, px, pz))) continue;
       const terrain = terrainAt(px, pz, seed, world);
+      if (!allowed(px, pz, terrain) || stops.some(site => roadsideClearing(site, px, pz))) continue;
       // The whole cell must keep off the road and the water.
       if (terrain.waterLevel !== null || terrain.roadDistance - PLANT_CELL * 0.72 < ROAD_HALF_WIDTH + ROAD_SHOULDER * 0.5) continue;
       const y = sampleHeight(tile, px, pz);

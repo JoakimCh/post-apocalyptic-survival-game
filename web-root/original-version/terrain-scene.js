@@ -1,16 +1,16 @@
-import { railwaySupport } from '../shared/railway-layout.js?v=roadside-17';
-import { bridgeDeckHeight, bridgeDecksForChunk, riverBridgesInRegion } from '../shared/river-bridge.js?v=roadside-17';
-import { galleryPropColliders } from './city-gallery.js?v=roadside-17';
-import { createCityStreet } from './city-street.js?v=roadside-17';
+import { railwaySupport } from '../shared/railway-layout.js?v=roadside-18';
+import { bridgeDeckHeight, bridgeDecksForChunk, riverBridgesInRegion } from '../shared/river-bridge.js?v=roadside-18';
+import { galleryPropColliders } from './city-gallery.js?v=roadside-18';
+import { createCityStreet } from './city-street.js?v=roadside-18';
 import * as THREE from 'three';
-import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=roadside-17';
-import { roadsideColliders, sitePoint } from '../shared/roadside-sites.js?v=roadside-17';
-import { createTownBatches } from './town-batches.js?v=roadside-17';
-import { CHUNK_SIZE, COARSE_VERTEX_COUNT, REGION_SIZE, coarseIndices, heightAt, indices, meshHeight, regionAtWorld } from '../shared/terrain.js?v=roadside-17';
-import { ChunkStream } from './stream.js?v=roadside-17';
-import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=roadside-17';
+import { terrainDetailBounds, terrainNeedsDetail } from './terrain-detail.js?v=roadside-18';
+import { roadsideColliders, sitePoint } from '../shared/roadside-sites.js?v=roadside-18';
+import { createTownBatches } from './town-batches.js?v=roadside-18';
+import { CHUNK_SIZE, COARSE_VERTEX_COUNT, REGION_SIZE, coarseIndices, heightAt, indices, meshHeight, regionAtWorld } from '../shared/terrain.js?v=roadside-18';
+import { ChunkStream } from './stream.js?v=roadside-18';
+import { RAIL_HEIGHT, RAIL_WIDTH, railSpan } from './road-vehicles.js?v=roadside-18';
 
-const WORKER_URL = new URL('./terrain-worker.js?v=roadside-17', import.meta.url);
+const WORKER_URL = new URL('./terrain-worker.js?v=roadside-18', import.meta.url);
 
 export function terrainWorkerCount(cores = navigator.hardwareConcurrency) {
   // Leave a core for the main thread and the GPU driver, and stop where returns diminish.

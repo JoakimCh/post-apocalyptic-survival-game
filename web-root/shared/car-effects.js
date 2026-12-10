@@ -1,4 +1,4 @@
-import { randomAt } from './terrain.js?v=roadside-17';
+import { randomAt } from './terrain.js?v=roadside-18';
 
 // What the car's tyres leave behind, without any renderer: tyre marks laid as ribbons, and the
 // dust and smoke puffs they kick up. The original build (original-version/tyre-marks.js,

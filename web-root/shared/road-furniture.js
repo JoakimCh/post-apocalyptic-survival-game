@@ -1,10 +1,10 @@
-import { bridgeAtRegion } from './river-bridge.js?v=roadside-17';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=roadside-17';
-import { ridgeRoadPlan, ridgeRoadPointAt } from './ridge-road.js?v=roadside-17';
+import { bridgeAtRegion } from './river-bridge.js?v=roadside-18';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=roadside-18';
+import { ridgeRoadPlan, ridgeRoadPointAt } from './ridge-road.js?v=roadside-18';
 import {
   CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, heightAt,
   raisedRoad, randomAt, regionAtWorld, worldAtRegion,
-} from './terrain.js?v=roadside-17';
+} from './terrain.js?v=roadside-18';
 
 // What stands along the highways: abandoned wrecks on the shoulders and guardrails over drops,
 // sharp bends and switchbacks, per 128 m chunk. Both builds place them from here (the original
@@ -126,9 +126,32 @@ export function guardrailsForChunk(cx, cz, seed, region) {
     const reach = CHUNK_SIZE * 0.95;
     const first = Math.floor((along - reach) / RAIL_STEP) - 1;
     const last = Math.ceil((along + reach) / RAIL_STEP) + 1;
+    // The centre line, shared by both sides' bend tests (a slot looks 4 slots, 20 m, either way).
+    const centres = new Map();
+    const centre = slot => {
+      let point = centres.get(slot);
+      if (!point) centres.set(slot, point = roadPoint((slot + 0.5) * RAIL_STEP, lane, acrossX, 0, seed));
+      return point;
+    };
+    const bends = new Map();
+    const bendAt = slot => {
+      let bend = bends.get(slot);
+      if (bend === undefined) bends.set(slot, bend = outsideOfBend(centre(slot - 4), centre(slot), centre(slot + 4)));
+      return bend;
+    };
     for (const side of [-1, 1]) {
+      const cross = side * RAIL_OFFSET;
+      // Only slots whose rail lies in this chunk are placed, and a slot's run test reads its two
+      // neighbours: the rest of the reach needs no ground samples.
+      const mine = [];
+      for (let slot = first; slot <= last; slot++) mine.push(inside(roadPoint((slot + 0.5) * RAIL_STEP, lane, acrossX, cross, seed)));
       const needs = [];
       for (let slot = first; slot <= last; slot++) {
+        const i = slot - first;
+        if (!mine[i] && !mine[i - 1] && !mine[i + 1]) {
+          needs.push(false);
+          continue;
+        }
         const middle = (slot + 0.5) * RAIL_STEP;
         const junction = Math.abs(middle - Math.round(middle / REGION_SIZE) * REGION_SIZE);
         let need = junction > 60;
@@ -139,9 +162,7 @@ export function guardrailsForChunk(cx, cz, seed, region) {
           acrossX ? lane : middle / REGION_SIZE, seed);
         if (bridge && bridge.along < bridge.bridge.halfSpan + 8) need = false;
         if (need) {
-          const bend = outsideOfBend(roadPoint(middle - 20, lane, acrossX, 0, seed), roadPoint(middle, lane, acrossX, 0, seed),
-            roadPoint(middle + 20, lane, acrossX, 0, seed));
-          need = guardedRoad(middle, lane, acrossX, side, seed) || bend === laneSide(acrossX) * side ||
+          need = guardedRoad(middle, lane, acrossX, side, seed) || bendAt(slot) === laneSide(acrossX) * side ||
             fallsAway(roadPoint(middle, lane, acrossX, side * RAIL_OFFSET, seed),
               roadPoint(middle, lane, acrossX, side * (RAIL_OFFSET + 6), seed),
               roadPoint(middle, lane, acrossX, side * (RAIL_OFFSET + 12), seed), seed, region);
@@ -151,8 +172,7 @@ export function guardrailsForChunk(cx, cz, seed, region) {
       railRuns(needs).forEach((need, i) => {
         if (!need) return;
         const slot = first + i;
-        const cross = side * RAIL_OFFSET;
-        if (!inside(roadPoint((slot + 0.5) * RAIL_STEP, lane, acrossX, cross, seed))) return;
+        if (!mine[i]) return;
         place(roadPoint(slot * RAIL_STEP, lane, acrossX, cross, seed), roadPoint((slot + 1) * RAIL_STEP, lane, acrossX, cross, seed));
       });
     }

@@ -1,30 +1,30 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-75-timeline';
-import { Wildlife } from './wildlife.js?v=native-75-timeline';
-import { WaterLayer } from './water.js?v=native-75-timeline';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-75-timeline';
-import { loadRailway } from './railway.js?v=native-75-timeline';
-import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-17';
-import { createCarWorld } from './car-world.js?v=native-75-timeline';
-import { carRecords, rotate } from './car-model.js?v=native-75-timeline';
-import { createCarEffects } from './car-effects.js?v=native-75-timeline';
-import { createCarAudio } from '../shared/car-audio.js?v=roadside-17';
-import { dogRecords, survivorRecords } from './figures.js?v=native-75-timeline';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-75-timeline';
-import { RefinementMotion } from './refinement-motion.js?v=native-75-timeline';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-75-timeline';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-75-timeline';
-import { TerrainMorph } from './terrain-morph.js?v=native-75-timeline';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-75-timeline';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-75-timeline';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-75-timeline';
-import { TerrainStream } from './stream.js?v=native-75-timeline';
-import { HorizonStream } from './horizon.js?v=native-75-timeline';
-import { setupInput } from './input.js?v=native-75-timeline';
-import { BuildingInteriors } from './building-interiors.js?v=native-75-timeline';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-75-timeline';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-17';
-import { gpuTimingReport } from './gpu-fence.js?v=native-75-timeline';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-75-timeline';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-76-buildspeed';
+import { Wildlife } from './wildlife.js?v=native-76-buildspeed';
+import { WaterLayer } from './water.js?v=native-76-buildspeed';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-76-buildspeed';
+import { loadRailway } from './railway.js?v=native-76-buildspeed';
+import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-18';
+import { createCarWorld } from './car-world.js?v=native-76-buildspeed';
+import { carRecords, rotate } from './car-model.js?v=native-76-buildspeed';
+import { createCarEffects } from './car-effects.js?v=native-76-buildspeed';
+import { createCarAudio } from '../shared/car-audio.js?v=roadside-18';
+import { dogRecords, survivorRecords } from './figures.js?v=native-76-buildspeed';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-76-buildspeed';
+import { RefinementMotion } from './refinement-motion.js?v=native-76-buildspeed';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-76-buildspeed';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-76-buildspeed';
+import { TerrainMorph } from './terrain-morph.js?v=native-76-buildspeed';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-76-buildspeed';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-76-buildspeed';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-76-buildspeed';
+import { TerrainStream } from './stream.js?v=native-76-buildspeed';
+import { HorizonStream } from './horizon.js?v=native-76-buildspeed';
+import { setupInput } from './input.js?v=native-76-buildspeed';
+import { BuildingInteriors } from './building-interiors.js?v=native-76-buildspeed';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-76-buildspeed';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-18';
+import { gpuTimingReport } from './gpu-fence.js?v=native-76-buildspeed';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-76-buildspeed';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -625,7 +625,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-75-timeline', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-76-buildspeed', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();

@@ -1,9 +1,9 @@
-import { roadBridgeStyle, throughTruss } from '../shared/bridge-structures.js?v=roadside-17';
-import { BRIDGE_HALF_WIDTH, riverBridgesInRegion } from '../shared/river-bridge.js?v=roadside-17';
-import { regionAtWorld } from '../shared/region-warp.js?v=roadside-17';
-import { heightAt } from '../shared/terrain.js?v=roadside-17';
-import { pushBlocker } from './collision.js?v=native-75-timeline';
-import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-75-timeline';
+import { roadBridgeStyle, throughTruss } from '../shared/bridge-structures.js?v=roadside-18';
+import { BRIDGE_HALF_WIDTH, riverBridgesInRegion } from '../shared/river-bridge.js?v=roadside-18';
+import { regionAtWorld } from '../shared/region-warp.js?v=roadside-18';
+import { heightAt } from '../shared/terrain.js?v=roadside-18';
+import { pushBlocker } from './collision.js?v=native-76-buildspeed';
+import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-76-buildspeed';
 
 // The river bridges as native props: the same plans as the original's river-bridge-model.js
 // (shared/river-bridge.js, shared/bridge-structures.js), built from boxes. A bridge belongs to the

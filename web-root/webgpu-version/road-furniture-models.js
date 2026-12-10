@@ -1,7 +1,7 @@
-import { CHUNK_SIZE, heightAt } from '../shared/terrain.js?v=roadside-17';
-import { guardrailsForChunk, railSpan, RAIL_HEIGHT, RAIL_WIDTH, WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-17';
-import { pushBlocker } from './collision.js?v=native-75-timeline';
-import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-75-timeline';
+import { CHUNK_SIZE, heightAt } from '../shared/terrain.js?v=roadside-18';
+import { guardrailsForChunk, railSpan, RAIL_HEIGHT, RAIL_WIDTH, WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-18';
+import { pushBlocker } from './collision.js?v=native-76-buildspeed';
+import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-76-buildspeed';
 
 // The highways' wrecks and guardrails as native props, placed by the same shared plan as the
 // original's (shared/road-furniture.js, 128 m chunks). A wreck is a handful of boxes after the
@@ -25,15 +25,21 @@ function chunksOf(tile, margin, take) {
   }
 }
 // Planning a chunk's guardrails samples the ground along both shoulders, and neighbouring tiles,
-// props and blockers all ask for the same chunks: keep the latest few hundred.
-const chunkCache = new Map();
+// props and blockers all ask for the same chunks: keep the latest thousand or two, in two
+// generations (dropping the oldest key of a big Map one at a time is slow in V8).
+let chunkCache = new Map();
+let olderChunks = new Map();
 function chunkContent(cx, cz, seed, world) {
   const key = `${seed}:${cx},${cz}`;
   let content = chunkCache.get(key);
   if (content) return content;
-  content = { wrecks: wrecksForChunk(cx, cz, seed, world), rails: guardrailsForChunk(cx, cz, seed, world) };
+  content = olderChunks.get(key)
+    ?? { wrecks: wrecksForChunk(cx, cz, seed, world), rails: guardrailsForChunk(cx, cz, seed, world) };
   chunkCache.set(key, content);
-  if (chunkCache.size > 400) chunkCache.delete(chunkCache.keys().next().value);
+  if (chunkCache.size >= 1024) {
+    olderChunks = chunkCache;
+    chunkCache = new Map();
+  }
   return content;
 }
 const inside = (tile, x, z) => x >= tile.x && x < tile.x + tile.size && z >= tile.z && z < tile.z + tile.size;

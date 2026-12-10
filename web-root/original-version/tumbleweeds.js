@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { tubeGeometry } from './plant-mesh.js?v=roadside-17';
-import { randomAt } from '../shared/terrain.js?v=roadside-17';
-import { WIND_DIRECTION, gustAt, tumbleweedGround, tumbleweedPaths } from '../shared/wildlife.js?v=roadside-17';
-import { applyLantern } from './lantern.js?v=roadside-17';
+import { tubeGeometry } from './plant-mesh.js?v=roadside-18';
+import { randomAt } from '../shared/terrain.js?v=roadside-18';
+import { WIND_DIRECTION, gustAt, tumbleweedGround, tumbleweedPaths } from '../shared/wildlife.js?v=roadside-18';
+import { applyLantern } from './lantern.js?v=roadside-18';
 
 // A few tumbleweeds rolling with the wind on open, dry ground near the camera. They follow the
 // same wind direction and gust fronts as the plant shader, bounce over the ground, and start

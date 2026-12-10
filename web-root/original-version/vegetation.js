@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { BUSH, CACTUS, DEADWOOD, GRASS, LEAFY_TREE, SUCCULENT, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=roadside-17';
-import { tubeGeometry } from './plant-mesh.js?v=roadside-17';
-import { CHUNK_SIZE, randomAt } from '../shared/terrain.js?v=roadside-17';
-import { cactusShape, plantShape } from './vegetation-shapes.js?v=roadside-17';
-import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=roadside-17';
-import { terrainDistanceFade } from './terrain-fade.js?v=roadside-17';
-import { applyLantern } from './lantern.js?v=roadside-17';
-import { leafCardTexture, leafyGeometry, tuftGeometry } from './leafy-plants.js?v=roadside-17';
-import { deadwoodGeometry, succulentGeometry } from './desert-plants.js?v=roadside-17';
-import { GROUND_COVER_DISTANCE, GROUND_COVER_SHARE } from './ground-cover.js?v=roadside-17';
+import { BUSH, CACTUS, DEADWOOD, GRASS, LEAFY_TREE, SUCCULENT, PLANT_GROUPS, PLANT_VARIANTS, ROCK, SHADOW, SNAG, plantFadeRange, plantGroup, plantGroupInfo, plantInstances } from './vegetation-data.js?v=roadside-18';
+import { tubeGeometry } from './plant-mesh.js?v=roadside-18';
+import { CHUNK_SIZE, randomAt } from '../shared/terrain.js?v=roadside-18';
+import { cactusShape, plantShape } from './vegetation-shapes.js?v=roadside-18';
+import { DEFAULT_OBJECT_DISTANCE } from './explorer-url.js?v=roadside-18';
+import { terrainDistanceFade } from './terrain-fade.js?v=roadside-18';
+import { applyLantern } from './lantern.js?v=roadside-18';
+import { leafCardTexture, leafyGeometry, tuftGeometry } from './leafy-plants.js?v=roadside-18';
+import { deadwoodGeometry, succulentGeometry } from './desert-plants.js?v=roadside-18';
+import { GROUND_COVER_DISTANCE, GROUND_COVER_SHARE } from './ground-cover.js?v=roadside-18';
 
 // Plants switch to the mid shapes (no twigs, fewer sides) and then the far shapes (three-sided,
 // straightened side branches) at these distances from the camera's tile.

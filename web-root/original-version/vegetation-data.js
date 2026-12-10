@@ -1,9 +1,9 @@
-import { roadsideClearing } from '../shared/roadside-sites.js?v=roadside-17';
-import { scatterGroundCover } from './ground-cover.js?v=roadside-17';
-import { PLANT_STRIDE, PLANT_VARIANTS, scatterPlants } from '../shared/vegetation-scatter.js?v=roadside-17';
-import { CHUNK_SIZE, meshHeight } from '../shared/terrain.js?v=roadside-17';
+import { roadsideClearing } from '../shared/roadside-sites.js?v=roadside-18';
+import { scatterGroundCover } from './ground-cover.js?v=roadside-18';
+import { PLANT_STRIDE, PLANT_VARIANTS, scatterPlants } from '../shared/vegetation-scatter.js?v=roadside-18';
+import { CHUNK_SIZE, meshHeight } from '../shared/terrain.js?v=roadside-18';
 
-export { PLANT_STRIDE, PLANT_VARIANTS, clearOfRocks } from '../shared/vegetation-scatter.js?v=roadside-17';
+export { PLANT_STRIDE, PLANT_VARIANTS, clearOfRocks } from '../shared/vegetation-scatter.js?v=roadside-18';
 
 // The plants of one chunk (see shared/vegetation-scatter.js), local to the chunk, standing on its
 // drawn mesh.
