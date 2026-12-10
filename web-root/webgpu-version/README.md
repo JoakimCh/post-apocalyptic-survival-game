@@ -8,6 +8,8 @@
 
 Add `shop=0` to the WebGPU query to take a baseline at the same pose. The native version has flat colors. The fuel stop's flat canopy, posts and two pumps are extra resident boxes in front of the door, using the original placement. Brick walls use the original course size, 0.25 m by 0.08 m, shaded in the existing box draw. Pitched pieces on the roof, the broken joists and the bent aerial, use the same box batch with the original tilt. The rooftop board and the roadside marker paint FUEL in that same draw, on the faces the original canvases used. The flying camera stops at the original solid boxes for this building and its pumps, so it does not pass through the walls or the doorway. The ground still lifts the camera over the terrain.
 
+Settlements other than the building gallery use the original street lots. Each lot is a modular building in the same box batch. Tiles coarser than 64 m draw the original far shell, a body and a roof. The 64 m tiles keep the walls, roof, foundation, door and the large accent masses, and leave out window trim. The flying camera tests one body box per building, with the same sphere test as the fuel stop.
+
 It uses the same Mosaic seed and terrain generator as the main game, with its own
 terrain stream, controls, render pipelines, and qualitative art choices.
 

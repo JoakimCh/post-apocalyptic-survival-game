@@ -10,7 +10,7 @@ This is the starting point for a new chat about the game. Each run is a focused 
 
 ## Current baseline
 
-The first native roadside shop shares the original site's placement, structural parts, and color palette. Coarser tiles show one silhouette box. Tiles of 128 m and finer show the shop's visible axis-aligned parts through the existing resident prop batches. The native prototype has flat colors. The flying camera stops on the fuel stop's solid boxes. Add `shop=0` for the same scene without the shop.
+The first native roadside shop shares the original site's placement, structural parts, and color palette. Coarser tiles show one silhouette box. Tiles of 128 m and finer show the shop's visible axis-aligned parts through the existing resident prop batches. The native prototype has flat colors. The flying camera stops on the fuel stop's solid boxes. Generated settlements draw the original street lots in that same batch: a body and a roof on coarse tiles, and the large masses up close. Add `shop=0` for the same scene without the shop.
 
 Four stationary runs on the Lenovo Tab M9, with one Brave tab at 1072 × 456, put both settings at 58.4–58.5 FPS and 17.2–17.3 ms p95 frame time. Both peaked at nine draws. Enabling the shop increased peak prop candidates from 852 to 1,075. The resident prop buffers uploaded zero bytes during the measured intervals. These are settled-view measurements. The cost of first arriving at the shop and refining its tile is still open.
 

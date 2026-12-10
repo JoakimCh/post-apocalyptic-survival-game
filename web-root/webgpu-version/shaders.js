@@ -1,7 +1,7 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-36-fuel-collision';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-36-fuel-collision';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-36-fuel-collision';
-import { ANGLE_STRIDE, BRICK_BOX, PROP_LIMIT, PROP, SHADOW_BUCKET, SIGN_FRONT, SIGN_SIDE } from './prop-meshes.js?v=native-36-fuel-collision';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-39-city-field';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-39-city-field';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-39-city-field';
+import { ANGLE_STRIDE, BRICK_BOX, PROP_LIMIT, PROP, SHADOW_BUCKET, SIGN_FRONT, SIGN_SIDE } from './prop-meshes.js?v=native-39-city-field';
 
 const camera = /* wgsl */ `
 struct View {
