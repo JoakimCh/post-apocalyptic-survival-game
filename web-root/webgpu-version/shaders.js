@@ -1,10 +1,10 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-70-forms';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-70-forms';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-70-forms';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-70-forms';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-70-forms';
-import { MAX_OPEN } from './building-interiors.js?v=native-70-forms';
-import { buildingShading } from './building-shading.js?v=native-70-forms';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-71-lod';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-71-lod';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-71-lod';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-71-lod';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-71-lod';
+import { MAX_OPEN } from './building-interiors.js?v=native-71-lod';
+import { buildingShading } from './building-shading.js?v=native-71-lod';
 import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-15';
 
 const camera = /* wgsl */ `

@@ -8,6 +8,9 @@ const html = readFileSync(new URL('../../web-root/webgpu-version/index.html', im
 function choices(id) {
   const slider = html.match(new RegExp(`id="${id}"[^>]*?data-metres="([^"]+)"`, 's'));
   if (slider) return slider[1].split(' ');
+  // A number field takes any whole value in its range.
+  const field = html.match(new RegExp(`<input type="number" id="${id}" min="(\\d+)" max="(\\d+)"`));
+  if (field) return { includes: value => Number(value) >= Number(field[1]) && Number(value) <= Number(field[2]) };
   const menu = html.match(new RegExp(`<select id="${id}"[^>]*>([\\s\\S]*?)</select>`));
   assert.ok(menu, `control ${id}`);
   return [...menu[1].matchAll(/value="([^"]+)"/g)].map(match => match[1]);
