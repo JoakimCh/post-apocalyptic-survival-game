@@ -400,11 +400,13 @@ try {
         let hud = '';
         let cpu = null;
         let settled = null;
+        let moved = false;
         try {
           const key = shareKey(view);
           if (key && live?.key === key && await live.page.evaluate(() => typeof window.captureMove === 'function')) {
             ({ page, errors } = live);
             errors.length = 0;
+            moved = true;
             await page.evaluate(pose => window.captureMove(pose), poseOf(view));
             if (remote) await page.evaluate(name => {
               const label = document.querySelector('[data-capture-label]');
@@ -436,7 +438,10 @@ try {
         // The HUD line when there is one; errors are counted here and listed in capture.json.
         const problems = errors.length ? `${errors.length} error${errors.length > 1 ? 's' : ''}: ${errors[0]}` : '';
         const timeline = view.page === 'webgpu-version' ? await page?.evaluate(() => window.captureTimeline).catch(() => null) : null;
-        const stages = timeline ? ` (covered ${timeline.covered?.toFixed(0) ?? '-'}, refined ${timeline.refined?.toFixed(0) ?? '-'}, horizon ${timeline.horizon?.toFixed(0) ?? '-'} s; up to ${timeline.peakRefinements} queued; ${timeline.tiles ?? 0} tiles, ${timeline.meanBuild ?? '-'} ms build, ${timeline.meanRoundTrip ?? '-'} ms round trip each)` : '';
+        // On a fresh page: when the modules, renderer, railway plan and world were ready.
+        const startup = view.page === 'webgpu-version' && !moved ? await page?.evaluate(() => window.captureStartup).catch(() => null) : null;
+        const steps = startup ? `; page: modules ${startup.modules?.toFixed(1)}, renderer ${startup.renderer?.toFixed(1)}, railway ${startup.railway?.toFixed(1)}, world ${startup.world?.toFixed(1) ?? '-'} s` : '';
+        const stages = timeline ? ` (covered ${timeline.covered?.toFixed(0) ?? '-'}, refined ${timeline.refined?.toFixed(0) ?? '-'}, horizon ${timeline.horizon?.toFixed(0) ?? '-'} s; up to ${timeline.peakRefinements} queued; ${timeline.tiles ?? 0} tiles, ${timeline.meanBuild ?? '-'} ms build, ${timeline.meanRoundTrip ?? '-'} ms round trip each${steps})` : '';
         const settling = view.page !== 'webgpu-version' ? '' : (settled === null ? `not settled in ${waitSeconds} s` : `settled in ${settled.toFixed(0)} s`) + stages;
         console.log(`${tree.label} · ${view.name}: ${[hud, settling, problems].filter(Boolean).join(' · ') || 'ok'}`);
         if (cpu) console.log(formatSummary(cpu));

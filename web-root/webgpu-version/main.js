@@ -623,7 +623,10 @@ document.addEventListener('visibilitychange', () => {
 });
 
 try {
+  // When each startup step finished, in seconds since the page began loading (capture tool).
+  const startup = window.captureStartup = { modules: performance.now() / 1000 };
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
+  startup.renderer = performance.now() / 1000;
   if (ribbon) {
     const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-76-buildspeed', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
@@ -641,6 +644,7 @@ try {
     $('hud').textContent = 'Planning the railway…';
     railway = await loadRailway(seed);
   }
+  startup.railway = performance.now() / 1000;
   const waterLayer = options.water === 'detailed' && !ribbon ? new WaterLayer(seed, renderer) : null;
   // `workers=N` sets how many terrain workers build tiles (default: up to 3).
   const terrainWorkers = Number(params.get('workers')) || undefined;
@@ -677,6 +681,7 @@ try {
         if (!params.has('x')) view.x = home.x;
         if (!params.has('z')) view.z = home.z;
       }
+      startup.world = performance.now() / 1000;
       $('city').disabled = !metadata.city;
       if (metadata.city) $('city').textContent = `Go to ${metadata.city.name}`;
       initialized = true;
