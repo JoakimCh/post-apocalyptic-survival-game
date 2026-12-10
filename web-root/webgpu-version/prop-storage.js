@@ -1,5 +1,5 @@
-import { PROP_LIMIT } from './prop-meshes.js?v=native-42-building-shells';
-import { GPU_RECORD_WORDS, RECORD_WORDS, recordKind } from './prop-record.js?v=native-42-building-shells';
+import { PROP_LIMIT } from './prop-meshes.js?v=native-43-open-buildings';
+import { GPU_RECORD_WORDS, RECORD_WORDS, recordKind } from './prop-record.js?v=native-43-open-buildings';
 
 export const PROP_PAGE_SIZE = 64;
 // The GPU record is the worker's record plus the owning tile (x, z, size, atlas layer).
@@ -32,6 +32,9 @@ export function selectPropTiles(candidates) {
   return { selected, count: PROP_LIMIT - remaining };
 }
 
+// Pages are kept per source: a terrain tile's atlas layer, or an open building's own key.
+const residentKey = tile => tile.residentKey ?? tile.layer;
+
 // Each GPU workgroup reads a page of at most 64 props. Tiles keep their pages
 // while resident, and pages can be reclaimed independently without moving other tiles.
 export class ResidentProps {
@@ -44,24 +47,24 @@ export class ResidentProps {
     this.scratch = new Float32Array(PROP_PAGE_SIZE * PROP_WORDS);
   }
 
-  release(layer) {
-    const pages = this.tiles.get(layer);
+  release(key) {
+    const pages = this.tiles.get(key);
     if (!pages) return false;
     for (const page of pages) this.free.push(page.index);
-    this.tiles.delete(layer);
+    this.tiles.delete(key);
     return true;
   }
 
   prepare(selected, batches) {
-    const active = new Set(selected.map(({ tile }) => tile.layer));
+    const active = new Set(selected.map(({ tile }) => residentKey(tile)));
     let needed = 0;
     for (const { tile } of selected) {
-      if (!this.tiles.has(tile.layer)) needed += Math.ceil(tile.props.length / (WORKER_WORDS * PROP_PAGE_SIZE));
+      if (!this.tiles.has(residentKey(tile))) needed += Math.ceil(tile.props.length / (WORKER_WORDS * PROP_PAGE_SIZE));
     }
     const available = () => this.pageLimit - this.next + this.free.length;
     if (needed > available()) {
-      for (const layer of this.tiles.keys()) {
-        if (!active.has(layer)) this.release(layer);
+      for (const key of this.tiles.keys()) {
+        if (!active.has(key)) this.release(key);
         if (available() >= needed) break;
       }
       if (available() < needed) return null;
@@ -70,7 +73,8 @@ export class ResidentProps {
     let types = 0;
     let batchCount = 0;
     for (const { tile, count } of selected) {
-      let pages = this.tiles.get(tile.layer);
+      const key = residentKey(tile);
+      let pages = this.tiles.get(key);
       if (!pages) {
         pages = [];
         for (let start = 0; start < tile.props.length / WORKER_WORDS; start += PROP_PAGE_SIZE) {
@@ -80,7 +84,7 @@ export class ResidentProps {
           this.upload(index, this.scratch, count * PROP_WORDS);
           pages.push({ index, count, types });
         }
-        this.tiles.set(tile.layer, pages);
+        this.tiles.set(key, pages);
       }
       let remaining = count;
       for (let i = 0; i < pages.length && remaining; i++) {

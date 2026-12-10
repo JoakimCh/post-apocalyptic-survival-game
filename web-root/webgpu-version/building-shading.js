@@ -1,5 +1,5 @@
 import { buildingFinishes, DAMAGE_STRIPS, DOOR_HEIGHT, DOOR_WIDTH, SLAB, STOREY_HEIGHT, TOWN_TYPES, WALL } from '../shared/modular-building.js?v=roadside-2';
-import { FACADE_TYPES, SIGN_WORDS, STYLE, SURFACE, SURFACE_BITS, paletteColor } from './prop-record.js?v=native-42-building-shells';
+import { FACADE_TYPES, SIGN_WORDS, STYLE, SURFACE_BITS, paletteColor } from './prop-record.js?v=native-43-open-buildings';
 
 // WGSL for the box surfaces of buildings and signs. Tables come from the shared building
 // plan, so a change to a window size or a palette reaches both builds.
@@ -66,11 +66,6 @@ const wordLetters = SIGN_WORDS.flatMap(word => Array.from({ length: MAX_WORD }, 
 const wordLengths = SIGN_WORDS.map(word => `${word.length}u`);
 
 export const buildingShading = /* wgsl */ `
-const SURFACE_BOX = ${SURFACE.BOX}u;
-const SURFACE_FACADE = ${SURFACE.FACADE}u;
-const SURFACE_GABLE = ${SURFACE.GABLE}u;
-const SURFACE_SIGN = ${SURFACE.SIGN}u;
-const SURFACE_MASK = ${(1 << SURFACE_BITS) - 1}u;
 const STYLE_SHIFT = ${SURFACE_BITS}u;
 const FIELD_SHIFT = ${SURFACE_BITS + 3}u;
 const STYLE_ADOBE = ${STYLE.adobe}u;

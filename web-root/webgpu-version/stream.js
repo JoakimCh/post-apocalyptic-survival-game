@@ -1,12 +1,16 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, sampleHeight } from './tiles.js?v=native-42-building-shells';
-import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked } from './collision.js?v=native-42-building-shells';
-import { RUIN_FLAG } from './prop-meshes.js?v=native-42-building-shells';
-import { RECORD_WORDS } from './prop-record.js?v=native-42-building-shells';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, sampleHeight } from './tiles.js?v=native-43-open-buildings';
+import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow } from './collision.js?v=native-43-open-buildings';
+import { RUIN_FLAG } from './prop-meshes.js?v=native-43-open-buildings';
+import { RECORD_WORDS } from './prop-record.js?v=native-43-open-buildings';
 
 const UPLOAD_BATCH = 4;
 // Half the finest tile, so a piece of a swept move never skips a tile.
 const MAX_SWEEP_PIECE = MIN_TILE / 2;
-const WALKER_RADIUS = 0.26;
+export const WALKER_RADIUS = 0.26;
+// The walker's body is tested at these heights above its feet: above a step or a stair ramp
+// it can climb, and below the ceiling of a storey.
+const BODY_HEIGHTS = [0.55, 1.1, 1.6];
+const NO_OPEN = { open: [], centres: new Float64Array(0) };
 
 export class TerrainStream {
   constructor(renderer, seed, onFailure, workers = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)), ribbon = false, buildings = true) {
@@ -25,8 +29,10 @@ export class TerrainStream {
     this.queueIndex = 0;
     this.inboxLimit = Math.max(UPLOAD_BATCH, workers * 3);
     this.refinementUploads = 0;
+    // Open buildings (building-interiors.js) replace their shells' blockers with their parts.
+    this.interiors = NO_OPEN;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-42-building-shells', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-43-open-buildings', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -160,8 +166,9 @@ export class TerrainStream {
     return found ? sampleHeight(found, x, z) : null;
   }
 
-  // The walker stops at ruins and at the buildings' solid boxes.
-  canWalk(x, z, y) {
+  // Whether the walker's body fits at (x, z) with its feet at `feet`: ruins, building
+  // shells and the parts of open buildings stop it.
+  bodyClear(x, z, feet) {
     const tile = this.tileAt(x, z);
     if (!tile) return false;
     const props = tile.props;
@@ -170,13 +177,46 @@ export class TerrainStream {
       if (Math.abs(x - props[i]) < props[i + 4] + WALKER_RADIUS
         && Math.abs(z - props[i + 2]) < props[i + 5] + WALKER_RADIUS) return false;
     }
-    return !pointBlocked(tile.blockers, x, y, z, WALKER_RADIUS);
+    const { centres } = this.interiors;
+    for (const lift of BODY_HEIGHTS) {
+      if (pointBlocked(tile.blockers, x, feet + lift, z, WALKER_RADIUS, centres)) return false;
+    }
+    for (const building of this.openNear(x, z, x, z, WALKER_RADIUS)) {
+      for (const lift of BODY_HEIGHTS) {
+        if (pointBlocked(building.blockers, x, feet + lift, z, WALKER_RADIUS)) return false;
+      }
+    }
+    return true;
+  }
+
+  // The highest ground or structure top at (x, z) no higher than `limit`: terrain, a step, a
+  // floor, a stair ramp or a roof. Null where no tile has loaded.
+  supportAt(x, z, limit) {
+    const tile = this.tileAt(x, z);
+    if (!tile) return null;
+    let top = Math.max(sampleHeight(tile, x, z), supportBelow(tile.blockers, x, z, limit, this.interiors.centres));
+    for (const building of this.openNear(x, z, x, z, 0)) {
+      top = Math.max(top, supportBelow(building.blockers, x, z, limit));
+    }
+    return top;
+  }
+
+  // Open buildings whose footprint the segment from a to b, grown by `radius`, may touch.
+  *openNear(ax, az, bx, bz, radius) {
+    for (const building of this.interiors.open) {
+      const reach = building.radius + radius + 0.5;
+      const dx = bx - ax;
+      const dz = bz - az;
+      const t = Math.max(0, Math.min(1, ((building.x - ax) * dx + (building.z - az) * dz) / (dx * dx + dz * dz || 1)));
+      if (Math.hypot(ax + dx * t - building.x, az + dz * t - building.z) < reach) yield building;
+    }
   }
 
   // Whether a sphere can move from a to b without touching a building. Mountains are not
   // blockers: the camera is held above the terrain after each move. A long move (a frame
   // hitch) is split so that each piece starts or ends in every tile it can touch.
   pathClear(ax, ay, az, bx, by, bz, radius = OCCUPANT_RADIUS) {
+    const { centres } = this.interiors;
     const pieces = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / MAX_SWEEP_PIECE));
     for (let k = 0; k < pieces; k++) {
       const t0 = k / pieces;
@@ -186,8 +226,11 @@ export class TerrainStream {
       const first = this.tileAt(x0, z0);
       const last = this.tileAt(x1, z1);
       for (const tile of first === last ? [first] : [first, last]) {
-        if (tile?.blockers?.length && segmentBlocked(tile.blockers, x0, y0, z0, x1, y1, z1, radius)) return false;
+        if (tile?.blockers?.length && segmentBlocked(tile.blockers, x0, y0, z0, x1, y1, z1, radius, centres)) return false;
       }
+    }
+    for (const building of this.openNear(ax, az, bx, bz, radius)) {
+      if (segmentBlocked(building.blockers, ax, ay, az, bx, by, bz, radius)) return false;
     }
     return true;
   }
