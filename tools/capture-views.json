@@ -1,5 +1,5 @@
 {
-  "suiteView": "seed=20261201&x=2077&y=42.6&z=2361&yaw=2.8411&pitch=-0.06&hour=12&distance=1024&objects=256&scale=1",
+  "suiteView": "seed=20261201&quality=simple&x=2077&y=42.6&z=2361&yaw=2.8411&pitch=-0.06&hour=12&distance=1024&objects=256&scale=1",
   "views": {
     "shop": {
       "page": "webgpu-version",

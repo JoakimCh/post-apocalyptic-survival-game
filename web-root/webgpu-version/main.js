@@ -1,26 +1,26 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-58-survivor';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-58-survivor';
-import { loadRailway } from './railway.js?v=native-58-survivor';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-59-fixes';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-59-fixes';
+import { loadRailway } from './railway.js?v=native-59-fixes';
 import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-9';
-import { createCarWorld } from './car-world.js?v=native-58-survivor';
-import { carRecords } from './car-model.js?v=native-58-survivor';
-import { dogRecords, survivorRecords } from './figures.js?v=native-58-survivor';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-58-survivor';
-import { RefinementMotion } from './refinement-motion.js?v=native-58-survivor';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-58-survivor';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-58-survivor';
-import { TerrainMorph } from './terrain-morph.js?v=native-58-survivor';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-58-survivor';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-58-survivor';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-58-survivor';
-import { TerrainStream } from './stream.js?v=native-58-survivor';
-import { HorizonStream } from './horizon.js?v=native-58-survivor';
-import { setupInput } from './input.js?v=native-58-survivor';
-import { BuildingInteriors } from './building-interiors.js?v=native-58-survivor';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-58-survivor';
+import { createCarWorld } from './car-world.js?v=native-59-fixes';
+import { carRecords } from './car-model.js?v=native-59-fixes';
+import { dogRecords, survivorRecords } from './figures.js?v=native-59-fixes';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-59-fixes';
+import { RefinementMotion } from './refinement-motion.js?v=native-59-fixes';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-59-fixes';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-59-fixes';
+import { TerrainMorph } from './terrain-morph.js?v=native-59-fixes';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-59-fixes';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-59-fixes';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-59-fixes';
+import { TerrainStream } from './stream.js?v=native-59-fixes';
+import { HorizonStream } from './horizon.js?v=native-59-fixes';
+import { setupInput } from './input.js?v=native-59-fixes';
+import { BuildingInteriors } from './building-interiors.js?v=native-59-fixes';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-59-fixes';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-9';
-import { gpuTimingReport } from './gpu-fence.js?v=native-58-survivor';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-58-survivor';
+import { gpuTimingReport } from './gpu-fence.js?v=native-59-fixes';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-59-fixes';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -383,6 +383,14 @@ function driveCar(input, dt, seconds) {
   // one: set it back on top rather than let the contacts throw it.
   const under = carWorld.ground(car.position[0], car.position[2]).height;
   if (car.position[1] < under) car.teleport(car.position[0], car.position[2], carYaw());
+  // On its side or its roof and nearly still for two seconds: set it back on its wheels.
+  const [qx, qy, qz, qw] = car.orientation;
+  const upright = 1 - 2 * (qx * qx + qz * qz);
+  car.stuck = upright < 0.5 && car.speed < 2 ? (car.stuck ?? 0) + dt : 0;
+  if (car.stuck > 2) {
+    car.teleport(car.position[0], car.position[2], carYaw());
+    car.stuck = 0;
+  }
   car.accumulator = Math.min((car.accumulator ?? 0) + dt, CAR_STEP * 12);
   while (car.accumulator >= CAR_STEP) {
     car.step(CAR_STEP);
@@ -524,7 +532,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-58-survivor', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-59-fixes', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();

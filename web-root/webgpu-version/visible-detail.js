@@ -1,4 +1,4 @@
-import { distanceToTile, MIN_TILE, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-58-survivor';
+import { distanceToTile, MIN_TILE, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-59-fixes';
 
 export const DETAIL_SAMPLE_INTERVAL_MS = 500;
 const COLS = 7;

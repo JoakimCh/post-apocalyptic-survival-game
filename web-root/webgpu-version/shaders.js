@@ -1,10 +1,10 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-58-survivor';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-58-survivor';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-58-survivor';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-58-survivor';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-58-survivor';
-import { MAX_OPEN } from './building-interiors.js?v=native-58-survivor';
-import { buildingShading } from './building-shading.js?v=native-58-survivor';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-59-fixes';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-59-fixes';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-59-fixes';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-59-fixes';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-59-fixes';
+import { MAX_OPEN } from './building-interiors.js?v=native-59-fixes';
+import { buildingShading } from './building-shading.js?v=native-59-fixes';
 
 const camera = /* wgsl */ `
 struct View {
@@ -378,7 +378,8 @@ fn agedRoad(base: vec3f, ground: vec3f, world: vec2f, along: f32, cross: f32, ro
   let worn = smoothstep(0.55, 0.82, roadNoise(world * 0.03 + 17.0));
   // Crazing: fine cracks round cells about 1.3 m across, faded out once a crack is under a pixel.
   let crackWidth = max(0.012, pixel * 0.5);
-  let crackFade = (1.0 - smoothstep(0.03, 0.09, pixel)) * near;
+  // Crazing costs nine cell hashes a pixel: only close by.
+  let crackFade = (1.0 - smoothstep(0.03, 0.09, pixel)) * (1.0 - smoothstep(45.0, 75.0, range));
   if (crackFade * worn > 0.01) {
     let border = cellBorder(world / 1.3) * 1.3;
     // Not every border has opened: the cracks come and go along their length.

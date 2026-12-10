@@ -1,18 +1,18 @@
-import { blockersInTile } from './collision.js?v=native-58-survivor';
-import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-58-survivor';
-import { railBlockers, railProps } from './rail-models.js?v=native-58-survivor';
-import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-58-survivor';
+import { blockersInTile } from './collision.js?v=native-59-fixes';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-59-fixes';
+import { railBlockers, railProps } from './rail-models.js?v=native-59-fixes';
+import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-59-fixes';
 import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-9';
 import { railwayAt } from '../shared/railway-layout.js?v=roadside-9';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-58-survivor';
-import { pushPlant } from './prop-record.js?v=native-58-survivor';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-59-fixes';
+import { pushPlant } from './prop-record.js?v=native-59-fixes';
 import { CHUNK_SIZE, groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-9';
 import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-9';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-58-survivor';
-import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-58-survivor';
-import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-58-survivor';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-59-fixes';
+import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-59-fixes';
+import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-59-fixes';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-58-survivor';
+import { inRibbonWindow } from './river-ribbon.js?v=native-59-fixes';
 
 let seed;
 let ribbon;

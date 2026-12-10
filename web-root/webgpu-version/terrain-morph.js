@@ -1,4 +1,4 @@
-import { ROOT, sampleHeight, tile } from './tiles.js?v=native-58-survivor';
+import { ROOT, sampleHeight, tile } from './tiles.js?v=native-59-fixes';
 
 export const MORPH_SECONDS = 0.25;
 
