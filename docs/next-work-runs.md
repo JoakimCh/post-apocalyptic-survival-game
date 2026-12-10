@@ -40,7 +40,7 @@ Review `web-root/original-version/world-time.js` and the native renderer's hour-
 
 ## 4. Vegetation: follow-ups
 
-Done on 2026-12-10 ([log](work-log/2026-12-10-17-20.md)): the native build places plants, grass, rocks and bones with the original's rules (`shared/vegetation-scatter.js`), draws big-leaf trees and bushes, grass patches and distant leafy cards, and has Tree leaves / Grass / Grass distance settings in the presets. Views `veg-green`, `veg-green-high`, `veg-desert`, `veg-desert-high` and their `original-` twins compare the builds. Left: one variant per plant kind (the original has four), no tumbleweeds or birds, rocks a shade lighter than the original's, distant trees end at the object distance (the original carries impostors to the terrain edge), and one 85–100 ms GPU-side hitch seen in two of four City street runs at about 5.9 s.
+Done on 2026-12-10 ([log](work-log/2026-12-10-17-20.md)): the native build places plants, grass, rocks and bones with the original's rules (`shared/vegetation-scatter.js`), draws big-leaf trees and bushes, grass patches and distant leafy cards, and has Tree leaves / Grass / Grass distance settings in the presets. Views `veg-green`, `veg-green-high`, `veg-desert`, `veg-desert-high` and their `original-` twins compare the builds. Round 2 the same day ([log](work-log/2026-12-10-18-40.md)) added the original's four forms per plant kind (and its cactus shapes), tumbleweeds and vultures, and distant trees out to the terrain edge; prop storage now evicts out-of-range pages before it grows, the likely cause of the City street hitch. Left: rocks a shade lighter than the original's, and confirming on the tablet that the hitch is gone over more runs.
 
 ## Close each run
 

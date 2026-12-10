@@ -120,9 +120,17 @@ keep crossed strips, and dead wood and bones drop out. Grass is one record per 8
 finest tiles holding the cell's share of green grass and dry stubble; its tufts follow the
 terrain in the vertex shader and shrink away towards **Grass distance**.
 
-Graphics settings: **Tree leaves** (big leaves, big leaves close up, solid crowns), **Grass**
-(dense, sparse, off) and **Grass distance** (30–120 m), all in the Quality presets (Basic has no
-grass and solid crowns). **Vegetation and ruins → Sketch** draws everything as simple shapes.
+Every plant kind has the original's four forms (saguaro cacti with their arm layouts, agave,
+yucca, ocotillo and prickly pear, logs, branch piles and stumps, cattle, horse and coyote
+skeletons); the form is the record's `detail.y`. Distant tall trees and dead trees come from
+the coarse tiles out to the terrain edge (**Distant trees**). Vultures circle the original's
+thermals over carcasses and tumbleweeds roll downwind on open sand (`shared/wildlife.js`, run in
+`wildlife.js` with a small worker for placement); they share one instanced draw (**Wildlife**).
+
+Graphics settings: **Tree leaves** (big leaves, big leaves close up, solid crowns), **Distant
+trees** (terrain edge, 3 km, 1.5 km, off), **Grass** (dense, sparse, off), **Grass distance**
+(30–120 m) and **Wildlife** (on, off), all in the Quality presets (Basic has no grass, wildlife
+or distant trees, and solid crowns). **Vegetation and ruins → Sketch** draws everything as simple shapes.
 **Detailed object distance** defaults to **140 m**, with large ruins eligible up to **245 m** at
 that default; the slider reaches **640 m**. Object distances above **1,024 m** also show the
 sparse trees and boulders of coarse terrain.
