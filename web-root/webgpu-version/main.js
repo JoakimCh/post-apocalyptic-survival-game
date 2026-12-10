@@ -1,20 +1,20 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-46-suite';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-46-suite';
-import { RefinementMotion } from './refinement-motion.js?v=native-46-suite';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-46-suite';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-46-suite';
-import { TerrainMorph } from './terrain-morph.js?v=native-46-suite';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-46-suite';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-46-suite';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-46-suite';
-import { TerrainStream } from './stream.js?v=native-46-suite';
-import { HorizonStream } from './horizon.js?v=native-46-suite';
-import { setupInput } from './input.js?v=native-46-suite';
-import { BuildingInteriors } from './building-interiors.js?v=native-46-suite';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-46-suite';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-47-street-ends';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-47-street-ends';
+import { RefinementMotion } from './refinement-motion.js?v=native-47-street-ends';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-47-street-ends';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-47-street-ends';
+import { TerrainMorph } from './terrain-morph.js?v=native-47-street-ends';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-47-street-ends';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-47-street-ends';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-47-street-ends';
+import { TerrainStream } from './stream.js?v=native-47-street-ends';
+import { HorizonStream } from './horizon.js?v=native-47-street-ends';
+import { setupInput } from './input.js?v=native-47-street-ends';
+import { BuildingInteriors } from './building-interiors.js?v=native-47-street-ends';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-47-street-ends';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-3';
-import { gpuTimingReport } from './gpu-fence.js?v=native-46-suite';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-46-suite';
+import { gpuTimingReport } from './gpu-fence.js?v=native-47-street-ends';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-47-street-ends';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -319,7 +319,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-46-suite', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-47-street-ends', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();

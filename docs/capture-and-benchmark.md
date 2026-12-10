@@ -12,7 +12,7 @@ node tools/capture.mjs --device tablet --builds working --views all --suite stil
 
 | Option | Meaning |
 | --- | --- |
-| `--builds` | Comma list. `working` is this checkout with uncommitted changes. Any git ref is checked out into a temporary worktree under `.capture/`. |
+| `--builds` | Comma list. `working` is this checkout with uncommitted changes. A branch name means `origin/<branch>` (fetch first). Any other git ref is checked out into a temporary worktree under `.capture/`. |
 | `--views` | Names from `tools/capture-views.json`, `all`, or raw `name=<query>`. Views with `"page": "original-version"` open the original game. |
 | `--suite` | Benchmark cases to run in one page load per build: `still`, `city-street`, `city-orbit`, `river-valley`, `mosaic`. |
 | `--device` | `headless` (default) or `tablet`. |

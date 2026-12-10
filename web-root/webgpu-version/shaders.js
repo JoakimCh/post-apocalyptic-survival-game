@@ -1,10 +1,10 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-46-suite';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-46-suite';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-46-suite';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-46-suite';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-46-suite';
-import { MAX_OPEN } from './building-interiors.js?v=native-46-suite';
-import { buildingShading } from './building-shading.js?v=native-46-suite';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-47-street-ends';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-47-street-ends';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-47-street-ends';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-47-street-ends';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-47-street-ends';
+import { MAX_OPEN } from './building-interiors.js?v=native-47-street-ends';
+import { buildingShading } from './building-shading.js?v=native-47-street-ends';
 
 const camera = /* wgsl */ `
 struct View {
@@ -265,7 +265,7 @@ struct SurfaceOut {
   @location(2) ground: vec4f,
   @location(3) lighting: vec4f,
   @location(4) routes: vec4f,
-  @location(5) street: vec3f,
+  @location(5) street: vec4f,
   @location(6) slope: vec3f,
   @location(7) rockMacroUV: vec2f,
 }
@@ -318,8 +318,8 @@ struct SurfaceOut {
   out.ground = vec4f(mix(pigment.rgb, rockTint, rockWeight), pigment.a);
   out.routes = vec4f(bitcast<f32>(data.x), bitcast<f32>(data.y),
     f32(flags & 1u), f32((flags >> 1u) & 1u));
-  out.street = vec3f((f32(data.z & 4095u) - 2048.0) / 64.0,
-    f32((data.z >> 12u) & 255u) / 16.0, f32((flags >> 2u) & 1u));
+  out.street = vec4f((f32(data.z & 4095u) - 2048.0) / 64.0,
+    f32((data.z >> 12u) & 255u) / 16.0, f32((flags >> 2u) & 1u), f32(data.z >> 23u) / 16.0);
   return out;
 }
 
@@ -350,10 +350,13 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
   let northSouth = edges.x < edges.y;
   let highwayCross = select(offset.y, offset.x, northSouth);
   let along = select(in.routes.x, in.routes.y, northSouth);
-  let city = in.street.z > 0.65 && abs(in.street.x) < min(edges.x, edges.y);
-  let cross = select(highwayCross, in.street.x, city);
+  // The street offset jumps between streets and past street ends; the segment distance (w) does
+  // not, so the larger of the two keeps interpolation from painting a seam (surface-data.js).
+  let streetCross = select(-1.0, 1.0, in.street.x >= 0.0) * max(abs(in.street.x), in.street.w);
+  let city = in.street.z > 0.65 && abs(streetCross) < min(edges.x, edges.y);
+  let cross = select(highwayCross, streetCross, city);
   let roadHalf = select(4.2, in.street.y, city);
-  let pixelHalf = max(0.045, fwidth(cross) * 0.5);
+  let pixelHalf = max(0.045, fwidth(abs(cross)) * 0.5);
   let alongPixel = fwidth(along);
   let roadAA = clamp(pixelHalf * 1.3, 0.045, 0.75);
   let range = in.lighting.z;

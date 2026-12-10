@@ -2,12 +2,26 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fillRoadMaterial, packRoad, patternLevels } from '../../web-root/webgpu-version/surface-data.js';
 
+const offset = packed => ((packed & 4095) - 2048) / 64;
+const flags = packed => (packed >>> 20) & 7;
+const reach = packed => (packed >>> 23) / 16;
+
 test('packed road data preserves signed street distance and open highway axes', () => {
-  const packed = packRoad({ openU: true, openV: false, street: { across: -5.125, half: 4.2 } });
-  assert.equal(((packed & 4095) - 2048) / 64, -5.125);
+  const packed = packRoad({ openU: true, openV: false, street: { across: -5.125, distance: 5.125, half: 4.2 } });
+  assert.equal(offset(packed), -5.125);
   assert.equal(((packed >> 12) & 255) / 16, 4.1875);
-  assert.equal(packed >> 20, 0b101);
-  assert.equal(packRoad({ openV: true, street: { across: 39.5, half: 7 } }) >> 20, 0b010);
+  assert.equal(flags(packed), 0b101);
+  assert.equal(reach(packed), 5.125);
+  assert.equal(flags(packRoad({ openV: true, street: { across: 39.5, distance: 36.7, half: 7 } })), 0b010);
+});
+
+test('street data carries the distance to the segment, which stays continuous past its end', () => {
+  // On the street's line 100 m past its end (a spoke's far end, across a valley): no street.
+  assert.equal(flags(packRoad({ street: { across: 0, distance: 97.2, half: 7 } })), 0);
+  // On the line 10 m past the end: the offset is 0, but the segment distance keeps it off the road.
+  const past = packRoad({ street: { across: 0, distance: 7.2, half: 7 } });
+  assert.equal(offset(past), 0);
+  assert.equal(reach(past), 10);
 });
 
 test('coarse road material fills skipped vertices without opening closed corridors', () => {
@@ -15,18 +29,19 @@ test('coarse road material fills skipped vertices without opening closed corrido
   const routes = new Float32Array(material.buffer);
   routes.set([1050, 2306], 0);
   routes.set([1250, 2330], 8);
-  material[2] = packRoad({ openU: true, openV: true, street: { across: -5, half: 4 } });
-  material[10] = packRoad({ openU: true, street: { across: 3, half: 4.5 } });
+  material[2] = packRoad({ openU: true, openV: true, street: { across: -5, distance: 5.2, half: 4 } });
+  material[10] = packRoad({ openU: true, street: { across: 3, distance: 2.7, half: 4.5 } });
   material[3] = 0x80402010;
   material[11] = 0x40206030;
   fillRoadMaterial(material, routes, 4, 0, 8);
   assert.deepEqual([...routes.subarray(4, 6)], [1150, 2318]);
-  assert.equal(((material[6] & 4095) - 2048) / 64, -1);
-  assert.equal(material[6] >>> 20, 0b101);
+  assert.equal(offset(material[6]), -1);
+  assert.equal(flags(material[6]), 0b101);
+  assert.equal(reach(material[6]), 4);
   assert.equal(material[7], 0x60304020);
   material[10] = packRoad({ openV: true });
   fillRoadMaterial(material, routes, 4, 0, 8);
-  assert.equal(material[6], (1 << 21) | 4095);
+  assert.equal(material[6], ((511 << 23) | (1 << 21) | 4095) >>> 0);
 });
 
 test('the surface pattern mip chain reaches one averaged pixel', () => {

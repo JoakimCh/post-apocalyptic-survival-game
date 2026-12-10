@@ -115,7 +115,11 @@ function serve(root) {
 // A worktree per git ref; `working` is this checkout.
 function checkout(build) {
   if (build === 'working') return { root: repo, label: 'working tree', cleanup() {} };
-  const sha = execFileSync('git', ['-C', repo, 'rev-parse', '--short', build], { encoding: 'utf8' }).trim();
+  // A branch name means the remote's copy, which a local branch may lag behind.
+  const resolve = ref => execFileSync('git', ['-C', repo, 'rev-parse', '--short', '--verify', '--quiet', `${ref}^{commit}`],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  let sha;
+  try { sha = resolve(`origin/${build}`); } catch { sha = resolve(build); }
   const root = join(repo, '.capture', sha);
   if (!existsSync(root)) execFileSync('git', ['-C', repo, 'worktree', 'add', '--detach', root, sha], { stdio: 'ignore' });
   return {

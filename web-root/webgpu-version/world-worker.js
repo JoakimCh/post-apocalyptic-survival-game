@@ -1,13 +1,13 @@
-import { blockersInTile } from './collision.js?v=native-46-suite';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-46-suite';
-import { pushPlant } from './prop-record.js?v=native-46-suite';
+import { blockersInTile } from './collision.js?v=native-47-street-ends';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-47-street-ends';
+import { pushPlant } from './prop-record.js?v=native-47-street-ends';
 import { groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-3';
 import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-3';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-46-suite';
-import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-46-suite';
-import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-46-suite';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-47-street-ends';
+import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-47-street-ends';
+import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-47-street-ends';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-46-suite';
+import { inRibbonWindow } from './river-ribbon.js?v=native-47-street-ends';
 
 let seed;
 let ribbon;
