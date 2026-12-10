@@ -1,15 +1,15 @@
-import { createRenderTimer } from './render-timer.js?v=native-56-quality';
-import { createGpuFence } from './gpu-fence.js?v=native-56-quality';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-56-quality';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-56-quality';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-56-quality';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-56-quality';
-import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-56-quality';
-import { patternLevels } from './surface-data.js?v=native-56-quality';
-import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-56-quality';
-import { recordCount } from './prop-record.js?v=native-56-quality';
-import { MAX_OPEN } from './building-interiors.js?v=native-56-quality';
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-56-quality';
+import { createRenderTimer } from './render-timer.js?v=native-57-car';
+import { createGpuFence } from './gpu-fence.js?v=native-57-car';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-57-car';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-57-car';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-57-car';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-57-car';
+import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-57-car';
+import { patternLevels } from './surface-data.js?v=native-57-car';
+import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-57-car';
+import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-57-car';
+import { MAX_OPEN } from './building-interiors.js?v=native-57-car';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-57-car';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -167,6 +167,24 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   const propCullLayout = propLayout(true);
   const packedDrawGroup = propsGroup(propDrawLayout, [propBuffer, visible]);
   const packedCullGroup = propsGroup(propCullLayout, [propBuffer, visible, args, propPages]);
+  // Actors: a few dozen box records drawn every frame outside the tiles (the car; later the
+  // survivor and the dog), with the props' own pipeline and an identity index list.
+  const ACTOR_LIMIT = 96;
+  const actorBuffer = makeBuffer(ACTOR_LIMIT * PROP_WORDS * 4, GPUBufferUsage.STORAGE, 'Actors');
+  const actorIndices = makeBuffer(ACTOR_LIMIT * 4, GPUBufferUsage.STORAGE, 'Actor order');
+  device.queue.writeBuffer(actorIndices, 0, Uint32Array.from({ length: ACTOR_LIMIT }, (_, i) => i));
+  const actorGroup = propsGroup(propDrawLayout, [actorBuffer, actorIndices]);
+  const actorData = new Float32Array(ACTOR_LIMIT * PROP_WORDS);
+  let actorCount = 0;
+  // Worker-format records (prop-record.js); their ground words stay zero.
+  function setActors(records) {
+    actorCount = Math.min(ACTOR_LIMIT, recordCount(records));
+    actorData.fill(0, 0, actorCount * PROP_WORDS);
+    for (let i = 0; i < actorCount; i++) {
+      for (let j = 0; j < RECORD_WORDS; j++) actorData[i * PROP_WORDS + j] = records[i * RECORD_WORDS + j];
+    }
+    if (actorCount) device.queue.writeBuffer(actorBuffer, 0, actorData, 0, actorCount * PROP_WORDS);
+  }
   let residentDrawGroup;
   let residentCullGroup;
   let residentBuffer;
@@ -545,6 +563,12 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
         }
       }
     }
+    if (actorCount) {
+      pass.setPipeline(propPipeline);
+      pass.setBindGroup(1, actorGroup);
+      pass.draw(meshes[0].count, actorCount, meshes[0].first, 0);
+      propDraws++;
+    }
     if (hasHorizon) {
       pass.setViewport(0, 0, width, height, 0, 1);
       pass.setPipeline(horizonPipeline);
@@ -564,7 +588,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       terrainInstanceBytes, terrainEdgeCacheRebuilds: terrainSubmission.edgeCacheRebuilds, propStorageMode, propDataBytes, propPageBytes, drawCommands: 1 + Number(shading.near > 0) + Number(shading.far > 0) + propDraws + Number(hasHorizon) + Number(riverVertices > 0) };
   }
 
-  return { uploadTile, uploadHorizon, uploadRiver, render, timestampQuery, adapterMode: core ? 'core adapter' : 'compatibility adapter',
+  return { uploadTile, uploadHorizon, uploadRiver, render, setActors, timestampQuery, adapterMode: core ? 'core adapter' : 'compatibility adapter',
     gpuFenceReason: () => gpuFence.reason, timestampError: () => renderTimer?.failure ?? null,
     dispose: () => device.destroy() };
 }

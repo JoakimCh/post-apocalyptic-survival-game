@@ -1,22 +1,25 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-56-quality';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-56-quality';
-import { loadRailway } from './railway.js?v=native-56-quality';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-56-quality';
-import { RefinementMotion } from './refinement-motion.js?v=native-56-quality';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-56-quality';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-56-quality';
-import { TerrainMorph } from './terrain-morph.js?v=native-56-quality';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-56-quality';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-56-quality';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-56-quality';
-import { TerrainStream } from './stream.js?v=native-56-quality';
-import { HorizonStream } from './horizon.js?v=native-56-quality';
-import { setupInput } from './input.js?v=native-56-quality';
-import { BuildingInteriors } from './building-interiors.js?v=native-56-quality';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-56-quality';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-8';
-import { gpuTimingReport } from './gpu-fence.js?v=native-56-quality';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-56-quality';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-57-car';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-57-car';
+import { loadRailway } from './railway.js?v=native-57-car';
+import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-9';
+import { createCarWorld } from './car-world.js?v=native-57-car';
+import { carRecords } from './car-model.js?v=native-57-car';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-57-car';
+import { RefinementMotion } from './refinement-motion.js?v=native-57-car';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-57-car';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-57-car';
+import { TerrainMorph } from './terrain-morph.js?v=native-57-car';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-57-car';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-57-car';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-57-car';
+import { TerrainStream } from './stream.js?v=native-57-car';
+import { HorizonStream } from './horizon.js?v=native-57-car';
+import { setupInput } from './input.js?v=native-57-car';
+import { BuildingInteriors } from './building-interiors.js?v=native-57-car';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-57-car';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-9';
+import { gpuTimingReport } from './gpu-fence.js?v=native-57-car';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-57-car';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -226,9 +229,110 @@ const move = (x, z, yaw = 0.4, pitch = -0.20) => {
 };
 
 function toggleWalk() {
+  if (driving) leaveCar();
   flying = !flying;
   walker.fall = 0;
   $('walk').textContent = flying ? 'Walk' : 'Fly';
+}
+
+// The car (shared/car-physics.js, our own physics; car-world.js gives it the native world). C,
+// the pad's X or the Car button gets in, bringing the car to you if it is far off or new, and
+// gets out beside it. It stays where it was left.
+let car = null;
+let carWorld = null;
+// The stream and railway plan, once the world has started.
+let carContext = null;
+let driving = false;
+let carTime = 0;
+const chase = { x: 0, y: 0, z: 0, look: 0, ready: false };
+const carYaw = () => {
+  const [x, y, z, w] = car.orientation;
+  // The body's backward axis (0, 0, 1) turned by the orientation, as a three.js yaw.
+  return Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y));
+};
+function enterCar() {
+  if (!carContext || !reachedGround) return;
+  const { stream, railway } = carContext;
+  const near = car && Math.hypot(car.position[0] - view.x, car.position[2] - view.z) < 9;
+  if (!near) {
+    carWorld ??= createCarWorld(stream, seed, railway);
+    // In front of the viewer, facing the way they look.
+    const x = view.x - Math.sin(view.yaw) * 5;
+    const z = view.z - Math.cos(view.yaw) * 5;
+    carWorld.update(x, (stream.heightAt(x, z) ?? view.y) + 1, z, carTime);
+    if (car) car.teleport(x, z, view.yaw);
+    else car = createCar(carWorld, { x, z, yaw: view.yaw });
+  }
+  driving = true;
+  flying = false;
+  chase.ready = false;
+  $('walk').textContent = 'Fly';
+  $('drive').textContent = $('drive-menu').textContent = 'Get out';
+}
+function leaveCar() {
+  const { stream } = carContext;
+  driving = false;
+  car.controls.throttle = car.controls.steer = 0;
+  car.controls.handbrake = true;
+  // Out of the driver's door, on the left.
+  const yaw = carYaw();
+  const x = car.position[0] - Math.cos(yaw) * 2.3;
+  const z = car.position[2] + Math.sin(yaw) * 2.3;
+  const ground = stream.supportAt(x, z, car.position[1] + 1) ?? car.position[1];
+  Object.assign(view, { x, z, y: ground + EYE_HEIGHT, yaw, pitch: -0.1 });
+  walker.fall = 0;
+  $('drive').textContent = 'Car';
+  $('drive-menu').textContent = 'Drive the car';
+}
+const toggleCar = () => (driving ? leaveCar() : enterCar());
+$('drive').addEventListener('click', () => { toggleCar(); canvas.focus({ preventScroll: true }); });
+$('drive-menu').addEventListener('click', () => {
+  toggleCar();
+  $('menu').open = false;
+  canvas.focus({ preventScroll: true });
+});
+
+// One frame of the car: physics in fixed 120 Hz steps, then the chase camera behind it.
+// `drive=0.6` in the link gets into the car once the ground has loaded and holds that throttle,
+// for screenshots and tablet checks of driving.
+const autoDrive = params.has('drive') ? Math.max(-1, Math.min(1, Number(params.get('drive')) || 0)) : null;
+function driveCar(input, dt, seconds) {
+  const { stream } = carContext;
+  carTime = seconds;
+  if (autoDrive !== null && driving) input = { ...input, z: input.z || -autoDrive };
+  carWorld.update(car.position[0], car.position[1], car.position[2], seconds);
+  if (driving) {
+    car.controls.driving = true;
+    car.controls.throttle = Math.max(-1, Math.min(1, -input.z));
+    car.controls.steer = Math.max(-1, Math.min(1, input.x));
+    car.controls.handbrake = input.handbrake || input.y > 0.5;
+  }
+  // A finer terrain tile can arrive and lift the ground through a car that settled on a coarse
+  // one: set it back on top rather than let the contacts throw it.
+  const under = carWorld.ground(car.position[0], car.position[2]).height;
+  if (car.position[1] < under) car.teleport(car.position[0], car.position[2], carYaw());
+  car.accumulator = Math.min((car.accumulator ?? 0) + dt, CAR_STEP * 12);
+  while (car.accumulator >= CAR_STEP) {
+    car.step(CAR_STEP);
+    car.accumulator -= CAR_STEP;
+  }
+  if (!driving) return;
+  // Dragging looks round the car; the view swings back behind it when let go.
+  chase.look -= input.lookX * 0.004 + input.padX * dt * 2.2;
+  if (!input.lookX && !input.padX) chase.look *= Math.exp(-dt * 1.5);
+  const yaw = carYaw() + chase.look;
+  const [px, py, pz] = car.position;
+  const target = { x: px + Math.sin(yaw) * 6.6, y: py + 2.2, z: pz + Math.cos(yaw) * 6.6 };
+  const follow = chase.ready ? 1 - Math.exp(-dt * 6) : 1;
+  for (const axis of ['x', 'y', 'z']) chase[axis] += (target[axis] - chase[axis]) * follow;
+  chase.ready = true;
+  const ground = stream.heightAt(chase.x, chase.z);
+  if (ground !== null) chase.y = Math.max(chase.y, ground + 0.9);
+  view.x = chase.x;
+  view.y = chase.y;
+  view.z = chase.z;
+  view.yaw = Math.atan2(chase.x - px, chase.z - pz);
+  view.pitch = Math.atan2(py + 0.9 - chase.y, Math.hypot(chase.x - px, chase.z - pz));
 }
 $('walk').addEventListener('click', () => {
   toggleWalk();
@@ -347,7 +451,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-56-quality', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-57-car', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -364,6 +468,7 @@ try {
     railway = await loadRailway(seed);
   }
   const stream = new TerrainStream(renderer, seed, setError, undefined, ribbon, buildingsShown, railway);
+  carContext = { stream, railway };
   const interiors = new BuildingInteriors(seed, setError, buildingsShown);
   stream.interiors = interiors;
   const horizon = new HorizonStream(seed, renderer.uploadHorizon, preserveHorizonLowlands);
@@ -415,6 +520,12 @@ try {
       view.yaw = pose.yaw;
       view.pitch = pose.pitch;
       if (pose.y !== undefined) view.y = pose.y;
+    } else if (!capture && !$('menu').open && !dialog.open && (moveInput.car || driving
+      || (autoDrive !== null && !car && reachedGround && stream.heightAt(view.x, view.z) !== null && (enterCar(), driving)))) {
+      if (moveInput.car) toggleCar();
+      // F while driving gets out and flies.
+      if (driving && moveInput.toggle) toggleWalk();
+      else if (driving) driveCar(moveInput, dt, now / 1000);
     } else if (!capture && !$('menu').open && !dialog.open) {
       if (moveInput.toggle) toggleWalk();
       view.yaw -= moveInput.lookX * 0.004 + moveInput.padX * dt * 2.2;
@@ -443,7 +554,7 @@ try {
     const look = { ...view, fx: -Math.sin(view.yaw), fz: -Math.cos(view.yaw), horizontalScale };
     let refinementPriority = options.refinementPriority;
     if (refinementPriority === 'auto') {
-      const moves = capture ? capture.kind === 'flight' && capture.run?.flightStarted != null : flying;
+      const moves = capture ? capture.kind === 'flight' && capture.run?.flightStarted != null : flying || driving;
       const ahead = moves && refinementMotion.update(view.x - beforeX, view.z - beforeZ, capture ? elapsed : dt);
       refinementPriority = ahead ? 'view-ahead' : 'nearby';
       if (ahead) {
@@ -482,6 +593,13 @@ try {
       reachedGround = true;
     }
 
+    if (car) {
+      // A parked car keeps settling; far away it waits.
+      if (!driving && Math.hypot(car.position[0] - view.x, car.position[2] - view.z) < 300) driveCar(moveInput, dt, now / 1000);
+      const records = [];
+      carRecords(records, car);
+      renderer.setActors(Float32Array.from(records));
+    }
     const renderOptions = { ...options, hour: capture?.settings.time ?? options.hour };
     const mountainWindow = horizon.update(view, options.horizon, ground !== null && plan.gaps === 0);
     let metrics;
@@ -507,7 +625,8 @@ try {
       : horizon.failed ? ' · horizon unavailable' : ' · loading horizon';
     if (now - hudStart > 500) {
       const fps = Math.round(frameCount * 1000 / (now - hudStart));
-      hud.textContent = `${fps} FPS · ${metrics.width}×${metrics.height} · ${metrics.drawCommands} draws · ${plan.gaps ? `${plan.gaps} coarse tiles loading` : `${metrics.tiles} tiles${plan.refinements ? ` · refining ${plan.refinements}` : ''}`}${horizonStatus}`;
+      const carStatus = driving ? `${Math.round(car.speed * 3.6)} km/h · gear ${car.drivetrain.gear} · ` : '';
+      hud.textContent = `${carStatus}${fps} FPS · ${metrics.width}×${metrics.height} · ${metrics.drawCommands} draws · ${plan.gaps ? `${plan.gaps} coarse tiles loading` : `${metrics.tiles} tiles${plan.refinements ? ` · refining ${plan.refinements}` : ''}`}${horizonStatus}`;
       frameCount = 0;
       hudStart = now;
     }

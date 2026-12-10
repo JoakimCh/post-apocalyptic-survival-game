@@ -1,5 +1,5 @@
-import { PROP_LIMIT, TILE_PROP_LIMIT } from './prop-meshes.js?v=native-56-quality';
-import { GPU_RECORD_WORDS, RECORD_WORDS, recordKind } from './prop-record.js?v=native-56-quality';
+import { PROP_LIMIT, TILE_PROP_LIMIT } from './prop-meshes.js?v=native-57-car';
+import { GPU_RECORD_WORDS, RECORD_WORDS, recordKind } from './prop-record.js?v=native-57-car';
 
 export const PROP_PAGE_SIZE = 64;
 // The GPU record is the worker's record plus the owning tile (x, z, size, atlas layer).

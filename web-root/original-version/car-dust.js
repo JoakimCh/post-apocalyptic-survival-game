@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { randomAt } from '../shared/terrain.js?v=roadside-8';
+import { randomAt } from '../shared/terrain.js?v=roadside-9';
 
 // Dust thrown up by the wheels on sand and gravel, and tyre smoke where they slide on the road.
 // A fixed pool of soft, camera-facing puffs, simulated here and drawn in one instanced call.

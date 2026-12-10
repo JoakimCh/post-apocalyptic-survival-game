@@ -1,13 +1,13 @@
-import { railwayAt } from '../shared/railway-layout.js?v=roadside-8';
-import { tunnelTerrainIndices } from '../shared/railway-terrain.js?v=roadside-8';
-import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=roadside-8';
-import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-8';
-import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from '../shared/roadside-sites.js?v=roadside-8';
-import { worldCities } from '../shared/world-definition.js?v=roadside-8';
-import { CHUNK_SIZE, buildChunk, coarseIndices, groundColor, heightAt, indices, setReliefSetting, terrainAt } from '../shared/terrain.js?v=roadside-8';
-import { plantInstances, scatterVegetation } from './vegetation-data.js?v=roadside-8';
-import { createHorizonGrid } from '../shared/horizon-grid.js?v=roadside-8';
-import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=roadside-8';
+import { railwayAt } from '../shared/railway-layout.js?v=roadside-9';
+import { tunnelTerrainIndices } from '../shared/railway-terrain.js?v=roadside-9';
+import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from './city-gallery.js?v=roadside-9';
+import { cityLotClearing, cityLots, cityLotsForChunk, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-9';
+import { roadsideAccessClear, roadsideBuildingHeight, roadsideClearing, roadsideStopsNearChunk, sitePoint } from '../shared/roadside-sites.js?v=roadside-9';
+import { worldCities } from '../shared/world-definition.js?v=roadside-9';
+import { CHUNK_SIZE, buildChunk, coarseIndices, groundColor, heightAt, indices, setReliefSetting, terrainAt } from '../shared/terrain.js?v=roadside-9';
+import { plantInstances, scatterVegetation } from './vegetation-data.js?v=roadside-9';
+import { createHorizonGrid } from '../shared/horizon-grid.js?v=roadside-9';
+import { guardrailsForChunk, wrecksForChunk } from './road-vehicles.js?v=roadside-9';
 
 let region;
 const horizons = new Map();

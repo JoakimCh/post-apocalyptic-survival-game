@@ -1,6 +1,6 @@
-import { createCityOutdoors } from './city-outdoors.js?v=roadside-8';
-import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from '../shared/terrain.js?v=roadside-8';
-import { worldCities } from '../shared/world-definition.js?v=roadside-8';
+import { createCityOutdoors } from './city-outdoors.js?v=roadside-9';
+import { CHUNK_SIZE, randomAt, terrainAt, worldAtRegion } from '../shared/terrain.js?v=roadside-9';
+import { worldCities } from '../shared/world-definition.js?v=roadside-9';
 
 const byWorld = new WeakMap();
 const lots = [

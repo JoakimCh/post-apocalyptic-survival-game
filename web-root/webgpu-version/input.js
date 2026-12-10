@@ -10,7 +10,7 @@ export function setupInput(canvas, stick, rise, sink) {
 
   addEventListener('keydown', event => {
     if (event.target.matches('input, select, textarea, button, summary') || document.querySelector('dialog[open]')) return;
-    if (['KeyW','KeyA','KeyS','KeyD','Space','ControlLeft','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyF'].includes(event.code)) {
+    if (['KeyW','KeyA','KeyS','KeyD','Space','ControlLeft','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyF','KeyC'].includes(event.code)) {
       event.preventDefault();
       keys.add(event.code);
     }
@@ -70,11 +70,13 @@ export function setupInput(canvas, stick, rise, sink) {
   }
 
   let previousToggle = false;
+  let previousCar = false;
   const axis = value => Math.abs(value ?? 0) > 0.16 ? value : 0;
   const press = key => Number(keys.has(key));
   return () => {
     const pad = navigator.getGamepads?.().find(p => p?.connected);
     const toggleKey = Boolean(press('KeyF') || pad?.buttons[3]?.pressed);
+    const carKey = Boolean(press('KeyC') || pad?.buttons[2]?.pressed);
     const result = {
       x: sx + press('KeyD') + press('ArrowRight') - press('KeyA') - press('ArrowLeft') + axis(pad?.axes[0]),
       z: sz + press('KeyS') + press('ArrowDown') - press('KeyW') - press('ArrowUp') + axis(pad?.axes[1]),
@@ -82,8 +84,11 @@ export function setupInput(canvas, stick, rise, sink) {
       lookX: look.x, lookY: look.y, padX: axis(pad?.axes[2]), padY: axis(pad?.axes[3]),
       fast: Boolean(press('ShiftLeft') || press('ShiftRight') || pad?.buttons[10]?.pressed),
       toggle: toggleKey && !previousToggle,
+      car: carKey && !previousCar,
+      handbrake: Boolean(press('Space') || pad?.buttons[1]?.pressed),
     };
     previousToggle = toggleKey;
+    previousCar = carKey;
     look.x = look.y = 0;
     return result;
   };

@@ -1,4 +1,4 @@
-import { createDrivetrain } from './drivetrain.js?v=roadside-8';
+import { createDrivetrain } from './drivetrain.js?v=roadside-9';
 
 // Our own car physics: one rigid chassis on four raycast wheels, with no physics library. It
 // needs only two things from the world (see createCar), so the same code runs in the car lab,
@@ -15,7 +15,7 @@ export const STEP = 1 / 120;
 export const CAR_MASS = 1120;
 export const WHEEL_RADIUS = 0.35;
 export const SUSPENSION_REST = 0.31;
-const WHEEL_ANCHOR = -0.11;
+export const WHEEL_ANCHOR = -0.11;
 const MAX_TRAVEL = 0.21;
 const STIFFNESS = 29;
 const COMPRESSION_DAMPING = 4.4;
