@@ -517,10 +517,10 @@ struct PropOut {
   // The record's detail y as a number (a facade's foundation depth).
   @location(5) @interpolate(flat) value: f32,
 }
-// Rooms get no direct sun, only the daylight through the openings: brighter on floors than
-// on ceilings.
+// Rooms get no direct sun, only the daylight through the openings (a little dimmer than a
+// shaded outside wall): brighter on floors than on ceilings.
 fn indoorIllumination(up: f32) -> f32 {
-  return 0.12 + view.sun.w * (0.20 + 0.06 * up);
+  return 0.20 + view.sun.w * (0.36 + 0.06 * up);
 }
 fn plantOut(position: vec4f, color: vec3f) -> PropOut {
   return PropOut(position, color, vec2f(0.0), vec3f(0.0), vec4u(0u), vec4f(0.0), 0.0);
