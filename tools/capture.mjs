@@ -8,6 +8,7 @@
 //   thread with the browser's CPU profiler for that many seconds (tools/cpu-profile.mjs): a
 //   .cpuprofile per view for DevTools, and time by area, file and function in the log and
 //   capture.json. --ui: keep menus and HUD in shots. --cast: keep the original's survivor and dog.
+//   --no-shots: numbers only (HUD line, settle time, errors), no screenshots or grid.
 //
 // Three targets, same views and output:
 // - headless (default, the cloud workspace): Chromium with SwiftShader. Good for looks, not
@@ -385,8 +386,10 @@ try {
             writeFileSync(`${base}-profile.txt`, formatSummary(cpu) + '\n');
           }
           hud = await hudLine(page);
-          await shoot(page, view, file);
-          files[row][column] = file;
+          if (args['no-shots'] !== '1') {
+            await shoot(page, view, file);
+            files[row][column] = file;
+          }
         } catch (error) {
           if (error.fatal) throw error;
           errors.push(error.message);
@@ -416,7 +419,8 @@ try {
     }
   }
   writeFileSync(join(out, 'capture.json'), JSON.stringify(report, null, 2));
-  try {
+  if (args['no-shots'] === '1') console.log(`Wrote ${out}/capture.json`);
+  else try {
     writeFileSync(join(out, 'grid.png'), await grid(files, report.builds));
     console.log(`Wrote ${out}/grid.png and capture.json`);
   } catch (error) {
