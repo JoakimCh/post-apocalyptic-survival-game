@@ -24,7 +24,7 @@ seed=20261201&x=2077&y=42.6&z=2361&yaw=2.8411&pitch=-0.06&hour=12&distance=1024&
 
 ## 1. Measure the approach to the shop
 
-Create a repeatable route that starts with the shop outside its detailed tile range, approaches from the road, passes close enough to see the entrance, and then moves away. Check that the current benchmark route actually traverses the site before using it. A small local route harness is enough to answer the first question.
+Partly answered: **City street v1** drives down Saltridge's main streets at street level, and `tools/capture.mjs --profile` shows that streaming does not stall the main thread there (2026-12-10). What is left is the open road: create a repeatable route that starts with the shop outside its detailed tile range, approaches from the road, passes close enough to see the entrance, and then moves away.
 
 - Capture the same approach with the shop enabled and disabled. Use fresh navigation and match terrain distance, refinement priority, object budget, render size, and GPU settings. Alternate run order and keep the settled view as a control.
 - Compare p95 and p99 frame times, slow frames, tile generation and upload work, and missing or coarse terrain near the shop. Instrument worker generation only if the existing report cannot explain a stall. Inspect the frame where the distant box gives way to detailed parts and watch for duplicate geometry or pieces disappearing across tiles.
@@ -32,7 +32,7 @@ Create a repeatable route that starts with the shop outside its detailed tile ra
 
 ## 2. Improve buildings where the comparison shows a gap
 
-Use matched screenshots of the fuel stop and of the city streets in both builds. Building looks now live in `building-shading.js`, which ports the original layout rules, so fix differences there rather than adding instances. Known gaps: glass disappears when a building opens, long blank walls look plainer than the original's textures, and the camera at the shop pose sits higher than in the original. Pre-existing world issues seen during the rework: the city's main street climbs a mountain at its end, and diagonal back streets show stair-stepped road edges.
+Use matched screenshots of the fuel stop and of the city streets in both builds. Building looks now live in `building-shading.js`, which ports the original layout rules, so fix differences there rather than adding instances. Known gaps: long blank walls look plainer than the original's textures, and the camera at the shop pose sits higher than in the original. (Open buildings have no glass on purpose, so you can see through them. The road strip up the mountain and the ragged street edges were a native paint bug, fixed on 2026-12-10.)
 
 ## 3. Share time of day to make comparisons easier
 
@@ -44,4 +44,4 @@ Pick one roadside or riverbank view. Extract the original's deterministic growth
 
 ## Close each run
 
-Add a short work-log entry with the task, what changed, the exact build and test settings, findings, and the remaining question. Keep reusable commands in the local helpers and record environment details in `LOCAL-AGENTS.md`. Update this page when a run is finished or a measured result changes the order of the next runs.
+Add a short work-log entry with the task, what changed, the exact build and test settings, findings, and the remaining question. Take screenshots and benchmarks with `tools/capture.mjs` rather than one-off scripts, and record environment details in `LOCAL-AGENTS.md`. Update this page when a run is finished or a measured result changes the order of the next runs.

@@ -1,5 +1,7 @@
 # Technical direction
 
+The game has two builds. The **original** (`web-root/original-version/`, three.js and WebGL 2, Rapier physics) is the reference: everything below describes it unless it says otherwise. The **native WebGPU build** (`web-root/webgpu-version/`, [notes](../web-root/webgpu-version/README.md)) is where the next version is being built, feature by feature, with the same world from `web-root/shared/`. Its rendering is hand-written WebGPU with no three.js, tuned for the tablet.
+
 ## Agreed constraints
 - Three.js for 3D rendering.
 - Prefer our own engines and solutions; avoid unnecessary third-party libraries. Three.js supporting libraries may be used when justified.
@@ -64,7 +66,7 @@ The prototype steps at 60 Hz and uses the rendered terrain triangles from nearby
 
 ### WebGPU
 
-Keep `WebGLRenderer` for now. The current costs are CPU work and draw-call count, which the steps above address in WebGL 2. Terrain heights are also needed on the CPU for physics, plants, roads and the minimap, so moving generation to GPU compute would need readbacks or a second implementation. A hand-written WebGPU renderer would also need a WebGL fallback. If WebGPU becomes worthwhile, use three.js `WebGPURenderer`, which falls back to WebGL 2 itself. Port the `onBeforeCompile` GLSL in terrain, plants, water, horizon and sky to TSL first, then compare both renderers with the in-game benchmark.
+The original keeps `WebGLRenderer`. Its costs were CPU work and draw-call count, which the steps above addressed in WebGL 2. The next version is instead a hand-written WebGPU build without three.js (`web-root/webgpu-version/`). It keeps generation on the CPU, in workers, because terrain heights are needed there for collision, roads and the map, and it draws whole buildings as procedural shells. On the tablet it holds about 58 FPS (60 Hz cap) on the City street and City orbit routes.
 
 ## Suggested development sequence
 1. Minimal rendering shell, fly camera, desktop/touch input and diagnostics.

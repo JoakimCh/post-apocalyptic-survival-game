@@ -41,8 +41,10 @@ terrain stream, controls, render pipelines, and qualitative art choices.
   flies into the centre. That run does not use camera collision. **Benchmark this view** holds the current
   camera still. Both wait for coarse coverage at the starting view. The flight
   gives refinements five seconds after coverage arrives and reports their
-  status at the start of timing. The stationary run waits for all refinements
-  and pauses speculative loading.
+  status at the start of timing. The stationary run waits for all refinements,
+  pauses speculative loading and times 6 seconds. `?suite=still,city-street`
+  (or `suite=1`) runs several cases in one page load; `tools/capture.mjs`
+  drives it ([guide](../../docs/capture-and-benchmark.md)).
 - On your tablet, [1,792 m / 512 m at 82.5%](https://joakimch.github.io/post-apocalyptic-survival-game/web-root/webgpu-version/?distance=1792&objects=512&scale=0.825)
   matches the recent output size if the viewport stays at 1,280 × 605. The
   native renderer uses a simpler scene and one sample per pixel. Compare the
