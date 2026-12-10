@@ -102,15 +102,30 @@ mipmapped texture and adds one lookup on exposed slopes.
 
 ## Vegetation, ruins, and shadows
 
-**Vegetation and ruins → Detailed** adds scrub, dead trees, cacti, rocks, leafy
-trees, and open-walled ruins. The GPU chooses a mesh by projected size and
-distance. Distant trees and cacti keep cheap crossed silhouettes, and smaller
-objects use simple proxies. **Sketch** uses a single simplified prop draw at
-the same placements. **Detailed object distance** defaults to **140 m**, with
-large ruins eligible up to **245 m** at that default. The detailed distance
-slider reaches **640 m**. Projected size still governs whether an object needs
-its full mesh. Object distances above **1,024 m** also display sparse large
-vegetation, boulders, and ruins on coarse terrain.
+Plants, rocks, grass and bones grow where the original game puts them: the world worker runs
+the original's rules from `shared/vegetation-scatter.js` per 128 m chunk, with the chunk's
+roadside stops, town lots, streets and the railway cleared. Green ground (the terrain's scrub
+colour, river banks, lake shores and meadows) gets leafy trees, bushes and grass; the open
+desert gets dead trees, dry scrub, cacti, agaves, fallen logs and stubble; boulders gather at
+the foot of slopes and on rocky ground. Bleached skeletons (cattle, horses, coyotes, horned
+skulls) lie out in the open on the original's 56 m grid. Coarse tiles keep a sparse set of the
+same placements (trees and big rocks), so a refinement only adds plants.
+
+The shapes come from the original too (`shared/plant-shapes.js`): its branch paths for scrub,
+dead trees and cacti, its rocks, and its leafy trees and bushes, whose clumps carry **big
+leaves** close up (the original's "Large leaves" look, as geometry) and become solid leafy
+crowns in the middle distance. Beyond **Detailed object distance** leafy trees and bushes are
+flat cards turned to the camera with a leafy crown cut out in the shader, dead trees and cacti
+keep crossed strips, and dead wood and bones drop out. Grass is one record per 8 m cell of the
+finest tiles holding the cell's share of green grass and dry stubble; its tufts follow the
+terrain in the vertex shader and shrink away towards **Grass distance**.
+
+Graphics settings: **Tree leaves** (big leaves, big leaves close up, solid crowns), **Grass**
+(dense, sparse, off) and **Grass distance** (30–120 m), all in the Quality presets (Basic has no
+grass and solid crowns). **Vegetation and ruins → Sketch** draws everything as simple shapes.
+**Detailed object distance** defaults to **140 m**, with large ruins eligible up to **245 m** at
+that default; the slider reaches **640 m**. Object distances above **1,024 m** also show the
+sparse trees and boulders of coarse terrain.
 
 **Prop storage → GPU resident** keeps prop records in reusable GPU pages
 while their terrain tiles are cached. Camera changes upload a small list of

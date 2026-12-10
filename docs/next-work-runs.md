@@ -38,9 +38,9 @@ Use matched screenshots of the fuel stop and of the city streets in both builds.
 
 Review `web-root/original-version/world-time.js` and the native renderer's hour-to-sun calculation. Share the renderer-independent clock and time inputs first. Capture the same pose near dawn, at noon, and near dusk. The native renderer can choose its own lighting and fog costs. Add seeded weather inputs when both builds have a use for them.
 
-## 4. Improve vegetation placement in one test area
+## 4. Vegetation: follow-ups
 
-Pick one roadside or riverbank view. Extract the original's deterministic growth and clearing rules where they improve that view. Keep the WebGPU tile hierarchy and prop residency. Compare a stable sparse set at distance with the detail added by child tiles. Check for duplicate plants, popping, and vegetation in roads or buildings, then evaluate tablet frame time and upload cost before increasing coverage.
+Done on 2026-12-10 ([log](work-log/2026-12-10-17-20.md)): the native build places plants, grass, rocks and bones with the original's rules (`shared/vegetation-scatter.js`), draws big-leaf trees and bushes, grass patches and distant leafy cards, and has Tree leaves / Grass / Grass distance settings in the presets. Views `veg-green`, `veg-green-high`, `veg-desert`, `veg-desert-high` and their `original-` twins compare the builds. Left: one variant per plant kind (the original has four), no tumbleweeds or birds, rocks a shade lighter than the original's, distant trees end at the object distance (the original carries impostors to the terrain edge), and one 85–100 ms GPU-side hitch seen in two of four City street runs at about 5.9 s.
 
 ## Close each run
 
