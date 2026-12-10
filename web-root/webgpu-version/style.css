@@ -1,22 +1,53 @@
 :root { color-scheme: dark; font: 15px/1.4 system-ui, sans-serif; color: #f5f1e7; background: #171e1c; }
 * { box-sizing: border-box; }
 body { margin: 0; }
+/* A game, not a page: no text selection, callouts or tap flashes, and no focus rings. Text
+   fields in the menu still take text. */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+input[type="text"], input[type="search"], textarea { -webkit-user-select: text; user-select: text; }
+:focus, :focus-visible { outline: none; }
+#fullscreen { pointer-events: auto; margin-left: auto; width: 40px; height: 40px; padding: 9px; border-radius: 10px; background: #18211df0; border: 1px solid #89927b9c; color: inherit; }
+#fullscreen svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#fullscreen .exit, #fullscreen[aria-pressed="true"] .enter { display: none; }
+#fullscreen[aria-pressed="true"] .exit { display: inline; }
 [hidden] { display: none !important; }
 #world { display: block; position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
 header { position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; gap: 8px; align-items: flex-start; pointer-events: none; }
 details, #hud, #error, dialog { background: #18211df0; border: 1px solid #89927b9c; border-radius: 10px; }
 details { pointer-events: auto; max-width: min(32rem, calc(100vw - 24px)); }
-#menu[open] { width: min(32rem, calc(100vw - 24px)); }
+/* The menu: as wide as the screen allows (up to about four cards), its settings grouped in cards. */
+#menu { max-width: calc(100vw - 24px); background: linear-gradient(180deg, #1d2a24f5, #151d19f5); box-shadow: 0 8px 28px #05080699; backdrop-filter: blur(6px); }
+#menu[open] { width: min(76rem, calc(100vw - 24px)); }
+/* While it is open the menu takes the whole header (the status line waits behind it). */
+header:has(#menu[open]) :is(#hud, #fullscreen) { display: none; }
+input[type="range"] { accent-color: #efcf87; }
+#menu[open] { flex: 0 0 auto; }
+#menu > summary { font: 600 1.05rem Georgia, serif; letter-spacing: .02em; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr)); gap: 10px; align-items: start; }
+.card { margin: 0; min-width: 0; padding: 6px 12px 10px; border: 1px solid #5d6a5a; border-radius: 9px; background: #222d27cc; }
+.card legend { padding: 0 6px; font: 600 .78rem system-ui, sans-serif; letter-spacing: .09em; text-transform: uppercase; color: #efcf87; }
+.card label { font-size: .94rem; }
+.card select { max-width: 60%; }
+.wide-card { grid-column: span 2; }
+@media (max-width: 640px) { .wide-card { grid-column: auto; } }
+.card-note { margin: 6px 0 0; color: #b9c1ae; font-size: .82rem; }
+.grid-actions { display: grid; grid-template-columns: 1fr 1fr; }
+.key-help { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 4px 14px; margin: 4px 0 0; }
+.key-help div { display: flex; gap: 8px; align-items: baseline; }
+.key-help dt { flex: none; min-width: 5.5rem; padding: 1px 6px; border: 1px solid #81917b; border-bottom-width: 2px; border-radius: 5px; background: #303a30; font: 600 .8rem system-ui, sans-serif; text-align: center; }
+.key-help dd { margin: 0; color: #d1d6c6; font-size: .88rem; }
 .lod-settings { margin: 6px 0; padding: 0 8px; }
 .lod-settings summary { padding-left: 0; }
 .lod-settings p { margin: 0 0 4px; color: #c6ceb9; font-size: .88rem; }
 summary small { color: #c6ceb9; margin-left: .5rem; }
-.tabs { display: flex; gap: 6px; padding: 0 12px 8px; }
-.tabs button[aria-selected="true"] { border-color: #efcf87; color: #efcf87; }
+.tabs { display: flex; gap: 4px; padding: 0 12px 10px; border-bottom: 1px solid #3d4a40; margin-bottom: 10px; }
+.tabs button { border-radius: 7px 7px 0 0; border-color: transparent; background: transparent; padding: 4px 14px; }
+.tabs button:hover { background: #2a352e; }
+.tabs button[aria-selected="true"] { color: #efcf87; background: #2a352e; box-shadow: inset 0 -2px 0 #efcf87; }
 summary { padding: 9px 12px; cursor: pointer; }
 details section { padding: 0 12px 12px; max-height: min(76dvh, calc(100dvh - 104px)); overflow: auto; }
 label { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
-button, input, select { min-height: 34px; background: #303a30; color: inherit; border: 1px solid #81917b; border-radius: 5px; padding: 4px 8px; font: inherit; }
+button, input, select { min-height: 34px; background: #2c372f; color: inherit; border: 1px solid #81917b; border-radius: 5px; padding: 4px 8px; font: inherit; }
 .distance-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 8px; }
 .distance-value { color: #efcf87; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .distance-control input { grid-column: 1 / -1; width: 100%; margin: 0; padding: 0; accent-color: #efcf87; cursor: pointer; }

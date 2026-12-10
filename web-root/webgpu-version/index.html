@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a201d">
   <title>Wasteland Explorer · Native WebGPU</title>
-  <link rel="stylesheet" href="./style.css?v=native-84-touch">
+  <link rel="stylesheet" href="./style.css?v=native-85-ui">
 </head>
 <body>
   <canvas id="world" aria-label="Interactive wasteland" tabindex="0"></canvas>
@@ -44,7 +44,10 @@
         </table>
       </section>
       <section id="graphics-panel" role="tabpanel" aria-labelledby="graphics-tab" hidden>
-        <label>Quality
+        <div class="cards">
+        <fieldset class="card">
+          <legend>Quality</legend>
+        <label>Preset
           <select id="quality" title="Sets the distances and detail below. Normal suits the reference tablet.">
             <option value="basic">Basic</option>
             <option value="simple">Simple</option>
@@ -54,6 +57,10 @@
             <option value="custom">Custom</option>
           </select>
         </label>
+          <p class="card-note">A preset sets everything below; changing one setting makes it Custom.</p>
+        </fieldset>
+        <fieldset class="card">
+          <legend>View distance</legend>
         <div class="distance-control">
           <label for="distance">Terrain distance</label>
           <span class="distance-value" id="distance-value" aria-hidden="true"></span>
@@ -83,37 +90,9 @@
             <option value="1.5">150%</option>
           </select>
         </label>
-        <details class="lod-settings">
-          <summary>Terrain LOD</summary>
-          <label for="lodNear">Full detail within (m)
-            <input type="number" id="lodNear" min="24" max="1536" step="1" value="73">
-          </label>
-          <label for="lodFar">Coarse terrain beyond (m)
-            <input type="number" id="lodFar" min="256" max="4096" step="1" value="584">
-          </label>
-          <label>Intermediate levels
-            <select id="lodSteps">
-              <option value="0">0</option>
-              <option value="1">1</option>
-              <option value="2">2</option>
-              <option value="3" selected>3</option>
-            </select>
-          </label>
-          <label>Smooth LOD transitions
-            <select id="lodSmooth">
-              <option value="off" selected>Off</option>
-              <option value="on">On</option>
-            </select>
-          </label>
-          <label>Refinement priority
-            <select id="refinementPriority">
-              <option value="nearby" selected>Nearby</option>
-              <option value="auto">Auto</option>
-              <option value="view-ahead">View ahead</option>
-            </select>
-          </label>
-          <p id="lod-summary"></p>
-        </details>
+        </fieldset>
+        <fieldset class="card">
+          <legend>Ground and roads</legend>
         <label>Ground and roads
           <select id="surface">
             <option value="textured" selected>Textured</option>
@@ -138,6 +117,9 @@
           <input type="range" id="groundTexture" min="0" max="8" step="1" value="4"
             data-metres="0 50 100 150 200 300 400 600 800">
         </div>
+        </fieldset>
+        <fieldset class="card">
+          <legend>Plants and objects</legend>
         <label>Vegetation and ruins
           <select id="props">
             <option value="detailed" selected>Detailed</option>
@@ -184,6 +166,9 @@
           <input type="range" id="grassDistance" min="0" max="4" step="1" value="2"
             data-metres="30 45 60 90 120" title="Grass grows only in the finest terrain tiles, so it also ends where they do.">
         </div>
+        </fieldset>
+        <fieldset class="card">
+          <legend>Water, wildlife and effects</legend>
         <label title="Detailed: rivers and lakes are their own water surface, with the current, shallows, waterfalls and their spray, as in the original. Simple: the water is painted on the terrain (faster). Changing it reloads the page.">Water
           <select id="water">
             <option value="detailed" selected>Detailed</option>
@@ -209,6 +194,9 @@
             <option value="off">Off</option>
           </select>
         </label>
+        </fieldset>
+        <fieldset class="card">
+          <legend>Buildings</legend>
         <label title="Buildings near the camera are drawn and collided from their real walls, floors, stairs and furniture, so you can look inside and enter them. More open buildings cost more GPU and memory.">Open buildings
           <select id="openBuildings">
             <option value="0">Off</option>
@@ -225,6 +213,43 @@
           <input type="range" id="openDistance" min="0" max="5" step="1" value="2"
             data-metres="10 14 18 26 36 50" title="How close a building's walls must be before it opens. It closes again 12 m farther out.">
         </div>
+        </fieldset>
+        <fieldset class="card wide-card">
+          <legend>Terrain detail</legend>
+        <details class="lod-settings" open>
+          <summary>Terrain LOD</summary>
+          <label for="lodNear">Full detail within (m)
+            <input type="number" id="lodNear" min="24" max="1536" step="1" value="73">
+          </label>
+          <label for="lodFar">Coarse terrain beyond (m)
+            <input type="number" id="lodFar" min="256" max="4096" step="1" value="584">
+          </label>
+          <label>Intermediate levels
+            <select id="lodSteps">
+              <option value="0">0</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3" selected>3</option>
+            </select>
+          </label>
+          <label>Smooth LOD transitions
+            <select id="lodSmooth">
+              <option value="off" selected>Off</option>
+              <option value="on">On</option>
+            </select>
+          </label>
+          <label>Refinement priority
+            <select id="refinementPriority">
+              <option value="nearby" selected>Nearby</option>
+              <option value="auto">Auto</option>
+              <option value="view-ahead">View ahead</option>
+            </select>
+          </label>
+          <p id="lod-summary"></p>
+        </details>
+        </fieldset>
+        <fieldset class="card">
+          <legend>Benchmark</legend>
         <label title="Wait until the GPU finishes each frame before starting the next. The benchmark frame time then includes the pass. If this browser rejects the wait, the report says so instead of treating the animation interval as render time.">Wait for GPU
           <select id="gpuFence">
             <option value="off" selected>Off</option>
@@ -243,10 +268,15 @@
           <button id="flight" type="button">Benchmark flight</button>
           <button id="still" type="button">Benchmark this view</button>
         </div>
+              </fieldset>
+        </div>
       </section>
       <section id="explore-panel" role="tabpanel" aria-labelledby="explore-tab">
-        <label>Hour <input id="hour" type="range" min="0" max="23.99" step="0.05" value="12"></label>
-        <label>Weather
+        <div class="cards">
+          <fieldset class="card">
+            <legend>Time and weather</legend>
+            <label>Hour <input id="hour" type="range" min="0" max="23.99" step="0.05" value="12"></label>
+            <label>Weather
           <select id="weather">
             <option value="auto" selected>Changing</option>
             <option value="clear">Clear</option>
@@ -255,23 +285,46 @@
             <option value="overcast">Overcast</option>
           </select>
         </label>
-        <div class="actions">
-          <button id="pause-clock" type="button" aria-pressed="false" title="Daylight lasts about 15 minutes, the night about 5">Pause clock</button>
+            <div class="actions">
+              <button id="pause-clock" type="button" aria-pressed="false" title="Daylight lasts about 15 minutes, the night about 5">Pause clock</button>
+            </div>
+          </fieldset>
+          <fieldset class="card">
+            <legend>Go</legend>
+            <div class="actions grid-actions">
+              <button id="walk" type="button">Walk</button>
+              <button id="drive-menu" type="button">Drive the car</button>
+              <button id="open-gear" type="button" aria-keyshortcuts="I">Gear</button>
+              <button id="home" type="button">Return home</button>
+              <button id="city" type="button" disabled>Go to city</button>
+              <button id="share" type="button">Copy view link</button>
+            </div>
+          </fieldset>
+          <fieldset class="card">
+            <legend>World</legend>
+            <label>Seed <input id="seed" type="number" step="1" value="20261201"></label>
+            <p class="card-note"><a href="../original-version/">Open the original Three.js game</a></p>
+          </fieldset>
+          <fieldset class="card wide-card">
+            <legend>Controls</legend>
+            <dl class="key-help">
+              <div><dt>WASD</dt><dd>Move</dd></div><div><dt>Drag</dt><dd>Look</dd></div>
+              <div><dt>Shift</dt><dd>Faster</dd></div><div><dt>G</dt><dd>Fly or walk</dd></div>
+              <div><dt>E / Q</dt><dd>Up and down in flight</dd></div><div><dt>F</dt><dd>Search a wreck, or car in/out</dd></div>
+              <div><dt>C</dt><dd>Call the car</dd></div><div><dt>W/S A/D Space</dt><dd>Drive, steer, handbrake</dd></div>
+              <div><dt>1 / 2</dt><dd>Pistol or rifle</dd></div><div><dt>Right mouse</dt><dd>Aim, click to fire</dd></div>
+              <div><dt>R</dt><dd>Reload</dd></div><div><dt>H</dt><dd>Bandage</dd></div>
+              <div><dt>I</dt><dd>Gear</dd></div><div><dt>M</dt><dd>Map</dd></div>
+            </dl>
+            <p class="card-note">Keys and controller buttons can be changed in their tabs.</p>
+          </fieldset>
         </div>
-        <label>Seed <input id="seed" type="number" step="1" value="20261201"></label>
-        <div class="actions">
-          <button id="walk" type="button">Walk</button>
-          <button id="open-gear" type="button" aria-keyshortcuts="I">Gear</button>
-          <button id="drive-menu" type="button">Drive the car</button>
-          <button id="home" type="button">Return home</button>
-          <button id="city" type="button" disabled>Go to city</button>
-          <button id="share" type="button">Copy view link</button>
-        </div>
-        <p class="help">WASD to move, drag to look, E / Q (or Space) to change altitude, Shift to speed up, G to fly or walk, F to search a wreck or get in or out of the car, C for the car, I for gear, 1 / 2 to draw the pistol or rifle, right mouse to aim, click to fire, R to reload, H to bandage (W/S drive and brake, A/D steer, Space handbrake), M for the map. Keys and controller buttons can be changed in their tabs.</p>
-        <a href="../original-version/">Original Three.js game</a>
       </section>
     </details>
     <output id="hud" aria-live="off">Starting native WebGPU…</output>
+    <button type="button" id="fullscreen" aria-label="Full screen" aria-pressed="false" hidden>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path class="enter" d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/><path class="exit" d="M8 3v5H3M17 8h-5V3M12 17v-5h5M3 12h5v5"/></svg>
+    </button>
   </header>
   <div id="touch" aria-label="Touch movement">
     <button type="button" id="stick" aria-label="Drag to move"><span></span></button>
@@ -343,6 +396,6 @@
       <button id="close" type="button">Stop</button>
     </div>
   </dialog>
-  <script type="module" src="./main.js?v=native-84-touch"></script>
+  <script type="module" src="./main.js?v=native-85-ui"></script>
 </body>
 </html>

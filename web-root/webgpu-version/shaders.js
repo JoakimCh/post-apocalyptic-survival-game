@@ -1,10 +1,11 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-84-touch';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-84-touch';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-84-touch';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-84-touch';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-84-touch';
-import { MAX_OPEN } from './building-interiors.js?v=native-84-touch';
-import { buildingShading } from './building-shading.js?v=native-84-touch';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-85-ui';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-85-ui';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-85-ui';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-85-ui';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-85-ui';
+import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-85-ui';
+import { MAX_OPEN } from './building-interiors.js?v=native-85-ui';
+import { buildingShading } from './building-shading.js?v=native-85-ui';
 import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-24';
 
 // The water layer (water-worker.js): words per vertex, words per waterfall, how many falls and
@@ -60,8 +61,9 @@ fn illumination(normal: vec3f) -> vec3f {
 }
 // Aerial perspective as in the original: desert air is clear, so ranges pale gradually and stay
 // visible as layered silhouettes far beyond the streamed terrain.
+// The original's aerial haze, thinned a little (7 km until 2026-12-11) for sharper distance.
 fn distanceFog(range: f32) -> f32 {
-  return 1.0 - exp(-max(range - 250.0, 0.0) / 7000.0);
+  return 1.0 - exp(-max(range - 250.0, 0.0) / 9000.0);
 }
 fn shade(base: vec3f, normal: vec3f, world: vec3f) -> vec3f {
   return mix(base * illumination(normal), view.horizon.rgb, distanceFog(length(world - view.eye.xyz)));
@@ -245,7 +247,7 @@ struct RiverOut {
   let across = abs(in.profile.y);
   let shelf = 0.66 + 0.07 * sin(along * 0.16);
   let shallow = smoothstep(shelf, 1.0, across);
-  let base = mix(vec3f(0.027, 0.135, 0.14), vec3f(0.13, 0.16, 0.105), shallow);
+  let base = mix(vec3f(${WATER_SURFACE_COLOR.join(', ')}), vec3f(0.13, 0.16, 0.105), shallow);
   // Attenuate fine surface movement when a wave spans less than a pixel.
   let phase = along * 0.34 - view.eye.w * 2.1 + sin(in.profile.y * 14.0) * 1.45;
   let ripple = sin(phase) * (1.0 - smoothstep(0.6, 3.14, fwidth(phase)));
@@ -1366,7 +1368,7 @@ fn waterNoise(p: vec2f) -> f32 {
   let ripples = sin(xz.y * 1.3 + sin(xz.x * 0.51)) * sin(xz.x * 0.42 - xz.y * 0.27);
   let glints = 1.0 - smoothstep(0.35, 2.2, fwidth(xz.y));
   let tone = waterNoise(xz * 0.031) + 0.45 * waterNoise(xz.yx * 0.087);
-  var color = vec3f(0.078, 0.181, 0.144) * (0.94 + 0.12 * tone + 0.055 * ripples * glints);
+  var color = vec3f(${WATER_SURFACE_COLOR.join(', ')}) * (0.94 + 0.12 * tone + 0.055 * ripples * glints);
   let channel = in.channel;
   let surface = in.surface;
   let cross = abs(channel.y);

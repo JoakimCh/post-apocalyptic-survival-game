@@ -34,6 +34,8 @@ The run writes one PNG per build and view, `grid.png` with one column per build,
 
 ## Things to know
 
+- On the tablet: one Chrome tab only (extra tabs cost frames), screen awake and unlocked (the tool wakes it), no cool-downs needed. Read FPS only from settled views (`--wait` longer if needed) and alternate build order.
+- Raw Playwright pages of the native build draw white headless; use this tool for shots. `window.nativeDebug` exposes `survival`, `shooting` and `view` for scripts, but aim with mouse moves: view writes are undone each frame.
 - Headless Chromium renders WebGPU in software (SwiftShader). Its shots are right, but its frame rates only show that a run completed. Use `--device tablet` for numbers.
 - Headless WebGPU never presents a canvas, so the tool injects `tools/webgpu-readback.js`, which renders into an offscreen texture and reads it back. That needs the page's `gpuFence=on` option, which the tool adds. Builds older than the GPU fence (before 2026-12-10) can't be captured headless; we only compare the current build with newer ones and with the original game.
 - Each view gets a fresh browser, because a long-lived headless browser loses its WebGPU adapter after a few pages.

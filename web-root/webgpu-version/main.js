@@ -1,41 +1,41 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-84-touch';
-import { Wildlife } from './wildlife.js?v=native-84-touch';
-import { WaterLayer } from './water.js?v=native-84-touch';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-84-touch';
-import { loadWorldPlan } from './railway.js?v=native-84-touch';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-85-ui';
+import { Wildlife } from './wildlife.js?v=native-85-ui';
+import { WaterLayer } from './water.js?v=native-85-ui';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-85-ui';
+import { loadWorldPlan } from './railway.js?v=native-85-ui';
 import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-24';
-import { createCarWorld } from './car-world.js?v=native-84-touch';
-import { carRecords, rotate } from './car-model.js?v=native-84-touch';
-import { createCarEffects } from './car-effects.js?v=native-84-touch';
+import { createCarWorld } from './car-world.js?v=native-85-ui';
+import { carRecords, rotate } from './car-model.js?v=native-85-ui';
+import { createCarEffects } from './car-effects.js?v=native-85-ui';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-24';
-import { dogRecords, survivorRecords } from './figures.js?v=native-84-touch';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-84-touch';
-import { RefinementMotion } from './refinement-motion.js?v=native-84-touch';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-84-touch';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-84-touch';
-import { TerrainMorph } from './terrain-morph.js?v=native-84-touch';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-84-touch';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-84-touch';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-84-touch';
-import { TerrainStream } from './stream.js?v=native-84-touch';
-import { HorizonStream } from './horizon.js?v=native-84-touch';
-import { setupInput } from './input.js?v=native-84-touch';
-import { BuildingInteriors } from './building-interiors.js?v=native-84-touch';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-84-touch';
+import { dogRecords, survivorRecords } from './figures.js?v=native-85-ui';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-85-ui';
+import { RefinementMotion } from './refinement-motion.js?v=native-85-ui';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-85-ui';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-85-ui';
+import { TerrainMorph } from './terrain-morph.js?v=native-85-ui';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-85-ui';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-85-ui';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-85-ui';
+import { TerrainStream } from './stream.js?v=native-85-ui';
+import { HorizonStream } from './horizon.js?v=native-85-ui';
+import { setupInput } from './input.js?v=native-85-ui';
+import { BuildingInteriors } from './building-interiors.js?v=native-85-ui';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-85-ui';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-24';
 import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-24';
 import { createWorldMap } from '../shared/world-map.js?v=roadside-24';
-import { createGear } from './gear.js?v=native-84-touch';
-import { createShooting } from './shooting.js?v=native-84-touch';
-import { createSurvival } from './survival.js?v=native-84-touch';
+import { createGear } from './gear.js?v=native-85-ui';
+import { createShooting } from './shooting.js?v=native-85-ui';
+import { createSurvival } from './survival.js?v=native-85-ui';
 import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-24';
 import { visibleGear } from '../shared/inventory.js?v=roadside-24';
 import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-24';
 import { createKeyboardMenu } from '../shared/keyboard-menu.js?v=roadside-24';
 import { createGamepadMapper } from '../shared/gamepad-mapping.js?v=roadside-24';
 import { createGamepadMenu } from '../shared/gamepad-menu.js?v=roadside-24';
-import { gpuTimingReport } from './gpu-fence.js?v=native-84-touch';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-84-touch';
+import { gpuTimingReport } from './gpu-fence.js?v=native-85-ui';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-85-ui';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -431,6 +431,50 @@ $('drive-menu').addEventListener('click', () => {
   canvas.focus({ preventScroll: true });
 });
 
+// Full screen, where the browser allows a page to fill it (as in the original). On a phone or
+// tablet it also asks to stay in landscape.
+{
+  const root = document.documentElement;
+  const fullscreenElement = () => document.fullscreenElement ?? document.webkitFullscreenElement ?? null;
+  const request = root.requestFullscreen?.bind(root) ?? root.webkitRequestFullscreen?.bind(root);
+  const leave = document.exitFullscreen?.bind(document) ?? document.webkitExitFullscreen?.bind(document);
+  const button = $('fullscreen');
+  button.hidden = !(request && (document.fullscreenEnabled ?? document.webkitFullscreenEnabled));
+  const show = () => {
+    const on = Boolean(fullscreenElement());
+    button.setAttribute('aria-pressed', String(on));
+    button.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen');
+  };
+  button.addEventListener('click', async () => {
+    try {
+      if (fullscreenElement()) await leave();
+      else {
+        await request({ navigationUI: 'hide' });
+        if (matchMedia('(pointer: coarse)').matches) await screen.orientation?.lock?.('landscape').catch(() => {});
+      }
+    } catch {
+      // Refused (no user gesture, or not allowed in this frame): stay as we are.
+    }
+    show();
+  });
+  for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(type, show);
+  show();
+}
+
+// Nothing but the game keeps the keyboard: a tapped or clicked button hands focus straight back
+// to the canvas (so Space or Enter never presses it again, and keys keep moving him), and Tab
+// does nothing. The menu's sliders, lists and text fields, and open dialogs, keep it while used.
+document.addEventListener('focusin', event => {
+  const target = event.target;
+  if (target === canvas || target.closest('dialog[open]')) return;
+  if (target.matches('input, select, textarea') && target.closest('#menu')) return;
+  canvas.focus({ preventScroll: true });
+});
+addEventListener('keydown', event => {
+  if (event.key === 'Tab' && !document.querySelector('dialog[open]') && !$('menu').open) event.preventDefault();
+}, { capture: true });
+$('menu').addEventListener('toggle', () => { if (!$('menu').open) canvas.focus({ preventScroll: true }); });
+
 // The survivor and his dog. Walking is seen from behind him: the walker's eye-level pose
 // (`body`) moves as before, and the camera stands back from his head along the view. The dog
 // follows him, or the car while he drives, and sits when left waiting.
@@ -757,7 +801,7 @@ try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-84-touch', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-85-ui', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();

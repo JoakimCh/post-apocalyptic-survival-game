@@ -38,12 +38,56 @@ export function setupInput(canvas, stick, rise, sink, { bindings, mapper = null 
     currentLook = { id: event.pointerId, x: event.clientX, y: event.clientY };
     focus();
   });
+  // A mouse drag (looking, or aiming with the right button) locks the pointer once it has moved
+  // a little, so turning does not stop at the window's edge; letting go of the buttons frees it.
+  // A plain click does not lock (no browser notice for every shot).
+  const locked = () => document.pointerLockElement === canvas;
+  let travel = null;
+  canvas.addEventListener('mousedown', event => {
+    if (lastPointerType === 'mouse' && (event.button === 0 || event.button === 2) && !locked()) travel ??= 0;
+  });
+  function lockAfterTravel(event) {
+    if (travel === null || locked() || !canvas.requestPointerLock) return;
+    travel += Math.abs(event.movementX) + Math.abs(event.movementY);
+    if (travel < 10) return;
+    travel = Infinity;
+    try {
+      const asked = canvas.requestPointerLock({ unadjustedMovement: true });
+      asked?.catch?.(() => canvas.requestPointerLock()?.catch?.(() => {}));
+    } catch {
+      // Not allowed here: dragging stops at the edge as before.
+    }
+  }
+  addEventListener('mouseup', event => {
+    if ((event.buttons & 3) !== 0) return;
+    travel = null;
+    if (locked()) document.exitPointerLock();
+  });
   canvas.addEventListener('pointermove', event => {
-    if (currentLook?.id !== event.pointerId) return;
-    look.x += event.clientX - currentLook.x;
-    look.y += event.clientY - currentLook.y;
-    currentLook.x = event.clientX;
-    currentLook.y = event.clientY;
+    if (locked()) {
+      // Locked: the pointer stays put and only its movement counts.
+      if (event.pointerType !== 'mouse') return;
+      if (event.buttons & 2) {
+        look.x += event.movementX * 1.6;
+        look.y += event.movementY * 1.3;
+      } else if (event.buttons & 1) {
+        look.x += event.movementX;
+        look.y += event.movementY;
+      }
+      return;
+    }
+    if (event.pointerType === 'mouse' && event.buttons & 3) lockAfterTravel(event);
+    if (currentLook?.id === event.pointerId) {
+      look.x += event.clientX - currentLook.x;
+      look.y += event.clientY - currentLook.y;
+      currentLook.x = event.clientX;
+      currentLook.y = event.clientY;
+    } else if (event.pointerType === 'mouse' && event.buttons & 2) {
+      // Holding the right button, moving the mouse aims without a left drag (main.js halves
+      // look while aiming: 0.0032 rad a pixel across, as in the original).
+      look.x += event.movementX * 1.6;
+      look.y += event.movementY * 1.3;
+    }
   });
   canvas.addEventListener('lostpointercapture', event => {
     if (currentLook?.id === event.pointerId) currentLook = undefined;
@@ -64,13 +108,6 @@ export function setupInput(canvas, stick, rise, sink, { bindings, mapper = null 
   });
   addEventListener('mouseup', event => { if (event.button === 2) aimHeld = false; });
   addEventListener('blur', () => { aimHeld = false; });
-  // Holding the right button, moving the mouse aims without a left drag (main.js halves look
-  // while aiming: 0.0032 rad a pixel across, as in the original).
-  canvas.addEventListener('pointermove', event => {
-    if (event.pointerType !== 'mouse' || !(event.buttons & 2) || currentLook !== undefined) return;
-    look.x += event.movementX * 1.6;
-    look.y += event.movementY * 1.3;
-  });
 
   const thumb = stick.querySelector('span');
   function drag(event) {

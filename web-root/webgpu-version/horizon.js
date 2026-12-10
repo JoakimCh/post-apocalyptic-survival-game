@@ -1,4 +1,5 @@
-const HALF_CELLS = 72;
+// 96 cells each way from the centre (72 until 2026-12-11): finer distant ridges.
+const HALF_CELLS = 96;
 export const HORIZON_STRIDE = HALF_CELLS * 2 + 1;
 export const LOWLAND_LIFT_START = 0.18;
 
@@ -44,7 +45,8 @@ export class HorizonStream {
       this.failed = false;
       return null;
     }
-    const step = Math.ceil(distance / 62.5);
+    // The window spans 1.15× the distance each way (16 km: 192 m cells).
+    const step = Math.ceil(distance * 1.152 / HALF_CELLS);
     const anchor = step * 8;
     const half = HALF_CELLS * step;
     const x = Math.round(camera.x / anchor) * anchor;
@@ -59,7 +61,7 @@ export class HorizonStream {
       };
       try {
         if (!this.worker) {
-          const worker = new Worker(new URL('./horizon-worker.js?v=native-84-touch', import.meta.url), { type: 'module' });
+          const worker = new Worker(new URL('./horizon-worker.js?v=native-85-ui', import.meta.url), { type: 'module' });
           this.worker = worker;
           worker.onmessage = ({ data }) => {
             this.resident = this.pending;

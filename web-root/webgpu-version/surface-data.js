@@ -1,7 +1,9 @@
 import { PATTERN_SIZE, surfacePatternData } from '../shared/surface-patterns.js?v=roadside-24';
 import { ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-24';
 
-export const WATER_SURFACE_COLOR = [0.027, 0.135, 0.14];
+// The lake colour of the detailed water layer (shaders.js waterFragment), so painted water on
+// coarse tiles and the distant horizon match it.
+export const WATER_SURFACE_COLOR = [0.078, 0.181, 0.144];
 
 export function packSurfaceColor(r, g, b) {
   const byte = value => Math.round(Math.max(0, Math.min(1, value)) * 255);

@@ -26,21 +26,21 @@ test('one horizon window covers the camera while a neighboring window loads', t 
   assert.equal(uploads[0], samples);
   assert.equal(at(1000).x, 0);
   assert.equal(at(1200).x, 0);
-  assert.equal(worker.request.x, 2048);
+  assert.equal(worker.request.x, 1536);
   assert.equal(at(10000), null);
-  assert.equal(worker.request.x, 2048);
+  assert.equal(worker.request.x, 1536);
   worker.deliver(samples);
-  assert.equal(at(2200).x, 2048);
+  assert.equal(at(2200).x, 1536);
   assert.equal(at(2200, 0), null);
   assert.equal(worker.terminated, true);
-  assert.equal(at(2200).x, 2048);
+  assert.equal(at(2200).x, 1536);
   assert.equal(workers.length, 1);
   assert.equal(at(2200, 32000).distance, 16000);
-  assert.equal(workers[1].request.step, 512);
+  assert.equal(workers[1].request.step, 384);
   workers[1].deliver(samples);
   const far = at(2200, 32000);
   assert.equal(far.distance, 32000);
-  assert.deepEqual(horizonWindowUniforms(far), [far.left, far.top, 512, HORIZON_STRIDE]);
+  assert.deepEqual(horizonWindowUniforms(far), [far.left, far.top, 384, HORIZON_STRIDE]);
 });
 
 test('horizon topology fits one 16-bit indexed draw', () => {
