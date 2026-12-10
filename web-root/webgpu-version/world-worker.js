@@ -1,18 +1,18 @@
-import { blockersInTile } from './collision.js?v=native-64-effects';
-import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-64-effects';
-import { railBlockers, railProps } from './rail-models.js?v=native-64-effects';
-import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-64-effects';
+import { blockersInTile } from './collision.js?v=native-65-climb';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-65-climb';
+import { railBlockers, railProps } from './rail-models.js?v=native-65-climb';
+import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-65-climb';
 import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-11';
 import { railwayAt } from '../shared/railway-layout.js?v=roadside-11';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-64-effects';
-import { pushPlant } from './prop-record.js?v=native-64-effects';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-65-climb';
+import { pushPlant } from './prop-record.js?v=native-65-climb';
 import { CHUNK_SIZE, groundColor, terrainAt, randomAt, saltedRandom, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-11';
 import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-11';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-64-effects';
-import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-64-effects';
-import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-64-effects';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-65-climb';
+import { PROP, RUIN_FLAG } from './prop-meshes.js?v=native-65-climb';
+import { fillCoverageGrid, GRID, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-65-climb';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-64-effects';
+import { inRibbonWindow } from './river-ribbon.js?v=native-65-climb';
 
 let seed;
 let ribbon;

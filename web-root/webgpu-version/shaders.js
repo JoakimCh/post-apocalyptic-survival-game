@@ -1,10 +1,10 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-64-effects';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-64-effects';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-64-effects';
-import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-64-effects';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-64-effects';
-import { MAX_OPEN } from './building-interiors.js?v=native-64-effects';
-import { buildingShading } from './building-shading.js?v=native-64-effects';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-65-climb';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-65-climb';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-65-climb';
+import { ANGLE_STRIDE, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET } from './prop-meshes.js?v=native-65-climb';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-65-climb';
+import { MAX_OPEN } from './building-interiors.js?v=native-65-climb';
+import { buildingShading } from './building-shading.js?v=native-65-climb';
 import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-11';
 
 const camera = /* wgsl */ `

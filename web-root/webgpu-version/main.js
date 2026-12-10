@@ -1,28 +1,28 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-64-effects';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-64-effects';
-import { loadRailway } from './railway.js?v=native-64-effects';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-65-climb';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-65-climb';
+import { loadRailway } from './railway.js?v=native-65-climb';
 import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-11';
-import { createCarWorld } from './car-world.js?v=native-64-effects';
-import { carRecords, rotate } from './car-model.js?v=native-64-effects';
-import { createCarEffects } from './car-effects.js?v=native-64-effects';
+import { createCarWorld } from './car-world.js?v=native-65-climb';
+import { carRecords, rotate } from './car-model.js?v=native-65-climb';
+import { createCarEffects } from './car-effects.js?v=native-65-climb';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-11';
-import { dogRecords, survivorRecords } from './figures.js?v=native-64-effects';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-64-effects';
-import { RefinementMotion } from './refinement-motion.js?v=native-64-effects';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-64-effects';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-64-effects';
-import { TerrainMorph } from './terrain-morph.js?v=native-64-effects';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-64-effects';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-64-effects';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-64-effects';
-import { TerrainStream } from './stream.js?v=native-64-effects';
-import { HorizonStream } from './horizon.js?v=native-64-effects';
-import { setupInput } from './input.js?v=native-64-effects';
-import { BuildingInteriors } from './building-interiors.js?v=native-64-effects';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-64-effects';
+import { dogRecords, survivorRecords } from './figures.js?v=native-65-climb';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-65-climb';
+import { RefinementMotion } from './refinement-motion.js?v=native-65-climb';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-65-climb';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-65-climb';
+import { TerrainMorph } from './terrain-morph.js?v=native-65-climb';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-65-climb';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-65-climb';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-65-climb';
+import { TerrainStream } from './stream.js?v=native-65-climb';
+import { HorizonStream } from './horizon.js?v=native-65-climb';
+import { setupInput } from './input.js?v=native-65-climb';
+import { BuildingInteriors } from './building-interiors.js?v=native-65-climb';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-65-climb';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-11';
-import { gpuTimingReport } from './gpu-fence.js?v=native-64-effects';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-64-effects';
+import { gpuTimingReport } from './gpu-fence.js?v=native-65-climb';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-65-climb';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -423,24 +423,34 @@ function driveCar(input, dt, seconds) {
   }
   // A finer terrain tile can arrive and move the ground under a car that settled on a coarse
   // one. Lifted through the nose, tail or middle, the contacts would throw it onto its nose;
-  // dropped away under a slow car, it would fall. An upright car is set back on the new
-  // ground; one on its side or roof is moved up or down with it, as it lies.
+  // dropped away under a slow car, it would fall. So the ground is sampled again where it was
+  // read last frame, under the middle, nose and tail: only where it changed there (a new tile,
+  // not a slope the car drives into) is an upright car set back on the new ground, and one on
+  // its side or roof moved up or down with it, as it lies.
   const [cx, cy, cz] = car.position;
-  const under = carWorld.ground(cx, cz).height;
   const slow = car.speed < 3;
   const [qx, qy, qz, qw] = car.orientation;
   const upright = 1 - 2 * (qx * qx + qz * qz);
-  const moved = car.groundSeen === undefined ? 0 : under - car.groundSeen;
-  if (upright > 0.5) {
-    const sunk = cy < under || slow && [-1.9, 0, 1.9].some(along => {
-      const [ox, oy, oz] = rotate(car.orientation, [0, -0.45, along]);
-      return cy + oy < carWorld.ground(cx + ox, cz + oz).height - 0.05;
-    });
-    if (sunk || moved < -0.3 && slow) car.teleport(cx, cz, carYaw());
-  } else if (Math.abs(moved) > 0.3 && slow) {
-    car.position[1] += moved;
+  const changes = (car.probes ?? []).map(probe => carWorld.ground(probe.x, probe.z).height - probe.height);
+  if (slow && changes.some(change => Math.abs(change) > 0.05)) {
+    if (upright > 0.5) {
+      const sunk = [-1.9, 0, 1.9].some(along => {
+        const [ox, oy, oz] = rotate(car.orientation, [0, -0.45, along]);
+        return cy + oy < carWorld.ground(cx + ox, cz + oz).height - 0.05;
+      });
+      if (sunk || changes[0] < -0.3) car.teleport(cx, cz, carYaw());
+    } else if (Math.abs(changes[0]) > 0.3) {
+      car.position[1] += changes[0];
+    }
+  } else if (cy < carWorld.ground(cx, cz).height) {
+    car.teleport(cx, cz, carYaw());
   }
-  car.groundSeen = carWorld.ground(car.position[0], car.position[2]).height;
+  car.probes = [0, -1.9, 1.9].map(along => {
+    const [ox, , oz] = rotate(car.orientation, [0, 0, along]);
+    const x = car.position[0] + ox;
+    const z = car.position[2] + oz;
+    return { x, z, height: carWorld.ground(x, z).height };
+  });
   // On its side or its roof and nearly still for two seconds: set it back on its wheels.
   car.stuck = upright < 0.5 && car.speed < 2 ? (car.stuck ?? 0) + dt : 0;
   if (car.stuck > 2) {
@@ -591,7 +601,7 @@ document.addEventListener('visibilitychange', () => {
 try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-64-effects', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-65-climb', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
