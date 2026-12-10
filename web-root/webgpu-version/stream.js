@@ -1,7 +1,9 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, sampleHeight } from './tiles.js?v=native-47-street-ends';
-import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-47-street-ends';
-import { RUIN_FLAG } from './prop-meshes.js?v=native-47-street-ends';
-import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-47-street-ends';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-48-world-query';
+import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-48-world-query';
+import { RUIN_FLAG } from './prop-meshes.js?v=native-48-world-query';
+import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-48-world-query';
+
+const QUERY_SIZES = [...LOD_TILE_SIZES, ROOT].toSorted((a, b) => a - b);
 
 const UPLOAD_BATCH = 4;
 // Half the finest tile, so a piece of a swept move never skips a tile.
@@ -32,7 +34,7 @@ export class TerrainStream {
     // Open buildings (building-interiors.js) replace their shells' blockers with their parts.
     this.interiors = NO_OPEN;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-47-street-ends', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-48-world-query', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -161,15 +163,27 @@ export class TerrainStream {
     return this.plan.shown.find(t => x >= t.x && x < t.x + t.size && z >= t.z && z < t.z + t.size);
   }
 
+  // The finest resident tile at (x, z), drawn or not. World queries (ground, floors, collision)
+  // use it, so they hold the same answer while the drawn level of detail changes: the finest
+  // tiles sample the terrain every 4 m, as the original game's near chunks do. Rendering uses
+  // tileAt (the drawn tile) instead.
+  queryTile(x, z) {
+    for (const size of QUERY_SIZES) {
+      const found = this.available.get(tileKey(Math.floor(x / size) * size, Math.floor(z / size) * size, size));
+      if (found) return found;
+    }
+    return this.tileAt(x, z);
+  }
+
   heightAt(x, z) {
-    const found = this.tileAt(x, z);
+    const found = this.queryTile(x, z);
     return found ? sampleHeight(found, x, z) : null;
   }
 
   // Whether the walker's body fits at (x, z) with its feet at `feet`: ruins, building
   // shells and the parts of open buildings stop it.
   bodyClear(x, z, feet) {
-    const tile = this.tileAt(x, z);
+    const tile = this.queryTile(x, z);
     if (!tile) return false;
     const props = tile.props;
     for (let i = 0; i < props.length; i += RECORD_WORDS) {
@@ -192,7 +206,7 @@ export class TerrainStream {
   // The highest ground or structure top at (x, z) no higher than `limit`: terrain, a step, a
   // floor, a stair ramp or a roof. Null where no tile has loaded.
   supportAt(x, z, limit) {
-    const tile = this.tileAt(x, z);
+    const tile = this.queryTile(x, z);
     if (!tile) return null;
     // Inside a building the terrain does not count: a hillside or a coarse tile can rise
     // above the floor where the foundation is cut into a slope.
@@ -206,7 +220,7 @@ export class TerrainStream {
 
   // Whether (x, z) lies in a building's footprint, open or closed (the tile lists the centres
   // of its buildings, and each one's shell blocker stands there).
-  insideBuilding(x, z, tile = this.tileAt(x, z)) {
+  insideBuilding(x, z, tile = this.queryTile(x, z)) {
     const footprints = tile?.footprints;
     if (!footprints?.length || !tile.blockers?.length) return false;
     if (!tile.centres) {
@@ -241,8 +255,8 @@ export class TerrainStream {
       const t1 = (k + 1) / pieces;
       const x0 = ax + (bx - ax) * t0, y0 = ay + (by - ay) * t0, z0 = az + (bz - az) * t0;
       const x1 = ax + (bx - ax) * t1, y1 = ay + (by - ay) * t1, z1 = az + (bz - az) * t1;
-      const first = this.tileAt(x0, z0);
-      const last = this.tileAt(x1, z1);
+      const first = this.queryTile(x0, z0);
+      const last = this.queryTile(x1, z1);
       for (const tile of first === last ? [first] : [first, last]) {
         if (tile?.blockers?.length && segmentBlocked(tile.blockers, x0, y0, z0, x1, y1, z1, radius, centres)) return false;
       }

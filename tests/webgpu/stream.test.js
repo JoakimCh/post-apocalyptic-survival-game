@@ -61,3 +61,24 @@ test('a finished worker takes another coverage request before the next frame, wi
   assert.equal(stream.pending.size, 0);
   assert.equal(worker.sent.length, stream.inboxLimit + 1);
 });
+
+test('world queries use the finest resident tile, whichever tile is drawn', () => {
+  const stream = new TerrainStream({ uploadTile() {} }, 20261201, assert.fail, 0);
+  const flat = (t, height) => {
+    const heights = new Float32Array(STRIDE * STRIDE * 2);
+    for (let i = 0; i < heights.length; i += 2) heights[i] = height;
+    return { ...t, heights, blockers: new Float32Array(0), footprints: new Float32Array(0) };
+  };
+  const coarse = flat(tile(0, 0, 512), 10);
+  const fine = flat(tile(64, 64, 64), 12);
+  stream.available.set(coarse.key, coarse);
+  // Only the coarse tile is drawn, as while the camera has just arrived.
+  stream.plan = { ...stream.plan, shown: [coarse] };
+  assert.equal(stream.heightAt(100, 100), 10);
+  stream.available.set(fine.key, fine);
+  assert.equal(stream.tileAt(100, 100), coarse);
+  assert.equal(stream.heightAt(100, 100), 12);
+  assert.equal(stream.supportAt(100, 100, 50), 12);
+  // Outside the fine tile, the coarse one answers.
+  assert.equal(stream.heightAt(300, 300), 10);
+});

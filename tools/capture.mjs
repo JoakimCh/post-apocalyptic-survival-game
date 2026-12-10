@@ -3,7 +3,7 @@
 //
 //   node tools/capture.mjs [--builds working,main,<git ref>...] [--views shop,street-west|all]
 //     [--out captures/<time>] [--wait 20] [--size 1072x456] [--suite still,city-street]
-//     [--device headless|tablet]
+//     [--device headless|tablet] [--profile]  (--profile: frame trace in suites)
 //
 // Two targets, same views and output:
 // - headless (default, the cloud workspace): Chromium with SwiftShader. Good for looks, not
@@ -213,7 +213,7 @@ async function shoot(page, view, file) {
 
 async function runSuite(port) {
   const errors = [];
-  const view = { page: 'webgpu-version', query: `${presets.suiteView}&suite=${suite}` };
+  const view = { page: 'webgpu-version', query: `${presets.suiteView}&suite=${suite}${args.profile === '1' ? '&profileFrames=1' : ''}` };
   const page = await openPage(port, view, errors);
   // About 1.5 minutes a case at most; a build without suites never opens the dialog.
   const started = Date.now();
@@ -300,7 +300,8 @@ try {
         for (const line of Array.isArray(result.summary) ? result.summary : [{ case: result.summary }]) {
           console.log(line.failed || !line.fps ? `${tree.label} · ${line.case}${line.failed ? ': did not finish' : ''}`
             : `${tree.label} · ${line.case}: ${line.fps} FPS, p95 ${line.p95Ms} / p99 ${line.p99Ms} / worst ${line.worstMs} ms, `
-              + `${line.peakProps} props${line.gpuPassMedianMs != null ? `, GPU ${line.gpuPassMedianMs} ms` : ''}`);
+              + `${line.peakProps} props${line.gpuPassMedianMs != null ? `, GPU ${line.gpuPassMedianMs} ms` : ''}`
+              + (line.slowFrames != null ? `\n  ${line.slowFrames} slow frames, ${line.longTasks} long tasks; worst ${line.worstSlowFrame ?? '-'}` : ''));
         }
       }
     } finally {

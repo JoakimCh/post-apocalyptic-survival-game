@@ -28,6 +28,19 @@ export function summarizeCase(name, report) {
     peakProps: report.peakPropCandidates,
     peakOpenBuildings: report.peakOpenBuildings,
     peakDrawCalls: report.peakDrawCalls,
+    ...(report.frameTrace && slowFrameSummary(report.frameTrace)),
+  };
+}
+
+// With profileFrames=1: how many frames ran long, and what the main thread did in the worst one
+// and the frame before it (milliseconds of CPU, of which stream handling and GPU submission).
+function slowFrameSummary({ slowFrames, longTasks }) {
+  const worst = slowFrames.reduce((a, b) => (b.frameMs > (a?.frameMs ?? 0) ? b : a), null);
+  const work = frame => frame && `cpu ${frame.cpuMs} stream ${frame.streamMs} submit ${frame.submitMs}`;
+  return {
+    slowFrames: slowFrames.length,
+    longTasks: longTasks.length,
+    worstSlowFrame: worst && `${worst.frameMs} ms at ${worst.atMs} ms: ${work(worst.current)}; before: ${work(worst.previous) ?? '-'}; pending ${worst.pendingTiles}`,
   };
 }
 

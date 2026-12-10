@@ -16,6 +16,7 @@ node tools/capture.mjs --device tablet --builds working --views all --suite stil
 | `--views` | Names from `tools/capture-views.json`, `all`, or raw `name=<query>`. Views with `"page": "original-version"` open the original game. |
 | `--suite` | Benchmark cases to run in one page load per build: `still`, `city-street`, `city-orbit`, `river-valley`, `mosaic`. |
 | `--device` | `headless` (default) or `tablet`. |
+| `--profile` | Suites record a frame trace: per case, the count of frames over 32 ms and long tasks, and what the main thread did in the worst frame. |
 | `--wait`, `--size`, `--out`, `--keep` | Max settle time in seconds, viewport, output folder (default `captures/<time>`), keep worktrees. |
 
 The run writes one PNG per build and view, `grid.png` with one column per build, and `capture.json` with HUD lines, console errors and the suite summaries with full reports.
