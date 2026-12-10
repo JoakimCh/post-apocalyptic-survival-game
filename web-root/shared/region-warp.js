@@ -1,5 +1,5 @@
-import { mosaicCellAt, mountainPassAt } from './mosaic-layout.js?v=roadside-15';
-import { RELIEF_STYLES, mountainRelief, noise, randomAt } from './terrain-noise.js?v=roadside-15';
+import { mosaicCellAt, mountainPassAt } from './mosaic-layout.js?v=roadside-16';
+import { RELIEF_STYLES, mountainRelief, noise, randomAt } from './terrain-noise.js?v=roadside-16';
 
 // The warp between world space and the Mosaic's region space. In region space the highways run
 // along whole numbers of REGION_SIZE; in the world they wind, and regions drift and bend.

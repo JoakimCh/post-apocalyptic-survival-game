@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { tubeGeometry } from './plant-mesh.js?v=roadside-15';
-import { leafyShape } from '../shared/plant-shapes.js?v=roadside-15';
-import { randomAt } from '../shared/terrain.js?v=roadside-15';
+import { tubeGeometry } from './plant-mesh.js?v=roadside-16';
+import { LEAF, LEAF_LIGHT, leafCardPixels, leafCards, leafyShape } from '../shared/plant-shapes.js?v=roadside-16';
+import { randomAt } from '../shared/terrain.js?v=roadside-16';
 
 // Living plants for the green patches: leafy bushes and small trees with rounded crowns, like
 // the mesquite and desert willow that grow where there is a little more water. Each shape is
@@ -9,8 +9,6 @@ import { randomAt } from '../shared/terrain.js?v=roadside-15';
 // the bark and leaf colours with some soft shading, and the instance colour varies the tint.
 
 const BARK = [0.115, 0.085, 0.062];
-const LEAF = [0.085, 0.135, 0.040];
-const LEAF_LIGHT = [0.15, 0.2, 0.065];
 
 export { leafyShape };
 
@@ -77,44 +75,12 @@ export function leafyGeometry(seed, variant, isTree, lod = 0, cards = false) {
   const solid = positions.length / 3;
   const uvs = new Array(solid * 2).fill(0);
   if (cards) {
-    kept.forEach(({ center, radius, squash }, c) => {
-      const random = k => randomAt(c * 7 + k, variant, seed ^ 0xca7d);
-      const clumpTone = 0.88 + 0.24 * randomAt(c, variant, seed ^ 0x7c1e);
-      const large = cards === 'large';
-      for (let q = 0; q < (large ? 3 : 5); q++) {
-        // Cards through the clump, each turned and tipped differently.
-        const yaw = large ? q * Math.PI / 3 + random(q) * 0.8 : q * Math.PI / 5 + random(q) * 0.6;
-        const tip = (random(q + 3) - 0.5) * (large ? 0.9 : 1.1);
-        const half = radius * (large ? 1.15 : 0.95 + 0.3 * random(q + 15));
-        const across = [Math.cos(yaw) * half, 0, Math.sin(yaw) * half];
-        const up = [-Math.sin(yaw) * Math.sin(tip) * half, Math.cos(tip) * half * squash, Math.cos(yaw) * Math.sin(tip) * half];
-        const offset = large
-          ? [(random(q + 6) - 0.5) * radius * 0.4, (random(q + 9) - 0.3) * radius * 0.3, (random(q + 12) - 0.5) * radius * 0.4]
-          : [(random(q + 6) - 0.5) * radius * 0.6, (random(q + 9) - 0.3) * radius * 0.4, (random(q + 12) - 0.5) * radius * 0.6];
-        const corner = (a, b) => [0, 1, 2].map(k => center[k] + offset[k] + across[k] * a + up[k] * b);
-        const quad = [[corner(-1, -1), 0, 0], [corner(1, -1), 1, 0], [corner(1, 1), 1, 1], [corner(-1, 1), 0, 1]];
-        // Both faces, sharing the crown's outward normals (see tuftGeometry for why).
-        for (const order of [[0, 1, 2, 0, 2, 3], [0, 2, 1, 0, 3, 2]]) {
-          for (const index of order) {
-            const [point, u, v] = quad[index];
-            positions.push(...point);
-            uvs.push(u, v);
-            // Mostly upward, a little outward. Both faces share this normal, so a card facing a low
-            // sun is also seen from the shaded side; an outward normal would light it up there.
-            // (The large leaves keep their original outward normals.)
-            const out = [point[0] - middle[0], (point[1] - middle[1]) * 1.4 + (large ? 0.3 : 0), point[2] - middle[2]];
-            const outLength = Math.hypot(...out) || 1;
-            const normal = large ? out.map(value => value / outLength)
-              : [out[0] / outLength * 0.35, out[1] / outLength * 0.35 + 0.9, out[2] / outLength * 0.35];
-            const length = Math.hypot(...normal);
-            normals.push(...normal.map(value => value / length));
-            const light = Math.max(0, Math.min(1, 0.45 + 0.5 * (point[1] - center[1]) / radius));
-            const shade = (0.5 + 0.42 * light) * clumpTone;
-            colors.push(...LEAF.map((value, k) => (value + (LEAF_LIGHT[k] - value) * light) * shade));
-          }
-        }
-      }
-    });
+    for (const { point, u, v, normal, color } of leafCards(seed, variant, kept, middle, cards)) {
+      positions.push(...point);
+      uvs.push(u, v);
+      normals.push(...normal);
+      colors.push(...color);
+    }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -135,37 +101,7 @@ export function leafyGeometry(seed, variant, isTree, lod = 0, cards = false) {
 const leafTextures = {};
 export function leafCardTexture(style = 'fine') {
   if (leafTextures[style]) return leafTextures[style];
-  const large = style === 'large';
-  const size = large ? 128 : 256;
-  const data = new Uint8Array(size * size * 4);
-  const leaves = [];
-  for (let i = 0; i < (large ? 70 : 540); i++) {
-    const r = 0.47 * Math.sqrt(randomAt(i, 1, 0x1ea7));
-    const a = randomAt(i, 2, 0x1ea7) * Math.PI * 2;
-    leaves.push({ x: 0.5 + Math.cos(a) * r, y: 0.5 + Math.sin(a) * r, angle: randomAt(i, 3, 0x1ea7) * Math.PI,
-      length: large ? 0.05 + 0.035 * randomAt(i, 4, 0x1ea7) : 0.022 + 0.016 * randomAt(i, 4, 0x1ea7), tone: 0.75 + 0.35 * randomAt(i, 5, 0x1ea7) });
-  }
-  // Paint each leaf over the pixels around it; later leaves lie on top.
-  for (const leaf of leaves) {
-    const cos = Math.cos(leaf.angle);
-    const sin = Math.sin(leaf.angle);
-    const reach = Math.ceil(leaf.length * size) + 1;
-    const cx = Math.round(leaf.x * size);
-    const cy = Math.round(leaf.y * size);
-    for (let y = Math.max(0, cy - reach); y < Math.min(size, cy + reach); y++) {
-      for (let x = Math.max(0, cx - reach); x < Math.min(size, cx + reach); x++) {
-        const dx = (x + 0.5) / size - leaf.x;
-        const dy = (y + 0.5) / size - leaf.y;
-        const along = dx * cos + dy * sin;
-        const across = -dx * sin + dy * cos;
-        // A pointed oval leaf.
-        const d = (along / leaf.length) ** 2 + (across / (leaf.length * 0.42)) ** 2;
-        if (d >= 1) continue;
-        const value = Math.round(255 * Math.min(1, leaf.tone * (0.85 + 0.15 * (1 - d))));
-        data.set([value, value, value, 255], (y * size + x) * 4);
-      }
-    }
-  }
+  const { size, data } = leafCardPixels(style);
   const texture = new THREE.DataTexture(data, size, size);
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;

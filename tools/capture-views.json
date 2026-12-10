@@ -136,6 +136,17 @@
     "original-tumbleweeds": {
       "page": "original-version",
       "query": "seed=20261201&x=2236&y=42&z=570&yaw=0&pitch=-0.06&hour=12"
+    },
+    "trees-close": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=3656&y=38&z=1853.2&yaw=-1.5708&pitch=0.02&hour=12&quality=normal"
+    },
+    "original-trees-close": {
+      "page": "original-version",
+      "query": "seed=20261201&x=3656&y=38&z=1853.2&yaw=-1.5708&pitch=0.02&hour=12",
+      "storage": {
+        "wasteland-graphics": "{\"foliage\": \"large-leaves\"}"
+      }
     }
   }
 }

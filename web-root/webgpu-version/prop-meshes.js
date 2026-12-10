@@ -1,6 +1,6 @@
-import { cactusShape, leafyShape, plantShape, tubeArrays } from '../shared/plant-shapes.js?v=roadside-15';
-import { birdShape, tumbleweedPaths } from '../shared/wildlife.js?v=roadside-15';
-import { randomAt } from '../shared/terrain.js?v=roadside-15';
+import { LEAF, LEAF_LIGHT, cactusShape, leafCards, leafyShape, plantShape, tubeArrays } from '../shared/plant-shapes.js?v=roadside-16';
+import { birdShape, tumbleweedPaths } from '../shared/wildlife.js?v=roadside-16';
+import { randomAt } from '../shared/terrain.js?v=roadside-16';
 
 // Prop kinds, stored in each record. Plants, rocks, bones and ruins are shaped by their kind.
 export const PROP = Object.freeze({
@@ -115,7 +115,8 @@ function builder(bucket, vertices) {
       vertices.splice(i + 8, 3, ...(r < 0.01 ? SOCKET : BONE.map(v => v * Math.min(1, r))));
     }
   }
-  return { triangle, quad, tube, lump, paths, mark, paint, vertex };
+  const card = (point, normal, color, u, v) => vertices.push(...point, 2 + u, ...unit(normal), bucket, ...color, v);
+  return { triangle, quad, tube, lump, paths, mark, paint, vertex, card };
 }
 
 // A unit icosahedron, split `detail` times: its triangles as corner triples.
@@ -158,12 +159,10 @@ function rock({ triangle }, variant) {
 // (shared/plant-shapes.js), each clump a dark, lumpy core with broad leaves standing out of it,
 // as the original's "Large leaves" cards look. `mid` keeps the solid clumps only.
 const BARK = [0.115, 0.085, 0.062];
-const LEAF = [0.085, 0.135, 0.040];
-const LEAF_LIGHT = [0.15, 0.2, 0.065];
 // Leafy colours are stored brighter and the records' tints darker, to fit the tint in a byte.
 export const LEAFY_GAIN = 1.25;
-const leafColor = (light, tone) => LEAF.map((v, k) => (v + (LEAF_LIGHT[k] - v) * light) * tone * LEAFY_GAIN * 0.85);
-const leafy = (isTree, mid) => ({ triangle, paths }, variant) => {
+const leafColor = (light, tone) => LEAF.map((v, k) => (v + (LEAF_LIGHT[k] - v) * light) * tone * LEAFY_GAIN);
+const leafy = (isTree, mid) => ({ triangle, paths, card }, variant) => {
   const { paths: wood, clumps } = leafyShape(SHAPE_SEED, variant, isTree);
   if (isTree || !mid) paths(wood, BARK.map(v => v * LEAFY_GAIN), mid ? 2 : 0);
   const middle = [0, 1, 2].map(k => clumps.reduce((sum, { center }) => sum + center[k], 0) / clumps.length);
@@ -173,9 +172,8 @@ const leafy = (isTree, mid) => ({ triangle, paths }, variant) => {
     return unit(out);
   };
   clumps.forEach(({ center, radius, squash }, c) => {
-    const random = k => randomAt(c * 13 + k, variant * 2 + (isTree ? 3 : 4), SHAPE_SEED ^ 0xca7d);
     const clumpTone = 0.88 + 0.24 * randomAt(c, variant, SHAPE_SEED ^ 0x7c1e);
-    const core = mid ? 1.05 : 0.7;
+    const core = 1.05;
     const place = dir => {
       const lump = 0.74 + 0.44 * randomAt(Math.round(dir[0] * 9 + c * 31), Math.round(dir[1] * 9 + dir[2] * 23), SHAPE_SEED ^ 0x1ea5);
       const r = radius * core * lump;
@@ -186,44 +184,25 @@ const leafy = (isTree, mid) => ({ triangle, paths }, variant) => {
       const outside = Math.min(1, Math.hypot(point[0] - middle[0], point[2] - middle[2]) / span);
       return Math.max(0, Math.min(1, 0.35 + 0.45 * up + 0.3 * outside));
     };
+    // The solid crown is the middle distance's; close up the cards stand alone, as in the original.
+    if (!mid) return;
     for (const face of icosahedron(0)) {
       const points = face.map(place);
       const normals = face.map((dir, i) => dir.map((v, k) => v * 0.5 + outward(points[i])[k] * 0.5));
       const up = (face[0][1] + face[1][1] + face[2][1]) / 3;
       const light = lightAt(points[0], up);
-      // The core sits inside the leaves: darker, as the shade under them.
-      triangle(...points, leafColor(light, (0.55 + 0.55 * light) * clumpTone * (mid ? 1 : 0.7)), normals);
-    }
-    if (mid) return;
-    const leaves = isTree ? 16 : 12;
-    for (let q = 0; q < leaves; q++) {
-      // Spread over the clump's surface, fewer underneath, each lying across the surface and
-      // tipped a little outward, so the crown stays round and reads as a mass of broad leaves.
-      const y = 1 - 1.7 * (q + 0.5) / leaves;
-      const ring = Math.sqrt(Math.max(0, 1 - y * y));
-      const angle = q * 2.3999632297 + random(q) * 0.9;
-      const dir = [Math.cos(angle) * ring, y, Math.sin(angle) * ring];
-      const base = place(dir.map(v => v * 0.8));
-      const across = unit(cross(dir, Math.abs(dir[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0]));
-      const along = cross(across, dir);
-      const spin = random(q + 20) * Math.PI * 2;
-      const tangent = across.map((v, k) => v * Math.cos(spin) + along[k] * Math.sin(spin));
-      const tipDir = unit(tangent.map((v, k) => v + dir[k] * 0.45));
-      const length = radius * (0.7 + 0.3 * random(q + 80));
-      const side = unit(cross(tipDir, dir));
-      const width = length * 0.45;
-      const at = (forward, sideways) => base.map((v, k) => v - tipDir[k] * length * 0.3 + tipDir[k] * length * forward + side[k] * width * sideways);
-      const tip = at(1, 0);
-      const stem = at(0, 0);
-      const left = at(0.45, 1);
-      const right = at(0.45, -1);
-      const light = Math.max(0, Math.min(1, 0.4 + 0.5 * (tip[1] - center[1]) / radius + 0.15 * dir[1]));
-      const color = leafColor(light, (0.6 + 0.45 * light) * clumpTone);
-      const normal = dir.map((v, k) => v * 0.6 + outward(tip)[k] * 0.4);
-      triangle(stem, left, tip, color, [normal, normal, normal]);
-      triangle(stem, tip, right, color, [normal, normal, normal]);
+      triangle(...points, leafColor(light, (0.55 + 0.55 * light) * clumpTone), normals);
     }
   });
+  if (mid) return;
+  // Close up the crown is the original's Large leaves: leaf cards through each clump, cut out by
+  // the leaf texture in the fragment shader (extra = 2 + u marks a card vertex, the colour's
+  // fourth word holds v).
+  // One face per card: the mesh pipeline draws both sides.
+  const cards = leafCards(SHAPE_SEED, variant, clumps, middle, 'large').filter((_, i) => i % 12 < 6);
+  for (const { point, u, v, normal, color } of cards) {
+    card(point, normal, color.map(value => value * LEAFY_GAIN), u, v);
+  }
 };
 
 // Desert plants after the original's desert-plants.js: 0 agave rosette, 1 yucca, 2 ocotillo,

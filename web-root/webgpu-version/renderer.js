@@ -1,17 +1,18 @@
-import { createRenderTimer } from './render-timer.js?v=native-71-lod';
-import { createGpuFence } from './gpu-fence.js?v=native-71-lod';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-71-lod';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-71-lod';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-71-lod';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-71-lod';
-import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-71-lod';
-import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-71-lod';
-import { patternLevels } from './surface-data.js?v=native-71-lod';
-import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-71-lod';
-import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-71-lod';
-import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-71-lod';
-import { MAX_OPEN } from './building-interiors.js?v=native-71-lod';
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-71-lod';
+import { createRenderTimer } from './render-timer.js?v=native-72-leaves';
+import { createGpuFence } from './gpu-fence.js?v=native-72-leaves';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-72-leaves';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-72-leaves';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-72-leaves';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-72-leaves';
+import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-72-leaves';
+import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-72-leaves';
+import { patternLevels } from './surface-data.js?v=native-72-leaves';
+import { leafCardPixels } from '../shared/plant-shapes.js?v=roadside-16';
+import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-72-leaves';
+import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-72-leaves';
+import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-72-leaves';
+import { MAX_OPEN } from './building-interiors.js?v=native-72-leaves';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-72-leaves';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -101,11 +102,16 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
     { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
     { binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: 16 } },
+    { binding: 3, visibility: GPUShaderStage.FRAGMENT, texture: {} },
+    { binding: 4, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
   ] });
+  const leafTexture = leafCardTexture(device);
   const meshGroup = device.createBindGroup({ layout: meshLayout, entries: [
     { binding: 0, resource: { buffer: meshBuffer } },
     { binding: 1, resource: { buffer: meshRangeBuffer } },
     { binding: 2, resource: { buffer: meshDraws, size: 16 } },
+    { binding: 3, resource: leafTexture.createView() },
+    { binding: 4, resource: device.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' }) },
   ] });
   // Tumbleweeds and birds, rewritten every frame (wildlife.js).
   const wildBuffer = makeBuffer(WILD_LIMIT * WILD_WORDS * 4, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST, 'Wildlife');
@@ -313,7 +319,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     device.createRenderPipelineAsync({
       layout: layout(propDrawLayout, meshLayout), label: 'Near props by mesh type',
       vertex: { module: meshSource, entryPoint: 'meshVertex' },
-      fragment: { module: meshSource, entryPoint: 'litFragment', targets: [{ format }] },
+      fragment: { module: meshSource, entryPoint: 'meshFragment', targets: [{ format }] },
       depthStencil: depth,
     }),
     device.createRenderPipelineAsync({
@@ -746,4 +752,30 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   return { uploadTile, uploadHorizon, uploadRiver, render, setActors, setWildlife, uploadMarks, setCarEffects, timestampQuery, adapterMode: core ? 'core adapter' : 'compatibility adapter',
     gpuFenceReason: () => gpuFence.reason, timestampError: () => renderTimer?.failure ?? null,
     dispose: () => device.destroy() };
+}
+
+// The original's Large leaves texture with its mipmaps (each level the average of the one above),
+// for the leaf cards of nearby leafy plants.
+function leafCardTexture(device) {
+  const { size, data } = leafCardPixels('large');
+  const levels = Math.log2(size) + 1;
+  const texture = device.createTexture({ size: [size, size], format: 'rgba8unorm', mipLevelCount: levels,
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST, label: 'Leaf cards' });
+  let level = data;
+  for (let mip = 0, width = size; mip < levels; mip++, width >>= 1) {
+    device.queue.writeTexture({ texture, mipLevel: mip }, level, { bytesPerRow: width * 4 }, [width, width]);
+    if (width === 1) break;
+    const half = width >> 1;
+    const next = new Uint8Array(half * half * 4);
+    for (let y = 0; y < half; y++) {
+      for (let x = 0; x < half; x++) {
+        for (let k = 0; k < 4; k++) {
+          const at = (dx, dy) => level[((2 * y + dy) * width + 2 * x + dx) * 4 + k];
+          next[(y * half + x) * 4 + k] = (at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1) + 2) >> 2;
+        }
+      }
+    }
+    level = next;
+  }
+  return texture;
 }

@@ -212,6 +212,11 @@ async function openPage(port, view, errors) {
     : await browser.newPage({ viewport: { width: size[0], height: size[1] } });
   // A desktop window takes the requested size, so its shots line up with the others.
   if (brave) await page.setViewportSize({ width: size[0], height: size[1] });
+  // A view's `storage` entries go into localStorage before the page loads (settings the
+  // original keeps only there, such as its foliage).
+  if (view.storage) await page.addInitScript(entries => {
+    for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
+  }, view.storage);
   if (!remote) {
     await page.addInitScript({ path: join(repo, 'tools/webgpu-readback.js') });
     await routeLibraries(page);

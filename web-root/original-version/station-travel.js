@@ -1,5 +1,5 @@
-import { closeOnBackdrop, dropFocus } from './game-dialogs.js?v=roadside-15';
-import { railwayTripDetails } from './railway-ride.js?v=roadside-15';
+import { closeOnBackdrop, dropFocus } from './game-dialogs.js?v=roadside-16';
+import { railwayTripDetails } from './railway-ride.js?v=roadside-16';
 
 export function createStationTravel(dialog, plan, stateName, { onBoard, onClose }) {
   const form = dialog.querySelector('form');

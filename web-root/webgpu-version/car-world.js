@@ -1,4 +1,4 @@
-import { BLOCKER_WORDS } from './collision.js?v=native-71-lod';
+import { BLOCKER_WORDS } from './collision.js?v=native-72-leaves';
 
 // The native world as the car's physics (shared/car-physics.js) sees it: the ground under a
 // wheel, including bridge decks and floors (the stream's supportAt, no higher than a little
@@ -14,7 +14,7 @@ const GRID_STEP = 2;
 const BOX_REFRESH = 0.12;
 
 export function createCarWorld(stream, seed, railway) {
-  const worker = new Worker(new URL('./car-surface-worker.js?v=native-71-lod', import.meta.url), { type: 'module' });
+  const worker = new Worker(new URL('./car-surface-worker.js?v=native-72-leaves', import.meta.url), { type: 'module' });
   worker.postMessage({ type: 'init', seed, railway });
   let grid = null;
   let asked = null;

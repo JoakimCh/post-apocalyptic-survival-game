@@ -1,11 +1,11 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-71-lod';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-71-lod';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-71-lod';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-71-lod';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-71-lod';
-import { MAX_OPEN } from './building-interiors.js?v=native-71-lod';
-import { buildingShading } from './building-shading.js?v=native-71-lod';
-import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-15';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-72-leaves';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-72-leaves';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-72-leaves';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-72-leaves';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-72-leaves';
+import { MAX_OPEN } from './building-interiors.js?v=native-72-leaves';
+import { buildingShading } from './building-shading.js?v=native-72-leaves';
+import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-16';
 
 const camera = /* wgsl */ `
 struct View {
@@ -792,10 +792,21 @@ export const detailedProps = camera + propData + meshLibrary + /* wgsl */ `
 @group(1) @binding(1) var<storage, read> shown: array<u32>;
 // The bucket and draw slot (bucket and form) this draw shows, set per draw with a dynamic offset.
 @group(2) @binding(2) var<uniform> meshDraw: vec4u;
-@vertex fn meshVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> VertexOut {
+// The leaf cards' texture (shared/plant-shapes.js leafCardPixels): a card vertex has
+// extra = 2 + u and v in its colour's fourth word.
+@group(2) @binding(3) var leafTexture: texture_2d<f32>;
+@group(2) @binding(4) var leafSampler: sampler;
+struct MeshOut {
+  @builtin(position) position: vec4f,
+  @location(0) color: vec3f,
+  // u, v, and 1 on a leaf card.
+  @location(1) card: vec3f,
+}
+@vertex fn meshVertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> MeshOut {
   let bucket = meshDraw.x;
   let p = props[shown[meshDraw.y * propLimit + instance]];
-  var out: VertexOut;
+  var out: MeshOut;
+  out.card = vec3f(0.0);
   let mesh = meshVertexOf(bucket, meshDraw.y / ${PROP_BUCKETS}u, vertex);
   if (!mesh.used) {
     out.position = vec4f(0.0, 0.0, -2.0, 1.0);
@@ -803,6 +814,7 @@ export const detailedProps = camera + propData + meshLibrary + /* wgsl */ `
     return out;
   }
   let point = mesh.point;
+  if (point.w >= 1.5) { out.card = vec3f(point.w - 2.0, mesh.paint.w, 1.0); }
   let scale = max(vec3f(0.05), vec3f(p.shape.x, p.root.w, p.shape.y));
   let pos = point.xyz * scale;
   let turn = rotation(p);
@@ -814,6 +826,12 @@ export const detailedProps = camera + propData + meshLibrary + /* wgsl */ `
   let contact = mix(0.70, 1.0, smoothstep(0.0, 0.40, point.y));
   out.color = shade(rgb(u32(p.shape.w)) * mesh.paint.rgb * contact, vec3f(rxz.x, n.y, rxz.y), world);
   return out;
+}
+// Leaf cards are cut out by the leaf texture (the original's alpha test) and take its tone.
+@fragment fn meshFragment(in: MeshOut) -> @location(0) vec4f {
+  let leaf = textureSample(leafTexture, leafSampler, in.card.xy);
+  if (in.card.z > 0.5 && leaf.a < 0.5) { discard; }
+  return displayColor(in.color * select(1.0, leaf.r, in.card.z > 0.5));
 }
 `;
 

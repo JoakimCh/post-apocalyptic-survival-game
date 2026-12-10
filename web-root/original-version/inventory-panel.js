@@ -1,4 +1,4 @@
-import { ITEMS, MAG_POUCHES, TRUNK_SLOTS, WRECK_SLOTS, carriedWeight, itemAt, moveItem } from './inventory.js?v=roadside-15';
+import { ITEMS, MAG_POUCHES, TRUNK_SLOTS, WRECK_SLOTS, carriedWeight, itemAt, moveItem } from './inventory.js?v=roadside-16';
 
 // The gear panel: his body slots, the backpack, the dog's saddlebags and, at the car, the trunk;
 // at a wreck he has searched, what is in it.

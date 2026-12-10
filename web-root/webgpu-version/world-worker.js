@@ -1,21 +1,21 @@
-import { blockersInTile } from './collision.js?v=native-71-lod';
-import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-71-lod';
-import { railBlockers, railProps } from './rail-models.js?v=native-71-lod';
-import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-71-lod';
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-15';
-import { railwayAt } from '../shared/railway-layout.js?v=roadside-15';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-71-lod';
-import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-71-lod';
-import { CHUNK_SIZE, groundColor, terrainAt, randomAt, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-15';
-import { cityLotClearing, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-15';
-import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-15';
-import { PLANT_CELL, PLANT_STRIDE, groundCoverAt, scatterPlants, skeletonsInArea } from '../shared/vegetation-scatter.js?v=roadside-15';
-import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-15';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-71-lod';
-import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-71-lod';
-import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-71-lod';
+import { blockersInTile } from './collision.js?v=native-72-leaves';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-72-leaves';
+import { railBlockers, railProps } from './rail-models.js?v=native-72-leaves';
+import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-72-leaves';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-16';
+import { railwayAt } from '../shared/railway-layout.js?v=roadside-16';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-72-leaves';
+import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-72-leaves';
+import { CHUNK_SIZE, groundColor, terrainAt, randomAt, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-16';
+import { cityLotClearing, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-16';
+import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-16';
+import { PLANT_CELL, PLANT_STRIDE, groundCoverAt, scatterPlants, skeletonsInArea } from '../shared/vegetation-scatter.js?v=roadside-16';
+import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-16';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-72-leaves';
+import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-72-leaves';
+import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-72-leaves';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-71-lod';
+import { inRibbonWindow } from './river-ribbon.js?v=native-72-leaves';
 
 let seed;
 let ribbon;
