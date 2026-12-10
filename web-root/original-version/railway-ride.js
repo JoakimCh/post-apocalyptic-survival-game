@@ -1,4 +1,4 @@
-import { railPose } from '../shared/railway-layout.js?v=roadside-21';
+import { railPose } from '../shared/railway-layout.js?v=roadside-22';
 
 const CRUISE_SPEED = 24;
 const ACCELERATION = 0.72;

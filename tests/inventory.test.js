@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   carriedWeight, createItem, fireRound, itemAt, loadInventory, moveItem, reloadWeapon, roundsIn, saveInventory,
   startingInventory, TRUNK_SLOTS, visibleGear,
-} from '../web-root/original-version/inventory.js';
+} from '../web-root/shared/inventory.js';
 
 const memory = () => {
   const data = new Map();

@@ -1,7 +1,7 @@
-import { DISTRICT_SIZE, mosaicDistrictAt } from '../shared/mosaic-layout.js?v=roadside-21';
-import { riversInRegion } from '../shared/river-plan.js?v=roadside-21';
-import { REGION_SIZE, regionAtWorld } from '../shared/terrain.js?v=roadside-21';
-import { lakeSurface, riverSurface } from '../shared/water-surfaces.js?v=roadside-21';
+import { DISTRICT_SIZE, mosaicDistrictAt } from '../shared/mosaic-layout.js?v=roadside-22';
+import { riversInRegion } from '../shared/river-plan.js?v=roadside-22';
+import { REGION_SIZE, regionAtWorld } from '../shared/terrain.js?v=roadside-22';
+import { lakeSurface, riverSurface } from '../shared/water-surfaces.js?v=roadside-22';
 
 // The rivers and lakes within reach of the camera, as the original's mosaic-features.js picks
 // them, packed for the native water layer: WATER_VERTEX_WORDS per vertex (position, the river

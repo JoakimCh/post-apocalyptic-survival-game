@@ -1,36 +1,37 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-80-controls';
-import { Wildlife } from './wildlife.js?v=native-80-controls';
-import { WaterLayer } from './water.js?v=native-80-controls';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-80-controls';
-import { loadWorldPlan } from './railway.js?v=native-80-controls';
-import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-21';
-import { createCarWorld } from './car-world.js?v=native-80-controls';
-import { carRecords, rotate } from './car-model.js?v=native-80-controls';
-import { createCarEffects } from './car-effects.js?v=native-80-controls';
-import { createCarAudio } from '../shared/car-audio.js?v=roadside-21';
-import { dogRecords, survivorRecords } from './figures.js?v=native-80-controls';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-80-controls';
-import { RefinementMotion } from './refinement-motion.js?v=native-80-controls';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-80-controls';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-80-controls';
-import { TerrainMorph } from './terrain-morph.js?v=native-80-controls';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-80-controls';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-80-controls';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-80-controls';
-import { TerrainStream } from './stream.js?v=native-80-controls';
-import { HorizonStream } from './horizon.js?v=native-80-controls';
-import { setupInput } from './input.js?v=native-80-controls';
-import { BuildingInteriors } from './building-interiors.js?v=native-80-controls';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-80-controls';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-21';
-import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-21';
-import { createWorldMap } from '../shared/world-map.js?v=roadside-21';
-import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-21';
-import { createKeyboardMenu } from '../shared/keyboard-menu.js?v=roadside-21';
-import { createGamepadMapper } from '../shared/gamepad-mapping.js?v=roadside-21';
-import { createGamepadMenu } from '../shared/gamepad-menu.js?v=roadside-21';
-import { gpuTimingReport } from './gpu-fence.js?v=native-80-controls';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-80-controls';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-81-gear';
+import { Wildlife } from './wildlife.js?v=native-81-gear';
+import { WaterLayer } from './water.js?v=native-81-gear';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-81-gear';
+import { loadWorldPlan } from './railway.js?v=native-81-gear';
+import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-22';
+import { createCarWorld } from './car-world.js?v=native-81-gear';
+import { carRecords, rotate } from './car-model.js?v=native-81-gear';
+import { createCarEffects } from './car-effects.js?v=native-81-gear';
+import { createCarAudio } from '../shared/car-audio.js?v=roadside-22';
+import { dogRecords, survivorRecords } from './figures.js?v=native-81-gear';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-81-gear';
+import { RefinementMotion } from './refinement-motion.js?v=native-81-gear';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-81-gear';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-81-gear';
+import { TerrainMorph } from './terrain-morph.js?v=native-81-gear';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-81-gear';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-81-gear';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-81-gear';
+import { TerrainStream } from './stream.js?v=native-81-gear';
+import { HorizonStream } from './horizon.js?v=native-81-gear';
+import { setupInput } from './input.js?v=native-81-gear';
+import { BuildingInteriors } from './building-interiors.js?v=native-81-gear';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-81-gear';
+import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-22';
+import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-22';
+import { createWorldMap } from '../shared/world-map.js?v=roadside-22';
+import { createGear } from './gear.js?v=native-81-gear';
+import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-22';
+import { createKeyboardMenu } from '../shared/keyboard-menu.js?v=roadside-22';
+import { createGamepadMapper } from '../shared/gamepad-mapping.js?v=roadside-22';
+import { createGamepadMenu } from '../shared/gamepad-menu.js?v=roadside-22';
+import { gpuTimingReport } from './gpu-fence.js?v=native-81-gear';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-81-gear';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -207,6 +208,9 @@ const optionValue = id => numericOptions.has(id) ? Number(controlValue(id)) : co
 const options = {};
 let wildlife = null;
 let worldMap = null;
+let gear = null;
+// A line about the last search ("Picked clean long ago"), shown while he stays by the wreck.
+let searchNote = '';
 // While the map is open its own keys apply; M (or the bound map key) closes it again.
 addEventListener('keydown', event => {
   if (!worldMap?.open || event.repeat || event.target.matches('input, select, textarea')) return;
@@ -681,7 +685,7 @@ try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-80-controls', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-81-gear', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -708,6 +712,19 @@ try {
     $('navigation-hud').hidden = false;
     $('minimap-open').addEventListener('click', () => worldMap.toggle());
     $('map-dialog').addEventListener('close', () => canvas.focus({ preventScroll: true }));
+    // His gear and the wrecks to search (gear.js): F at a wreck searches it, I or Gear opens the bags.
+    gear = createGear({
+      seed, world: { ...worldPlan.world, railway: worldPlan.railway }, dialog: $('inventory-dialog'),
+      state: () => ({
+        x: view.x, z: view.z, onFoot: !flying && !driving,
+        car: car ? { x: car.position[0], z: car.position[2], yaw: carYaw() } : null,
+        dog: dog.placed ? dog : null,
+      }),
+      onOpenChange: open => { if (!open) canvas.focus({ preventScroll: true }); },
+    });
+    $('open-gear').addEventListener('click', () => { $('menu').open = false; gear.show(); });
+    $('gear-touch').addEventListener('click', () => gear.show());
+    $('search-touch').addEventListener('click', () => { searchNote = gear.search(); });
   }
   carContext = { stream, railway };
   const interiors = new BuildingInteriors(seed, setError, buildingsShown);
@@ -764,8 +781,22 @@ try {
     if (driving && moveInput.pad.flyToggle) moveInput = { ...moveInput, toggle: false };
     if (worldMap?.open) {
       worldMap.gamepad(moveInput.pad, dt);
-      moveInput = { ...moveInput, x: 0, z: 0, y: 0, padX: 0, padY: 0, toggle: false, car: false };
+      moveInput = { ...moveInput, x: 0, z: 0, y: 0, padX: 0, padY: 0, toggle: false, car: false, interact: false };
     }
+    // F searches the wreck within reach on foot; anywhere else it gets in or out of the car.
+    if (gear && !capture) {
+      const near = gear.update(now);
+      if (moveInput.gear) gear.toggle();
+      if (moveInput.interact && near && !gear.open) searchNote = gear.search();
+      else if (moveInput.interact) moveInput = { ...moveInput, car: true };
+      if (gear.open) moveInput = { ...moveInput, x: 0, z: 0, y: 0, padX: 0, padY: 0, toggle: false, car: false };
+      const hint = near ? (searchNote || (near.searched ? `${keyBindings.label('interact')}: Open wreck` : `${keyBindings.label('interact')}: Search wreck`)) : '';
+      if ($('action-hint').textContent !== hint) $('action-hint').textContent = hint;
+      $('action-hint').hidden = !hint;
+      $('search-touch').hidden = !near;
+      if (!near) searchNote = '';
+    } else if (moveInput.interact) moveInput = { ...moveInput, car: true };
+
     if (capture?.kind === 'flight') {
       const pose = capture.route.sample(capture.run?.progress(now) ?? 0);
       view.x = pose.x;

@@ -1,4 +1,4 @@
-import { createGamepadControls } from '../shared/gamepad-controls.js?v=roadside-21';
+import { createGamepadControls } from '../shared/gamepad-controls.js?v=roadside-22';
 
 // Keyboard, mouse, touch and controller. Keys are read as actions through the player's bindings
 // (`bindings`, shared/key-bindings.js, set in the menu's Keyboard tab); controllers through the
@@ -94,8 +94,10 @@ export function setupInput(canvas, stick, rise, sink, { bindings, mapper = null 
       lookX: look.x, lookY: look.y, padX: pad.lookX, padY: pad.lookY,
       fast: Boolean(held('run') || pad.fast),
       toggle: pressedOnce('flight') || pad.flyToggle,
-      car: pressedOnce('interact') || pressedOnce('summon') || pad.interact || pad.summon,
+      interact: pressedOnce('interact') || pad.interact,
+      car: pressedOnce('summon') || pad.summon,
       map: pressedOnce('map') || pad.toggleMap,
+      gear: pressedOnce('gear'),
       handbrake: Boolean(held('jump') || pad.handbrake),
       pad,
     };

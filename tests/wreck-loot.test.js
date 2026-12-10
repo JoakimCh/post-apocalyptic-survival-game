@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ITEMS, WRECK_SLOTS, loadInventory, moveItem, saveInventory, searchWreck, startingInventory, wreckSearched } from '../web-root/original-version/inventory.js';
-import { rollLoot, wreckId } from '../web-root/original-version/wreck-loot.js';
+import { ITEMS, WRECK_SLOTS, loadInventory, moveItem, saveInventory, searchWreck, startingInventory, wreckSearched } from '../web-root/shared/inventory.js';
+import { rollLoot, wreckId } from '../web-root/shared/wreck-loot.js';
 
 const wrecks = Array.from({ length: 400 }, (_, i) => ({ x: i * 37.3 - 900, z: i * 11.9 + 40, yaw: 0, style: i % 4 }));
 

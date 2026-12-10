@@ -1,17 +1,17 @@
-import { RIVER_HALF_WIDTH, basinRivers, plannedRiversInRegion } from './river-plan.js?v=roadside-21';
-import { cityGallery, cityGallerySite } from './city-gallery.js?v=roadside-21';
-import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=roadside-21';
-import { createMinimap } from './minimap.js?v=roadside-21';
-import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=roadside-21';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=roadside-21';
-import { ridgeRoadPlan } from './ridge-road.js?v=roadside-21';
-import { roadsideStopAt } from './roadside-sites.js?v=roadside-21';
-import { REGION_SIZE, regionAtWorld, reliefSettingName, worldAtRegion } from './terrain.js?v=roadside-21';
-import { stateAt, worldCities } from './world-definition.js?v=roadside-21';
+import { RIVER_HALF_WIDTH, basinRivers, plannedRiversInRegion } from './river-plan.js?v=roadside-22';
+import { cityGallery, cityGallerySite } from './city-gallery.js?v=roadside-22';
+import { TILE_SAMPLES, tileSpan } from './map-relief.js?v=roadside-22';
+import { createMinimap } from './minimap.js?v=roadside-22';
+import { nearestRoad, planRoadRoute, routeInstructions, waypointRoads } from './road-navigation.js?v=roadside-22';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen, reservoirOutline } from './mosaic-layout.js?v=roadside-22';
+import { ridgeRoadPlan } from './ridge-road.js?v=roadside-22';
+import { roadsideStopAt } from './roadside-sites.js?v=roadside-22';
+import { REGION_SIZE, regionAtWorld, reliefSettingName, worldAtRegion } from './terrain.js?v=roadside-22';
+import { stateAt, worldCities } from './world-definition.js?v=roadside-22';
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 460;
-const RELIEF_WORKER = new URL('./map-worker.js?v=roadside-21', import.meta.url);
+const RELIEF_WORKER = new URL('./map-worker.js?v=roadside-22', import.meta.url);
 // Relief tiles are built in a worker and kept, so panning back is instant.
 const MIN_LEVEL = -2;
 const MAX_LEVEL = 4;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { startingInventory } from '../web-root/original-version/inventory.js';
+import { startingInventory } from '../web-root/shared/inventory.js';
 import { createWeapons } from '../web-root/original-version/weapons.js';
 
 const run = (weapons, seconds, aiming) => {

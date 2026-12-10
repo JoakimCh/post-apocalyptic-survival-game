@@ -98,3 +98,21 @@ textarea { width: 100%; height: min(54vh, 430px); background: #111816; color: in
 .key-slots .key-button.key-waiting { background: #4a4226; }
 header { z-index: 2; }
 #navigation-hud { z-index: 1; }
+
+/* Gear (shared/inventory-panel.js), after the original's: tap an item, then tap where it goes. */
+#inventory-dialog { width: min(720px, calc(100vw - 28px)); max-width: none; height: min(760px, calc(100dvh - 28px)); max-height: none; padding: 0; overflow: hidden; }
+#inventory-dialog::backdrop { background: #10140e88; }
+.dialog-layout { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; }
+.menu-body { overflow: auto; padding: 4px 16px 16px; border-top: 1px solid #595a4e; }
+#inventory-close { margin-left: auto; }
+#inventory-status { flex-basis: 100%; order: 3; font-size: 0.85rem; color: #d8cfb6; }
+.inventory-section h3 { font: 600 1rem Georgia, serif; margin: 14px 0 6px; }
+.inventory-section h3 span { font: 400 0.85rem system-ui, sans-serif; color: #bdb59e; }
+.inventory-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.inventory-cell { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 8px; text-align: left; font: 0.85rem system-ui, sans-serif; color: #f2ecd9; background: #33392f; border: 1px solid #6b6a5a; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+.inventory-cell small { font-size: 0.7rem; color: #bdb59e; text-transform: uppercase; letter-spacing: 0.04em; }
+.inventory-cell.empty { background: transparent; border-style: dashed; color: #8f8a78; }
+.inventory-cell.selected { border-color: #efcf87; background: #4a4632; box-shadow: 0 0 0 2px #efcf87; }
+@media (max-width: 680px) { #inventory-dialog { width: calc(100vw - 12px); height: calc(100dvh - 12px); } }
+/* What F does here (search a wreck). */
+#action-hint { position: fixed; left: 50%; bottom: 22%; transform: translateX(-50%); padding: 6px 12px; border-radius: 6px; background: #18211de6; border: 1px solid #89927b9c; font-weight: 600; pointer-events: none; }

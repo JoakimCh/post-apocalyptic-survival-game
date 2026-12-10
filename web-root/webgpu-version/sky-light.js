@@ -1,4 +1,4 @@
-import { skyState } from '../shared/world-time.js?v=roadside-21';
+import { skyState } from '../shared/world-time.js?v=roadside-22';
 
 // The sky and the light for an hour and a weather, after the original game's atmosphere
 // (original-version/sky.js): its sky colours, sun and moon, clouds and day/night cycle. Colours

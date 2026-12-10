@@ -1,21 +1,22 @@
-import { blockersInTile } from './collision.js?v=native-80-controls';
-import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-80-controls';
-import { railBlockers, railProps } from './rail-models.js?v=native-80-controls';
-import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-80-controls';
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-21';
-import { railwayAt } from '../shared/railway-layout.js?v=roadside-21';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-80-controls';
-import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-80-controls';
-import { CHUNK_SIZE, groundColor, terrainAt, randomAt, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-21';
-import { cityLotClearing, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-21';
-import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-21';
-import { PLANT_CELL, PLANT_STRIDE, groundCoverAt, scatterPlants, skeletonsInArea } from '../shared/vegetation-scatter.js?v=roadside-21';
-import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-21';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-80-controls';
-import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-80-controls';
-import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-80-controls';
+import { blockersInTile } from './collision.js?v=native-81-gear';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-81-gear';
+import { railBlockers, railProps } from './rail-models.js?v=native-81-gear';
+import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-81-gear';
+import { roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-22';
+import { railwayAt } from '../shared/railway-layout.js?v=roadside-22';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-81-gear';
+import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-81-gear';
+import { CHUNK_SIZE, groundColor, terrainAt, randomAt, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-22';
+import { cityLotClearing, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-22';
+import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-22';
+import { PLANT_CELL, PLANT_STRIDE, groundCoverAt, scatterPlants, skeletonsInArea } from '../shared/vegetation-scatter.js?v=roadside-22';
+import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-22';
+import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-81-gear';
+import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-81-gear';
+import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-81-gear';
 
-import { inRibbonWindow } from './river-ribbon.js?v=native-80-controls';
+import { furnitureClear } from '../shared/furniture-clearance.js?v=roadside-22';
+import { inRibbonWindow } from './river-ribbon.js?v=native-81-gear';
 
 let seed;
 let ribbon;
@@ -51,14 +52,8 @@ function sample(x, z) {
 }
 
 // Wrecks and guardrails keep off roadside stops and their drives, town streets and the railway,
-// as in the original's terrain worker.
-function clearOfStops(x, z) {
-  if (sample(x, z).street) return false;
-  const track = railwayAt(world.railway, x, z, 6);
-  if (track && !(track.bore && track.s > track.bore.start + 14 && track.s < track.bore.end - 14)) return false;
-  return !roadsideStopsNearChunk(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE), seed, world)
-    .some(site => roadsideClearing(site, x, z) || roadsideAccessClear(site, x, z));
-}
+// as in the original's terrain worker (shared/furniture-clearance.js).
+const clearOfStops = (x, z) => furnitureClear(x, z, seed, world, (px, pz) => sample(px, pz).street);
 
 // A building belongs to the tile that holds its centre, so a refinement hands it to exactly
 // one child, which also lists its footprint. Its colliders go to every tile they reach.

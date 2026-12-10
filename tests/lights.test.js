@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ITEMS, burnLight, createItem, lightCharge, refuelLight, startingInventory } from '../web-root/original-version/inventory.js';
+import { ITEMS, burnLight, createItem, lightCharge, refuelLight, startingInventory } from '../web-root/shared/inventory.js';
 
 test('a lit light burns down and takes fresh fuel from his pack or the trunk', () => {
   const state = startingInventory();

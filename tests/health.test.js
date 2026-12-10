@@ -57,7 +57,7 @@ test('at zero he passes out and comes to badly hurt; health is saved', () => {
 });
 
 test('treatment uses bandages and medkits from what he can reach', async () => {
-  const { startingInventory, createItem, hasSupply, useSupply } = await import('../web-root/original-version/inventory.js');
+  const { startingInventory, createItem, hasSupply, useSupply } = await import('../web-root/shared/inventory.js');
   const state = startingInventory();
   state.body.backpack.contents = [createItem('bandage', { count: 2 })];
   assert.equal(hasSupply(state, 'medkit'), false, 'the starting medkit waits in the trunk');
