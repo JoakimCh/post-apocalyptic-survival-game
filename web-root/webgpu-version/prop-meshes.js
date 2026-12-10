@@ -585,6 +585,7 @@ export function propMeshes() {
   for (const { bucket, variants } of built) {
     let largest = 0;
     variants.forEach(({ raw }, v) => {
+      if (v > 0) return; // PERF TEST: only variant 0
       const size = dims[bucket][v];
       const scale = [size.radius, size.height, size.radius];
       const first = packed.length / MESH_VERTEX_WORDS;
@@ -598,7 +599,7 @@ export function propMeshes() {
       }
       const count = packed.length / MESH_VERTEX_WORDS - first;
       largest = Math.max(largest, count);
-      for (let k = v; k < VARIANTS; k += variants.length) ranges.set([first, count], (bucket * VARIANTS + k) * 2);
+      for (let k = 0; k < VARIANTS; k++) ranges.set([first, count], (bucket * VARIANTS + k) * 2);
     });
     while (dims[bucket].length < VARIANTS) dims[bucket].push(dims[bucket][0]);
     // Grass keeps a plain vertex range (its pipeline reads the vertex buffer); the others
