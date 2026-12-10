@@ -1,16 +1,16 @@
-import { createRenderTimer } from './render-timer.js?v=native-24-gpu-fence';
-import { createGpuFence } from './gpu-fence.js?v=native-24-gpu-fence';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-24-gpu-fence';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-24-gpu-fence';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-24-gpu-fence';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-24-gpu-fence';
-import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-24-gpu-fence';
+import { createRenderTimer } from './render-timer.js?v=native-25-fuel-canopy';
+import { createGpuFence } from './gpu-fence.js?v=native-25-fuel-canopy';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-25-fuel-canopy';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-25-fuel-canopy';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-25-fuel-canopy';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-25-fuel-canopy';
+import { riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows } from './shaders.js?v=native-25-fuel-canopy';
 
-import { patternLevels } from './surface-data.js?v=native-24-gpu-fence';
+import { patternLevels } from './surface-data.js?v=native-25-fuel-canopy';
 
-import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-24-gpu-fence';
+import { PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, propMeshes } from './prop-meshes.js?v=native-25-fuel-canopy';
 
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-24-gpu-fence';
+import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-25-fuel-canopy';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;

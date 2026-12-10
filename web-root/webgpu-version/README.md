@@ -6,7 +6,7 @@
 
 [Compare the starter shop](https://joakimch.github.io/post-apocalyptic-survival-game/web-root/webgpu-version/?seed=20261201&x=2077&y=42.6&z=2361&yaw=2.8411&pitch=-0.06&distance=1024&objects=256&hour=12) at the first roadside stop. The original and WebGPU builds share its site plan, structural parts, and color palette. The native build uses one box for the distant silhouette. Tiles at 128 m and finer use the visible, axis-aligned structural and interior parts. One tile owns the entire shop, and the renderer reuses the existing resident prop buffers and draw batches.
 
-Add `shop=0` to the WebGPU query to take a baseline at the same pose. The native version has flat colors and no shop collision. Pitched details such as the canopy can be added after measuring the current build on the tablet.
+Add `shop=0` to the WebGPU query to take a baseline at the same pose. The native version has flat colors and no shop collision. The fuel stop's flat canopy, posts and two pumps are extra resident boxes in front of the door, using the original placement. Pitched roofs, painted signs, brick scale and wall trim are still absent.
 
 It uses the same Mosaic seed and terrain generator as the main game, with its own
 terrain stream, controls, render pipelines, and qualitative art choices.

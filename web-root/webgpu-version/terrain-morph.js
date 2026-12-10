@@ -1,4 +1,4 @@
-import { ROOT, sampleHeight, tile } from './tiles.js?v=native-24-gpu-fence';
+import { ROOT, sampleHeight, tile } from './tiles.js?v=native-25-fuel-canopy';
 
 export const MORPH_SECONDS = 0.25;
 
