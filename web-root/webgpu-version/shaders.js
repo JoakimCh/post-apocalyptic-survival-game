@@ -1,7 +1,7 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-26-brick-courses';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-26-brick-courses';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-26-brick-courses';
-import { ANGLE_STRIDE, BRICK_BOX, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-26-brick-courses';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-28-pitched-roof';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-28-pitched-roof';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-28-pitched-roof';
+import { ANGLE_STRIDE, BRICK_BOX, PROP_LIMIT, PROP, SHADOW_BUCKET } from './prop-meshes.js?v=native-28-pitched-roof';
 
 const camera = /* wgsl */ `
 struct View {
@@ -542,9 +542,26 @@ fn branchProxy(p: Prop, vertex: u32, species: u32) -> VertexOut {
   let top = select(1.0, select(0.30 + f32(corner % 3u) * 0.13, 0.93, building), point.y > 0.5);
   let damage = select(0.68 + f32(corner % 3u) * 0.13, 0.55 + f32((corner * 3u) % 4u) * 0.15, building);
   let turn = rotation(p);
-  let xz = turn * (point.xz * p.shape.xy * select(top, 1.0, box));
-  let world = p.root.xyz + vec3f(xz.x, point.y * p.root.w * select(damage, 1.0, box), xz.y);
-  let n = normals[vertex / 6u];
+  let half = p.shape.xy;
+  let encodedHeight = p.root.w;
+  let pitchedBox = box && encodedHeight > 50.0;
+  let hTicks = encodedHeight - floor(encodedHeight / 8192.0) * 8192.0;
+  let pTicks = floor(encodedHeight / 8192.0);
+  let boxHeight = select(encodedHeight, hTicks / 128.0, pitchedBox);
+  let boxPitch = select(0.0, pTicks / 256.0 - 2.0, pitchedBox);
+  let center = p.root.xyz + vec3f(0.0, boxHeight * 0.5, 0.0);
+  let local = vec3f(point.x * half.x, (point.y - 0.5) * boxHeight, point.z * half.y);
+  let cosine = cos(boxPitch);
+  let sine = sin(boxPitch);
+  let spun = vec3f(local.x, local.y * cosine - local.z * sine, local.y * sine + local.z * cosine);
+  let face = normals[vertex / 6u];
+  let spunNormal = vec3f(face.x, face.y * cosine - face.z * sine, face.y * sine + face.z * cosine);
+  let plantXz = turn * (point.xz * half * top);
+  let plant = p.root.xyz + vec3f(plantXz.x, point.y * p.root.w * damage, plantXz.y);
+  let boxXz = turn * spun.xz;
+  let boxed = center + vec3f(boxXz.x, spun.y, boxXz.y);
+  let world = select(plant, boxed, box);
+  let n = select(face, spunNormal, box);
   let rxz = turn * n.xz;
   var out: VertexOut;
   out.position = project(world);
