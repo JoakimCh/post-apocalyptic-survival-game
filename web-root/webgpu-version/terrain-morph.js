@@ -1,4 +1,4 @@
-import { ROOT, sampleHeight, tile } from './tiles.js?v=native-87-grass';
+import { ROOT, sampleHeight, tile } from './tiles.js?v=native-88-stream';
 
 export const MORPH_SECONDS = 0.25;
 
@@ -10,10 +10,12 @@ export class TerrainMorph {
 
   update(plan, seconds, enabled) {
     if (!enabled) {
+      // Without the load-time fade, tiles still blend into their parents by distance (the
+      // cutoff bands), so a split or merge at the edge of a band is never seen.
       this.plan = null;
       this.shown.clear();
       this.sources.clear();
-      this.renderSources.clear();
+      this.renderSources = plan.parents ?? new Map();
       return this.renderSources;
     }
     for (const [key, source] of this.sources) {

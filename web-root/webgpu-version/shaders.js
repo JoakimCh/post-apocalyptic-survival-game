@@ -1,11 +1,11 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-87-grass';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-87-grass';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-87-grass';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-87-grass';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-87-grass';
-import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-87-grass';
-import { MAX_OPEN } from './building-interiors.js?v=native-87-grass';
-import { buildingShading } from './building-shading.js?v=native-87-grass';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-88-stream';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-88-stream';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-88-stream';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-88-stream';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-88-stream';
+import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-88-stream';
+import { MAX_OPEN } from './building-interiors.js?v=native-88-stream';
+import { buildingShading } from './building-shading.js?v=native-88-stream';
 import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-24';
 
 // The water layer (water-worker.js): words per vertex, words per waterfall, how many falls and
@@ -101,6 +101,32 @@ fn storedNormal(packed: u32) -> vec3f {
 
 const terrainGrid = atlasAddress + packedNormal + /* wgsl */ `
 @group(1) @binding(0) var heights: texture_2d<u32>;
+@group(1) @binding(9) var horizonSamples: texture_2d<u32>;
+// How far the streamed terrain has given way to the mountain horizon (0-1), as in the original
+// (horizonBlend): the outer band of the terrain distance slides into the horizon's heights,
+// normals and colours, so tiles arriving at the edge appear already in its shape.
+fn outerBand(range: f32) -> f32 {
+  let limit = view.quality.z;
+  let width = max(96.0, limit * 0.07);
+  return smoothstep(limit - width, limit - width * 0.3, range);
+}
+struct HorizonPoint { height: f32, normal: vec3f, color: vec3f }
+// The horizon's surface under (x, z), bilinear between its samples.
+fn horizonAt(xz: vec2f) -> HorizonPoint {
+  let stride = i32(view.mountainWindow.w);
+  let cell = clamp((xz - view.mountainWindow.xy) / view.mountainWindow.z, vec2f(0.0), vec2f(f32(stride - 1) - 0.001));
+  let q = vec2i(cell);
+  let t = cell - vec2f(q);
+  let a = textureLoad(horizonSamples, q, 0);
+  let b = textureLoad(horizonSamples, q + vec2i(1, 0), 0);
+  let c = textureLoad(horizonSamples, q + vec2i(0, 1), 0);
+  let d = textureLoad(horizonSamples, q + vec2i(1, 1), 0);
+  let w = vec4f((1.0 - t.x) * (1.0 - t.y), t.x * (1.0 - t.y), (1.0 - t.x) * t.y, t.x * t.y);
+  let height = dot(bitcast<vec4f>(vec4u(a.x, b.x, c.x, d.x)), w);
+  let normal = normalize(storedNormal(a.z) * w.x + storedNormal(b.z) * w.y + storedNormal(c.z) * w.z + storedNormal(d.z) * w.w);
+  let color = rgb(a.y) * w.x + rgb(b.y) * w.y + rgb(c.y) * w.z + rgb(d.y) * w.w;
+  return HorizonPoint(height, normal, color);
+}
 struct Tile {
   @location(1) origin: vec4f,
   // Source tile width, atlas slot and start time. A zero width means no active blend.
@@ -187,6 +213,7 @@ struct GroundVertex {
   water: f32,
   blend: f32,
   edge: EdgeSample,
+  outer: f32,
 }
 fn groundVertex(coord: vec4u, instance: Tile) -> GroundVertex {
   let grid = vec2i(coord.xy);
@@ -223,9 +250,21 @@ fn groundVertex(coord: vec4u, instance: Tile) -> GroundVertex {
     base = mix(base, rgb(a.y) * tri.weights.x + rgb(b.y) * tri.weights.y + rgb(c.y) * tri.weights.z, edge.weight);
     normal = normalize(mix(normal, coarseNormal(tri, ys, edge.size), edge.weight * 0.65));
   }
+  var outer = 0.0;
+  if (view.mountainWindow.w > 1.0) {
+    outer = outerBand(distance(xz, view.eye.xz));
+    if (outer > 0.0) {
+      let far = horizonAt(xz);
+      y = mix(y, far.height, outer);
+      normal = normalize(mix(normal, far.normal, outer));
+      // The horizon darkens its steep rock itself; the terrain's light does the same.
+      base = mix(base, far.color, outer);
+    }
+  }
   y -= f32(coord.z) * max(9.0, step * 2.0);
+  var surface = base * select(1.0, 1.12 + ripple, water);
   return GroundVertex(vec3f(xz.x, y, xz.y), normal,
-    base * select(1.0, 1.12 + ripple, water), select(0.0, 1.0, water), blend, edge);
+    mix(surface, base, outer), select(0.0, 1.0, water) * (1.0 - outer), blend, edge, outer);
 }
 `;
 
@@ -269,7 +308,7 @@ export const terrain = camera + terrainGrid + /* wgsl */ `
   // Same rock tint the textured vertex shader bakes in before its distant early-out.
   let rockFace = (1.0 - smoothstep(0.73, 0.93, g.normal.y)) * smoothstep(40.0, 190.0, g.world.y);
   let bed = 0.90 + 0.10 * sin(g.world.y * 0.14 + g.world.x * 0.028 + g.world.z * 0.017);
-  let rockWeight = rockFace * (1.0 - g.water) * 0.75;
+  let rockWeight = rockFace * (1.0 - g.water) * 0.75 * (1.0 - g.outer);
   let base = mix(g.base, vec3f(0.235, 0.224, 0.199) * bed, rockWeight);
   var out: VertexOut;
   out.position = project(g.world);
@@ -308,7 +347,7 @@ struct SurfaceOut {
   let rockFace = (1.0 - smoothstep(0.73, 0.93, g.normal.y)) * smoothstep(40.0, 190.0, g.world.y);
   let bed = 0.90 + 0.10 * sin(g.world.y * 0.14 + g.world.x * 0.028 + g.world.z * 0.017);
   let rockTint = vec3f(0.235, 0.224, 0.199) * bed;
-  let rockWeight = rockFace * (1.0 - g.water) * 0.75;
+  let rockWeight = rockFace * (1.0 - g.water) * 0.75 * (1.0 - g.outer);
   let baked = mix(g.base, rockTint, rockWeight);
   out.baked = mix(baked * light, view.horizon.rgb, fog);
   out.world = g.world;
@@ -1274,8 +1313,11 @@ struct MountainOut {
   let sampled = textureLoad(mountainSamples, cell, 0);
   let elevation = bitcast<f32>(sampled.x);
   let normal = storedNormal(sampled.z);
+  // Sunk under the streamed terrain, back to full height where the terrain's outer band has
+  // taken on the horizon's shape (outerBand), so beyond it the two surfaces coincide.
   let near = view.quality.z;
-  let overlap = 1.0 - smoothstep(near * 0.65, near + step, range);
+  let width = max(96.0, near * 0.07);
+  let overlap = 1.0 - smoothstep(near - width * 1.6, near - width * 0.3, range);
   let world = vec3f(horizontal.x, elevation - 80.0 * overlap, horizontal.y);
   let clip = project(world);
   let depth = 0.999 + 0.00085 * clamp(clip.w / (view.quality.w + 4000.0), 0.0, 1.0);

@@ -1,19 +1,19 @@
-import { createRenderTimer } from './render-timer.js?v=native-87-grass';
-import { createGpuFence } from './gpu-fence.js?v=native-87-grass';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-87-grass';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-87-grass';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-87-grass';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-87-grass';
-import { FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-87-grass';
-import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-87-grass';
-import { patternLevels } from './surface-data.js?v=native-87-grass';
+import { createRenderTimer } from './render-timer.js?v=native-88-stream';
+import { createGpuFence } from './gpu-fence.js?v=native-88-stream';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-88-stream';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-88-stream';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-88-stream';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-88-stream';
+import { FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-88-stream';
+import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-88-stream';
+import { patternLevels } from './surface-data.js?v=native-88-stream';
 import { leafCardPixels } from '../shared/plant-shapes.js?v=roadside-24';
-import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-87-grass';
-import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-87-grass';
-import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-87-grass';
-import { MAX_OPEN } from './building-interiors.js?v=native-87-grass';
-import { skyLight } from './sky-light.js?v=native-87-grass';
-import { horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-87-grass';
+import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-88-stream';
+import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-88-stream';
+import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-88-stream';
+import { MAX_OPEN } from './building-interiors.js?v=native-88-stream';
+import { skyLight } from './sky-light.js?v=native-88-stream';
+import { horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-88-stream';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -147,24 +147,32 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   const horizonLayout = device.createBindGroupLayout({
     entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } }],
   });
+  // Binding 9: the mountain horizon's samples, which the streamed terrain's outer band blends into.
   const terrainLayout = device.createBindGroupLayout({
-    entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } }],
+    entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } },
+      { binding: 9, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } }],
   });
   const surfaceLayout = device.createBindGroupLayout({ entries: [
     { binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } },
+    { binding: 9, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } },
     { binding: 1, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } },
     { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
     { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
   ] });
   let terrainGroup;
   let surfaceGroup;
+  // Until the first horizon arrives the terrain reads a one-sample stand-in (and does not blend).
+  let horizonSamples = device.createTexture({ size: [1, 1], format: 'rgba32uint',
+    usage: GPUTextureUsage.TEXTURE_BINDING, label: 'No mountain horizon yet' });
   function bindAtlas() {
     const heightView = samples.createView();
+    const horizonView = horizonSamples.createView();
     terrainGroup = device.createBindGroup({
-      layout: terrainLayout, entries: [{ binding: 0, resource: heightView }],
+      layout: terrainLayout, entries: [{ binding: 0, resource: heightView }, { binding: 9, resource: horizonView }],
     });
     surfaceGroup = device.createBindGroup({ layout: surfaceLayout, entries: [
       { binding: 0, resource: heightView },
+      { binding: 9, resource: horizonView },
       { binding: 1, resource: materials.createView() },
       { binding: 2, resource: surfacePattern.createView() },
       { binding: 3, resource: patternSampler },
@@ -588,8 +596,8 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   // `stride`: vertices per side of this window (Graphics → Horizon detail).
   function uploadHorizon(samples, stride) {
     if (backdrop?.stride !== stride) {
-      backdrop?.texture.destroy();
-      backdrop?.index.destroy();
+      const old = backdrop;
+      if (old) device.queue.onSubmittedWorkDone().then(() => { old.texture.destroy(); old.index.destroy(); });
       backdrop = null;
       const texture = device.createTexture({
         size: [stride, stride], format: 'rgba32uint',
@@ -602,6 +610,8 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
         layout: horizonLayout, entries: [{ binding: 0, resource: texture.createView() }],
       });
       backdrop = { texture, index, group, count: indices.length, stride };
+      horizonSamples = texture;
+      bindAtlas();
     }
     device.queue.writeTexture({ texture: backdrop.texture }, samples,
       { bytesPerRow: stride * 16 }, [stride, stride, 1]);
@@ -637,7 +647,8 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     const propDetail = detailed ? options.propDetail : 0;
     const hasHorizon = Boolean(backdrop && mountainWindow && options.horizon);
     frame.set([options.groundTexture, propDetail, options.distance, mountainWindow?.distance ?? 0], 32);
-    if (hasHorizon) frame.set(horizonWindowUniforms(mountainWindow), 36);
+    // No window (stride 0): the terrain keeps its own heights out to its edge.
+    frame.set(hasHorizon ? horizonWindowUniforms(mountainWindow) : [0, 0, 0, 0], 36);
     frame[40] = options.roadDetail;
     frame[41] = options.roads === 'simple' ? 0 : 1;
     // Grass: how far it reaches (0 for none) and the share of its tufts that are drawn.

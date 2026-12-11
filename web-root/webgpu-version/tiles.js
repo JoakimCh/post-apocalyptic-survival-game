@@ -62,11 +62,16 @@ export function roots(view, distance) {
   return result.sort((a, b) => a.priority - b.priority);
 }
 
-export function makePlan(view, distance, lodDistances, available, { prefetch = true, refinementPriority = 'nearby' } = {}) {
+// `split`: the tiles split in the last plan. They stay split out to SPLIT_HOLD times their
+// refinement distance (hysteresis), so a tile at the edge of a band never splits and merges
+// back and forth as the camera wavers.
+export const SPLIT_HOLD = 1.15;
+export function makePlan(view, distance, lodDistances, available, { prefetch = true, refinementPriority = 'nearby', split: wasSplit = null } = {}) {
   const shown = [];
   const parents = new Map();
   const requested = new Map();
   const retained = new Set();
+  const split = new Set();
   let gaps = 0;
   let refinements = 0;
   let nearRefinements = 0;
@@ -79,11 +84,12 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
       return;
     }
     const near = distanceToTile(view.x, view.z, t);
-    const canSplit = t.size > MIN_TILE && near < lodDistances[t.size / 2];
+    const canSplit = t.size > MIN_TILE && near < lodDistances[t.size / 2] * (wasSplit?.has(t.key) ? SPLIT_HOLD : 1);
     if (canSplit) {
       const next = children(t);
       const readyCount = next.filter(child => available.has(child.key)).length;
       if (readyCount === next.length) {
+        split.add(t.key);
         next.forEach(child => visit(child, available.get(t.key)));
         return;
       }
@@ -126,7 +132,7 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
     }
   }
   shown.sort((a, b) => distanceToTile(view.x, view.z, a) - distanceToTile(view.x, view.z, b));
-  return { shown, parents, requested, retained, gaps, refinements, nearRefinements };
+  return { shown, parents, requested, retained, gaps, refinements, nearRefinements, split };
 }
 
 // With aligned powers-of-two tiles, one coarser neighbor covers a whole finer edge.
