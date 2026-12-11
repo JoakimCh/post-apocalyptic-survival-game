@@ -57,3 +57,9 @@ Done on 2026-12-11 ([log](work-log/2026-12-11-11-10.md)): the terrain lab (branc
 ## Close each run
 
 Add a short work-log entry with the task, what changed, the exact build and test settings, findings, and the remaining question. Take screenshots and benchmarks with `tools/capture.mjs` rather than one-off scripts, and record environment details in `LOCAL-AGENTS.md`. Update this page when a run is finished or a measured result changes the order of the next runs.
+
+## 7. WebGPU prop submission on perf/webgpu-props
+
+[Local results](work-log/2026-12-11-21-57.md) cover indexed box faces, cached
+render bundles, prop selection and terrain planning. Compare Normal City street,
+City orbit and Still against b7aaec1 on the tablet before deciding on a merge.

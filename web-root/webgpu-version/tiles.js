@@ -61,12 +61,13 @@ export function roots(view, distance) {
   for (let tz = Math.floor((z - distance) / ROOT) * ROOT; tz <= z + distance; tz += ROOT) {
     for (let tx = Math.floor((x - distance) / ROOT) * ROOT; tx <= x + distance; tx += ROOT) {
       const t = tile(tx, tz, ROOT);
-      if (distanceToTile(x, z, t) > distance) continue;
+      const near = distanceToTile(x, z, t);
+      if (near > distance) continue;
       const dx = tx + ROOT / 2 - x;
       const dz = tz + ROOT / 2 - z;
       // Keep a ring behind the camera for quick turns. Favor the current view when filling it.
       const behind = dx * fx + dz * fz < 0 ? 260 : 0;
-      result.push({ ...t, priority: distanceToTile(x, z, t) + behind });
+      result.push({ ...t, priority: near + behind });
     }
   }
   return result.sort((a, b) => a.priority - b.priority);
@@ -95,9 +96,9 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
     const near = distanceToTile(view.x, view.z, t);
     const canKeep = t.size > MIN_TILE && near < Math.max(lodDistances[t.size / 2], keepDistances[t.size / 2]);
     const canSplit = canKeep && near < lodDistances[t.size / 2];
-    if (canKeep) {
-      const next = children(t);
-      let readyCount = 0;
+    const next = canKeep ? children(t) : null;
+    let readyCount = 0;
+    if (next) {
       for (const child of next) if (available.has(child.key)) readyCount++;
       if (readyCount === next.length) {
         for (const child of next) visit(child, item);
@@ -105,9 +106,6 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
       }
     }
     if (canSplit) {
-      const next = children(t);
-      let readyCount = 0;
-      for (const child of next) if (available.has(child.key)) readyCount++;
       // A split only becomes visible once every sibling is ready. Finish the closest
       // and forward-facing groups first, including their siblings behind the camera.
       const dx = t.x + t.size / 2 - view.x;
