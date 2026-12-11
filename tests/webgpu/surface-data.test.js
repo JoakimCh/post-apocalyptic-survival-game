@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fillRoadMaterial, packRoad, patternLevels } from '../../web-root/webgpu-version/surface-data.js';
+import { fillRoadMaterial, packRoad, patternLevels, shadeFoundations } from '../../web-root/webgpu-version/surface-data.js';
 
 const offset = packed => ((packed & 4095) - 2048) / 64;
 const flags = packed => (packed >>> 20) & 7;
@@ -51,4 +51,26 @@ test('the surface pattern mip chain reaches one averaged pixel', () => {
   const down = levels[1].pixels;
   assert.equal(down[2], Math.round((pixels[2] + pixels[6] + pixels[514] + pixels[518]) / 4));
   assert.equal(levels.at(-1).pixels.length, 4);
+});
+
+test('foundations shade both sides of a tile seam once, preserving scrub and water', () => {
+  const entry = { center: { x: 64, z: 32 }, site: { rightX: 0, rightZ: 1, backX: -1, backZ: 0 },
+    building: { width: 16, length: 8 } };
+  const shade = (x, col, sites) => {
+    const pixels = new Uint32Array(17 * 17 * 2);
+    const material = new Uint32Array(17 * 17 * 4);
+    const i = 8 * 17 + col;
+    pixels[i * 2 + 1] = 0xaaaaaa;
+    material[i * 4 + 3] = 0x80aaaaaa;
+    pixels[(i + 17) * 2 + 1] = 0xffaaaaaa;
+    shadeFoundations({ x, z: 0, size: 64 }, sites, pixels, material, 16);
+    assert.equal(pixels[(i + 17) * 2 + 1], 0xffaaaaaa);
+    assert.equal(material[i * 4 + 3] >>> 24, 0x80);
+    assert.equal(material[i * 4 + 3] & 0xffffff, pixels[i * 2 + 1]);
+    return pixels[i * 2 + 1];
+  };
+  const left = shade(0, 16, [entry]);
+  assert.ok(left > 0 && left < 0xaaaaaa);
+  assert.equal(left, shade(64, 0, [entry, entry]));
+  assert.equal(shade(64, 2, [entry]), 0xaaaaaa);
 });

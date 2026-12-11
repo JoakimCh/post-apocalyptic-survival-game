@@ -1,41 +1,41 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-92-props';
-import { Wildlife } from './wildlife.js?v=native-92-props';
-import { WaterLayer } from './water.js?v=native-92-props';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-92-props';
-import { loadWorldPlan } from './railway.js?v=native-92-props';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-93-weathering';
+import { Wildlife } from './wildlife.js?v=native-93-weathering';
+import { WaterLayer } from './water.js?v=native-93-weathering';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-93-weathering';
+import { loadWorldPlan } from './railway.js?v=native-93-weathering';
 import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-24';
-import { createCarWorld } from './car-world.js?v=native-92-props';
-import { carRecords, rotate } from './car-model.js?v=native-92-props';
-import { createCarEffects } from './car-effects.js?v=native-92-props';
+import { createCarWorld } from './car-world.js?v=native-93-weathering';
+import { carRecords, rotate, RIDE } from './car-model.js?v=native-93-weathering';
+import { createCarEffects, GroundContacts } from './car-effects.js?v=native-93-weathering';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-24';
-import { dogRecords, survivorRecords } from './figures.js?v=native-92-props';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-92-props';
-import { RefinementMotion } from './refinement-motion.js?v=native-92-props';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-92-props';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-92-props';
-import { TerrainMorph } from './terrain-morph.js?v=native-92-props';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-92-props';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-92-props';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-92-props';
-import { TerrainStream } from './stream.js?v=native-92-props';
-import { HorizonStream } from './horizon.js?v=native-92-props';
-import { setupInput } from './input.js?v=native-92-props';
-import { BuildingInteriors } from './building-interiors.js?v=native-92-props';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-92-props';
+import { dogRecords, survivorRecords } from './figures.js?v=native-93-weathering';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-93-weathering';
+import { RefinementMotion } from './refinement-motion.js?v=native-93-weathering';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-93-weathering';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-93-weathering';
+import { TerrainMorph } from './terrain-morph.js?v=native-93-weathering';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-93-weathering';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-93-weathering';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-93-weathering';
+import { TerrainStream } from './stream.js?v=native-93-weathering';
+import { HorizonStream } from './horizon.js?v=native-93-weathering';
+import { setupInput } from './input.js?v=native-93-weathering';
+import { BuildingInteriors } from './building-interiors.js?v=native-93-weathering';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-93-weathering';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-24';
 import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-24';
 import { createWorldMap } from '../shared/world-map.js?v=roadside-24';
-import { createGear } from './gear.js?v=native-92-props';
-import { createShooting } from './shooting.js?v=native-92-props';
-import { createSurvival } from './survival.js?v=native-92-props';
+import { createGear } from './gear.js?v=native-93-weathering';
+import { createShooting } from './shooting.js?v=native-93-weathering';
+import { createSurvival } from './survival.js?v=native-93-weathering';
 import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-24';
 import { visibleGear } from '../shared/inventory.js?v=roadside-24';
 import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-24';
 import { createKeyboardMenu } from '../shared/keyboard-menu.js?v=roadside-24';
 import { createGamepadMapper } from '../shared/gamepad-mapping.js?v=roadside-24';
 import { createGamepadMenu } from '../shared/gamepad-menu.js?v=roadside-24';
-import { gpuTimingReport } from './gpu-fence.js?v=native-92-props';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-92-props';
+import { gpuTimingReport } from './gpu-fence.js?v=native-93-weathering';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-93-weathering';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -405,6 +405,7 @@ const toggleCar = () => {
 // What the car leaves behind and how it sounds, as in the original: tyre marks, dust and smoke
 // (car-effects.js, drawn by the renderer) and the engine and tyre noise (shared/car-audio.js).
 const carEffects = createCarEffects();
+const contacts = new GroundContacts();
 const carAudio = createCarAudio();
 let nextCarSound = 0;
 // Browsers start sound only from a press or a click; the first one in the car does it.
@@ -804,7 +805,7 @@ try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-92-props', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-93-weathering', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -1110,6 +1111,25 @@ try {
     // ↑ and ↓ only fly; on foot and in the car their room goes to the gun buttons.
     if ($('rise').hidden === flying) $('rise').hidden = $('sink').hidden = !flying;
     renderer.setActors(Float32Array.from(records));
+    contacts.vertices = 0;
+    if (options.shadows === 'on' && !capture) {
+      const nowS = now / 1000;
+      const close = (x, z) => (x - view.x) ** 2 + (z - view.z) ** 2 < 36 ** 2;
+      if (car && close(car.position[0], car.position[2])) {
+        const [x, y, z] = car.position;
+        contacts.add(stream, x, y - RIDE, z, carYaw(), 1.34, 2.72, nowS);
+      }
+      if (survivor.shown && !driving && close(survivor.x, survivor.z)) {
+        contacts.add(stream, survivor.x, survivor.y, survivor.z, survivor.yaw, 0.53, 0.46, nowS);
+      }
+      if (survivor.shown && close(dog.x, dog.z)) contacts.add(stream, dog.x, dog.y, dog.z, dog.yaw, 0.37, 0.76, nowS);
+      if (survival && reachedGround) for (const d of survival.ferals.dogs) {
+        if (!close(d.x, d.z)) continue;
+        const h = stream.heightAt(d.x, d.z);
+        if (h != null) contacts.add(stream, d.x, h + (d.hop ?? 0), d.z, d.yaw, 0.37 * d.scale, 0.76 * d.scale, nowS, h);
+      }
+    }
+    renderer.setContacts(contacts);
     // Tumbleweeds and circling vultures (Graphics → Wildlife).
     waterLayer?.update(view.x, view.z, options.distance);
     if (options.wildlife === 'on') {

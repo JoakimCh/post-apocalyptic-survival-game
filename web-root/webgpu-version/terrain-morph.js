@@ -1,4 +1,4 @@
-import { ROOT, sampleHeight, tile } from './tiles.js?v=native-92-props';
+import { ROOT, sampleHeight, tile } from './tiles.js?v=native-93-weathering';
 
 export const MORPH_SECONDS = 0.25;
 

@@ -71,3 +71,38 @@ export function patternLevels(seed) {
   }
   return levels;
 }
+
+// Bake soft ground occlusion into the existing terrain colours. Use the same
+// neighbouring sites as collision so a footprint crosses tile edges intact.
+export function shadeFoundations(tile, sites, pixels, material, grid) {
+  const step = tile.size / grid;
+  if (step > 8 || !sites.length) return;
+  const stride = grid + 1;
+  const shade = new Uint8Array(stride * stride);
+  for (const { center, building, site } of sites) {
+    const hx = building.width / 2, hz = building.length / 2;
+    const radius = hx + hz + 5;
+    const x = center.x - tile.x, z = center.z - tile.z;
+    const right = Math.min(grid, Math.floor((x + radius) / step));
+    const bottom = Math.min(grid, Math.floor((z + radius) / step));
+    for (let row = Math.max(0, Math.ceil((z - radius) / step)); row <= bottom; row++) {
+      for (let col = Math.max(0, Math.ceil((x - radius) / step)); col <= right; col++) {
+        const dx = col * step - x, dz = row * step - z;
+        const u = Math.abs(dx * site.rightX + dz * site.rightZ) - hx;
+        const v = Math.abs(dx * site.backX + dz * site.backZ) - hz;
+        const distance = Math.max(u, v, 0);
+        if (distance >= 4) continue;
+        const i = row * stride + col;
+        shade[i] = Math.max(shade[i], Math.round((4 - distance) * 0.54 / step * 255));
+      }
+    }
+  }
+  const darken = (rgb, f) => (rgb & 0xff000000) | Math.round((rgb & 255) * f)
+    | Math.round((rgb >> 8 & 255) * f) << 8 | Math.round((rgb >> 16 & 255) * f) << 16;
+  for (let i = 0; i < shade.length; i++) {
+    if (!shade[i] || pixels[i * 2 + 1] >>> 24) continue;
+    const f = 1 - shade[i] / 255;
+    pixels[i * 2 + 1] = darken(pixels[i * 2 + 1], f);
+    material[i * 4 + 3] = darken(material[i * 4 + 3], f);
+  }
+}

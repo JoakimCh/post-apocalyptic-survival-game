@@ -1,4 +1,4 @@
-import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-92-props';
+import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-93-weathering';
 
 // One prop record, as the worker writes it. The renderer appends four words of tile
 // data (see prop-storage.js), so the GPU reads four vec4s per prop:
@@ -17,7 +17,7 @@ export const GPU_RECORD_WORDS = 16;
 // Every other surface is an oriented box.
 export const SURFACE = Object.freeze({
   NONE: 0,
-  // A plain box. detail: pitch about the box's x axis; indoor face mask; and, unstyled, roll
+  // A plain box. detail: pitch about the box's x axis; indoor face mask; and, for plain or vehicle boxes, roll
   // about its z axis (applied first: three.js 'YXZ' order with the native yaw's sign flipped).
   BOX: 1,
   // A modular building's walls, windows and doors, and a flat roof with its parapet.
@@ -33,7 +33,7 @@ export const SURFACE_BITS = 3;
 
 // Wall patterns, in the order the shader's pattern switch uses.
 // `sleepers` is the railway's ballast: sleepers painted across a box's top (rail-models.js).
-export const STYLE = Object.freeze({ none: 0, brick: 1, concrete: 2, timber: 3, adobe: 4, sleepers: 5 });
+export const STYLE = Object.freeze({ none: 0, brick: 1, concrete: 2, timber: 3, adobe: 4, sleepers: 5, guardrail: 6, vehicle: 7 });
 const STYLE_SHIFT = SURFACE_BITS;
 
 // Words painted on signs, in the order of the shader's word table.
@@ -56,6 +56,15 @@ export function paletteColor(hex) {
 export function surfaceCode(surface, style = 'none', fields = 0) {
   return surface | (STYLE[style] ?? 0) << STYLE_SHIFT | fields << (STYLE_SHIFT + 3);
 }
+
+// Only the wreck chassis casts a contact shadow. The moving car has its own.
+export const VEHICLE = Object.freeze({
+  chassis: surfaceCode(SURFACE.BOX, 'vehicle', 1),
+  tyre: surfaceCode(SURFACE.BOX, 'vehicle', 2),
+  cabin: surfaceCode(SURFACE.BOX, 'vehicle', 3),
+  playerCabin: surfaceCode(SURFACE.BOX, 'vehicle', 4),
+  playerBody: surfaceCode(SURFACE.BOX, 'vehicle', 5),
+});
 
 // Fields above the surface and style bits, for a facade body.
 export function facadeFields({ type, storeys, damaged, door }) {

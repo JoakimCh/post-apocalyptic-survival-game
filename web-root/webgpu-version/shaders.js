@@ -1,11 +1,11 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-92-props';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-92-props';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-92-props';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-92-props';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-92-props';
-import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-92-props';
-import { MAX_OPEN } from './building-interiors.js?v=native-92-props';
-import { buildingShading } from './building-shading.js?v=native-92-props';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-93-weathering';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-93-weathering';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-93-weathering';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-93-weathering';
+import { VEHICLE, STYLE, SURFACE, SURFACE_BITS } from './prop-record.js?v=native-93-weathering';
+import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-93-weathering';
+import { MAX_OPEN } from './building-interiors.js?v=native-93-weathering';
+import { buildingShading } from './building-shading.js?v=native-93-weathering';
 import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-24';
 
 // The water layer (water-worker.js): words per vertex, words per waterfall, how many falls and
@@ -317,8 +317,9 @@ struct SurfaceOut {
   out.slope = g.normal;
   let warp = vec2f(sin(dot(g.world.xz, vec2f(0.027, 0.039))),
     sin(dot(g.world, vec3f(-0.009, 0.019, 0.026))));
+  out.lighting.x = warp.x;
   out.rockMacroUV = vec2f(dot(g.world.xz, vec2f(0.013, 0.018)),
-    dot(g.world, vec3f(0.006, 0.058, -0.008))) + warp * vec2f(0.30, 0.62);
+    dot(g.world, vec3f(0.006, 0.028, -0.008))) + warp * vec2f(0.30, 0.62);
   // Skirts use the same top material, including the coarse road coordinates.
   let data = textureLoad(materials, atlasAddress(vec2i(coord.xy), i32(instance.origin.w)), 0);
   let flags = data.z >> 20u;
@@ -467,7 +468,7 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
   let stone = 1.0 - smoothstep(0.73, 0.94, in.slope.y);
   let acrossSlope = vec2f(in.slope.z, -in.slope.x);
   let rockUV = vec2f(dot(in.world.xz, acrossSlope), in.world.y) * 0.32;
-  let grainUV = mix(in.world.xz * 0.26, rockUV, stone);
+  let grainUV = mix(in.world.xz * 0.26 + vec2f(1.3, -1.6) * in.lighting.x, rockUV, stone);
   let du = dpdx(grainUV);
   let dv = dpdy(grainUV);
   // World-fixed macro stone, shared across tile boundaries and filtered using its own pixel footprint.
@@ -500,8 +501,9 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
     * (1.0 - smoothstep(macroRange * 0.42, macroRange, range));
   var rockTone = 1.0;
   if (groundTextureRange > 0.0 && macroWeight > 0.045) {
-    let bands = textureSampleGrad(pattern, patternSampler, rockMacroUV, macroDx, macroDy).b;
-    rockTone = 1.0 + (bands - 0.48) * macroWeight * 0.95;
+    // Use the mottled scrub channel to break up parallel strata on bare cliffs.
+    let cliff = textureSampleGrad(pattern, patternSampler, rockMacroUV, macroDx, macroDy);
+    rockTone = 1.0 + dot(cliff.gba - vec3f(0.46, 0.50, 0.54), vec3f(0.34, 0.54, 1.55)) * macroWeight;
   }
   let baked = in.baked + in.ground.rgb * in.light * (1.0 - in.lighting.w) * (rockTone - 1.0);
   // Keep the sharp reconstructed strip from sitting on top of the dark, baked road halo.
@@ -519,9 +521,9 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
   }
   var tone = in.ground.rgb * rockTone;
   if (groundTextured) {
-    let groundBlend = mix(grain.r, grain.g, 0.35);
+    let groundBlend = mix(grain.r, grain.g, 0.62);
     let dryDetail = mix(groundBlend, grain.b, stone);
-    let grit = mix(dryDetail, grain.a, in.ground.a * 0.6);
+    let grit = mix(dryDetail, grain.a, in.ground.a * 0.82);
     let textureFade = 1.0 - smoothstep(groundTextureRange * 0.22, groundTextureRange, range);
     tone *= 1.0 + (grit - 0.50) * 1.18 * textureFade;
   }
@@ -626,6 +628,8 @@ fn rotation(p: Prop) -> mat2x2f {
 
 export const propsDraw = camera + propData + buildingShading + /* wgsl */ `
 @group(1) @binding(1) var<storage, read> shown: array<u32>;
+@group(1) @binding(2) var wearMap: texture_2d<f32>;
+@group(1) @binding(3) var wearSampler: sampler;
 const corners = array<vec3f, 8>(
   vec3f(-1,0,-1), vec3f(1,0,-1), vec3f(1,0,1), vec3f(-1,0,1),
   vec3f(-1,1,-1), vec3f(1,1,-1), vec3f(1,1,1), vec3f(-1,1,1)
@@ -656,7 +660,7 @@ struct PropOut {
 // Rooms get no direct sun, only the daylight through the openings (a little dimmer than a
 // shaded outside wall): brighter on floors than on ceilings.
 fn indoorIllumination(up: f32) -> vec3f {
-  return view.ambient.rgb * (0.93 + 0.1 * up);
+  return view.ambient.rgb * (0.72 + 0.23 * up);
 }
 // Leafy plants, succulents and dead wood keep their colours in their meshes and only a tint
 // in the record: their stand-ins take the mesh's main colour.
@@ -736,9 +740,8 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
     if (point.y > 0.5) { placed.z = 0.0; }
     if (face == 0u || face == 2u) { normal = normalize(vec3f(0.0, half.y, height * normal.z)); }
   } else if (surface == SURFACE_BOX) {
-    // Rolled about the box's own z axis (unstyled boxes only: the sleepers keep a number
-    // there), then pitched about its x axis, both around its centre.
-    let roll = select(0.0, p.detail.w, ((u32(p.detail.x) >> ${SURFACE_BITS}u) & 7u) == 0u);
+    // Roll about local z, then pitch about x. Sleepers store track distance in the roll slot.
+    let roll = select(0.0, p.detail.w, ((u32(p.detail.x) >> ${SURFACE_BITS}u) & 7u) != ${STYLE.sleepers}u);
     if (roll != 0.0 || p.detail.y != 0.0) {
       var centred = vec3f(placed.x, placed.y - height * 0.5, placed.z);
       let cr = cos(roll);
@@ -790,12 +793,56 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
     let span = select(half.x, half.y, sides) * 2.0;
     let uv = vec2f(along / span + 0.5, in.local.y / in.dims.z);
     albedo = select(rgb(in.tag.z), signAlbedo(uv, vec2f(span, in.dims.z), fields, u32(in.dims.w), in.tag.w, in.color), painted);
-  } else if (style == 5u && face == 4u) {
+  } else if (style == ${STYLE.guardrail}u && face < 4u) {
+    // Rolled steel ribs on the existing beam. Merge to its mean at distance.
+    let ridge = abs(abs(in.local.y / in.dims.z - 0.5) - 0.25);
+    albedo *= 1.0 + (0.65 - 5.2 * ridge) * (1.0 - smoothstep(0.02, 0.12, footprint));
+  } else if (style == ${STYLE.vehicle}u && face < 4u) {
+    let side = face == 1u || face == 3u;
+    let up = in.local.y / in.dims.z;
+    if (code == ${VEHICLE.tyre}u && side) {
+      let r = length(vec2f(along / half.y, up * 2.0 - 1.0));
+      let rim = 1.0 - smoothstep(0.42, 0.58, r);
+      albedo = mix(albedo, vec3f(0.13, 0.086, 0.055) * (0.5 + r), rim);
+    } else if (code == ${VEHICLE.cabin}u || code == ${VEHICLE.playerCabin}u) {
+      let u = abs(along / select(half.x, half.y, side));
+      let frame = u > 0.90 || (side && u < 0.065) || up < 0.09 || up > 0.92;
+      let rusty = code == ${VEHICLE.cabin}u;
+      let glass = select(in.color, vec3f(0.017, 0.026, 0.032), rusty);
+      let trim = select(vec3f(0.018), vec3f(0.12, 0.066, 0.037), rusty);
+      albedo = select(glass * (0.45 + 1.3 * up), trim, frame);
+    } else if (code == ${VEHICLE.playerBody}u && face == 2u) {
+      let plate = abs(along) < 0.23 && abs(up - 0.57) < 0.20;
+      albedo = select(albedo, vec3f(0.34, 0.30, 0.21), plate);
+    }
+  } else if (style == ${STYLE.sleepers}u && face == 4u) {
     // Railway ballast: the segment's middle distance along the line comes in centimetres.
     albedo = sleeperAlbedo(f32(in.tag.w) * 0.01 + in.local.z, in.local.x, in.color, footprint);
   } else if (face < 4u && ((u32(in.dims.w) >> face) & 1u) == 0u) {
     // Masonry outside; the faces of a room are plastered.
     albedo = in.color * wallTone(style, along, in.local.y, footprint);
+  }
+  // Reuse the filtered gravel and blotch channels. Explicit LOD lets distant
+  // faces skip the read. Keep small pieces, signs and their lettering sharp.
+  let major = max(max(half.x, half.y), in.dims.z);
+  if (major > 0.45 && footprint < 0.32 && surface != SURFACE_SIGN && (u32(view.limits.w) & 1u) != 0u) {
+    var uv = select(vec2f(along, in.local.y), in.local.xz, face >= 4u);
+    let indoor = surface == SURFACE_BOX && ((u32(in.dims.w) >> face) & 1u) != 0u;
+    if (indoor && (code >> FIELD_SHIFT) != 0u) {
+      let span = vec2f(vec2u(code >> FIELD_SHIFT, code >> (FIELD_SHIFT + 9u)) & vec2u(511u)) * 0.125;
+      let packed = u32(in.dims.w) >> 6u;
+      let room = vec2f(vec2u(packed, packed >> 9u) & vec2u(511u)) * 0.125 + in.local.xz;
+      let edge = min(room, span - room);
+      let gap = select(select(edge.y, edge.x, face == 0u || face == 2u), min(edge.x, edge.y), face >= 4u);
+      let contact = smoothstep(0.0, 0.58, gap);
+      let daylight = 1.0 - smoothstep(0.2, 4.6, gap);
+      albedo *= (0.60 + 0.40 * contact) * (0.84 + 0.35 * daylight);
+      if (face >= 4u) { uv = room; }
+    }
+    let wear = textureSampleLevel(wearMap, wearSampler, uv * 0.53, log2(max(1.0, footprint * 68.0)));
+    let grain = (wear.g - 0.46) * 0.20 + (wear.a - 0.54) * 1.28 + (wear.b - 0.49) * 0.23;
+    let fade = 1.0 - smoothstep(0.10, 0.32, footprint);
+    albedo *= 1.0 + grain * fade;
   }
   return displayColor(mix(albedo * in.light.rgb, view.horizon.rgb, in.light.w));
 }
@@ -850,15 +897,17 @@ struct MeshOut {
   let n = normalize(mesh.face.xyz / scale);
   let rxz = turn * n.xz;
   out.position = project(world);
-  let contact = mix(0.70, 1.0, smoothstep(0.0, 0.40, point.y));
-  out.color = shade(rgb(u32(p.shape.w)) * mesh.paint.rgb * contact, vec3f(rxz.x, n.y, rxz.y), world);
+  out.color = shade(rgb(u32(p.shape.w)) * mesh.paint.rgb, vec3f(rxz.x, n.y, rxz.y), world);
   return out;
 }
 // Leaf cards are cut out by the leaf texture (the original's alpha test) and take its tone.
 @fragment fn meshFragment(in: MeshOut) -> @location(0) vec4f {
-  let leaf = textureSample(leafTexture, leafSampler, in.card.xy);
-  if (in.card.z > 0.5 && leaf.a < 0.5) { discard; }
-  return displayColor(in.color * select(1.0, leaf.r, in.card.z > 0.5));
+  let dx = dpdx(in.card.xy);
+  let dy = dpdy(in.card.xy);
+  if (in.card.z < 0.5) { return displayColor(in.color); }
+  let leaf = textureSampleGrad(leafTexture, leafSampler, in.card.xy, dx, dy);
+  if (leaf.a < 0.5) { discard; }
+  return displayColor(in.color * leaf.r);
 }
 `;
 
@@ -1163,7 +1212,7 @@ fn cullProp(index: u32) {
   }
   let slot = atomicAdd(&draw[drawSlot].instances, 1u);
   shown[drawSlot * propLimit + slot] = index;
-  if ((settings & 2u) != 0u && surfaceOf(p) == 0u && !low && range < 62.0 && pixelRadius >= 3.0) {
+  if ((settings & 2u) != 0u && (surfaceOf(p) == 0u || u32(p.detail.x) == ${VEHICLE.chassis}u) && !low && range < 62.0 && pixelRadius >= 3.0) {
     let shadow = atomicAdd(&draw[${SHADOW_BUCKET}u].instances, 1u);
     shown[${SHADOW_BUCKET}u * propLimit + shadow] = index;
   }
@@ -1217,7 +1266,11 @@ fn skyColor(dir: vec3f) -> vec3f {
   color += vec3f(1.0, 0.48, 0.17) * pow(max(toSun, 0.0), 12.0) * 0.16 * (1.0 - night);
   color += vec3f(1.4, 1.03, 0.66) * smoothstep(0.99954, 0.99977, toSun);
   color += vec3f(0.65, 0.74, 1.0) * smoothstep(0.99972, 0.99986, -toSun) * night;
+  // Narrow aureoles around the sun and moon, strongest in clear air.
   let cover = view.clouds.xyz;
+  let halo = smoothstep(0.975, 1.0, abs(toSun)) * (1.0 - cover.z);
+  color += select(vec3f(0.035, 0.052, 0.095) * night,
+    vec3f(0.52, 0.22, 0.068) * (1.0 - night), toSun > 0.0) * halo * halo;
   if (night > 0.0 && dir.y > 0.0) {
     color += vec3f(0.58, 0.71, 1.0) * stars(dir) * night * (1.0 - cover.z * 0.98) * smoothstep(0.02, 0.22, altitude);
   }
@@ -1227,7 +1280,10 @@ fn skyColor(dir: vec3f) -> vec3f {
     let drift = vec2f(view.cloudLight.w, view.clouds.w);
     let uv = p * 0.55 + drift;
     let blur = 0.004 / (altitude + 0.02);
-    let low = 0.62 * cloudOctave(uv, 5.0, blur, 0.0) + 0.26 * cloudOctave(uv, 13.0, blur, 17.0) + 0.12 * cloudOctave(uv, 31.0, blur, 41.0);
+    var low = 0.0;
+    if (cover.x > 0.0) {
+      low = 0.62 * cloudOctave(uv, 5.0, blur, 0.0) + 0.26 * cloudOctave(uv, 13.0, blur, 17.0) + 0.12 * cloudOctave(uv, 31.0, blur, 41.0);
+    }
     let sheetField = 0.75 * cloudOctave(uv, 6.0, blur, 73.0) + 0.25 * cloudOctave(uv, 19.0, blur, 91.0);
     let wispUV = p * vec2f(0.35, 1.28) + drift * 0.72;
     let wisps = 0.67 * cloudOctave(wispUV, 7.0, blur * 1.28, 23.0) + 0.33 * cloudOctave(wispUV, 21.0, blur * 1.28, 57.0);
@@ -1235,7 +1291,9 @@ fn skyColor(dir: vec3f) -> vec3f {
     let cirrus = smoothstep(0.47, 0.80, wisps);
     let layer = mix(0.89, 1.0, sheetField);
     let coverage = 1.0 - (1.0 - cumulus * cover.x) * (1.0 - cirrus * cover.y) * (1.0 - layer * cover.z);
-    let highlights = mix(0.64, 1.06, sheetField) + pow(max(toSun, 0.0), 9.0) * 0.18;
+    // Dense cloud centres are darker than their sunlit edges.
+    let shade = smoothstep(0.60, 0.83, low) * cover.x;
+    let highlights = mix(0.44, 1.18, sheetField) - 0.23 * shade + pow(max(toSun, 0.0), 9.0) * 0.18;
     color = mix(color, view.cloudLight.rgb * highlights, coverage * smoothstep(0.005, 0.13, altitude));
   }
   return color;
@@ -1290,6 +1348,7 @@ struct MountainOut {
   let haze = distanceFog(length(in.relative));
   let fade = smoothstep(view.quality.w - 2800.0, view.quality.w, range);
   let terrain = mix(in.rock, view.horizon.rgb, haze);
+  if (fade == 0.0) { return displayColor(terrain); }
   return displayColor(mix(terrain, skyColor(normalize(in.relative)), fade));
 }
 `;
@@ -1315,7 +1374,11 @@ struct MarkOut {
   let edge = 1.0 - smoothstep(0.62, 1.0, across);
   var shade: f32;
   var tint: vec3f;
-  if (in.kind > 0.5) {
+  if (in.kind > 1.5) {
+    let uv = abs(in.tread);
+    shade = 1.0 - smoothstep(0.20, 1.0, max(uv.x, uv.y) * 0.62 + length(uv) * 0.38);
+    tint = vec3f(0.09, 0.10, 0.13);
+  } else if (in.kind > 0.5) {
     // A rut: tread blocks pressed into the ground, a raised lip along each side.
     let blocks = step(0.5, fract(in.tread.y * 4.5 + step(0.0, in.tread.x) * 0.5));
     shade = edge * (0.62 + 0.38 * blocks) * (1.0 - 0.35 * smoothstep(0.55, 0.85, across));
@@ -1387,41 +1450,49 @@ fn waterNoise(p: vec2f) -> f32 {
   let xz = in.world.xz;
   let range = length(in.world - view.eye.xyz);
   let clock = view.eye.w;
-  let ripples = sin(xz.y * 1.3 + sin(xz.x * 0.51)) * sin(xz.x * 0.42 - xz.y * 0.27);
+  let ripples = sin(xz.y * 1.3 + sin(xz.x * 0.51)) * sin(xz.x * 0.42 - xz.y * 0.27 + clock * 0.65);
   let glints = 1.0 - smoothstep(0.35, 2.2, fwidth(xz.y));
   let tone = waterNoise(xz * 0.031) + 0.45 * waterNoise(xz.yx * 0.087);
   var color = vec3f(${WATER_SURFACE_COLOR.join(', ')}) * (0.94 + 0.12 * tone + 0.055 * ripples * glints);
   let channel = in.channel;
   let surface = in.surface;
   let cross = abs(channel.y);
-  let bar = smoothstep(0.12, 0.75, -sign(channel.y) * surface.y);
-  let waterDepth = channel.z * (1.0 - smoothstep(mix(0.28, 0.04, bar), 1.0, cross));
-  let deep = smoothstep(0.08, 2.8, waterDepth);
   let flow = surface.x;
   let downstream = channel.x - clock * 1.65;
   let reach = 1.0 - smoothstep(110.0, 460.0, range);
-  // Ripples stretched downstream, their crests broken into patches.
-  let chop = waterNoise(vec2f(downstream * 0.16, channel.y * 24.0) * vec2f(0.42, 0.58));
-  let waves = sin(0.62 * downstream + 14.0 * channel.y + 6.0 * chop) * sin(0.23 * downstream - 23.0 * channel.y + 2.0 * chop);
+  // Derivatives must run in uniform control flow, including lake fragments.
   let fine = reach * (1.0 - smoothstep(0.65, 2.6, fwidth(downstream)));
-  let shallows = (1.0 - deep) * (0.85 + 0.26 * waterNoise(xz * 0.32));
-  let bottom = mix(vec3f(0.106, 0.128, 0.092), vec3f(0.187, 0.161, 0.101), bar) * (0.78 + 0.22 * shallows);
-  let current = mix(bottom, vec3f(0.026, 0.105, 0.095), deep);
-  let crest = fine * smoothstep(0.49, 0.78, chop) * smoothstep(0.47, 0.94, waves) * channel.w;
-  color = mix(color, current * (1.0 + 0.085 * waves * fine) + crest * vec3f(0.064, 0.078, 0.073), flow);
-  // Bright ribbons fall over the lip and break into patchy foam in the plunge pool.
-  let curtain = waterNoise(vec2f(channel.x * 0.26 - 5.5 * clock, channel.y * 27.0));
-  let streak = waterNoise(vec2f(channel.x * 0.08 - 2.7 * clock, channel.y * 12.0));
-  let whiteWater = smoothstep(0.29, 0.76, 0.55 * curtain + 0.45 * streak);
-  let strands = waterNoise(vec2f(channel.y * 9.0, 2.8));
-  let fall = surface.z * (1.0 - smoothstep(0.70, 1.12, cross)) * (0.52 + 0.48 * strands);
-  let foam = surface.w * (0.24 + 0.76 * whiteWater) * (1.0 - smoothstep(0.64, 1.05, cross));
-  color = mix(color, vec3f(0.60, 0.73, 0.72), clamp(fall * (0.39 + 0.46 * whiteWater) + 0.36 * foam, 0.0, 1.0));
+  var waves = ripples;
+  if (flow > 0.0) {
+    let bar = smoothstep(0.12, 0.75, -sign(channel.y) * surface.y);
+    let waterDepth = channel.z * (1.0 - smoothstep(mix(0.28, 0.04, bar), 1.0, cross));
+    let deep = smoothstep(0.08, 2.8, waterDepth);
+    // Ripples stretched downstream, their crests broken into patches.
+    let chop = waterNoise(vec2f(downstream * 0.16, channel.y * 24.0) * vec2f(0.42, 0.58));
+    waves = sin(0.62 * downstream + 14.0 * channel.y + 6.0 * chop) * sin(0.23 * downstream - 23.0 * channel.y + 2.0 * chop);
+    let shallows = (1.0 - deep) * (0.85 + 0.26 * waterNoise(xz * 0.32));
+    let bottom = mix(vec3f(0.106, 0.128, 0.092), vec3f(0.187, 0.161, 0.101), bar) * (0.78 + 0.22 * shallows);
+    let current = mix(bottom, vec3f(0.026, 0.105, 0.095), deep);
+    let crest = fine * smoothstep(0.49, 0.78, chop) * smoothstep(0.47, 0.94, waves) * channel.w;
+    color = mix(color, current * (1.0 + 0.085 * waves * fine) + crest * vec3f(0.064, 0.078, 0.073), flow);
+  }
+  if (surface.z > 0.0 || surface.w > 0.0) {
+    // Bright ribbons fall over the lip and break into patchy foam in the plunge pool.
+    let curtain = waterNoise(vec2f(channel.x * 0.26 - 5.5 * clock, channel.y * 27.0));
+    let streak = waterNoise(vec2f(channel.x * 0.08 - 2.7 * clock, channel.y * 12.0));
+    let whiteWater = smoothstep(0.29, 0.76, 0.55 * curtain + 0.45 * streak);
+    let strands = waterNoise(vec2f(channel.y * 9.0, 2.8));
+    let fall = surface.z * (1.0 - smoothstep(0.70, 1.12, cross)) * (0.52 + 0.48 * strands);
+    let foam = surface.w * (0.24 + 0.76 * whiteWater) * (1.0 - smoothstep(0.64, 1.05, cross));
+    color = mix(color, vec3f(0.60, 0.73, 0.72), clamp(fall * (0.27 + 0.64 * whiteWater) + 0.36 * foam, 0.0, 1.0));
+  }
   var lit = color * illumination(vec3f(0.0, 1.0, 0.0));
-  // The sky in the current, stronger at a grazing look.
+  // Fade lake reflections into the coarse water colour at the detail limit.
   let toCamera = normalize(view.eye.xyz - in.world);
   let reflection = pow(1.0 - clamp(toCamera.y, 0.0, 1.0), 4.0);
-  lit = mix(lit, view.horizon.rgb, (0.025 + 0.38 * reflection) * (0.85 + 0.15 * waves * fine) * flow);
+  let lakeSky = reach * (0.035 + 0.33 * reflection) * (0.50 + 0.40 * tone + 0.36 * ripples * glints);
+  let riverSky = (0.025 + 0.38 * reflection) * (0.85 + 0.15 * waves * fine);
+  lit = mix(lit, view.horizon.rgb, mix(lakeSky, riverSky, flow));
   return displayColor(mix(lit, view.horizon.rgb, distanceFog(range)));
 }
 

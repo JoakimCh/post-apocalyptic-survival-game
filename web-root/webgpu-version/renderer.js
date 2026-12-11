@@ -1,19 +1,19 @@
-import { createRenderTimer } from './render-timer.js?v=native-92-props';
-import { createGpuFence } from './gpu-fence.js?v=native-92-props';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-92-props';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-92-props';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-92-props';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-92-props';
-import { FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-92-props';
-import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-92-props';
-import { patternLevels } from './surface-data.js?v=native-92-props';
+import { createRenderTimer } from './render-timer.js?v=native-93-weathering';
+import { createGpuFence } from './gpu-fence.js?v=native-93-weathering';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-93-weathering';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-93-weathering';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-93-weathering';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-93-weathering';
+import { FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-93-weathering';
+import { CONTACT_VERTICES, MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-93-weathering';
+import { patternLevels } from './surface-data.js?v=native-93-weathering';
 import { leafCardPixels } from '../shared/plant-shapes.js?v=roadside-24';
-import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-92-props';
-import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-92-props';
-import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-92-props';
-import { MAX_OPEN } from './building-interiors.js?v=native-92-props';
-import { skyLight } from './sky-light.js?v=native-92-props';
-import { horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-92-props';
+import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-93-weathering';
+import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-93-weathering';
+import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-93-weathering';
+import { MAX_OPEN } from './building-interiors.js?v=native-93-weathering';
+import { skyLight } from './sky-light.js?v=native-93-weathering';
+import { horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-93-weathering';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -207,10 +207,18 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       { binding: 2, visibility: stage, buffer: { type: 'storage' } },
       { binding: 3, visibility: stage, buffer: { type: 'read-only-storage' } },
     );
+    else entries.push(
+      { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: {} },
+      { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
+    );
     return device.createBindGroupLayout({ entries });
   }
+  const wearView = surfacePattern.createView();
   function propsGroup(layout, buffers) {
-    return device.createBindGroup({ layout, entries: buffers.map((buffer, binding) => ({ binding, resource: { buffer } })) });
+    const entries = buffers.map((buffer, binding) => ({ binding, resource: { buffer } }));
+    if (layout === propDrawLayout) entries.push(
+      { binding: 2, resource: wearView }, { binding: 3, resource: patternSampler });
+    return device.createBindGroup({ layout, entries });
   }
   const propDrawLayout = propLayout(false);
   const propCullLayout = propLayout(true);
@@ -437,12 +445,23 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       depthStencil: { ...depth, depthWriteEnabled: false },
     }),
   ]);
-  const markBuffer = makeBuffer(MARK_SEGMENTS * 6 * MARK_VERTEX_WORDS * 4, GPUBufferUsage.VERTEX, 'Tyre marks');
+  const markBuffer = makeBuffer((MARK_SEGMENTS * 6 + CONTACT_VERTICES) * MARK_VERTEX_WORDS * 4, GPUBufferUsage.VERTEX, 'Tyre marks');
   const puffBuffer = makeBuffer(PUFF_COUNT * PUFF_WORDS * 4, GPUBufferUsage.VERTEX, 'Dust and smoke');
   let markVertices = 0;
   let puffCount = 0;
+  let groundContacts;
+  function setContacts(batch) {
+    groundContacts = batch;
+  }
+  function uploadContacts(camera, basis) {
+    if (!groundContacts?.vertices || !groundContacts.aboveBottom(camera, basis, FOCAL)) return 0;
+    const count = groundContacts.vertices;
+    const offset = (CONTACT_VERTICES - count) * MARK_VERTEX_WORDS;
+    device.queue.writeBuffer(markBuffer, offset * 4, groundContacts.data, offset, count * MARK_VERTEX_WORDS);
+    return count;
+  }
   function uploadMarks(offsetWords, words) {
-    device.queue.writeBuffer(markBuffer, offsetWords * 4, words);
+    device.queue.writeBuffer(markBuffer, (CONTACT_VERTICES * MARK_VERTEX_WORDS + offsetWords) * 4, words);
   }
   function setCarEffects(marks, puffData, puffs) {
     markVertices = marks;
@@ -695,6 +714,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     const treeReach = options.treeDistance === 'edge' ? options.distance : Number(options.treeDistance ?? 0);
     const aspect = width / height;
     const basis = cameraBasis(camera.yaw, camera.pitch);
+    const contacts = uploadContacts(camera, basis);
     const light = skyLight(seed, options.hour, options.weather);
     const far = options.distance + 1100;
     frame.set([camera.x, camera.y, camera.z, seconds], 0);
@@ -817,10 +837,10 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       pass.setVertexBuffer(0, riverBuffer);
       pass.draw(riverVertices);
     }
-    if (markVertices) {
+    if (markVertices || contacts) {
       pass.setPipeline(markPipeline);
       pass.setVertexBuffer(0, markBuffer);
-      pass.draw(markVertices);
+      pass.draw(markVertices + contacts, 1, CONTACT_VERTICES - contacts);
     }
     let propDraws = 0;
     if (propCount) {
@@ -872,10 +892,10 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     const gpuWait = waitForGpu ? gpuFence.wait() : null;
     return { gpuRenderSample: renderTimer?.take(), gpuWait, submitMs: performance.now() - started, tiles: inView.length, width, height,
       propCandidates: propCount, propPreparationMs, terrainPreparationMs, terrainEdgeMs, terrainVisibilityMs, terrainInstancesMs,
-      terrainInstanceBytes, terrainEdgeCacheRebuilds: terrainSubmission.edgeCacheRebuilds, propStorageMode, propDataBytes, propPageBytes, drawCommands: 1 + Number(shading.near > 0) + Number(shading.far > 0) + propDraws + Number(hasHorizon) + Number(riverVertices > 0) + Number(waterIndices > 0) + Number(fallCount > 0) + Number(markVertices > 0) + Number(puffCount > 0) };
+      terrainInstanceBytes, terrainEdgeCacheRebuilds: terrainSubmission.edgeCacheRebuilds, propStorageMode, propDataBytes, propPageBytes, drawCommands: 1 + Number(shading.near > 0) + Number(shading.far > 0) + propDraws + Number(hasHorizon) + Number(riverVertices > 0) + Number(waterIndices > 0) + Number(fallCount > 0) + Number(markVertices + contacts > 0) + Number(puffCount > 0) };
   }
 
-  return { uploadTile, uploadHorizon, uploadRiver, setWater, render, setActors, setWildlife, uploadMarks, setCarEffects, timestampQuery, adapterMode: core ? 'core adapter' : 'compatibility adapter',
+  return { uploadTile, uploadHorizon, uploadRiver, setWater, render, setActors, setWildlife, uploadMarks, setContacts, setCarEffects, timestampQuery, adapterMode: core ? 'core adapter' : 'compatibility adapter',
     gpuFenceReason: () => gpuFence.reason, timestampError: () => renderTimer?.failure ?? null,
     dispose: () => device.destroy() };
 }

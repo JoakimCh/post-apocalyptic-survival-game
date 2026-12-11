@@ -1,5 +1,5 @@
 import { buildingFinishes, DAMAGE_STRIPS, DOOR_HEIGHT, DOOR_WIDTH, SLAB, STOREY_HEIGHT, TOWN_TYPES, WALL } from '../shared/modular-building.js?v=roadside-24';
-import { FACADE_TYPES, SIGN_WORDS, STYLE, SURFACE_BITS, TEXT_ALPHABET, paletteColor } from './prop-record.js?v=native-92-props';
+import { FACADE_TYPES, SIGN_WORDS, STYLE, SURFACE_BITS, TEXT_ALPHABET, paletteColor } from './prop-record.js?v=native-93-weathering';
 
 // WGSL for the box surfaces of buildings and signs. Tables come from the shared building
 // plan, so a change to a window size or a palette reaches both builds.
@@ -172,7 +172,8 @@ fn sleeperAlbedo(s: f32, across: f32, ballast: vec3f, footprint: f32) -> vec3f {
   let sand = clamp((abs(across) - 1.3) / 0.9, 0.0, 1.0) * (0.55 + 0.45 * hashAt(i32(floor(s * 0.21)), 7, 911u));
   let stone = ballast * select(1.0, 0.86, abs(across) < 1.0) * (1.0 + vec3f(0.42, 0.32, 0.12) * sand)
     * (0.9 + 0.18 * hashAt(i32(floor(s * 6.0)), i32(floor(across * 6.0)), 4441u));
-  let near = select(stone, wood, sleeper);
+  let seat = 1.0 - 0.42 * (1.0 - smoothstep(0.055, 0.19, abs(abs(across) - 0.72)));
+  let near = select(stone, wood, sleeper) * seat;
   let far = mix(stone, wood, select(0.0, 0.3, abs(across) < 1.28));
   return mix(near, far, smoothstep(0.04, 0.16, footprint));
 }
@@ -408,7 +409,10 @@ fn facadeAlbedo(face: u32, local: vec3f, half: vec2f, code: u32, wall: vec3f, ac
   let wallLength = select(length, width, alongX);
   // Pattern coordinates run the same way round the building, so courses meet at the corners.
   let along = select(select(z, length - z, face == 1u), select(width - x, x, face == 0u), alongX);
-  let tone = wallTone(style, along, local.y, footprint);
+  // Dust and shade accumulate at street level and below the projecting cornice.
+  let baseLight = 0.62 + 0.38 * smoothstep(0.0, 1.65, y);
+  let eaves = 0.68 + 0.32 * smoothstep(0.0, 0.45, roof - y);
+  let tone = wallTone(style, along, local.y, footprint) * baseLight * select(eaves, 1.0, y >= roof);
   if (y < 0.0) { return finish(style, FOUNDATION); }
   if (y >= roof) {
     if (adobe) { return wall * tone; }

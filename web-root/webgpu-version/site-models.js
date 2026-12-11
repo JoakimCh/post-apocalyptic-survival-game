@@ -4,8 +4,8 @@ import { cityLotsForChunk } from '../shared/city-lots.js?v=roadside-24';
 import { rangeParts, roadsideBuildingHeight, roadsideFinishes, roadsideModularParts, roadsideStopsNearChunk,
   rooftopSign, signLabels, sitePoint } from '../shared/roadside-sites.js?v=roadside-24';
 import { CHUNK_SIZE, terrainAt } from '../shared/terrain.js?v=roadside-24';
-import { FACADE_TYPES, SURFACE, facadeFields, paletteColor, pushBox, signFields, surfaceCode, wrapYaw } from './prop-record.js?v=native-92-props';
-import { pushBlocker } from './collision.js?v=native-92-props';
+import { FACADE_TYPES, SURFACE, facadeFields, paletteColor, pushBox, signFields, surfaceCode, wrapYaw } from './prop-record.js?v=native-93-weathering';
+import { pushBlocker } from './collision.js?v=native-93-weathering';
 
 // Native models of the original's roadside stops and town lots.
 //
@@ -239,6 +239,12 @@ export function buildingInterior(entry) {
   const bounds = wallBounds(building, buildingEnvelope(building));
   const props = [];
   const blockers = [];
+  // Two pairs of 9-bit coordinates in the spare high bits of code and face mask.
+  // This lets the shader shade room corners continuously across modular pieces.
+  const eighths = m => Math.min(511, Math.max(0, Math.round(m * 8)));
+  const pair = (x, z) => eighths(x) | (eighths(z) << 9);
+  const room = bounds.room;
+  const span = pair(room.x1 - room.x0, room.z1 - room.z0);
   for (const part of roadsideModularParts(building)) {
     const at = sitePoint(site, part.x, part.z);
     const base = part.y - part.height / 2;
@@ -251,7 +257,8 @@ export function buildingInterior(entry) {
     pushBox(props, {
       x: at.x, y: base, z: at.z, width: part.width, height: part.height, length: part.length, yaw,
       color: paletteColor(palette[part.finish] ?? palette.wall),
-      code: surfaceCode(SURFACE.BOX, wall ? style : 'none'), a: part.pitch || 0, b: indoorFaces(part, bounds.room),
+      code: surfaceCode(SURFACE.BOX, wall ? style : 'none', span), a: part.pitch || 0,
+      b: indoorFaces(part, room) | (pair(part.x - room.x0, part.z - room.z0) << 6),
     });
   }
   return { props, blockers };

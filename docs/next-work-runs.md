@@ -63,3 +63,10 @@ Add a short work-log entry with the task, what changed, the exact build and test
 [Local results](work-log/2026-12-11-21-57.md) cover indexed box faces, cached
 render bundles, prop selection and terrain planning. Compare Normal City street,
 City orbit and Still against b7aaec1 on the tablet before deciding on a merge.
+
+## 8. WebGPU saved views on perf/webgpu-props
+
+The [39-view review](work-log/2026-12-11-22-14.md) covers native-93-weathering.
+Use 5473ae4 as the performance baseline for this visual pass. Check close walls,
+water and walking on hardware. The portal remains scenic and wreck wheels still
+have square outlines.

@@ -459,7 +459,7 @@ function grass({ triangle }) {
       const a = [root[0] - dz * width, 0, root[2] + dx * width];
       const c = [root[0] + dz * width, 0, root[2] - dx * width];
       const up = [dx * 0.3, 0.95, dz * 0.3];
-      const shade = y => [y > 0 ? 1.05 : 0.62, cx, cz];
+      const shade = y => [y > 0 ? 1.23 : 0.43, cx, cz];
       // The colour carries the shade per corner, so push the corners one by one.
       triangle(a, c, tip, null, [up, up, up], id, [shade(0), shade(0), shade(1)]);
     }
@@ -496,7 +496,7 @@ function ruin({ quad }) {
 // A tumbleweed, stems in dry straw shades.
 function tumbleweed({ paths }) {
   let next = 0;
-  paths(tumbleweedPaths(SHAPE_SEED), () => [0.36, 0.29, 0.18].map(v => v * (0.75 + 0.5 * randomAt(next++, 3, SHAPE_SEED))));
+  paths(tumbleweedPaths(SHAPE_SEED), () => [0.36, 0.29, 0.18].map(v => v * (0.46 + 1.08 * randomAt(next++, 3, SHAPE_SEED))));
 }
 // A vulture; the extra value is the wing span position, by which the shader folds the wings.
 function bird({ vertex }) {
@@ -505,7 +505,11 @@ function bird({ vertex }) {
   for (let i = 0; i < wings.length; i += 3) {
     const points = [at(positions, i), at(positions, i + 1), at(positions, i + 2)];
     const normal = unit(cross(sub(points[1], points[0]), sub(points[2], points[0])));
-    for (let k = 0; k < 3; k++) vertex(points[k], normal, wings[i + k], at(colors, i + k));
+    for (let k = 0; k < 3; k++) {
+      const wing = wings[i + k];
+      const feather = 1 - 0.48 * Math.abs(wing);
+      vertex(points[k], normal, wing, at(colors, i + k).map(c => c * feather));
+    }
   }
 }
 
@@ -566,6 +570,8 @@ export function propMeshes() {
   for (const entry of built) if (entry.shared) dims[entry.bucket] = dims[entry.shared];
   for (const { bucket, variants } of built) {
     let largest = 0;
+    const kind = bucketKind(bucket);
+    const foliage = kind === PROP.TREE || kind === PROP.BUSH || kind === PROP.CACTUS || kind === PROP.SUCCULENT;
     variants.forEach(({ raw }, v) => {
       const size = dims[bucket][v];
       const scale = [size.radius, size.height, size.radius];
@@ -573,6 +579,15 @@ export function propMeshes() {
       for (let i = 0; i < raw.length; i += MESH_VERTEX_WORDS) {
         const vertex = raw.slice(i, i + MESH_VERTEX_WORDS);
         for (let k = 0; k < 3; k++) vertex[k] /= scale[k];
+        // Bake the vertex shader's ground darkening once. Exposed tips catch
+        // more light than the lower canopy. Grass stores tuft coordinates here.
+        if (bucket !== PROP.GRASS) {
+          const y = Math.max(0, vertex[1]);
+          const t = Math.min(1, y / 0.4);
+          let light = 0.70 + 0.30 * t * t * (3 - 2 * t);
+          if (foliage) light *= 0.62 + 0.68 * y;
+          for (let k = 8; k < 11; k++) vertex[k] *= light;
+        }
         // Normals take the inverse transpose of the scaling.
         const normal = unit([0, 1, 2].map(k => vertex[4 + k] * scale[k]));
         vertex.splice(4, 3, ...normal);

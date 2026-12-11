@@ -118,6 +118,11 @@ test('an open fuel stop can be entered through its door, and its walls and floor
   const open = new Float64Array([entry.center.x, entry.center.z]);
   const tile = blockersFor(owner(outside.x, outside.z, 64)).concat(blockersFor(owner(center.x, center.z, 64)));
   const { props, blockers } = buildingInterior(entry);
+  for (const record of records(props)) {
+    assert.equal(surface(record), SURFACE.BOX);
+    assert.ok((record[8] >>> 6) > 0);
+    for (const word of [record[8], record[10]]) assert.equal(Math.fround(word), word);
+  }
   const eye = fuel.y + 1.5;
   const blocked = (a, b) => segmentBlocked(tile, a.x, eye, a.z, b.x, eye, b.z, OCCUPANT_RADIUS, open)
     || segmentBlocked(blockers, a.x, eye, a.z, b.x, eye, b.z);

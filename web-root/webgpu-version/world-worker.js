@@ -1,22 +1,22 @@
-import { blockersInTile } from './collision.js?v=native-92-props';
-import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-92-props';
-import { railBlockers, railProps } from './rail-models.js?v=native-92-props';
-import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-92-props';
+import { blockersInTile } from './collision.js?v=native-93-weathering';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-93-weathering';
+import { railBlockers, railProps } from './rail-models.js?v=native-93-weathering';
+import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-93-weathering';
 import { roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-24';
 import { railwayAt } from '../shared/railway-layout.js?v=roadside-24';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-92-props';
-import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-92-props';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-93-weathering';
+import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-93-weathering';
 import { CHUNK_SIZE, groundColor, terrainAt, randomAt, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-24';
 import { cityLotClearing, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-24';
 import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-24';
 import { PLANT_CELL, PLANT_STRIDE, groundCoverAt, scatterPlants, skeletonsInArea } from '../shared/vegetation-scatter.js?v=roadside-24';
 import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-24';
-import { fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-92-props';
-import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-92-props';
-import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-92-props';
+import { shadeFoundations, fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-93-weathering';
+import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-93-weathering';
+import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-93-weathering';
 
 import { furnitureClear } from '../shared/furniture-clearance.js?v=roadside-24';
-import { inRibbonWindow } from './river-ribbon.js?v=native-92-props';
+import { inRibbonWindow } from './river-ribbon.js?v=native-93-weathering';
 
 let seed;
 let ribbon;
@@ -57,7 +57,7 @@ const clearOfStops = (x, z) => furnitureClear(x, z, seed, world, (px, pz) => sam
 
 // A building belongs to the tile that holds its centre, so a refinement hands it to exactly
 // one child, which also lists its footprint. Its colliders go to every tile they reach.
-function siteContent(tile) {
+function siteContent(tile, pixels, material) {
   const props = [];
   const blockers = [];
   const footprints = [];
@@ -73,7 +73,9 @@ function siteContent(tile) {
     buildingProps(props, entry, seed, world, tile.size <= DETAIL_TILE);
     buildingFootprint(footprints, entry);
   }
-  for (const entry of buildingsNear(world, seed, tile, reach)) buildingBlockers(blockers, entry, seed, world);
+  const nearby = buildingsNear(world, seed, tile, reach);
+  shadeFoundations(tile, nearby, pixels, material, GRID);
+  for (const entry of nearby) buildingBlockers(blockers, entry, seed, world);
   return { props, blockers: blockersInTile(blockers, tile), footprints };
 }
 
@@ -295,7 +297,7 @@ function build(t, started = performance.now()) {
     fillCoverageGrid(heights, pixels, (index, a, b) => fillRoadMaterial(material, routes, index, a, b),
       (col, row) => sampled[row * STRIDE + col] !== undefined);
   }
-  const sites = siteContent({ x, z, size });
+  const sites = siteContent({ x, z, size }, pixels, material);
   const props = detail({ x, z, size, heights }, sites.props);
   // The tall trees again on their own, for drawing far beyond the object distance.
   const farTrees = treeRecords(props);

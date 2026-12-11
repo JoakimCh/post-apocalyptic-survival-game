@@ -2,8 +2,8 @@ import { bridgePoint, throughTruss } from '../shared/bridge-structures.js?v=road
 import { railPose, RAIL_BED_HALF_WIDTH, RAIL_GAUGE } from '../shared/railway-layout.js?v=roadside-24';
 import { stationBoxes, stationSignPose } from '../shared/railway-structures.js?v=roadside-24';
 import { terrainAt } from '../shared/terrain.js?v=roadside-24';
-import { pushBlocker } from './collision.js?v=native-92-props';
-import { paletteColor, pushBox, SIGN_TEXT_MAX, SURFACE, surfaceCode, textSign, wrapYaw } from './prop-record.js?v=native-92-props';
+import { pushBlocker } from './collision.js?v=native-93-weathering';
+import { paletteColor, pushBox, SIGN_TEXT_MAX, SURFACE, surfaceCode, textSign, wrapYaw } from './prop-record.js?v=native-93-weathering';
 
 // The railway as native props: the plan the original plans (shared/railway-plan.js), drawn from
 // boxes. The original's railway-scene.js builds the same parts as ribbons and instanced boxes.
@@ -189,7 +189,9 @@ function bridgeBoxes(plan, span, ground) {
 // A tunnel mouth, as railway-scene.js's portal: posts, wing walls, the lintel, the arch ring and
 // the corners filled to the frame, with a dark mouth just inside.
 function portalBoxes(plan, s, inward) {
-  const at = railPose(plan.points, s);
+  // The height field closes over the track. Project the facing out from the
+  // cut and keep the dark recess just inside its lip, ahead of the hillside.
+  const at = railPose(plan.points, s - inward * 4);
   const boxes = [];
   for (const side of [-1, 1]) {
     boxes.push({ ...position(at, side * 4.25, 2.8), w: 1.05, h: 6.25, d: 1.55, color: PORTAL_COLOR, solid: true },
@@ -213,8 +215,7 @@ function portalBoxes(plan, s, inward) {
       pitch: -Math.atan2(y1 - y0, x1 - x0), w: 2.1, h: 0.58, d: Math.hypot(x1 - x0, y1 - y0) + 0.07,
       color: i % 3 === 0 ? 0xa99778 : PORTAL_COLOR });
   }
-  // Darkness a few metres in, so the mouth reads as a bore rather than as the hill behind it.
-  const deep = railPose(plan.points, s + inward * 6);
+  const deep = railPose(plan.points, s - inward * 3.5);
   boxes.push({ ...position(deep, 0, 2.6), w: 7.6, h: 6.4, d: 0.3, color: 0x0d0c0b });
   return boxes;
 }

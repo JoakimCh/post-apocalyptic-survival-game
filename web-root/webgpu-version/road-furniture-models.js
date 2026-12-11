@@ -1,7 +1,7 @@
 import { CHUNK_SIZE, heightAt } from '../shared/terrain.js?v=roadside-24';
 import { guardrailsForChunk, railSpan, RAIL_HEIGHT, RAIL_WIDTH, WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-24';
-import { pushBlocker } from './collision.js?v=native-92-props';
-import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-92-props';
+import { pushBlocker } from './collision.js?v=native-93-weathering';
+import { paletteColor, pushBox, wrapYaw, surfaceCode, SURFACE, VEHICLE } from './prop-record.js?v=native-93-weathering';
 
 // The highways' wrecks and guardrails as native props, placed by the same shared plan as the
 // original's (shared/road-furniture.js, 128 m chunks). A wreck is a handful of boxes after the
@@ -64,14 +64,14 @@ const hash = (x, z) => {
 };
 function wreckParts(style, roll) {
   const parts = [];
-  const add = (x, y, z, w, h, d, color) => parts.push({ x, y, z, w, h, d, color });
+  const add = (x, y, z, w, h, d, color, code) => parts.push({ x, y, z, w, h, d, color, code });
   const paint = fade(PAINT[style], 0.15 + 0.45 * ((roll * 7.13) % 1));
   const cabinLength = [0.83, 1.17, 0.66, 0.80][style];
   const cabinZ = style >= 2 ? -0.45 : 0.12;
   const caved = roll < 0.3 ? 0.13 : 0;
-  add(0, 0.66, 0, 1.74, 0.26, 4.06, paint);
+  add(0, 0.66, 0, 1.74, 0.26, 4.06, paint, VEHICLE.chassis);
   add(0, 0.44, 0, 1.68, 0.2, 3.96, RUST);
-  add(0, 1.03 - caved / 2, cabinZ, 1.3, 0.5 - caved, 1.75 * cabinLength, BLACK);
+  add(0, 1.03 - caved / 2, cabinZ, 1.3, 0.5 - caved, 1.75 * cabinLength, BLACK, VEHICLE.cabin);
   add(0, 1.33 - caved, cabinZ + 0.13, 1.24, 0.09, 1.40 * cabinLength, paint);
   if (style === 2) for (const side of [-1, 1]) add(side * 0.77, 0.98, 1.26, 0.12, 0.21, 1.52, paint);
   if (style === 3) add(0, 1.16, 0.93, 1.64, 0.69, 2.08, paint);
@@ -81,7 +81,7 @@ function wreckParts(style, roll) {
   const lost = roll > 0.7 ? (roll > 0.85 ? 1 : -1) : 0;
   for (const side of [-1, 1]) {
     add(side * 0.62, 0.67, -2.07, 0.34, 0.13, 0.05, METAL);
-    for (const z of [-1.33, 1.33]) if (!(z < 0 && side === lost)) add(side * 0.84, 0.35, z, 0.23, 0.7, 0.7, RUBBER);
+    for (const z of [-1.33, 1.33]) if (!(z < 0 && side === lost)) add(side * 0.84, 0.35, z, 0.23, 0.7, 0.7, RUBBER, VEHICLE.tyre);
   }
   return { parts, pitch: lost ? -0.075 : 0 };
 }
@@ -99,7 +99,8 @@ function wreckBoxes(out, wreck, y) {
     const lx = part.x * sx;
     // Three.js yaw: local x turns onto (cos, -sin), local z onto (sin, cos).
     pushBox(out, { x: wreck.x + lx * cos + lz * sin, y: y + ly - part.h * sy / 2, z: wreck.z - lx * sin + lz * cos,
-      width: part.w * sx, height: part.h * sy, length: part.d * sz, yaw: nativeYaw(wreck.yaw), color: part.color, a: pitch });
+      width: part.w * sx, height: part.h * sy, length: part.d * sz, yaw: nativeYaw(wreck.yaw), color: part.color, a: pitch,
+      code: part.code });
   }
 }
 
@@ -116,7 +117,7 @@ export function roadFurnitureProps(out, tile, seed, world, clear) {
       if (!inside(tile, span.x, span.z) || !clear(rail.a.x, rail.a.z) || !clear(rail.b.x, rail.b.z)) continue;
       const yaw = nativeYaw(span.yaw);
       pushBox(out, { x: span.x, y: span.y - RAIL_HEIGHT / 2, z: span.z, width: RAIL_WIDTH, height: RAIL_HEIGHT,
-        length: span.length + 0.055, yaw, color: RAIL, a: span.pitch });
+        length: span.length + 0.055, yaw, color: RAIL, a: span.pitch, code: surfaceCode(SURFACE.BOX, 'guardrail') });
       pushBox(out, { x: rail.a.x, y: rail.a.y - 0.19, z: rail.a.z, width: 0.15, height: 1.04, length: 0.18, yaw, color: METAL });
     }
   });
