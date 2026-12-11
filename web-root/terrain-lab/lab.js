@@ -1,14 +1,14 @@
-import { createRenderer, cameraBasis, FOCAL } from '../webgpu-version/renderer.js?v=native-89-lab';
-import { TerrainStream } from '../webgpu-version/stream.js?v=native-89-lab';
-import { HorizonStream } from '../webgpu-version/horizon.js?v=native-89-lab';
-import { TerrainMorph } from '../webgpu-version/terrain-morph.js?v=native-89-lab';
-import { loadWorldPlan } from '../webgpu-version/railway.js?v=native-89-lab';
-import { PLANNERS } from '../webgpu-version/terrain-planners.js?v=native-89-lab';
-import { terrainLodRange, sampleHeight } from '../webgpu-version/tiles.js?v=native-89-lab';
-import { FLIGHT_REFERENCE_SEED } from '../webgpu-version/flight-route.js?v=native-89-lab';
-import { ROUTES } from './routes.js?v=native-89-lab';
-import { createGpuTerrain, GpuHorizonStream } from '../webgpu-version/gpu-terrain.js?v=native-89-lab';
-import { RefinementMotion } from '../webgpu-version/refinement-motion.js?v=native-89-lab';
+import { createRenderer, cameraBasis, FOCAL } from '../webgpu-version/renderer.js?v=native-92-lab';
+import { TerrainStream } from '../webgpu-version/stream.js?v=native-92-lab';
+import { HorizonStream } from '../webgpu-version/horizon.js?v=native-92-lab';
+import { TerrainMorph } from '../webgpu-version/terrain-morph.js?v=native-92-lab';
+import { loadWorldPlan } from '../webgpu-version/railway.js?v=native-92-lab';
+import { PLANNERS } from '../webgpu-version/terrain-planners.js?v=native-92-lab';
+import { terrainLodRange, sampleHeight } from '../webgpu-version/tiles.js?v=native-92-lab';
+import { FLIGHT_REFERENCE_SEED } from '../webgpu-version/flight-route.js?v=native-92-lab';
+import { ROUTES } from './routes.js?v=native-92-lab';
+import { createGpuTerrain, GpuHorizonStream } from '../webgpu-version/gpu-terrain.js?v=native-92-lab';
+import { RefinementMotion } from '../webgpu-version/refinement-motion.js?v=native-92-lab';
 
 // The terrain lab: the native build's terrain, horizon and sky with nothing else, its tile
 // planner and streaming settings in one panel, and flights that measure how detail arrives.
@@ -159,6 +159,8 @@ try {
     stream.stamp = null;
     detailScale = 1;
     lod = lodFor(1);
+    // Speed detail shrinks the bands for requests only: loaded detail keeps drawing (bands).
+    stream.planOptions.keepDistances = lod;
   }
   // Fast flight: the bands shrink with speed (from 120 m/s, down to 60% or 35%), in 5% steps.
   let detailScale = 1;

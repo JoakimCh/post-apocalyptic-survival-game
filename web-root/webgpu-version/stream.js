@@ -1,8 +1,8 @@
-import { BANDS } from './terrain-planners.js?v=native-89-lab';
-import { distanceToTile, LOD_TILE_SIZES, BASE_TILES, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-89-lab';
-import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-89-lab';
-import { RUIN_FLAG } from './prop-meshes.js?v=native-89-lab';
-import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-89-lab';
+import { BANDS } from './terrain-planners.js?v=native-92-lab';
+import { distanceToTile, LOD_TILE_SIZES, BASE_TILES, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-92-lab';
+import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-92-lab';
+import { RUIN_FLAG } from './prop-meshes.js?v=native-92-lab';
+import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-92-lab';
 
 const QUERY_SIZES = [...LOD_TILE_SIZES, ROOT].toSorted((a, b) => a - b);
 
@@ -43,7 +43,7 @@ export class TerrainStream {
     // Open buildings (building-interiors.js) replace their shells' blockers with their parts.
     this.interiors = NO_OPEN;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-89-lab', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-92-lab', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {

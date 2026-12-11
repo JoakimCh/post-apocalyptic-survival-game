@@ -1,4 +1,4 @@
-import { riverRibbon } from './river-ribbon.js?v=native-89-lab';
+import { riverRibbon } from './river-ribbon.js?v=native-92-lab';
 
 self.onmessage = ({ data: seed }) => {
   const vertices = riverRibbon(seed);

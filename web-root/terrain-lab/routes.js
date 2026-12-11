@@ -1,4 +1,4 @@
-import { RIVER_VALLEY_FLIGHT, headingYaw } from '../webgpu-version/flight-route.js?v=native-89-lab';
+import { RIVER_VALLEY_FLIGHT, headingYaw } from '../webgpu-version/flight-route.js?v=native-92-lab';
 
 // Camera routes for the terrain lab, on the reference seed (20261201). Each samples a pose for a
 // progress from 0 to 1. A pose with `clearance` instead of `y` keeps that height above the ground.

@@ -1,4 +1,4 @@
-import { coverBits, distanceToTile, FULL_COVER, makePlan, MAX_TILES, BASE_TILES, MIN_TILE, ROOT, roots, terrainCapacity, tile } from './tiles.js?v=native-89-lab';
+import { coverBits, distanceToTile, FULL_COVER, makePlan, MAX_TILES, BASE_TILES, MIN_TILE, ROOT, roots, terrainCapacity, tile } from './tiles.js?v=native-92-lab';
 
 // Ways to choose which terrain tiles to draw (the terrain lab swaps them; the game uses `bands`).
 // Each planner gives `plan(view, distance, lodDistances, available, options)`, returning the same
