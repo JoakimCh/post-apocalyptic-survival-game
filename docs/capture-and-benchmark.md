@@ -35,6 +35,10 @@ The run writes one PNG per build and view, `grid.png` with one column per build,
 ## Things to know
 
 - On the tablet: one Chrome tab only (extra tabs cost frames), screen awake and unlocked (the tool wakes it), no cool-downs needed. Read FPS only from settled views (`--wait` longer if needed) and alternate build order.
+- With `--suite`, also pass `--views` (e.g. `--views sky-noon --no-shots`), or the tool shoots every view first.
+- The first measured run in a page load starts 3–10 s slower and waits on more tiles: warm up, or don't put the baseline first. Run twice with the build order reversed, and note the commit each branch resolved to (branches can move between runs).
+- The tablet's 60 Hz vsync holds frame p95 near 17.3 ms even when main-thread work halves: compare stream update p95 or the frame trace's CPU time (`--profile`), not FPS alone.
+- No screen recordings: Joakim tests himself. Report numbers, plus a still only if something looks broken.
 - Raw Playwright pages of the native build draw white headless; use this tool for shots. `window.nativeDebug` exposes `survival`, `shooting` and `view` for scripts, but aim with mouse moves: view writes are undone each frame.
 - Headless Chromium renders WebGPU in software (SwiftShader). Its shots are right, but its frame rates only show that a run completed. Use `--device tablet` for numbers.
 - Headless WebGPU never presents a canvas, so the tool injects `tools/webgpu-readback.js`, which renders into an offscreen texture and reads it back. That needs the page's `gpuFence=on` option, which the tool adds. Builds older than the GPU fence (before 2026-12-10) can't be captured headless; we only compare the current build with newer ones and with the original game.
