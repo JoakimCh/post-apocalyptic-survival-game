@@ -145,7 +145,7 @@ try {
     detailScale = 1;
     lod = lodFor(1);
   }
-  // Fast flight: the bands shrink with speed (from 120 m/s, down to 35%), in 5% steps.
+  // Fast flight: the bands shrink with speed (from 120 m/s, down to 60% or 35%), in 5% steps.
   let detailScale = 1;
   const lodFor = scale => terrainLodRange(Math.round(current.lodNear * scale),
     Math.round(Math.max(current.lodNear, current.lodFar) * scale), current.lodSteps);
@@ -202,8 +202,8 @@ try {
     }
     lastX = view.x;
     lastZ = view.z;
-    if (current.speedDetail === 'on') {
-      const scale = Math.max(0.35, Math.min(1, Math.round(120 / Math.max(speed, 1) * 20) / 20));
+    if (current.speedDetail !== 'off') {
+      const scale = Math.max(current.speedDetail === 'some' ? 0.6 : 0.35, Math.min(1, Math.round(120 / Math.max(speed, 1) * 20) / 20));
       if (scale !== detailScale) {
         detailScale = scale;
         lod = lodFor(scale);
@@ -296,7 +296,7 @@ try {
 
   const settingsSummary = s => {
     const extras = [s.morph !== 'off' && `morph ${s.morph}`, s.uploads !== '4' && `uploads ${s.uploads}`,
-      s.priority !== 'auto' && s.priority, s.eager === 'on' && 'eager', s.speedDetail === 'on' && 'speed detail', s.workers !== 3 && `${s.workers} workers`].filter(Boolean).join(', ');
+      s.priority !== 'auto' && s.priority, s.eager === 'on' && 'eager', s.speedDetail !== 'off' && `speed detail ${s.speedDetail}`, s.workers !== 3 && `${s.workers} workers`].filter(Boolean).join(', ');
     const base = s.planner === 'grid' ? `grid ${s.swap === 'tile' ? 'per tile' : 'siblings'} fine ${s.lodNear} m`
       : `bands ${s.lodNear}/${s.lodFar} m`;
     return { setup: extras ? `${base} (${extras})` : base };
