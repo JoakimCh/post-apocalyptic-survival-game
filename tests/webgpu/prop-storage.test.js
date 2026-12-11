@@ -49,3 +49,29 @@ test('pressure evicts inactive pages and leaves the visible-count cap unchanged'
   assert.equal(selectPropTiles(many, 1e9).count, PROP_LIMIT);
   assert.ok(selected.selected.at(-1).count < 129);
 });
+
+test('staging tracks the actual tile budget, even below the combined prop limit', () => {
+  const a = tile(1, 10000);
+  const b = tile(2, 9000);
+  const c = tile(3, 1);
+  const counts = new Map([[a, 10000], [b, TILE_PROP_LIMIT - 10000]]);
+  // Changes behind the cutoff do not need an upload.
+  assert.equal(selectPropTiles([a, b, c], 0, counts), null);
+  const next = selectPropTiles([b, a, c], 0, counts);
+  assert.deepEqual(next.selected.map(({ tile, count }) => [tile.layer, count]),
+    [[2, 9000], [1, TILE_PROP_LIMIT - 9000]]);
+  const open = tile(0, 250);
+  const withInterior = selectPropTiles([open, a, b], 250, counts);
+  assert.equal(withInterior.count, TILE_PROP_LIMIT + 250);
+  assert.equal(withInterior.selected.at(-1).count, TILE_PROP_LIMIT - 10000);
+});
+
+test('staging ignores harmless reordering but notices removal or reuse of a layer', () => {
+  const a = tile(1, 8);
+  const b = tile(2, 4);
+  const counts = new Map([[a, 8], [b, 4]]);
+  assert.equal(selectPropTiles([b, a], 0, counts), null);
+  assert.equal(selectPropTiles([a], 0, counts).count, 8);
+  assert.equal(selectPropTiles([a, tile(2, 4)], 0, counts).count, 12);
+  assert.equal(selectPropTiles([], 0, counts).count, 0);
+});

@@ -1,7 +1,7 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-91-keep';
-import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-91-keep';
-import { RUIN_FLAG } from './prop-meshes.js?v=native-91-keep';
-import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-91-keep';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-92-props';
+import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-92-props';
+import { RUIN_FLAG } from './prop-meshes.js?v=native-92-props';
+import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-92-props';
 
 const QUERY_SIZES = [...LOD_TILE_SIZES, ROOT].toSorted((a, b) => a - b);
 
@@ -34,7 +34,7 @@ export class TerrainStream {
     // Open buildings (building-interiors.js) replace their shells' blockers with their parts.
     this.interiors = NO_OPEN;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-91-keep', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-92-props', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {

@@ -1,5 +1,5 @@
-import { PROP_LIMIT, TILE_PROP_LIMIT } from './prop-meshes.js?v=native-91-keep';
-import { GPU_RECORD_WORDS, RECORD_WORDS, recordKind } from './prop-record.js?v=native-91-keep';
+import { PROP_LIMIT, TILE_PROP_LIMIT } from './prop-meshes.js?v=native-92-props';
+import { GPU_RECORD_WORDS, RECORD_WORDS, recordKind } from './prop-record.js?v=native-92-props';
 
 export const PROP_PAGE_SIZE = 64;
 // The GPU record is the worker's record plus the owning tile (x, z, size, atlas layer).
@@ -22,9 +22,25 @@ export function packProps(tile, start, count, target, offset = 0) {
 
 // Candidates in order until the budget is spent. The first `reserved` records (the open
 // buildings) come on top of the tiles' own TILE_PROP_LIMIT.
-export function selectPropTiles(candidates, reserved = 0) {
+// Pass the last selection to avoid allocating records or uploading pages on a hit.
+// Tile objects are immutable for their lifetime. Order matters only when it changes
+// which records fit, including the partial tile at the cutoff.
+export function selectPropTiles(candidates, reserved = 0, previous = null) {
   const limit = Math.min(PROP_LIMIT, TILE_PROP_LIMIT + reserved);
   let remaining = limit;
+  if (previous) {
+    let matched = 0;
+    for (const tile of candidates) {
+      const count = Math.min(remaining, tile.props.length / WORKER_WORDS);
+      if (!count) continue;
+      if (previous.get(tile) !== count) break;
+      matched++;
+      remaining -= count;
+      if (!remaining) break;
+    }
+    if (matched === previous.size && (remaining === 0 || matched === candidates.length)) return null;
+    remaining = limit;
+  }
   const selected = [];
   for (const tile of candidates) {
     const count = Math.min(remaining, tile.props.length / WORKER_WORDS);

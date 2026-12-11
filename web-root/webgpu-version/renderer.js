@@ -1,24 +1,25 @@
-import { createRenderTimer } from './render-timer.js?v=native-91-keep';
-import { createGpuFence } from './gpu-fence.js?v=native-91-keep';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-91-keep';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-91-keep';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-91-keep';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-91-keep';
-import { FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-91-keep';
-import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-91-keep';
-import { patternLevels } from './surface-data.js?v=native-91-keep';
+import { createRenderTimer } from './render-timer.js?v=native-92-props';
+import { createGpuFence } from './gpu-fence.js?v=native-92-props';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-92-props';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-92-props';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-92-props';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-92-props';
+import { FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-92-props';
+import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-92-props';
+import { patternLevels } from './surface-data.js?v=native-92-props';
 import { leafCardPixels } from '../shared/plant-shapes.js?v=roadside-24';
-import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-91-keep';
-import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-91-keep';
-import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-91-keep';
-import { MAX_OPEN } from './building-interiors.js?v=native-91-keep';
-import { skyLight } from './sky-light.js?v=native-91-keep';
-import { horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-91-keep';
+import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-92-props';
+import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-92-props';
+import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-92-props';
+import { MAX_OPEN } from './building-interiors.js?v=native-92-props';
+import { skyLight } from './sky-light.js?v=native-92-props';
+import { horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-92-props';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
 const INITIAL_RESIDENT_PAGES = 2 * PROP_LIMIT / PROP_PAGE_SIZE;
-const DRAW_BYTES = 16;
+// Five words for drawIndexedIndirect in slot zero. Other slots use the first four.
+const DRAW_BYTES = 20;
 // The frame uniform, ending in the centres of up to MAX_OPEN open buildings, two per vec4.
 const OPEN_WORDS = 72;
 const VIEW_WORDS = OPEN_WORDS + MAX_OPEN * 2;
@@ -129,7 +130,12 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   const propPages = makeBuffer(PROP_LIMIT * 8, GPUBufferUsage.STORAGE, 'Active prop pages');
   const visible = makeBuffer(PROP_LIMIT * DRAW_SLOTS * 4, GPUBufferUsage.STORAGE, 'Culled prop buckets');
   const args = makeBuffer(DRAW_SLOTS * DRAW_BYTES, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT, 'Prop indirect draws');
-  const drawTemplate = Uint32Array.from(drawSlots.flatMap(mesh => [mesh.count, 0, mesh.first, 0]));
+  // Six independent quads. Keep face normals and material tags separate across seams.
+  const quadIndices = Uint16Array.from({ length: 36 }, (_, i) =>
+    Math.floor(i / 6) * 4 + [0, 1, 2, 0, 3, 1][i % 6]);
+  const propIndex = makeBuffer(quadIndices.byteLength, GPUBufferUsage.INDEX, 'Prop faces');
+  device.queue.writeBuffer(propIndex, 0, quadIndices);
+  const drawTemplate = Uint32Array.from(drawSlots.flatMap(mesh => [mesh.count, 0, mesh.first, 0, 0]));
   device.queue.writeBuffer(args, 0, drawTemplate);
   const masks = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
   const frameLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: masks, buffer: { type: 'uniform' } }] });
@@ -487,13 +493,17 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   let propBatchCount = 0;
   let usingResident = false;
   let propStorageMode = 'resident';
-  let propStamp;
+  let stagedMode;
+  const lastSelection = {};
+  const stagedCounts = new Map();
+  const candidates = [];
+  const distantTrees = [];
   let visibilityStamp;
   let width = 0;
   let height = 0;
 
   function uploadTile(layer, data, material) {
-    if (residency.release(layer) && usingResident) propStamp = undefined;
+    if (residency.release(layer) && usingResident) stagedMode = undefined;
     growAtlas(layer);
     const origin = [layer % ATLAS_COLUMNS * STRIDE, Math.floor(layer / ATLAS_COLUMNS) * STRIDE];
     device.queue.writeTexture({ texture: samples, origin }, data,
@@ -539,23 +549,42 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   }
 
   function stageProps(shown, camera, objects, mode, open, treeReach = 0) {
+    // Both arrays are replaced when their membership changes. Looking around
+    // in place only needs a new cull, even when the camera pitch changes.
+    const last = lastSelection;
+    if (mode === stagedMode && last.shown === shown && last.open === open
+      && last.x === camera.x && last.z === camera.z && last.objects === objects
+      && last.treeReach === treeReach) return false;
+    last.shown = shown;
+    last.open = open;
+    last.x = camera.x;
+    last.z = camera.z;
+    last.objects = objects;
+    last.treeReach = treeReach;
     // Open buildings come first: they are the nearest records and must never be cut.
-    const near = objects > 0 ? shown.filter(t => t.props.length && (t.size <= 256 || objects > 1024)
-      && distanceToTile(camera.x, camera.z, t) <= objects + 96) : [];
-    // Past them, only the trees, out to the tree distance (nearest first, so a cut drops the farthest).
-    const nearKeys = new Set(near.map(t => t.key));
-    const far = treeReach > 0 ? shown.filter(t => t.farTrees?.length && !nearKeys.has(t.key)
-      && distanceToTile(camera.x, camera.z, t) <= treeReach + 64).map(farSource) : [];
-    const candidates = open.map(openSource).concat(near, far);
-    const keys = candidates.map(t => t.key + ':' + t.layer);
-    const propsInRange = candidates.reduce((count, tile) => count + recordCount(tile.props), 0);
-    // Above the cap, nearest-first order determines which tiles contribute.
-    if (propsInRange <= PROP_LIMIT) keys.sort();
-    const stamp = mode + '/' + keys.join(',');
-    if (stamp === propStamp) return false;
-    propStamp = stamp;
-    const reserved = open.reduce((sum, building) => sum + recordCount(building.props), 0);
-    const { selected, count } = selectPropTiles(candidates, reserved);
+    candidates.length = distantTrees.length = 0;
+    let reserved = 0;
+    for (const building of open) {
+      candidates.push(openSource(building));
+      reserved += recordCount(building.props);
+    }
+    // The plan is nearest first. Preserve that order within each group, with
+    // tree-only pages last so they never crowd out nearby objects.
+    for (const tile of shown) {
+      const near = objects > 0 && tile.props.length && (tile.size <= 256 || objects > 1024);
+      const far = treeReach > 0 && tile.farTrees?.length;
+      if (!near && !far) continue;
+      const distance = distanceToTile(camera.x, camera.z, tile);
+      if (near && distance <= objects + 96) candidates.push(tile);
+      else if (far && distance <= treeReach + 64) distantTrees.push(farSource(tile));
+    }
+    for (const source of distantTrees) candidates.push(source);
+    const selection = selectPropTiles(candidates, reserved, mode === stagedMode ? stagedCounts : null);
+    if (!selection) return false;
+    const { selected, count } = selection;
+    stagedMode = mode;
+    stagedCounts.clear();
+    for (const entry of selected) stagedCounts.set(entry.tile, entry.count);
     propCount = count;
     propTypes = 0;
     propBatchCount = 0;
@@ -605,6 +634,58 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     }
     device.queue.writeTexture({ texture: backdrop.texture }, samples,
       { bytesPerRow: stride * 16 }, [stride, stride, 1]);
+  }
+
+  // The culler writes fresh counts into args. Record the stable draw sequence once,
+  // rebuilding when the selection of pipelines, resident buffer or atlas changes.
+  let lastBundle;
+  function propBundle(drawGroup, detailed, cast, grass) {
+    if (lastBundle && lastBundle.drawGroup === drawGroup && lastBundle.terrainGroup === terrainGroup
+      && lastBundle.types === propTypes && lastBundle.detailed === detailed
+      && lastBundle.cast === cast && lastBundle.grass === grass) return lastBundle;
+    const bundle = device.createRenderBundleEncoder({
+      colorFormats: [format], depthStencilFormat: depth.format, label: 'World props',
+    });
+    bundle.setBindGroup(0, frameGroup);
+    bundle.setBindGroup(1, drawGroup);
+    let propDraws = 0;
+    if (cast) {
+      bundle.setPipeline(shadowPipeline);
+      bundle.setBindGroup(2, terrainGroup);
+      bundle.drawIndirect(args, SHADOW_BUCKET * DRAW_BYTES);
+      propDraws++;
+    }
+    bundle.setPipeline(propPipeline);
+    bundle.setIndexBuffer(propIndex, 'uint16');
+    bundle.drawIndexedIndirect(args, 0);
+    propDraws++;
+    if (detailed) {
+      bundle.setPipeline(meshPipeline);
+      for (let bucket = 1; bucket < IMPOSTOR_BUCKET; bucket++) {
+        if (bucket === PROP.GRASS || (propTypes & (1 << bucketKind(bucket))) === 0) continue;
+        for (let form = 0; form < (meshForms[bucket] ?? 1); form++) {
+          const slot = form * PROP_BUCKETS + bucket;
+          bundle.setBindGroup(2, meshGroup, [slot * MESH_DRAW_STRIDE]);
+          bundle.drawIndirect(args, slot * DRAW_BYTES);
+          propDraws++;
+        }
+      }
+      if (propTypes & (1 << PROP.TREE | 1 << PROP.BUSH)) {
+        bundle.setPipeline(impostorPipeline);
+        bundle.drawIndirect(args, IMPOSTOR_BUCKET * DRAW_BYTES);
+        propDraws++;
+      }
+    }
+    if (grass) {
+      bundle.setPipeline(grassPipeline);
+      bundle.setVertexBuffer(0, meshBuffer);
+      bundle.setBindGroup(2, terrainGroup);
+      bundle.drawIndirect(args, PROP.GRASS * DRAW_BYTES);
+      propDraws++;
+    }
+    lastBundle = { drawGroup, terrainGroup, types: propTypes, detailed, cast, grass,
+      commands: [bundle.finish()], draws: propDraws };
+    return lastBundle;
   }
 
   function render(camera, options, plan, seconds, mountainWindow, transitions, timingToken, waitForGpu = false, open = []) {
@@ -686,7 +767,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     const terrainInstancesMs = afterTerrain - afterEdges;
     const encoder = device.createCommandEncoder();
     const nextVisibility = [camera.x, camera.y, camera.z, camera.yaw, camera.pitch,
-      width, height, options.objects, propSettings, propDetail, grassDistance].join('/');
+      width, height, options.objects, propSettings, propDetail, grassDistance, treeReach].join('/');
     if (propCount && (changed || nextVisibility !== visibilityStamp)) {
       visibilityStamp = nextVisibility;
       device.queue.writeBuffer(args, 0, drawTemplate);
@@ -744,41 +825,12 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     let propDraws = 0;
     if (propCount) {
       const drawGroup = usingResident ? residentDrawGroup : packedDrawGroup;
-      if (shadows && inView.length) {
-        pass.setPipeline(shadowPipeline);
-        pass.setBindGroup(1, drawGroup);
-        pass.setBindGroup(2, terrainGroup);
-        pass.drawIndirect(args, SHADOW_BUCKET * DRAW_BYTES);
-        propDraws++;
-      }
-      pass.setPipeline(propPipeline);
-      pass.setBindGroup(1, drawGroup);
-      pass.drawIndirect(args, 0);
-      propDraws++;
-      if (detailed) {
-        pass.setPipeline(meshPipeline);
-        for (let bucket = 1; bucket < IMPOSTOR_BUCKET; bucket++) {
-          if (bucket === PROP.GRASS || (propTypes & (1 << bucketKind(bucket))) === 0) continue;
-          for (let form = 0; form < (meshForms[bucket] ?? 1); form++) {
-            const slot = form * PROP_BUCKETS + bucket;
-            pass.setBindGroup(2, meshGroup, [slot * MESH_DRAW_STRIDE]);
-            pass.drawIndirect(args, slot * DRAW_BYTES);
-            propDraws++;
-          }
-        }
-        if (propTypes & (1 << PROP.TREE | 1 << PROP.BUSH)) {
-          pass.setPipeline(impostorPipeline);
-          pass.drawIndirect(args, IMPOSTOR_BUCKET * DRAW_BYTES);
-          propDraws++;
-        }
-      }
-      if (grassDistance > 0 && (propTypes & (1 << PROP.GRASS)) && inView.length) {
-        pass.setPipeline(grassPipeline);
-        pass.setVertexBuffer(0, meshBuffer);
-        pass.setBindGroup(2, terrainGroup);
-        pass.drawIndirect(args, PROP.GRASS * DRAW_BYTES);
-        propDraws++;
-      }
+      const batch = propBundle(drawGroup, detailed, shadows && inView.length > 0,
+        grassDistance > 0 && Boolean(propTypes & (1 << PROP.GRASS)) && inView.length > 0);
+      pass.executeBundles(batch.commands);
+      // Executing a bundle clears the pass bindings, including the common frame.
+      pass.setBindGroup(0, frameGroup);
+      propDraws += batch.draws;
     }
     if (wildCount) {
       pass.setPipeline(wildPipeline);
@@ -790,7 +842,8 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     if (actorCount) {
       pass.setPipeline(propPipeline);
       pass.setBindGroup(1, actorGroup);
-      pass.draw(meshes[0].count, actorCount, meshes[0].first, 0);
+      pass.setIndexBuffer(propIndex, 'uint16');
+      pass.drawIndexed(meshes[0].count, actorCount);
       propDraws++;
     }
     if (hasHorizon) {

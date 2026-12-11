@@ -1,11 +1,11 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-91-keep';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-91-keep';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-91-keep';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-91-keep';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-91-keep';
-import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-91-keep';
-import { MAX_OPEN } from './building-interiors.js?v=native-91-keep';
-import { buildingShading } from './building-shading.js?v=native-91-keep';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-92-props';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-92-props';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-92-props';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-92-props';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-92-props';
+import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-92-props';
+import { MAX_OPEN } from './building-interiors.js?v=native-92-props';
+import { buildingShading } from './building-shading.js?v=native-92-props';
 import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-24';
 
 // The water layer (water-worker.js): words per vertex, words per waterfall, how many falls and
@@ -630,9 +630,9 @@ const corners = array<vec3f, 8>(
   vec3f(-1,0,-1), vec3f(1,0,-1), vec3f(1,0,1), vec3f(-1,0,1),
   vec3f(-1,1,-1), vec3f(1,1,-1), vec3f(1,1,1), vec3f(-1,1,1)
 );
-const order = array<u32, 36>(
-  0,5,1, 0,4,5, 1,6,2, 1,5,6, 2,7,3, 2,6,7, 3,4,0, 3,7,4,
-  4,6,5, 4,7,6, 0,1,2, 0,2,3
+// Four corners per face, indexed as 012, 031. The bottom starts at corner 2.
+const order = array<u32, 24>(
+  0,5,1,4, 1,6,2,5, 2,7,3,6, 3,4,0,7, 4,6,5,7, 2,0,1,3
 );
 // Face order: -z (a building's front), +x, +z, -x, top, bottom.
 const normals = array<vec3f, 6>(
@@ -672,10 +672,9 @@ fn plantOut(position: vec4f, color: vec3f) -> PropOut {
 }
 // Far branching plants keep their silhouette with three crossed, tapered strips.
 fn branchProxy(p: Prop, vertex: u32, species: u32) -> PropOut {
-  let limb = vertex / 12u;
-  let plane = (vertex % 12u) / 6u;
-  let uv = array<vec2f, 6>(vec2f(-1,0), vec2f(1,0), vec2f(-1,1),
-    vec2f(-1,1), vec2f(1,0), vec2f(1,1))[vertex % 6u];
+  let limb = vertex / 8u;
+  let plane = (vertex % 8u) / 4u;
+  let uv = array<vec2f, 4>(vec2f(1,0), vec2f(-1,1), vec2f(-1,0), vec2f(1,1))[vertex % 4u];
   let feet = array<vec3f, 3>(vec3f(0,0,0), vec3f(0,0.36,0), vec3f(0,0.50,0));
   var tips = array<vec3f, 3>(vec3f(0.15,1,0.05), vec3f(-0.88,0.85,0.13), vec3f(0.77,0.76,0.27));
   var widths = array<vec2f, 3>(vec2f(0.17,0.023), vec2f(0.085,0.019), vec2f(0.07,0.017));
@@ -709,7 +708,7 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
   let turn = rotation(p);
   let xz = turn * (point.xz * p.shape.xy * top);
   let world = p.root.xyz + vec3f(xz.x, point.y * p.root.w * damage, xz.y);
-  let n = normals[vertex / 6u];
+  let n = normals[vertex / 4u];
   let rxz = turn * n.xz;
   let base = select(plantBase(kind(p), rgb(pigment)), rgb(pigment), building);
   return plantOut(project(world), shade(base * (0.80 + point.y * 0.20), vec3f(rxz.x, n.y, rxz.y), world));
@@ -725,7 +724,7 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
     }
     return plantVertex(p, vertex);
   }
-  let face = vertex / 6u;
+  let face = vertex / 4u;
   let point = corners[order[vertex]];
   let half = p.shape.xy;
   let height = p.root.w;
@@ -1096,7 +1095,7 @@ fn groundHeight(xz: vec2f, tile: vec4f) -> f32 {
 
 export const propsCull = camera + propData + /* wgsl */ `
 @group(1) @binding(1) var<storage, read_write> shown: array<u32>;
-struct Draw { vertices: u32, instances: atomic<u32>, firstVertex: u32, firstInstance: u32 }
+struct Draw { vertices: u32, instances: atomic<u32>, firstVertex: u32, firstInstance: u32, indexedFirstInstance: u32 }
 @group(1) @binding(2) var<storage, read_write> draw: array<Draw>;
 @group(1) @binding(3) var<storage, read> propPages: array<vec2u>;
 // The closed shell (facade box and gable prism) of a building that is drawn open.
@@ -1111,7 +1110,6 @@ fn openShell(p: Prop) -> bool {
 }
 fn cullProp(index: u32) {
   let p = props[index];
-  if (openShell(p)) { return; }
   let center = p.root.xyz + vec3f(0, p.root.w * 0.5, 0);
   let rel = center - view.eye.xyz;
   let radius = length(vec3f(p.shape.x, p.root.w * 0.5, p.shape.y));
@@ -1125,6 +1123,8 @@ fn cullProp(index: u32) {
     || abs(dot(rel, view.right.xyz)) > z / view.lens.x + margin
     || abs(dot(rel, view.up.xyz)) > z / view.lens.y + margin
     || radius * view.limits.z < max(z, 1.0) * 0.6) { return; }
+  // Only visible candidates need to check the list of open buildings.
+  if (openShell(p)) { return; }
   let settings = u32(view.limits.w);
   let species = kind(p);
   if (species == ${PROP.GRASS}u) {
