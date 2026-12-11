@@ -1,19 +1,19 @@
-import { createRenderTimer } from './render-timer.js?v=native-85-ui';
-import { createGpuFence } from './gpu-fence.js?v=native-85-ui';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-85-ui';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-85-ui';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-85-ui';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-85-ui';
-import { FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-85-ui';
-import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-85-ui';
-import { patternLevels } from './surface-data.js?v=native-85-ui';
+import { createRenderTimer } from './render-timer.js?v=native-86-horizon';
+import { createGpuFence } from './gpu-fence.js?v=native-86-horizon';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-86-horizon';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-86-horizon';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-86-horizon';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-86-horizon';
+import { FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-86-horizon';
+import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-86-horizon';
+import { patternLevels } from './surface-data.js?v=native-86-horizon';
 import { leafCardPixels } from '../shared/plant-shapes.js?v=roadside-24';
-import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-85-ui';
-import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-85-ui';
-import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-85-ui';
-import { MAX_OPEN } from './building-interiors.js?v=native-85-ui';
-import { skyLight } from './sky-light.js?v=native-85-ui';
-import { HORIZON_STRIDE, horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-85-ui';
+import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-86-horizon';
+import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-86-horizon';
+import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-86-horizon';
+import { MAX_OPEN } from './building-interiors.js?v=native-86-horizon';
+import { skyLight } from './sky-light.js?v=native-86-horizon';
+import { horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-86-horizon';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -585,22 +585,26 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   }
 
   let backdrop;
-  function uploadHorizon(samples) {
-    if (!backdrop) {
+  // `stride`: vertices per side of this window (Graphics → Horizon detail).
+  function uploadHorizon(samples, stride) {
+    if (backdrop?.stride !== stride) {
+      backdrop?.texture.destroy();
+      backdrop?.index.destroy();
+      backdrop = null;
       const texture = device.createTexture({
-        size: [HORIZON_STRIDE, HORIZON_STRIDE], format: 'rgba32uint',
+        size: [stride, stride], format: 'rgba32uint',
         usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING, label: 'Mountain heights, palette and normals',
       });
-      const indices = horizonIndices();
+      const indices = horizonIndices(stride);
       const index = makeBuffer(indices.byteLength, GPUBufferUsage.INDEX, 'Mountain topology');
       device.queue.writeBuffer(index, 0, indices);
       const group = device.createBindGroup({
         layout: horizonLayout, entries: [{ binding: 0, resource: texture.createView() }],
       });
-      backdrop = { texture, index, group, count: indices.length };
+      backdrop = { texture, index, group, count: indices.length, stride };
     }
     device.queue.writeTexture({ texture: backdrop.texture }, samples,
-      { bytesPerRow: HORIZON_STRIDE * 16 }, [HORIZON_STRIDE, HORIZON_STRIDE, 1]);
+      { bytesPerRow: stride * 16 }, [stride, stride, 1]);
   }
 
   function render(camera, options, plan, seconds, mountainWindow, transitions, timingToken, waitForGpu = false, open = []) {

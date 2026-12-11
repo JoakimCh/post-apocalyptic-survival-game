@@ -1,11 +1,11 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-85-ui';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-85-ui';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-85-ui';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-85-ui';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-85-ui';
-import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-85-ui';
-import { MAX_OPEN } from './building-interiors.js?v=native-85-ui';
-import { buildingShading } from './building-shading.js?v=native-85-ui';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-86-horizon';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-86-horizon';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-86-horizon';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-86-horizon';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-86-horizon';
+import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-86-horizon';
+import { MAX_OPEN } from './building-interiors.js?v=native-86-horizon';
+import { buildingShading } from './building-shading.js?v=native-86-horizon';
 import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-24';
 
 // The water layer (water-worker.js): words per vertex, words per waterfall, how many falls and

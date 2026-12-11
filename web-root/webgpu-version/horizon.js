@@ -1,6 +1,9 @@
-// 96 cells each way from the centre (72 until 2026-12-11): finer distant ridges.
-const HALF_CELLS = 96;
-export const HORIZON_STRIDE = HALF_CELLS * 2 + 1;
+// Cells each way from the centre, by Graphics → Horizon detail. Fine (96) costs the tablet about
+// 3 FPS where the horizon fills the view, so Normal keeps 72.
+export const HORIZON_CELLS = Object.freeze({ normal: 72, fine: 96 });
+export const horizonStride = (detail = 'fine') => (HORIZON_CELLS[detail] ?? HORIZON_CELLS.normal) * 2 + 1;
+// The finest grid's vertices per side (the most a window holds).
+export const HORIZON_STRIDE = horizonStride('fine');
 export const LOWLAND_LIFT_START = 0.18;
 
 export function horizonSampleHeight(center, left, right, upland, preserveLowlands) {
@@ -12,16 +15,16 @@ export function horizonSampleHeight(center, left, right, upland, preserveLowland
 }
 
 export function horizonWindowUniforms(window) {
-  return [window.left, window.top, window.step, HORIZON_STRIDE];
+  return [window.left, window.top, window.step, window.stride];
 }
 
-export function horizonIndices() {
-  const indices = new Uint16Array((HORIZON_STRIDE - 1) ** 2 * 6);
+export function horizonIndices(stride = HORIZON_STRIDE) {
+  const indices = new Uint16Array((stride - 1) ** 2 * 6);
   let offset = 0;
-  for (let row = 0; row < HORIZON_STRIDE - 1; row++) {
-    for (let col = 0; col < HORIZON_STRIDE - 1; col++) {
-      const a = row * HORIZON_STRIDE + col;
-      const b = a + HORIZON_STRIDE;
+  for (let row = 0; row < stride - 1; row++) {
+    for (let col = 0; col < stride - 1; col++) {
+      const a = row * stride + col;
+      const b = a + stride;
       indices.set([a, b, a + 1, a + 1, b, b + 1], offset);
       offset += 6;
     }
@@ -38,21 +41,24 @@ export class HorizonStream {
     this.upload = upload;
   }
 
-  update(camera, distance, hasGround) {
+  // `detail`: 'normal' or 'fine' (HORIZON_CELLS).
+  update(camera, distance, hasGround, detail = 'fine') {
     if (!distance) {
       this.worker?.terminate();
       this.worker = this.pending = null;
       this.failed = false;
       return null;
     }
-    // The window spans 1.15× the distance each way (16 km: 192 m cells).
-    const step = Math.ceil(distance * 1.152 / HALF_CELLS);
+    // The window spans 1.15× the distance each way (16 km: 192 m cells fine, 256 m normal).
+    const stride = horizonStride(detail);
+    const cells = (stride - 1) / 2;
+    const step = Math.ceil(distance * 1.152 / cells);
     const anchor = step * 8;
-    const half = HALF_CELLS * step;
+    const half = cells * step;
     const x = Math.round(camera.x / anchor) * anchor;
     const z = Math.round(camera.z / anchor) * anchor;
     const resident = this.resident;
-    if (hasGround && !this.failed && !this.pending && (resident?.x !== x || resident?.z !== z || resident.distance !== distance)) {
+    if (hasGround && !this.failed && !this.pending && (resident?.x !== x || resident?.z !== z || resident.distance !== distance || resident.stride !== stride)) {
       const fail = error => {
         console.warn('Mountain horizon could not be generated', error);
         this.worker?.terminate();
@@ -61,16 +67,16 @@ export class HorizonStream {
       };
       try {
         if (!this.worker) {
-          const worker = new Worker(new URL('./horizon-worker.js?v=native-85-ui', import.meta.url), { type: 'module' });
+          const worker = new Worker(new URL('./horizon-worker.js?v=native-86-horizon', import.meta.url), { type: 'module' });
           this.worker = worker;
           worker.onmessage = ({ data }) => {
             this.resident = this.pending;
-            this.upload(data.samples);
+            this.upload(data.samples, this.resident.stride);
             this.pending = null;
           };
           worker.onerror = fail;
         }
-        this.pending = { x, z, left: x - half, top: z - half, step, distance, margin: half - distance };
+        this.pending = { x, z, left: x - half, top: z - half, step, stride, distance, margin: half - distance };
         this.worker.postMessage({ ...this.pending, seed: this.seed, preserveLowlands: this.preserveLowlands, world: this.world });
         this.world = null;
       } catch (error) {

@@ -1,20 +1,22 @@
 import { createHorizonGrid } from '../shared/horizon-grid.js?v=roadside-24';
 import { groundColor, heightAt, terrainAt } from '../shared/terrain.js?v=roadside-24';
 import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-24';
-import { HORIZON_STRIDE, LOWLAND_LIFT_START, horizonSampleHeight } from './horizon.js?v=native-85-ui';
-import { packUnitNormal } from './tiles.js?v=native-85-ui';
+import { LOWLAND_LIFT_START, horizonSampleHeight } from './horizon.js?v=native-86-horizon';
+import { packUnitNormal } from './tiles.js?v=native-86-horizon';
 
-import { packSurfaceColor, WATER_SURFACE_COLOR } from './surface-data.js?v=native-85-ui';
+import { packSurfaceColor, WATER_SURFACE_COLOR } from './surface-data.js?v=native-86-horizon';
 
 let fill;
 let world;
 let previousStep;
-self.onmessage = ({ data: { left, top, seed, step, preserveLowlands, world: planned } }) => {
-  if (step !== previousStep) {
+let previousStride;
+self.onmessage = ({ data: { left, top, seed, step, stride, preserveLowlands, world: planned } }) => {
+  if (step !== previousStep || stride !== previousStride) {
     previousStep = step;
+    previousStride = stride;
     world ??= planned ?? createWorldDefinition(seed);
     const reach = step * 0.35;
-    fill = createHorizonGrid(HORIZON_STRIDE, (px, pz) => {
+    fill = createHorizonGrid(stride, (px, pz) => {
       // Favor nearby high points so the coarse grid retains recognizable ridgelines.
       const terrain = terrainAt(px, pz, seed, world);
       if (preserveLowlands && terrain.upland <= LOWLAND_LIFT_START) return terrain;
@@ -28,7 +30,7 @@ self.onmessage = ({ data: { left, top, seed, step, preserveLowlands, world: plan
       else groundColor(x, z, seed, terrain, ny, out, offset, nx, nz);
     });
   }
-  const count = HORIZON_STRIDE ** 2;
+  const count = stride ** 2;
   const samples = new Uint32Array(count * 4);
   const heights = new Float32Array(samples.buffer);
   fill(left, top, (i, h) => { heights[i * 4] = h; }, (i, nx, _ny, nz) => {
