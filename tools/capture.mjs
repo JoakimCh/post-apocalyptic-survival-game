@@ -337,7 +337,7 @@ async function runSuite(port) {
     await ensureVisible(page);
     result = await page.evaluate(() => window.benchmarkSuiteResult ?? null);
     if (!result && Date.now() - started > 45_000
-      && !(await page.evaluate(() => document.querySelector('dialog')?.open))) break;
+      && !(await page.evaluate(() => (document.querySelector('#result') ?? document.querySelector('dialog'))?.open))) break;
   }
   await page.close();
   return { summary: result?.summary ?? 'no suite (older build or stopped)', reports: result?.reports, errors };
