@@ -29,4 +29,8 @@ export const ROUTES = Object.freeze({
   // From the valley floor up to 700 m while moving west: the near detail falls away below.
   climb: straight('Climb out of the valley', { x: 3560, z: 1856 }, { x: 2400, z: 1800 }, 12,
     p => ({ clearance: lerp(15, 700, p * p), pitch: lerp(-0.05, -0.35, p) })),
+  // A jet at about 1200 km/h, 60 m over the ground ahead, north to south across the mountains and
+  // over the highway at x 2208 z 1690: 11.4 km in 34 s. Tests how fast detail keeps up.
+  jet: straight('Jet over the mountains', { x: 2210, z: -4000 }, { x: 2210, z: 7400 }, 34,
+    () => ({ clearance: 60, lookAhead: 600, pitch: -0.12 })),
 });

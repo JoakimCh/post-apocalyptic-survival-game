@@ -158,10 +158,17 @@ try {
     view.pitch = pose.pitch;
     if (pose.y !== undefined) view.y = pose.y;
     else {
-      const floor = ground(view.x, view.z);
+      // Fast routes look ahead and clear the highest ground on the way, as a pilot would.
+      let floor = ground(view.x, view.z);
+      const ahead = pose.lookAhead ?? 0;
+      for (let d = 50; d <= ahead; d += 50) {
+        const h = ground(view.x - Math.sin(view.yaw) * d, view.z - Math.cos(view.yaw) * d);
+        if (h !== null) floor = Math.max(floor ?? h, h);
+      }
       if (floor !== null) {
         const target = floor + pose.clearance;
-        view.y = dt === null ? target : view.y + (target - view.y) * Math.min(1, dt * 6);
+        const rate = target > view.y ? 6 : ahead ? 1.5 : 6;
+        view.y = dt === null ? target : view.y + (target - view.y) * Math.min(1, dt * rate);
       }
     }
   }
