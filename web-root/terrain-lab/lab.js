@@ -349,6 +349,13 @@ try {
     });
     const base = settings();
     const reports = [];
+    // One unmeasured flight first: the first flight of a page pays for shader compiles and
+    // starting workers (tablet runs, 2026-12-11), which made whichever setup went first look slow.
+    if (params.get('warmup') !== '0' && routes.length) {
+      applySetup({ ...base, swap: 'tile', morph: 'off', uploads: '4', priority: 'auto', eager: 'off', speedDetail: 'off', ...setups[0] });
+      configure();
+      await fly(routes[0]);
+    }
     for (const key of routes) {
       for (const setup of setups) {
         applySetup({ ...base, swap: 'tile', morph: 'off', uploads: '4', priority: 'auto', eager: 'off', speedDetail: 'off', ...setup });
