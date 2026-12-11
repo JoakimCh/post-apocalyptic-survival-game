@@ -47,8 +47,12 @@ const size = (args.size ?? '1072x456').split('x').map(Number);
 const waitSeconds = Number(args.wait ?? 20);
 const out = resolve(args.out ?? join('captures', new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)));
 const presets = JSON.parse(readFileSync(join(repo, 'tools/capture-views.json'), 'utf8'));
-const views = selectViews(args.views ?? 'all');
+const views = selectViews(args.views ?? (args.lab ? '' : 'all'));
 const suite = args.suite;
+// --lab 'bench=river,low&setups=bands;grid': the terrain lab's flights (web-root/terrain-lab).
+const lab = args.lab;
+// Pages drawn with WebGPU: headless they need the GPU fence and the readback.
+const webgpuPage = page => page === 'webgpu-version' || page === 'terrain-lab';
 // Seconds of CPU profile per view; the flag alone means 10.
 const cpuSeconds = args['cpu-profile'] ? (args['cpu-profile'] === '1' ? 10 : Number(args['cpu-profile'])) : 0;
 const tablet = args.device === 'tablet';
@@ -98,7 +102,7 @@ function parseArgs(list) {
 }
 
 function selectViews(choice) {
-  const names = choice === 'all' ? Object.keys(presets.views) : choice.split(',');
+  const names = choice === 'all' ? Object.keys(presets.views) : choice.split(',').filter(Boolean);
   return names.map(entry => {
     const split = entry.indexOf('=');
     // `name=query` is a raw view; anything else names a preset.
@@ -204,7 +208,7 @@ async function launch(view) {
     }
     return remoteBrowser;
   }
-  return chromium.launch({ args: view?.page !== 'webgpu-version'
+  return chromium.launch({ args: !webgpuPage(view?.page)
     ? ['--use-angle=swiftshader', '--ignore-gpu-blocklist']
     : ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'] });
 }
@@ -237,7 +241,7 @@ async function openPage(port, view, errors) {
   // --set overrides query keys of the native build's views and suites, e.g. --set distance=3072&objects=512.
   // Native views hold their hour: the game clock otherwise runs (a minute of waiting is an hour).
   const native = view.page === 'webgpu-version' ? withSettings(/(^|&)paused=/.test(view.query) ? view.query : `${view.query}&paused=1`) : view.query;
-  const query = view.page === 'webgpu-version' && !remote ? `${native}&gpuFence=on`
+  const query = webgpuPage(view.page) && !remote ? `${native}&gpuFence=on`
     : view.page === 'original-version' && args.cast !== '1' ? `${view.query}&cast=0` : native;
   // Workers and streaming keep the network busy, so do not wait for `load`.
   if (!remote) page.once('close', () => browser.close());
@@ -269,21 +273,21 @@ async function settle(page, view) {
   const started = Date.now();
   const deadline = started + waitSeconds * 1000;
   await page.waitForTimeout(3000);
-  if (view.page !== 'webgpu-version') {
+  if (!webgpuPage(view.page)) {
     await page.waitForTimeout(Math.max(0, deadline - Date.now()));
     return null;
   }
   while (Date.now() < deadline) {
     await ensureVisible(page);
     const hud = await hudLine(page);
-    if (hud.includes('FPS') && !/loading|refining|paused/.test(hud)) return (Date.now() - started) / 1000;
+    if (hud.includes('FPS') && !/loading|refining|paused|Stopped/.test(hud)) return (Date.now() - started) / 1000;
     await page.waitForTimeout(1000);
   }
   return null;
 }
 
 async function shoot(page, view, file) {
-  if (view.page === 'webgpu-version' && !remote) {
+  if (webgpuPage(view.page) && !remote) {
     const data = await Promise.race([page.evaluate(() => window.captureFrame()),
       new Promise(done => setTimeout(() => done('error:no frame within 20 s'), 20000))]);
     if (data.startsWith('error')) throw new Error(data);
@@ -322,6 +326,23 @@ function withSettings(query) {
   const params = new URLSearchParams(query);
   for (const [key, value] of new URLSearchParams(args.set)) params.set(key, value);
   return params.toString();
+}
+
+// The terrain lab's scripted flights in one page load (window.terrainLabResult).
+async function runLab(port) {
+  const errors = [];
+  const view = { name: 'lab', suite: `lab ${lab}`, page: 'terrain-lab', query: lab };
+  const page = await openPage(port, view, errors);
+  const deadline = Date.now() + 40 * 60_000;
+  let result = null;
+  while (!result && Date.now() < deadline && !errors.length) {
+    await page.waitForTimeout(5000);
+    await ensureVisible(page);
+    result = await page.evaluate(() => window.terrainLabResult ?? null);
+    if (!result && /Stopped/.test(await hudLine(page))) errors.push(await hudLine(page));
+  }
+  await page.close();
+  return { reports: result?.reports ?? [], errors };
 }
 
 async function runSuite(port) {
@@ -443,12 +464,22 @@ try {
         const startup = view.page === 'webgpu-version' && !moved ? await page?.evaluate(() => window.captureStartup).catch(() => null) : null;
         const steps = startup ? `; page: modules ${startup.modules?.toFixed(1)}, renderer ${startup.renderer?.toFixed(1)}, railway ${startup.railway?.toFixed(1)}, world ${startup.world?.toFixed(1) ?? '-'} s` : '';
         const stages = timeline ? ` (covered ${timeline.covered?.toFixed(0) ?? '-'}, refined ${timeline.refined?.toFixed(0) ?? '-'}, horizon ${timeline.horizon?.toFixed(0) ?? '-'} s; up to ${timeline.peakRefinements} queued; ${timeline.tiles ?? 0} tiles, ${timeline.meanBuild ?? '-'} ms build, ${timeline.meanRoundTrip ?? '-'} ms round trip each${steps})` : '';
-        const settling = view.page !== 'webgpu-version' ? '' : (settled === null ? `not settled in ${waitSeconds} s` : `settled in ${settled.toFixed(0)} s`) + stages;
+        const settling = !webgpuPage(view.page) ? '' : (settled === null ? `not settled in ${waitSeconds} s` : `settled in ${settled.toFixed(0)} s`) + stages;
         console.log(`${tree.label} · ${view.name}: ${[hud, settling, problems].filter(Boolean).join(' · ') || 'ok'}`);
         if (cpu) console.log(formatSummary(cpu));
         if (page !== live?.page) await page?.close();
       }
       await closeLive();
+      if (lab) {
+        const result = await runLab(port);
+        (report.lab ??= []).push({ build: tree.label, ...result });
+        for (const r of result.reports) {
+          console.log(`${tree.label} · ${r.route} · ${r.setup}: ${r.fps} FPS, p95 ${r.p95Ms} / worst ${r.worstMs} ms, ${r.slowFrames} slow; `
+            + `pops ${r.popsPerSecond}/s (${r.popPixelsPerSecond} px/s, worst ${r.worstPopPixels} px); waiting ${r.waitingAverage} (peak ${r.waitingPeak}); `
+            + `${r.tilesAverage} tiles; start ${r.loadSeconds ?? '-'} s, end ${r.endSettleSeconds ?? '-'} s`);
+        }
+        if (result.errors.length) console.log(`${tree.label} · lab: ${result.errors[0]}`);
+      }
       if (suite) {
         const result = await runSuite(port);
         (report.suites ??= []).push({ build: tree.label, ...result });
@@ -466,7 +497,7 @@ try {
     }
   }
   writeFileSync(join(out, 'capture.json'), JSON.stringify(report, null, 2));
-  if (args['no-shots'] === '1') console.log(`Wrote ${out}/capture.json`);
+  if (args['no-shots'] === '1' || !views.length) console.log(`Wrote ${out}/capture.json`);
   else try {
     writeFileSync(join(out, 'grid.png'), await grid(files, report.builds));
     console.log(`Wrote ${out}/grid.png and capture.json`);

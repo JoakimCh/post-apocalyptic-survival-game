@@ -1,19 +1,19 @@
-import { createRenderTimer } from './render-timer.js?v=native-87-grass';
-import { createGpuFence } from './gpu-fence.js?v=native-87-grass';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-87-grass';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-87-grass';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-87-grass';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-87-grass';
-import { FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-87-grass';
-import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-87-grass';
-import { patternLevels } from './surface-data.js?v=native-87-grass';
+import { createRenderTimer } from './render-timer.js?v=native-88-lab';
+import { createGpuFence } from './gpu-fence.js?v=native-88-lab';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-88-lab';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-88-lab';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-88-lab';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-88-lab';
+import { FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-88-lab';
+import { MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-88-lab';
+import { patternLevels } from './surface-data.js?v=native-88-lab';
 import { leafCardPixels } from '../shared/plant-shapes.js?v=roadside-24';
-import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-87-grass';
-import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-87-grass';
-import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-87-grass';
-import { MAX_OPEN } from './building-interiors.js?v=native-87-grass';
-import { skyLight } from './sky-light.js?v=native-87-grass';
-import { horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-87-grass';
+import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-88-lab';
+import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-88-lab';
+import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-88-lab';
+import { MAX_OPEN } from './building-interiors.js?v=native-88-lab';
+import { skyLight } from './sky-light.js?v=native-88-lab';
+import { horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-88-lab';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -60,13 +60,17 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   context.configure({ device, format, alphaMode: 'opaque' });
 
   const makeBuffer = (size, usage, label) => device.createBuffer({ size, usage: usage | GPUBufferUsage.COPY_DST, label });
-  const { vertices, indices } = gridGeometry();
+  const { vertices, indices, count: tileIndexCount, blocks: tileBlocks } = gridGeometry();
   const vertex = makeBuffer(vertices.byteLength, GPUBufferUsage.VERTEX, 'Shared terrain grid');
   const index = makeBuffer(indices.byteLength, GPUBufferUsage.INDEX, 'Terrain topology');
   device.queue.writeBuffer(vertex, 0, vertices);
   device.queue.writeBuffer(index, 0, indices);
   const uniforms = makeBuffer(VIEW_WORDS * 4, GPUBufferUsage.UNIFORM, 'Frame view');
   const tileInstances = makeBuffer(MAX_TILES * 48, GPUBufferUsage.VERTEX, 'Visible tile slots');
+  // Tiles partly covered by finer ones (plan.masks), one row for each block they still draw.
+  const PARTIAL_ROWS = 4096;
+  const partialInstances = makeBuffer(PARTIAL_ROWS * 48, GPUBufferUsage.VERTEX, 'Partly covered tile blocks');
+  let partialCache = null;
   let atlasCapacity = BASE_TILES;
   function makeAtlas(format, label) {
     return device.createTexture({
@@ -662,7 +666,16 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     const terrainStarted = performance.now();
     terrainSubmission.updateTopology(plan.shown);
     const afterTopology = performance.now();
-    const inView = terrainSubmission.visibleAt(camera, basis, aspect / FOCAL, 1 / FOCAL, options.distance);
+    const allInView = terrainSubmission.visibleAt(camera, basis, aspect / FOCAL, 1 / FOCAL, options.distance);
+    // Partly covered tiles draw only their open blocks, after the whole ones.
+    const masks = plan.masks;
+    if (!masks?.size) partialCache = null;
+    else if (partialCache?.tiles !== allInView || partialCache.masks !== masks) {
+      partialCache = { tiles: allInView, masks,
+        whole: allInView.filter(t => !masks.has(t.key)), partial: allInView.filter(t => masks.has(t.key)) };
+    }
+    const inView = partialCache?.whole ?? allInView;
+    const partial = partialCache?.partial ?? [];
     const afterVisibility = performance.now();
     const textured = options.surface === 'textured';
     const shadeLimit = texturedShadeDistance(options.roadDetail, options.groundTexture);
@@ -678,6 +691,11 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       const words = shading.ordered.length * TERRAIN_INSTANCE_WORDS;
       device.queue.writeBuffer(tileInstances, 0, terrainSubmission.data, 0, words);
       terrainInstanceBytes += words * Float32Array.BYTES_PER_ELEMENT;
+    }
+    const partialGroups = partial.length
+      ? terrainSubmission.packPartial(partial, masks, transitions, tileBlocks.length, PARTIAL_ROWS) : null;
+    if (partialGroups?.rows) {
+      device.queue.writeBuffer(partialInstances, 0, terrainSubmission.partialData, 0, partialGroups.rows * TERRAIN_INSTANCE_WORDS);
     }
     const afterTerrain = performance.now();
     const terrainPreparationMs = afterTerrain - terrainStarted;
@@ -717,12 +735,23 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       if (shading.far) {
         pass.setPipeline(distantPipeline);
         pass.setBindGroup(1, terrainGroup);
-        pass.drawIndexed(indices.length, shading.far, 0, 0, shading.near);
+        pass.drawIndexed(tileIndexCount, shading.far, 0, 0, shading.near);
       }
       if (shading.near) {
         pass.setPipeline(textured ? surfacePipeline : terrainPipeline);
         pass.setBindGroup(1, textured ? surfaceGroup : terrainGroup);
-        pass.drawIndexed(indices.length, shading.near);
+        pass.drawIndexed(tileIndexCount, shading.near);
+      }
+    }
+    if (partialGroups?.rows) {
+      pass.setVertexBuffer(0, vertex);
+      pass.setVertexBuffer(1, partialInstances);
+      pass.setIndexBuffer(index, 'uint16');
+      pass.setPipeline(textured ? surfacePipeline : terrainPipeline);
+      pass.setBindGroup(1, textured ? surfaceGroup : terrainGroup);
+      for (const group of partialGroups.groups) {
+        const block = tileBlocks[group.block];
+        pass.drawIndexed(block.count, group.count, block.first, 0, group.first);
       }
     }
     if (waterIndices) {
@@ -817,7 +846,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     device.queue.submit([encoder.finish()]);
     if (timestampWrites) renderTimer.submitted(timingToken);
     const gpuWait = waitForGpu ? gpuFence.wait() : null;
-    return { gpuRenderSample: renderTimer?.take(), gpuWait, submitMs: performance.now() - started, tiles: inView.length, width, height,
+    return { gpuRenderSample: renderTimer?.take(), gpuWait, submitMs: performance.now() - started, tiles: inView.length + partial.length, partialTiles: partial.length, width, height,
       propCandidates: propCount, propPreparationMs, terrainPreparationMs, terrainEdgeMs, terrainVisibilityMs, terrainInstancesMs,
       terrainInstanceBytes, terrainEdgeCacheRebuilds: terrainSubmission.edgeCacheRebuilds, propStorageMode, propDataBytes, propPageBytes, drawCommands: 1 + Number(shading.near > 0) + Number(shading.far > 0) + propDraws + Number(hasHorizon) + Number(riverVertices > 0) + Number(waterIndices > 0) + Number(fallCount > 0) + Number(markVertices > 0) + Number(puffCount > 0) };
   }

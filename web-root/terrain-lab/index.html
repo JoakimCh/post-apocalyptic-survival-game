@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terrain lab</title>
+  <link rel="stylesheet" href="./style.css?v=native-88-lab">
+</head>
+<body>
+  <canvas id="view" aria-label="Terrain lab: drag to look, WASD to move, Q and E for height"></canvas>
+  <div id="hud" role="status">Starting…</div>
+  <details id="panel" open>
+    <summary>Terrain lab</summary>
+    <fieldset>
+      <legend>Detail</legend>
+      <label>Tiles <select id="planner">
+        <option value="bands">Distance bands (game)</option>
+        <option value="grid">Fixed grid, 2 levels (original)</option>
+      </select></label>
+      <label>Swap <select id="swap">
+        <option value="tile">Each tile when ready</option>
+        <option value="siblings">Wait for all siblings</option>
+      </select></label>
+      <label>Fade in <select id="morph">
+        <option value="off">Off (pop)</option>
+        <option value="on">0.25 s morph</option>
+      </select></label>
+      <label>Fine to <input id="lodNear" type="number" min="64" max="2048" step="32" value="512"> m</label>
+      <label>Bands to <input id="lodFar" type="number" min="64" max="8192" step="64" value="2048"> m</label>
+      <label>Band steps <input id="lodSteps" type="number" min="0" max="3" step="1" value="3"></label>
+      <label>Load ahead <select id="prefetch"><option value="on">On</option><option value="off">Off</option></select></label>
+      <label>Uploads/update <input id="uploadBatch" type="number" min="1" max="64" step="1" value="4"></label>
+    </fieldset>
+    <fieldset>
+      <legend>View</legend>
+      <label>Terrain <input id="distance" type="number" min="512" max="8192" step="256" value="3072"> m</label>
+      <label>Horizon <input id="horizon" type="number" min="0" max="32000" step="1000" value="32000"> m</label>
+      <label>Ground texture <input id="groundTexture" type="number" min="0" max="800" step="50" value="400"> m</label>
+      <label>Shading <select id="surface"><option value="textured">Textured</option><option value="flat">Flat</option></select></label>
+      <label>Render scale <input id="scale" type="number" min="0.4" max="2" step="0.05" value="1"></label>
+    </fieldset>
+    <fieldset>
+      <legend>Fly</legend>
+      <label>Route <select id="route"></select></label>
+      <div class="row">
+        <button type="button" id="fly">Fly route</button>
+        <button type="button" id="restart">Clear tiles</button>
+      </div>
+      <pre id="report" hidden></pre>
+    </fieldset>
+  </details>
+  <div id="pads" aria-hidden="true"><button type="button" data-key="KeyW">Forward</button><button type="button" data-key="KeyE">Up</button><button type="button" data-key="KeyQ">Down</button></div>
+  <script type="module" src="./lab.js?v=native-88-lab"></script>
+</body>
+</html>

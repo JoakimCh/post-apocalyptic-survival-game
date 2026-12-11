@@ -233,17 +233,41 @@ export function orderShadedTiles(tiles, x, z, limit) {
   return { ordered: near.concat(far), near: near.length, far: far.length };
 }
 
+// A partly covered tile is drawn in blocks: BLOCKS × BLOCKS squares of its grid, each with the
+// skirt along its share of the tile's border. Bit (row * BLOCKS + column) of a cover mask says a
+// finer tile is drawn over that block instead.
+export const BLOCKS = 4;
+export const FULL_COVER = (1 << BLOCKS * BLOCKS) - 1;
+
+// The cover mask bits a child of `parent` takes up.
+export function coverBits(parent, child) {
+  const cells = BLOCKS * child.size / parent.size;
+  const col = Math.round((child.x - parent.x) / parent.size * BLOCKS);
+  const row = Math.round((child.z - parent.z) / parent.size * BLOCKS);
+  let bits = 0;
+  for (let r = row; r < row + Math.max(1, cells); r++) {
+    for (let c = col; c < col + Math.max(1, cells); c++) bits |= 1 << (r * BLOCKS + c);
+  }
+  return bits;
+}
+
 export function gridGeometry() {
   const vertices = [];
   const indices = [];
+  const blockLists = Array.from({ length: BLOCKS * BLOCKS }, () => []);
+  const span = GRID / BLOCKS;
+  const blockOf = (x, z) => Math.min(BLOCKS - 1, Math.floor(z / span)) * BLOCKS + Math.min(BLOCKS - 1, Math.floor(x / span));
   for (let z = 0; z <= GRID; z++) {
     for (let x = 0; x <= GRID; x++) vertices.push(x, z, 0, 0);
   }
-  const quads = (a, b, c, d) => indices.push(a, c, b, b, c, d);
+  const quads = (a, b, c, d, block) => {
+    indices.push(a, c, b, b, c, d);
+    blockLists[block].push(a, c, b, b, c, d);
+  };
   for (let z = 0; z < GRID; z++) {
     for (let x = 0; x < GRID; x++) {
       const a = z * STRIDE + x;
-      quads(a, a + 1, a + STRIDE, a + STRIDE + 1);
+      quads(a, a + 1, a + STRIDE, a + STRIDE + 1, blockOf(x, z));
     }
   }
   for (const side of [
@@ -255,9 +279,22 @@ export function gridGeometry() {
       vertices.push(x, z, 1, 0);
       if (i < GRID) {
         const [nextX, nextZ] = side(i + 1);
-        quads(z * STRIDE + x, nextZ * STRIDE + nextX, start + i, start + i + 1);
+        quads(z * STRIDE + x, nextZ * STRIDE + nextX, start + i, start + i + 1,
+          blockOf(Math.min(x, nextX), Math.min(z, nextZ)));
       }
     }
   }
-  return { vertices: Uint8Array.from(vertices), indices: Uint16Array.from(indices) };
+  // The block lists follow the whole tile's indices in one buffer.
+  const blocks = [];
+  let offset = indices.length;
+  for (const list of blockLists) {
+    blocks.push({ first: offset, count: list.length });
+    offset += list.length;
+  }
+  return {
+    vertices: Uint8Array.from(vertices),
+    indices: Uint16Array.from(indices.concat(...blockLists)),
+    count: indices.length,
+    blocks,
+  };
 }

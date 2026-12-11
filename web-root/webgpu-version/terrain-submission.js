@@ -1,4 +1,4 @@
-import { MAX_TILES, terrainEdgeFinder } from './tiles.js?v=native-87-grass';
+import { MAX_TILES, terrainEdgeFinder } from './tiles.js?v=native-88-lab';
 
 export const TERRAIN_INSTANCE_WORDS = 12;
 const dot = (x, y, z, axis) => x * axis[0] + y * axis[1] + z * axis[2];
@@ -62,6 +62,32 @@ export class TerrainSubmission {
     if (this.stagedVisible === visible) return;
     this.stagedVisible = visible;
     for (const t of visible) this.visibleEdges[t.layer] = this.edgeFor(t);
+  }
+
+  // Rows for partly covered tiles: one per block each still draws, grouped by block so each
+  // block is one instanced draw. Rewritten every frame; there are only a few such tiles.
+  partialData = new Float32Array(0);
+
+  packPartial(tiles, masks, transitions, blockCount, maxRows) {
+    if (this.partialData.length < maxRows * TERRAIN_INSTANCE_WORDS) this.partialData = new Float32Array(maxRows * TERRAIN_INSTANCE_WORDS);
+    const groups = [];
+    let rows = 0;
+    for (let block = 0; block < blockCount; block++) {
+      const first = rows;
+      for (const t of tiles) {
+        if (rows >= maxRows) break;
+        if (masks.get(t.key) & (1 << block)) continue;
+        this.writeRow(this.partialData, rows++, t, this.edgeFor(t), transitions);
+      }
+      if (rows > first) groups.push({ block, first, count: rows - first });
+    }
+    return { groups, rows };
+  }
+
+  writeRow(data, index, t, edge, transitions) {
+    const source = transitions.get(t.key);
+    data.set([t.x, t.z, t.size, t.layer, source?.parent.size ?? 0, source?.parent.layer ?? 0,
+      Math.fround(source?.start ?? -1), Math.fround(source?.cutoff ?? 0), ...edge], index * TERRAIN_INSTANCE_WORDS);
   }
 
   pack(visible, transitions) {

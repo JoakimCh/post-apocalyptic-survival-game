@@ -1,7 +1,8 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-87-grass';
-import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-87-grass';
-import { RUIN_FLAG } from './prop-meshes.js?v=native-87-grass';
-import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-87-grass';
+import { BANDS } from './terrain-planners.js?v=native-88-lab';
+import { distanceToTile, LOD_TILE_SIZES, BASE_TILES, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-88-lab';
+import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-88-lab';
+import { RUIN_FLAG } from './prop-meshes.js?v=native-88-lab';
+import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-88-lab';
 
 const QUERY_SIZES = [...LOD_TILE_SIZES, ROOT].toSorted((a, b) => a - b);
 
@@ -31,10 +32,15 @@ export class TerrainStream {
     this.queueIndex = 0;
     this.inboxLimit = Math.max(UPLOAD_BATCH, workers * 3);
     this.refinementUploads = 0;
+    // How tiles are chosen (terrain-planners.js) and that planner's own options.
+    this.planner = BANDS;
+    this.planOptions = {};
+    // Finished tiles uploaded per plan update.
+    this.uploadBatch = UPLOAD_BATCH;
     // Open buildings (building-interiors.js) replace their shells' blockers with their parts.
     this.interiors = NO_OPEN;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-87-grass', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-88-lab', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -114,7 +120,7 @@ export class TerrainStream {
     if (distance !== this.lastDistance || lodDistances !== this.lastLod) {
       this.lastDistance = distance;
       this.lastLod = lodDistances;
-      const capacity = terrainCapacity(distance, lodDistances);
+      const capacity = this.planner.capacity(distance, lodDistances, this.planOptions);
       if (capacity > this.capacity) {
         this.free.unshift(...Array.from({ length: capacity - this.capacity }, (_, i) => capacity - i - 1));
         this.capacity = capacity;
@@ -126,16 +132,16 @@ export class TerrainStream {
     if (changed || this.dirty) {
       this.stamp = stamp;
       this.tick++;
-      const planning = { prefetch, refinementPriority };
+      const planning = { ...this.planOptions, prefetch, refinementPriority };
       // Classify the new view before accepting worker results or deciding what can be evicted.
       // The active quadtree includes drawn parents and siblings already waiting for refinement.
-      if (changed) this.plan = makePlan(view, distance, lodDistances, this.available, planning);
-      const completed = this.inbox.splice(0, UPLOAD_BATCH);
+      if (changed) this.plan = this.planner.plan(view, distance, lodDistances, this.available, planning);
+      const completed = this.inbox.splice(0, this.uploadBatch);
       for (const result of completed) {
         this.inboxKeys.delete(result.key);
         this.store(result, view);
       }
-      if (completed.length) this.plan = makePlan(view, distance, lodDistances, this.available, planning);
+      if (completed.length) this.plan = this.planner.plan(view, distance, lodDistances, this.available, planning);
       if (changed || completed.length) {
         this.plannedX = view.x;
         this.plannedZ = view.z;
@@ -162,6 +168,19 @@ export class TerrainStream {
       slot.worker.postMessage({ type: 'tile', tile: next });
       return;
     }
+  }
+
+  // Forget every tile (the terrain lab starts each run from nothing). Results still on their
+  // way are dropped: nothing requests them any more.
+  reset() {
+    this.available.clear();
+    this.inbox.length = 0;
+    this.inboxKeys.clear();
+    this.free = Array.from({ length: this.capacity }, (_, i) => this.capacity - i - 1);
+    this.plan = { shown: [], requested: new Map(), gaps: 1, refinements: 0 };
+    this.stamp = null;
+    this.lastDistance = null;
+    this.dirty = true;
   }
 
   tileAt(x, z) {
