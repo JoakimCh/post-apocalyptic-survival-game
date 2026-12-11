@@ -1,11 +1,11 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-86-horizon';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-86-horizon';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-86-horizon';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-86-horizon';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-86-horizon';
-import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-86-horizon';
-import { MAX_OPEN } from './building-interiors.js?v=native-86-horizon';
-import { buildingShading } from './building-shading.js?v=native-86-horizon';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-87-grass';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-87-grass';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-87-grass';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-87-grass';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-87-grass';
+import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-87-grass';
+import { MAX_OPEN } from './building-interiors.js?v=native-87-grass';
+import { buildingShading } from './building-shading.js?v=native-87-grass';
 import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-24';
 
 // The water layer (water-worker.js): words per vertex, words per waterfall, how many falls and
@@ -980,6 +980,16 @@ fn blob(q: vec2f, centre: vec2f, radius: f32) -> f32 {
 // Grass: each record is a patch of tufts over one plant cell. The tufts follow the ground, take
 // green grass or dry stubble by the cell's shares, and shrink away towards the grass distance.
 export const grassPatches = camera + propData + atlasAddress + propHash + /* wgsl */ `
+fn mixBits(a: u32) -> u32 {
+  var x = a;
+  x = (x ^ (x >> 16u)) * 0x7feb352du;
+  x = (x ^ (x >> 15u)) * 0x846ca68bu;
+  return x ^ (x >> 16u);
+}
+// 0-1 from an integer cell and a salt.
+fn latticeHash(cell: vec2i, salt: u32) -> f32 {
+  return f32(mixBits((bitcast<u32>(cell.x) * 0x9e3779b1u) ^ mixBits(bitcast<u32>(cell.y) + salt)) >> 8u) / 16777216.0;
+}
 @group(1) @binding(1) var<storage, read> shown: array<u32>;
 @group(2) @binding(0) var heights: texture_2d<u32>;
 fn heightAt(at: vec2i, layer: i32) -> f32 {
@@ -1002,9 +1012,18 @@ fn groundHeight(xz: vec2f, tile: vec4f) -> f32 {
   let p = props[shown[${PROP.GRASS}u * propLimit + instance]];
   var out: VertexOut;
   out.color = vec3f(0.0);
-  let anchor = p.root.xz + paint.yz;
-  let roll = hash21(anchor * 1.37 + point.w * 91.0);
-  let tone = hash21(anchor.yx * 0.71 + 3.1);
+  // Every patch shares one tuft layout, so each turns it its own way and nudges every tuft:
+  // unturned, the 8 m patches lined their tufts up in rows across the ground. Integer hashes,
+  // as a sine hash of world coordinates in the thousands repeats on a mobile GPU.
+  let home = vec2i(floor(p.root.xz * 0.25));
+  let turn = latticeHash(home, 17u) * 6.2831853;
+  let tuft = vec2i(floor(paint.yz * 16.0));
+  let mine = home * 131 + tuft;
+  let nudge = (vec2f(latticeHash(mine, 3u), latticeHash(mine, 5u)) - 0.5) * 2.2;
+  let offset = vec2f(cos(turn) * paint.y - sin(turn) * paint.z, sin(turn) * paint.y + cos(turn) * paint.z);
+  let anchor = p.root.xz + offset + nudge;
+  let roll = latticeHash(mine + vec2i(i32(point.w * 91.0), 0), 7u);
+  let tone = latticeHash(mine, 11u);
   let density = view.surfaceQuality.w;
   let green = roll < p.detail.y * density;
   let dry = !green && roll < (p.detail.y + p.detail.z) * density;
@@ -1015,8 +1034,11 @@ fn groundHeight(xz: vec2f, tile: vec4f) -> f32 {
     out.position = vec4f(0.0, 0.0, -2.0, 1.0);
     return out;
   }
-  let size = select(0.55, 0.7, green) + 0.6 * hash21(anchor + 5.3);
-  let xz = anchor + (point.xz * 4.0 - paint.yz) * size;
+  let size = select(0.55, 0.7, green) + 0.6 * latticeHash(mine, 13u);
+  // The tuft's own blades, turned too.
+  let spin = turn + latticeHash(mine, 19u) * 6.2831853;
+  let blade = point.xz * 4.0 - paint.yz;
+  let xz = anchor + vec2f(cos(spin) * blade.x - sin(spin) * blade.y, sin(spin) * blade.x + cos(spin) * blade.y) * size;
   let y = groundHeight(xz, p.ground) - 0.02 + point.y * size * fade;
   let world = vec3f(xz.x, y, xz.y);
   let color = select(vec3f(0.3 + tone * 0.1, 0.23 + tone * 0.08, 0.13 + tone * 0.05),

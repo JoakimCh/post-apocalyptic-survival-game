@@ -1,41 +1,41 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-86-horizon';
-import { Wildlife } from './wildlife.js?v=native-86-horizon';
-import { WaterLayer } from './water.js?v=native-86-horizon';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-86-horizon';
-import { loadWorldPlan } from './railway.js?v=native-86-horizon';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-87-grass';
+import { Wildlife } from './wildlife.js?v=native-87-grass';
+import { WaterLayer } from './water.js?v=native-87-grass';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-87-grass';
+import { loadWorldPlan } from './railway.js?v=native-87-grass';
 import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-24';
-import { createCarWorld } from './car-world.js?v=native-86-horizon';
-import { carRecords, rotate } from './car-model.js?v=native-86-horizon';
-import { createCarEffects } from './car-effects.js?v=native-86-horizon';
+import { createCarWorld } from './car-world.js?v=native-87-grass';
+import { carRecords, rotate } from './car-model.js?v=native-87-grass';
+import { createCarEffects } from './car-effects.js?v=native-87-grass';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-24';
-import { dogRecords, survivorRecords } from './figures.js?v=native-86-horizon';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-86-horizon';
-import { RefinementMotion } from './refinement-motion.js?v=native-86-horizon';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-86-horizon';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-86-horizon';
-import { TerrainMorph } from './terrain-morph.js?v=native-86-horizon';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-86-horizon';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-86-horizon';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-86-horizon';
-import { TerrainStream } from './stream.js?v=native-86-horizon';
-import { HorizonStream } from './horizon.js?v=native-86-horizon';
-import { setupInput } from './input.js?v=native-86-horizon';
-import { BuildingInteriors } from './building-interiors.js?v=native-86-horizon';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-86-horizon';
+import { dogRecords, survivorRecords } from './figures.js?v=native-87-grass';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-87-grass';
+import { RefinementMotion } from './refinement-motion.js?v=native-87-grass';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-87-grass';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-87-grass';
+import { TerrainMorph } from './terrain-morph.js?v=native-87-grass';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-87-grass';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-87-grass';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-87-grass';
+import { TerrainStream } from './stream.js?v=native-87-grass';
+import { HorizonStream } from './horizon.js?v=native-87-grass';
+import { setupInput } from './input.js?v=native-87-grass';
+import { BuildingInteriors } from './building-interiors.js?v=native-87-grass';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-87-grass';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-24';
 import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-24';
 import { createWorldMap } from '../shared/world-map.js?v=roadside-24';
-import { createGear } from './gear.js?v=native-86-horizon';
-import { createShooting } from './shooting.js?v=native-86-horizon';
-import { createSurvival } from './survival.js?v=native-86-horizon';
+import { createGear } from './gear.js?v=native-87-grass';
+import { createShooting } from './shooting.js?v=native-87-grass';
+import { createSurvival } from './survival.js?v=native-87-grass';
 import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-24';
 import { visibleGear } from '../shared/inventory.js?v=roadside-24';
 import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-24';
 import { createKeyboardMenu } from '../shared/keyboard-menu.js?v=roadside-24';
 import { createGamepadMapper } from '../shared/gamepad-mapping.js?v=roadside-24';
 import { createGamepadMenu } from '../shared/gamepad-menu.js?v=roadside-24';
-import { gpuTimingReport } from './gpu-fence.js?v=native-86-horizon';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-86-horizon';
+import { gpuTimingReport } from './gpu-fence.js?v=native-87-grass';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-87-grass';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -801,7 +801,7 @@ try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-86-horizon', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-87-grass', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
