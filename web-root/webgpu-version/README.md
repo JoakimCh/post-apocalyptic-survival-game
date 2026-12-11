@@ -231,6 +231,20 @@ the drawn terrain topology stays the same. Instance data is reused when the
 visible tiles only change order. Benchmark reports include instance bytes
 uploaded and edge cache rebuilds during the timed run.
 
+**Less detail at speed** (default **Some**) shrinks the detail bands with
+ground speed above 120 m/s (about 430 km/h), down to 60% (**More**: 35%), in
+5% steps. It only limits which finer tiles are requested: tiles already loaded
+keep drawing out to the full bands (`makePlan`'s `keepDistances`), so speeding
+up never turns detail back to coarse. Walking and driving never reach it. In
+the terrain lab's jet flight it cut tiles waiting to refine from about 30 to 5.
+
+Planning is cheap on purpose: tile keys are small integers (size level plus
+column and row, `tileKey`), distances use `Math.sqrt` (V8's `Math.hypot` is
+several times slower), the drawn list is sorted as a typed array, and each
+stream update plans once, after accepting finished tiles. On the tablet the
+stream update p95 fell from about 10 ms to 6 ms, and City orbit's p95 frame
+from 34 ms to 17.4 ms (2026-12-11).
+
 **Refinement priority** offers the existing **Nearby** order and an optional
 **View ahead** order. View ahead favors tiles in the camera corridor and
 near a point about 220 m ahead. **Auto** switches to View ahead after roughly

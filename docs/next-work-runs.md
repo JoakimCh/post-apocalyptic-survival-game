@@ -46,6 +46,14 @@ Done on 2026-12-10 ([log](work-log/2026-12-10-17-20.md)): the native build place
 
 Done on 2026-12-10 ([log](work-log/2026-12-10-23-16.md)): the world map and minimap, keyboard and controller remapping, the gear screen with wreck looting, and guns (1/2 draw, right mouse aim, click fire, R reload; touch Gun/Aim/Fire; pad LT/RT/RB/LB) with the original's sounds. Views `aim-rifle` and `aim-pistol` (`gun=` in the link). Feral dogs and his health followed (`shared/feral-dogs.js`, `shared/health.js`, native `survival.js`: bites, bleeding, H to bandage, passing out; dogs drawn as box figures in the feral coats; view `ferals-den` + `original-` twin). Left, roughly in order: his own dog growling at ferals, blood drops and pools, injury looks on him (limp, stoop), muzzle flash and ejected cases; shooting-range cans; searched wrecks showing an open boot; touch Jump; sleep and the lantern.
 
+## 6. Terrain streaming: follow-ups
+
+Done on 2026-12-11 ([log](work-log/2026-12-11-11-10.md)): the terrain lab (branch `claude/terrain-lab`, `capture.mjs --lab`) compared LOD planners, speed detail and a GPU generator. Faster planning and **Less detail at speed** are in the game. Left:
+
+- the GPU generator's popping (about 2× JS on the jet route) before it can join the game;
+- planning in a worker or clipmaps, only if the stream update shows up again;
+- Joakim's Indy and C→Wasm generators as lab experiments.
+
 ## Close each run
 
 Add a short work-log entry with the task, what changed, the exact build and test settings, findings, and the remaining question. Take screenshots and benchmarks with `tools/capture.mjs` rather than one-off scripts, and record environment details in `LOCAL-AGENTS.md`. Update this page when a run is finished or a measured result changes the order of the next runs.
