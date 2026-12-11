@@ -7,6 +7,7 @@ import { PLANNERS } from '../webgpu-version/terrain-planners.js?v=native-88-lab'
 import { terrainLodRange, sampleHeight } from '../webgpu-version/tiles.js?v=native-88-lab';
 import { FLIGHT_REFERENCE_SEED } from '../webgpu-version/flight-route.js?v=native-88-lab';
 import { ROUTES } from './routes.js?v=native-88-lab';
+import { RefinementMotion } from '../webgpu-version/refinement-motion.js?v=native-88-lab';
 
 // The terrain lab: the native build's terrain, horizon and sky with nothing else, its tile
 // planner and streaming settings in one panel, and flights that measure how detail arrives.
@@ -17,9 +18,9 @@ const params = new URLSearchParams(location.search);
 const seed = Number(params.get('seed')) || FLIGHT_REFERENCE_SEED;
 const holdForGpu = params.get('gpuFence') === 'on';
 const canvas = $('view');
-const SETTINGS = ['planner', 'swap', 'morph', 'lodNear', 'lodFar', 'lodSteps', 'prefetch', 'uploadBatch',
+const SETTINGS = ['planner', 'swap', 'morph', 'lodNear', 'lodFar', 'lodSteps', 'prefetch', 'uploads', 'priority', 'eager', 'speedDetail', 'workers',
   'distance', 'horizon', 'groundTexture', 'surface', 'scale'];
-const NUMBERS = new Set(['lodNear', 'lodFar', 'lodSteps', 'uploadBatch', 'distance', 'horizon', 'groundTexture', 'scale']);
+const NUMBERS = new Set(['lodNear', 'lodFar', 'lodSteps', 'workers', 'distance', 'horizon', 'groundTexture', 'scale']);
 for (const id of SETTINGS) if (params.has(id)) $(id).value = params.get(id);
 for (const [key, route] of Object.entries(ROUTES)) $('route').append(new Option(route.name, key));
 
@@ -116,7 +117,13 @@ try {
   const renderer = await createRenderer(canvas, seed, fail);
   $('hud').textContent = 'Planning the world…';
   const worldPlan = await loadWorldPlan(seed);
-  const workers = Number(params.get('workers')) || undefined;
+  // Workers start with the page: changing them reloads it with the panel's settings.
+  const workers = Number($('workers').value);
+  $('workers').addEventListener('change', () => {
+    const url = new URL(location.href);
+    for (const [id, value] of Object.entries(settings())) url.searchParams.set(id, value);
+    location.assign(url);
+  });
   // Buildings stay in the terrain (their pads shape it), but nothing is drawn on it.
   const stream = new TerrainStream(renderer, seed, fail, workers, false, true, worldPlan?.railway ?? null, false, worldPlan?.world);
   const horizon = new HorizonStream(seed, renderer.uploadHorizon, false, worldPlan?.world);
@@ -132,13 +139,20 @@ try {
       stream.planner = planner;
       stream.lastDistance = null;
     }
-    stream.planOptions = { swap: current.swap };
-    stream.uploadBatch = current.uploadBatch;
+    stream.planOptions = { swap: current.swap, eager: current.eager === 'on' };
+    stream.uploadBatch = current.uploads === 'budget' ? 'budget' : Number(current.uploads);
     stream.stamp = null;
-    lod = terrainLodRange(current.lodNear, Math.max(current.lodNear, current.lodFar), current.lodSteps);
+    detailScale = 1;
+    lod = lodFor(1);
   }
+  // Fast flight: the bands shrink with speed (from 120 m/s, down to 35%), in 5% steps.
+  let detailScale = 1;
+  const lodFor = scale => terrainLodRange(Math.round(current.lodNear * scale),
+    Math.round(Math.max(current.lodNear, current.lodFar) * scale), current.lodSteps);
+  const motion = new RefinementMotion();
+  let lastX = view.x, lastZ = view.z, speed = 0;
   configure();
-  for (const id of SETTINGS) $(id).addEventListener('change', () => { syncPanel(); configure(); });
+  for (const id of SETTINGS.filter(id => id !== 'workers')) $(id).addEventListener('change', () => { syncPanel(); configure(); });
   $('restart').addEventListener('click', () => stream.reset());
 
   // The flight being run, if any: { route, started, frames: [...] }.
@@ -174,11 +188,32 @@ try {
   }
 
   function render(now, dt) {
-    const look = { ...view, fx: -Math.sin(view.yaw), fz: -Math.cos(view.yaw) };
+    const look = { ...view, fx: -Math.sin(view.yaw), fz: -Math.cos(view.yaw), horizontalScale: canvas.width / canvas.height / FOCAL };
+    const moved = Math.hypot(view.x - lastX, view.z - lastZ);
+    if (dt > 0) speed += (moved / dt - speed) * Math.min(1, dt * 3);
+    let priority = current.priority;
+    if (priority === 'auto') {
+      const ahead = motion.update(view.x - lastX, view.z - lastZ, dt);
+      priority = ahead ? 'view-ahead' : 'nearby';
+      if (ahead) {
+        look.aheadX = motion.x;
+        look.aheadZ = motion.z;
+      }
+    }
+    lastX = view.x;
+    lastZ = view.z;
+    if (current.speedDetail === 'on') {
+      const scale = Math.max(0.35, Math.min(1, Math.round(120 / Math.max(speed, 1) * 20) / 20));
+      if (scale !== detailScale) {
+        detailScale = scale;
+        lod = lodFor(scale);
+      }
+    }
     const updateStart = performance.now();
-    const plan = stream.update(look, current.distance, lod, current.prefetch === 'on', 'nearby');
+    const plan = stream.update(look, current.distance, lod, current.prefetch === 'on', priority);
     const updateMs = performance.now() - updateStart;
-    const transitions = morph.update(plan, now / 1000, current.morph === 'on');
+    // 'distance': tiles blend into their parents near each band's edge (the shader's geomorph).
+    const transitions = current.morph === 'distance' ? plan.parents ?? new Map() : morph.update(plan, now / 1000, current.morph === 'on');
     const floor = ground(view.x, view.z);
     if (!placed && floor !== null) {
       view.y = floor + 60;
@@ -259,9 +294,13 @@ try {
     }
   }
 
-  const settingsSummary = s => s.planner === 'grid'
-    ? { setup: `grid ${s.swap === 'tile' ? 'per tile' : 'siblings'}${s.morph === 'on' ? ' morph' : ''} fine ${s.lodNear} m` }
-    : { setup: `bands ${s.lodNear}/${s.lodFar} m ${s.lodSteps} steps${s.morph === 'on' ? ' morph' : ''}` };
+  const settingsSummary = s => {
+    const extras = [s.morph !== 'off' && `morph ${s.morph}`, s.uploads !== '4' && `uploads ${s.uploads}`,
+      s.priority !== 'auto' && s.priority, s.eager === 'on' && 'eager', s.speedDetail === 'on' && 'speed detail', s.workers !== 3 && `${s.workers} workers`].filter(Boolean).join(', ');
+    const base = s.planner === 'grid' ? `grid ${s.swap === 'tile' ? 'per tile' : 'siblings'} fine ${s.lodNear} m`
+      : `bands ${s.lodNear}/${s.lodFar} m`;
+    return { setup: extras ? `${base} (${extras})` : base };
+  };
 
   function frame(now) {
     if (error) return;
@@ -283,7 +322,7 @@ try {
       const fps = frameTimes.length / (frameTimes.reduce((a, b) => a + b, 0) / 1000 || 1);
       frameTimes = [];
       const state = flight ? `${flight.route.name}: ${flight.phase}` : plan.gaps ? 'loading' : plan.refinements ? 'refining' : 'settled';
-      $('hud').textContent = `${fps.toFixed(1)} FPS · ${state}\n${metrics.tiles} tiles (${metrics.partialTiles ?? 0} partly covered) · ${plan.refinements} waiting · ${plan.gaps} gaps\n${stream.available.size} resident of ${stream.capacity} (${stream.free.length} free) · ${stream.pending.size} building · ${stream.inbox.length} to upload · ${stream.errors.size} failed\nx ${view.x.toFixed(0)} y ${view.y.toFixed(0)} z ${view.z.toFixed(0)}`;
+      $('hud').textContent = `${fps.toFixed(1)} FPS · ${state}\n${metrics.tiles} tiles (${metrics.partialTiles ?? 0} partly covered) · ${plan.refinements} waiting · ${plan.gaps} gaps\n${stream.available.size} resident of ${stream.capacity} (${stream.free.length} free) · ${stream.pending.size} building · ${stream.inbox.length} to upload · ${stream.errors.size} failed\n${(speed * 3.6).toFixed(0)} km/h · detail ×${detailScale} · x ${view.x.toFixed(0)} y ${view.y.toFixed(0)} z ${view.z.toFixed(0)}`;
     }
     if (holdForGpu && result.metrics.gpuWait) result.metrics.gpuWait.finally(() => requestAnimationFrame(frame));
     else requestAnimationFrame(frame);
@@ -312,7 +351,7 @@ try {
     const reports = [];
     for (const key of routes) {
       for (const setup of setups) {
-        applySetup({ ...base, swap: 'tile', morph: 'off', ...setup });
+        applySetup({ ...base, swap: 'tile', morph: 'off', uploads: '4', priority: 'auto', eager: 'off', speedDetail: 'off', ...setup });
         configure();
         reports.push(await fly(key));
         showReport(reports);

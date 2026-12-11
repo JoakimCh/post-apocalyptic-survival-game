@@ -31,6 +31,7 @@ export class TerrainStream {
     this.queue = [];
     this.queueIndex = 0;
     this.inboxLimit = Math.max(UPLOAD_BATCH, workers * 3);
+    this.workerCount = workers;
     this.refinementUploads = 0;
     // How tiles are chosen (terrain-planners.js) and that planner's own options.
     this.planner = BANDS;
@@ -136,8 +137,21 @@ export class TerrainStream {
       // Classify the new view before accepting worker results or deciding what can be evicted.
       // The active quadtree includes drawn parents and siblings already waiting for refinement.
       if (changed) this.plan = this.planner.plan(view, distance, lodDistances, this.available, planning);
-      const completed = this.inbox.splice(0, this.uploadBatch);
-      for (const result of completed) {
+      // 'budget': arrived tiles within a time budget, as the original does (4 ms a frame, 12 ms
+      // while there are gaps); otherwise a fixed count.
+      let completed;
+      if (this.uploadBatch === 'budget') {
+        completed = [];
+        const budget = this.plan?.gaps ? 12 : 4;
+        const started = performance.now();
+        while (this.inbox.length && (!completed.length || performance.now() - started < budget)) {
+          const result = this.inbox.shift();
+          this.inboxKeys.delete(result.key);
+          this.store(result, view);
+          completed.push(result);
+        }
+      } else completed = this.inbox.splice(0, this.uploadBatch);
+      if (this.uploadBatch !== 'budget') for (const result of completed) {
         this.inboxKeys.delete(result.key);
         this.store(result, view);
       }

@@ -62,7 +62,7 @@ export function roots(view, distance) {
   return result.sort((a, b) => a.priority - b.priority);
 }
 
-export function makePlan(view, distance, lodDistances, available, { prefetch = true, refinementPriority = 'nearby' } = {}) {
+export function makePlan(view, distance, lodDistances, available, { prefetch = true, refinementPriority = 'nearby', eager = false } = {}) {
   const shown = [];
   const parents = new Map();
   const requested = new Map();
@@ -111,6 +111,20 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
         wants(child, 'detail', priority + Math.min(1, d / t.size));
         refinements++;
         if (near < lodDistances[MIN_TILE]) nearRefinements++;
+      }
+      // Eager: the generations below load alongside, so each arrives ready to split at once
+      // instead of waiting a round trip per level. Each generation queues after the one above.
+      if (eager) {
+        const below = (c, base) => {
+          if (c.size <= MIN_TILE || distanceToTile(view.x, view.z, c) >= lodDistances[c.size / 2]) return;
+          for (const g of children(c)) {
+            retained.add(g.key);
+            if (available.has(g.key) || requested.has(g.key)) continue;
+            wants(g, 'detail', base + 0.5 + Math.min(1, distanceToTile(view.x, view.z, g) / t.size));
+            below(g, base + 160);
+          }
+        };
+        for (const child of next) below(child, priority + 160);
       }
     }
     shown.push(available.get(t.key));

@@ -93,3 +93,16 @@ test('the bands planner keeps its plan shape', () => {
   assert.equal(plan.gaps, 0);
   for (let z = -1500; z <= 1500; z += 53) assert.equal(coverCount(plan, view.x, view.z + z), 1);
 });
+
+test('eager bands request the generations below a waiting split', () => {
+  const root = tile(0, 0, 1024);
+  const available = new Map([[root.key, root]]);
+  const near = { x: 100, z: 100, fx: 0, fz: -1 };
+  const plain = BANDS.plan(near, 3072, lod, available, {});
+  const eager = BANDS.plan(near, 3072, lod, available, { eager: true });
+  const sizes = plan => new Set([...plan.requested.values()].filter(t => t.phase === 'detail').map(t => t.size));
+  assert.deepEqual([...sizes(plain)], [512]);
+  assert.ok(sizes(eager).has(64));
+  const order = [...eager.requested.values()].filter(t => t.phase === 'detail').toSorted((a, b) => a.priority - b.priority);
+  assert.equal(order[0].size, 512);
+});

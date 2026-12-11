@@ -24,12 +24,35 @@
       <label>Fade in <select id="morph">
         <option value="off">Off (pop)</option>
         <option value="on">0.25 s morph</option>
+        <option value="distance">Blend by distance</option>
       </select></label>
       <label>Fine to <input id="lodNear" type="number" min="64" max="2048" step="32" value="512"> m</label>
       <label>Bands to <input id="lodFar" type="number" min="64" max="8192" step="64" value="2048"> m</label>
       <label>Band steps <input id="lodSteps" type="number" min="0" max="3" step="1" value="3"></label>
       <label>Load ahead <select id="prefetch"><option value="on">On</option><option value="off">Off</option></select></label>
-      <label>Uploads/update <input id="uploadBatch" type="number" min="1" max="64" step="1" value="4"></label>
+      <label>Uploads <select id="uploads">
+        <option value="4">4 per update (game)</option>
+        <option value="8">8 per update</option>
+        <option value="budget">4 ms a frame, 12 with gaps</option>
+      </select></label>
+      <label>Order <select id="priority">
+        <option value="auto">Ahead when flying (game)</option>
+        <option value="nearby">Nearest first</option>
+        <option value="view-ahead">Always ahead</option>
+      </select></label>
+      <label>Finer levels <select id="eager">
+        <option value="off">One level at a time (game)</option>
+        <option value="on">All levels at once</option>
+      </select></label>
+      <label>Fast flight <select id="speedDetail">
+        <option value="off">Full detail</option>
+        <option value="on">Less detail with speed</option>
+      </select></label>
+      <label>Workers <select id="workers">
+        <option value="3">3 (game)</option>
+        <option value="2">2</option>
+        <option value="4">4</option>
+      </select></label>
     </fieldset>
     <fieldset>
       <legend>View</legend>
