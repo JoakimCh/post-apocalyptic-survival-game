@@ -1,5 +1,5 @@
-import { GRID, STRIDE } from './tiles.js?v=native-88-lab';
-import { horizonStride } from './horizon.js?v=native-88-lab';
+import { GRID, STRIDE } from './tiles.js?v=native-89-lab';
+import { horizonStride } from './horizon.js?v=native-89-lab';
 
 // Terrain tiles made on the GPU (terrain lab: Generator → GPU). A compute shader evaluates a
 // height function written for the GPU (not the JS one: Joakim, 2026-12-11, "nice enough" will

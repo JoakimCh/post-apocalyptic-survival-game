@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GRID, BANDS } from '../../web-root/webgpu-version/terrain-planners.js';
-import { BLOCKS, coverBits, FULL_COVER, gridGeometry, terrainLodRange, tile } from '../../web-root/webgpu-version/tiles.js';
+import { BLOCKS, coverBits, FULL_COVER, gridGeometry, terrainLodRange, tile, tileKey } from '../../web-root/webgpu-version/tiles.js';
 
 // Fill `available` with every tile a planner asks for, as the workers would, until it settles.
 function settle(planner, view, distance, lod, options, available = new Map(), only = () => true) {
@@ -105,4 +105,19 @@ test('eager bands request the generations below a waiting split', () => {
   assert.ok(sizes(eager).has(64));
   const order = [...eager.requested.values()].filter(t => t.phase === 'detail').toSorted((a, b) => a.priority - b.priority);
   assert.equal(order[0].size, 512);
+});
+
+test('tile keys are small integers, distinct across sizes and signs', () => {
+  const seen = new Set();
+  for (const size of [64, 128, 256, 512, 1024]) {
+    for (const x of [-4096 * 64, -size, 0, size, 4095 * 64]) {
+      for (const z of [-size * 3, 0, size * 7]) {
+        const gx = Math.floor(x / size) * size;
+        const key = tileKey(gx, z, size);
+        assert.ok(Number.isInteger(key) && key >= 0 && key < 2 ** 30, `key ${key}`);
+        assert.ok(!seen.has(key), `duplicate key for ${size} ${gx} ${z}`);
+        seen.add(key);
+      }
+    }
+  }
 });

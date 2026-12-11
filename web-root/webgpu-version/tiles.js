@@ -32,7 +32,13 @@ export function terrainCapacity(distance, lod) {
 }
 
 
-export const tileKey = (x, z, size) => `${size}/${x}/${z}`;
+// A tile's key is one small integer (a V8 Smi: hashing and comparing it allocates nothing):
+// 3 bits of size level, then 13 bits each of column and row, centred on the origin. Columns of
+// ±4096 tiles reach ±262 km even for the finest tiles, far past any world the game draws.
+const KEY_SPAN = 8192;
+const KEY_HALF = KEY_SPAN / 2;
+// Size level: 0 for MIN_TILE (64 m), 4 for ROOT.
+export const tileKey = (x, z, size) => ((31 - Math.clz32(size >> 6)) * KEY_SPAN + x / size + KEY_HALF) * KEY_SPAN + z / size + KEY_HALF;
 export const tile = (x, z, size) => ({ x, z, size, key: tileKey(x, z, size) });
 
 export function children(parent) {
@@ -41,8 +47,12 @@ export function children(parent) {
     tile(parent.x, parent.z + half, half), tile(parent.x + half, parent.z + half, half)];
 }
 
+// Math.sqrt rather than Math.hypot: hypot is several times slower in V8, and planning calls this
+// thousands of times a frame.
 export function distanceToTile(x, z, t) {
-  return Math.hypot(Math.max(t.x - x, 0, x - t.x - t.size), Math.max(t.z - z, 0, z - t.z - t.size));
+  const dx = Math.max(t.x - x, 0, x - t.x - t.size);
+  const dz = Math.max(t.z - z, 0, z - t.z - t.size);
+  return Math.sqrt(dx * dx + dz * dz);
 }
 
 export function roots(view, distance) {
@@ -73,7 +83,8 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
   const wants = (t, phase, priority) => requested.set(t.key, { ...t, phase, priority });
   function visit(t, parent = null) {
     retained.add(t.key);
-    if (!available.has(t.key)) {
+    const item = available.get(t.key);
+    if (!item) {
       wants(t, 'coverage', t.priority ?? 0);
       gaps++;
       return;
@@ -82,9 +93,10 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
     const canSplit = t.size > MIN_TILE && near < lodDistances[t.size / 2];
     if (canSplit) {
       const next = children(t);
-      const readyCount = next.filter(child => available.has(child.key)).length;
+      let readyCount = 0;
+      for (const child of next) if (available.has(child.key)) readyCount++;
       if (readyCount === next.length) {
-        next.forEach(child => visit(child, available.get(t.key)));
+        for (const child of next) visit(child, item);
         return;
       }
       // A split only becomes visible once every sibling is ready. Finish the closest
@@ -127,7 +139,7 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
         for (const child of next) below(child, priority + 160);
       }
     }
-    shown.push(available.get(t.key));
+    shown.push(item);
     if (parent) parents.set(t.key, { parent, cutoff: lodDistances[t.size] });
   }
   const coverage = roots(view, distance);
@@ -139,7 +151,13 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
       if (!retained.has(t.key) && !available.has(t.key)) wants(t, 'prefetch', t.priority);
     }
   }
-  shown.sort((a, b) => distanceToTile(view.x, view.z, a) - distanceToTile(view.x, view.z, b));
+  // Nearest first. Sort numbers, not tiles: each entry is the distance in 1/16 m steps with the
+  // tile's index in the low 16 bits, so a typed-array sort orders them without a comparator.
+  const order = new Float64Array(shown.length);
+  for (let i = 0; i < shown.length; i++) order[i] = Math.round(distanceToTile(view.x, view.z, shown[i]) * 16) * 65536 + i;
+  order.sort();
+  const unsorted = shown.slice();
+  for (let i = 0; i < order.length; i++) shown[i] = unsorted[order[i] % 65536];
   return { shown, parents, requested, retained, gaps, refinements, nearRefinements };
 }
 

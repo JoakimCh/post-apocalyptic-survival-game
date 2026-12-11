@@ -1,14 +1,14 @@
-import { createRenderer, cameraBasis, FOCAL } from '../webgpu-version/renderer.js?v=native-88-lab';
-import { TerrainStream } from '../webgpu-version/stream.js?v=native-88-lab';
-import { HorizonStream } from '../webgpu-version/horizon.js?v=native-88-lab';
-import { TerrainMorph } from '../webgpu-version/terrain-morph.js?v=native-88-lab';
-import { loadWorldPlan } from '../webgpu-version/railway.js?v=native-88-lab';
-import { PLANNERS } from '../webgpu-version/terrain-planners.js?v=native-88-lab';
-import { terrainLodRange, sampleHeight } from '../webgpu-version/tiles.js?v=native-88-lab';
-import { FLIGHT_REFERENCE_SEED } from '../webgpu-version/flight-route.js?v=native-88-lab';
-import { ROUTES } from './routes.js?v=native-88-lab';
-import { createGpuTerrain, GpuHorizonStream } from '../webgpu-version/gpu-terrain.js?v=native-88-lab';
-import { RefinementMotion } from '../webgpu-version/refinement-motion.js?v=native-88-lab';
+import { createRenderer, cameraBasis, FOCAL } from '../webgpu-version/renderer.js?v=native-89-lab';
+import { TerrainStream } from '../webgpu-version/stream.js?v=native-89-lab';
+import { HorizonStream } from '../webgpu-version/horizon.js?v=native-89-lab';
+import { TerrainMorph } from '../webgpu-version/terrain-morph.js?v=native-89-lab';
+import { loadWorldPlan } from '../webgpu-version/railway.js?v=native-89-lab';
+import { PLANNERS } from '../webgpu-version/terrain-planners.js?v=native-89-lab';
+import { terrainLodRange, sampleHeight } from '../webgpu-version/tiles.js?v=native-89-lab';
+import { FLIGHT_REFERENCE_SEED } from '../webgpu-version/flight-route.js?v=native-89-lab';
+import { ROUTES } from './routes.js?v=native-89-lab';
+import { createGpuTerrain, GpuHorizonStream } from '../webgpu-version/gpu-terrain.js?v=native-89-lab';
+import { RefinementMotion } from '../webgpu-version/refinement-motion.js?v=native-89-lab';
 
 // The terrain lab: the native build's terrain, horizon and sky with nothing else, its tile
 // planner and streaming settings in one panel, and flights that measure how detail arrives.

@@ -1,8 +1,8 @@
-import { BANDS } from './terrain-planners.js?v=native-88-lab';
-import { distanceToTile, LOD_TILE_SIZES, BASE_TILES, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-88-lab';
-import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-88-lab';
-import { RUIN_FLAG } from './prop-meshes.js?v=native-88-lab';
-import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-88-lab';
+import { BANDS } from './terrain-planners.js?v=native-89-lab';
+import { distanceToTile, LOD_TILE_SIZES, BASE_TILES, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-89-lab';
+import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-89-lab';
+import { RUIN_FLAG } from './prop-meshes.js?v=native-89-lab';
+import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-89-lab';
 
 const QUERY_SIZES = [...LOD_TILE_SIZES, ROOT].toSorted((a, b) => a - b);
 
@@ -43,7 +43,7 @@ export class TerrainStream {
     // Open buildings (building-interiors.js) replace their shells' blockers with their parts.
     this.interiors = NO_OPEN;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-88-lab', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-89-lab', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -142,32 +142,33 @@ export class TerrainStream {
       this.stamp = stamp;
       this.tick++;
       const planning = { ...this.planOptions, prefetch, refinementPriority };
-      // Classify the new view before accepting worker results or deciding what can be evicted.
-      // The active quadtree includes drawn parents and siblings already waiting for refinement.
-      if (changed) this.plan = this.planner.plan(view, distance, lodDistances, this.available, planning);
+      // Accept worker results against the previous plan, then plan once for the new view and
+      // the new tiles together. (Planning before and after the uploads cost twice the time for
+      // a plan that moved at most one camera cell; on the tablet a plan is several ms.)
       // 'budget': arrived tiles within a time budget, as the original does (4 ms a frame, 12 ms
       // while there are gaps); otherwise a fixed count.
       let completed;
       if (this.uploadBatch === 'budget') {
-        completed = [];
+        completed = 0;
         const budget = this.plan?.gaps ? 12 : 4;
         const started = performance.now();
-        while (this.inbox.length && (!completed.length || performance.now() - started < budget)) {
+        while (this.inbox.length && (!completed || performance.now() - started < budget)) {
           const result = this.inbox.shift();
           this.inboxKeys.delete(result.key);
           this.store(result, view);
-          completed.push(result);
+          completed++;
         }
       } else {
         // GPU batches arrive 64 at a time and each upload is two small texture writes: take more.
-        completed = this.inbox.splice(0, this.builder ? Math.max(32, this.uploadBatch) : this.uploadBatch);
+        const batch = this.inbox.splice(0, this.builder ? Math.max(32, this.uploadBatch) : this.uploadBatch);
+        for (const result of batch) {
+          this.inboxKeys.delete(result.key);
+          this.store(result, view);
+        }
+        completed = batch.length;
       }
-      if (this.uploadBatch !== 'budget') for (const result of completed) {
-        this.inboxKeys.delete(result.key);
-        this.store(result, view);
-      }
-      if (completed.length) this.plan = this.planner.plan(view, distance, lodDistances, this.available, planning);
-      if (changed || completed.length) {
+      if (changed || completed) {
+        this.plan = this.planner.plan(view, distance, lodDistances, this.available, planning);
         this.plannedX = view.x;
         this.plannedZ = view.z;
       }
