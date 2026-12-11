@@ -7,7 +7,7 @@ import { PLANNERS } from '../webgpu-version/terrain-planners.js?v=native-88-lab'
 import { terrainLodRange, sampleHeight } from '../webgpu-version/tiles.js?v=native-88-lab';
 import { FLIGHT_REFERENCE_SEED } from '../webgpu-version/flight-route.js?v=native-88-lab';
 import { ROUTES } from './routes.js?v=native-88-lab';
-import { createGpuTerrain } from '../webgpu-version/gpu-terrain.js?v=native-88-lab';
+import { createGpuTerrain, GpuHorizonStream } from '../webgpu-version/gpu-terrain.js?v=native-88-lab';
 import { RefinementMotion } from '../webgpu-version/refinement-motion.js?v=native-88-lab';
 
 // The terrain lab: the native build's terrain, horizon and sky with nothing else, its tile
@@ -133,6 +133,8 @@ try {
 
   let current = settings();
   let gpuTerrain = null;
+  let gpuHorizon = null;
+  let lastHorizon = null;
   let lod = terrainLodRange(current.lodNear, current.lodFar, current.lodSteps);
   function configure() {
     current = settings();
@@ -233,8 +235,15 @@ try {
       placed = true;
     }
     if (floor !== null && !flight) view.y = Math.max(view.y, floor + 2);
-    const horizonMetres = current.generator === 'gpu' ? 0 : current.horizon;
-    const mountainWindow = horizonMetres > 0 ? horizon.update(view, horizonMetres, !horizon.resident || plan.gaps === 0, 'normal') : null;
+    // The GPU terrain brings its own horizon (the worker's comes from the JS terrain).
+    const horizonMetres = current.horizon;
+    const source = current.generator === 'gpu' ? (gpuHorizon ??= new GpuHorizonStream(gpuTerrain, renderer.uploadHorizon)) : horizon;
+    if (source !== lastHorizon) {
+      // Switching sources: the other one's window must be fetched again.
+      if (lastHorizon) lastHorizon.resident = null;
+      lastHorizon = source;
+    }
+    const mountainWindow = horizonMetres > 0 ? source.update(view, horizonMetres, !source.resident || plan.gaps === 0, 'normal') : null;
     const options = {
       distance: current.distance, horizon: horizonMetres, objects: 0, scale: current.scale, hour: 12, weather: 'clear',
       surface: current.surface, roads: 'detailed', roadDetail: 3200, groundTexture: current.groundTexture,
@@ -256,13 +265,13 @@ try {
     placeOnRoute(route.sample(0), null);
     return new Promise(resolve => {
       flight = { key, route, phase: 'loading', started: performance.now(), frames: [], resolve,
-        built: stream.built ?? 0, buildMs: stream.buildMs ?? 0 };
+        built: stream.built ?? 0, buildMs: stream.buildMs ?? 0, dropped: stream.dropped ?? 0, full: stream.full ?? 0 };
     });
   }
 
   function flightFrame(now, dt, result) {
     const { plan, metrics, pops, updateMs } = result;
-    const settled = plan.gaps === 0 && plan.refinements === 0 && (current.horizon === 0 || current.generator === 'gpu' || horizon.resident);
+    const settled = plan.gaps === 0 && plan.refinements === 0 && (current.horizon === 0 || lastHorizon?.resident);
     if (flight.phase === 'loading') {
       placeOnRoute(flight.route.sample(0), dt);
       if (settled || now - flight.started > 60_000) {
@@ -302,6 +311,7 @@ try {
         tilesAverage: round(sum('tiles') / frames.length, 0), partialAverage: round(sum('partial') / frames.length),
         planP95Ms: round(percentile(frames.map(f => f.updateMs), 0.95), 2),
         tilesBuilt: (stream.built ?? 0) - flight.built,
+        tilesDropped: (stream.dropped ?? 0) - flight.dropped, tilesNoRoom: (stream.full ?? 0) - flight.full,
         buildMsPerTile: round(((stream.buildMs ?? 0) - flight.buildMs) / Math.max(1, (stream.built ?? 0) - flight.built), 2),
         loadSeconds: flight.loadSeconds === null ? null : round(flight.loadSeconds), endSettleSeconds: settled ? round((now - flight.finishStart) / 1000) : null,
       };

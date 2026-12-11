@@ -84,7 +84,10 @@ export class TerrainStream {
   get metadata() { return this.workers.find(slot => slot.metadata)?.metadata; }
 
   store(data, view) {
-    if (!this.plan.requested.has(data.key) || this.available.has(data.key)) return;
+    if (!this.plan.requested.has(data.key) || this.available.has(data.key)) {
+      this.dropped = (this.dropped ?? 0) + 1;
+      return;
+    }
     if (!this.free.length) {
       // Protect drawn tiles and any ancestors that can cover refinement or a camera reversal.
       const protectedKeys = this.plan.retained;
@@ -99,7 +102,10 @@ export class TerrainStream {
           candidate = item;
         }
       }
-      if (!candidate) return;
+      if (!candidate) {
+        this.full = (this.full ?? 0) + 1;
+        return;
+      }
       this.available.delete(candidate.key);
       this.free.push(candidate.layer);
     }
@@ -152,7 +158,10 @@ export class TerrainStream {
           this.store(result, view);
           completed.push(result);
         }
-      } else completed = this.inbox.splice(0, this.uploadBatch);
+      } else {
+        // GPU batches arrive 64 at a time and each upload is two small texture writes: take more.
+        completed = this.inbox.splice(0, this.builder ? Math.max(32, this.uploadBatch) : this.uploadBatch);
+      }
       if (this.uploadBatch !== 'budget') for (const result of completed) {
         this.inboxKeys.delete(result.key);
         this.store(result, view);

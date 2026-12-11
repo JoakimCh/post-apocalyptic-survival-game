@@ -1,4 +1,5 @@
 import { GRID, STRIDE } from './tiles.js?v=native-88-lab';
+import { horizonStride } from './horizon.js?v=native-88-lab';
 
 // Terrain tiles made on the GPU (terrain lab: Generator → GPU). A compute shader evaluates a
 // height function written for the GPU (not the JS one: Joakim, 2026-12-11, "nice enough" will
@@ -9,6 +10,8 @@ const SAMPLES = STRIDE * STRIDE;
 // Per sample: the atlas texel (height bits, colour, normal, 0) and the material texel.
 const WORDS = 8;
 const MAX_BATCH = 64;
+// The finest horizon grid's side (horizon.js HORIZON_STRIDE).
+const HORIZON_MAX = 193;
 // No street within reach (packRoad with no street).
 const NO_ROAD = (4095 | 511 << 23) >>> 0;
 
@@ -50,7 +53,9 @@ fn ridges(p: vec2f, salt: u32) -> f32 {
   var amp = 1.0;
   var weight = 1.0;
   var q = p;
-  for (var i = 0; i < 9; i++) {
+  // Seven octaves: the finest is about 15 m across. Finer ones (nine reached 4 m) were below
+  // the finest tiles' 4 m spacing, so each level of detail drew different bumps and popped.
+  for (var i = 0; i < 7; i++) {
     var n = 1.0 - abs(noise(q, salt + u32(i) * 37u) * 2.0 - 1.0);
     n = n * n * weight;
     weight = clamp(n * 1.7, 0.0, 1.0);
@@ -79,38 +84,85 @@ fn snormBits(v: f32) -> u32 {
   return u32(bitcast<u32>(i32(round(clamp(v, -1.0, 1.0) * 32767.0)))) & 0xffffu;
 }
 
+fn writeSample(o: u32, xz: vec2f, d: f32) {
+  let g = ground(xz);
+  let sx = ground(xz - vec2f(d, 0.0)).height - ground(xz + vec2f(d, 0.0)).height;
+  let sz = ground(xz - vec2f(0.0, d)).height - ground(xz + vec2f(0.0, d)).height;
+  let n = normalize(vec3f(sx, 2.0 * d, sz));
+  let steep = 1.0 - smoothstep(0.66, 0.92, n.y);
+  let grain = noise(xz / 37.0, 83u);
+  let sand = mix(vec3f(0.70, 0.56, 0.40), vec3f(0.60, 0.46, 0.33), noise(xz / 410.0, 89u)) * (0.94 + 0.12 * grain);
+  let rock = mix(vec3f(0.47, 0.45, 0.43), vec3f(0.55, 0.43, 0.36), noise(xz / 900.0, 97u)) * (0.85 + 0.25 * grain);
+  let scrub = (1.0 - steep) * smoothstep(0.52, 0.72, g.moisture) * (1.0 - g.mountain * 0.6);
+  var color = mix(sand, rock, max(steep, g.mountain * 0.35));
+  color = mix(color, vec3f(0.42, 0.44, 0.29), scrub * 0.55);
+  let packed = packColor(color);
+  result[o] = bitcast<u32>(g.height);
+  result[o + 1u] = packed;
+  result[o + 2u] = snormBits(n.x) | (snormBits(n.z) << 16u);
+  result[o + 3u] = 0u;
+  result[o + 4u] = 0u;
+  result[o + 5u] = 0u;
+  result[o + 6u] = ${NO_ROAD}u;
+  result[o + 7u] = packed | (u32(round(scrub * 255.0)) << 24u);
+}
+
 @compute @workgroup_size(64)
 fn main(@builtin(workgroup_id) wg: vec3u, @builtin(local_invocation_index) lane: u32) {
   let job = jobs[wg.x];
   for (var s = lane; s < ${SAMPLES}u; s += 64u) {
     let col = f32(s % ${STRIDE}u);
     let row = f32(s / ${STRIDE}u);
-    let xz = vec2f(job.x + col * job.step, job.z + row * job.step);
-    let g = ground(xz);
-    let d = job.step;
-    let sx = ground(xz - vec2f(d, 0.0)).height - ground(xz + vec2f(d, 0.0)).height;
-    let sz = ground(xz - vec2f(0.0, d)).height - ground(xz + vec2f(0.0, d)).height;
-    let n = normalize(vec3f(sx, 2.0 * d, sz));
-    let steep = 1.0 - smoothstep(0.66, 0.92, n.y);
-    let grain = noise(xz / 37.0, 83u);
-    let sand = mix(vec3f(0.70, 0.56, 0.40), vec3f(0.60, 0.46, 0.33), noise(xz / 410.0, 89u)) * (0.94 + 0.12 * grain);
-    let rock = mix(vec3f(0.47, 0.45, 0.43), vec3f(0.55, 0.43, 0.36), noise(xz / 900.0, 97u)) * (0.85 + 0.25 * grain);
-    let scrub = (1.0 - steep) * smoothstep(0.52, 0.72, g.moisture) * (1.0 - g.mountain * 0.6);
-    var color = mix(sand, rock, max(steep, g.mountain * 0.35));
-    color = mix(color, vec3f(0.42, 0.44, 0.29), scrub * 0.55);
-    let packed = packColor(color);
-    let o = (wg.x * ${SAMPLES}u + s) * ${WORDS}u;
-    result[o] = bitcast<u32>(g.height);
-    result[o + 1u] = packed;
-    result[o + 2u] = snormBits(n.x) | (snormBits(n.z) << 16u);
-    result[o + 3u] = 0u;
-    result[o + 4u] = 0u;
-    result[o + 5u] = 0u;
-    result[o + 6u] = ${NO_ROAD}u;
-    result[o + 7u] = packed | (u32(round(scrub * 255.0)) << 24u);
+    writeSample((wg.x * ${SAMPLES}u + s) * ${WORDS}u, vec2f(job.x + col * job.step, job.z + row * job.step), job.step);
   }
 }
+
+// The mountain horizon's grid (jobs[0]: left, top, step, stride), one sample per invocation.
+@compute @workgroup_size(64)
+fn horizon(@builtin(global_invocation_id) id: vec3u) {
+  let job = jobs[0];
+  let stride = u32(job.pad);
+  if (id.x >= stride * stride) { return; }
+  let col = f32(id.x % stride);
+  let row = f32(id.x / stride);
+  writeSample(id.x * ${WORDS}u, vec2f(job.x + col * job.step, job.z + row * job.step), job.step);
+}
 `;
+
+// The mountain horizon from the GPU terrain, in place of horizon.js's worker (same windows).
+export class GpuHorizonStream {
+  constructor(gpu, upload) {
+    this.gpu = gpu;
+    this.upload = upload;
+    this.resident = null;
+    this.pending = null;
+  }
+
+  update(camera, distance, hasGround, detail = 'normal') {
+    if (!distance) return null;
+    const stride = horizonStride(detail);
+    const cells = (stride - 1) / 2;
+    const step = Math.ceil(distance * 1.152 / cells);
+    const anchor = step * 8;
+    const half = cells * step;
+    const x = Math.round(camera.x / anchor) * anchor;
+    const z = Math.round(camera.z / anchor) * anchor;
+    const resident = this.resident;
+    if (!this.pending && (resident?.x !== x || resident?.z !== z || resident.distance !== distance || resident.stride !== stride)) {
+      const pending = this.pending = { x, z, left: x - half, top: z - half, step, stride, distance, margin: half - distance };
+      this.gpu.buildHorizon(pending).then(samples => {
+        this.resident = pending;
+        this.pending = null;
+        this.upload(samples, stride);
+      }, error => {
+        this.pending = null;
+        console.warn('GPU horizon failed', error);
+      });
+    }
+    return resident && Math.abs(camera.x - resident.x) <= resident.margin
+      && Math.abs(camera.z - resident.z) <= resident.margin ? resident : null;
+  }
+}
 
 export function createGpuTerrain(device, seed) {
   const module = device.createShaderModule({ code: shader, label: 'GPU terrain' });
@@ -118,12 +170,17 @@ export function createGpuTerrain(device, seed) {
     for (const m of info.messages) if (m.type === 'error') console.error(`GPU terrain shader ${m.lineNum}:${m.linePos} ${m.message}`);
   });
   const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'main' } });
-  const bytes = MAX_BATCH * SAMPLES * WORDS * 4;
+  const horizonPipeline = device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'horizon' } });
+  const bytes = Math.max(MAX_BATCH * SAMPLES, HORIZON_MAX ** 2) * WORDS * 4;
   const jobBuffer = device.createBuffer({ size: MAX_BATCH * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const output = device.createBuffer({ size: bytes, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
   const seedBuffer = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(seedBuffer, 0, new Uint32Array([seed >>> 0, 0, 0, 0]));
   const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [
+    { binding: 0, resource: { buffer: jobBuffer } }, { binding: 1, resource: { buffer: output } },
+    { binding: 2, resource: { buffer: seedBuffer } },
+  ] });
+  const horizonGroup = device.createBindGroup({ layout: horizonPipeline.getBindGroupLayout(0), entries: [
     { binding: 0, resource: { buffer: jobBuffer } }, { binding: 1, resource: { buffer: output } },
     { binding: 2, resource: { buffer: seedBuffer } },
   ] });
@@ -161,7 +218,32 @@ export function createGpuTerrain(device, seed) {
       throw error;
     });
   }
-  return { build, maxBatch: MAX_BATCH };
+  // The horizon grid for a window (horizon.js): resolves with its samples in the horizon
+  // worker's layout (height, colour, normal, 0 per texel).
+  let horizonReader = null;
+  async function buildHorizon({ left, top, step, stride }) {
+    const count = stride * stride;
+    const used = count * WORDS * 4;
+    horizonReader ??= device.createBuffer({ size: HORIZON_MAX ** 2 * WORDS * 4, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    // It shares the job and output buffers with the tile batches; the queue keeps each
+    // write, dispatch and copy in order, so they cannot mix.
+    device.queue.writeBuffer(jobBuffer, 0, new Float32Array([left, top, step, stride]));
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(horizonPipeline);
+    pass.setBindGroup(0, horizonGroup);
+    pass.dispatchWorkgroups(Math.ceil(count / 64));
+    pass.end();
+    encoder.copyBufferToBuffer(output, 0, horizonReader, 0, used);
+    device.queue.submit([encoder.finish()]);
+    await horizonReader.mapAsync(GPUMapMode.READ, 0, used);
+    const words = new Uint32Array(horizonReader.getMappedRange(0, used));
+    const samples = new Uint32Array(count * 4);
+    for (let i = 0; i < count; i++) samples.set(words.subarray(i * WORDS, i * WORDS + 4), i * 4);
+    horizonReader.unmap();
+    return samples;
+  }
+  return { build, buildHorizon, maxBatch: MAX_BATCH };
 }
 
 const EMPTY = new Float32Array(0);
