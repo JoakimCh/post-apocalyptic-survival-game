@@ -26,7 +26,7 @@ const GRAVITY = 9.8;
 // or null with no terrain loaded) and bodyClear(x, z, feet). The walker slides along walls one
 // axis at a time, climbs anything up to STEP_HEIGHT, follows ramps and floors down, and falls
 // from higher ledges.
-export function walkStep(walker, world, view, nextX, nextZ, dt) {
+export function walkStep(walker, world, view, nextX, nextZ, dt, jump = false) {
   let feet = view.y - EYE_HEIGHT;
   for (const axis of ['x', 'z']) {
     const x = axis === 'x' ? nextX : view.x;
@@ -39,7 +39,13 @@ export function walkStep(walker, world, view, nextX, nextZ, dt) {
   }
   const ground = world.supportAt(view.x, view.z, feet + STEP_HEIGHT);
   if (ground === null) return;
-  if (ground >= feet - STEP_HEIGHT) {
+  if (jump && Math.abs(ground - feet) < 0.05 && !walker.fall) walker.fall = -4.1;
+  if (walker.fall < 0) {
+    walker.fall += GRAVITY * dt;
+    const next = feet - walker.fall * dt;
+    if (world.bodyClear(view.x, view.z, next)) feet = next;
+    else walker.fall = 0;
+  } else if (ground >= feet || (!walker.fall && ground >= feet - STEP_HEIGHT)) {
     feet = ground;
     walker.fall = 0;
   } else {

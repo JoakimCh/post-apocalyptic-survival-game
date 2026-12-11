@@ -30,3 +30,19 @@ test('the walker climbs a step, is stopped by a wall and falls from a ledge', ()
   for (let i = 0; i < 200; i++) walkStep(walker, world, view, view.x, view.z, 0.016);
   assert.ok(Math.abs(view.y - (-3 + EYE_HEIGHT)) < 1e-9, 'landed');
 });
+
+test('jump leaves the floor once, respects a ceiling and returns without a second impulse', () => {
+  for (const ceiling of [0.35, 2]) {
+    const view = { x: 0, y: EYE_HEIGHT, z: 0 };
+    const walker = { fall: 0 };
+    const world = { supportAt: () => 0, bodyClear: (x, z, y) => y < ceiling };
+    let peak = 0;
+    for (let i = 0; i < 90; i++) {
+      walkStep(walker, world, view, 0, 0, 1 / 60, i === 0 || i === 3);
+      peak = Math.max(peak, view.y - EYE_HEIGHT);
+    }
+    assert.ok(peak > 0.25 && peak < Math.min(ceiling, 0.9));
+    assert.equal(view.y, EYE_HEIGHT);
+    assert.equal(walker.fall, 0);
+  }
+});

@@ -1,10 +1,7 @@
-import { pushBox, wrapYaw } from './prop-record.js?v=native-93-weathering';
+import { FORM } from './actor-meshes.js?v=native-94-travellers';
+import { pushBox, wrapYaw } from './prop-record.js?v=native-94-travellers';
 
-// The survivor and his dog as native box records, rebuilt each frame (drawn as actors with the
-// car). Colours and joint positions follow the original's survivor-model.js and dog-model.js.
-// Each figure faces -z in its own frame (x to its right, y up from the feet); a limb is a box
-// hanging from its joint, swung forward by a positive angle about x. Native boxes yaw and pitch
-// but do not roll, which is all a walk needs.
+// Rigid joints in model space. Forward is -z. Each pose is uploaded in one batch.
 
 // The original's colours are linear; the native packing stores linear channels.
 const linear = ([r, g, b]) => Math.round(r * 255) | Math.round(g * 255) << 8 | Math.round(b * 255) << 16;
@@ -22,6 +19,7 @@ const DOG = Object.fromEntries(Object.entries({
 const GUN = Object.fromEntries(Object.entries({
   steel: 0x3b3a37, grip: 0x3a2c22, wood: 0x6a4a2e, magazine: 0x2a2926, sight: 0x111110,
 }).map(([name, hex]) => [name, linear([hex >> 16, hex >> 8 & 255, hex & 255].map(c => (c / 255) ** 2.2))]));
+const SCARF = linear([0.36, 0.093, 0.036]);
 const mix = (a, b, t) => a + (b - a) * t;
 
 // Writes boxes for one figure at (x, y, z) turned by `yaw` (three.js sense: its back, +z, points
@@ -29,9 +27,9 @@ const mix = (a, b, t) => a + (b - a) * t;
 function poser(out, { x, y, z, yaw, scale: k = 1 }) {
   const cos = Math.cos(yaw);
   const sin = Math.sin(yaw);
-  const box = (cx, cy, cz, w, h, d, color, pitch = 0, turn = 0) => {
+  const box = (cx, cy, cz, w, h, d, color, pitch = 0, turn = 0, form = FORM.panel) => {
     pushBox(out, { x: x + (cx * cos + cz * sin) * k, y: y + (cy - h / 2) * k, z: z + (-cx * sin + cz * cos) * k,
-      width: w * k, height: h * k, length: d * k, yaw: wrapYaw(-(yaw + turn)), color, a: pitch });
+      width: w * k, height: h * k, length: d * k, yaw: wrapYaw(-(yaw + turn)), color, code: 0, a: pitch, b: form });
   };
   // A limb of length `length` hanging from (jx, jy, jz), swung by `angle`; returns its far end.
   const limb = (jx, jy, jz, length, w, d, color, angle, turn = 0) => {
@@ -40,7 +38,7 @@ function poser(out, { x, y, z, yaw, scale: k = 1 }) {
     // Turned about y at the joint (a tail's wag), the far end swings sideways.
     const ex = jx + Math.sin(turn) * (ez - jz);
     const ezTurned = jz + Math.cos(turn) * (ez - jz);
-    box((jx + ex) / 2, (jy + ey) / 2, (jz + ezTurned) / 2, w, length, d, color, angle, turn);
+    box((jx + ex) / 2, (jy + ey) / 2, (jz + ezTurned) / 2, w, length, d, color, angle, turn, FORM.limb);
     return [ex, ey, ezTurned];
   };
   return { box, limb };
@@ -67,22 +65,37 @@ export function survivorRecords(out, figure) {
   const start = out.length;
   const { box, limb } = poser(out, figure);
   const { phase = 0, stride = 0 } = figure;
-  const lean = 0.08 * stride;
+  const time = figure.time ?? 0;
+  const crouch = figure.crouch ?? 0;
+  const run = Math.max(0, (stride - 0.55) / 0.45);
+  const lean = -0.06 * stride - 0.18 * run - 0.32 * crouch;
+  const breath = 0.012 * Math.sin(time * 2.7) * (1 - stride);
+  const twist = Math.sin(phase) * stride * 0.12;
+  const sway = Math.sin(time * 1.3) * 0.018 * (1 - stride);
   // `weapon`: weapons.pose() (shared/weapons.js) or null; `gear`: which guns hang on him.
   const gun = figure.weapon;
   const aimAngle = Math.PI / 2 + Math.max(-1, Math.min(1, gun?.pitch ?? 0));
   const kick = (gun?.recoil ?? 0) * 0.18;
   let rightHand = null;
   for (const side of [-1, 1]) {
-    const swing = side * Math.sin(phase) * 0.55 * stride;
-    // The knee bends as the leg comes forward and lifts the foot.
-    const bend = Math.max(0, Math.sin(phase + (side > 0 ? 0 : Math.PI) - 0.9)) * 0.95 * stride;
+    // Solve two rigid links to a planted ankle. A short probe at each
+    // footprint lets the uphill boot lift independently on uneven ground.
+    const beat = side * Math.sin(phase);
+    const travel = beat * stride * (0.41 + 0.09 * run) * (1 - 0.36 * crouch);
+    const lift = Math.max(0, side * Math.cos(phase)) ** 2 * stride * (0.16 + run * 0.17);
+    const rise = figure.stepAt?.(side * 0.1, -travel) ?? 0;
+    const drop = 0.804 - crouch * 0.35 - lift - rise - 0.083 * stride - (figure.airborne ? 0.095 : 0);
+    const reach = Math.min(0.82, Math.hypot(drop, travel));
+    const bend = Math.acos(Math.max(-1, Math.min(1, (reach * reach - 0.42 ** 2 - 0.4 ** 2) / (2 * 0.42 * 0.4))));
+    const swing = Math.atan2(travel, drop) + Math.atan2(0.4 * Math.sin(bend), 0.42 + 0.4 * Math.cos(bend));
     const knee = limb(side * 0.095, 0.93, 0, 0.42, 0.15, 0.17, MAN.trousers, swing);
     const foot = limb(side * 0.1, knee[1], knee[2], 0.4, 0.12, 0.14, MAN.trousers, swing - bend);
-    box(side * 0.1, foot[1] - 0.055, foot[2] - 0.05, 0.13, 0.11, 0.27, MAN.boots, 0);
+    box(side * 0.1, foot[1] - 0.055, foot[2] - 0.05, 0.14, 0.12, 0.29, MAN.boots, 0, 0, FORM.boot);
+    box(side * 0.1, foot[1] - 0.112, foot[2] - 0.05, 0.145, 0.03, 0.29, MAN.belt);
+    box(...knee, 0.14, 0.14, 0.17, MAN.strap, swing, 0, FORM.oval);
     // Arms swing against the legs, the elbows a little bent; a drawn gun brings them up.
-    let arm = -swing * 0.75;
-    let fore = arm + 0.25 + 0.2 * stride;
+    let arm = -beat * stride * 0.65 - run * 0.28;
+    let fore = arm + 0.25 + 0.3 * stride + 0.77 * run;
     let turn = 0;
     if (gun && (side > 0 || gun.kind === 'rifle' || gun.aim > 0)) {
       const raised = side > 0 ? [mix(0.35, aimAngle, gun.aim), mix(1.2, aimAngle, gun.aim)]
@@ -93,7 +106,7 @@ export function survivorRecords(out, figure) {
       // Both hands meet on a pistol; on a rifle the left one reaches along the fore-end.
       turn = side * (gun.kind === 'pistol' ? 0.32 : 0.18) * gun.aim * gun.draw;
     }
-    const elbow = limb(side * 0.235, 1.44, 0, 0.29, 0.11, 0.12, MAN.jacket, arm, turn);
+    const elbow = limb(side * 0.23 + sway, 1.44 + breath, lean * 0.15 - side * twist * 0.22, 0.29, 0.145, 0.155, MAN.jacket, arm, turn);
     const hand = limb(elbow[0], elbow[1], elbow[2], 0.26, 0.09, 0.1, MAN.jacket, fore, turn * 1.6);
     box(hand[0], hand[1] + 0.02, hand[2], 0.09, 0.1, 0.1, MAN.glove);
     if (side > 0) rightHand = { hand, fore };
@@ -116,17 +129,32 @@ export function survivorRecords(out, figure) {
   // Holstered: the pistol at his right hip, the rifle slung across his back.
   if (figure.gear?.pistol) box(0.22, 0.97, 0.02, 0.04, 0.17, 0.1, GUN.grip, 0.15);
   if (figure.gear?.rifle) box(0.05, 1.25, 0.27, 0.05, 0.95, 0.06, GUN.wood, 0.08);
-  box(0, 0.965, 0, 0.34, 0.17, 0.21, MAN.trousers);
-  box(0, 1.02, 0, 0.35, 0.05, 0.22, MAN.belt);
-  box(0, 1.27, 0.01, 0.42, 0.46, 0.25, MAN.jacket, lean);
-  box(0, 1.3, -0.115, 0.16, 0.36, 0.03, MAN.shirt, lean);
-  box(0, 1.25, 0.18, 0.3, 0.32, 0.13, MAN.pack, lean);
-  for (const side of [-1, 1]) box(side * 0.12, 1.32, -0.13, 0.04, 0.4, 0.02, MAN.strap, lean);
-  box(0, 1.54, 0, 0.1, 0.1, 0.1, MAN.skin);
-  box(0, 1.69, -0.01, 0.2, 0.24, 0.22, MAN.skin);
-  box(0, 1.815, 0, 0.215, 0.06, 0.235, MAN.hair);
-  box(0, 1.73, 0.1, 0.215, 0.16, 0.04, MAN.hair);
-  box(0, 1.715, -0.125, 0.17, 0.045, 0.02, MAN.lens);
+  box(0, 0.965, 0, 0.36, 0.20, 0.23, MAN.trousers, 0, 0, FORM.oval);
+  box(0, 1.02, 0, 0.36, 0.065, 0.24, MAN.belt);
+  const upper = 1.275 + breath;
+  const z = lean * 0.25;
+  box(sway, upper, z, 0.48, 0.52, 0.30, MAN.jacket, lean, twist, FORM.chest);
+  box(sway, upper, z - 0.132, 0.16, 0.39, 0.04, MAN.shirt, lean, twist);
+  // Canvas pack, flap, rolled blanket and cinch straps.
+  box(sway, upper, z + 0.19, 0.34, 0.40, 0.18, MAN.pack, lean, twist);
+  box(sway, upper + 0.10, z + 0.28, 0.34, 0.12, 0.035, MAN.trousers, lean);
+  box(sway, upper - 0.092, z + 0.286, 0.26, 0.12, 0.07, MAN.strap, lean);
+  box(sway, upper + 0.213, z + 0.20, 0.39, 0.115, 0.117, MAN.pack, 0, 0, FORM.wheel);
+  for (const side of [-1, 1]) {
+    box(sway + side * 0.104, upper, z + 0.306, 0.028, 0.34, 0.02, MAN.belt, lean);
+    box(sway + side * 0.11, upper + 0.213, z + 0.20, 0.028, 0.124, 0.127, MAN.belt, 0, 0, FORM.wheel);
+    box(sway + side * 0.14, upper, z - 0.12, 0.045, 0.42, 0.04, MAN.strap, lean);
+  }
+  const look = figure.look ?? 0;
+  const head = (dy, dz, w, h, d, color, form = FORM.oval) =>
+    box(sway + Math.sin(look) * dz, upper + dy, z * 1.7 + Math.cos(look) * dz, w, h, d, color, 0, look, form);
+  head(0.255, 0, 0.28, 0.14, 0.28, SCARF);
+  head(0.408, -0.01, 0.218, 0.267, 0.24, MAN.skin, FORM.head);
+  head(0.374, -0.117, 0.048, 0.066, 0.071, MAN.skin);
+  head(0.328, -0.067, 0.18, 0.10, 0.15, MAN.hair);
+  head(0.49, 0, 0.25, 0.155, 0.275, MAN.hair);
+  head(0.46, -0.115, 0.233, 0.025, 0.207, MAN.strap, FORM.boot);
+  head(0.422, -0.117, 0.20, 0.058, 0.044, MAN.lens, FORM.panel);
   plant(out, start, figure.y);
 }
 
@@ -138,34 +166,56 @@ export function dogRecords(out, figure, colors = DOG, collar = true) {
   const start = out.length;
   const { box, limb } = poser(out, figure);
   const { phase = 0, stride = 0, wag = 0, sit = 0, lie = 0, hostile = 0, dead = false } = figure;
-  const drop = 0.2 * sit;
+  const time = figure.time ?? 0;
+  if (figure.far) {
+    // At 55 m a dog is only a few pixels high on the tablet.
+    box(0, 0.48 - 0.29 * lie, 0.045, 0.25, 0.28, 0.65, colors.coat, 0, 0, FORM.oval);
+    box(0, 0.69 - 0.42 * lie, -0.34, 0.22, 0.25, 0.31, colors.muzzle, 0, 0, FORM.head);
+    if (lie < 0.5) for (const z of [-0.18, 0.24]) box(0, 0.23, z, 0.18, 0.46, 0.09, colors.pale, 0, 0, FORM.limb);
+    return;
+  }
+  const gallop = Math.max(0, (stride - 0.7) / 0.3);
+  const drop = 0.2 * sit + 0.27 * lie;
+  const lift = dead ? 0 : 0.014 * Math.sin(time * 3.6) + gallop * 0.055 * Math.sin(phase);
+  const breadth = collar ? 1 : 0.77 + 0.073 * (figure.build ?? 1);
   for (const [front, side, z, y] of [[true, 1, -0.2, 0.47], [true, -1, -0.2, 0.47], [false, 1, 0.26, 0.47], [false, -1, 0.26, 0.47]]) {
     const diagonal = front === (side > 0) ? 0 : Math.PI;
-    const swing = Math.sin(phase + diagonal) * 0.6 * stride;
-    const hip = front ? y : y - drop;
+    const beat = phase + diagonal;
+    const swing = mix(Math.sin(beat) * 0.60, Math.sin(phase + side * 0.4 + (front ? 0 : 2.7)) * 0.91, gallop) * stride;
+    const hip = (front ? y - lie * 0.27 : y - drop) + lift;
     const upper = mix(front ? swing : swing - 0.35 - sit * 0.9, front ? 1.45 : 1.3, lie);
     const lower = mix(front ? swing * 0.5 : swing * 0.5 + 0.35 + sit * 1.1, front ? 1.5 : -1.4, lie);
-    const knee = limb(side * (front ? 0.085 : 0.095), hip, z, front ? 0.22 : 0.2, 0.07, 0.08, colors.coat, upper);
+    const knee = limb(side * (front ? 0.085 : 0.095), hip, z, front ? 0.22 : 0.2, 0.10, 0.13, colors.coat, upper);
     const foot = limb(knee[0], knee[1], knee[2], front ? 0.21 : 0.17, 0.05, 0.06, colors.pale, lower);
-    box(foot[0], foot[1] - 0.02, foot[2] - 0.03, 0.06, 0.04, 0.08, colors.pale);
+    box(foot[0], foot[1] - 0.02, foot[2] - 0.03, 0.075, 0.054, 0.106, colors.pale, 0, 0, FORM.boot);
   }
-  const back = Math.atan2(drop, 0.36);
-  box(0, 0.5 - drop / 2, 0.04, 0.21, 0.22, 0.52, colors.coat, -back);
-  box(0, 0.615 - drop / 2, 0.06, 0.17, 0.03, 0.42, colors.saddle, -back);
-  box(0, 0.42 - drop / 2, -0.06, 0.15, 0.06, 0.36, colors.pale, -back);
-  // Neck and head, nodding a little with the trot; low and forward when hostile, down when dead.
-  const nod = 0.06 * stride * Math.sin(phase * 2) - 0.1 * hostile - (dead ? 0.2 : 0);
-  const reach = -0.06 * hostile;
-  box(0, 0.62, -0.3, 0.12, 0.2, 0.12, colors.coat, -0.6 - 0.4 * hostile);
-  if (collar) box(0, 0.64, -0.26, 0.14, 0.04, 0.06, DOG.collar, -0.6);
-  box(0, 0.75 + nod, -0.4 + reach, 0.15, 0.15, 0.17, colors.coat);
-  box(0, 0.71 + nod, -0.52 + reach, 0.09, 0.08, 0.13, colors.muzzle);
-  box(0, 0.735 + nod, -0.585 + reach, 0.04, 0.03, 0.02, DOG.nose);
+  const back = Math.atan2(0.2 * sit, 0.46);
+  const spine = 0.50 - drop + sit * 0.10 + lift;
+  box(0, spine, 0.045, 0.235 * breadth, 0.24, 0.61, colors.coat, back, 0, FORM.oval);
+  box(0, spine + 0.074, 0.06, 0.234 * breadth, 0.135, 0.48, colors.saddle, back, 0, FORM.oval);
+  box(0, spine - 0.022, -0.158, 0.246 * breadth, 0.32, 0.26, colors.coat, back, 0, FORM.oval);
+  box(0, spine - 0.064, -0.245, 0.16, 0.23, 0.125, colors.pale, back, 0, FORM.oval);
+  const sniff = !dead && !hostile && stride < 0.1 && !sit && !lie ? Math.max(0, Math.sin(time * 1.6)) ** 4 : 0;
+  const nod = 0.037 * stride * Math.sin(phase * 2) - 0.095 * hostile - (dead ? 0.26 : 0) - 0.17 * sniff;
+  const neck = 0.61 + lift - lie * 0.27;
+  const shake = !dead && sit > 0.8 ? Math.max(0, Math.sin(time * 0.69)) ** 16 * Math.sin(time * 31) * 0.52 : 0;
+  const look = dead ? 0 : (figure.look ?? 0) + shake;
+  const reach = -0.06 * hostile - 0.065 * sniff;
+  box(0, neck + nod * 0.5, -0.276 + reach / 2, 0.188, 0.31, 0.20, colors.coat, -0.69 + nod, 0, FORM.oval);
+  if (collar) box(0, neck + nod * 0.5, -0.29, 0.208, 0.055, 0.205, DOG.collar, -0.68, 0, FORM.limb);
+  const head = (dx, dy, dz, w, h, d, paint, pitch = 0, form = FORM.oval) =>
+    box(dx * Math.cos(look) + dz * Math.sin(look), neck + 0.117 + nod + dy,
+      -0.38 + reach + dz * Math.cos(look) - dx * Math.sin(look), w, h, d, paint, pitch, look, form);
+  head(0, 0, 0, 0.196, 0.199, 0.227, colors.coat);
+  head(0, -0.036 + nod * 0.28, -0.124, 0.118, 0.103, 0.17, colors.muzzle, nod);
+  head(0, -0.02 + nod * 0.4, -0.206, 0.065, 0.047, 0.046, DOG.nose);
   for (const side of [-1, 1]) {
-    box(side * 0.055, 0.85 + nod - 0.04 * hostile, -0.37 + reach, 0.04, 0.08, 0.05, colors.saddle, -0.5 * hostile);
-    box(side * 0.05, 0.78 + nod, -0.486 + reach, 0.02, 0.02, 0.01, DOG.eye);
+    const flick = dead ? 0 : 0.35 * Math.max(0, Math.sin(3 * time + side)) ** 18;
+    head(side * 0.065, 0.105 - 0.037 * hostile, 0.021, 0.078, 0.155, 0.085, colors.saddle, 0.14 + flick + 0.9 * hostile, FORM.ear);
+    head(side * 0.061, 0.014, -0.089, 0.027, 0.029, 0.026, DOG.eye);
   }
-  // The tail, held up and wagging, or low behind a hostile dog.
-  limb(0, 0.57 - drop, 0.29, 0.3, 0.05, 0.05, colors.coat, mix(-2.3 + sit * 0.8, -0.5, Math.max(hostile, dead ? 1 : 0)), wag);
+  const tail = mix(-2.12 + sit * 0.75, -0.54, Math.max(hostile, dead ? 1 : 0));
+  const mid = limb(0, spine + 0.03 - sit * 0.1, 0.28, 0.185, 0.07, 0.065, colors.coat, tail, wag);
+  limb(...mid, 0.16, 0.052, 0.05, colors.pale, tail + 0.46, wag * 1.42);
   plant(out, start, figure.y);
 }

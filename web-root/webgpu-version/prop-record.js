@@ -1,4 +1,4 @@
-import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-93-weathering';
+import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-94-travellers';
 
 // One prop record, as the worker writes it. The renderer appends four words of tile
 // data (see prop-storage.js), so the GPU reads four vec4s per prop:
@@ -62,8 +62,6 @@ export const VEHICLE = Object.freeze({
   chassis: surfaceCode(SURFACE.BOX, 'vehicle', 1),
   tyre: surfaceCode(SURFACE.BOX, 'vehicle', 2),
   cabin: surfaceCode(SURFACE.BOX, 'vehicle', 3),
-  playerCabin: surfaceCode(SURFACE.BOX, 'vehicle', 4),
-  playerBody: surfaceCode(SURFACE.BOX, 'vehicle', 5),
 });
 
 // Fields above the surface and style bits, for a facade body.

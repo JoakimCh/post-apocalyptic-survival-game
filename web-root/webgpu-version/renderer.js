@@ -1,19 +1,20 @@
-import { createRenderTimer } from './render-timer.js?v=native-93-weathering';
-import { createGpuFence } from './gpu-fence.js?v=native-93-weathering';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-93-weathering';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-93-weathering';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-93-weathering';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-93-weathering';
-import { FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-93-weathering';
-import { CONTACT_VERTICES, MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-93-weathering';
-import { patternLevels } from './surface-data.js?v=native-93-weathering';
+import { actorMeshes } from './actor-meshes.js?v=native-94-travellers';
+import { createRenderTimer } from './render-timer.js?v=native-94-travellers';
+import { createGpuFence } from './gpu-fence.js?v=native-94-travellers';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-94-travellers';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-94-travellers';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-94-travellers';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-94-travellers';
+import { actorShader, FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-94-travellers';
+import { CONTACT_VERTICES, MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-94-travellers';
+import { patternLevels } from './surface-data.js?v=native-94-travellers';
 import { leafCardPixels } from '../shared/plant-shapes.js?v=roadside-24';
-import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-93-weathering';
-import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-93-weathering';
-import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-93-weathering';
-import { MAX_OPEN } from './building-interiors.js?v=native-93-weathering';
-import { skyLight } from './sky-light.js?v=native-93-weathering';
-import { horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-93-weathering';
+import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-94-travellers';
+import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-94-travellers';
+import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-94-travellers';
+import { MAX_OPEN } from './building-interiors.js?v=native-94-travellers';
+import { skyLight } from './sky-light.js?v=native-94-travellers';
+import { horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-94-travellers';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -224,23 +225,26 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   const propCullLayout = propLayout(true);
   const packedDrawGroup = propsGroup(propDrawLayout, [propBuffer, visible]);
   const packedCullGroup = propsGroup(propCullLayout, [propBuffer, visible, args, propPages]);
-  // Actors: about a hundred box records drawn every frame outside the tiles (the car, the
-  // survivor and the dog), with the props' own pipeline and an identity index list.
-  const ACTOR_LIMIT = 128;
-  const actorBuffer = makeBuffer(ACTOR_LIMIT * PROP_WORDS * 4, GPUBufferUsage.STORAGE, 'Actors');
-  const actorIndices = makeBuffer(ACTOR_LIMIT * 4, GPUBufferUsage.STORAGE, 'Actor order');
-  device.queue.writeBuffer(actorIndices, 0, Uint32Array.from({ length: ACTOR_LIMIT }, (_, i) => i));
-  const actorGroup = propsGroup(propDrawLayout, [actorBuffer, actorIndices]);
-  const actorData = new Float32Array(ACTOR_LIMIT * PROP_WORDS);
-  let actorCount = 0;
-  // Worker-format records (prop-record.js); their ground words stay zero.
+  // One indexed draw, with a compact instance per rigid joint. No tile
+  // padding, identity lookup or truncation if a pack joins the scene.
+  const parts = actorMeshes();
+  const actorIndex = makeBuffer(parts.indices.byteLength, GPUBufferUsage.INDEX, 'Actor topology');
+  const forms = makeBuffer(parts.vertices.byteLength, GPUBufferUsage.STORAGE, 'Actor profiles');
+  device.queue.writeBuffer(actorIndex, 0, parts.indices);
+  device.queue.writeBuffer(forms, 0, parts.vertices);
+  const actorLayout = device.createBindGroupLayout({ entries: [
+    { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+  ] });
+  const actorGroup = device.createBindGroup({ layout: actorLayout, entries: [{ binding: 0, resource: { buffer: forms } }] });
+  let actorBuffer, actorCount = 0;
   function setActors(records) {
-    actorCount = Math.min(ACTOR_LIMIT, recordCount(records));
-    actorData.fill(0, 0, actorCount * PROP_WORDS);
-    for (let i = 0; i < actorCount; i++) {
-      for (let j = 0; j < RECORD_WORDS; j++) actorData[i * PROP_WORDS + j] = records[i * RECORD_WORDS + j];
+    actorCount = recordCount(records);
+    if (!actorCount) return;
+    if (!actorBuffer || records.byteLength > actorBuffer.size) {
+      actorBuffer?.destroy();
+      actorBuffer = makeBuffer(2 ** Math.ceil(Math.log2(Math.max(8192, records.byteLength))), GPUBufferUsage.VERTEX, 'Actor poses');
     }
-    if (actorCount) device.queue.writeBuffer(actorBuffer, 0, actorData, 0, actorCount * PROP_WORDS);
+    device.queue.writeBuffer(actorBuffer, 0, records);
   }
   let residentDrawGroup;
   let residentCullGroup;
@@ -292,7 +296,17 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       { shaderLocation: 2, offset: 32, format: 'float32x4' },
     ],
   }];
-  const [terrainPipeline, distantPipeline, surfacePipeline, skyPipeline, propPipeline, cullPipeline, residentCullPipeline, meshPipeline, shadowPipeline, horizonPipeline, grassPipeline, wildPipeline, impostorPipeline] = await Promise.all([
+  const actorSource = await compiled(device, actorShader, 'Actor profiles');
+  const [actorPipeline, terrainPipeline, distantPipeline, surfacePipeline, skyPipeline, propPipeline, cullPipeline, residentCullPipeline, meshPipeline, shadowPipeline, horizonPipeline, grassPipeline, wildPipeline, impostorPipeline] = await Promise.all([
+    device.createRenderPipelineAsync({
+      layout: layout(actorLayout), label: 'Animated actors',
+      vertex: { module: actorSource, entryPoint: 'actorVertex', buffers: [{
+        arrayStride: RECORD_WORDS * 4, stepMode: 'instance',
+        attributes: [0, 1, 2].map(i => ({ shaderLocation: i, offset: i * 16, format: 'float32x4' })),
+      }] },
+      fragment: { module: actorSource, entryPoint: 'litFragment', targets: [{ format }] },
+      depthStencil: depth,
+    }),
     device.createRenderPipelineAsync({
       layout: layout(terrainLayout), label: 'Terrain grid',
       vertex: { module: terrainSource, entryPoint: 'terrainVertex', buffers: terrainBuffers },
@@ -860,10 +874,11 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       propDraws++;
     }
     if (actorCount) {
-      pass.setPipeline(propPipeline);
+      pass.setPipeline(actorPipeline);
+      pass.setVertexBuffer(0, actorBuffer);
       pass.setBindGroup(1, actorGroup);
-      pass.setIndexBuffer(propIndex, 'uint16');
-      pass.drawIndexed(meshes[0].count, actorCount);
+      pass.setIndexBuffer(actorIndex, 'uint16');
+      pass.drawIndexed(parts.indices.length, actorCount);
       propDraws++;
     }
     if (hasHorizon) {

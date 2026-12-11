@@ -1,11 +1,12 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-93-weathering';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-93-weathering';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-93-weathering';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-93-weathering';
-import { VEHICLE, STYLE, SURFACE, SURFACE_BITS } from './prop-record.js?v=native-93-weathering';
-import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-93-weathering';
-import { MAX_OPEN } from './building-interiors.js?v=native-93-weathering';
-import { buildingShading } from './building-shading.js?v=native-93-weathering';
+import { FORM_VERTICES } from './actor-meshes.js?v=native-94-travellers';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-94-travellers';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-94-travellers';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-94-travellers';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-94-travellers';
+import { VEHICLE, STYLE, SURFACE, SURFACE_BITS } from './prop-record.js?v=native-94-travellers';
+import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-94-travellers';
+import { MAX_OPEN } from './building-interiors.js?v=native-94-travellers';
+import { buildingShading } from './building-shading.js?v=native-94-travellers';
 import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-24';
 
 // The water layer (water-worker.js): words per vertex, words per waterfall, how many falls and
@@ -77,6 +78,28 @@ struct VertexOut {
 }
 @fragment fn litFragment(in: VertexOut) -> @location(0) vec4f {
   return displayColor(in.color);
+}
+`;
+
+export const actorShader = camera + /* wgsl */ `
+struct PartVertex { point: vec4f, normal: vec4f }
+@group(1) @binding(0) var<storage, read> forms: array<PartVertex>;
+@vertex fn actorVertex(@builtin(vertex_index) vertex: u32, @location(0) root: vec4f,
+    @location(1) shape: vec4f, @location(2) detail: vec4f) -> VertexOut {
+  let part = forms[u32(detail.z) * ${FORM_VERTICES}u + vertex];
+  let scale = vec3f(shape.x, root.w * 0.5, shape.y);
+  let c = cos(vec3f(detail.y, shape.z, detail.w));
+  let s = sin(vec3f(detail.y, shape.z, detail.w));
+  let yaw = mat3x3f(vec3f(c.y, 0, s.y), vec3f(0,1,0), vec3f(-s.y,0,c.y));
+  let pitch = mat3x3f(vec3f(1,0,0), vec3f(0,c.x,s.x), vec3f(0,-s.x,c.x));
+  let roll = mat3x3f(vec3f(c.z,s.z,0), vec3f(-s.z,c.z,0), vec3f(0,0,1));
+  let turn = yaw * pitch * roll;
+  let world = root.xyz + vec3f(0,scale.y,0) + turn * (part.point.xyz * scale);
+  let n = normalize(turn * (part.normal.xyz / scale));
+  let paint = rgb(u32(shape.w));
+  // Actor detail.x is the emissive fraction for active lamps.
+  let color = mix(shade(paint, n, world), paint, detail.x);
+  return VertexOut(project(world), color);
 }
 `;
 
@@ -740,6 +763,10 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
     if (point.y > 0.5) { placed.z = 0.0; }
     if (face == 0u || face == 2u) { normal = normalize(vec3f(0.0, half.y, height * normal.z)); }
   } else if (surface == SURFACE_BOX) {
+    if (u32(p.detail.x) == ${VEHICLE.cabin}u) {
+      placed.x *= 1.0 - 0.16 * point.y;
+      placed.z *= 1.0 - 0.31 * point.y;
+    }
     // Roll about local z, then pitch about x. Sleepers store track distance in the roll slot.
     let roll = select(0.0, p.detail.w, ((u32(p.detail.x) >> ${SURFACE_BITS}u) & 7u) != ${STYLE.sleepers}u);
     if (roll != 0.0 || p.detail.y != 0.0) {
@@ -801,19 +828,13 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
     let side = face == 1u || face == 3u;
     let up = in.local.y / in.dims.z;
     if (code == ${VEHICLE.tyre}u && side) {
-      let r = length(vec2f(along / half.y, up * 2.0 - 1.0));
+      let r = length(vec2f(along, in.local.y - 0.5 * in.dims.z)) / half.y;
       let rim = 1.0 - smoothstep(0.42, 0.58, r);
       albedo = mix(albedo, vec3f(0.13, 0.086, 0.055) * (0.5 + r), rim);
-    } else if (code == ${VEHICLE.cabin}u || code == ${VEHICLE.playerCabin}u) {
+    } else if (code == ${VEHICLE.cabin}u) {
       let u = abs(along / select(half.x, half.y, side));
       let frame = u > 0.90 || (side && u < 0.065) || up < 0.09 || up > 0.92;
-      let rusty = code == ${VEHICLE.cabin}u;
-      let glass = select(in.color, vec3f(0.017, 0.026, 0.032), rusty);
-      let trim = select(vec3f(0.018), vec3f(0.12, 0.066, 0.037), rusty);
-      albedo = select(glass * (0.45 + 1.3 * up), trim, frame);
-    } else if (code == ${VEHICLE.playerBody}u && face == 2u) {
-      let plate = abs(along) < 0.23 && abs(up - 0.57) < 0.20;
-      albedo = select(albedo, vec3f(0.34, 0.30, 0.21), plate);
+      albedo = select(vec3f(0.017, 0.026, 0.032) * (0.45 + 1.3 * up), vec3f(0.12, 0.066, 0.037), frame);
     }
   } else if (style == ${STYLE.sleepers}u && face == 4u) {
     // Railway ballast: the segment's middle distance along the line comes in centimetres.

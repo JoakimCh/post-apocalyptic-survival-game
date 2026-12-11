@@ -2,7 +2,7 @@ import { createFeralDogs } from '../shared/feral-dogs.js?v=roadside-24';
 import { createHealth, TREATMENTS } from '../shared/health.js?v=roadside-24';
 import { hasSupply, saveInventory, useSupply } from '../shared/inventory.js?v=roadside-24';
 import { terrainAt } from '../shared/terrain.js?v=roadside-24';
-import { dogRecords, FERAL_COATS } from './figures.js?v=native-93-weathering';
+import { dogRecords, FERAL_COATS } from './figures.js?v=native-94-travellers';
 
 // Feral dogs and his health in the native build, as in the original: the packs' logic
 // (shared/feral-dogs.js) and his health (shared/health.js) are the original's own. Bites hurt
@@ -148,8 +148,10 @@ export function createSurvival({ seed, world, stream, gear, sounds, effects, hin
     get redness() {
       return Math.max(flash, health.look.vignette * 0.6);
     },
-    records(out) {
+    records(out, eye = lastPlayer, time = 0) {
       for (const dog of ferals.dogs) {
+        const range2 = (dog.x - eye.x) ** 2 + (dog.z - eye.z) ** 2;
+        if (range2 > 260 ** 2) continue;
         const pose = ferals.animation(dog);
         const lie = pose.mode === 'lie' || pose.mode === 'dead' ? (pose.mode === 'dead' ? pose.progress : 1) : 0;
         // Drawn once its ground has loaded (not floating in an empty sky), on that ground.
@@ -157,7 +159,8 @@ export function createSurvival({ seed, world, stream, gear, sounds, effects, hin
         if (ground === null) continue;
         dogRecords(out, {
           x: dog.x, y: ground + (dog.hop ?? 0), z: dog.z, yaw: dog.yaw, scale: dog.scale,
-          phase: dog.distance * Math.PI * 2 / 1.1, stride: Math.min(1, dog.speed / 5),
+          far: range2 > 55 ** 2, time: time + dog.scale * 13, build: dog.coat % 4,
+          phase: dog.distance * Math.PI * 2 / 1.36, stride: Math.min(1, dog.speed / 7),
           hostile: pose.hostile ?? 0, lie, dead: pose.mode === 'dead',
           wag: pose.mode === 'dead' ? 0 : Math.sin(dog.distance * 3) * 0.1,
         }, FERAL_COATS[dog.coat % FERAL_COATS.length], false);

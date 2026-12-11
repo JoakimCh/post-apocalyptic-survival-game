@@ -1,7 +1,8 @@
+import { FORM } from './actor-meshes.js?v=native-94-travellers';
 import { WHEEL_ANCHOR, WHEEL_LAYOUT, WHEEL_RADIUS } from '../shared/car-physics.js?v=roadside-24';
-import { paletteColor, pushBox, wrapYaw, VEHICLE } from './prop-record.js?v=native-93-weathering';
+import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-94-travellers';
 
-// The survivor's car as native box records, rebuilt from the physics pose every frame (drawn as
+// The survivor's car as rigid parts, rebuilt from the physics pose every frame (drawn as
 // actors, renderer.js setActors). After the original's dark car (vehicle-models.js): a low body,
 // glass cabin, bonnet scoop, twin round headlamps and exhausts. Every part takes the body's full
 // orientation (yaw, pitch and roll); the wheels sit where the physics puts them.
@@ -10,9 +11,9 @@ import { paletteColor, pushBox, wrapYaw, VEHICLE } from './prop-record.js?v=nati
 // nose at -z), as in shared/car-physics.js. RIDE is the chassis origin's height above the ground
 // at rest.
 export const RIDE = 0.685;
-const PAINT = paletteColor(0x2a2e33);
+const PAINT = paletteColor(0x485253);
 const TRIM = paletteColor(0x1b1d1f);
-const GLASS = paletteColor(0x39535c);
+const GLASS = paletteColor(0x273942);
 const METAL = paletteColor(0x65615b);
 const LAMP = paletteColor(0xdbcc9d);
 const TAIL = paletteColor(0xb24835);
@@ -20,19 +21,30 @@ const RUBBER = paletteColor(0x252320);
 const HUB = paletteColor(0x8a857a);
 
 const BODY = [
-  [0, 0.64, 0, 1.76, 0.36, 4.1, PAINT, VEHICLE.playerBody],
+  [0, 0.64, 0, 1.76, 0.36, 4.1, PAINT],
   [0, 0.4, 0, 1.66, 0.16, 3.96, TRIM],
-  [0, 1.08, 0.38, 1.3, 0.48, 1.7, GLASS, VEHICLE.playerCabin],
-  [0, 1.345, 0.48, 1.22, 0.07, 1.3, PAINT],
+  [0, 1.08, 0.38, 1.54, 0.48, 1.87, GLASS, FORM.cabin],
+  [0, 1.345, 0.48, 1.32, 0.075, 1.24, PAINT],
   [0, 0.86, -1.3, 1.6, 0.08, 1.45, PAINT],
   [0, 0.96, -1.03, 0.42, 0.2, 0.57, METAL],
   [0, 0.86, 1.62, 1.62, 0.1, 0.8, PAINT],
   [0, 0.47, -2.06, 1.69, 0.16, 0.21, TRIM],
   [0, 0.47, 2.06, 1.69, 0.16, 0.21, TRIM],
   [0, 0.65, -2.07, 0.84, 0.18, 0.075, TRIM],
+  [0, 0.665, 2.057, 0.44, 0.166, 0.036, LAMP],
+  [0, 0.81, 2.02, 1.68, 0.043, 0.12, TRIM],
+  // Rear screen louvres and a roof rack.
+  ...[0, 1, 2].map(i => [0, 0.95 + i * 0.12, 1.41 - i * 0.08, 1.29 - i * 0.06, 0.036, 0.104, TRIM]),
   ...[-1, 1].flatMap(side => [
-    [side * 0.55, 0.68, -2.09, 0.14, 0.14, 0.05, LAMP],
-    [side * 0.72, 0.68, -2.09, 0.14, 0.14, 0.05, LAMP],
+    [side * 0.56, 1.409, 0.49, 0.054, 0.08, 1.16, TRIM],
+    [0, 1.453, 0.47 + side * 0.42, 1.32, 0.041, 0.061, METAL],
+    [side * 0.698, 1.069, 0.52, 0.091, 0.499, 0.093, TRIM],
+    [side * 0.927, 0.955, -0.32, 0.21, 0.105, 0.16, PAINT],
+    [side * 0.927, 0.955, -0.234, 0.17, 0.075, 0.019, METAL],
+    [side * 0.88, 0.379, 0, 0.12, 0.091, 1.77, TRIM],
+    ...[-1.33,1.33].map(z => [side * 0.86, 0.764, z, 0.264, 0.144, 0.94, PAINT]),
+    [side * 0.55, 0.68, -2.09, 0.14, 0.14, 0.05, LAMP, FORM.oval],
+    [side * 0.72, 0.68, -2.09, 0.14, 0.14, 0.05, LAMP, FORM.oval],
     [side * 0.62, 0.7, 2.08, 0.34, 0.12, 0.05, TAIL],
     [side * 0.67, 0.37, 2.08, 0.12, 0.12, 0.25, METAL],
   ]),
@@ -64,38 +76,55 @@ export function eulerYXZ([x, y, z, w]) {
   return { yaw: Math.atan2(-m31, m11), pitch, roll: 0 };
 }
 
-// A tyre is a dozen-sided prism: six slabs across the wheel, each turned a further 30 degrees,
-// whose overlap is round. The hub is a smaller, wider hexagon in the same way, which shows the
-// spin.
-const TYRE_SLABS = 6;
-const HUB_SLABS = 3;
-const slab = (radius, slabs) => 2 * radius * Math.tan(Math.PI / (2 * slabs));
-
 // Records for the car at its physics pose: position, orientation (a quaternion), and each
 // wheel's suspension length, steering and spin.
-export function carRecords(out, car) {
+export function carRecords(out, car, { door = 0, passenger = false, time = 0 } = {}) {
   const q = car.orientation;
   const p = car.position;
-  const place = (x, y, z, w, h, d, color, turn = q, code) => {
+  const place = (x, y, z, w, h, d, color, turn = q, form = FORM.panel, glow = 0) => {
     const c = rotate(q, [x, y, z]);
     const { yaw, pitch, roll } = eulerYXZ(turn);
     pushBox(out, { x: p[0] + c[0], y: p[1] + c[1] - h / 2, z: p[2] + c[2], width: w, height: h, length: d,
-      yaw: wrapYaw(-yaw), color, code, a: pitch, c: roll });
+      yaw: wrapYaw(-yaw), color, code: glow, a: pitch, b: form, c: roll });
   };
-  for (const [x, y, z, w, h, d, color, code] of BODY) place(x, y - RIDE, z, w, h, d, color, q, code);
+  const dust = car.dust ?? 0;
+  const paint = paletteColor((72 + Math.round(53 * dust)) << 16 | (82 + Math.round(26 * dust)) << 8 | 83);
+  const braking = car.controls.driving && (car.drivetrain?.braking || car.controls.handbrake);
+  const reversing = car.controls.driving && car.drivetrain?.gear === 'R';
+  for (const [x, y, z, w, h, d, color, form] of BODY) {
+    const lamp = color === TAIL && braking;
+    const dent = z < -1.95 ? (car.dent ?? 0) * (0.16 + x * 0.13) : 0;
+    const pigment = lamp ? paletteColor(0xff4023) : color === PAINT ? paint : color;
+    place(x, y - RIDE + dent * 0.42, z + dent, w, h, d, pigment, q, form, lamp ? 1 : 0);
+  }
+  for (const side of [-1, 1]) {
+    place(side * 0.38, 0.69 - RIDE, 2.075, 0.109, 0.086, 0.048, reversing ? LAMP : METAL, q, FORM.panel, reversing ? 1 : 0);
+    const angle = side < 0 ? -door : 0;
+    const hinge = multiply(q, turnY(angle));
+    const panel = (offset, y, w, h, d, color) =>
+      place(side * 0.88 + offset * Math.sin(angle), y - RIDE, -0.59 + offset * Math.cos(angle), w, h, d, color, hinge);
+    panel(0.57, 0.626, 0.056, 0.42, 1.14, paint);
+    panel(0.94, 0.741, 0.082, 0.036, 0.199, METAL);
+  }
+  if (passenger) {
+    // The companion rides at the passenger window, moving with the chassis.
+    const bob = 0.012 * Math.sin(time * 3.4);
+    const fur = paletteColor(0xb68b5e);
+    place(0.77, 0.316 + bob, 0.27, 0.24, 0.29, 0.24, fur, q, FORM.oval);
+    place(0.884, 0.45 + bob, 0.2, 0.224, 0.223, 0.254, fur, q, FORM.head);
+    place(0.932, 0.422 + bob, 0.067, 0.13, 0.11, 0.157, TRIM, q, FORM.oval);
+    for (const side of [-1, 1]) place(0.884 + side * 0.076, 0.565 + bob, 0.228, 0.083, 0.166, 0.1, TRIM, q, FORM.ear);
+  }
   for (const [i, spot] of WHEEL_LAYOUT.entries()) {
     const wheel = car.wheels[i];
     const y = WHEEL_ANCHOR - wheel.length;
     const steered = multiply(q, turnY(wheel.steer));
     const side = Math.sign(spot.x);
-    for (let k = 0; k < TYRE_SLABS; k++) {
-      place(spot.x, y, spot.z, 0.23, slab(WHEEL_RADIUS, TYRE_SLABS), 2 * WHEEL_RADIUS, RUBBER,
-        multiply(steered, turnX(wheel.rotation + k * Math.PI / TYRE_SLABS)));
-    }
-    const hub = rotate(turnY(wheel.steer), [side * 0.02, 0, 0]);
-    for (let k = 0; k < HUB_SLABS; k++) {
-      place(spot.x + hub[0], y, spot.z + hub[2], 0.24, slab(0.2, HUB_SLABS), 0.4, HUB,
-        multiply(steered, turnX(wheel.rotation + k * Math.PI / HUB_SLABS)));
-    }
+    const spin = multiply(steered, turnX(wheel.rotation));
+    const diameter = 2 * WHEEL_RADIUS;
+    place(spot.x, y, spot.z, 0.238, diameter, diameter, RUBBER, spin, FORM.wheel);
+    const hub = rotate(turnY(wheel.steer), [side * 0.035, 0, 0]);
+    place(spot.x + hub[0], y, spot.z + hub[2], 0.24, 0.412, 0.412, HUB, spin, FORM.wheel);
+    place(spot.x + hub[0], y, spot.z + hub[2], 0.25, 0.29, 0.29, TRIM, spin, FORM.wheel);
   }
 }

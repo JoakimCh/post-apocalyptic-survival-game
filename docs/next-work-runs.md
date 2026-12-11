@@ -70,3 +70,10 @@ The [39-view review](work-log/2026-12-11-22-14.md) covers native-93-weathering.
 Use 5473ae4 as the performance baseline for this visual pass. Check close walls,
 water and walking on hardware. The portal remains scenic and wreck wheels still
 have square outlines.
+
+## 9. WebGPU travellers on main
+
+[Animated actors and tablet controls](work-log/2026-12-11-22-39.md) landed after the performance
+and weathering work above. Compare native-94 with 1450e2a on hardware, especially
+when approaching a pack of dogs. Check thumb reach and steering sensitivity during
+a drive. Next gameplay candidate is a short scavenging trip with a visible goal.

@@ -8,6 +8,7 @@
 //   thread with the browser's CPU profiler for that many seconds (tools/cpu-profile.mjs): a
 //   .cpuprofile per view for DevTools, and time by area, file and function in the log and
 //   capture.json. --ui: keep menus and HUD in shots. --cast: keep the original's survivor and dog.
+//   --touch emulates a touchscreen headlessly. Pair with --ui for the tablet overlay.
 //   --no-shots: numbers only (HUD line, settle time, errors), no screenshots or grid.
 //   Native views that differ only in pose (x, y, z, yaw, pitch, hour) share one page load: the
 //   camera moves between them (window.captureMove), as a jump in the game would. --reload
@@ -213,7 +214,7 @@ async function openPage(port, view, errors) {
   const browser = await launch(view);
   // The tablet keeps its own screen size and presents normally; headless needs the readback.
   const page = remote ? await browser.contexts()[0].newPage()
-    : await browser.newPage({ viewport: { width: size[0], height: size[1] } });
+    : await browser.newPage({ hasTouch: args.touch === '1', viewport: { width: size[0], height: size[1] } });
   // A desktop window takes the requested size, so its shots line up with the others.
   if (brave) await page.setViewportSize({ width: size[0], height: size[1] });
   // A view's `storage` entries go into localStorage before the page loads (settings the
@@ -287,7 +288,16 @@ async function shoot(page, view, file) {
     const data = await Promise.race([page.evaluate(() => window.captureFrame()),
       new Promise(done => setTimeout(() => done('error:no frame within 20 s'), 20000))]);
     if (data.startsWith('error')) throw new Error(data);
-    writeFileSync(file, Buffer.from(data.split(',')[1], 'base64'));
+    if (args.ui === '1') {
+      // The GPU renders offscreen here. Put the readback beneath the live HUD.
+      await page.evaluate(async src => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        document.getElementById('world').style.background = 'url(' + src + ') center / 100% 100%';
+      }, data);
+      await page.screenshot({ path: file });
+    } else writeFileSync(file, Buffer.from(data.split(',')[1], 'base64'));
   } else {
     // Only the picture: menus, buttons and the HUD stay out unless --ui asks for them.
     // The game's view is the largest canvas; the minimap is a canvas too.

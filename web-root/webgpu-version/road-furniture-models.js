@@ -1,7 +1,7 @@
 import { CHUNK_SIZE, heightAt } from '../shared/terrain.js?v=roadside-24';
 import { guardrailsForChunk, railSpan, RAIL_HEIGHT, RAIL_WIDTH, WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-24';
-import { pushBlocker } from './collision.js?v=native-93-weathering';
-import { paletteColor, pushBox, wrapYaw, surfaceCode, SURFACE, VEHICLE } from './prop-record.js?v=native-93-weathering';
+import { pushBlocker } from './collision.js?v=native-94-travellers';
+import { paletteColor, pushBox, wrapYaw, surfaceCode, SURFACE, VEHICLE } from './prop-record.js?v=native-94-travellers';
 
 // The highways' wrecks and guardrails as native props, placed by the same shared plan as the
 // original's (shared/road-furniture.js, 128 m chunks). A wreck is a handful of boxes after the
@@ -72,7 +72,7 @@ function wreckParts(style, roll) {
   add(0, 0.66, 0, 1.74, 0.26, 4.06, paint, VEHICLE.chassis);
   add(0, 0.44, 0, 1.68, 0.2, 3.96, RUST);
   add(0, 1.03 - caved / 2, cabinZ, 1.3, 0.5 - caved, 1.75 * cabinLength, BLACK, VEHICLE.cabin);
-  add(0, 1.33 - caved, cabinZ + 0.13, 1.24, 0.09, 1.40 * cabinLength, paint);
+  add(0, 1.33 - caved, cabinZ + 0.05, 1.15, 0.09, 1.2 * cabinLength, paint);
   if (style === 2) for (const side of [-1, 1]) add(side * 0.77, 0.98, 1.26, 0.12, 0.21, 1.52, paint);
   if (style === 3) add(0, 1.16, 0.93, 1.64, 0.69, 2.08, paint);
   add(0, 0.47, -2.04, 1.69, 0.16, 0.21, BLACK);
@@ -81,7 +81,13 @@ function wreckParts(style, roll) {
   const lost = roll > 0.7 ? (roll > 0.85 ? 1 : -1) : 0;
   for (const side of [-1, 1]) {
     add(side * 0.62, 0.67, -2.07, 0.34, 0.13, 0.05, METAL);
-    for (const z of [-1.33, 1.33]) if (!(z < 0 && side === lost)) add(side * 0.84, 0.35, z, 0.23, 0.7, 0.7, RUBBER, VEHICLE.tyre);
+    for (const z of [-1.33, 1.33]) if (!(z < 0 && side === lost)) {
+      // Three overlapping slabs form a hexagon using the existing static box pipeline.
+      for (let k = 0; k < 3; k++) {
+        add(side * 0.84, 0.35, z, 0.23, 0.404, 0.7, RUBBER, VEHICLE.tyre);
+        parts.at(-1).tilt = k * Math.PI / 3;
+      }
+    }
   }
   return { parts, pitch: lost ? -0.075 : 0 };
 }
@@ -99,7 +105,7 @@ function wreckBoxes(out, wreck, y) {
     const lx = part.x * sx;
     // Three.js yaw: local x turns onto (cos, -sin), local z onto (sin, cos).
     pushBox(out, { x: wreck.x + lx * cos + lz * sin, y: y + ly - part.h * sy / 2, z: wreck.z - lx * sin + lz * cos,
-      width: part.w * sx, height: part.h * sy, length: part.d * sz, yaw: nativeYaw(wreck.yaw), color: part.color, a: pitch,
+      width: part.w * sx, height: part.h * sy, length: part.d * sz, yaw: nativeYaw(wreck.yaw), color: part.color, a: pitch + (part.tilt ?? 0),
       code: part.code });
   }
 }

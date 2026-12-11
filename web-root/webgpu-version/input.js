@@ -1,19 +1,17 @@
+import { setupTouch } from './touch.js?v=native-94-travellers';
 import { createGamepadControls } from '../shared/gamepad-controls.js?v=roadside-24';
 
 // Keyboard, mouse, touch and controller. Keys are read as actions through the player's bindings
 // (`bindings`, shared/key-bindings.js, set in the menu's Keyboard tab); controllers through the
 // original's controls (shared/gamepad-controls.js) and the player's layout (`mapper`,
 // shared/gamepad-mapping.js, set in the Controller tab).
-export function setupInput(canvas, stick, rise, sink, { bindings, mapper = null } = {}) {
+export function setupInput(canvas, { bindings, mapper = null } = {}) {
   const keys = new Set();
   // One-shot actions pressed since the last poll: a quick tap can start and end between frames.
   const tapped = new Set();
   const look = { x: 0, y: 0 };
   let currentLook;
-  let currentStick;
-  let sx = 0;
-  let sz = 0;
-  let vertical = 0;
+  const touch = setupTouch();
   let padPaused = false;
   const readPad = createGamepadControls(mapper);
   const focus = () => canvas.focus({ preventScroll: true });
@@ -30,7 +28,7 @@ export function setupInput(canvas, stick, rise, sink, { bindings, mapper = null 
     const action = bindings?.action(event.code);
     if (action) keys.delete(action);
   });
-  addEventListener('blur', () => { keys.clear(); vertical = 0; sx = sz = 0; });
+  addEventListener('blur', () => { keys.clear(); tapped.clear(); currentLook = undefined; });
 
   canvas.addEventListener('pointerdown', event => {
     if (currentLook !== undefined || event.button !== 0) return;
@@ -109,56 +107,24 @@ export function setupInput(canvas, stick, rise, sink, { bindings, mapper = null 
   addEventListener('mouseup', event => { if (event.button === 2) aimHeld = false; });
   addEventListener('blur', () => { aimHeld = false; });
 
-  const thumb = stick.querySelector('span');
-  function drag(event) {
-    if (event.pointerId !== currentStick) return;
-    const rect = stick.getBoundingClientRect();
-    let x = event.clientX - (rect.x + rect.width / 2);
-    let y = event.clientY - (rect.y + rect.height / 2);
-    const limit = 35;
-    const normalizer = Math.max(limit, Math.hypot(x, y));
-    sx = x / normalizer;
-    sz = y / normalizer;
-    thumb.style.transform = `translate(${sx * limit}px, ${sz * limit}px)`;
-  }
-  stick.addEventListener('pointerdown', event => {
-    if (currentStick !== undefined) return;
-    currentStick = event.pointerId;
-    stick.setPointerCapture(event.pointerId);
-    drag(event);
-  });
-  stick.addEventListener('pointermove', drag);
-  stick.addEventListener('lostpointercapture', event => {
-    if (currentStick !== event.pointerId) return;
-    currentStick = undefined;
-    sx = sz = 0;
-    thumb.style.transform = '';
-  });
-
-  for (const [button, direction] of [[rise, 1], [sink, -1]]) {
-    button.addEventListener('pointerdown', event => {
-      vertical = direction;
-      button.setPointerCapture(event.pointerId);
-    });
-    button.addEventListener('lostpointercapture', () => { if (vertical === direction) vertical = 0; });
-  }
-
   const pressedOnce = id => tapped.has(id);
   const held = id => Number(keys.has(id));
-  const poll = () => {
+  const poll = (driving = false) => {
     const pad = readPad(navigator.getGamepads?.() ?? [], !padPaused);
+    const finger = touch.read(pad);
     const result = {
-      x: sx + held('right') - held('left') + pad.moveX,
-      z: sz + held('back') - held('forward') + pad.moveZ,
-      y: vertical + held('flyUp') + held('jump') - held('flyDown') + pad.climb,
+      x: finger.x + held('right') - held('left') + pad.moveX,
+      z: finger.z + held('back') - held('forward') + (driving && pad.drive ? -pad.drive : pad.moveZ),
+      y: finger.y + held('flyUp') + held('jump') - held('flyDown') + (driving ? 0 : pad.climb),
       lookX: look.x, lookY: look.y, padX: pad.lookX, padY: pad.lookY,
-      fast: Boolean(held('run') || pad.fast),
+      fast: Boolean(held('run') || pad.fast || finger.fast),
+      jump: finger.jump || pressedOnce('jump') || pad.jump, crouch: finger.crouch,
       toggle: pressedOnce('flight') || pad.flyToggle,
       interact: pressedOnce('interact') || pad.interact,
-      car: pressedOnce('summon') || pad.summon,
+      car: pressedOnce('summon') || (!driving && pad.summon),
       map: pressedOnce('map') || pad.toggleMap,
       gear: pressedOnce('gear'),
-      handbrake: Boolean(held('jump') || pad.handbrake),
+      handbrake: Boolean(held('jump') || pad.handbrake || finger.handbrake),
       heal: pressedOnce('heal') || pad.heal,
       pistol: pressedOnce('pistol'), rifle: pressedOnce('rifle'),
       cycleWeapon: pad.cycleWeapon, reload: pressedOnce('reload') || pad.reload,
@@ -171,6 +137,7 @@ export function setupInput(canvas, stick, rise, sink, { bindings, mapper = null 
     return result;
   };
   // The Controller tab holds the pad while a button is being set.
+  poll.touch = touch;
   poll.pausePad = paused => { padPaused = paused; };
   return poll;
 }
