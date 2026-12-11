@@ -19,7 +19,7 @@ const params = new URLSearchParams(location.search);
 const seed = Number(params.get('seed')) || FLIGHT_REFERENCE_SEED;
 const holdForGpu = params.get('gpuFence') === 'on';
 const canvas = $('view');
-const SETTINGS = ['generator', 'planner', 'swap', 'morph', 'lodNear', 'lodFar', 'lodSteps', 'prefetch', 'uploads', 'priority', 'eager', 'speedDetail', 'workers',
+const SETTINGS = ['generator', 'content', 'planner', 'swap', 'morph', 'lodNear', 'lodFar', 'lodSteps', 'prefetch', 'uploads', 'priority', 'eager', 'speedDetail', 'workers',
   'distance', 'horizon', 'groundTexture', 'surface', 'scale'];
 const NUMBERS = new Set(['lodNear', 'lodFar', 'lodSteps', 'workers', 'distance', 'horizon', 'groundTexture', 'scale']);
 for (const id of SETTINGS) if (params.has(id)) $(id).value = params.get(id);
@@ -145,6 +145,11 @@ try {
     const builder = current.generator === 'gpu' ? (gpuTerrain ??= createGpuTerrain(renderer.device, seed)) : null;
     if (stream.builder !== builder) {
       stream.builder = builder;
+      stream.reset();
+    }
+    if (stream.content !== current.content) {
+      stream.content = current.content;
+      stream.setContent(current.content === 'on');
       stream.reset();
     }
     stream.planOptions = { swap: current.swap, eager: current.eager === 'on' };
@@ -307,7 +312,7 @@ try {
   }
 
   const settingsSummary = s => {
-    const extras = [s.generator === 'gpu' && 'GPU terrain',s.morph !== 'off' && `morph ${s.morph}`, s.uploads !== '4' && `uploads ${s.uploads}`,
+    const extras = [s.generator === 'gpu' && 'GPU terrain', s.generator !== 'gpu' && s.content === 'off' && 'ground only',s.morph !== 'off' && `morph ${s.morph}`, s.uploads !== '4' && `uploads ${s.uploads}`,
       s.priority !== 'auto' && s.priority, s.eager === 'on' && 'eager', s.speedDetail !== 'off' && `speed detail ${s.speedDetail}`, s.workers !== 3 && `${s.workers} workers`].filter(Boolean).join(', ');
     const base = s.planner === 'grid' ? `grid ${s.swap === 'tile' ? 'per tile' : 'siblings'} fine ${s.lodNear} m`
       : `bands ${s.lodNear}/${s.lodFar} m`;
@@ -364,13 +369,13 @@ try {
     // One unmeasured flight first: the first flight of a page pays for shader compiles and
     // starting workers (tablet runs, 2026-12-11), which made whichever setup went first look slow.
     if (params.get('warmup') !== '0' && routes.length) {
-      applySetup({ ...base, generator: 'js', swap: 'tile', morph: 'off', uploads: '4', priority: 'auto', eager: 'off', speedDetail: 'off', ...setups[0] });
+      applySetup({ ...base, generator: 'js', content: 'on', swap: 'tile', morph: 'off', uploads: '4', priority: 'auto', eager: 'off', speedDetail: 'off', ...setups[0] });
       configure();
       await fly(routes[0]);
     }
     for (const key of routes) {
       for (const setup of setups) {
-        applySetup({ ...base, generator: 'js', swap: 'tile', morph: 'off', uploads: '4', priority: 'auto', eager: 'off', speedDetail: 'off', ...setup });
+        applySetup({ ...base, generator: 'js', content: 'on', swap: 'tile', morph: 'off', uploads: '4', priority: 'auto', eager: 'off', speedDetail: 'off', ...setup });
         configure();
         reports.push(await fly(key));
         showReport(reports);

@@ -220,6 +220,11 @@ export class TerrainStream {
     }
   }
 
+  // Whether the workers put plants, wrecks and buildings on new tiles (terrain lab).
+  setContent(on) {
+    for (const slot of this.workers) slot.worker.postMessage({ type: 'content', on });
+  }
+
   // Forget every tile (the terrain lab starts each run from nothing). Results still on their
   // way are dropped: nothing requests them any more.
   reset() {

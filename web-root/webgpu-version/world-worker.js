@@ -26,6 +26,9 @@ let waterLayer = false;
 let world;
 let settlements;
 let buildings = true;
+// Plants, wrecks, guardrails and buildings on the tiles (the terrain lab turns them off to time
+// the ground alone).
+let content = true;
 // Terrain samples by position, in two generations: when the newer fills, it becomes the older and
 // the oldest generation is dropped. (Deleting a big Map's oldest key one at a time cost ~10 µs a
 // sample in V8, more than the sample itself.)
@@ -295,8 +298,8 @@ function build(t, started = performance.now()) {
     fillCoverageGrid(heights, pixels, (index, a, b) => fillRoadMaterial(material, routes, index, a, b),
       (col, row) => sampled[row * STRIDE + col] !== undefined);
   }
-  const sites = siteContent({ x, z, size });
-  const props = detail({ x, z, size, heights }, sites.props);
+  const sites = content ? siteContent({ x, z, size }) : { props: [], blockers: [], footprints: [] };
+  const props = content ? detail({ x, z, size, heights }, sites.props) : new Float32Array(0);
   // The tall trees again on their own, for drawing far beyond the object distance.
   const farTrees = treeRecords(props);
   const blockers = Float32Array.from(sites.blockers);
@@ -331,6 +334,10 @@ function openBuilding({ id, x, z }) {
 const waterBed = (terrain, px, pz, step) => (waterLayer && step <= 8) || (ribbon && !terrain.lake && inRibbonWindow(px, pz));
 
 self.onmessage = ({ data }) => {
+  if (data.type === 'content') {
+    content = data.on;
+    return;
+  }
   if (data.type === 'init') {
     seed = data.seed;
     ribbon = data.ribbon;
