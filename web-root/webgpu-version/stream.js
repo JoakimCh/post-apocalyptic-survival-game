@@ -1,7 +1,7 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-87-grass';
-import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-87-grass';
-import { RUIN_FLAG } from './prop-meshes.js?v=native-87-grass';
-import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-87-grass';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-90-plan';
+import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-90-plan';
+import { RUIN_FLAG } from './prop-meshes.js?v=native-90-plan';
+import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-90-plan';
 
 const QUERY_SIZES = [...LOD_TILE_SIZES, ROOT].toSorted((a, b) => a - b);
 
@@ -34,7 +34,7 @@ export class TerrainStream {
     // Open buildings (building-interiors.js) replace their shells' blockers with their parts.
     this.interiors = NO_OPEN;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-87-grass', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-90-plan', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -127,16 +127,16 @@ export class TerrainStream {
       this.stamp = stamp;
       this.tick++;
       const planning = { prefetch, refinementPriority };
-      // Classify the new view before accepting worker results or deciding what can be evicted.
-      // The active quadtree includes drawn parents and siblings already waiting for refinement.
-      if (changed) this.plan = makePlan(view, distance, lodDistances, this.available, planning);
+      // Accept worker results against the previous plan, then plan once for the new view and
+      // the new tiles together. (Planning before and after the uploads cost twice the time for
+      // a plan that moved at most one camera cell; on the tablet a plan is several ms.)
       const completed = this.inbox.splice(0, UPLOAD_BATCH);
       for (const result of completed) {
         this.inboxKeys.delete(result.key);
         this.store(result, view);
       }
-      if (completed.length) this.plan = makePlan(view, distance, lodDistances, this.available, planning);
       if (changed || completed.length) {
+        this.plan = makePlan(view, distance, lodDistances, this.available, planning);
         this.plannedX = view.x;
         this.plannedZ = view.z;
       }

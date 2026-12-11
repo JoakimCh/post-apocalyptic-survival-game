@@ -157,3 +157,19 @@ test('textured shading keeps near tiles on the road shader and parks the rest', 
   assert.equal(split.ordered[0], near);
   assert.equal(split.ordered[1], far);
 });
+
+test('tile keys are small integers, distinct across sizes and signs', async () => {
+  const { tileKey } = await import('../../web-root/webgpu-version/tiles.js');
+  const seen = new Set();
+  for (const size of [64, 128, 256, 512, 1024]) {
+    for (const x of [-4096 * 64, -size, 0, size, 4095 * 64]) {
+      for (const z of [-size * 3, 0, size * 7]) {
+        const gx = Math.floor(x / size) * size;
+        const key = tileKey(gx, z, size);
+        assert.ok(Number.isInteger(key) && key >= 0 && key < 2 ** 30, `key ${key}`);
+        assert.ok(!seen.has(key), `duplicate key for ${size} ${gx} ${z}`);
+        seen.add(key);
+      }
+    }
+  }
+});

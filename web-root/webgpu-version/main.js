@@ -1,41 +1,41 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-87-grass';
-import { Wildlife } from './wildlife.js?v=native-87-grass';
-import { WaterLayer } from './water.js?v=native-87-grass';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-87-grass';
-import { loadWorldPlan } from './railway.js?v=native-87-grass';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-90-plan';
+import { Wildlife } from './wildlife.js?v=native-90-plan';
+import { WaterLayer } from './water.js?v=native-90-plan';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-90-plan';
+import { loadWorldPlan } from './railway.js?v=native-90-plan';
 import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-24';
-import { createCarWorld } from './car-world.js?v=native-87-grass';
-import { carRecords, rotate } from './car-model.js?v=native-87-grass';
-import { createCarEffects } from './car-effects.js?v=native-87-grass';
+import { createCarWorld } from './car-world.js?v=native-90-plan';
+import { carRecords, rotate } from './car-model.js?v=native-90-plan';
+import { createCarEffects } from './car-effects.js?v=native-90-plan';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-24';
-import { dogRecords, survivorRecords } from './figures.js?v=native-87-grass';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-87-grass';
-import { RefinementMotion } from './refinement-motion.js?v=native-87-grass';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-87-grass';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-87-grass';
-import { TerrainMorph } from './terrain-morph.js?v=native-87-grass';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-87-grass';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-87-grass';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-87-grass';
-import { TerrainStream } from './stream.js?v=native-87-grass';
-import { HorizonStream } from './horizon.js?v=native-87-grass';
-import { setupInput } from './input.js?v=native-87-grass';
-import { BuildingInteriors } from './building-interiors.js?v=native-87-grass';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-87-grass';
+import { dogRecords, survivorRecords } from './figures.js?v=native-90-plan';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-90-plan';
+import { RefinementMotion } from './refinement-motion.js?v=native-90-plan';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-90-plan';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-90-plan';
+import { TerrainMorph } from './terrain-morph.js?v=native-90-plan';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-90-plan';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-90-plan';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-90-plan';
+import { TerrainStream } from './stream.js?v=native-90-plan';
+import { HorizonStream } from './horizon.js?v=native-90-plan';
+import { setupInput } from './input.js?v=native-90-plan';
+import { BuildingInteriors } from './building-interiors.js?v=native-90-plan';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-90-plan';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-24';
 import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-24';
 import { createWorldMap } from '../shared/world-map.js?v=roadside-24';
-import { createGear } from './gear.js?v=native-87-grass';
-import { createShooting } from './shooting.js?v=native-87-grass';
-import { createSurvival } from './survival.js?v=native-87-grass';
+import { createGear } from './gear.js?v=native-90-plan';
+import { createShooting } from './shooting.js?v=native-90-plan';
+import { createSurvival } from './survival.js?v=native-90-plan';
 import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-24';
 import { visibleGear } from '../shared/inventory.js?v=roadside-24';
 import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-24';
 import { createKeyboardMenu } from '../shared/keyboard-menu.js?v=roadside-24';
 import { createGamepadMapper } from '../shared/gamepad-mapping.js?v=roadside-24';
 import { createGamepadMenu } from '../shared/gamepad-menu.js?v=roadside-24';
-import { gpuTimingReport } from './gpu-fence.js?v=native-87-grass';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-87-grass';
+import { gpuTimingReport } from './gpu-fence.js?v=native-90-plan';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-90-plan';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -78,7 +78,7 @@ for (const tab of tabs) {
   });
 }
 
-const graphics = ['distance', 'horizon', 'horizonDetail', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'refinementPriority', 'surface', 'roads', 'roadDetail', 'groundTexture', 'props', 'propStorage', 'propDetail', 'leaves', 'treeDistance', 'grass', 'grassDistance', 'wildlife', 'water', 'shadows', 'carEffects', 'openBuildings', 'openDistance', 'benchmarkRoute', 'gpuFence'];
+const graphics = ['distance', 'horizon', 'horizonDetail', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'speedDetail', 'refinementPriority', 'surface', 'roads', 'roadDetail', 'groundTexture', 'props', 'propStorage', 'propDetail', 'leaves', 'treeDistance', 'grass', 'grassDistance', 'wildlife', 'water', 'shadows', 'carEffects', 'openBuildings', 'openDistance', 'benchmarkRoute', 'gpuFence'];
 const controls = [...graphics, 'hour', 'weather'];
 const sliders = new Map([...document.querySelectorAll('[data-metres], [data-stops]')]
   .map(control => [control.id, (control.dataset.metres ?? control.dataset.stops).split(' ')]));
@@ -284,6 +284,9 @@ for (const id of graphics) {
 }
 
 const refinementMotion = new RefinementMotion();
+// Ground speed (smoothed) and the detail bands it scales; see "Fast flight" in the frame loop.
+let groundSpeed = 0;
+const speedLod = { scale: 1, base: null, distances: null };
 // Keys and controller layouts, as in the original (shared/key-bindings.js, gamepad-mapping.js),
 // set in the menu's Keyboard and Controller tabs.
 const keyBindings = createKeyBindings();
@@ -714,7 +717,7 @@ function begin(kind) {
     terrainMetres: options.distance, mountainHorizonMetres: options.horizon, objectMetres: options.objects,
     terrainLodMetres: options.lodDistances,
     lodNearMetres: options.lodNear, lodFarMetres: options.lodFar,
-    lodIntermediateLevels: options.lodSteps, refinementPriority: options.refinementPriority, smoothLodTransitions: options.lodSmooth === 'on',
+    lodIntermediateLevels: options.lodSteps, refinementPriority: options.refinementPriority, smoothLodTransitions: options.lodSmooth === 'on', speedDetail: options.speedDetail,
     quality: $('quality').value,
     surface: options.surface,
     roads: options.roads,
@@ -801,7 +804,7 @@ try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-87-grass', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-90-plan', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -1011,8 +1014,21 @@ try {
     } else {
       refinementMotion.reset();
     }
+    // Fast flight: the detail bands shrink with ground speed above 120 m/s, down to 60% ('some')
+    // or 35%, in 5% steps (the terrain lab's jet route: far fewer tiles waiting to refine). A
+    // jump of over 500 m in a frame (a teleport or capture move) is not speed.
+    const travelled = Math.hypot(view.x - beforeX, view.z - beforeZ);
+    if (dt > 0 && travelled < 500) groundSpeed += (travelled / dt - groundSpeed) * Math.min(1, dt * 3);
+    const floorScale = options.speedDetail === 'on' ? 0.35 : options.speedDetail === 'some' ? 0.6 : 1;
+    const detailScale = Math.max(floorScale, Math.min(1, Math.round(120 / Math.max(groundSpeed, 1) * 20) / 20));
+    if (detailScale !== speedLod.scale || options.lodDistances !== speedLod.base) {
+      speedLod.scale = detailScale;
+      speedLod.base = options.lodDistances;
+      speedLod.distances = detailScale === 1 ? options.lodDistances : terrainLodRange(Math.round(options.lodNear * detailScale),
+        Math.round(Math.max(options.lodNear, options.lodFar) * detailScale), options.lodSteps);
+    }
     const streamStart = tracing ? performance.now() : 0;
-    const plan = stream.update(look, options.distance, options.lodDistances, capture?.kind !== 'still', refinementPriority);
+    const plan = stream.update(look, options.distance, speedLod.distances, capture?.kind !== 'still', refinementPriority);
     const openedNow = interiors.update(view, plan.shown, { count: options.openBuildings, reach: options.openDistance });
     const streamMs = tracing ? performance.now() - streamStart : 0;
     const transitions = terrainMorph.update(plan, now / 1000, options.lodSmooth === 'on');
