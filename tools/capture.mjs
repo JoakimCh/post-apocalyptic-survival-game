@@ -476,7 +476,7 @@ try {
         for (const r of result.reports) {
           console.log(`${tree.label} · ${r.route} · ${r.setup}: ${r.fps} FPS, p95 ${r.p95Ms} / worst ${r.worstMs} ms, ${r.slowFrames} slow; `
             + `pops ${r.popsPerSecond}/s in ${r.popFramesPerSecond ?? '-'} frames/s (${r.popPixelsPerSecond} px/s, worst ${r.worstPopPixels} px); stream update p95 ${r.planP95Ms} ms; waiting ${r.waitingAverage} (peak ${r.waitingPeak}); `
-            + `${r.tilesAverage} tiles; start ${r.loadSeconds ?? '-'} s, end ${r.endSettleSeconds ?? '-'} s`);
+            + `${r.tilesAverage} tiles; ${r.tilesBuilt ?? '-'} built at ${r.buildMsPerTile ?? '-'} ms; start ${r.loadSeconds ?? '-'} s, end ${r.endSettleSeconds ?? '-'} s`);
         }
         if (result.errors.length) console.log(`${tree.label} · lab: ${result.errors[0]}`);
       }

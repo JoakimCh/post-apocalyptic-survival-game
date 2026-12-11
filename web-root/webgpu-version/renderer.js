@@ -851,7 +851,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       terrainInstanceBytes, terrainEdgeCacheRebuilds: terrainSubmission.edgeCacheRebuilds, propStorageMode, propDataBytes, propPageBytes, drawCommands: 1 + Number(shading.near > 0) + Number(shading.far > 0) + propDraws + Number(hasHorizon) + Number(riverVertices > 0) + Number(waterIndices > 0) + Number(fallCount > 0) + Number(markVertices > 0) + Number(puffCount > 0) };
   }
 
-  return { uploadTile, uploadHorizon, uploadRiver, setWater, render, setActors, setWildlife, uploadMarks, setCarEffects, timestampQuery, adapterMode: core ? 'core adapter' : 'compatibility adapter',
+  return { device, uploadTile, uploadHorizon, uploadRiver, setWater, render, setActors, setWildlife, uploadMarks, setCarEffects, timestampQuery, adapterMode: core ? 'core adapter' : 'compatibility adapter',
     gpuFenceReason: () => gpuFence.reason, timestampError: () => renderTimer?.failure ?? null,
     dispose: () => device.destroy() };
 }

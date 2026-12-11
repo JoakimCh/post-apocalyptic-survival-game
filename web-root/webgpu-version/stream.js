@@ -18,6 +18,8 @@ const NO_OPEN = { open: [], centres: new Float64Array(0) };
 export class TerrainStream {
   constructor(renderer, seed, onFailure, workers = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)), ribbon = false, buildings = true, railway = null, waterLayer = false, world = null) {
     this.renderer = renderer;
+    this.onFailure = onFailure;
+    this.builder = null;
     this.available = new Map();
     this.pending = new Set();
     this.errors = new Map();
@@ -165,8 +167,42 @@ export class TerrainStream {
       this.queueIndex = 0;
       this.dirty = this.inbox.length > 0;
     }
-    for (const slot of this.workers) this.dispatch(slot, true);
+    if (this.builder) this.pumpBuilder();
+    else for (const slot of this.workers) this.dispatch(slot, true);
     return this.plan;
+  }
+
+  // Another tile source in place of the workers (the terrain lab's GPU generator): a batch of
+  // requests at a time, its results queued like worker results.
+  pumpBuilder() {
+    if (this.inbox.length >= this.builder.maxBatch) return;
+    const batch = [];
+    let index = this.queueIndex;
+    while (index < this.queue.length && batch.length < this.builder.maxBatch) {
+      const next = this.queue[index++];
+      if (this.pending.has(next.key) || this.inboxKeys.has(next.key) || this.available.has(next.key)) continue;
+      batch.push(next);
+    }
+    if (!batch.length) return;
+    const work = this.builder.build(batch);
+    if (!work) return;
+    this.queueIndex = index;
+    const sent = performance.now();
+    for (const t of batch) this.pending.add(t.key);
+    work.then(results => {
+      for (const data of results) {
+        this.pending.delete(data.key);
+        this.built = (this.built ?? 0) + 1;
+        this.buildMs = (this.buildMs ?? 0) + data.buildMs;
+        this.roundTripMs = (this.roundTripMs ?? 0) + performance.now() - sent;
+        this.inbox.push(data);
+        this.inboxKeys.add(data.key);
+      }
+      this.dirty = true;
+    }, error => {
+      for (const t of batch) this.pending.delete(t.key);
+      this.onFailure?.(`GPU terrain: ${error.message}`);
+    });
   }
 
   dispatch(slot, allowPrefetch) {

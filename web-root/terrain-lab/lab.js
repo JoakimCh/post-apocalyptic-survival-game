@@ -7,6 +7,7 @@ import { PLANNERS } from '../webgpu-version/terrain-planners.js?v=native-88-lab'
 import { terrainLodRange, sampleHeight } from '../webgpu-version/tiles.js?v=native-88-lab';
 import { FLIGHT_REFERENCE_SEED } from '../webgpu-version/flight-route.js?v=native-88-lab';
 import { ROUTES } from './routes.js?v=native-88-lab';
+import { createGpuTerrain } from '../webgpu-version/gpu-terrain.js?v=native-88-lab';
 import { RefinementMotion } from '../webgpu-version/refinement-motion.js?v=native-88-lab';
 
 // The terrain lab: the native build's terrain, horizon and sky with nothing else, its tile
@@ -18,7 +19,7 @@ const params = new URLSearchParams(location.search);
 const seed = Number(params.get('seed')) || FLIGHT_REFERENCE_SEED;
 const holdForGpu = params.get('gpuFence') === 'on';
 const canvas = $('view');
-const SETTINGS = ['planner', 'swap', 'morph', 'lodNear', 'lodFar', 'lodSteps', 'prefetch', 'uploads', 'priority', 'eager', 'speedDetail', 'workers',
+const SETTINGS = ['generator', 'planner', 'swap', 'morph', 'lodNear', 'lodFar', 'lodSteps', 'prefetch', 'uploads', 'priority', 'eager', 'speedDetail', 'workers',
   'distance', 'horizon', 'groundTexture', 'surface', 'scale'];
 const NUMBERS = new Set(['lodNear', 'lodFar', 'lodSteps', 'workers', 'distance', 'horizon', 'groundTexture', 'scale']);
 for (const id of SETTINGS) if (params.has(id)) $(id).value = params.get(id);
@@ -131,6 +132,7 @@ try {
   globalThis.terrainLab = { stream, view, horizon };
 
   let current = settings();
+  let gpuTerrain = null;
   let lod = terrainLodRange(current.lodNear, current.lodFar, current.lodSteps);
   function configure() {
     current = settings();
@@ -138,6 +140,12 @@ try {
     if (stream.planner !== planner) {
       stream.planner = planner;
       stream.lastDistance = null;
+    }
+    // The GPU generator makes different terrain: start again from no tiles when switching.
+    const builder = current.generator === 'gpu' ? (gpuTerrain ??= createGpuTerrain(renderer.device, seed)) : null;
+    if (stream.builder !== builder) {
+      stream.builder = builder;
+      stream.reset();
     }
     stream.planOptions = { swap: current.swap, eager: current.eager === 'on' };
     stream.uploadBatch = current.uploads === 'budget' ? 'budget' : Number(current.uploads);
@@ -220,9 +228,10 @@ try {
       placed = true;
     }
     if (floor !== null && !flight) view.y = Math.max(view.y, floor + 2);
-    const mountainWindow = current.horizon > 0 ? horizon.update(view, current.horizon, !horizon.resident || plan.gaps === 0, 'normal') : null;
+    const horizonMetres = current.generator === 'gpu' ? 0 : current.horizon;
+    const mountainWindow = horizonMetres > 0 ? horizon.update(view, horizonMetres, !horizon.resident || plan.gaps === 0, 'normal') : null;
     const options = {
-      distance: current.distance, horizon: current.horizon, objects: 0, scale: current.scale, hour: 12, weather: 'clear',
+      distance: current.distance, horizon: horizonMetres, objects: 0, scale: current.scale, hour: 12, weather: 'clear',
       surface: current.surface, roads: 'detailed', roadDetail: 3200, groundTexture: current.groundTexture,
       props: 'detailed', propStorage: 'auto', propDetail: 0, leaves: 'solid', treeDistance: '0',
       grass: 'off', grassDistance: 0, shadows: 'off',
@@ -241,13 +250,14 @@ try {
     lastShown = null;
     placeOnRoute(route.sample(0), null);
     return new Promise(resolve => {
-      flight = { key, route, phase: 'loading', started: performance.now(), frames: [], resolve };
+      flight = { key, route, phase: 'loading', started: performance.now(), frames: [], resolve,
+        built: stream.built ?? 0, buildMs: stream.buildMs ?? 0 };
     });
   }
 
   function flightFrame(now, dt, result) {
     const { plan, metrics, pops, updateMs } = result;
-    const settled = plan.gaps === 0 && plan.refinements === 0 && (current.horizon === 0 || horizon.resident);
+    const settled = plan.gaps === 0 && plan.refinements === 0 && (current.horizon === 0 || current.generator === 'gpu' || horizon.resident);
     if (flight.phase === 'loading') {
       placeOnRoute(flight.route.sample(0), dt);
       if (settled || now - flight.started > 60_000) {
@@ -286,6 +296,8 @@ try {
         framesWithGaps: frames.filter(f => f.gaps > 0).length,
         tilesAverage: round(sum('tiles') / frames.length, 0), partialAverage: round(sum('partial') / frames.length),
         planP95Ms: round(percentile(frames.map(f => f.updateMs), 0.95), 2),
+        tilesBuilt: (stream.built ?? 0) - flight.built,
+        buildMsPerTile: round(((stream.buildMs ?? 0) - flight.buildMs) / Math.max(1, (stream.built ?? 0) - flight.built), 2),
         loadSeconds: flight.loadSeconds === null ? null : round(flight.loadSeconds), endSettleSeconds: settled ? round((now - flight.finishStart) / 1000) : null,
       };
       const done = flight.resolve;
@@ -295,7 +307,7 @@ try {
   }
 
   const settingsSummary = s => {
-    const extras = [s.morph !== 'off' && `morph ${s.morph}`, s.uploads !== '4' && `uploads ${s.uploads}`,
+    const extras = [s.generator === 'gpu' && 'GPU terrain',s.morph !== 'off' && `morph ${s.morph}`, s.uploads !== '4' && `uploads ${s.uploads}`,
       s.priority !== 'auto' && s.priority, s.eager === 'on' && 'eager', s.speedDetail !== 'off' && `speed detail ${s.speedDetail}`, s.workers !== 3 && `${s.workers} workers`].filter(Boolean).join(', ');
     const base = s.planner === 'grid' ? `grid ${s.swap === 'tile' ? 'per tile' : 'siblings'} fine ${s.lodNear} m`
       : `bands ${s.lodNear}/${s.lodFar} m`;
@@ -331,7 +343,7 @@ try {
 
   const showReport = reports => {
     $('report').hidden = false;
-    $('report').textContent = reports.map(r => `${r.route} · ${r.setup}\n  ${r.fps} FPS, p95 ${r.p95Ms} ms, worst ${r.worstMs} ms, ${r.slowFrames} slow\n  pops ${r.popsPerSecond}/s, ${r.popPixelsPerSecond} px/s, worst ${r.worstPopPixels} px\n  waiting ${r.waitingAverage} (peak ${r.waitingPeak}), ${r.tilesAverage} tiles, ${r.partialAverage} partly covered\n  start view ${r.loadSeconds ?? '–'} s, end view ${r.endSettleSeconds ?? '–'} s`).join('\n');
+    $('report').textContent = reports.map(r => `${r.route} · ${r.setup}\n  ${r.fps} FPS, p95 ${r.p95Ms} ms, worst ${r.worstMs} ms, ${r.slowFrames} slow\n  pops ${r.popsPerSecond}/s, ${r.popPixelsPerSecond} px/s, worst ${r.worstPopPixels} px\n  waiting ${r.waitingAverage} (peak ${r.waitingPeak}), ${r.tilesAverage} tiles, ${r.partialAverage} partly covered\n  ${r.tilesBuilt} tiles built, ${r.buildMsPerTile} ms each\n  start view ${r.loadSeconds ?? '–'} s, end view ${r.endSettleSeconds ?? '–'} s`).join('\n');
   };
   $('fly').addEventListener('click', async () => {
     if (flight) return;
@@ -352,13 +364,13 @@ try {
     // One unmeasured flight first: the first flight of a page pays for shader compiles and
     // starting workers (tablet runs, 2026-12-11), which made whichever setup went first look slow.
     if (params.get('warmup') !== '0' && routes.length) {
-      applySetup({ ...base, swap: 'tile', morph: 'off', uploads: '4', priority: 'auto', eager: 'off', speedDetail: 'off', ...setups[0] });
+      applySetup({ ...base, generator: 'js', swap: 'tile', morph: 'off', uploads: '4', priority: 'auto', eager: 'off', speedDetail: 'off', ...setups[0] });
       configure();
       await fly(routes[0]);
     }
     for (const key of routes) {
       for (const setup of setups) {
-        applySetup({ ...base, swap: 'tile', morph: 'off', uploads: '4', priority: 'auto', eager: 'off', speedDetail: 'off', ...setup });
+        applySetup({ ...base, generator: 'js', swap: 'tile', morph: 'off', uploads: '4', priority: 'auto', eager: 'off', speedDetail: 'off', ...setup });
         configure();
         reports.push(await fly(key));
         showReport(reports);
