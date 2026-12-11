@@ -38,14 +38,8 @@ const mix = (a, b, w) => a + (b - a) * w;
 const clamp = t => Math.max(0, Math.min(1, t));
 const smooth = t => clamp(t) ** 2 * (3 - 2 * clamp(t));
 
-// Grid points (whole metres, within a million) key by number, which V8 hashes far faster than
-// a joined string; anything else keeps the string key.
-const KEY_SCALE = 2 ** 21;
-const sampleKey = (x, z) => Number.isInteger(x) && Number.isInteger(z) && Math.abs(x) < 1e6 && Math.abs(z) < 1e6
-  ? x * KEY_SCALE + z : x + '/' + z;
-
 function sample(x, z) {
-  const key = sampleKey(x, z);
+  const key = x + '/' + z;
   let t = cache.get(key) ?? olderCache.get(key);
   if (!t) {
     const { height, upland, waterLevel, lake, wash, shore, gravelBar, roadDistance, site, meadow,

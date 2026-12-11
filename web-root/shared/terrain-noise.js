@@ -8,7 +8,6 @@ const mix = (a, b, t) => a + (b - a) * t;
 const smooth = t => t * t * (3 - 2 * t);
 
 export function noise(x, z, seed, period = 0) {
-  if (!period) return plainNoise(x, z, seed);
   const ix = Math.floor(x);
   const iz = Math.floor(z);
   const tx = smooth(x - ix);
@@ -19,35 +18,6 @@ export function noise(x, z, seed, period = 0) {
   const z1 = period ? (z0 + 1) % period : iz + 1;
   return mix(mix(randomAt(x0, z0, seed), randomAt(x1, z0, seed), tx),
     mix(randomAt(x0, z1, seed), randomAt(x1, z1, seed), tx), tz);
-}
-
-// noise() without wrapping, the common case, written out: the same values, with the hash
-// inlined (terrain samples call it dozens of times each).
-function plainNoise(x, z, seed) {
-  const ix = Math.floor(x);
-  const iz = Math.floor(z);
-  const fx = x - ix;
-  const fz = z - iz;
-  const tx = fx * fx * (3 - 2 * fx);
-  const tz = fz * fz * (3 - 2 * fz);
-  const ax = Math.imul(ix, 0x45d9f3b);
-  const bx = Math.imul(ix + 1, 0x45d9f3b);
-  const az = Math.imul(iz, 0x27d4eb2d) ^ seed;
-  const bz = Math.imul(iz + 1, 0x27d4eb2d) ^ seed;
-  let v = ax ^ az;
-  v = Math.imul(v ^ (v >>> 16), 0x45d9f3b);
-  const a = ((v ^ (v >>> 16)) >>> 0) / 0x100000000;
-  v = bx ^ az;
-  v = Math.imul(v ^ (v >>> 16), 0x45d9f3b);
-  const b = ((v ^ (v >>> 16)) >>> 0) / 0x100000000;
-  v = ax ^ bz;
-  v = Math.imul(v ^ (v >>> 16), 0x45d9f3b);
-  const c = ((v ^ (v >>> 16)) >>> 0) / 0x100000000;
-  v = bx ^ bz;
-  v = Math.imul(v ^ (v >>> 16), 0x45d9f3b);
-  const d = ((v ^ (v >>> 16)) >>> 0) / 0x100000000;
-  const top = a + (b - a) * tx;
-  return top + (c + (d - c) * tx - top) * tz;
 }
 
 // A ridge profile from noise: 1 along the line where the noise crosses 0.5, falling to 0 either
