@@ -173,3 +173,22 @@ test('tile keys are small integers, distinct across sizes and signs', async () =
     }
   }
 });
+
+test('shrunk bands (fast flight) keep drawing resident detail out to the keep distances', () => {
+  const full = terrainLodRange(512, 2048, 3);
+  const shrunk = terrainLodRange(307, 1229, 3);
+  const view = { x: 10, z: 10, fx: 0, fz: 1 };
+  const available = new Map();
+  let layer = 0;
+  for (let round = 0; round < 12; round++) {
+    const plan = makePlan(view, 3072, full, available, { prefetch: false });
+    if (!plan.requested.size) break;
+    for (const t of plan.requested.values()) available.set(t.key, { ...t, layer: layer++, heights: new Float32Array(1) });
+  }
+  const settled = makePlan(view, 3072, full, available, { prefetch: false });
+  const fast = makePlan(view, 3072, shrunk, available, { prefetch: false, keepDistances: full });
+  assert.equal(fast.shown.length, settled.shown.length);
+  assert.equal(fast.requested.size, 0);
+  const dropped = makePlan(view, 3072, shrunk, available, { prefetch: false });
+  assert.ok(dropped.shown.length < settled.shown.length, 'without keep the shrunk bands merge tiles');
+});

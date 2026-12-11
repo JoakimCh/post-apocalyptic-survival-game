@@ -1,41 +1,41 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-90-plan';
-import { Wildlife } from './wildlife.js?v=native-90-plan';
-import { WaterLayer } from './water.js?v=native-90-plan';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-90-plan';
-import { loadWorldPlan } from './railway.js?v=native-90-plan';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-91-keep';
+import { Wildlife } from './wildlife.js?v=native-91-keep';
+import { WaterLayer } from './water.js?v=native-91-keep';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-91-keep';
+import { loadWorldPlan } from './railway.js?v=native-91-keep';
 import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-24';
-import { createCarWorld } from './car-world.js?v=native-90-plan';
-import { carRecords, rotate } from './car-model.js?v=native-90-plan';
-import { createCarEffects } from './car-effects.js?v=native-90-plan';
+import { createCarWorld } from './car-world.js?v=native-91-keep';
+import { carRecords, rotate } from './car-model.js?v=native-91-keep';
+import { createCarEffects } from './car-effects.js?v=native-91-keep';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-24';
-import { dogRecords, survivorRecords } from './figures.js?v=native-90-plan';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-90-plan';
-import { RefinementMotion } from './refinement-motion.js?v=native-90-plan';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-90-plan';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-90-plan';
-import { TerrainMorph } from './terrain-morph.js?v=native-90-plan';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-90-plan';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-90-plan';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-90-plan';
-import { TerrainStream } from './stream.js?v=native-90-plan';
-import { HorizonStream } from './horizon.js?v=native-90-plan';
-import { setupInput } from './input.js?v=native-90-plan';
-import { BuildingInteriors } from './building-interiors.js?v=native-90-plan';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-90-plan';
+import { dogRecords, survivorRecords } from './figures.js?v=native-91-keep';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-91-keep';
+import { RefinementMotion } from './refinement-motion.js?v=native-91-keep';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-91-keep';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-91-keep';
+import { TerrainMorph } from './terrain-morph.js?v=native-91-keep';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-91-keep';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-91-keep';
+import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-91-keep';
+import { TerrainStream } from './stream.js?v=native-91-keep';
+import { HorizonStream } from './horizon.js?v=native-91-keep';
+import { setupInput } from './input.js?v=native-91-keep';
+import { BuildingInteriors } from './building-interiors.js?v=native-91-keep';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-91-keep';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-24';
 import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-24';
 import { createWorldMap } from '../shared/world-map.js?v=roadside-24';
-import { createGear } from './gear.js?v=native-90-plan';
-import { createShooting } from './shooting.js?v=native-90-plan';
-import { createSurvival } from './survival.js?v=native-90-plan';
+import { createGear } from './gear.js?v=native-91-keep';
+import { createShooting } from './shooting.js?v=native-91-keep';
+import { createSurvival } from './survival.js?v=native-91-keep';
 import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-24';
 import { visibleGear } from '../shared/inventory.js?v=roadside-24';
 import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-24';
 import { createKeyboardMenu } from '../shared/keyboard-menu.js?v=roadside-24';
 import { createGamepadMapper } from '../shared/gamepad-mapping.js?v=roadside-24';
 import { createGamepadMenu } from '../shared/gamepad-menu.js?v=roadside-24';
-import { gpuTimingReport } from './gpu-fence.js?v=native-90-plan';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-90-plan';
+import { gpuTimingReport } from './gpu-fence.js?v=native-91-keep';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-91-keep';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -804,7 +804,7 @@ try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-90-plan', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-91-keep', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -1027,6 +1027,7 @@ try {
       speedLod.distances = detailScale === 1 ? options.lodDistances : terrainLodRange(Math.round(options.lodNear * detailScale),
         Math.round(Math.max(options.lodNear, options.lodFar) * detailScale), options.lodSteps);
     }
+    stream.keepDistances = options.lodDistances;
     const streamStart = tracing ? performance.now() : 0;
     const plan = stream.update(look, options.distance, speedLod.distances, capture?.kind !== 'still', refinementPriority);
     const openedNow = interiors.update(view, plan.shown, { count: options.openBuildings, reach: options.openDistance });

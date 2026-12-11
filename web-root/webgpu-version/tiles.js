@@ -72,7 +72,10 @@ export function roots(view, distance) {
   return result.sort((a, b) => a.priority - b.priority);
 }
 
-export function makePlan(view, distance, lodDistances, available, { prefetch = true, refinementPriority = 'nearby' } = {}) {
+// `keepDistances` (default: lodDistances) is how far resident finer tiles stay drawn. Fast
+// flight shrinks lodDistances to request less, but tiles already loaded inside the full bands
+// keep showing: otherwise detail drops back to coarse each time the camera speeds up.
+export function makePlan(view, distance, lodDistances, available, { prefetch = true, refinementPriority = 'nearby', keepDistances = lodDistances } = {}) {
   const shown = [];
   const parents = new Map();
   const requested = new Map();
@@ -90,8 +93,9 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
       return;
     }
     const near = distanceToTile(view.x, view.z, t);
-    const canSplit = t.size > MIN_TILE && near < lodDistances[t.size / 2];
-    if (canSplit) {
+    const canKeep = t.size > MIN_TILE && near < Math.max(lodDistances[t.size / 2], keepDistances[t.size / 2]);
+    const canSplit = canKeep && near < lodDistances[t.size / 2];
+    if (canKeep) {
       const next = children(t);
       let readyCount = 0;
       for (const child of next) if (available.has(child.key)) readyCount++;
@@ -99,6 +103,11 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
         for (const child of next) visit(child, item);
         return;
       }
+    }
+    if (canSplit) {
+      const next = children(t);
+      let readyCount = 0;
+      for (const child of next) if (available.has(child.key)) readyCount++;
       // A split only becomes visible once every sibling is ready. Finish the closest
       // and forward-facing groups first, including their siblings behind the camera.
       const dx = t.x + t.size / 2 - view.x;
@@ -126,7 +135,7 @@ export function makePlan(view, distance, lodDistances, available, { prefetch = t
       }
     }
     shown.push(item);
-    if (parent) parents.set(t.key, { parent, cutoff: lodDistances[t.size] });
+    if (parent) parents.set(t.key, { parent, cutoff: Math.max(lodDistances[t.size], keepDistances[t.size]) });
   }
   const coverage = roots(view, distance);
   coverage.forEach(t => visit(t));
