@@ -1,11 +1,11 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-88-stream';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-88-stream';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-88-stream';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-88-stream';
-import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-88-stream';
-import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-88-stream';
-import { MAX_OPEN } from './building-interiors.js?v=native-88-stream';
-import { buildingShading } from './building-shading.js?v=native-88-stream';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-89-stream';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-89-stream';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-89-stream';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-89-stream';
+import { SURFACE, SURFACE_BITS } from './prop-record.js?v=native-89-stream';
+import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-89-stream';
+import { MAX_OPEN } from './building-interiors.js?v=native-89-stream';
+import { buildingShading } from './building-shading.js?v=native-89-stream';
 import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-24';
 
 // The water layer (water-worker.js): words per vertex, words per waterfall, how many falls and
@@ -250,17 +250,10 @@ fn groundVertex(coord: vec4u, instance: Tile) -> GroundVertex {
     base = mix(base, rgb(a.y) * tri.weights.x + rgb(b.y) * tri.weights.y + rgb(c.y) * tri.weights.z, edge.weight);
     normal = normalize(mix(normal, coarseNormal(tri, ys, edge.size), edge.weight * 0.65));
   }
-  var outer = 0.0;
-  if (view.mountainWindow.w > 1.0) {
-    outer = outerBand(distance(xz, view.eye.xz));
-    if (outer > 0.0) {
-      let far = horizonAt(xz);
-      y = mix(y, far.height, outer);
-      normal = normalize(mix(normal, far.normal, outer));
-      // The horizon darkens its steep rock itself; the terrain's light does the same.
-      base = mix(base, far.color, outer);
-    }
-  }
+  // No horizon blend on the streamed terrain: tiles reach well past the terrain distance, and
+  // blending them into the coarse horizon flattened and paled every mountain beyond it (tried
+  // 2026-12-11, RC recordings). The horizon stays sunk under the terrain instead.
+  let outer = 0.0;
   y -= f32(coord.z) * max(9.0, step * 2.0);
   var surface = base * select(1.0, 1.12 + ripple, water);
   return GroundVertex(vec3f(xz.x, y, xz.y), normal,
@@ -1313,11 +1306,11 @@ struct MountainOut {
   let sampled = textureLoad(mountainSamples, cell, 0);
   let elevation = bitcast<f32>(sampled.x);
   let normal = storedNormal(sampled.z);
-  // Sunk under the streamed terrain, back to full height where the terrain's outer band has
-  // taken on the horizon's shape (outerBand), so beyond it the two surfaces coincide.
+  // Sunk under the streamed terrain out to its edge: its depth is not always behind the terrain's
+  // there, and raised it drew over the valleys (tried 2026-12-11). Beyond the edge the terrain's
+  // outer band already has the horizon's shape, so the two meet without a step.
   let near = view.quality.z;
-  let width = max(96.0, near * 0.07);
-  let overlap = 1.0 - smoothstep(near - width * 1.6, near - width * 0.3, range);
+  let overlap = 1.0 - smoothstep(near * 0.65, near + step, range);
   let world = vec3f(horizontal.x, elevation - 80.0 * overlap, horizontal.y);
   let clip = project(world);
   let depth = 0.999 + 0.00085 * clamp(clip.w / (view.quality.w + 4000.0), 0.0, 1.0);
