@@ -245,7 +245,7 @@ try {
         route: flight.key, ...settingsSummary(current),
         fps: round(frames.length / seconds), p95Ms: round(percentile(times, 0.95)), worstMs: round(Math.max(...times)),
         slowFrames: times.filter(t => t > 25).length,
-        popsPerSecond: round(sum('pops') / seconds), popPixelsPerSecond: round(sum('popPixels') / seconds, 0),
+        popsPerSecond: round(sum('pops') / seconds), popFramesPerSecond: round(frames.filter(f => f.pops > 0).length / seconds), popPixelsPerSecond: round(sum('popPixels') / seconds, 0),
         worstPopPixels: round(Math.max(0, ...frames.map(f => f.worstPop))),
         waitingAverage: round(sum('waiting') / frames.length), waitingPeak: Math.max(...frames.map(f => f.waiting)),
         framesWithGaps: frames.filter(f => f.gaps > 0).length,

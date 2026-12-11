@@ -5,11 +5,17 @@ import { coverBits, distanceToTile, FULL_COVER, makePlan, MAX_TILES, BASE_TILES,
 // shape as makePlan, and `capacity(distance, lodDistances, options)`, the atlas layers it needs.
 // A plan may carry `masks`: tiles drawn only where finer tiles do not cover them (tiles.js BLOCKS).
 
-// The tiles of `size` inside `parent`.
-function tilesInside(parent, size) {
+// The tiles of `size` inside `parent` closer than `limit` to (cx, cz), each with that distance
+// as `reach`. Distances come first, so far tiles never build a key.
+function tilesInside(parent, size, cx, cz, limit) {
   const result = [];
   for (let z = parent.z; z < parent.z + parent.size; z += size) {
-    for (let x = parent.x; x < parent.x + parent.size; x += size) result.push(tile(x, z, size));
+    const dz = Math.max(z - cz, 0, cz - z - size);
+    if (dz >= limit) continue;
+    for (let x = parent.x; x < parent.x + parent.size; x += size) {
+      const reach = Math.hypot(Math.max(x - cx, 0, cx - x - size), dz);
+      if (reach < limit) result.push({ ...tile(x, z, size), reach });
+    }
   }
   return result;
 }
@@ -68,8 +74,11 @@ export const GRID = Object.freeze({
       const item = available.get(t.key);
       const childSize = sizes[level + 1];
       let mask = 0;
-      if (childSize) {
-        const wanted = tilesInside(t, childSize).filter(c => distanceToTile(cx, cz, c) < reach[level]);
+      // Only tiles that reach into the next level's range (or its load-ahead ring) look at children.
+      const margin = prefetch ? ring * cell : 0;
+      if (childSize && distanceToTile(cx, cz, t) < reach[level] + margin) {
+        const inside = tilesInside(t, childSize, cx, cz, reach[level] + margin);
+        const wanted = inside.filter(c => c.reach < reach[level]);
         const ready = swap === 'tile' || wanted.every(c => available.has(c.key));
         for (const c of wanted) {
           if (!ready) {
@@ -88,13 +97,10 @@ export const GRID = Object.freeze({
         }
         // One ring beyond, loaded but not drawn, so crossing a cell finds it ready.
         if (prefetch && ring > 0) {
-          for (const c of tilesInside(t, childSize)) {
-            if (retained.has(c.key)) continue;
-            const d = distanceToTile(cx, cz, c);
-            if (d >= reach[level] && d < reach[level] + ring * cell) {
-              retained.add(c.key);
-              if (!available.has(c.key)) wants(c, 'prefetch', distanceToTile(view.x, view.z, c));
-            }
+          for (const c of inside) {
+            if (c.reach < reach[level]) continue;
+            retained.add(c.key);
+            if (!available.has(c.key)) wants(c, 'prefetch', distanceToTile(view.x, view.z, c));
           }
         }
       }
