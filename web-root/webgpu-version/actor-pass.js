@@ -1,7 +1,7 @@
-import { addVehicleMeshes } from './vehicle-meshes.js?v=native-105-rails';
-import { actorMeshes } from './actor-meshes.js?v=native-105-rails';
-import { cameraBasis } from './camera.js?v=native-105-rails';
-import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-105-rails';
+import { addVehicleMeshes } from './vehicle-meshes.js?v=native-106-clock';
+import { actorMeshes } from './actor-meshes.js?v=native-106-clock';
+import { cameraBasis } from './camera.js?v=native-106-clock';
+import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-106-clock';
 
 export async function createActorPass({ device, format, depth, makeBuffer, layout, actorSource, makeFrameGroup, viewWords }) {
   const rings = actorMeshes();

@@ -1,22 +1,22 @@
-import { blockersInTile } from './collision.js?v=native-105-rails';
-import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-105-rails';
-import { railBlockers, railProps } from './rail-models.js?v=native-105-rails';
-import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-105-rails';
+import { blockersInTile } from './collision.js?v=native-106-clock';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-106-clock';
+import { railBlockers, railProps } from './rail-models.js?v=native-106-clock';
+import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-106-clock';
 import { roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-28';
 import { railwayAt } from '../shared/railway-layout.js?v=roadside-28';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-105-rails';
-import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-105-rails';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-106-clock';
+import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-106-clock';
 import { CHUNK_SIZE, groundColor, terrainAt, randomAt, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-28';
 import { cityLotClearing, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-28';
 import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-28';
 import { PLANT_CELL, PLANT_STRIDE, groundCoverAt, scatterPlants, skeletonsInArea } from '../shared/vegetation-scatter.js?v=roadside-28';
 import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-28';
-import { shadeFoundations, fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-105-rails';
-import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-105-rails';
-import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-105-rails';
+import { shadeFoundations, fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-106-clock';
+import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-106-clock';
+import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-106-clock';
 
 import { furnitureClear } from '../shared/furniture-clearance.js?v=roadside-28';
-import { inRibbonWindow } from './river-ribbon.js?v=native-105-rails';
+import { inRibbonWindow } from './river-ribbon.js?v=native-106-clock';
 
 let seed;
 let ribbon;

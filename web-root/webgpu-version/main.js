@@ -1,36 +1,36 @@
-import { setupMenu, setupSettings } from './explorer-menu.js?v=native-105-rails';
-import { createTravelerMotion } from './traveler-motion.js?v=native-105-rails';
-import { travelerPreview } from './traveler-preview.js?v=native-105-rails';
-import { partyMenu } from './party-menu.js?v=native-105-rails';
-import { createPlayerHud } from './player-hud.js?v=native-105-rails';
-import { createBenchmarks } from './benchmarks.js?v=native-105-rails';
-import { createStreamFocus } from './stream-focus.js?v=native-105-rails';
-import { carYaw, stepCar, followCar } from './driving.js?v=native-105-rails';
-import { createFrameHud } from './frame-hud.js?v=native-105-rails';
-import { Wildlife } from './wildlife.js?v=native-105-rails';
-import { WaterLayer } from './water.js?v=native-105-rails';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-105-rails';
-import { loadWorldPlan } from './railway.js?v=native-105-rails';
+import { setupMenu, setupSettings } from './explorer-menu.js?v=native-106-clock';
+import { createTravelerMotion } from './traveler-motion.js?v=native-106-clock';
+import { travelerPreview } from './traveler-preview.js?v=native-106-clock';
+import { partyMenu } from './party-menu.js?v=native-106-clock';
+import { createPlayerHud } from './player-hud.js?v=native-106-clock';
+import { createBenchmarks } from './benchmarks.js?v=native-106-clock';
+import { createStreamFocus } from './stream-focus.js?v=native-106-clock';
+import { carYaw, stepCar, followCar } from './driving.js?v=native-106-clock';
+import { createFrameHud } from './frame-hud.js?v=native-106-clock';
+import { Wildlife } from './wildlife.js?v=native-106-clock';
+import { WaterLayer } from './water.js?v=native-106-clock';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-106-clock';
+import { loadWorldPlan } from './railway.js?v=native-106-clock';
 import { createCar } from '../shared/car-physics.js?v=roadside-28';
-import { createCarWorld } from './car-world.js?v=native-105-rails';
-import { carRecords, rotate, RIDE } from './car-model.js?v=native-105-rails';
-import { createCarEffects, GroundContacts } from './car-effects.js?v=native-105-rails';
+import { createCarWorld } from './car-world.js?v=native-106-clock';
+import { carRecords, rotate, RIDE } from './car-model.js?v=native-106-clock';
+import { createCarEffects, GroundContacts } from './car-effects.js?v=native-106-clock';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-28';
-import { dogRecords, survivorRecords } from './figures.js?v=native-105-rails';
-import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-105-rails';
-import { TerrainMorph } from './terrain-morph.js?v=native-105-rails';
-import { createRenderer } from './renderer.js?v=native-105-rails';
-import { cameraBasis, FOCAL } from './camera.js?v=native-105-rails';
-import { TerrainStream } from './stream.js?v=native-105-rails';
-import { HorizonStream } from './horizon.js?v=native-105-rails';
-import { setupInput } from './input.js?v=native-105-rails';
-import { BuildingInteriors } from './building-interiors.js?v=native-105-rails';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-105-rails';
+import { dogRecords, survivorRecords } from './figures.js?v=native-106-clock';
+import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-106-clock';
+import { TerrainMorph } from './terrain-morph.js?v=native-106-clock';
+import { createRenderer } from './renderer.js?v=native-106-clock';
+import { cameraBasis, FOCAL } from './camera.js?v=native-106-clock';
+import { TerrainStream } from './stream.js?v=native-106-clock';
+import { HorizonStream } from './horizon.js?v=native-106-clock';
+import { setupInput } from './input.js?v=native-106-clock';
+import { BuildingInteriors } from './building-interiors.js?v=native-106-clock';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-106-clock';
 import { hourOfDay } from '../shared/world-time.js?v=roadside-28';
 import { createWorldMap } from '../shared/world-map.js?v=roadside-28';
-import { createGear } from './gear.js?v=native-105-rails';
-import { createShooting } from './shooting.js?v=native-105-rails';
-import { createSurvival } from './survival.js?v=native-105-rails';
+import { createGear } from './gear.js?v=native-106-clock';
+import { createShooting } from './shooting.js?v=native-106-clock';
+import { createSurvival } from './survival.js?v=native-106-clock';
 import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-28';
 import { visibleGear } from '../shared/inventory.js?v=roadside-28';
 import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-28';
@@ -54,7 +54,7 @@ $('build').textContent = build.replace(/^native-/, 'Build ');
 
 const showPanel = setupMenu(canvas);
 if (seed !== FLIGHT_REFERENCE_SEED) $('benchmarkRoute').querySelector('[value="roadside-shop"]').remove();
-const { options, clock, clockHour, showClock, restoreHour, writeOptions } = setupSettings(params, seed);
+const { options, clock, clockHour, showClock, showTime, restoreHour, writeOptions } = setupSettings(params, seed);
 
 const setError = message => {
   if (!$('error').hidden) return;
@@ -319,7 +319,7 @@ try {
   travelerPreview(renderer, multiplayer.look, options);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-105-rails', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-106-clock', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -390,14 +390,13 @@ try {
   const playerHud = createPlayerHud();
   const frameHud = createFrameHud(hud, stream, horizon);
   const records = [];
-  const hourSlider = $('hour');
   const wildlifeHeight = (x, z) => stream.heightAt(x, z);
   let playTogether;
   if (multiplayer.session) {
     try {
-      const { partyScene } = await import('./party-scene.js?v=native-105-rails');
+      const { partyScene } = await import('./party-scene.js?v=native-106-clock');
       playTogether = await partyScene(multiplayer, { view, seed, stream, railway, options, clock, worldMap, pollInput,
-        clockHour, renderer, interiors, terrainMorph, horizon, frameHud, waterLayer, contacts });
+        clockHour, showTime, renderer, interiors, terrainMorph, horizon, frameHud, waterLayer, contacts });
       showClock();
     } catch (error) {
       multiplayer.status('Could not start multiplayer. ' + error.message);
@@ -681,7 +680,7 @@ try {
     updateCarEffects(renderer, dt, now / 1000);
     options.hour = clockHour(now);
     worldMap?.update(now);
-    if (frameHud.frameCount % 30 === 0 && document.activeElement !== hourSlider) hourSlider.value = hourOfDay(options.hour).toFixed(2);
+    if ($('menu').open) showTime(options.hour);
     // Benchmarks keep their own hour under a clear sky.
     const renderOptions = capture ? { ...options, hour: capture.settings.time, weather: 'clear' } : options;
     // The first horizon starts straight away, alongside the coverage tiles (it takes longest);

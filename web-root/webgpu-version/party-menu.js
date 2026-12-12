@@ -1,5 +1,5 @@
-import { appearance } from './traveler-profile.js?v=native-105-rails';
-import { identity } from './party-identity.js?v=native-105-rails';
+import { appearance } from './traveler-profile.js?v=native-106-clock';
+import { identity } from './party-identity.js?v=native-106-clock';
 
 const $ = id => document.getElementById('party-' + id);
 const sessionKey = 'mosaic.party.session';
@@ -109,7 +109,7 @@ export function partyMenu(seed, view, open) {
   task('qr', async () => {
     const canvas = $('image');
     if (!canvas.hidden) { canvas.hidden = true; return; }
-    const { qrcode } = await import('./qr-code.js?v=native-105-rails');
+    const { qrcode } = await import('./qr-code.js?v=native-106-clock');
     const qr = qrcode(0, 'M');
     qr.addData(await invite(), 'Byte');
     qr.make();

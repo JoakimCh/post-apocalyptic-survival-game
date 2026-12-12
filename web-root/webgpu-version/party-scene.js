@@ -1,8 +1,8 @@
-import { startParty } from './party-session.js?v=native-105-rails';
-import { survivorRecords, dogRecords } from './figures.js?v=native-105-rails';
-import { carRecords } from './car-model.js?v=native-105-rails';
-import { EYE_HEIGHT } from './movement.js?v=native-105-rails';
-import { FOCAL, cameraBasis, shortestTurn } from './camera.js?v=native-105-rails';
+import { startParty } from './party-session.js?v=native-106-clock';
+import { survivorRecords, dogRecords } from './figures.js?v=native-106-clock';
+import { carRecords } from './car-model.js?v=native-106-clock';
+import { EYE_HEIGHT } from './movement.js?v=native-106-clock';
+import { FOCAL, cameraBasis, shortestTurn } from './camera.js?v=native-106-clock';
 
 const $ = id => document.getElementById(id);
 
@@ -59,7 +59,7 @@ function showNames(players, me, view) {
 }
 
 export async function partyScene(menu, context) {
-  const { view, stream, options, worldMap, pollInput, clockHour, renderer, interiors,
+  const { view, stream, options, worldMap, pollInput, clockHour, showTime, renderer, interiors,
     terrainMorph, horizon, frameHud, waterLayer, contacts } = context;
   const session = await startParty(menu, context);
   let driving = false, requestCar = false;
@@ -129,6 +129,7 @@ export async function partyScene(menu, context) {
     waterLayer?.update(view.x, view.z, options.distance);
     const mountain = horizon.update(view, options.horizon, !horizon.resident || plan.gaps === 0, options.horizonDetail);
     const lighting = state && !menu.hosting ? { ...options, hour: state.hour, weather: state.weather } : options;
+    if ($('menu').open) showTime(lighting.hour);
     const metrics = renderer.render(view, lighting, plan, time, mountain, transitions, undefined, holdForGpu, interiors.open);
     frameHud.update(now, metrics, plan, !options.horizon || mountain?.distance === options.horizon, driving ? me.car : null);
     return metrics.gpuWait;

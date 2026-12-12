@@ -72,6 +72,30 @@ try {
     }
   }
   console.log(count + ' touch layouts passed');
+
+  await page.setViewportSize({ width: 1072, height: 456 });
+  await page.evaluate(async () => {
+    const { setupSettings } = await import('./explorer-menu.js');
+    window.settings = setupSettings(new URLSearchParams('hour=19.5&paused=1'), 20261201);
+  });
+  await page.locator('#menu > summary').tap();
+  const slider = page.locator('#hour');
+  assert.equal(await slider.inputValue(), '1170');
+  assert.equal(await slider.getAttribute('aria-valuetext'), '19:30');
+  await slider.press('Home');
+  await slider.press('ArrowRight');
+  assert.equal(await page.locator('#clock').innerText(), '00:05');
+  const hour = await page.evaluate(() => {
+    const url = new URL(location.href);
+    window.settings.writeOptions(url);
+    return Number(url.searchParams.get('hour'));
+  });
+  assert.ok(Math.abs(hour - 5 / 60) < 1e-10);
+  await slider.press('End');
+  assert.equal(await slider.getAttribute('aria-valuetext'), '23:55');
+  await page.locator('#pause-clock').tap();
+  assert.equal(await page.locator('#pause-clock').getAttribute('aria-pressed'), 'false');
+  console.log('World clock controls passed');
 } finally {
   await browser.close();
 }

@@ -1,5 +1,5 @@
-import { FORM } from './actor-meshes.js?v=native-105-rails';
-import { paletteColor } from './prop-record.js?v=native-105-rails';
+import { FORM } from './actor-meshes.js?v=native-106-clock';
+import { paletteColor } from './prop-record.js?v=native-106-clock';
 import { WHEEL_RADIUS, WHEEL_LAYOUT } from '../shared/car-physics.js?v=roadside-28';
 
 // Model metres, nose at -z. Each face carries either a palette colour or

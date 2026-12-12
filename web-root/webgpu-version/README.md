@@ -92,7 +92,9 @@ It uses the same Mosaic seed and terrain generator as the main game, with its ow
 terrain stream, controls, render pipelines, and qualitative art choices.
 
 - **Explore → World** has time of day, seed, a city jump, and links to shared
-  views. **Explore → Graphics** has distance sliders, render settings, and
+  views. The clock slider moves in five-minute steps. Blue bands mark night.
+  Use **Pause clock** to hold a time, including in a copied view link.
+  **Explore → Graphics** has distance sliders, render settings, and
   benchmarks. The browser saves changes to graphics settings. Settings
   specified in a shared view take precedence when you open that link.
   Fly or walk with keyboard, touch, or gamepad. Flying speed follows the
@@ -101,7 +103,10 @@ terrain stream, controls, render pipelines, and qualitative art choices.
   multiplies it by 3.4. The walker stands on terrain and building floors.
 - **Benchmark flight** defaults to **River valley flight v1**, a 12-second,
   2.56 km run heading west over the river valley at a fixed altitude on seed
-  20261201. **Mosaic flight v1** is available from the route selector for
+  20261201. On that seed, **Roadside shop approach v1** passes the fuel stop
+  at a fixed altitude of 52 m. Use `?suite=roadside-shop` to run it directly.
+  The report's `buildingsShown` flag covers all buildings, including the shop.
+  **Mosaic flight v1** is available from the route selector for
   comparison with earlier reports. **City street v1** drives down the city's two
   main streets at 2.2 m above the road, round the corner where they cross: it
   tests the open buildings and the near tile refinements. The report gives the

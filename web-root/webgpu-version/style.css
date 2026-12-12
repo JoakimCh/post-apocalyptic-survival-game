@@ -32,6 +32,16 @@ input[type="range"] { accent-color: #efcf87; }
 .card { margin: 0; min-width: 0; padding: 6px 12px 10px; border: 1px solid #5d6a5a; border-radius: 9px; background: #222d27cc; }
 .card legend { padding: 0 6px; font: 600 .78rem system-ui, sans-serif; letter-spacing: .09em; text-transform: uppercase; color: #efcf87; }
 .card label { font-size: .94rem; }
+.time-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+#clock { color: #efcf87; font-variant-numeric: tabular-nums; }
+#hour { display: block; width: 100%; margin: 0; padding: 0; cursor: pointer; }
+.time-ticks {
+  display: flex; justify-content: space-between; margin: -4px 9px 6px; padding-bottom: 6px;
+  font-size: .75rem; color: #cbbd9f;
+  /* Night runs from 19:30 to 06:00. */
+  background: linear-gradient(90deg, #687ea5 25%, transparent 25% 81.25%, #687ea5 81.25%) bottom / 100% 4px no-repeat;
+}
+.time-ticks span { width: 0; display: flex; justify-content: center; }
 .card select { max-width: 60%; }
 .wide-card { grid-column: span 2; }
 @media (max-width: 640px) { .wide-card { grid-column: auto; } }

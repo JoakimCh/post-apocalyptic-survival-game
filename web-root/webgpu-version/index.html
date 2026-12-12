@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a201d">
   <title>Wasteland Explorer · Native WebGPU</title>
-  <link rel="stylesheet" href="./style.css?v=native-105-rails">
+  <link rel="stylesheet" href="./style.css?v=native-106-clock">
 </head>
 <body>
   <canvas id="world" aria-label="Interactive wasteland" tabindex="0"></canvas>
@@ -346,7 +346,14 @@
         <div class="cards">
           <fieldset class="card">
             <legend>Time and weather</legend>
-            <label>Hour <input id="hour" type="range" min="0" max="23.99" step="0.05" value="12"></label>
+            <div class="time-head">
+              <label for="hour">Time <span id="clock">12:00</span></label>
+              <button id="pause-clock" type="button" aria-pressed="false" title="Daylight lasts about 15 minutes, the night about 5">Pause clock</button>
+            </div>
+            <input id="hour" type="range" min="0" max="1435" step="5" value="720">
+            <div class="time-ticks" aria-hidden="true">
+              <span>00</span><span>06</span><span>12</span><span>18</span><span>24</span>
+            </div>
             <label>Weather
           <select id="weather">
             <option value="auto" selected>Changing</option>
@@ -356,9 +363,6 @@
             <option value="overcast">Overcast</option>
           </select>
         </label>
-            <div class="actions">
-              <button id="pause-clock" type="button" aria-pressed="false" title="Daylight lasts about 15 minutes, the night about 5">Pause clock</button>
-            </div>
           </fieldset>
           <fieldset class="card">
             <legend>Go</legend>
@@ -509,6 +513,6 @@
       <button id="close" type="button">Stop</button>
     </div>
   </dialog>
-  <script type="module" src="./main.js?v=native-105-rails"></script>
+  <script type="module" src="./main.js?v=native-106-clock"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-105-rails';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-105-rails';
-import { advanceHour } from '../shared/world-time.js?v=roadside-28';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-106-clock';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-106-clock';
+import { advanceHour, clockLabel, hourOfDay } from '../shared/world-time.js?v=roadside-28';
 
 const $ = id => document.getElementById(id);
 
@@ -78,7 +78,7 @@ export function setupSettings(params, seed) {
     'propStorage', 'propDetail', 'leaves', 'treeDistance', 'grass', 'grassDistance', 'wildlife', 'water', 'shadows',
     'carDetail', 'carEffects', 'openBuildings', 'openDistance', 'benchmarkRoute', 'gpuFence',
   ];
-  const controls = [...graphics, 'hour', 'weather'];
+  const controls = [...graphics, 'weather'];
   const sliders = new Map([...document.querySelectorAll('[data-metres], [data-stops]')]
     .map(control => [control.id, (control.dataset.metres ?? control.dataset.stops).split(' ')]));
   const controlValue = id => sliders.get(id)?.[$(id).value] ?? $(id).value;
@@ -158,20 +158,36 @@ export function setupSettings(params, seed) {
     syncControls();
     if (options.water !== waterAtStart) location.reload();
   });
-  if (params.has('hour')) $('hour').value = params.get('hour');
+  // Only the slider uses minutes. Links and the simulation retain fractional hours.
+  const slider = $('hour');
+  const initialHour = Number(params.get('hour') ?? 12);
   if (params.has('weather') && [...$('weather').options].some(option => option.value === params.get('weather'))) {
     $('weather').value = params.get('weather');
   }
   // The day and night go round as in the original (shared/world-time.js): about 15 real minutes
   // of daylight and 5 of night. The Hour slider sets the clock; `paused=1` stops it.
-  const clock = { start: Number($('hour').value), at: performance.now(), paused: params.get('paused') === '1' };
+  const clock = { start: Number.isFinite(initialHour) ? hourOfDay(initialHour) : 12, at: performance.now(), paused: params.get('paused') === '1' };
   const clockHour = now => clock.paused ? clock.start : advanceHour(clock.start, Math.max(0, now - clock.at));
   function setClock(hour, now = performance.now()) {
     // Keep the day count: the changing weather follows the whole clock.
     clock.start = Math.floor(clockHour(now) / 24) * 24 + hour;
     clock.at = now;
   }
+  let displayedMinute;
+  function showTime(hour) {
+    // Avoid rounding a five-minute stop down a minute after converting to hours.
+    const minute = Math.floor(hourOfDay(hour) * 60 + 1e-9) % 1440;
+    if (minute !== displayedMinute) {
+      displayedMinute = minute;
+      const label = clockLabel((minute + 0.5) / 60);
+      $('clock').textContent = label;
+      slider.setAttribute('aria-valuetext', label);
+    }
+    const stop = minute - minute % 5;
+    if (document.activeElement !== slider && slider.valueAsNumber !== stop) slider.valueAsNumber = stop;
+  }
   function showClock() {
+    showTime(clock.start);
     $('pause-clock').textContent = clock.paused ? 'Resume clock' : 'Pause clock';
     $('pause-clock').setAttribute('aria-pressed', String(clock.paused));
   }
@@ -184,14 +200,14 @@ export function setupSettings(params, seed) {
     showClock();
   });
   const numericOptions = new Set([
-    'lodNear', 'lodFar', 'lodSteps', 'distance', 'horizon', 'objects', 'scale', 'hour',
+    'lodNear', 'lodFar', 'lodSteps', 'distance', 'horizon', 'objects', 'scale',
     'roadDetail', 'groundTexture', 'propDetail', 'grassDistance', 'openBuildings', 'openDistance',
   ]);
   function optionValue(id) {
     const value = controlValue(id);
     return numericOptions.has(id) ? Number(value) : value;
   }
-  const options = {};
+  const options = { hour: clock.start };
   function syncControls() {
     for (const id of controls) options[id] = optionValue(id);
     options.lodFar = Math.max(options.lodNear, options.lodFar);
@@ -210,10 +226,7 @@ export function setupSettings(params, seed) {
   }
   syncControls();
   const waterAtStart = options.water;
-  $('hour').addEventListener('input', () => {
-    setClock(Number($('hour').value));
-    syncControls();
-  });
+  slider.addEventListener('input', () => restoreHour(Number(slider.value) / 60));
   $('weather').addEventListener('input', syncControls);
   for (const id of graphics) {
     const control = $(id);
@@ -247,12 +260,13 @@ export function setupSettings(params, seed) {
   });
 
   function writeOptions(url) {
+    url.searchParams.set('hour', hourOfDay(clockHour(performance.now())));
     for (const id of controls) url.searchParams.set(id, controlValue(id));
   }
   function restoreHour(hour) {
-    $('hour').value = hour;
     setClock(Number(hour));
-    syncControls();
+    options.hour = clock.start;
+    showTime(clock.start);
   }
-  return { options, clock, clockHour, showClock, restoreHour, writeOptions };
+  return { options, clock, clockHour, showClock, showTime, restoreHour, writeOptions };
 }
