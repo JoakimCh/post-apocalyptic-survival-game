@@ -85,3 +85,11 @@ before new gameplay. On hardware, fly through the saved horizon-valley and cloud
 views, then cross a 4,096 m horizon anchor at speed with Normal settings. Watch
 for a distant ridge changing shape when it enters the denser band. Compare GPU
 frame times with a54f95b. Keep the current seeded world for comparisons.
+
+## 11. Native 96 · Landscape review
+
+[Watersheds and cloud lighting](work-log/2026-12-12-08-10.md) covers the five requested
+refinements. Recheck split-ridge, scree-foot and valley-light in motion on
+hardware at Normal and Fine. Compare GPU time in scattered and clear weather
+with 80eae3b. Check the first frame after a horizon window upload on long
+drives. The standard clear-weather benchmark skips the moving shadow sample.

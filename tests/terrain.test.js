@@ -645,3 +645,18 @@ test('nothing grows on the road: plants, extras and grass all stay off the pavem
   }
   assert.deepEqual(offenders.slice(0, 8), []);
 });
+
+test('loose stone collects on lower flanks and leaves steep rock and roads clear', () => {
+  const foot = { ...terrainAt(40, 40, 1), upland: 0.32, roadDistance: 100, runoff: 0.8 };
+  let apron = 0;
+  for (let x = -160; x <= 160; x += 8) {
+    const slope = surfaceAt(x, 19, 1, foot, 0.9);
+    apron += slope.talus;
+    assert.ok(slope.rock + slope.gravel + slope.scrub <= 1.000001);
+    assert.equal(surfaceAt(x, 19, 1, { ...foot, roadDistance: 2 }, 0.9).talus, 0);
+    const wall = surfaceAt(x, 19, 1, foot, 0.6);
+    assert.equal(wall.rock, 1);
+    assert.equal(wall.talus, 0);
+  }
+  assert.ok(apron > 5);
+});

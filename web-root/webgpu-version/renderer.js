@@ -1,20 +1,20 @@
-import { actorMeshes } from './actor-meshes.js?v=native-95-ridgelines';
-import { createRenderTimer } from './render-timer.js?v=native-95-ridgelines';
-import { createGpuFence } from './gpu-fence.js?v=native-95-ridgelines';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-95-ridgelines';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-95-ridgelines';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-95-ridgelines';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-95-ridgelines';
-import { actorShader, FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-95-ridgelines';
-import { CONTACT_VERTICES, MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-95-ridgelines';
-import { patternLevels } from './surface-data.js?v=native-95-ridgelines';
-import { leafCardPixels } from '../shared/plant-shapes.js?v=roadside-25';
-import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-95-ridgelines';
-import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-95-ridgelines';
-import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-95-ridgelines';
-import { MAX_OPEN } from './building-interiors.js?v=native-95-ridgelines';
-import { skyLight, cloudDrift } from './sky-light.js?v=native-95-ridgelines';
-import { horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-95-ridgelines';
+import { actorMeshes } from './actor-meshes.js?v=native-96-watersheds';
+import { createRenderTimer } from './render-timer.js?v=native-96-watersheds';
+import { createGpuFence } from './gpu-fence.js?v=native-96-watersheds';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-96-watersheds';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-96-watersheds';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-96-watersheds';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-96-watersheds';
+import { actorShader, FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-96-watersheds';
+import { CONTACT_VERTICES, MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-96-watersheds';
+import { patternLevels } from './surface-data.js?v=native-96-watersheds';
+import { leafCardPixels } from '../shared/plant-shapes.js?v=roadside-26';
+import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-96-watersheds';
+import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-96-watersheds';
+import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-96-watersheds';
+import { MAX_OPEN } from './building-interiors.js?v=native-96-watersheds';
+import { skyLight, cloudDrift, cloudLattice, cloudShadow } from './sky-light.js?v=native-96-watersheds';
+import { horizonWindowUniforms } from './horizon.js?v=native-96-watersheds';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -139,8 +139,22 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   const drawTemplate = Uint32Array.from(drawSlots.flatMap(mesh => [mesh.count, 0, mesh.first, 0, 0]));
   device.queue.writeBuffer(args, 0, drawTemplate);
   const masks = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT | GPUShaderStage.COMPUTE;
-  const frameLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: masks, buffer: { type: 'uniform' } }] });
-  const frameGroup = device.createBindGroup({ layout: frameLayout, entries: [{ binding: 0, resource: { buffer: uniforms } }] });
+  const lattice = device.createTexture({
+    label: 'Cloud lattice', size: [256, 256], format: 'r8unorm',
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+  });
+  device.queue.writeTexture({ texture: lattice }, cloudLattice(), { bytesPerRow: 256 }, [256, 256]);
+  const graphics = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
+  const frameLayout = device.createBindGroupLayout({ entries: [
+    { binding: 0, visibility: masks, buffer: { type: 'uniform' } },
+    { binding: 1, visibility: graphics, texture: { sampleType: 'float' } },
+    { binding: 2, visibility: graphics, sampler: { type: 'filtering' } },
+  ] });
+  const frameGroup = device.createBindGroup({ layout: frameLayout, entries: [
+    { binding: 0, resource: { buffer: uniforms } },
+    { binding: 1, resource: lattice.createView() },
+    { binding: 2, resource: patternSampler },
+  ] });
   const depth = { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' };
   const [terrainSource, surfaceSource, skySource, propsSource, cullSource, meshSource, shadowSource] = await Promise.all([
     compiled(device, terrain, 'terrain'), compiled(device, texturedTerrain, 'textured terrain'), compiled(device, sky, 'sky'),
@@ -151,9 +165,10 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     compiled(device, grassPatches, 'grass patches'), compiled(device, leafyImpostors, 'leafy impostors'),
     compiled(device, wildlifeDraw, 'wildlife'),
   ]);
-  const horizonLayout = device.createBindGroupLayout({
-    entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } }],
-  });
+  const horizonLayout = device.createBindGroupLayout({ entries: [
+    { binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } },
+    { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+  ] });
   const terrainLayout = device.createBindGroupLayout({
     entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } }],
   });
@@ -648,7 +663,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
 
   let backdrop;
   // `stride`: vertices per side of this window (Graphics → Horizon detail).
-  function uploadHorizon(samples, stride) {
+  function uploadHorizon(samples, stride, indices) {
     if (backdrop?.stride !== stride) {
       backdrop?.texture.destroy();
       backdrop?.index.destroy();
@@ -657,14 +672,16 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
         size: [stride, stride], format: 'rgba32uint',
         usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING, label: 'Mountain heights, palette and normals',
       });
-      const indices = horizonIndices(stride);
       const index = makeBuffer(indices.byteLength, GPUBufferUsage.INDEX, 'Mountain topology');
-      device.queue.writeBuffer(index, 0, indices);
       const group = device.createBindGroup({
-        layout: horizonLayout, entries: [{ binding: 0, resource: texture.createView() }],
+        layout: horizonLayout, entries: [
+          { binding: 0, resource: texture.createView() },
+          { binding: 1, resource: surfacePattern.createView() },
+        ],
       });
       backdrop = { texture, index, group, count: indices.length, stride };
     }
+    device.queue.writeBuffer(backdrop.index, 0, indices);
     device.queue.writeTexture({ texture: backdrop.texture }, samples,
       { bytesPerRow: stride * 16 }, [stride, stride, 1]);
   }
@@ -766,9 +783,10 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     frame.set([...light.cloudLight, driftX], 48);
     frame.set([...light.clouds, driftZ], 52);
     frame.set([...light.ambient, light.twilight], 56);
-    frame.set([...light.sun, 0], 60);
-    frame.set([...light.moon, 0], 64);
-    frame.set([...light.ground, 0], 68);
+    const [shadowX, shadowZ, strength] = cloudShadow(light, options.hour);
+    frame.set([...light.sun, shadowX], 60);
+    frame.set([...light.moon, shadowZ], 64);
+    frame.set([...light.ground, strength], 68);
     // The culling pass skips the closed shells of open buildings.
     frame.fill(FAR_AWAY, OPEN_WORDS);
     open.forEach((building, i) => frame.set([building.x, building.z], OPEN_WORDS + i * 2));

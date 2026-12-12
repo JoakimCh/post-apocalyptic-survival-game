@@ -1,4 +1,4 @@
-import { skyState } from '../shared/world-time.js?v=roadside-25';
+import { skyState } from '../shared/world-time.js?v=roadside-26';
 
 // The sky and the light for an hour and a weather, after the original game's atmosphere
 // (original-version/sky.js): its sky colours, sun and moon, clouds and day/night cycle. Colours
@@ -50,6 +50,28 @@ export function skyLight(seed, hour, weather = 'auto') {
   };
 }
 
-// Cloud noise is a non-periodic integer lattice. Keep both position and time
+// The cloud lattice does not repeat at integer UVs. Keep both position and time
 // continuous, including across midnight and when crossing a 9 km boundary.
 export const cloudDrift = (hour, metres, wind) => hour * wind + metres / 9000;
+
+// Store the lattice once. Signed cells around the origin retain the old
+// integer hash. Repeat only after 256 cells, never by wrapping the drift.
+export function cloudLattice() {
+  const bytes = new Uint8Array(256 * 256);
+  for (let y = -128; y < 128; y++) for (let x = -128; x < 128; x++) {
+    let h = Math.imul(x, 0x45d9f3b) ^ Math.imul(y, 0x27d4eb2d);
+    h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+    bytes[(y & 255) * 256 + (x & 255)] = (h ^ (h >>> 16)) >>> 24;
+  }
+  return bytes;
+}
+
+// Follow the low cloud field in the direction of the sun. Subtracting
+// camera parallax here leaves an absolute world-space shadow projection.
+export function cloudShadow(light, hour) {
+  const [x, y, z] = light.direction;
+  const [low, , sheet] = light.clouds;
+  const projection = 0.55 / (Math.max(0, y) + 0.14);
+  return [hour * 0.041 + x * projection, hour * 0.023 + z * projection,
+    0.32 * low * (1 - sheet) * Math.min(1, Math.max(0, y * 4))];
+}

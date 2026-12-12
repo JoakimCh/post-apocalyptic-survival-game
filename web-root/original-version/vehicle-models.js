@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CAR_LENGTH, CAR_WIDTH, WRECK_TYPES } from './road-vehicles.js?v=roadside-25';
+import { CAR_LENGTH, CAR_WIDTH, WRECK_TYPES } from './road-vehicles.js?v=roadside-26';
 
 const AXLE_Z = 1.33;
 const WHEEL_RADIUS = 0.35;

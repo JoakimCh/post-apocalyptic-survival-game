@@ -1,22 +1,22 @@
-import { blockersInTile } from './collision.js?v=native-95-ridgelines';
-import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-95-ridgelines';
-import { railBlockers, railProps } from './rail-models.js?v=native-95-ridgelines';
-import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-95-ridgelines';
-import { roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-25';
-import { railwayAt } from '../shared/railway-layout.js?v=roadside-25';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-95-ridgelines';
-import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-95-ridgelines';
-import { CHUNK_SIZE, groundColor, terrainAt, randomAt, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-25';
-import { cityLotClearing, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-25';
-import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-25';
-import { PLANT_CELL, PLANT_STRIDE, groundCoverAt, scatterPlants, skeletonsInArea } from '../shared/vegetation-scatter.js?v=roadside-25';
-import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-25';
-import { shadeFoundations, fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-95-ridgelines';
-import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-95-ridgelines';
-import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-95-ridgelines';
+import { blockersInTile } from './collision.js?v=native-96-watersheds';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-96-watersheds';
+import { railBlockers, railProps } from './rail-models.js?v=native-96-watersheds';
+import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-96-watersheds';
+import { roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-26';
+import { railwayAt } from '../shared/railway-layout.js?v=roadside-26';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-96-watersheds';
+import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-96-watersheds';
+import { CHUNK_SIZE, groundColor, terrainAt, randomAt, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-26';
+import { cityLotClearing, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-26';
+import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-26';
+import { PLANT_CELL, PLANT_STRIDE, groundCoverAt, scatterPlants, skeletonsInArea } from '../shared/vegetation-scatter.js?v=roadside-26';
+import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-26';
+import { shadeFoundations, fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-96-watersheds';
+import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-96-watersheds';
+import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-96-watersheds';
 
-import { furnitureClear } from '../shared/furniture-clearance.js?v=roadside-25';
-import { inRibbonWindow } from './river-ribbon.js?v=native-95-ridgelines';
+import { furnitureClear } from '../shared/furniture-clearance.js?v=roadside-26';
+import { inRibbonWindow } from './river-ribbon.js?v=native-96-watersheds';
 
 let seed;
 let ribbon;
@@ -36,12 +36,15 @@ const clamp = t => Math.max(0, Math.min(1, t));
 const smooth = t => clamp(t) ** 2 * (3 - 2 * clamp(t));
 
 function sample(x, z) {
-  const key = x + '/' + z;
+  // Integer terrain samples dominate. Keep off-grid stop and ruin queries
+  // exact, and avoid packing coordinates outside the safe integer range.
+  const key = Number.isInteger(x) && Number.isInteger(z) && Math.abs(x) < 33554432 && Math.abs(z) < 33554432
+    ? x * 67108864 + z : x + '/' + z;
   let t = cache.get(key) ?? olderCache.get(key);
   if (!t) {
     const { height, upland, waterLevel, lake, wash, shore, gravelBar, roadDistance, site, meadow,
-      street, riverBank, riverGravel, fan, bedEdge, u, v, openU, openV } = terrainAt(x, z, seed, world);
-    t = { height, upland, waterLevel, lake, wash, shore, gravelBar, roadDistance, site, meadow, street, riverBank, riverGravel, fan, bedEdge, u, v, openU, openV };
+      street, riverBank, riverGravel, fan, bedEdge, runoff, u, v, openU, openV } = terrainAt(x, z, seed, world);
+    t = { height, upland, waterLevel, lake, wash, shore, gravelBar, roadDistance, site, meadow, street, riverBank, riverGravel, fan, bedEdge, runoff, u, v, openU, openV };
     cache.set(key, t);
     if (cache.size >= 12000) {
       olderCache = cache;
@@ -272,7 +275,7 @@ function build(t, started = performance.now()) {
       const top = Math.max(0, row - 1), bottom = Math.min(GRID, row + 1);
       const nx = (yAt(left, row) - yAt(right, row)) / (right - left);
       const nz = (yAt(col, top) - yAt(col, bottom)) / (bottom - top);
-      const magnitude = Math.hypot(nx, step, nz);
+      const magnitude = Math.sqrt(nx * nx + step * step + nz * nz);
       const water = terrain.waterLevel !== null && !waterBed(terrain, px, pz, step);
       const ground = water ? null : groundColor(px, pz, seed, terrain, step / magnitude,
         pigment);

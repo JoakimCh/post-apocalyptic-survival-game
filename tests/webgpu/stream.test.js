@@ -82,3 +82,24 @@ test('world queries use the finest resident tile, whichever tile is drawn', () =
   // Outside the fine tile, the coarse one answers.
   assert.equal(stream.heightAt(300, 300), 10);
 });
+
+test('uploaded tile drops staging arrays but keeps heights for collision', () => {
+  const atlas = new Uint32Array(STRIDE * STRIDE * 4);
+  const material = atlas.slice();
+  let uploaded = false;
+  const stream = new TerrainStream({ uploadTile(layer, a, m) {
+    assert.equal(a, atlas);
+    assert.equal(m, material);
+    uploaded = true;
+  } }, 1, assert.fail, 0);
+  const view = { x: 0, z: 0, fx: 1, fz: 0 };
+  const plan = stream.update(view, 1024, terrainLodDistances(1));
+  const t = plan.requested.values().next().value;
+  const heights = new Float32Array(STRIDE * STRIDE * 2).fill(35);
+  stream.store({ ...t, atlas, material, buffer: heights.buffer }, view);
+  assert.ok(uploaded);
+  const cached = stream.available.get(t.key);
+  assert.equal(cached.atlas, undefined);
+  assert.equal(cached.material, undefined);
+  assert.equal(stream.heightAt(t.x + 1, t.z + 1), 35);
+});

@@ -1,5 +1,5 @@
-import { roadsideClearing } from './roadside-sites.js?v=roadside-25';
-import { ROAD_HALF_WIDTH, ROAD_SHOULDER, noise, randomAt, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=roadside-25';
+import { roadsideClearing } from './roadside-sites.js?v=roadside-26';
+import { ROAD_HALF_WIDTH, ROAD_SHOULDER, noise, randomAt, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=roadside-26';
 
 // Where plants, rocks, grass and bones grow, for both builds. The rules came from the original
 // game's terrain worker (vegetation-data.js, ground-cover.js, skeletons.js); each build draws the
@@ -59,7 +59,7 @@ export function scatterPlants({ x0, z0, size, seed, region, heightAt, coarse = f
         terrainAt(worldX + 2, worldZ, seed, region).height - terrain.height,
         terrainAt(worldX, worldZ + 2, seed, region).height - terrain.height,
       ) / 2;
-      const { rock, gravel, scrub: cover } =
+      const { rock, gravel, talus, scrub: cover } =
         surfaceAt(worldX, worldZ, seed, terrain, 1 / Math.hypot(1, slope));
       const y = heightAt(x, z);
       // Washes: the dry bed stays open with small stones; the banks either side hold the most plants.
@@ -67,7 +67,7 @@ export function scatterPlants({ x0, z0, size, seed, region, heightAt, coarse = f
       const washBank = Math.min(1, 4 * terrain.wash * (1 - terrain.wash)) * (1 - washBed);
       // Big boulders gather where slopes meet the valley and on rocky ground, rarely on open sand.
       const slopeFoot = smoothstep(0.03, 0.12, terrain.upland) * (1 - smoothstep(0.4, 0.65, terrain.upland));
-      const boulderChance = (0.004 + 0.10 * rock + 0.13 * slopeFoot + 0.05 * gravel * slopeFoot) *
+      const boulderChance = (0.004 + 0.10 * rock + (0.10 + 0.12 * talus) * slopeFoot + 0.05 * gravel * slopeFoot) *
         (1 - terrain.site) * (1 - terrain.wash);
       // Nothing loose rests on a cliff: big boulders stop at about 35°, smaller stones at about 42°.
       const steep = slope > 0.9;

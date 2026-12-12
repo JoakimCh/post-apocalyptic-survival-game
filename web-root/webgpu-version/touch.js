@@ -1,4 +1,4 @@
-import { IDLE_RPM, REDLINE_RPM } from '../shared/drivetrain.js?v=roadside-25';
+import { IDLE_RPM, REDLINE_RPM } from '../shared/drivetrain.js?v=roadside-26';
 
 export function axes(dx, dy, radius, driving) {
   const distance = driving ? Math.abs(dx) : Math.hypot(dx, dy);

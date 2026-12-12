@@ -1,6 +1,6 @@
-import { LEAF, LEAF_LIGHT, cactusShape, leafCards, leafyShape, plantShape, tubeArrays } from '../shared/plant-shapes.js?v=roadside-25';
-import { birdShape, tumbleweedPaths } from '../shared/wildlife.js?v=roadside-25';
-import { randomAt } from '../shared/terrain.js?v=roadside-25';
+import { LEAF, LEAF_LIGHT, cactusShape, leafCards, leafyShape, plantShape, tubeArrays } from '../shared/plant-shapes.js?v=roadside-26';
+import { birdShape, tumbleweedPaths } from '../shared/wildlife.js?v=roadside-26';
+import { randomAt } from '../shared/terrain.js?v=roadside-26';
 
 // Prop kinds, stored in each record. Plants, rocks, bones and ruins are shaped by their kind.
 export const PROP = Object.freeze({

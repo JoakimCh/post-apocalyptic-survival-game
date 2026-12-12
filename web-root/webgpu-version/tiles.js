@@ -240,7 +240,7 @@ export function packSlopeNormal(heights, col, row, step) {
   const y = (c, r) => heights[(r * STRIDE + c) * 2];
   const sx = y(Math.max(0, col - 1), row) - y(Math.min(GRID, col + 1), row);
   const sz = y(col, Math.max(0, row - 1)) - y(col, Math.min(GRID, row + 1));
-  const span = Math.hypot(sx, 2 * step, sz);
+  const span = Math.sqrt(sx * sx + 4 * step * step + sz * sz);
   const inv = span > 0 ? 1 / span : 0;
   return packUnitNormal(sx * inv, sz * inv);
 }

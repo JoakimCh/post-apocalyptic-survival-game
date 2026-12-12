@@ -1,13 +1,13 @@
-import { FORM_VERTICES } from './actor-meshes.js?v=native-95-ridgelines';
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-95-ridgelines';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-95-ridgelines';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-95-ridgelines';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-95-ridgelines';
-import { VEHICLE, STYLE, SURFACE, SURFACE_BITS } from './prop-record.js?v=native-95-ridgelines';
-import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-95-ridgelines';
-import { MAX_OPEN } from './building-interiors.js?v=native-95-ridgelines';
-import { buildingShading } from './building-shading.js?v=native-95-ridgelines';
-import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-25';
+import { FORM_VERTICES } from './actor-meshes.js?v=native-96-watersheds';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-96-watersheds';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-96-watersheds';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-96-watersheds';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-96-watersheds';
+import { VEHICLE, STYLE, SURFACE, SURFACE_BITS } from './prop-record.js?v=native-96-watersheds';
+import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-96-watersheds';
+import { MAX_OPEN } from './building-interiors.js?v=native-96-watersheds';
+import { buildingShading } from './building-shading.js?v=native-96-watersheds';
+import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-26';
 
 // The water layer (water-worker.js): words per vertex, words per waterfall, how many falls and
 // how many spray puffs each.
@@ -44,6 +44,20 @@ struct View {
   open: array<vec4f, ${MAX_OPEN / 2}>,
 }
 @group(0) @binding(0) var<uniform> view: View;
+@group(0) @binding(1) var cloudGrid: texture_2d<f32>;
+@group(0) @binding(2) var cloudSampler: sampler;
+fn valueNoise(p: vec2f) -> f32 {
+  let f = fract(p);
+  let coord = floor(p) + f * f * (3.0 - 2.0 * f) + 0.5;
+  return textureSampleLevel(cloudGrid, cloudSampler, coord / 256.0, 0.0).r;
+}
+// Shadow the landscape with just the broadest cumulus octave. The spare
+// light components carry the projected offset and daylight-weighted strength.
+fn cloudTransmission(xz: vec2f) -> f32 {
+  if (view.groundLight.w <= 0.0) { return 1.0; }
+  let uv = xz / 9000.0 + vec2f(view.sunLight.w, view.moonLight.w);
+  return 1.0 - view.groundLight.w * smoothstep(0.53, 0.83, valueNoise(uv * 5.0));
+}
 fn project(world: vec3f) -> vec4f {
   let rel = world - view.eye.xyz;
   let x = dot(rel, view.right.xyz);
@@ -62,9 +76,11 @@ fn illumination(normal: vec3f) -> vec3f {
 }
 // Aerial perspective as in the original: desert air is clear, so ranges pale gradually and stay
 // visible as layered silhouettes far beyond the streamed terrain.
-// The original's aerial haze, thinned a little (7 km until 2026-12-11) for sharper distance.
+// Keep the clear-weather falloff at 9 km.
 fn distanceFog(range: f32) -> f32 {
-  return 1.0 - exp(-max(range - 250.0, 0.0) / 9000.0);
+  // Humid air scatters more light and separates overlapping ridge lines.
+  let density = (1.0 + 0.36 * view.clouds.z + 0.10 * view.clouds.x) / 9000.0;
+  return 1.0 - exp(-max(range - 250.0, 0.0) * density);
 }
 fn shade(base: vec3f, normal: vec3f, world: vec3f) -> vec3f {
   return mix(base * illumination(normal), view.horizon.rgb, distanceFog(length(world - view.eye.xyz)));
@@ -302,7 +318,7 @@ export const terrain = camera + terrainGrid + /* wgsl */ `
 }
 @vertex fn distantVertex(@location(0) coord: vec4u, instance: Tile) -> VertexOut {
   let g = groundVertex(coord, instance);
-  let base = g.base * bedLight(g);
+  let base = g.base * bedLight(g) * cloudTransmission(g.world.xz);
   var out: VertexOut;
   out.position = project(g.world);
   out.color = mix(base * slopeLight(g.normal), view.horizon.rgb, distanceFog(length(g.world - view.eye.xyz)));
@@ -331,7 +347,7 @@ struct SurfaceOut {
 @vertex fn surfaceVertex(@location(0) coord: vec4u, instance: Tile) -> SurfaceOut {
   let g = groundVertex(coord, instance);
   let range = length(g.world - view.eye.xyz);
-  let light = slopeLight(g.normal) * bedLight(g);
+  let light = slopeLight(g.normal) * bedLight(g) * cloudTransmission(g.world.xz);
   let fog = distanceFog(range);
   var out: SurfaceOut;
   out.position = project(g.world);
@@ -1270,20 +1286,6 @@ fn stars(ray: vec3f) -> f32 {
   let toStar = length(fract(grid) - center);
   return step(0.965, roll) * (1.0 - smoothstep(0.055, 0.24, toStar)) * skyHash(cell + 4.6);
 }
-// An integer hash for the cloud lattice: sin-based hashes lose precision on large arguments on
-// some mobile GPUs, which showed as hard-edged blocks in the clouds.
-fn latticeHash(cell: vec2i) -> f32 {
-  var h = (bitcast<u32>(cell.x) * 0x45d9f3bu) ^ (bitcast<u32>(cell.y) * 0x27d4eb2du);
-  h = (h ^ (h >> 16u)) * 0x45d9f3bu;
-  h = h ^ (h >> 16u);
-  return f32(h >> 8u) / 16777216.0;
-}
-fn valueNoise(p: vec2f) -> f32 {
-  let i = vec2i(floor(p));
-  let f = fract(p);
-  let u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(latticeHash(i), latticeHash(i + vec2i(1, 0)), u.x), mix(latticeHash(i + vec2i(0, 1)), latticeHash(i + vec2i(1, 1)), u.x), u.y);
-}
 // An octave of the cloud pattern, faded towards its mean where it gets finer than a pixel.
 fn cloudOctave(uv: vec2f, frequency: f32, blur: f32, salt: f32) -> f32 {
   return mix(valueNoise(uv * frequency + salt), 0.5, smoothstep(0.25, 0.8, blur * frequency));
@@ -1311,19 +1313,29 @@ fn skyColor(dir: vec3f) -> vec3f {
     let uv = p * 0.55 + drift;
     let blur = 0.004 / (altitude + 0.02);
     var low = 0.0;
+    var relief = 0.0;
     if (cover.x > 0.0) {
-      low = 0.62 * cloudOctave(uv, 5.0, blur, 0.0) + 0.26 * cloudOctave(uv, 13.0, blur, 17.0) + 0.12 * cloudOctave(uv, 31.0, blur, 41.0);
+      let bulk = cloudOctave(uv, 5.0, blur, 0.0);
+      // Compare density toward the sun for lit edges and shaded undersides.
+      let sunward = uv + view.sun.xz * 0.052;
+      relief = bulk - cloudOctave(sunward, 5.0, blur, 0.0);
+      low = 0.62 * bulk + 0.26 * cloudOctave(uv, 13.0, blur, 17.0) + 0.12 * cloudOctave(uv, 31.0, blur, 41.0);
     }
     let sheetField = 0.75 * cloudOctave(uv, 6.0, blur, 73.0) + 0.25 * cloudOctave(uv, 19.0, blur, 91.0);
     let wispUV = p * vec2f(0.35, 1.28) + drift * 0.72;
-    let wisps = 0.67 * cloudOctave(wispUV, 7.0, blur * 1.28, 23.0) + 0.33 * cloudOctave(wispUV, 21.0, blur * 1.28, 57.0);
+    var wisps = 0.0;
+    if (cover.y > 0.0) {
+      wisps = 0.67 * cloudOctave(wispUV, 7.0, blur * 1.28, 23.0) + 0.33 * cloudOctave(wispUV, 21.0, blur * 1.28, 57.0);
+    }
     let cumulus = smoothstep(0.57, 0.70, low);
     let cirrus = smoothstep(0.47, 0.80, wisps);
     let layer = mix(0.89, 1.0, sheetField);
     let coverage = 1.0 - (1.0 - cumulus * cover.x) * (1.0 - cirrus * cover.y) * (1.0 - layer * cover.z);
     // Dense cloud centres are darker than their sunlit edges.
     let shade = smoothstep(0.60, 0.83, low) * cover.x;
-    let highlights = mix(0.44, 1.18, sheetField) - 0.23 * shade + pow(max(toSun, 0.0), 9.0) * 0.18;
+    let rim = pow(max(toSun, 0.0), 9.0) * (0.18 + 0.30 * (1.0 - shade));
+    let highlights = clamp(mix(0.54, 1.24, sheetField) - 0.40 * shade
+      + 0.88 * relief * cumulus * cover.x * view.sun.w + rim, 0.30, 1.60);
     color = mix(color, view.cloudLight.rgb * highlights, coverage * smoothstep(0.005, 0.13, altitude));
   }
   return color;
@@ -1348,10 +1360,11 @@ struct SkyOut { @builtin(position) position: vec4f, @location(0) screen: vec2f }
 
 export const mountainHorizon = camera + atmosphere + packedNormal + /* wgsl */ `
 @group(1) @binding(0) var mountainSamples: texture_2d<u32>;
+@group(1) @binding(1) var mountainStone: texture_2d<f32>;
 struct MountainOut {
   @builtin(position) position: vec4f,
   @location(0) relative: vec3f,
-  @location(1) rock: vec3f,
+  @location(1) rock: vec4f,
 }
 @vertex fn horizonVertex(@builtin(vertex_index) i: u32) -> MountainOut {
   let stride = u32(view.mountainWindow.w);
@@ -1376,14 +1389,42 @@ struct MountainOut {
   let reject = max(0.0, inner - range) * 0.012;
   out.position = vec4f(clip.xy, depth * clip.w + reject, clip.w);
   out.relative = world - view.eye.xyz;
-  out.rock = rgb(sampled.y) * illumination(normal) * mix(vec3f(1.0), vec3f(0.7, 0.72, 0.76), 1.0 - smoothstep(0.68, 0.93, normal.y));
+  // Scatter toward a cooler sky on the shaded side and warmer dust
+  // facing the sun. Work per vertex even when a ridge fills the screen.
+  let ray = world - view.eye.xyz;
+  let d = max(length(ray), 1.0);
+  let forward = max(0.0, dot(ray, view.sun.xyz) / d);
+  let warmth = forward * forward * forward;
+  let tint = mix(vec3f(0.68, 0.84, 1.18), vec3f(1.22, 1.02, 0.85), warmth);
+  let air = view.horizon.rgb * mix(vec3f(1.0), tint, view.sun.w * (1.0 - view.clouds.z));
+  let haze = distanceFog(d);
+  let rock = rgb(sampled.y) * illumination(normal) * cloudTransmission(horizontal);
+  // Dust sits low. Tall peaks keep a darker crown above the valley haze.
+  let basin = 1.0 - smoothstep(45.0, 430.0, elevation);
+  let veil = smoothstep(650.0, 4000.0, d) * (1.0 - haze);
+  let face = 1.0 - smoothstep(0.68, 0.98, normal.y);
+  let pigment = rock * mix(vec3f(1.0), vec3f(0.81, 0.84, 0.90), face);
+  let sky = mix(view.horizon.rgb, air, 1.0 - haze);
+  let fog = haze + (0.10 + 0.31 * basin) * veil;
+  let detail = smoothstep(36.0, 165.0, elevation) * (1.0 - smoothstep(2400.0, 6200.0, d));
+  out.rock = vec4f(mix(pigment, sky, fog), detail * (1.0 - fog));
   return out;
 }
 @fragment fn horizonFragment(in: MountainOut) -> @location(0) vec4f {
   let range = length(in.relative.xz);
-  let haze = distanceFog(length(in.relative));
   let fade = smoothstep(view.quality.w - 2800.0, view.quality.w, range);
-  let terrain = mix(in.rock, view.horizon.rgb, haze);
+  // One filtered sample breaks up broad flat faces. Fade it before the
+  // outer band where individual beds are smaller than a screen pixel.
+  let world = in.relative + view.eye.xyz;
+  let uv = vec2f(dot(world.xz, vec2f(0.0042, 0.0031)),
+    dot(world, vec3f(-0.0015, 0.008, 0.0017)));
+  let dx = dpdx(uv);
+  let dy = dpdy(uv);
+  var terrain = in.rock.rgb;
+  if (in.rock.w > 0.01) {
+    let stone = textureSampleGrad(mountainStone, cloudSampler, uv, dx, dy);
+    terrain *= 1.0 + dot(stone.ba - vec2f(0.5, 0.54), vec2f(0.96, 1.52)) * in.rock.w;
+  }
   if (fade == 0.0) { return displayColor(terrain); }
   return displayColor(mix(terrain, skyColor(normalize(in.relative)), fade));
 }

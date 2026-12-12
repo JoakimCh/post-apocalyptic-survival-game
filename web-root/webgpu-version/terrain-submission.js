@@ -1,4 +1,4 @@
-import { MAX_TILES, terrainEdgeFinder } from './tiles.js?v=native-95-ridgelines';
+import { MAX_TILES, terrainEdgeFinder } from './tiles.js?v=native-96-watersheds';
 
 export const TERRAIN_INSTANCE_WORDS = 12;
 const dot = (x, y, z, axis) => x * axis[0] + y * axis[1] + z * axis[2];

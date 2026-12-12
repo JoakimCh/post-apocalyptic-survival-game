@@ -66,7 +66,11 @@ export function mountainRelief(x, z, seed, style = RELIEF_STYLES.ranges) {
   const body = broad ? peak + broad * (main ** 1.5 - peak) : peak;
   const ridge = body * (1 - spurs + spurs * spur) +
     0.22 * style.spurs * high * spur ** 3 * (0.6 + 0.4 * gully) + 0.06 * style.gullies * high * gully ** 2;
-  const relief = 175 * style.height * ridge;
+  // Break up long rounded crests. The same oblique spur and gully
+  // fields cut saddles into the skyline and leave ribs on the flanks.
+  const crestDetail = high * (0.14 * style.spurs * (spur - 0.5)
+    + 0.085 * style.gullies * (gully - 0.5) * spur);
+  const relief = 175 * style.height * (ridge + crestDetail);
   let shaped = relief;
   if (style.mesa > 0) {
     // Mesas: where the range was broad, a level caprock on a cliff, and on the widest part a

@@ -1,5 +1,5 @@
-import { createGamepadControls } from '../shared/gamepad-controls.js?v=roadside-25';
-import { createTouchStick } from './touch-stick.js?v=roadside-25';
+import { createGamepadControls } from '../shared/gamepad-controls.js?v=roadside-26';
+import { createTouchStick } from './touch-stick.js?v=roadside-26';
 
 // Combines keyboard, on-screen buttons, the touch stick, pointer look, and gamepads. Keys are
 // read through the player's bindings (`keys`, src/key-bindings.js) as actions.

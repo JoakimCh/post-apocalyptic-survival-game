@@ -36,7 +36,7 @@
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { formatSummary, recordProfile, summarizeProfile } from './cpu-profile.mjs';
@@ -168,8 +168,13 @@ function checkout(build) {
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   let sha;
   try { sha = resolve(`origin/${build}`); } catch { sha = resolve(build); }
-  const root = join(repo, '.capture', sha);
-  if (!existsSync(root)) execFileSync('git', ['-C', repo, 'worktree', 'add', '--detach', root, sha], { stdio: 'ignore' });
+  // Concurrent comparisons may use the same revision. Each owns just
+  // its own worktree, including when another invocation uses --keep.
+  const folder = join(repo, 'captures', '.worktrees');
+  mkdirSync(folder, { recursive: true });
+  const root = mkdtempSync(join(folder, sha + '-'));
+  execFileSync('git', ['-C', repo, 'worktree', 'add', '--detach', root, sha], { stdio: 'ignore' });
+  if (args.keep === '1') console.log(`Keeping ${root}`);
   return {
     root, label: `${build} (${sha})`,
     cleanup() { execFileSync('git', ['-C', repo, 'worktree', 'remove', '--force', root], { stdio: 'ignore' }); },
@@ -489,5 +494,4 @@ try {
     await remoteBrowser.close();
     if (tablet) adb('forward', '--remove', `tcp:${DEVTOOLS_PORT}`);
   }
-  if (existsSync(join(repo, '.capture')) && args.keep !== '1') rmSync(join(repo, '.capture'), { recursive: true, force: true });
 }

@@ -92,3 +92,16 @@ test('long horizon redistributes the same samples and scrolls on a fixed lattice
     }
   }
 });
+
+test('horizon triangulation follows the nearest elevations and keeps both triangles upward', () => {
+  for (const [heights, diagonal] of [[[3, 7, 9, 3], [0, 3]], [[2, 6, 6, 9], [1, 2]]]) {
+    const samples = new Float32Array(16);
+    heights.forEach((h, i) => { samples[i * 4] = h; });
+    const ids = horizonIndices(2, samples);
+    for (const [a, b, c] of [ids.slice(0, 3), ids.slice(3)]) {
+      assert.ok(diagonal.every(i => [a, b, c].includes(i)));
+      const x = i => i % 2, z = i => i >> 1;
+      assert.equal((z(b) - z(a)) * (x(c) - x(a)) - (x(b) - x(a)) * (z(c) - z(a)), 1);
+    }
+  }
+});

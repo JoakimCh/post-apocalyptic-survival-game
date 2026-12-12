@@ -1,7 +1,7 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-95-ridgelines';
-import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-95-ridgelines';
-import { RUIN_FLAG } from './prop-meshes.js?v=native-95-ridgelines';
-import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-95-ridgelines';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-96-watersheds';
+import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-96-watersheds';
+import { RUIN_FLAG } from './prop-meshes.js?v=native-96-watersheds';
+import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-96-watersheds';
 
 const QUERY_SIZES = [...LOD_TILE_SIZES, ROOT].toSorted((a, b) => a - b);
 
@@ -34,7 +34,7 @@ export class TerrainStream {
     // Open buildings (building-interiors.js) replace their shells' blockers with their parts.
     this.interiors = NO_OPEN;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-95-ridgelines', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-96-watersheds', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -96,10 +96,11 @@ export class TerrainStream {
     }
     if (this.plan.requested.get(data.key).phase === 'detail') this.refinementUploads++;
     const layer = this.free.pop();
-    this.renderer.uploadTile(layer, data.atlas, data.material);
-    this.available.set(data.key, {
-      ...data, layer, heights: new Float32Array(data.buffer), used: this.tick,
-    });
+    // writeTexture copies both arrays before returning. Retaining them in
+    // the CPU cache kept another 9,248 bytes alive per 17 × 17 tile.
+    const { atlas, material, buffer, ...tile } = data;
+    this.renderer.uploadTile(layer, atlas, material);
+    this.available.set(data.key, { ...tile, layer, heights: new Float32Array(buffer), used: this.tick });
   }
 
   update(view, distance, lodDistances, prefetch = true, refinementPriority = 'nearby') {

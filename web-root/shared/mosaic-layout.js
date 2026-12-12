@@ -1,4 +1,4 @@
-import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=roadside-25';
+import { noise, randomAt, saltedRandom } from './terrain-noise.js?v=roadside-26';
 
 export const DISTRICT_SIZE = 3;
 const MERGED = 1;

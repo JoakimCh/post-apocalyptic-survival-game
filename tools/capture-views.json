@@ -240,6 +240,18 @@
       "page": "original-version",
       "query": "seed=20261201&x=3560&y=58&z=1856&yaw=-1.5708&pitch=0.12&time=6.3&paused=1&weather=clear"
     },
+    "split-ridge": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=9540&z=9840&y=230&yaw=-0.21&pitch=0.08&hour=16&weather=scattered&quality=normal"
+    },
+    "scree-foot": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=9430&z=9190&y=55&yaw=-0.62&pitch=0.3&hour=15&weather=scattered&quality=normal"
+    },
+    "valley-light": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=9180&z=9310&y=525&yaw=0.05&pitch=-0.36&hour=14&weather=scattered&quality=normal"
+    },
     "horizon-valley": {
       "page": "webgpu-version",
       "query": "seed=20261201&x=9760&z=9056&y=139.19&yaw=0.55548&pitch=0.35&hour=17&weather=scattered&quality=normal&distance=1024&horizon=32000&horizonDetail=normal"

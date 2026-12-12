@@ -18,15 +18,24 @@ export function horizonWindowUniforms(window) {
   return [window.left, window.top, window.step, window.stride];
 }
 
-export function horizonIndices(stride = HORIZON_STRIDE) {
+export function horizonIndices(stride = HORIZON_STRIDE, heights = null) {
   const indices = new Uint16Array((stride - 1) ** 2 * 6);
   let offset = 0;
   for (let row = 0; row < stride - 1; row++) {
     for (let col = 0; col < stride - 1; col++) {
       const a = row * stride + col;
       const b = a + stride;
-      indices.set([a, b, a + 1, a + 1, b, b + 1], offset);
-      offset += 6;
+      // Connect the closer elevations. Cutting across a peak and a hollow
+      // instead makes a long sawtooth crease. Both choices wind upwards.
+      // Heights share the worker's four-word texels.
+      const flip = heights && Math.abs(heights[4 * a] - heights[4 * (b + 1)]) <
+        Math.abs(heights[4 * (a + 1)] - heights[4 * b]);
+      indices[offset++] = a;
+      indices[offset++] = b;
+      indices[offset++] = flip ? b + 1 : a + 1;
+      indices[offset++] = flip ? a : a + 1;
+      indices[offset++] = flip ? b + 1 : b;
+      indices[offset++] = flip ? a + 1 : b + 1;
     }
   }
   return indices;
@@ -67,12 +76,12 @@ export class HorizonStream {
       };
       try {
         if (!this.worker) {
-          const worker = new Worker(new URL('./horizon-worker.js?v=native-95-ridgelines', import.meta.url), { type: 'module' });
+          const worker = new Worker(new URL('./horizon-worker.js?v=native-96-watersheds', import.meta.url), { type: 'module' });
           this.worker = worker;
           worker.onmessage = ({ data }) => {
             if (this.worker !== worker || !this.pending) return;
             this.resident = this.pending;
-            this.upload(data.samples, this.resident.stride);
+            this.upload(data.samples, this.resident.stride, data.indices);
             this.pending = null;
           };
           worker.onerror = fail;

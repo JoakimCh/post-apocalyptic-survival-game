@@ -1,10 +1,10 @@
-import { createHorizonGrid } from '../shared/horizon-grid.js?v=roadside-25';
-import { groundColor, heightAt, terrainAt } from '../shared/terrain.js?v=roadside-25';
-import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-25';
-import { LOWLAND_LIFT_START, horizonSampleHeight, horizonOffsets } from './horizon.js?v=native-95-ridgelines';
-import { packUnitNormal } from './tiles.js?v=native-95-ridgelines';
+import { createHorizonGrid } from '../shared/horizon-grid.js?v=roadside-26';
+import { groundColor, heightAt, terrainAt } from '../shared/terrain.js?v=roadside-26';
+import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-26';
+import { LOWLAND_LIFT_START, horizonSampleHeight, horizonOffsets, horizonIndices } from './horizon.js?v=native-96-watersheds';
+import { packUnitNormal } from './tiles.js?v=native-96-watersheds';
 
-import { packSurfaceColor, WATER_SURFACE_COLOR } from './surface-data.js?v=native-95-ridgelines';
+import { packSurfaceColor, WATER_SURFACE_COLOR } from './surface-data.js?v=native-96-watersheds';
 
 let fill;
 let world;
@@ -48,5 +48,6 @@ self.onmessage = ({ data: { left, top, seed, step, stride, distance, preserveLow
       samples[i * 4 + 1] = packSurfaceColor(colors[c], colors[c + 1], colors[c + 2]);
     }
   });
-  self.postMessage({ samples }, [samples.buffer]);
+  const indices = horizonIndices(stride, heights);
+  self.postMessage({ samples, indices }, [samples.buffer, indices.buffer]);
 };

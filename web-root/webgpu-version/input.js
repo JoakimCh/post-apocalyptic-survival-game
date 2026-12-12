@@ -1,5 +1,5 @@
-import { setupTouch } from './touch.js?v=native-95-ridgelines';
-import { createGamepadControls } from '../shared/gamepad-controls.js?v=roadside-25';
+import { setupTouch } from './touch.js?v=native-96-watersheds';
+import { createGamepadControls } from '../shared/gamepad-controls.js?v=roadside-26';
 
 // Keyboard, mouse, touch and controller. Keys are read as actions through the player's bindings
 // (`bindings`, shared/key-bindings.js, set in the menu's Keyboard tab); controllers through the

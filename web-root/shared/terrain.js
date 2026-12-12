@@ -1,17 +1,17 @@
-import { railwayAt } from './railway-layout.js?v=roadside-25';
-import { railGround } from './railway-terrain.js?v=roadside-25';
-import { bridgeAtRegion } from './river-bridge.js?v=roadside-25';
-import { RIVER_SURFACE_OVERLAP, riverAt } from './river-plan.js?v=roadside-25';
-import { defineSummitLevel, mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=roadside-25';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=roadside-25';
-import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=roadside-25';
-import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=roadside-25';
-import { pointToStreet } from './city-plan.js?v=roadside-25';
-import { citiesNear } from './world-definition.js?v=roadside-25';
+import { railwayAt } from './railway-layout.js?v=roadside-26';
+import { railGround } from './railway-terrain.js?v=roadside-26';
+import { bridgeAtRegion } from './river-bridge.js?v=roadside-26';
+import { RIVER_SURFACE_OVERLAP, riverAt } from './river-plan.js?v=roadside-26';
+import { defineSummitLevel, mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=roadside-26';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=roadside-26';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=roadside-26';
+import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=roadside-26';
+import { pointToStreet } from './city-plan.js?v=roadside-26';
+import { citiesNear } from './world-definition.js?v=roadside-26';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
-export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=roadside-25';
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=roadside-26';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;
@@ -185,13 +185,30 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     // Water follows locally bent falls across several beds, interrupting adjacent ledges.
     const channelX = x * 0.91 + z * 0.41 + 29 * (weathering - 0.5);
     const drainage = noise(channelX / 49, z / 245, seed ^ 0x2958d);
-    const gully = 1 - blend(0.025, 0.15, Math.abs(drainage - 0.43));
+    // Secondary cuts diverge upslope and join the main wash below. Reuse
+    // the existing joint and weathering fields so there are no additional
+    // noise octaves or neighbouring height queries.
+    const bank = Math.abs(drainage - 0.43);
+    const trunk = 1 - blend(0.025, 0.15, bank);
+    const fork = blend(0.20, 0.78, weathering + 0.32 * (joint - 0.5)) * exposure;
+    const branch = (1 - blend(0.012, 0.073, Math.abs(bank - 0.24 * fork))) * fork;
+    const gully = Math.max(trunk, branch * 0.82);
     // Reuse the channels carving the mesh for the darker, weathered rock.
     // A broad stain surrounds a narrower core where several beds are cut.
-    runoff = exposure * (0.65 * gully + 0.35 * (1 - blend(0.08, 0.24, Math.abs(drainage - 0.43))));
+    runoff = exposure * (0.65 * gully + 0.35 * (1 - blend(0.08, 0.24, bank)));
     const ledge = (5 * bedEdge - 1.8 * bedsShowing) * blend(0.24, 0.68, 0.48 * weathering + 0.52 * bedStrength) *
       (1 - 0.87 * gully);
-    outcrop = exposure * (ledge + 6.5 * (joint - 0.5) + 4 * (weathering - 0.5) - 7 * gully);
+    // Leave the graded roads and settlement shelves alone. More resistant
+    // beds stand proud between channels, particularly in rugged ranges.
+    const reliefMask = blend(28, 110, roadDistance) * (1 - cityBlend) * rockiness;
+    // Tall flanks need broad V-shaped shoulders too. A narrow cut alone
+    // disappears when the next coarser mesh samples the slope.
+    const scale = blend(140, 440, base - floor);
+    const shoulder = 1 - blend(0, 0.30, bank);
+    const incision = reliefMask * (5 * (weathering - 0.5) + 3 * (bedStrength - 0.5)
+      - 8 * trunk - 6 * branch * (1 - trunk)
+      + scale * (23 * (weathering - 0.5) + 34 * (0.45 - shoulder) - 13 * branch));
+    outcrop = exposure * (ledge + 6.5 * (joint - 0.5) + 4 * (weathering - 0.5) - 7 * trunk + incision);
   }
   let roadLift = 0;
   if (valleyDistance < 80 && site < 1) {
@@ -624,15 +641,23 @@ function roadCut(terrain, steepness) {
 }
 
 export function surfaceAt(x, z, seed, terrain, normalY) {
+  // Above the talus limit this is always exposed rock. Skip three noise
+  // samples and the vegetation masks, keeping moisture for other callers.
+  if (normalY <= 0.71) return { rock: 1, gravel: 0, scrub: 0, moisture: moistureAt(terrain), talus: 0 };
   const grain = noise(x / 148, z / 148, seed ^ 0x83921);
   const patch = noise(x / 39, z / 39, seed ^ 0x140fc);
   const steepness = 1 - normalY;
   // Bare rock on steep faces, in broken outcrops rather than one clean threshold.
   const outcrop = blend(0.3, 0.75, noise(x / 23, z / 31, seed ^ 0x4d2b9));
-  const rock = Math.max(blend(0.035 - 0.02 * outcrop, 0.19 - 0.04 * outcrop, steepness),
+  const bare = Math.max(blend(0.035 - 0.02 * outcrop, 0.19 - 0.04 * outcrop, steepness),
     blend(0.44, 0.81, terrain.upland) * blend(0.29, 0.67, grain), 0.8 * roadCut(terrain, steepness));
-  const talus = blend(0.18, 0.53, terrain.upland) * (1 - blend(0.60, 0.90, terrain.upland)) *
-    blend(0.42, 0.74, patch) * 0.6;
+  // Debris gathers in pockets on the lower flanks. It buries the feet
+  // of outcrops, thinning to nothing on steep faces or a fresh road cut.
+  const apron = blend(0.055, 0.23, terrain.upland) * (1 - blend(0.48, 0.82, terrain.upland));
+  const talus = apron * (1 - blend(0.14, 0.29, steepness)) *
+    blend(0.24, 0.69, patch * 0.6 + grain * 0.4 + 0.18 * (terrain.runoff ?? 0)) *
+    blend(12, 44, terrain.roadDistance);
+  const rock = bare * (1 - talus * 0.54);
   // Wind-blown sand only settles on the flats. A mountainside sheds it, and its slopes are stony
   // colluvium: weathered rock creeping down from the outcrops above.
   const colluvium = blend(0.012, 0.06, steepness) * (0.75 + 0.25 * patch) + 0.6 * blend(0.1, 0.45, terrain.upland);
@@ -645,7 +670,7 @@ export function surfaceAt(x, z, seed, terrain, normalY) {
   const scrub = (1 - rock - gravel) * (1 - terrain.site * 0.7) * (1 - terrain.wash * 0.94) *
     (1 - blend(0.18, 0.75, terrain.upland)) *
     blend(0.58 - 0.42 * moisture, 0.86 - 0.36 * moisture, patch * 0.64 + grain * 0.36);
-  return { rock, gravel, scrub, moisture };
+  return { rock, gravel, scrub, moisture, talus };
 }
 
 // How damp the ground is (0 dry to 1 wet), from the terrain's water features.
@@ -669,11 +694,11 @@ export function groundColor(x, z, seed, terrain, normalY, out, offset = 0) {
   const { rock, gravel, scrub } = surface;
   const tone = 0.82 + 0.27 * noise(x / 112, z / 112, seed ^ 0x7282b);
   const openGround = 1 - rock - gravel - scrub;
-  const looseSand = Math.max(terrain.wash, 0.15 + 0.56 * noise(x / 93, z / 93, seed ^ 0x76b04));
+  const looseSand = openGround > 0 ? Math.max(terrain.wash, 0.15 + 0.56 * noise(x / 93, z / 93, seed ^ 0x76b04)) : 0;
   const bedTone = 0.79 + 0.27 * terrain.bedEdge;
   // Each range has its own rock: grey limestone, red sandstone, or dark, varnished volcanic
   // stone. The colour shifts over a few hundred metres, with bands where the beds change.
-  const geology = noise(x / 900, z / 900, seed ^ 0x2e6f1) + 0.25 * (terrain.bedEdge - 0.3);
+  const geology = rock > 0 ? noise(x / 900, z / 900, seed ^ 0x2e6f1) + 0.25 * (terrain.bedEdge - 0.3) : 0;
   const red = blend(0.52, 0.72, geology);
   const dark = 1 - blend(0.25, 0.42, geology);
   // Stains follow the same channels at every LOD. Rotating world
@@ -687,15 +712,15 @@ export function groundColor(x, z, seed, terrain, normalY, out, offset = 0) {
   }
   const fresh = roadCut(terrain, 1 - normalY);
   varnish *= 1 - fresh;
-  const rockShade = (0.82 + 0.36 * noise(x / 47, z / 53, seed ^ 0x1f7c4)) * (1 - 0.42 * varnish) * (1 + 0.16 * fresh);
+  const rockShade = rock > 0 ? (0.82 + 0.36 * noise(x / 47, z / 53, seed ^ 0x1f7c4)) * (1 - 0.42 * varnish) * (1 + 0.16 * fresh) : 1;
   // Stony slopes vary too: fresher, paler scree below the cliffs and older, darker cover elsewhere.
-  const stoneShade = 0.82 + 0.34 * noise(x / 38, z / 41, seed ^ 0x58e12);
+  const stoneShade = gravel > 0 ? 0.82 + 0.34 * noise(x / 38, z / 41, seed ^ 0x58e12) : 1;
   for (let channel = 0; channel < 3; channel++) {
     // A fresh cut shows the paler stone under the weathered skin.
     const rockTint = mix(mix(mix(1, [1.28, 0.96, 0.78][channel], red), [0.62, 0.6, 0.6][channel], dark),
       [1.06, 1.0, 0.9][channel], 0.55 * fresh);
     out[offset + channel] = tone * (openGround * mix(palette.hardpan[channel], palette.sand[channel], looseSand) +
-      gravel * stoneShade * palette.gravel[channel] +
+      gravel * stoneShade * mix(palette.gravel[channel], 1.12 * rockTint * palette.rock[channel], surface.talus) +
       rock * bedTone * rockTint * rockShade * palette.rock[channel] + scrub * palette.scrub[channel]);
   }
   return surface;

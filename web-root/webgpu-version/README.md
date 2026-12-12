@@ -76,6 +76,21 @@ At 32 km the worker takes one height per vertex. Shorter ranges bias
 uplands towards nearby peaks. `horizonLowland=0` forces peak bias everywhere
 for comparisons. The benchmark waits for a resident window.
 
+The worker chooses the diagonal joining the closer elevations in each
+horizon cell, so the mesh can follow a ridge in either direction. A window
+refresh transfers its index buffer along with the sample texture. The
+renderer reuses the allocation until the grid changes size. The far rock
+pattern fades between 2.4 and 6.2 km. Distant haze varies with the weather,
+sun direction and height of the valley floor.
+
+## Clouds and terrain light
+
+The sky filters a 256 × 256 single-channel noise lattice generated once at
+startup. Low clouds use a sunward sample to distinguish lit edges from their
+darker centres. The terrain and horizon sample the broadest octave toward
+the sun at each vertex in cloudy daylight. The moving shade is an approximation
+on the land, with no shadow map. Clear skies and night skip the shadow sample.
+
 ## Ground and roads
 
 The **Ground and roads** setting switches between **Textured** and the earlier
@@ -83,7 +98,11 @@ The **Ground and roads** setting switches between **Textured** and the earlier
 world road coordinates, independently of the height-grid triangle edges.
 Shoulders, edge lines, center dashes, faded paint, and exposed sand share the
 terrain shader. A mipmapped pattern provides sand, gravel, fractured rock and scrub.
-Steep faces project grain on the dominant vertical plane. Larger stone markings
+Steep faces project grain on the dominant vertical plane. Broad channels and
+smaller tributaries reuse the existing weathering and rock fields. Their
+stains extend into stony deposits near the foot of slopes. These generation
+changes also affect the original game and can alter the shape of old hills
+at a saved location. Larger stone markings
 fade separately, leaving baked geological colours at distance.
 **Road surface** (Textured only) picks **Detailed** (default) or **Simple**. Detailed
 adds, within about 170 m: sun-bleached asphalt, crazing in worn stretches, tar-sealed
