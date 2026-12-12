@@ -1,5 +1,5 @@
 import { STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-27';
-import { rotate } from './car-model.js?v=native-99-shortcuts';
+import { rotate } from './car-model.js?v=native-100-controls';
 
 export function carYaw(car) {
   const [x, y, z, w] = car.orientation;

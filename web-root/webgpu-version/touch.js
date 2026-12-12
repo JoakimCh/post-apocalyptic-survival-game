@@ -1,4 +1,4 @@
-import { setupTouchPicker } from './touch-picker.js?v=native-99-shortcuts';
+import { setupTouchPicker } from './touch-picker.js?v=native-100-controls';
 import { IDLE_RPM, REDLINE_RPM } from '../shared/drivetrain.js?v=roadside-27';
 
 export function axes(dx, dy, radius, driving) {
@@ -13,16 +13,11 @@ export function setupTouch() {
   const $ = id => document.getElementById(id);
   const panel = $('touch'), zone = $('move-zone'), stick = $('stick'), thumb = stick.querySelector('span');
   const held = new Map();
-  let drag, mode, jump = false, sprint = false, x = 0, z = 0, auto = false, crouch = false;
+  let drag, mode, jump = false, sprint = false, x = 0, z = 0, crouch = false;
   let nextGauge = 0;
   let cancelPicker;
   const touch = matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0;
   document.body.classList.toggle('touch', touch);
-  const setAuto = value => {
-    if (auto === value) return;
-    auto = value;
-    $('run-lock').setAttribute('aria-pressed', String(auto));
-  };
   const setCrouch = value => {
     if (crouch === value) return;
     crouch = value;
@@ -41,7 +36,6 @@ export function setupTouch() {
     jump = false;
     for (const id of held.keys()) $(id).classList.remove('pressed');
     held.clear();
-    setAuto(false);
     setCrouch(false);
   };
   for (const key of ['steering', 'hand', 'size', 'opacity', 'inset', 'stats']) {
@@ -79,7 +73,6 @@ export function setupTouch() {
   }
   zone.addEventListener('pointerdown', e => {
     if (drag || (e.target !== zone && e.target !== stick) || (mode === 'drive' && panel.dataset.steering === 'buttons')) return;
-    setAuto(false);
     zone.setPointerCapture(e.pointerId);
     const rect = stick.getBoundingClientRect();
     const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
@@ -105,8 +98,7 @@ export function setupTouch() {
       button.classList.remove('pressed');
     });
   }
-  $('run-lock').onclick = () => { setCrouch(false); setAuto(!auto); };
-  $('crouch').onclick = () => { setAuto(false); setCrouch(!crouch); };
+  $('crouch').onclick = () => { setCrouch(!crouch); };
   $('leap').onpointerdown = () => { setCrouch(false); jump = true; };
   $('land').onclick = () => $('walk').click();
   addEventListener('blur', reset);
@@ -134,9 +126,9 @@ export function setupTouch() {
       jump = false;
       return {
         x: x + down('steer-right') - down('steer-left'),
-        z: mode === 'drive' ? (held.has('brake') ? 1 : held.has('gas') ? -1 : 0) : auto ? -1 : z,
+        z: mode === 'drive' ? (held.has('brake') ? 1 : held.has('gas') ? -1 : 0) : z,
         y: down('rise') - down('sink'), handbrake: held.has('handbrake'),
-        fast: sprint || auto, jump: tapped, crouch,
+        fast: sprint, jump: tapped, crouch,
       };
     },
     update(next, car, now) {

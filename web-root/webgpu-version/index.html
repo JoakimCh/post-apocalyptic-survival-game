@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a201d">
   <title>Wasteland Explorer · Native WebGPU</title>
-  <link rel="stylesheet" href="./style.css?v=native-99-shortcuts">
+  <link rel="stylesheet" href="./style.css?v=native-100-controls">
 </head>
 <body>
   <canvas id="world" aria-label="Interactive wasteland" tabindex="0"></canvas>
@@ -353,7 +353,6 @@
     <div id="move-zone">
       <button type="button" id="stick" aria-label="Drag to move"><span></span></button>
       <div class="arrows"><button id="steer-left" aria-label="Left">‹</button><button id="steer-right" aria-label="Right">›</button></div>
-      <button id="run-lock" class="walk-control" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 17l7-6 7 6M5 10l7-6 7 6"/></svg>Auto run</button>
     </div>
     <div id="map-actions">
       <button id="gear-touch">Gear</button><button id="drive">Car</button>
@@ -447,6 +446,6 @@
       <button id="close" type="button">Stop</button>
     </div>
   </dialog>
-  <script type="module" src="./main.js?v=native-99-shortcuts"></script>
+  <script type="module" src="./main.js?v=native-100-controls"></script>
 </body>
 </html>

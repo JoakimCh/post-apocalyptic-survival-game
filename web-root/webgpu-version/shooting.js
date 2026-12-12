@@ -45,6 +45,11 @@ export function createShooting({ seed, inventory, stream, sounds, effects, hint,
   const weapons = createWeapons(inventory);
   const slots = Object.keys(WEAPONS).slice(0, 3);
   const carried = () => slots.filter(kind => inventory().body[kind]);
+  function nextTouch() {
+    const start = weapons.drawn ? slots.indexOf(weapons.drawn) + 1 : 0;
+    for (let i = start; i < slots.length; i++) if (inventory().body[slots[i]]) return slots[i];
+    return null;
+  }
   let aimToggled = false;
   let fireRequested = false;
 
@@ -122,6 +127,7 @@ export function createShooting({ seed, inventory, stream, sounds, effects, hint,
     setAimToggle(on) { aimToggled = on && !!weapons.drawn; },
     // Touch selection enters aim immediately. Keep keyboard and pad
     // selection independent of the touch toggle.
+    nextTouch,
     touchChoices() {
       const items = carried().filter(kind => kind !== weapons.drawn)
         .map(kind => ({ value: kind, label: ITEMS[kind].name }));
@@ -131,9 +137,8 @@ export function createShooting({ seed, inventory, stream, sounds, effects, hint,
     },
     selectTouch(kind) {
       if (kind === undefined) {
-        const order = carried();
-        if (!order.length && !weapons.drawn) return hint('No weapon equipped');
-        kind = order[order.indexOf(weapons.drawn) + 1] ?? null;
+        kind = nextTouch();
+        if (!kind && !weapons.drawn) return hint('No weapon equipped');
       }
       if (kind === null) {
         weapons.holster();

@@ -1,4 +1,4 @@
-import { ROOT, sampleHeight, tile } from './tiles.js?v=native-99-shortcuts';
+import { ROOT, sampleHeight, tile } from './tiles.js?v=native-100-controls';
 
 export const MORPH_SECONDS = 0.25;
 

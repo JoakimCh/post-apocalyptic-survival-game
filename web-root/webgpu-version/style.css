@@ -210,7 +210,6 @@ body.pad-active #touch { display: none; }
 }
 #stick span { width: calc(.87 * var(--unit)); aspect-ratio: 1; border-radius: 100%; background: rgb(248 222 184 / var(--hud-alpha)); border: 2px solid #fff4dd; pointer-events: none; }
 #touch #stick.sprinting { border-color: var(--gold); }
-#touch #run-lock { position: absolute; left: max(5vw, 22px); bottom: calc(var(--bottom) + 2.32 * var(--unit) + 24px); }
 #touch .arrows { position: absolute; left: 20px; bottom: var(--bottom); display: none; gap: 10px; }
 #touch .arrows button { font-size: 38px; width: calc(var(--unit) * 1.32); height: calc(var(--unit) * 1.32); }
 #actions { position: absolute; bottom: var(--bottom); right: max(18px, env(safe-area-inset-right)); display: grid; justify-items: end; gap: 9px; }
@@ -242,7 +241,7 @@ body.pad-active #touch { display: none; }
 #touch .pedals button:not(#handbrake) { border-radius: 16px; width: calc(1.32 * var(--unit)); height: calc(1.7 * var(--unit)); gap: 9px; }
 .pedals i { width: 30px; height: 24px; margin: auto; background: repeating-linear-gradient(90deg,currentColor 0 3px,transparent 3px 7px); opacity: .56; }
 #touch[data-hand=left] #move-zone { left: auto; right: 0; transform: scaleX(-1); }
-#touch[data-hand=left] :is(#run-lock,.arrows) { transform: scaleX(-1); }
+#touch[data-hand=left] .arrows { transform: scaleX(-1); }
 #touch[data-hand=left] #actions { left: max(18px, env(safe-area-inset-left)); right: auto; justify-items: start; }
 #touch[data-hand=left] #actions > div { flex-direction: row-reverse; }
 #instruments {
@@ -261,7 +260,7 @@ body.pad-active #touch { display: none; }
 }
 @media (max-width: 690px) {
   #touch button { font-size: 11px; padding: 0 6px; }
-  #touch #stick, #touch #run-lock { left: 10px; }
+  #touch #stick { left: 10px; }
   body.touch :is(#health-status,#weapon-status) { left: 12px; right: auto; top: 70px; }
   body.touch #health-status { top: 105px; }
 }

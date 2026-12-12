@@ -46,7 +46,12 @@ export function createPlayerHud() {
       weaponText = text;
       weaponStatus.textContent = text;
       weaponStatus.hidden = !text;
-      gunButton.textContent = kind ? ITEMS[kind].name : 'Weapon';
+    }
+    const next = shooting.nextTouch();
+    const label = next ? ITEMS[next].name : kind ? 'Holster' : 'Weapon';
+    if (gunButton.textContent !== label) {
+      gunButton.textContent = label;
+      gunButton.setAttribute('aria-label', label + '. Hold and slide up to choose');
     }
     const hideCrosshair = !(kind && shooting.weapons.state.aim > 0.6);
     if (crosshair.hidden !== hideCrosshair) crosshair.hidden = hideCrosshair;
