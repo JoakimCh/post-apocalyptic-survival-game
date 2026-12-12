@@ -1,9 +1,9 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-102-traveler';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-102-traveler';
-import { VEHICLE, STYLE, SURFACE, SURFACE_BITS } from './prop-record.js?v=native-102-traveler';
-import { MAX_OPEN } from './building-interiors.js?v=native-102-traveler';
-import { buildingShading } from './building-shading.js?v=native-102-traveler';
-import { camera, atlasAddress } from './shader-common.js?v=native-102-traveler';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-103-cleanup';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-103-cleanup';
+import { VEHICLE, STYLE, SURFACE, SURFACE_BITS } from './prop-record.js?v=native-103-cleanup';
+import { MAX_OPEN } from './building-interiors.js?v=native-103-cleanup';
+import { buildingShading } from './building-shading.js?v=native-103-cleanup';
+import { camera, atlasAddress } from './shader-common.js?v=native-103-cleanup';
 
 const propData = /* wgsl */ `
 // One prop record (prop-record.js) plus the tile that owns it.

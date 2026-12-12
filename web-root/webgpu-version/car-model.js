@@ -1,7 +1,7 @@
-import { COMPANIONS } from './figures.js?v=native-102-traveler';
-import { FORM } from './actor-meshes.js?v=native-102-traveler';
+import { COMPANIONS } from './figures.js?v=native-103-cleanup';
+import { FORM } from './actor-meshes.js?v=native-103-cleanup';
 import { WHEEL_ANCHOR, WHEEL_LAYOUT, WHEEL_RADIUS } from '../shared/car-physics.js?v=roadside-27';
-import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-102-traveler';
+import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-103-cleanup';
 
 // The survivor's car as rigid parts, rebuilt from the physics pose every frame (drawn as
 // actors, renderer.js setActors). After the original's dark car (vehicle-models.js): a low body,
@@ -81,9 +81,12 @@ export function eulerYXZ([x, y, z, w]) {
 export function carRecords(out, car, { paint: finish = car.paint, coat = 0, door = 0, passenger = false, time = 0 } = {}) {
   const q = car.orientation;
   const p = car.position;
-  const place = (x, y, z, w, h, d, color, turn = q, form = FORM.panel, glow = 0) => {
+  // Almost every panel shares one rotation. Wheels and hinged parts
+  // supply a different set of angles only when they turn.
+  const chassis = eulerYXZ(q);
+  const place = (x, y, z, w, h, d, color, angles = chassis, form = FORM.panel, glow = 0) => {
     const c = rotate(q, [x, y, z]);
-    const { yaw, pitch, roll } = eulerYXZ(turn);
+    const { yaw, pitch, roll } = angles;
     pushBox(out, { x: p[0] + c[0], y: p[1] + c[1] - h / 2, z: p[2] + c[2], width: w, height: h, length: d,
       yaw: wrapYaw(-yaw), color, code: glow, a: pitch, b: form, c: roll });
   };
@@ -95,12 +98,12 @@ export function carRecords(out, car, { paint: finish = car.paint, coat = 0, door
     const lamp = color === TAIL && braking;
     const dent = z < -1.95 ? (car.dent ?? 0) * (0.16 + x * 0.13) : 0;
     const pigment = lamp ? paletteColor(0xff4023) : color === PAINT ? paint : color;
-    place(x, y - RIDE + dent * 0.42, z + dent, w, h, d, pigment, q, form, lamp ? 1 : 0);
+    place(x, y - RIDE + dent * 0.42, z + dent, w, h, d, pigment, chassis, form, lamp ? 1 : 0);
   }
   for (const side of [-1, 1]) {
-    place(side * 0.38, 0.69 - RIDE, 2.075, 0.109, 0.086, 0.048, reversing ? LAMP : METAL, q, FORM.panel, reversing ? 1 : 0);
+    place(side * 0.38, 0.69 - RIDE, 2.075, 0.109, 0.086, 0.048, reversing ? LAMP : METAL, chassis, FORM.panel, reversing ? 1 : 0);
     const angle = side < 0 ? -door : 0;
-    const hinge = multiply(q, turnY(angle));
+    const hinge = angle ? eulerYXZ(multiply(q, turnY(angle))) : chassis;
     const panel = (offset, y, w, h, d, color) =>
       place(side * 0.88 + offset * Math.sin(angle), y - RIDE, -0.59 + offset * Math.cos(angle), w, h, d, color, hinge);
     panel(0.57, 0.623, 0.048, 0.349, 1.14, paint);
@@ -108,7 +111,7 @@ export function carRecords(out, car, { paint: finish = car.paint, coat = 0, door
     // Follow the windscreen taper from the sill to the roof.
     const tilt = side * 0.31;
     place(side * 0.711, 1.018 - RIDE, 0.52, 0.058, 0.45, 0.085, TRIM,
-      multiply(q, [0, 0, Math.sin(tilt / 2), Math.cos(tilt / 2)]));
+      eulerYXZ(multiply(q, [0, 0, Math.sin(tilt / 2), Math.cos(tilt / 2)])));
     panel(0.94, 0.741, 0.082, 0.036, 0.199, METAL);
   }
   // Co-op variants share all suspension and collision dimensions.
@@ -126,20 +129,21 @@ export function carRecords(out, car, { paint: finish = car.paint, coat = 0, door
     // The companion rides at the passenger window, moving with the chassis.
     const bob = 0.012 * Math.sin(time * 3.4);
     const fur = (COMPANIONS[coat] ?? COMPANIONS[0]).coat;
-    place(0.77, 0.316 + bob, 0.27, 0.24, 0.29, 0.24, fur, q, FORM.oval);
-    place(0.884, 0.45 + bob, 0.2, 0.224, 0.223, 0.254, fur, q, FORM.head);
-    place(0.932, 0.422 + bob, 0.067, 0.13, 0.11, 0.157, TRIM, q, FORM.oval);
-    for (const side of [-1, 1]) place(0.884 + side * 0.076, 0.565 + bob, 0.228, 0.083, 0.166, 0.1, TRIM, q, FORM.ear);
+    place(0.77, 0.316 + bob, 0.27, 0.24, 0.29, 0.24, fur, chassis, FORM.oval);
+    place(0.884, 0.45 + bob, 0.2, 0.224, 0.223, 0.254, fur, chassis, FORM.head);
+    place(0.932, 0.422 + bob, 0.067, 0.13, 0.11, 0.157, TRIM, chassis, FORM.oval);
+    for (const side of [-1, 1]) place(0.884 + side * 0.076, 0.565 + bob, 0.228, 0.083, 0.166, 0.1, TRIM, chassis, FORM.ear);
   }
   for (const [i, spot] of WHEEL_LAYOUT.entries()) {
     const wheel = car.wheels[i];
     const y = WHEEL_ANCHOR - wheel.length;
-    const steered = multiply(q, turnY(wheel.steer));
+    const steer = turnY(wheel.steer);
+    const steered = multiply(q, steer);
     const side = Math.sign(spot.x);
-    const spin = multiply(steered, turnX(wheel.rotation));
+    const spin = eulerYXZ(multiply(steered, turnX(wheel.rotation)));
     const diameter = 2 * WHEEL_RADIUS;
     place(spot.x, y, spot.z, 0.238, diameter, diameter, RUBBER, spin, FORM.wheel);
-    const hub = rotate(turnY(wheel.steer), [side * 0.035, 0, 0]);
+    const hub = rotate(steer, [side * 0.035, 0, 0]);
     place(spot.x + hub[0], y, spot.z + hub[2], 0.24, 0.412, 0.412, HUB, spin, FORM.wheel);
     place(spot.x + hub[0], y, spot.z + hub[2], 0.25, 0.29, 0.29, TRIM, spin, FORM.wheel);
   }

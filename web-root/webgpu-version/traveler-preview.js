@@ -1,5 +1,5 @@
-import { carRecords, RIDE } from './car-model.js?v=native-102-traveler';
-import { survivorRecords, dogRecords } from './figures.js?v=native-102-traveler';
+import { carRecords, RIDE } from './car-model.js?v=native-103-cleanup';
+import { survivorRecords, dogRecords } from './figures.js?v=native-103-cleanup';
 import { WHEEL_ANCHOR, WHEEL_LAYOUT, WHEEL_RADIUS } from '../shared/car-physics.js?v=roadside-27';
 
 const standing = { x: 0, y: 0, z: 0, yaw: 0 };

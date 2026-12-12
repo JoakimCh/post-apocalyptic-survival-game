@@ -8,3 +8,5 @@ export function cameraBasis(yaw, pitch) {
   return { right: [cos, 0, -sin], up: [sin * bank, level, cos * bank],
     forward: [-sin * level, bank, -cos * level] };
 }
+
+export const shortestTurn = angle => Math.atan2(Math.sin(angle), Math.cos(angle));

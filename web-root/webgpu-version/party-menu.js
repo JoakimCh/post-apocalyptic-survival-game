@@ -1,4 +1,5 @@
-import { identity } from './party-identity.js?v=native-102-traveler';
+import { appearance } from './traveler-profile.js?v=native-103-cleanup';
+import { identity } from './party-identity.js?v=native-103-cleanup';
 
 const $ = id => document.getElementById('party-' + id);
 const sessionKey = 'mosaic.party.session';
@@ -21,8 +22,6 @@ export function partyMenu(seed, view, open) {
     session = JSON.parse(sessionStorage.getItem(sessionKey));
   } catch { /* Private browsing may deny storage. */ }
   $('name').value = saved?.name ?? '';
-  const look = {};
-  const fields = ['character', 'paint', 'coat'];
   $('auto').checked = saved?.auto !== false;
   $('destination').value = params.get('join') ?? saved?.destination ?? '';
   function remember() {
@@ -47,9 +46,9 @@ export function partyMenu(seed, view, open) {
   }
   $('leave').onclick = leave;
   const active = session && valid(session.code) && params.get('party') === session.role && ['host','join'].includes(session.role);
-  for (const field of fields) {
-    const value = (active ? session.info : saved)?.[field];
-    look[field] = $(field).selectedIndex = [1, 2].includes(value) ? value : 0;
+  const look = appearance(active ? session.info : saved);
+  for (const field of Object.keys(look)) {
+    $(field).selectedIndex = look[field];
     $(field).addEventListener('change', () => {
       look[field] = $(field).selectedIndex;
       remember();
@@ -110,7 +109,7 @@ export function partyMenu(seed, view, open) {
   task('qr', async () => {
     const canvas = $('image');
     if (!canvas.hidden) { canvas.hidden = true; return; }
-    const { qrcode } = await import('./qr-code.js?v=native-102-traveler');
+    const { qrcode } = await import('./qr-code.js?v=native-103-cleanup');
     const qr = qrcode(0, 'M');
     qr.addData(await invite(), 'Byte');
     qr.make();

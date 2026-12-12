@@ -1,20 +1,20 @@
-import { createSurfacePattern, leafCardTexture, createLandscapeBuffers } from './landscape-buffers.js?v=native-102-traveler';
-import { cameraBasis, FOCAL } from './camera.js?v=native-102-traveler';
-import { actorMeshes } from './actor-meshes.js?v=native-102-traveler';
-import { createRenderTimer } from './render-timer.js?v=native-102-traveler';
-import { createGpuFence } from './gpu-fence.js?v=native-102-traveler';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-102-traveler';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-102-traveler';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-102-traveler';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-102-traveler';
-import { actorShader, FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-102-traveler';
-import { CONTACT_VERTICES, MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-102-traveler';
-import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-102-traveler';
-import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-102-traveler';
-import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-102-traveler';
-import { MAX_OPEN } from './building-interiors.js?v=native-102-traveler';
-import { skyLight, cloudDrift, cloudLattice, cloudShadow } from './sky-light.js?v=native-102-traveler';
-import { horizonWindowUniforms } from './horizon.js?v=native-102-traveler';
+import { createSurfacePattern, leafCardTexture, createLandscapeBuffers } from './landscape-buffers.js?v=native-103-cleanup';
+import { cameraBasis, FOCAL } from './camera.js?v=native-103-cleanup';
+import { createActorPass } from './actor-pass.js?v=native-103-cleanup';
+import { createRenderTimer } from './render-timer.js?v=native-103-cleanup';
+import { createGpuFence } from './gpu-fence.js?v=native-103-cleanup';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-103-cleanup';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-103-cleanup';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-103-cleanup';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-103-cleanup';
+import { actorShader, FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-103-cleanup';
+import { CONTACT_VERTICES, MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-103-cleanup';
+import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-103-cleanup';
+import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-103-cleanup';
+import { recordCount } from './prop-record.js?v=native-103-cleanup';
+import { MAX_OPEN } from './building-interiors.js?v=native-103-cleanup';
+import { skyLight, cloudDrift, cloudLattice, cloudShadow } from './sky-light.js?v=native-103-cleanup';
+import { horizonWindowUniforms } from './horizon.js?v=native-103-cleanup';
 
 export { cameraBasis, FOCAL };
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -139,14 +139,13 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   ] });
   const frameGroup = makeFrameGroup(uniforms);
   const depth = { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' };
-  const [terrainSource, surfaceSource, skySource, propsSource, cullSource, meshSource, shadowSource] = await Promise.all([
+  const [terrainSource, surfaceSource, skySource, propsSource, cullSource, meshSource, shadowSource,
+    grassSource, impostorSource, wildSource, actorSource] = await Promise.all([
     compiled(device, terrain, 'terrain'), compiled(device, texturedTerrain, 'textured terrain'), compiled(device, sky, 'sky'),
     compiled(device, propsDraw, 'props'), compiled(device, propsCull, 'prop culling'),
     compiled(device, detailedProps, 'prop meshes'), compiled(device, contactShadows, 'contact shadows'),
-  ]);
-  const [grassSource, impostorSource, wildSource] = await Promise.all([
     compiled(device, grassPatches, 'grass patches'), compiled(device, leafyImpostors, 'leafy impostors'),
-    compiled(device, wildlifeDraw, 'wildlife'),
+    compiled(device, wildlifeDraw, 'wildlife'), compiled(device, actorShader, 'Actor profiles'),
   ]);
   const horizonLayout = device.createBindGroupLayout({ entries: [
     { binding: 0, visibility: GPUShaderStage.VERTEX, texture: { sampleType: 'uint' } },
@@ -223,27 +222,6 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
   const propCullLayout = propLayout(true);
   const packedDrawGroup = propsGroup(propDrawLayout, [propBuffer, visible]);
   const packedCullGroup = propsGroup(propCullLayout, [propBuffer, visible, args, propPages]);
-  // One indexed draw, with a compact instance per rigid joint. No tile
-  // padding, identity lookup or truncation if a pack joins the scene.
-  const parts = actorMeshes();
-  const actorIndex = makeBuffer(parts.indices.byteLength, GPUBufferUsage.INDEX, 'Actor topology');
-  const forms = makeBuffer(parts.vertices.byteLength, GPUBufferUsage.STORAGE, 'Actor profiles');
-  device.queue.writeBuffer(actorIndex, 0, parts.indices);
-  device.queue.writeBuffer(forms, 0, parts.vertices);
-  const actorLayout = device.createBindGroupLayout({ entries: [
-    { binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
-  ] });
-  const actorGroup = device.createBindGroup({ layout: actorLayout, entries: [{ binding: 0, resource: { buffer: forms } }] });
-  let actorBuffer, actorCount = 0;
-  function setActors(records) {
-    actorCount = recordCount(records);
-    if (!actorCount) return;
-    if (!actorBuffer || records.byteLength > actorBuffer.size) {
-      actorBuffer?.destroy();
-      actorBuffer = makeBuffer(2 ** Math.ceil(Math.log2(Math.max(8192, records.byteLength))), GPUBufferUsage.VERTEX, 'Actor poses');
-    }
-    device.queue.writeBuffer(actorBuffer, 0, records);
-  }
   let residentDrawGroup;
   let residentCullGroup;
   let residentBuffer;
@@ -294,17 +272,8 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       { shaderLocation: 2, offset: 32, format: 'float32x4' },
     ],
   }];
-  const actorSource = await compiled(device, actorShader, 'Actor profiles');
-  const [actorPipeline, terrainPipeline, distantPipeline, surfacePipeline, skyPipeline, propPipeline, cullPipeline, residentCullPipeline, meshPipeline, shadowPipeline, horizonPipeline, grassPipeline, wildPipeline, impostorPipeline] = await Promise.all([
-    device.createRenderPipelineAsync({
-      layout: layout(actorLayout), label: 'Animated actors',
-      vertex: { module: actorSource, entryPoint: 'actorVertex', buffers: [{
-        arrayStride: RECORD_WORDS * 4, stepMode: 'instance',
-        attributes: [0, 1, 2].map(i => ({ shaderLocation: i, offset: i * 16, format: 'float32x4' })),
-      }] },
-      fragment: { module: actorSource, entryPoint: 'litFragment', targets: [{ format }] },
-      depthStencil: depth,
-    }),
+  const [{ setActors, drawActors, createPreview }, terrainPipeline, distantPipeline, surfacePipeline, skyPipeline, propPipeline, cullPipeline, residentCullPipeline, meshPipeline, shadowPipeline, horizonPipeline, grassPipeline, wildPipeline, impostorPipeline] = await Promise.all([
+    createActorPass({ device, format, depth, makeBuffer, layout, actorSource, makeFrameGroup, viewWords: VIEW_WORDS }),
     device.createRenderPipelineAsync({
       layout: layout(terrainLayout), label: 'Terrain grid',
       vertex: { module: terrainSource, entryPoint: 'terrainVertex', buffers: terrainBuffers },
@@ -832,14 +801,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       pass.draw(wildVertices, wildCount);
       propDraws++;
     }
-    if (actorCount) {
-      pass.setPipeline(actorPipeline);
-      pass.setVertexBuffer(0, actorBuffer);
-      pass.setBindGroup(1, actorGroup);
-      pass.setIndexBuffer(actorIndex, 'uint16');
-      pass.drawIndexed(parts.indices.length, actorCount);
-      propDraws++;
-    }
+    if (drawActors(pass)) propDraws++;
     if (hasHorizon) {
       pass.setViewport(0, 0, width, height, 0, 1);
       pass.setPipeline(horizonPipeline);
@@ -867,48 +829,6 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     return { gpuRenderSample: renderTimer?.take(), gpuWait, submitMs: performance.now() - started, tiles: inView.length, width, height,
       propCandidates: propCount, propPreparationMs, terrainPreparationMs, terrainEdgeMs, terrainVisibilityMs, terrainInstancesMs,
       terrainInstanceBytes, terrainEdgeCacheRebuilds: terrainSubmission.edgeCacheRebuilds, propStorageMode, propDataBytes, propPageBytes, drawCommands: 1 + Number(shading.near > 0) + Number(shading.far > 0) + propDraws + Number(hasHorizon) + Number(riverVertices > 0) + Number(waterIndices > 0) + Number(fallCount > 0) + Number(markVertices + contacts > 0) + Number(puffCount > 0) };
-  }
-
-  // The menu borrows the actor pipeline and mesh buffers. Only allocate a
-  // second view on first use, with no terrain pass or recurring frame loop.
-  function createPreview(target) {
-    const surface = target.getContext('webgpu');
-    surface.configure({ device, format, alphaMode: 'premultiplied' });
-    const cameraBuffer = makeBuffer(VIEW_WORDS * 4, GPUBufferUsage.UNIFORM, 'Preview camera');
-    const group = makeFrameGroup(cameraBuffer);
-    const depthTarget = device.createTexture({ size: [target.width, target.height], format: depth.format,
-      usage: GPUTextureUsage.RENDER_ATTACHMENT });
-    const pose = makeBuffer(16384, GPUBufferUsage.VERTEX, 'Preview pose');
-    return (records, yaw, elevation, distance, centre) => {
-      const view = new Float32Array(VIEW_WORDS);
-      const basis = cameraBasis(yaw, -elevation);
-      view.set(basis.forward.map(v => -v * distance));
-      view[1] += centre;
-      view.set(basis.right, 4);
-      view.set(basis.up, 8);
-      view.set(basis.forward, 12);
-      view.set([3 * target.height / target.width, 3, 1, 0.1], 16);
-      view.set(basis.right.map((v, i) => -0.5 * v - 0.55 * basis.forward[i] + 0.67 * basis.up[i]), 20);
-      view.set([0.77, 0.84, 0.95], 56);
-      view.set([1.14, 1, 0.85], 60);
-      view.set([0.33, 0.28, 0.23], 68);
-      device.queue.writeBuffer(cameraBuffer, 0, view);
-      device.queue.writeBuffer(pose, 0, records);
-      const encoder = device.createCommandEncoder();
-      const pass = encoder.beginRenderPass({
-        colorAttachments: [{ view: surface.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store',
-          clearValue: [0, 0, 0, 0] }],
-        depthStencilAttachment: { view: depthTarget.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' },
-      });
-      pass.setPipeline(actorPipeline);
-      pass.setBindGroup(0, group);
-      pass.setBindGroup(1, actorGroup);
-      pass.setVertexBuffer(0, pose);
-      pass.setIndexBuffer(actorIndex, 'uint16');
-      pass.drawIndexed(parts.indices.length, recordCount(records));
-      pass.end();
-      device.queue.submit([encoder.finish()]);
-    };
   }
 
   return { createPreview, uploadTile, uploadHorizon, uploadRiver, setWater, render, setActors, setWildlife, uploadMarks, setContacts, setCarEffects, timestampQuery, adapterMode: core ? 'core adapter' : 'compatibility adapter',

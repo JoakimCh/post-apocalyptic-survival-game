@@ -339,3 +339,13 @@ still below its requested LOD. The benchmark captures 35-ray views at roughly
 half-second intervals and traces the CPU terrain height grid after timing has
 ended. Rays that miss streamed terrain are excluded. The estimate ignores
 props, horizon terrain, and the visual morph between LODs.
+
+## Development
+
+The [native 103 review](../../docs/work-log/2026-12-12-16-25.md) maps frame,
+menu and actor responsibilities. To rotate the WebGPU cache tag, run
+`node tools/cache-tag.mjs webgpu-version native-104-example` from the repo
+root with the chosen release name, then `node --test tests/module-urls.test.js`.
+The helper also accepts `car-lab` and `original-version`. The original tag
+covers shared imports in all three builds. Rotate the importing builds too
+when publishing changes to shared code.

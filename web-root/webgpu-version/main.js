@@ -1,36 +1,36 @@
-import { travelerPreview } from './traveler-preview.js?v=native-102-traveler';
-import { partyMenu } from './party-menu.js?v=native-102-traveler';
-import { createPlayerHud } from './player-hud.js?v=native-102-traveler';
-import { createBenchmarks } from './benchmarks.js?v=native-102-traveler';
-import { createStreamFocus } from './stream-focus.js?v=native-102-traveler';
-import { carYaw, stepCar, followCar } from './driving.js?v=native-102-traveler';
-import { createFrameHud } from './frame-hud.js?v=native-102-traveler';
-import { Wildlife } from './wildlife.js?v=native-102-traveler';
-import { WaterLayer } from './water.js?v=native-102-traveler';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-102-traveler';
-import { loadWorldPlan } from './railway.js?v=native-102-traveler';
+import { setupMenu, setupSettings } from './explorer-menu.js?v=native-103-cleanup';
+import { createTravelerMotion } from './traveler-motion.js?v=native-103-cleanup';
+import { travelerPreview } from './traveler-preview.js?v=native-103-cleanup';
+import { partyMenu } from './party-menu.js?v=native-103-cleanup';
+import { createPlayerHud } from './player-hud.js?v=native-103-cleanup';
+import { createBenchmarks } from './benchmarks.js?v=native-103-cleanup';
+import { createStreamFocus } from './stream-focus.js?v=native-103-cleanup';
+import { carYaw, stepCar, followCar } from './driving.js?v=native-103-cleanup';
+import { createFrameHud } from './frame-hud.js?v=native-103-cleanup';
+import { Wildlife } from './wildlife.js?v=native-103-cleanup';
+import { WaterLayer } from './water.js?v=native-103-cleanup';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-103-cleanup';
+import { loadWorldPlan } from './railway.js?v=native-103-cleanup';
 import { createCar } from '../shared/car-physics.js?v=roadside-27';
-import { createCarWorld } from './car-world.js?v=native-102-traveler';
-import { carRecords, rotate, RIDE } from './car-model.js?v=native-102-traveler';
-import { createCarEffects, GroundContacts } from './car-effects.js?v=native-102-traveler';
+import { createCarWorld } from './car-world.js?v=native-103-cleanup';
+import { carRecords, rotate, RIDE } from './car-model.js?v=native-103-cleanup';
+import { createCarEffects, GroundContacts } from './car-effects.js?v=native-103-cleanup';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-27';
-import { dogRecords, survivorRecords } from './figures.js?v=native-102-traveler';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-102-traveler';
-import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-102-traveler';
-import { TerrainMorph } from './terrain-morph.js?v=native-102-traveler';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-102-traveler';
-import { createRenderer } from './renderer.js?v=native-102-traveler';
-import { cameraBasis, FOCAL } from './camera.js?v=native-102-traveler';
-import { TerrainStream } from './stream.js?v=native-102-traveler';
-import { HorizonStream } from './horizon.js?v=native-102-traveler';
-import { setupInput } from './input.js?v=native-102-traveler';
-import { BuildingInteriors } from './building-interiors.js?v=native-102-traveler';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-102-traveler';
-import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-27';
+import { dogRecords, survivorRecords } from './figures.js?v=native-103-cleanup';
+import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-103-cleanup';
+import { TerrainMorph } from './terrain-morph.js?v=native-103-cleanup';
+import { createRenderer } from './renderer.js?v=native-103-cleanup';
+import { cameraBasis, FOCAL } from './camera.js?v=native-103-cleanup';
+import { TerrainStream } from './stream.js?v=native-103-cleanup';
+import { HorizonStream } from './horizon.js?v=native-103-cleanup';
+import { setupInput } from './input.js?v=native-103-cleanup';
+import { BuildingInteriors } from './building-interiors.js?v=native-103-cleanup';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-103-cleanup';
+import { hourOfDay } from '../shared/world-time.js?v=roadside-27';
 import { createWorldMap } from '../shared/world-map.js?v=roadside-27';
-import { createGear } from './gear.js?v=native-102-traveler';
-import { createShooting } from './shooting.js?v=native-102-traveler';
-import { createSurvival } from './survival.js?v=native-102-traveler';
+import { createGear } from './gear.js?v=native-103-cleanup';
+import { createShooting } from './shooting.js?v=native-103-cleanup';
+import { createSurvival } from './survival.js?v=native-103-cleanup';
 import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-27';
 import { visibleGear } from '../shared/inventory.js?v=roadside-27';
 import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-27';
@@ -52,140 +52,8 @@ const dialog = $('result');
 const build = new URL(import.meta.url).searchParams.get('v') ?? 'local';
 $('build').textContent = build.replace(/^native-/, 'Build ');
 
-const tabs = [...$('menu').querySelectorAll('[role="tab"]')];
-function showPanel(selected) {
-  for (const tab of tabs) {
-    const active = tab === selected;
-    tab.setAttribute('aria-selected', String(active));
-    tab.tabIndex = active ? 0 : -1;
-    $(tab.getAttribute('aria-controls')).hidden = !active;
-  }
-}
-for (const tab of tabs) {
-  tab.addEventListener('click', () => showPanel(tab));
-  tab.addEventListener('keydown', event => {
-    const index = tabs.indexOf(tab);
-    const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: tabs.length - 1 }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    const selected = tabs[(next + tabs.length) % tabs.length];
-    showPanel(selected);
-    selected.focus();
-  });
-}
-
-const graphics = ['distance', 'horizon', 'horizonDetail', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth', 'speedDetail', 'refinementPriority', 'surface', 'roads', 'roadDetail', 'groundTexture', 'props', 'propStorage', 'propDetail', 'leaves', 'treeDistance', 'grass', 'grassDistance', 'wildlife', 'water', 'shadows', 'carEffects', 'openBuildings', 'openDistance', 'benchmarkRoute', 'gpuFence'];
-const controls = [...graphics, 'hour', 'weather'];
-const sliders = new Map([...document.querySelectorAll('[data-metres], [data-stops]')]
-  .map(control => [control.id, (control.dataset.metres ?? control.dataset.stops).split(' ')]));
-const controlValue = id => sliders.get(id)?.[$(id).value] ?? $(id).value;
-const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
-function sliderLabel(id) {
-  const labels = $(id).dataset.labels;
-  if (labels) return labels.split('|')[$(id).value];
-  const metres = Number(controlValue(id));
-  if (metres === 0) return 'Off';
-  return metres >= 1000 && metres % 1000 === 0 ? `${number.format(metres / 1000)} km` : `${number.format(metres)} m`;
-}
-function updateLabel(id) {
-  const text = sliderLabel(id);
-  $(id + '-value').textContent = text;
-  $(id).setAttribute('aria-valuetext', text);
-}
-const graphicsKey = 'wasteland-native-graphics-v1';
-let preferences = {};
-try {
-  const saved = JSON.parse(localStorage.getItem(graphicsKey));
-  if (saved && typeof saved === 'object' && !Array.isArray(saved)) preferences = saved;
-} catch {
-  // The game can still use defaults and link parameters if browser storage is blocked.
-}
-// Read the endpoints from earlier builds when the new range is unspecified.
-const legacy = (key, fallback) => {
-  for (const raw of [params.get(key), preferences[key]]) {
-    if (raw != null && Number(raw) > 0 && Number.isFinite(Number(raw))) return Number(raw);
-  }
-  return fallback;
-};
-const oldCutoffs = terrainLodDistances(legacy('detail', 0.57),
-  Object.fromEntries(LOD_TILE_SIZES.map(size => [size, legacy('lod' + size, 0)])));
-const oldEndpoints = { lodNear: oldCutoffs[64], lodFar: oldCutoffs[512] };
-const normalizeDistance = (control, value) => Math.max(Number(control.min), Math.min(Number(control.max), Math.round(value)));
-// A quality preset (quality-presets.js) sets its controls unless the link names them; Custom
-// keeps the saved controls. Without a saved choice the game starts at Normal.
-const qualityChoice = [params.get('quality'), preferences.quality].find(value => value === 'custom' || QUALITY_PRESETS[value])
-  ?? (Object.keys(preferences).some(key => graphics.includes(key)) ? 'custom' : DEFAULT_QUALITY);
-const qualityPreset = QUALITY_PRESETS[qualityChoice] ?? {};
-for (const id of graphics) {
-  const control = $(id);
-  if (control.type === 'number') {
-    const valid = value => value != null && String(value).trim() !== '' && Number.isFinite(Number(value));
-    // A legacy URL should still restore its own view ahead of local preferences.
-    const urlHasLegacy = params.has('detail') || params.has(id === 'lodNear' ? 'lod64' : 'lod512');
-    const candidates = [params.get(id), urlHasLegacy ? oldEndpoints[id] : qualityPreset[id] ?? preferences[id], oldEndpoints[id]];
-    control.value = normalizeDistance(control, candidates.find(valid));
-    continue;
-  }
-  const stops = sliders.get(id);
-  const choices = stops ?? [...control.options].map(option => option.value);
-  const choice = [params.get(id), qualityPreset[id], preferences[id]].find(value => choices.includes(value));
-  if (choice !== undefined) control.value = stops ? String(stops.indexOf(choice)) : choice;
-  if (stops) {
-    updateLabel(id);
-    control.addEventListener('input', () => updateLabel(id));
-  }
-}
-const showQuality = () => { $('quality').value = matchingQuality(controlValue); };
-showQuality();
-$('quality').addEventListener('input', () => {
-  const preset = QUALITY_PRESETS[$('quality').value];
-  if (!preset) { showQuality(); return; }
-  for (const [id, value] of Object.entries(preset)) {
-    const stops = sliders.get(id);
-    $(id).value = stops ? String(stops.indexOf(value)) : value;
-    if (stops) updateLabel(id);
-    preferences[id] = value;
-  }
-  preferences.quality = $('quality').value;
-  try {
-    localStorage.setItem(graphicsKey, JSON.stringify(preferences));
-  } catch {}
-  syncControls();
-  if (options.water !== waterAtStart) location.reload();
-});
-if (params.has('hour')) $('hour').value = params.get('hour');
-if (params.has('weather') && [...$('weather').options].some(option => option.value === params.get('weather'))) {
-  $('weather').value = params.get('weather');
-}
-// The day and night go round as in the original (shared/world-time.js): about 15 real minutes
-// of daylight and 5 of night. The Hour slider sets the clock; `paused=1` stops it.
-const clock = { start: Number($('hour').value), at: performance.now(), paused: params.get('paused') === '1' };
-const clockHour = now => clock.paused ? clock.start : advanceHour(clock.start, Math.max(0, now - clock.at));
-function setClock(hour, now = performance.now()) {
-  // Keep the day count: the changing weather follows the whole clock.
-  clock.start = Math.floor(clockHour(now) / 24) * 24 + hour;
-  clock.at = now;
-}
-function showClock() {
-  $('pause-clock').textContent = clock.paused ? 'Resume clock' : 'Pause clock';
-  $('pause-clock').setAttribute('aria-pressed', String(clock.paused));
-}
-showClock();
-$('pause-clock').addEventListener('click', () => {
-  const now = performance.now();
-  clock.start = clockHour(now);
-  clock.at = now;
-  clock.paused = !clock.paused;
-  showClock();
-});
-$('seed').value = seed;
-$('seed').addEventListener('change', () => {
-  const url = new URL(location.href);
-  url.search = '';
-  url.searchParams.set('seed', String(Number($('seed').value) | 0));
-  for (const id of controls) url.searchParams.set(id, controlValue(id));
-  location.assign(url);
-});
+const showPanel = setupMenu(canvas);
+const { options, clock, clockHour, showClock, restoreHour, writeOptions } = setupSettings(params, seed);
 
 const setError = message => {
   if (!$('error').hidden) return;
@@ -207,11 +75,6 @@ const multiplayer = partyMenu(seed, view, () => {
   $('menu').open = true;
   showPanel($('party-tab'));
 });
-$('edit-traveler').onclick = () => showPanel($('traveler-tab'));
-$('to-party').onclick = () => $('party-tab').click();
-const numericOptions = new Set(['lodNear', 'lodFar', 'lodSteps', 'distance', 'horizon', 'objects', 'scale', 'hour', 'roadDetail', 'groundTexture', 'propDetail', 'grassDistance', 'openBuildings', 'openDistance']);
-const optionValue = id => numericOptions.has(id) ? Number(controlValue(id)) : controlValue(id);
-const options = {};
 let wildlife = null;
 let worldMap = null;
 let gear = null;
@@ -237,53 +100,6 @@ addEventListener('keydown', event => {
   event.stopImmediatePropagation();
   worldMap.toggle();
 });
-function syncControls() {
-  for (const id of controls) options[id] = optionValue(id);
-  options.lodFar = Math.max(options.lodNear, options.lodFar);
-  $('lodFar').value = options.lodFar;
-  options.lodDistances = terrainLodRange(options.lodNear, options.lodFar, options.lodSteps);
-  const bands = new Map();
-  for (const size of LOD_TILE_SIZES) bands.set(options.lodDistances[size], size);
-  $('lodFar').disabled = options.lodSteps === 0;
-  $('lod-summary').textContent = [...bands].reverse()
-    .map(([metres, size]) => `${number.format(metres)} m → ${size} m tiles`).join(' · ');
-
-  $('groundTexture').disabled = $('roadDetail').disabled = $('roads').disabled = options.surface !== 'textured';
-  $('propDetail').disabled = options.props !== 'detailed';
-  $('grassDistance').disabled = options.grass === 'off';
-  $('leaves').disabled = options.props !== 'detailed';
-}
-syncControls();
-const waterAtStart = options.water;
-$('hour').addEventListener('input', () => {
-  setClock(Number($('hour').value));
-  syncControls();
-});
-$('weather').addEventListener('input', syncControls);
-for (const id of graphics) {
-  const control = $(id);
-  $(id).addEventListener(sliders.has(id) || control.type === 'number' ? 'change' : 'input', () => {
-    if (control.type === 'number') {
-      control.value = control.value === '' ? options[id] : normalizeDistance(control, control.value);
-    }
-    syncControls();
-    const choice = controlValue(id);
-    preferences[id] = choice;
-    showQuality();
-    preferences.quality = $('quality').value;
-    try {
-      localStorage.setItem(graphicsKey, JSON.stringify(preferences));
-    } catch {}
-    // The water layer changes how the terrain is built, so it takes a fresh start.
-    if (options.water !== waterAtStart) location.reload();
-    const url = new URL(location.href);
-    const legacyEndpoint = id === 'lodNear' ? 'lod64' : id === 'lodFar' ? 'lod512' : null;
-    if (url.searchParams.has(id) || (legacyEndpoint && (url.searchParams.has(legacyEndpoint) || url.searchParams.has('detail')))) {
-      url.searchParams.set(id, choice);
-      history.replaceState(history.state, '', url);
-    }
-  });
-}
 
 const streamFocus = createStreamFocus();
 // Keys and controller layouts, as in the original (shared/key-bindings.js, gamepad-mapping.js),
@@ -318,11 +134,7 @@ window.captureMove = pose => {
     view.y = pose.y;
     reachedGround = true;
   }
-  if (pose.hour != null) {
-    $('hour').value = pose.hour;
-    setClock(Number(pose.hour));
-    syncControls();
-  }
+  if (pose.hour != null) restoreHour(pose.hour);
 };
 
 function toggleWalk() {
@@ -432,8 +244,13 @@ function updateCarEffects(renderer, dt, seconds) {
   carEffects.flush(renderer);
   if (!driving || seconds < nextCarSound) return;
   nextCarSound = seconds + 0.085;
-  const touching = tyres.filter(tyre => tyre.contact);
-  const loose = touching.length ? touching.filter(tyre => !tyre.paved).length / touching.length : 0;
+  let touching = 0, unpaved = 0;
+  for (const tyre of tyres) {
+    if (!tyre.contact) continue;
+    touching++;
+    if (!tyre.paved) unpaved++;
+  }
+  const loose = touching ? unpaved / touching : 0;
   const right = rotate(car.orientation, [1, 0, 0]);
   const slide = Math.min(1, Math.abs(car.velocity[0] * right[0] + car.velocity[2] * right[2]) / 5);
   carAudio.update(car.drivetrain, car.speed, loose, slide);
@@ -445,125 +262,9 @@ $('drive-menu').addEventListener('click', () => {
   canvas.focus({ preventScroll: true });
 });
 
-// Full screen, where the browser allows a page to fill it (as in the original). Leave orientation to the device.
-{
-  const root = document.documentElement;
-  const fullscreenElement = () => document.fullscreenElement ?? document.webkitFullscreenElement ?? null;
-  const request = root.requestFullscreen?.bind(root) ?? root.webkitRequestFullscreen?.bind(root);
-  const leave = document.exitFullscreen?.bind(document) ?? document.webkitExitFullscreen?.bind(document);
-  const button = $('fullscreen');
-  button.hidden = !(request && (document.fullscreenEnabled ?? document.webkitFullscreenEnabled));
-  const show = () => {
-    const on = Boolean(fullscreenElement());
-    button.setAttribute('aria-pressed', String(on));
-    button.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen');
-  };
-  button.addEventListener('click', async () => {
-    try {
-      if (fullscreenElement()) await leave();
-      else await request({ navigationUI: 'hide' });
-    } catch {
-      // Refused (no user gesture, or not allowed in this frame): stay as we are.
-    }
-    show();
-  });
-  for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(type, show);
-  show();
-}
-
-// Nothing but the game keeps the keyboard: a tapped or clicked button hands focus straight back
-// to the canvas (so Space or Enter never presses it again, and keys keep moving him), and Tab
-// does nothing. The menu's sliders, lists and text fields, and open dialogs, keep it while used.
-document.addEventListener('focusin', event => {
-  const target = event.target;
-  if (target === canvas || target.closest('dialog[open]')) return;
-  if (target.matches('input, select, textarea') && target.closest('#menu')) return;
-  canvas.focus({ preventScroll: true });
-});
-addEventListener('keydown', event => {
-  if (event.key === 'Tab' && !document.querySelector('dialog[open]') && !$('menu').open) event.preventDefault();
-}, { capture: true });
-$('menu').addEventListener('toggle', () => { if (!$('menu').open) canvas.focus({ preventScroll: true }); });
-
-// The survivor and his dog. Walking is seen from behind him: the walker's eye-level pose
-// (`body`) moves as before, and the camera stands back from his head along the view. The dog
-// follows on foot, sits when waiting and rides at the passenger window.
-const survivor = { x: 0, y: 0, z: 0, yaw: 0, phase: 0, stride: 0, shown: false };
-const dog = { x: 0, y: 0, z: 0, yaw: 0, phase: 0, stride: 0, wag: 0, sit: 0, vx: 0, vz: 0, idle: 0, placed: false };
+const { survivor, dog, walkFigure, followDog, placeCamera } = createTravelerMotion(view, walker, canvas);
 let body = null;
 const thirdPerson = () => !flying && !driving && reachedGround;
-function walkFigure(dt) {
-  const feet = view.y - EYE_HEIGHT;
-  const dx = view.x - survivor.x, dz = view.z - survivor.z;
-  const moved = survivor.shown ? Math.hypot(dx, dz) : 0;
-  const speed = dt > 0 ? moved / dt : 0;
-  if (moved > 1e-3 && moved < 3) {
-    const heading = Math.atan2(-dx, -dz);
-    let turn = heading - survivor.yaw;
-    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-    survivor.yaw += turn * Math.min(1, dt * 12);
-  } else if (!survivor.shown) survivor.yaw = view.yaw;
-  survivor.stride += (Math.min(1, speed / 8.5) - survivor.stride) * Math.min(1, dt * 8);
-  survivor.phase += Math.min(moved, 1) * Math.PI / (0.88 + 0.53 * survivor.stride);
-  survivor.time = (survivor.time ?? 0) + dt;
-  const delta = view.yaw - survivor.yaw;
-  survivor.look = Math.max(-0.72, Math.min(0.72, Math.atan2(Math.sin(delta), Math.cos(delta))));
-  survivor.crouch = walker.crouch ?? 0;
-  survivor.airborne = !!walker.fall;
-  Object.assign(survivor, { x: view.x, y: feet, z: view.z, shown: true });
-}
-function followDog(dt, stream, seconds) {
-  const leader = survivor;
-  if (!dog.placed || Math.hypot(dog.x - leader.x, dog.z - leader.z) > 90) {
-    Object.assign(dog, { x: leader.x - Math.cos(leader.yaw) * 1.3, z: leader.z + Math.sin(leader.yaw) * 1.3, vx: 0, vz: 0, placed: true });
-  }
-  // At his left, a step ahead where the camera behind him sees it; well clear of a car.
-  const side = Math.min(1.2, 0.78 * canvas.width / Math.max(1, canvas.height) + 0.36), behind = -0.6;
-  const tx = leader.x - Math.cos(leader.yaw) * side + Math.sin(leader.yaw) * behind;
-  const tz = leader.z + Math.sin(leader.yaw) * side + Math.cos(leader.yaw) * behind;
-  const gap = Math.hypot(tx - dog.x, tz - dog.z);
-  const want = gap < 0.5 ? 0 : Math.min(10, (gap - 0.3) * 2.8);
-  const ux = gap > 1e-3 ? (tx - dog.x) / gap : 0, uz = gap > 1e-3 ? (tz - dog.z) / gap : 0;
-  const blend = Math.min(1, dt * 5);
-  dog.vx += (ux * want - dog.vx) * blend;
-  dog.vz += (uz * want - dog.vz) * blend;
-  const speed = Math.hypot(dog.vx, dog.vz);
-  dog.x += dog.vx * dt;
-  dog.z += dog.vz * dt;
-  const ground = stream.supportAt(dog.x, dog.z, dog.y + 0.6) ?? stream.heightAt(dog.x, dog.z);
-  if (ground !== null) dog.y = ground;
-  const heading = speed > 0.3 ? Math.atan2(-dog.vx, -dog.vz) : Math.atan2(dog.x - leader.x, dog.z - leader.z);
-  let turn = heading - dog.yaw;
-  turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-  dog.yaw += turn * Math.min(1, dt * (speed > 0.3 ? 10 : 3));
-  dog.time = seconds;
-  const gaze = Math.atan2(dog.x - leader.x, dog.z - leader.z) - dog.yaw;
-  dog.look = Math.max(-0.65, Math.min(0.65, Math.atan2(Math.sin(gaze), Math.cos(gaze)))) + Math.sin(seconds * 1.8) * 0.1;
-  dog.stride = Math.min(1, speed / 5);
-  dog.phase += speed * dt * Math.PI * 2 / (1.05 + dog.stride * 0.59);
-  dog.idle = speed < 0.2 ? dog.idle + dt : 0;
-  dog.sit += ((dog.idle > 3 ? 1 : 0) - dog.sit) * Math.min(1, dt * 3);
-  dog.wag = Math.sin(seconds * (speed > 0.3 ? 7 : 11)) * (0.35 + 0.25 * (1 - dog.sit));
-}
-// The camera behind and above his head, pulled in where a wall would come between.
-// Aiming (`aim` 0-1) brings it in over his right shoulder.
-// As in the original: 1.5 m back and 0.68 m to the side at full aim, eased in.
-function placeCamera(stream, aim = 0) {
-  const t = aim * aim * (3 - 2 * aim);
-  const head = { x: view.x + Math.cos(view.yaw) * 0.68 * t, y: view.y - EYE_HEIGHT + 1.65 - 0.34 * (walker.crouch ?? 0), z: view.z - Math.sin(view.yaw) * 0.68 * t };
-  const pitch = Math.max(-1.1, Math.min(0.7, view.pitch));
-  const fx = -Math.sin(view.yaw) * Math.cos(pitch), fy = Math.sin(pitch), fz = -Math.cos(view.yaw) * Math.cos(pitch);
-  let distance = 3.95 - 2.45 * t;
-  for (let tries = 0; tries < 4; tries++) {
-    if (stream.pathClear(head.x, head.y, head.z, head.x - fx * distance, head.y - fy * distance + 0.35, head.z - fz * distance, 0.2)) break;
-    distance *= 0.55;
-  }
-  view.x = head.x - fx * distance;
-  view.y = head.y - fy * distance + 0.35;
-  view.z = head.z - fz * distance;
-  const ground = stream.heightAt(view.x, view.z);
-  if (ground !== null) view.y = Math.max(view.y, ground + 0.4);
-}
 
 let healRequested = false;
 const autoGun = ['pistol', 'rifle'].includes(params.get('gun')) ? { kind: params.get('gun'), drawn: false } : null;
@@ -590,7 +291,7 @@ $('city').addEventListener('click', () => { if (metadata?.city) move(metadata.ci
 $('share').addEventListener('click', async () => {
   const url = new URL(location.href);
   url.searchParams.set('seed', seed);
-  controls.forEach(id => url.searchParams.set(id, controlValue(id)));
+  writeOptions(url);
   if (clock.paused) url.searchParams.set('paused', '1');
   else url.searchParams.delete('paused');
   Object.entries(view).forEach(([key, value]) => url.searchParams.set(key, value.toFixed(4)));
@@ -615,7 +316,7 @@ try {
   travelerPreview(renderer, multiplayer.look);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-102-traveler', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-103-cleanup', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -686,12 +387,13 @@ try {
   let previousTime = 0;
   const playerHud = createPlayerHud();
   const frameHud = createFrameHud(hud, stream, horizon);
+  const records = [];
   const hourSlider = $('hour');
   const wildlifeHeight = (x, z) => stream.heightAt(x, z);
   let playTogether;
   if (multiplayer.session) {
     try {
-      const { partyScene } = await import('./party-scene.js?v=native-102-traveler');
+      const { partyScene } = await import('./party-scene.js?v=native-103-cleanup');
       playTogether = await partyScene(multiplayer, { view, seed, stream, railway, options, clock, worldMap, pollInput,
         clockHour, renderer, interiors, terrainMorph, horizon, frameHud, waterLayer, contacts });
       showClock();
@@ -878,7 +580,7 @@ try {
       reachedGround = true;
     }
 
-    const records = [];
+    records.length = 0;
     if (car) {
       // A parked car keeps settling; far away it waits.
       if (!driving && Math.hypot(car.position[0] - view.x, car.position[2] - view.z) < 300) driveCar(moveInput, dt, now / 1000);
@@ -947,7 +649,7 @@ try {
     sounds.setListener(view.x, view.y, view.z, view.yaw);
     if (shooting) playerHud.updateWeaponHud(shooting, armed);
     pollInput.touch.update(driving ? 'drive' : flying ? 'fly' : 'walk', car, now);
-    renderer.setActors(Float32Array.from(records));
+    renderer.setActors(records);
     contacts.vertices = 0;
     if (options.shadows === 'on' && !capture) {
       const nowS = now / 1000;

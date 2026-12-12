@@ -1,5 +1,5 @@
 import { buildingFinishes, DAMAGE_STRIPS, DOOR_HEIGHT, DOOR_WIDTH, SLAB, STOREY_HEIGHT, TOWN_TYPES, WALL } from '../shared/modular-building.js?v=roadside-27';
-import { FACADE_TYPES, SIGN_WORDS, STYLE, SURFACE_BITS, TEXT_ALPHABET, paletteColor } from './prop-record.js?v=native-102-traveler';
+import { FACADE_TYPES, SIGN_WORDS, STYLE, SURFACE_BITS, TEXT_ALPHABET, paletteColor } from './prop-record.js?v=native-103-cleanup';
 
 // WGSL for the box surfaces of buildings and signs. Tables come from the shared building
 // plan, so a change to a window size or a palette reaches both builds.
@@ -93,7 +93,6 @@ const FIRST_TOWN = ${firstTown}u;
 const TYPE_APARTMENTS = ${type('apartments')};
 const TYPE_MOTEL = ${type('motel')};
 const TYPE_WORKS = ${type('works')};
-const TYPE_DINER = ${type('diner')};
 const TYPE_WAREHOUSE = ${type('warehouse')};
 const TYPE_CHURCH = ${type('church')};
 const FINISH_COUNT = ${FINISH_NAMES.length}u;

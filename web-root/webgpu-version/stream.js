@@ -1,7 +1,7 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-102-traveler';
-import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-102-traveler';
-import { RUIN_FLAG } from './prop-meshes.js?v=native-102-traveler';
-import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-102-traveler';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-103-cleanup';
+import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-103-cleanup';
+import { RUIN_FLAG } from './prop-meshes.js?v=native-103-cleanup';
+import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-103-cleanup';
 
 const QUERY_SIZES = [...LOD_TILE_SIZES, ROOT].toSorted((a, b) => a - b);
 
@@ -34,7 +34,7 @@ export class TerrainStream {
     // Open buildings (building-interiors.js) replace their shells' blockers with their parts.
     this.interiors = NO_OPEN;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-102-traveler', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-103-cleanup', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -194,15 +194,17 @@ export class TerrainStream {
     const tile = this.queryTile(x, z);
     if (!tile) return false;
     const props = tile.props;
-    for (let i = 0; i < props.length; i += RECORD_WORDS) {
+    for (let i = tile.ruinStart ?? 0; i < props.length; i += RECORD_WORDS) {
       if (props[i + 7] < RUIN_FLAG) continue;
       if (Math.abs(x - props[i]) < props[i + 4] + WALKER_RADIUS
         && Math.abs(z - props[i + 2]) < props[i + 5] + WALKER_RADIUS) return false;
     }
     const { centres } = this.interiors;
+    if (!tile.blockers.length && !this.interiors.open.length) return true;
     for (const lift of BODY_HEIGHTS) {
       if (pointBlocked(tile.blockers, x, feet + lift, z, WALKER_RADIUS, centres)) return false;
     }
+    if (!this.interiors.open.length) return true;
     for (const building of this.openNear(x, z, x, z, WALKER_RADIUS)) {
       for (const lift of BODY_HEIGHTS) {
         if (pointBlocked(building.blockers, x, feet + lift, z, WALKER_RADIUS)) return false;
@@ -218,10 +220,13 @@ export class TerrainStream {
     if (!tile) return null;
     // Inside a building the terrain does not count: a hillside or a coarse tile can rise
     // above the floor where the foundation is cut into a slope.
+    if (!tile.blockers.length && !this.interiors.open.length) return sampleHeight(tile, x, z);
     const terrain = this.insideBuilding(x, z, tile) ? -Infinity : sampleHeight(tile, x, z);
     let top = Math.max(terrain, supportBelow(tile.blockers, x, z, limit, this.interiors.centres));
-    for (const building of this.openNear(x, z, x, z, 0)) {
-      top = Math.max(top, supportBelow(building.blockers, x, z, limit));
+    if (this.interiors.open.length) {
+      for (const building of this.openNear(x, z, x, z, 0)) {
+        top = Math.max(top, supportBelow(building.blockers, x, z, limit));
+      }
     }
     return top === -Infinity ? sampleHeight(tile, x, z) : top;
   }
@@ -243,12 +248,13 @@ export class TerrainStream {
 
   // Open buildings whose footprint the segment from a to b, grown by `radius`, may touch.
   *openNear(ax, az, bx, bz, radius) {
+    const dx = bx - ax, dz = bz - az;
+    const length2 = dx * dx + dz * dz;
     for (const building of this.interiors.open) {
       const reach = building.radius + radius + 0.5;
-      const dx = bx - ax;
-      const dz = bz - az;
-      const t = Math.max(0, Math.min(1, ((building.x - ax) * dx + (building.z - az) * dz) / (dx * dx + dz * dz || 1)));
-      if (Math.hypot(ax + dx * t - building.x, az + dz * t - building.z) < reach) yield building;
+      const x = building.x - ax, z = building.z - az;
+      const t = length2 ? Math.max(0, Math.min(1, (x * dx + z * dz) / length2)) : 0;
+      if ((dx * t - x) ** 2 + (dz * t - z) ** 2 < reach * reach) yield building;
     }
   }
 
@@ -269,6 +275,7 @@ export class TerrainStream {
         if (tile?.blockers?.length && segmentBlocked(tile.blockers, x0, y0, z0, x1, y1, z1, radius, centres)) return false;
       }
     }
+    if (!this.interiors.open.length) return true;
     for (const building of this.openNear(ax, az, bx, bz, radius)) {
       if (segmentBlocked(building.blockers, ax, ay, az, bx, by, bz, radius)) return false;
     }

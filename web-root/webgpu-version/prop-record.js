@@ -1,4 +1,4 @@
-import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-102-traveler';
+import { ANGLE_STRIDE, PROP } from './prop-meshes.js?v=native-103-cleanup';
 
 // One prop record, as the worker writes it. The renderer appends four words of tile
 // data (see prop-storage.js), so the GPU reads four vec4s per prop:
@@ -116,4 +116,3 @@ export function wrapYaw(yaw) {
 
 export const recordCount = props => props.length / RECORD_WORDS;
 export const recordKind = (props, index) => Math.floor(props[index * RECORD_WORDS + 6] / ANGLE_STRIDE);
-export const recordSurface = (props, index) => props[index * RECORD_WORDS + 8] & ((1 << SURFACE_BITS) - 1);

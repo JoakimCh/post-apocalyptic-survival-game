@@ -1,22 +1,22 @@
-import { blockersInTile } from './collision.js?v=native-102-traveler';
-import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-102-traveler';
-import { railBlockers, railProps } from './rail-models.js?v=native-102-traveler';
-import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-102-traveler';
+import { blockersInTile } from './collision.js?v=native-103-cleanup';
+import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-103-cleanup';
+import { railBlockers, railProps } from './rail-models.js?v=native-103-cleanup';
+import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-103-cleanup';
 import { roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-27';
 import { railwayAt } from '../shared/railway-layout.js?v=roadside-27';
-import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-102-traveler';
-import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-102-traveler';
+import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-103-cleanup';
+import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-103-cleanup';
 import { CHUNK_SIZE, groundColor, terrainAt, randomAt, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-27';
 import { cityLotClearing, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-27';
 import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-27';
 import { PLANT_CELL, PLANT_STRIDE, groundCoverAt, scatterPlants, skeletonsInArea } from '../shared/vegetation-scatter.js?v=roadside-27';
 import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-27';
-import { shadeFoundations, fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-102-traveler';
-import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-102-traveler';
-import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-102-traveler';
+import { shadeFoundations, fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-103-cleanup';
+import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-103-cleanup';
+import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-103-cleanup';
 
 import { furnitureClear } from '../shared/furniture-clearance.js?v=roadside-27';
-import { inRibbonWindow } from './river-ribbon.js?v=native-102-traveler';
+import { inRibbonWindow } from './river-ribbon.js?v=native-103-cleanup';
 
 let seed;
 let ribbon;
@@ -199,6 +199,8 @@ function treeRecords(props) {
 function detail(tile, output) {
   const { x, z, size } = tile;
   vegetation(tile, output);
+  // Only the gallery ruins appended below need foot collision tests.
+  const ruinStart = output.length;
   // Ruined blocks use the actual settlement positions. Scatter is fixed in world space so a
   // refinement never duplicates the buildings from its parent.
   for (const city of settlements) {
@@ -219,7 +221,7 @@ function detail(tile, output) {
       }
     }
   }
-  return Float32Array.from(output);
+  return { props: Float32Array.from(output), ruinStart };
 }
 
 function build(t, started = performance.now()) {
@@ -301,7 +303,7 @@ function build(t, started = performance.now()) {
       (col, row) => sampled[row * STRIDE + col] !== undefined);
   }
   const sites = siteContent({ x, z, size }, pixels, material);
-  const props = detail({ x, z, size, heights }, sites.props);
+  const { props, ruinStart } = detail({ x, z, size, heights }, sites.props);
   // The tall trees again on their own, for drawing far beyond the object distance.
   const farTrees = treeRecords(props);
   const blockers = Float32Array.from(sites.blockers);
@@ -317,7 +319,7 @@ function build(t, started = performance.now()) {
       atlas[dst + 2] = packSlopeNormal(heights, col, row, stepWorld);
     }
   }
-  self.postMessage({ type: 'tile', ...t, buildMs: performance.now() - started, low, high, buffer, props, farTrees, blockers, footprints, material, atlas },
+  self.postMessage({ type: 'tile', ...t, buildMs: performance.now() - started, low, high, buffer, props, ruinStart, farTrees, blockers, footprints, material, atlas },
     [buffer, props.buffer, farTrees.buffer, blockers.buffer, footprints.buffer, material.buffer, atlas.buffer]);
 }
 

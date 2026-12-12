@@ -111,7 +111,7 @@ cache tag rotation across all three entry points to reduce release mistakes.
 
 [WebGPU module cleanup](work-log/2026-12-12-08-42.md) implements the main loop
 and shader separation proposed above. Joakim deferred all testing. Compare
-against d9c2c22 when testing resumes. Cache tag automation remains separate.
+against d9c2c22 when testing resumes. Cache tag automation landed in the [native 103 cleanup](work-log/2026-12-12-16-25.md).
 
 ## 14. Native 99 · Touch shortcuts
 

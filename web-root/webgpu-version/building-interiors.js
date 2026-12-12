@@ -1,6 +1,6 @@
-import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-102-traveler';
-import { OPEN_PROP_LIMIT, OPEN_RECORDS_EACH } from './prop-meshes.js?v=native-102-traveler';
-import { distanceToTile } from './tiles.js?v=native-102-traveler';
+import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-103-cleanup';
+import { OPEN_PROP_LIMIT, OPEN_RECORDS_EACH } from './prop-meshes.js?v=native-103-cleanup';
+import { distanceToTile } from './tiles.js?v=native-103-cleanup';
 
 // Which buildings are open: drawn and collided as the shared plan's walls, floors, stairs and
 // furniture instead of one facade box. A building opens when the camera comes within
@@ -48,13 +48,14 @@ export const buildingId = (x, z) => `${x.toFixed(2)}/${z.toFixed(2)}`;
 export class BuildingInteriors {
   constructor(seed, onFailure, buildings = true) {
     this.models = new Map();
+    this.lastSelection = {};
     this.open = [];
     this.openIds = new Set();
     // Centres of the open buildings, x and z, for collision and for the renderer.
     this.centres = new Float64Array(0);
     this.version = 0;
     if (!buildings) return;
-    this.worker = new Worker(new URL('./world-worker.js?v=native-102-traveler', import.meta.url), { type: 'module' });
+    this.worker = new Worker(new URL('./world-worker.js?v=native-103-cleanup', import.meta.url), { type: 'module' });
     this.worker.onmessage = ({ data }) => {
       if (data.type !== 'building') {
         if (data.type === 'error') onFailure(`Building model failed: ${data.message}`);
@@ -62,6 +63,7 @@ export class BuildingInteriors {
       }
       const model = this.models.get(data.id);
       if (!model) return;
+      this.lastSelection.tiles = null;
       Object.assign(model, { props: data.props, blockers: data.blockers, ready: true });
     };
     this.worker.onerror = event => onFailure(event.message || 'The building worker stopped.');
@@ -74,6 +76,17 @@ export class BuildingInteriors {
   update(view, tiles, { count, reach } = OPEN_DEFAULTS) {
     if (!this.worker) return false;
     const limit = Math.max(0, Math.min(MAX_OPEN, count));
+    // Shown tiles are immutable for the lifetime of a terrain plan.
+    // Looking around in place changes neither building distance nor rank.
+    const last = this.lastSelection;
+    if (tiles === last.tiles && view.x === last.x && view.y === last.y && view.z === last.z
+      && limit === last.limit && reach === last.reach) return false;
+    last.x = view.x;
+    last.y = view.y;
+    last.z = view.z;
+    last.limit = limit;
+    last.reach = reach;
+    last.tiles = tiles;
     const wanted = limit ? chooseOpen(view, tiles, this.openIds, limit, reach) : [];
     this.cacheLimit = Math.max(16, limit * CACHE_MODELS);
     let records = 0;
@@ -98,6 +111,8 @@ export class BuildingInteriors {
     open.sort((a, b) => (a.id < b.id ? -1 : 1));
     const changed = open.length !== this.open.length || open.some((model, i) => model !== this.open[i]);
     if (!changed) return false;
+    // Re-evaluate once with the new hysteresis set.
+    last.tiles = null;
     this.open = open;
     this.openIds = new Set(open.map(model => model.id));
     this.centres = Float64Array.from(open.flatMap(model => [model.x, model.z]));

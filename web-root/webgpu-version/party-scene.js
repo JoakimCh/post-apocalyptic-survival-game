@@ -1,8 +1,8 @@
-import { startParty } from './party-session.js?v=native-102-traveler';
-import { survivorRecords, dogRecords } from './figures.js?v=native-102-traveler';
-import { carRecords } from './car-model.js?v=native-102-traveler';
-import { EYE_HEIGHT } from './movement.js?v=native-102-traveler';
-import { FOCAL, cameraBasis } from './camera.js?v=native-102-traveler';
+import { startParty } from './party-session.js?v=native-103-cleanup';
+import { survivorRecords, dogRecords } from './figures.js?v=native-103-cleanup';
+import { carRecords } from './car-model.js?v=native-103-cleanup';
+import { EYE_HEIGHT } from './movement.js?v=native-103-cleanup';
+import { FOCAL, cameraBasis, shortestTurn } from './camera.js?v=native-103-cleanup';
 
 const $ = id => document.getElementById(id);
 
@@ -13,7 +13,7 @@ function displayPose(last, p, blend) {
   const out = { ...p };
   for (const k of ['x', 'y', 'z', 'pitch', 'phase']) out[k] = last[k] + (p[k] - last[k]) * blend;
   const turn = p.yaw - last.yaw;
-  out.yaw = last.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * blend;
+  out.yaw = last.yaw + shortestTurn(turn) * blend;
   if (p.driving) {
     const position = [...p.car.position];
     position[0] += out.x - p.x;
@@ -62,7 +62,9 @@ export async function partyScene(menu, context) {
   const { view, stream, options, worldMap, pollInput, clockHour, renderer, interiors,
     terrainMorph, horizon, frameHud, waterLayer, contacts } = context;
   const session = await startParty(menu, context);
-  let driving = false, requestCar = false, previous = new Map();
+  let driving = false, requestCar = false;
+  let previous = [];
+  const records = [];
   function toggleCar() {
     requestCar = true;
     $('menu').open = false;
@@ -89,11 +91,14 @@ export async function partyScene(menu, context) {
     requestCar = false;
     options.hour = clockHour(now);
     const state = session.update(now, dt, blocked ? { handbrake: true } : input);
-    const blend = menu.hosting ? 1 : 1 - Math.exp(-dt * 24);
-    const players = menu.hosting ? state?.players ?? [] :
-      state?.players.map(p => displayPose(previous.get(p.id), p, blend)) ?? [];
-    previous = new Map(players.map(p => [p.id, p]));
-    const me = previous.get(session.id);
+    let players = state?.players ?? [];
+    if (!menu.hosting) {
+      const blend = 1 - Math.exp(-dt * 24);
+      // The party is capped at four. Keep the previous display array itself.
+      players = players.map(p => displayPose(previous.find(last => last.id === p.id), p, blend));
+      previous = players;
+    }
+    const me = players.find(p => p.id === session.id);
     if (me) camera(view, me, stream);
     if (driving !== !!me?.driving) {
       driving = !!me?.driving;
@@ -106,7 +111,8 @@ export async function partyScene(menu, context) {
     const plan = stream.update(look, options.distance, options.lodDistances, true, 'nearby');
     interiors.update(view, plan.shown, { count: options.openBuildings, reach: options.openDistance });
     const transitions = terrainMorph.update(plan, now / 1000, options.lodSmooth === 'on');
-    const records = [], time = now / 1000;
+    records.length = 0;
+    const time = now / 1000;
     contacts.vertices = 0;
     for (const p of players) {
       if (p.car) carRecords(records, p.car, { paint: p.profile.paint, coat: p.profile.coat, passenger: p.driving, time });
@@ -116,7 +122,7 @@ export async function partyScene(menu, context) {
         if (options.shadows === 'on') contacts.add(stream, p.x, p.y - EYE_HEIGHT, p.z, p.yaw, 0.53, 0.46, time);
       }
     }
-    renderer.setActors(Float32Array.from(records));
+    renderer.setActors(records);
     renderer.setContacts(contacts);
     showNames(players, session.id, view);
     worldMap?.update(now);

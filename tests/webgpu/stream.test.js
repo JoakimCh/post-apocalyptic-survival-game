@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { BuildingInteriors } from '../../web-root/webgpu-version/building-interiors.js';
+import { pushBlocker } from '../../web-root/webgpu-version/collision.js';
+import { PROP, RUIN_FLAG } from '../../web-root/webgpu-version/prop-meshes.js';
+import { pushPlant } from '../../web-root/webgpu-version/prop-record.js';
 import { TerrainStream } from '../../web-root/webgpu-version/stream.js';
 import { children, roots, ROOT, STRIDE, terrainLodDistances, tile } from '../../web-root/webgpu-version/tiles.js';
 
@@ -102,4 +106,51 @@ test('uploaded tile drops staging arrays but keeps heights for collision', () =>
   assert.equal(cached.atlas, undefined);
   assert.equal(cached.material, undefined);
   assert.equal(stream.heightAt(t.x + 1, t.z + 1), 35);
+});
+
+test('walking skips scenery before the ruin range and respects open interior blockers', () => {
+  const stream = new TerrainStream({}, 1, assert.fail, 0);
+  const patch = tile(0, 0, 64);
+  const props = [];
+  pushPlant(props, 10, 0, 10, 5, 3, 3, PROP.TREE, 0, 0);
+  const ruinStart = props.length;
+  pushPlant(props, 20, 0, 20, 5, 3, 3, PROP.RUIN, 0, RUIN_FLAG);
+  stream.available.set(patch.key, { ...patch, props, ruinStart, blockers: [], heights: new Float32Array(STRIDE * STRIDE * 2) });
+  assert.equal(stream.bodyClear(10, 10, 0), true);
+  assert.equal(stream.bodyClear(20, 20, 0), false);
+  assert.equal(stream.supportAt(10, 10, 3), 0);
+  const blockers = [];
+  pushBlocker(blockers, 10, 0, 10, 2, 1, 1, 0);
+  stream.interiors = { open: [{ x: 10, z: 10, radius: 3, blockers }], centres: new Float64Array(0) };
+  assert.equal(stream.bodyClear(10, 10, 0), false);
+  assert.equal(stream.supportAt(10, 10, 3), 2);
+  assert.equal(stream.pathClear(6, 1, 10, 14, 1, 10), false);
+});
+
+test('stationary interior selection invalidates on worker results, plan, height and settings', t => {
+  const original = globalThis.Worker;
+  globalThis.Worker = class {
+    postMessage(message) { this.sent = message; }
+  };
+  t.after(() => { globalThis.Worker = original; });
+  const interiors = new BuildingInteriors(1, assert.fail);
+  const view = { x: 30, y: 2, z: 30 };
+  const tiles = [{ ...tile(0, 0, 64), footprints: [30, 30, 5, 10] }];
+  assert.equal(interiors.update(view, tiles), false);
+  assert.equal(interiors.update(view, tiles), false);
+  const { id } = interiors.worker.sent;
+  interiors.worker.onmessage({ data: { type: 'building', id, props: [], blockers: [] } });
+  assert.equal(interiors.update(view, tiles), true);
+  assert.equal(interiors.open.length, 1);
+  assert.equal(interiors.update(view, tiles), false);
+  assert.equal(interiors.update(view, tiles, { count: 0, reach: 18 }), true);
+  assert.equal(interiors.update(view, tiles), true);
+  interiors.update(view, tiles);
+  view.y = 100;
+  assert.equal(interiors.update(view, tiles), true);
+  view.y = 2;
+  assert.equal(interiors.update(view, tiles), true);
+  interiors.update(view, tiles);
+  assert.equal(interiors.update(view, []), true);
+  assert.equal(interiors.open.length, 0);
 });
