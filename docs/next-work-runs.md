@@ -121,6 +121,8 @@ the deferred native-98 review.
 
 ## 15. Native 101 · Two-device multiplayer
 
+See the [independent exploration plan](multiplayer-plan.md) for the Nearby baseline measurements and the proposed Free Roam rollout.
+
 [Multiplayer preview](work-log/2026-12-12-13-14.md) follows the native-100
 touch fix. Verify real WebRTC and reload behavior on two devices before
 expanding the set of replicated systems. Keep deferred solo checks separate.

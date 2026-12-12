@@ -4,6 +4,8 @@
 
 ## Multiplayer preview
 
+The [multiplayer plan](../../docs/multiplayer-plan.md) explains the current range limit and a proposed Free Roam mode.
+
 Choose **Explore → Multiplayer**, set a nickname, outfit and car, then Host.
 Share the code or use Copy invite or Show QR. A phone camera opens the join
 screen. Guests select their own profile and press Join. The host sees
