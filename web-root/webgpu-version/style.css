@@ -102,11 +102,6 @@ textarea { width: 100%; height: min(54vh, 430px); background: #111816; color: in
 #minimap-open { padding: 0; display: block; width: 140px; aspect-ratio: 1; overflow: hidden; border: 2px solid #a99b77; border-radius: 50%; background: transparent; box-shadow: 0 2px 8px #080b09a3; pointer-events: auto; touch-action: manipulation; }
 #minimap-canvas { opacity: var(--hud-alpha); display: block; width: 100%; height: 100%; }
 #map-waypoint { max-width: 100%; padding: 4px 7px; color: #ffd28b; background: var(--hud-panel); border-radius: 4px; font: 600 12px/1.2 system-ui; text-align: center; }
-/* Touch screens: bottom right, above the altitude and car buttons. */
-@media (pointer: coarse) {
-  #navigation-hud { left: auto; right: 12px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 64px); width: 120px; }
-  #minimap-open { width: 108px; }
-}
 @media (max-width: 680px) {
   #map-dialog { width: calc(100vw - 12px); height: calc(100dvh - 12px); }
   .map-controls { gap: 5px; padding: 7px 8px; }
@@ -154,7 +149,6 @@ header { z-index: 2; }
 #crosshair { position: fixed; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid #f2ecd8cc; border-radius: 50%; box-shadow: 0 0 2px #000a; pointer-events: none; }
 /* Keeps its place while the gun is out, so nothing moves under a finger. */
 #fire-touch.reserved { visibility: hidden; }
-#aim-touch[aria-pressed="true"] { background: rgb(107 90 45 / var(--hud-alpha)); }
 #action-hint { position: fixed; left: 50%; bottom: 22%; transform: translateX(-50%); padding: 6px 12px; border-radius: 6px; background: var(--hud-panel); border: 1px solid #89927b9c; font-weight: 600; pointer-events: none; }
 
 /* Keep text opaque against bright terrain, even at low panel opacity. */
@@ -170,8 +164,31 @@ body.touch #touch {
   --ink: #fff3d8; --gold: #f8bf60;
 }
 body.touch:not(.stats) #hud, body.touch #build { display: none; }
-body.touch #navigation-hud { top: 12px; bottom: auto; left: auto; right: 62px; width: 90px; }
-body.touch #minimap-open { width: min(88px, 19dvh); }
+/* Keep the shortcut row under the map even while the thumb layout is mirrored.
+   The row lives in #touch so pad mode hides it without hiding navigation. */
+body.touch {
+  --map-top: 12px;
+  --map-right: max(62px, env(safe-area-inset-right));
+  --map-size: min(88px, 19dvh);
+  --shortcut-height: 44px;
+}
+body.touch #navigation-hud {
+  top: var(--map-top); bottom: auto; left: auto; right: var(--map-right); width: 90px;
+}
+body.touch #minimap-open { width: var(--map-size); }
+body.touch:not(.pad-active) #map-waypoint { margin-top: calc(var(--shortcut-height) + 7px); }
+#map-actions {
+  position: absolute; display: flex; gap: 6px;
+  top: calc(var(--map-top) + var(--map-size) + 6px);
+  right: max(8px, var(--map-right) - 14px);
+}
+#touch #map-actions button { height: var(--shortcut-height); min-width: 54px; padding: 0 8px; }
+@media (max-width: 690px) and (orientation: portrait) {
+  body.touch { --map-top: 64px; --map-right: max(10px, env(safe-area-inset-right)); }
+}
+@media (max-width: 480px) and (orientation: landscape) {
+  body.touch { --map-right: 8px; --map-top: 58px; --map-size: min(56px, 15dvh); }
+}
 body.touch :is(#health-status,#weapon-status) { right: 168px; top: 12px; font-size: 12px; }
 body.touch #health-status { top: 48px; }
 body.touch #action-hint { bottom: 33%; font-size: .85rem; }
@@ -198,12 +215,28 @@ body.pad-active #touch { display: none; }
 #touch .arrows button { font-size: 38px; width: calc(var(--unit) * 1.32); height: calc(var(--unit) * 1.32); }
 #actions { position: absolute; bottom: var(--bottom); right: max(18px, env(safe-area-inset-right)); display: grid; justify-items: end; gap: 9px; }
 #actions > div { display: flex; gap: 8px; align-items: end; }
+#touch #actions .utilities:not(:has(> button:not([hidden]))) { display: none; }
+#touch #gun-touch { min-width: max(70px, var(--unit)); }
+#touch #gun-touch::before { content: '⌃'; font-size: 15px; line-height: .75; color: var(--gold); }
+/* Let a captured drag cross other controls without activating them. */
+#touch:has(#gun-touch[aria-expanded=true]) { z-index: 3; }
+#touch:has(#gun-touch[aria-expanded=true]) :is(.utilities, #map-actions) { visibility: hidden; }
+#weapon-choices {
+  position: fixed; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  gap: 5px; padding: 5px; border-radius: 22px; background: #101718cc;
+  font: 700 12px/1 system-ui; color: var(--ink); pointer-events: none;
+}
+#weapon-choices span {
+  display: grid; place-items: center; min-width: min(76px, 27vw); height: max(48px, var(--unit));
+  border: 1px solid #f2e3bd85; border-radius: 18px;
+}
+#weapon-choices .selected { color: #201d14; background: var(--gold); border-color: #fff3b7; }
 #touch .utilities button { height: max(44px, var(--unit) * .84); }
 #touch #drive, #touch #search-touch { color: #ffdb94; border-color: var(--gold); }
 #touch #leap { height: calc(1.36 * var(--unit)); width: calc(1.36 * var(--unit)); }
 #touch :is(#rise,#sink) { font-size: 24px; }
 #touch:not([data-mode=walk]) .walk-control, #touch:not([data-mode=fly]) .flight-control,
-#touch:not([data-mode=drive]) .pedals, #touch:has(#search-touch:not([hidden])) #drive { display: none; }
+#touch:not([data-mode=drive]) .pedals { display: none; }
 #touch[data-mode=drive][data-steering=buttons] #stick { display: none; }
 #touch[data-mode=drive][data-steering=buttons] .arrows { display: flex; }
 #touch .pedals button:not(#handbrake) { border-radius: 16px; width: calc(1.32 * var(--unit)); height: calc(1.7 * var(--unit)); gap: 9px; }
@@ -229,7 +262,6 @@ body.pad-active #touch { display: none; }
 @media (max-width: 690px) {
   #touch button { font-size: 11px; padding: 0 6px; }
   #touch #stick, #touch #run-lock { left: 10px; }
-  body.touch #navigation-hud { top: 64px; right: 10px; }
   body.touch :is(#health-status,#weapon-status) { left: 12px; right: auto; top: 70px; }
   body.touch #health-status { top: 105px; }
 }
@@ -252,7 +284,7 @@ body.touch.stats #hud { max-width: calc(100% - 270px); font-size: 11px; }
   body.touch .tabs button { flex: 1; padding-inline: 3px; font-size: 12px; }
   body.touch.stats #hud { position: fixed; left: 12px; top: 68px; max-width: 55vw; }
 }
-/* Reserve a real row for the handbrake so the utilities follow its actual height. */
+/* Reserve a full row above the pedals for the handbrake. */
 @media (max-width: 540px) {
   #touch[data-mode=drive] #actions .pedals { display: grid; grid-template-columns: auto auto; }
   #touch .pedals #handbrake { grid-column: 1 / -1; justify-self: end; height: max(44px, var(--unit)); }

@@ -112,3 +112,9 @@ cache tag rotation across all three entry points to reduce release mistakes.
 [WebGPU module cleanup](work-log/2026-12-12-08-42.md) implements the main loop
 and shader separation proposed above. Joakim deferred all testing. Compare
 against d9c2c22 when testing resumes. Cache tag automation remains separate.
+
+## 14. Native 99 · Touch shortcuts
+
+[Map shortcuts and touch selection](work-log/2026-12-12-08-56.md) replace
+the touch Gun/Aim layout from the earlier run. Include these changes in
+the deferred native-98 review.

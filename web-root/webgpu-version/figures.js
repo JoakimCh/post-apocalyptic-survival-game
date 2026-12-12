@@ -1,5 +1,5 @@
-import { FORM } from './actor-meshes.js?v=native-98-modules';
-import { pushBox, wrapYaw } from './prop-record.js?v=native-98-modules';
+import { FORM } from './actor-meshes.js?v=native-99-shortcuts';
+import { pushBox, wrapYaw } from './prop-record.js?v=native-99-shortcuts';
 
 // Rigid joints in model space. Forward is -z. Each pose is uploaded in one batch.
 

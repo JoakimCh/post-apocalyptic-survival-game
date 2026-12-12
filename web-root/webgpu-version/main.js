@@ -1,34 +1,34 @@
-import { createPlayerHud } from './player-hud.js?v=native-98-modules';
-import { createBenchmarks } from './benchmarks.js?v=native-98-modules';
-import { createStreamFocus } from './stream-focus.js?v=native-98-modules';
-import { carYaw, stepCar, followCar } from './driving.js?v=native-98-modules';
-import { createFrameHud } from './frame-hud.js?v=native-98-modules';
-import { Wildlife } from './wildlife.js?v=native-98-modules';
-import { WaterLayer } from './water.js?v=native-98-modules';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-98-modules';
-import { loadWorldPlan } from './railway.js?v=native-98-modules';
+import { createPlayerHud } from './player-hud.js?v=native-99-shortcuts';
+import { createBenchmarks } from './benchmarks.js?v=native-99-shortcuts';
+import { createStreamFocus } from './stream-focus.js?v=native-99-shortcuts';
+import { carYaw, stepCar, followCar } from './driving.js?v=native-99-shortcuts';
+import { createFrameHud } from './frame-hud.js?v=native-99-shortcuts';
+import { Wildlife } from './wildlife.js?v=native-99-shortcuts';
+import { WaterLayer } from './water.js?v=native-99-shortcuts';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-99-shortcuts';
+import { loadWorldPlan } from './railway.js?v=native-99-shortcuts';
 import { createCar } from '../shared/car-physics.js?v=roadside-27';
-import { createCarWorld } from './car-world.js?v=native-98-modules';
-import { carRecords, rotate, RIDE } from './car-model.js?v=native-98-modules';
-import { createCarEffects, GroundContacts } from './car-effects.js?v=native-98-modules';
+import { createCarWorld } from './car-world.js?v=native-99-shortcuts';
+import { carRecords, rotate, RIDE } from './car-model.js?v=native-99-shortcuts';
+import { createCarEffects, GroundContacts } from './car-effects.js?v=native-99-shortcuts';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-27';
-import { dogRecords, survivorRecords } from './figures.js?v=native-98-modules';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-98-modules';
-import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-98-modules';
-import { TerrainMorph } from './terrain-morph.js?v=native-98-modules';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-98-modules';
-import { createRenderer } from './renderer.js?v=native-98-modules';
-import { cameraBasis, FOCAL } from './camera.js?v=native-98-modules';
-import { TerrainStream } from './stream.js?v=native-98-modules';
-import { HorizonStream } from './horizon.js?v=native-98-modules';
-import { setupInput } from './input.js?v=native-98-modules';
-import { BuildingInteriors } from './building-interiors.js?v=native-98-modules';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-98-modules';
+import { dogRecords, survivorRecords } from './figures.js?v=native-99-shortcuts';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-99-shortcuts';
+import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-99-shortcuts';
+import { TerrainMorph } from './terrain-morph.js?v=native-99-shortcuts';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-99-shortcuts';
+import { createRenderer } from './renderer.js?v=native-99-shortcuts';
+import { cameraBasis, FOCAL } from './camera.js?v=native-99-shortcuts';
+import { TerrainStream } from './stream.js?v=native-99-shortcuts';
+import { HorizonStream } from './horizon.js?v=native-99-shortcuts';
+import { setupInput } from './input.js?v=native-99-shortcuts';
+import { BuildingInteriors } from './building-interiors.js?v=native-99-shortcuts';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-99-shortcuts';
 import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-27';
 import { createWorldMap } from '../shared/world-map.js?v=roadside-27';
-import { createGear } from './gear.js?v=native-98-modules';
-import { createShooting } from './shooting.js?v=native-98-modules';
-import { createSurvival } from './survival.js?v=native-98-modules';
+import { createGear } from './gear.js?v=native-99-shortcuts';
+import { createShooting } from './shooting.js?v=native-99-shortcuts';
+import { createSurvival } from './survival.js?v=native-99-shortcuts';
 import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-27';
 import { visibleGear } from '../shared/inventory.js?v=roadside-27';
 import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-27';
@@ -610,7 +610,7 @@ try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-98-modules', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-99-shortcuts', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -651,20 +651,25 @@ try {
     $('gear-touch').addEventListener('click', () => gear.show());
     $('search-touch').addEventListener('click', () => { searchNote = gear.search(); });
     shooting = createShooting({ seed, inventory: () => gear.inventory, stream, sounds, effects: carEffects, hint: flashNote });
-    const tap = (id, action) => $(id).addEventListener('pointerdown', event => {
-      event.preventDefault();
-      sounds.unlock();
-      if (!flying && !driving) action();
-      else flashNote(driving ? 'Get out of the car first' : 'Land first');
-    });
     survival = createSurvival({ seed, world: worldPlan.world, stream, gear, sounds, effects: carEffects, hint: flashNote });
     shooting.targets = survival;
     // For the developer console and test scripts (the original has wastelandDebug).
     globalThis.nativeDebug = Object.assign(globalThis.nativeDebug ?? {}, { survival, shooting, view });
     $('heal-touch').addEventListener('click', () => healRequested = true);
-    tap('gun-touch', () => shooting.draw(null));
-    tap('aim-touch', () => shooting.toggleAim());
-    tap('fire-touch', () => shooting.requestFire());
+    const selectTouch = kind => {
+      if (!flying && !driving && !gear.open && !worldMap.open && !survival.knockedOut && !survival.treating) {
+        shooting.selectTouch(kind);
+      }
+    };
+    pollInput.touch.bindWeaponPicker({
+      choices: shooting.touchChoices,
+      choose: selectTouch,
+      cycle: () => selectTouch(),
+    });
+    $('fire-touch').addEventListener('pointerdown', event => {
+      event.preventDefault();
+      if (!flying && !driving) shooting.requestFire();
+    });
   }
   carContext = { stream, railway };
   const interiors = new BuildingInteriors(seed, setError, buildingsShown);

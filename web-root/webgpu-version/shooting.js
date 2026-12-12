@@ -1,8 +1,8 @@
 import { createWeapons, WEAPONS } from '../shared/weapons.js?v=roadside-27';
-import { saveInventory } from '../shared/inventory.js?v=roadside-27';
+import { ITEMS, saveInventory } from '../shared/inventory.js?v=roadside-27';
 
-// His guns in the native build, as in the original: 1 and 2 (or the touch Gun button, or RB)
-// draw the pistol or rifle, the right mouse button (touch Aim, LT) raises it, a click (Fire, RT)
+// His guns in the native build, as in the original: 1 and 2 (or RB)
+// draw the pistol or rifle, the right mouse button (or LT) raises it, a click (Fire, RT)
 // shoots and R (LB) reloads. The gun logic is the original's (shared/weapons.js) over the gear
 // (gear.js); a shot is a ray from the middle of the view against the terrain and the
 // structures, ending in a puff of dirt and the original's sounds (shared/sound-effects.js).
@@ -43,6 +43,8 @@ export function castShot(stream, ox, oy, oz, dx, dy, dz, range) {
 // direction, range) and shoot(hit, kind, direction, at).
 export function createShooting({ seed, inventory, stream, sounds, effects, hint, targets = null }) {
   const weapons = createWeapons(inventory);
+  const slots = Object.keys(WEAPONS).slice(0, 3);
+  const carried = () => slots.filter(kind => inventory().body[kind]);
   let aimToggled = false;
   let fireRequested = false;
 
@@ -118,10 +120,28 @@ export function createShooting({ seed, inventory, stream, sounds, effects, hint,
     get aimToggled() { return aimToggled; },
     set targets(value) { targets = value; },
     setAimToggle(on) { aimToggled = on && !!weapons.drawn; },
-    // The touch Aim button: aims, or reloads an empty gun.
-    toggleAim() {
-      if (!aimToggled && empty()) reload();
-      else aimToggled = !aimToggled && !!weapons.drawn;
+    // Touch selection enters aim immediately. Keep keyboard and pad
+    // selection independent of the touch toggle.
+    touchChoices() {
+      const items = carried().filter(kind => kind !== weapons.drawn)
+        .map(kind => ({ value: kind, label: ITEMS[kind].name }));
+      if (weapons.drawn) items.push({ value: null, label: 'Holster' });
+      if (!items.length) hint('No weapon equipped');
+      return items;
+    },
+    selectTouch(kind) {
+      if (kind === undefined) {
+        const order = carried();
+        if (!order.length && !weapons.drawn) return hint('No weapon equipped');
+        kind = order[order.indexOf(weapons.drawn) + 1] ?? null;
+      }
+      if (kind === null) {
+        weapons.holster();
+        aimToggled = false;
+      } else {
+        if (weapons.drawn !== kind) draw(kind);
+        aimToggled = weapons.drawn === kind;
+      }
     },
     // The touch Fire button: shoots, or reloads an empty gun.
     requestFire() {

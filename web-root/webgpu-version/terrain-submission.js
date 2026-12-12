@@ -1,4 +1,4 @@
-import { MAX_TILES, terrainEdgeFinder } from './tiles.js?v=native-98-modules';
+import { MAX_TILES, terrainEdgeFinder } from './tiles.js?v=native-99-shortcuts';
 
 export const TERRAIN_INSTANCE_WORDS = 12;
 const dot = (x, y, z, axis) => x * axis[0] + y * axis[1] + z * axis[2];

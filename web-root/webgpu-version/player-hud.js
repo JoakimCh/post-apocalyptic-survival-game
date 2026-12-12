@@ -1,3 +1,5 @@
+import { ITEMS } from '../shared/inventory.js?v=roadside-27';
+
 // Keep presentation state and the delayed blackout transition out of the simulation.
 export function createPlayerHud() {
   const healthStatus = document.getElementById('health-status');
@@ -5,7 +7,6 @@ export function createPlayerHud() {
   const flash = document.getElementById('hit-flash');
   const blackout = document.getElementById('blackout');
   const weaponStatus = document.getElementById('weapon-status');
-  const aimButton = document.getElementById('aim-touch');
   const gunButton = document.getElementById('gun-touch');
   const crosshair = document.getElementById('crosshair');
   const fireButton = document.getElementById('fire-touch');
@@ -36,7 +37,7 @@ export function createPlayerHud() {
     }
   }
 
-  // The gun's HUD line, the crosshair while aiming, and the touch Gun, Aim and Fire buttons.
+  // The gun's HUD line, the crosshair while aiming, and the touch selector and action button.
   let weaponText = null;
   function updateWeaponHud(shooting, armed) {
     const kind = armed ? shooting.weapons.drawn : null;
@@ -45,21 +46,15 @@ export function createPlayerHud() {
       weaponText = text;
       weaponStatus.textContent = text;
       weaponStatus.hidden = !text;
-      aimButton.hidden = !kind;
-      gunButton.textContent = kind === 'pistol' ? 'Pistol' : kind === 'rifle' ? 'Rifle' : 'Gun';
+      gunButton.textContent = kind ? ITEMS[kind].name : 'Weapon';
     }
     const hideCrosshair = !(kind && shooting.weapons.state.aim > 0.6);
     if (crosshair.hidden !== hideCrosshair) crosshair.hidden = hideCrosshair;
-    const toggled = String(shooting.aimToggled);
-    if (aimButton.getAttribute('aria-pressed') !== toggled) aimButton.setAttribute('aria-pressed', toggled);
     const empty = shooting.empty();
-    // The buttons on the right stay put: Gun last, Fire's place kept while a gun is out.
     if (fireButton.hidden !== !kind) fireButton.hidden = !kind;
     fireButton.classList.toggle('reserved', !shooting.aimToggled);
     const fireLabel = empty ? 'Reload' : 'Fire';
     if (fireButton.textContent !== fireLabel) fireButton.textContent = fireLabel;
-    const aimLabel = empty && !shooting.aimToggled ? 'Reload' : 'Aim';
-    if (aimButton.textContent !== aimLabel) aimButton.textContent = aimLabel;
   }
 
   return { updateHealthHud, updateWeaponHud };

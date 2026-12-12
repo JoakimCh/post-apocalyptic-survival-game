@@ -1,3 +1,4 @@
+import { setupTouchPicker } from './touch-picker.js?v=native-99-shortcuts';
 import { IDLE_RPM, REDLINE_RPM } from '../shared/drivetrain.js?v=roadside-27';
 
 export function axes(dx, dy, radius, driving) {
@@ -14,6 +15,7 @@ export function setupTouch() {
   const held = new Map();
   let drag, mode, jump = false, sprint = false, x = 0, z = 0, auto = false, crouch = false;
   let nextGauge = 0;
+  let cancelPicker;
   const touch = matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0;
   document.body.classList.toggle('touch', touch);
   const setAuto = value => {
@@ -34,6 +36,7 @@ export function setupTouch() {
     stick.classList.remove('sprinting');
   };
   const reset = () => {
+    cancelPicker?.();
     if (drag) release();
     jump = false;
     for (const id of held.keys()) $(id).classList.remove('pressed');
@@ -116,6 +119,11 @@ export function setupTouch() {
   const down = id => Number(held.has(id));
   return {
     reset,
+    bindWeaponPicker(actions) {
+      const button = $('gun-touch');
+      cancelPicker = setupTouchPicker(button, $('weapon-choices'), actions);
+      button.hidden = false;
+    },
     read(pad) {
       if (touch && !document.body.classList.contains('pad-active') &&
           (pad.moveX || pad.moveZ || pad.lookX || pad.lookY || pad.drive || pad.interact || pad.summon)) {

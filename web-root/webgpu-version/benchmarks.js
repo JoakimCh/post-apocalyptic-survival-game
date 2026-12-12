@@ -1,11 +1,11 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-98-modules';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-98-modules';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-98-modules';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-98-modules';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-99-shortcuts';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-99-shortcuts';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-99-shortcuts';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-99-shortcuts';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-27';
-import { gpuTimingReport } from './gpu-fence.js?v=native-98-modules';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-98-modules';
-import { cameraBasis, FOCAL } from './camera.js?v=native-98-modules';
+import { gpuTimingReport } from './gpu-fence.js?v=native-99-shortcuts';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-99-shortcuts';
+import { cameraBasis, FOCAL } from './camera.js?v=native-99-shortcuts';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
