@@ -4,6 +4,7 @@
 //   node tools/capture.mjs [--builds working,main,<git ref>...] [--views shop,street-west|all]
 //     [--out captures/<time>] [--wait 20] [--size 1072x456] [--suite still,city-street]
 //     [--device headless|tablet|brave] [--cdp 9224] [--profile] [--cpu-profile 10] [--ui] [--cast]
+//   --views none --suite still --sweep 'scale=0.825,surface=sketch': vary one setting at a time.
 //   --profile: frame trace in suites. --cpu-profile: after each view settles, record the main
 //   thread with the browser's CPU profiler for that many seconds (tools/cpu-profile.mjs): a
 //   .cpuprofile per view for DevTools, and time by area, file and function in the log and
@@ -36,6 +37,7 @@
 // frame rates only to see that a run completed, never as performance numbers.
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
+import { summarizeCase } from '../web-root/webgpu-version/benchmark-suite.js';
 import { loadPlaywright } from './load-playwright.mjs';
 import { existsSync, mkdirSync, readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
@@ -49,8 +51,10 @@ const size = (args.size ?? '1072x456').split('x').map(Number);
 const waitSeconds = Number(args.wait ?? 20);
 const out = resolve(args.out ?? join('captures', new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)));
 const presets = JSON.parse(readFileSync(join(repo, 'tools/capture-views.json'), 'utf8'));
-const views = selectViews(args.views ?? 'all');
+const views = args.views === 'none' ? [] : selectViews(args.views ?? 'all');
 const suite = args.suite;
+if (args.sweep && suite !== 'still') throw Error('--sweep requires --suite still');
+if (!views.length && !suite) throw Error('--views none requires a suite');
 // Seconds of CPU profile per view; the flag alone means 10.
 const cpuSeconds = args['cpu-profile'] ? (args['cpu-profile'] === '1' ? 10 : Number(args['cpu-profile'])) : 0;
 const tablet = args.device === 'tablet';
@@ -351,6 +355,45 @@ async function runSuite(port) {
     if (!result && Date.now() - started > 45_000
       && !(await page.evaluate(() => (document.querySelector('#result') ?? document.querySelector('dialog'))?.open))) break;
   }
+  if (result && args.sweep) {
+    console.log('Baseline', result.summary[0].fps, 'FPS, GPU', result.summary[0].gpuPassMedianMs, 'ms');
+    for (const variant of [...args.sweep.split(','), 'baseline']) {
+      await ensureVisible(page);
+      const previous = await page.evaluate(variant => {
+        document.getElementById('close').click();
+        const previous = {};
+        for (const [id, value] of new URLSearchParams(variant === 'baseline' ? '' : variant)) {
+          const control = document.getElementById(id);
+          if (!control?.closest('#graphics-panel') || !control.matches('select, input[type=range]')
+              || ['quality', 'water'].includes(id) || Object.hasOwn(previous, id)) {
+            throw Error('Expected a unique live graphics setting: ' + id);
+          }
+          const stops = control.dataset.metres ?? control.dataset.stops;
+          if (stops && !stops.split(' ').includes(value)) throw Error('Invalid ' + id + '=' + value);
+          previous[id] = control.value;
+          control.value = stops ? stops.split(' ').indexOf(value) : value;
+          if ((stops ? stops.split(' ')[control.value] : control.value) !== value) throw Error('Invalid ' + id + '=' + value);
+          control.dispatchEvent(new Event(control.tagName === 'SELECT' ? 'input' : 'change'));
+        }
+        document.getElementById('still').click();
+        return previous;
+      }, variant);
+      await page.waitForFunction(() => !document.getElementById('report').hidden, null, { timeout: 90000 });
+      const report = JSON.parse(await page.locator('#report').inputValue());
+      const line = summarizeCase(variant, report);
+      console.log(variant, line.fps, 'FPS, GPU', line.gpuPassMedianMs, 'ms');
+      result.suite.push(variant);
+      result.reports.push({ case: variant, report });
+      result.summary.push(line);
+      await page.evaluate(previous => {
+        for (const [id, value] of Object.entries(previous)) {
+          const control = document.getElementById(id);
+          control.value = value;
+          control.dispatchEvent(new Event(control.tagName === 'SELECT' ? 'input' : 'change'));
+        }
+      }, previous);
+    }
+  }
   await page.close();
   return { summary: result?.summary ?? 'no suite (older build or stopped)', reports: result?.reports, errors };
 }
@@ -478,7 +521,7 @@ try {
     }
   }
   writeFileSync(join(out, 'capture.json'), JSON.stringify(report, null, 2));
-  if (args['no-shots'] === '1') console.log(`Wrote ${out}/capture.json`);
+  if (!views.length || args['no-shots'] === '1') console.log(`Wrote ${out}/capture.json`);
   else try {
     writeFileSync(join(out, 'grid.png'), await grid(files, report.builds));
     console.log(`Wrote ${out}/grid.png and capture.json`);
