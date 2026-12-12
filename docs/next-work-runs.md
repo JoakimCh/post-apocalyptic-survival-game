@@ -106,3 +106,9 @@ update order and checking input replay and frame timings. Then separate
 terrain, sky and prop shader sources along existing exports, retaining common
 uniform declarations and comparing built WGSL and captures. Automate the
 cache tag rotation across all three entry points to reduce release mistakes.
+
+## 13. Native 98 · Deferred verification
+
+[WebGPU module cleanup](work-log/2026-12-12-08-42.md) implements the main loop
+and shader separation proposed above. Joakim deferred all testing. Compare
+against d9c2c22 when testing resumes. Cache tag automation remains separate.

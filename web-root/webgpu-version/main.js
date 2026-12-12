@@ -1,52 +1,46 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-97-grip';
-import { Wildlife } from './wildlife.js?v=native-97-grip';
-import { WaterLayer } from './water.js?v=native-97-grip';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-97-grip';
-import { loadWorldPlan } from './railway.js?v=native-97-grip';
-import { createCar, STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-27';
-import { createCarWorld } from './car-world.js?v=native-97-grip';
-import { carRecords, rotate, RIDE } from './car-model.js?v=native-97-grip';
-import { createCarEffects, GroundContacts } from './car-effects.js?v=native-97-grip';
+import { createPlayerHud } from './player-hud.js?v=native-98-modules';
+import { createBenchmarks } from './benchmarks.js?v=native-98-modules';
+import { createStreamFocus } from './stream-focus.js?v=native-98-modules';
+import { carYaw, stepCar, followCar } from './driving.js?v=native-98-modules';
+import { createFrameHud } from './frame-hud.js?v=native-98-modules';
+import { Wildlife } from './wildlife.js?v=native-98-modules';
+import { WaterLayer } from './water.js?v=native-98-modules';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-98-modules';
+import { loadWorldPlan } from './railway.js?v=native-98-modules';
+import { createCar } from '../shared/car-physics.js?v=roadside-27';
+import { createCarWorld } from './car-world.js?v=native-98-modules';
+import { carRecords, rotate, RIDE } from './car-model.js?v=native-98-modules';
+import { createCarEffects, GroundContacts } from './car-effects.js?v=native-98-modules';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-27';
-import { dogRecords, survivorRecords } from './figures.js?v=native-97-grip';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-97-grip';
-import { RefinementMotion } from './refinement-motion.js?v=native-97-grip';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-97-grip';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-97-grip';
-import { TerrainMorph } from './terrain-morph.js?v=native-97-grip';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-97-grip';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-97-grip';
-import { createRenderer, cameraBasis, FOCAL } from './renderer.js?v=native-97-grip';
-import { TerrainStream } from './stream.js?v=native-97-grip';
-import { HorizonStream } from './horizon.js?v=native-97-grip';
-import { setupInput } from './input.js?v=native-97-grip';
-import { BuildingInteriors } from './building-interiors.js?v=native-97-grip';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-97-grip';
-import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-27';
+import { dogRecords, survivorRecords } from './figures.js?v=native-98-modules';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-98-modules';
+import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-98-modules';
+import { TerrainMorph } from './terrain-morph.js?v=native-98-modules';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-98-modules';
+import { createRenderer } from './renderer.js?v=native-98-modules';
+import { cameraBasis, FOCAL } from './camera.js?v=native-98-modules';
+import { TerrainStream } from './stream.js?v=native-98-modules';
+import { HorizonStream } from './horizon.js?v=native-98-modules';
+import { setupInput } from './input.js?v=native-98-modules';
+import { BuildingInteriors } from './building-interiors.js?v=native-98-modules';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-98-modules';
 import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-27';
 import { createWorldMap } from '../shared/world-map.js?v=roadside-27';
-import { createGear } from './gear.js?v=native-97-grip';
-import { createShooting } from './shooting.js?v=native-97-grip';
-import { createSurvival } from './survival.js?v=native-97-grip';
+import { createGear } from './gear.js?v=native-98-modules';
+import { createShooting } from './shooting.js?v=native-98-modules';
+import { createSurvival } from './survival.js?v=native-98-modules';
 import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-27';
 import { visibleGear } from '../shared/inventory.js?v=roadside-27';
 import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-27';
 import { createKeyboardMenu } from '../shared/keyboard-menu.js?v=roadside-27';
 import { createGamepadMapper } from '../shared/gamepad-mapping.js?v=roadside-27';
 import { createGamepadMenu } from '../shared/gamepad-menu.js?v=roadside-27';
-import { gpuTimingReport } from './gpu-fence.js?v=native-97-grip';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-97-grip';
-
-// A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
-// 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
-const STILL_DURATION_MS = 6000;
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const seedParam = Number(params.get('seed'));
 const seed = params.has('seed') && Number.isInteger(seedParam) ? seedParam | 0 : FLIGHT_REFERENCE_SEED;
 const profileGpu = params.get('profileGpu') === '1';
-const profileFrames = params.get('profileFrames') === '1';
 const preserveHorizonLowlands = params.get('horizonLowland') !== '0';
 const riverMode = params.get('river');
 const ribbon = seed === RIBBON_SEED && (riverMode === 'ribbon' || riverMode === 'flat');
@@ -194,7 +188,7 @@ $('seed').addEventListener('change', () => {
 const setError = message => {
   if (!$('error').hidden) return;
   if (dialog.open) {
-    finish();
+    benchmarks.finish();
     dialog.close();
   }
   $('error-message').textContent = message;
@@ -283,10 +277,7 @@ for (const id of graphics) {
   });
 }
 
-const refinementMotion = new RefinementMotion();
-// Ground speed (smoothed) and the detail bands it scales; see "Fast flight" in the frame loop.
-let groundSpeed = 0;
-const speedLod = { scale: 1, base: null, distances: null };
+const streamFocus = createStreamFocus();
 // Keys and controller layouts, as in the original (shared/key-bindings.js, gamepad-mapping.js),
 // set in the menu's Keyboard and Controller tabs.
 const keyBindings = createKeyBindings();
@@ -302,15 +293,12 @@ const walker = { fall: 0 };
 let reachedGround = params.has('y');
 let initialized = false;
 let metadata;
-let benchmark;
-// `suite=` in the URL: several benchmarks in this one page load (benchmark-suite.js).
-let suite = parseSuite(params.get('suite')) && new BenchmarkSuite(parseSuite(params.get('suite')));
 let lastMetrics;
 const move = (x, z, yaw = 0.4, pitch = -0.20) => {
   Object.assign(view, { x, y: 0, z, yaw, pitch });
   reachedGround = false;
   flightGround = null;
-  refinementMotion.reset();
+  streamFocus.reset();
   $('menu').open = false;
 };
 // The capture tool (tools/capture.mjs) moves between views in one page with this: a pose as in
@@ -348,11 +336,6 @@ let driving = false;
 let doorTime = 0;
 let carTime = 0;
 const chase = { x: 0, y: 0, z: 0, look: 0, ready: false };
-const carYaw = () => {
-  const [x, y, z, w] = car.orientation;
-  // The body's backward axis (0, 0, 1) turned by the orientation, as a three.js yaw.
-  return Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y));
-};
 function enterCar() {
   if (!carContext || !reachedGround) return;
   const { stream, railway } = carContext;
@@ -393,7 +376,7 @@ function leaveCar() {
   car.controls.throttle = car.controls.steer = 0;
   car.controls.handbrake = true;
   // Out of the driver's door, on the left.
-  const yaw = carYaw();
+  const yaw = carYaw(car);
   const x = car.position[0] - Math.cos(yaw) * 2.3;
   const z = car.position[2] + Math.sin(yaw) * 2.3;
   const ground = stream.supportAt(x, z, car.position[1] + 1) ?? car.position[1];
@@ -578,58 +561,8 @@ function placeCamera(stream, aim = 0) {
   if (ground !== null) view.y = Math.max(view.y, ground + 0.4);
 }
 
-// His health when hurt, a red rim as he is hit, and black while he is out cold.
-let healthText = null;
-function updateHealthHud() {
-  const { health } = survival;
-  const h = health.state.health;
-  const text = survival.knockedOut ? '' : survival.treating ? `${survival.treating.kind === 'medkit' ? 'Using the medkit' : 'Bandaging'}…`
-    : h < 99.5 || health.state.bleeding ? `${health.level[0].toUpperCase()}${health.level.slice(1)} · ${Math.round(h)}${health.state.bleeding ? ' · bleeding' : ''}` : '';
-  if (text !== healthText) {
-    healthText = text;
-    $('health-status').textContent = text;
-    $('health-status').hidden = !text;
-    $('heal-touch').hidden = !(h < 99.5 || health.state.bleeding);
-  }
-  const red = survival.redness;
-  $('hit-flash').hidden = red < 0.01;
-  $('hit-flash').style.opacity = red.toFixed(2);
-  const black = survival.knockedOut;
-  if (black && $('blackout').hidden) {
-    $('blackout').hidden = false;
-    requestAnimationFrame(() => { $('blackout').style.opacity = '1'; });
-  } else if (!black && !$('blackout').hidden && $('blackout').style.opacity === '1') {
-    $('blackout').style.opacity = '0';
-    setTimeout(() => { if ($('blackout').style.opacity === '0') $('blackout').hidden = true; }, 700);
-  }
-}
-
-// The gun's HUD line, the crosshair while aiming, and the touch Gun, Aim and Fire buttons.
 let healRequested = false;
 const autoGun = ['pistol', 'rifle'].includes(params.get('gun')) ? { kind: params.get('gun'), drawn: false } : null;
-let weaponText = null;
-function updateWeaponHud(armed) {
-  const kind = armed ? shooting.weapons.drawn : null;
-  const text = kind ? shooting.hud() : '';
-  if (text !== weaponText) {
-    weaponText = text;
-    $('weapon-status').textContent = text;
-    $('weapon-status').hidden = !text;
-    $('aim-touch').hidden = !kind;
-    $('gun-touch').textContent = kind === 'pistol' ? 'Pistol' : kind === 'rifle' ? 'Rifle' : 'Gun';
-  }
-  $('crosshair').hidden = !(kind && shooting.weapons.state.aim > 0.6);
-  const toggled = String(shooting.aimToggled);
-  if ($('aim-touch').getAttribute('aria-pressed') !== toggled) $('aim-touch').setAttribute('aria-pressed', toggled);
-  const empty = shooting.empty();
-  // The buttons on the right stay put: Gun last, Fire's place kept while a gun is out.
-  $('fire-touch').hidden = !kind;
-  $('fire-touch').classList.toggle('reserved', !shooting.aimToggled);
-  const fireLabel = empty ? 'Reload' : 'Fire';
-  if ($('fire-touch').textContent !== fireLabel) $('fire-touch').textContent = fireLabel;
-  const aimLabel = empty && !shooting.aimToggled ? 'Reload' : 'Aim';
-  if ($('aim-touch').textContent !== aimLabel) $('aim-touch').textContent = aimLabel;
-}
 
 // One frame of the car: physics in fixed 120 Hz steps, then the chase camera behind it.
 // `drive=0.6` in the link gets into the car once the ground has loaded and holds that throttle,
@@ -639,77 +572,8 @@ function driveCar(input, dt, seconds) {
   const { stream } = carContext;
   carTime = seconds;
   if (autoDrive !== null && driving) input = { ...input, z: input.z || -autoDrive };
-  carWorld.update(car.position[0], car.position[1], car.position[2], seconds);
-  if (driving) {
-    car.controls.driving = true;
-    car.controls.throttle = Math.max(-1, Math.min(1, -input.z));
-    car.controls.steer = Math.max(-1, Math.min(1, input.x));
-    car.controls.handbrake = input.handbrake || input.y > 0.5;
-  }
-  // A finer terrain tile can arrive and move the ground under a car that settled on a coarse
-  // one. Lifted through the nose, tail or middle, the contacts would throw it onto its nose;
-  // dropped away under a slow car, it would fall. So the ground is sampled again where it was
-  // read last frame, under the middle, nose and tail: only where it changed there (a new tile,
-  // not a slope the car drives into) is an upright car set back on the new ground, and one on
-  // its side or roof moved up or down with it, as it lies.
-  const [cx, cy, cz] = car.position;
-  const slow = car.speed < 3;
-  const [qx, qy, qz, qw] = car.orientation;
-  const upright = 1 - 2 * (qx * qx + qz * qz);
-  const changes = (car.probes ?? []).map(probe => carWorld.ground(probe.x, probe.z).height - probe.height);
-  if (slow && changes.some(change => Math.abs(change) > 0.05)) {
-    if (upright > 0.5) {
-      const sunk = [-1.9, 0, 1.9].some(along => {
-        const [ox, oy, oz] = rotate(car.orientation, [0, -0.45, along]);
-        return cy + oy < carWorld.ground(cx + ox, cz + oz).height - 0.05;
-      });
-      if (sunk || changes[0] < -0.3) car.teleport(cx, cz, carYaw());
-    } else if (Math.abs(changes[0]) > 0.3) {
-      car.position[1] += changes[0];
-    }
-  } else if (cy < carWorld.ground(cx, cz).height) {
-    car.teleport(cx, cz, carYaw());
-  }
-  car.probes = [0, -1.9, 1.9].map(along => {
-    const [ox, , oz] = rotate(car.orientation, [0, 0, along]);
-    const x = car.position[0] + ox;
-    const z = car.position[2] + oz;
-    return { x, z, height: carWorld.ground(x, z).height };
-  });
-  // On its side or its roof and nearly still for two seconds: set it back on its wheels.
-  car.stuck = upright < 0.5 && car.speed < 2 ? (car.stuck ?? 0) + dt : 0;
-  if (car.stuck > 2) {
-    // Square on the slope; on a steep one facing downhill, so it does not fall straight over.
-    const slope = carWorld.ground(car.position[0], car.position[2]);
-    const steep = slope.ny < 0.94;
-    car.teleport(car.position[0], car.position[2], steep ? Math.atan2(-slope.nx, -slope.nz) : carYaw(), { align: true });
-    car.stuck = 0;
-  }
-  car.accumulator = Math.min((car.accumulator ?? 0) + dt, CAR_STEP * 12);
-  const previousSpeed = car.speed;
-  while (car.accumulator >= CAR_STEP) {
-    car.step(CAR_STEP);
-    car.accumulator -= CAR_STEP;
-  }
-  // A sudden loss of speed beyond normal tyre braking dents the front trim.
-  if (previousSpeed - car.speed > 4) car.dent = Math.min(1, (car.dent ?? 0) + (previousSpeed - car.speed) / 22);
-  if (!driving) return;
-  // Dragging looks round the car; the view swings back behind it when let go.
-  chase.look -= input.lookX * 0.004 + input.padX * dt * 2.2;
-  if (!input.lookX && !input.padX) chase.look *= Math.exp(-dt * 1.5);
-  const yaw = carYaw() + chase.look;
-  const [px, py, pz] = car.position;
-  const target = { x: px + Math.sin(yaw) * 6.6, y: py + 2.2, z: pz + Math.cos(yaw) * 6.6 };
-  const follow = chase.ready ? 1 - Math.exp(-dt * 6) : 1;
-  for (const axis of ['x', 'y', 'z']) chase[axis] += (target[axis] - chase[axis]) * follow;
-  chase.ready = true;
-  const ground = stream.heightAt(chase.x, chase.z);
-  if (ground !== null) chase.y = Math.max(chase.y, ground + 0.9);
-  view.x = chase.x;
-  view.y = chase.y;
-  view.z = chase.z;
-  view.yaw = Math.atan2(chase.x - px, chase.z - pz);
-  view.pitch = Math.atan2(py + 0.9 - chase.y, Math.hypot(chase.x - px, chase.z - pz));
+  stepCar(car, carWorld, driving ? input : null, dt, seconds);
+  if (driving) followCar(car, chase, view, stream, input, dt);
 }
 if (!flying) $('walk').textContent = 'Fly';
 $('walk').addEventListener('click', () => {
@@ -734,99 +598,10 @@ $('share').addEventListener('click', async () => {
   }
 });
 
-function begin(kind) {
-  if (!lastMetrics || !metadata || benchmark) return;
-  const started = performance.now();
-  const route = kind === 'flight' ? flightRoute(options.benchmarkRoute, metadata) : null;
-  const previous = { ...view };
-  const settings = {
-    route: route?.name ?? 'Stationary view',
-    riverSurface: ribbon ? riverMode : 'terrain-grid',
-    horizonLowlands: preserveHorizonLowlands,
-    experiment: build.replace(/^native-/, 'native-webgpu-'), renderer: 'native-webgpu',
-    adapter: lastMetrics.adapterMode, seed, time: kind === 'flight' ? 12 : options.hour,
-    terrainMetres: options.distance, mountainHorizonMetres: options.horizon, objectMetres: options.objects,
-    terrainLodMetres: options.lodDistances,
-    lodNearMetres: options.lodNear, lodFarMetres: options.lodFar,
-    lodIntermediateLevels: options.lodSteps, refinementPriority: options.refinementPriority, smoothLodTransitions: options.lodSmooth === 'on', speedDetail: options.speedDetail,
-    quality: $('quality').value,
-    surface: options.surface,
-    roads: options.roads,
-    roadDetailMetres: options.surface === 'textured' ? options.roadDetail : 0,
-    groundTextureMetres: options.surface === 'textured' ? options.groundTexture : 0,
-    props: options.props, propStorage: options.propStorage, detailedObjectMetres: options.props === 'detailed' ? options.propDetail : 0,
-    leaves: options.leaves, treeDistance: options.treeDistance, grass: options.grass, wildlife: options.wildlife, water: options.water, grassMetres: options.grass === 'off' ? 0 : options.grassDistance,
-    openBuildings: options.openBuildings, openBuildingMetres: options.openDistance,
-    contactShadows: options.shadows === 'on', waitForGpu: options.gpuFence === 'on',
-    renderSize: [lastMetrics.width, lastMetrics.height], pixelRatio: options.scale,
-    antialias: false, browser: navigator.userAgent,
-  };
-  if (route) settings.flightPathMetres = Math.round(route.lengthMetres);
-  if (route?.altitude !== undefined && seed === FLIGHT_REFERENCE_SEED) settings.flightAltitudeMetres = route.altitude;
-  benchmark = {
-    kind, previous, route, settings, started, run: null, coverageSince: null,
-    trace: profileFrames ? createBenchmarkTrace() : null,
-    visibleDetailSamples: [], refinementModeFrames: { nearby: 0, viewAhead: 0 }, refinementModeSwitches: 0,
-    submit: [], gpuRender: [], gpuWait: [], propPreparation: [], terrainPreparation: [], terrainEdge: [], terrainVisibility: [], terrainInstances: [], propFallbackFrames: 0, tiles: 0, props: 0, openBuildings: 0, openChanges: 0, detailFrames: 0, nearDetailFrames: 0, peakRefinementQueue: 0, horizonMissingFrames: 0,
-  };
-  $('menu').open = false;
-  refinementMotion.reset();
-  $('result-status').textContent = 'Loading terrain for the benchmark…';
-  $('report').hidden = $('copy').hidden = true;
-  $('close').textContent = 'Stop';
-  if (!dialog.open) dialog.showModal();
-}
-$('flight').addEventListener('click', () => begin('flight'));
-$('still').addEventListener('click', () => begin('still'));
-
-function finish(report) {
-  if (!benchmark) return;
-  benchmark.trace?.stop();
-  Object.assign(view, benchmark.previous);
-  flightGround = null;
-  refinementMotion.reset();
-  benchmark = null;
-  if (suite && !suite.done) {
-    suite.record(report);
-    if (!suite.done) return;
-    // The whole suite in one report; automation reads it from window.benchmarkSuiteResult.
-    report = window.benchmarkSuiteResult = suite.result();
-    suite = null;
-    $('report').value = JSON.stringify(report, null, 2);
-    $('report').hidden = $('copy').hidden = false;
-    $('copy').textContent = 'Copy report';
-    $('result-status').textContent = report.summary.map(line => line.failed ? `${line.case}: stopped`
-      : `${line.case}: ${line.fps} FPS, ${line.p95Ms} ms p95`).join(' · ');
-    $('close').textContent = 'Close';
-    return;
-  }
-  if (report) {
-    $('report').value = JSON.stringify(report, null, 2);
-    $('report').hidden = $('copy').hidden = false;
-    $('copy').textContent = 'Copy report';
-    const gpuNote = report.frameTimeIncludesGpu ? ' · includes GPU'
-      : report.gpuWait && !report.gpuWait.available ? ' · GPU wait unavailable' : '';
-    $('result-status').textContent = `${report.averageFps} FPS average · ${report.frameTimeMs.p95} ms p95 frame time${gpuNote}`;
-  }
-  $('close').textContent = 'Close';
-}
-// Stopping by hand ends the whole suite.
-dialog.addEventListener('cancel', () => { suite = null; finish(); });
-$('close').addEventListener('click', () => { suite = null; finish(); dialog.close(); });
-$('copy').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText($('report').value);
-    $('copy').textContent = 'Report copied';
-  } catch {
-    $('report').select();
-  }
-});
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && benchmark) {
-    suite = null;
-    finish();
-    $('result-status').textContent = 'Benchmark stopped when the page went into the background.';
-  }
+const benchmarks = createBenchmarks({
+  params, dialog, view, options, seed, build, riverSurface: ribbon ? riverMode : 'terrain-grid',
+  preserveHorizonLowlands, profileGpu, resetMotion: streamFocus.reset,
+  restoreCamera() { flightGround = null; },
 });
 
 try {
@@ -835,7 +610,7 @@ try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-97-grip', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-98-modules', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -867,7 +642,7 @@ try {
       seed, world: { ...worldPlan.world, railway: worldPlan.railway }, dialog: $('inventory-dialog'),
       state: () => ({
         x: view.x, z: view.z, onFoot: !flying && !driving,
-        car: car ? { x: car.position[0], z: car.position[2], yaw: carYaw() } : null,
+        car: car ? { x: car.position[0], z: car.position[2], yaw: carYaw(car) } : null,
         dog: dog.placed ? dog : null,
       }),
       onOpenChange: open => { if (!open) canvas.focus({ preventScroll: true }); },
@@ -897,21 +672,27 @@ try {
   const horizon = new HorizonStream(seed, renderer.uploadHorizon, preserveHorizonLowlands, worldPlan?.world);
   const terrainMorph = new TerrainMorph();
   let previousTime = 0;
-  let hudStart = performance.now();
-  let frameCount = 0;
+  const playerHud = createPlayerHud();
+  const frameHud = createFrameHud(hud, stream, horizon);
+  const hourSlider = $('hour');
+  const wildlifeHeight = (x, z) => stream.heightAt(x, z);
+  const scheduleFrame = () => requestAnimationFrame(frame);
 
+  // Keep scheduling separate from simulation. With the optional GPU fence,
+  // schedule only once the submitted work is done, including on early exits.
   function frame(now) {
     if (!$('error').hidden) return;
     const holdForGpu = options.gpuFence === 'on';
-    if (!holdForGpu) requestAnimationFrame(frame);
-    let gpuWait = null;
-    let released = false;
-    const release = () => {
-      if (!holdForGpu || released) return;
-      released = true;
-      Promise.resolve(gpuWait).finally(() => requestAnimationFrame(frame));
-    };
+    if (!holdForGpu) scheduleFrame();
+    let wait;
     try {
+      wait = updateFrame(now, holdForGpu);
+    } finally {
+      if (holdForGpu) Promise.resolve(wait).finally(scheduleFrame);
+    }
+  }
+
+  function updateFrame(now, holdForGpu) {
     if (!stream.metadata) {
       hud.textContent = 'Planning the world…';
       return;
@@ -928,7 +709,7 @@ try {
       if (metadata.city) $('city').textContent = `Go to ${metadata.city.name}`;
       initialized = true;
     }
-    const capture = benchmark;
+    const capture = benchmarks.active;
     const tracing = capture?.trace && capture.run?.flightStarted != null;
     const frameCpuStart = tracing ? performance.now() : 0;
     const previousRaf = previousTime || now;
@@ -1038,34 +819,12 @@ try {
 
     const horizontalScale = lastMetrics ? lastMetrics.width / lastMetrics.height / FOCAL : 1;
     const look = { ...view, fx: -Math.sin(view.yaw), fz: -Math.cos(view.yaw), horizontalScale };
-    let refinementPriority = options.refinementPriority;
-    if (refinementPriority === 'auto') {
-      const moves = capture ? capture.kind === 'flight' && capture.run?.flightStarted != null : flying || driving;
-      const ahead = moves && refinementMotion.update(view.x - beforeX, view.z - beforeZ, capture ? elapsed : dt);
-      refinementPriority = ahead ? 'view-ahead' : 'nearby';
-      if (ahead) {
-        look.aheadX = refinementMotion.x;
-        look.aheadZ = refinementMotion.z;
-      } else if (!moves) refinementMotion.reset();
-    } else {
-      refinementMotion.reset();
-    }
-    // Fast flight: the detail bands shrink with ground speed above 120 m/s, down to 60% ('some')
-    // or 35%, in 5% steps (the terrain lab's jet route: far fewer tiles waiting to refine). A
-    // jump of over 500 m in a frame (a teleport or capture move) is not speed.
-    const travelled = Math.hypot(view.x - beforeX, view.z - beforeZ);
-    if (dt > 0 && travelled < 500) groundSpeed += (travelled / dt - groundSpeed) * Math.min(1, dt * 3);
-    const floorScale = options.speedDetail === 'on' ? 0.35 : options.speedDetail === 'some' ? 0.6 : 1;
-    const detailScale = Math.max(floorScale, Math.min(1, Math.round(120 / Math.max(groundSpeed, 1) * 20) / 20));
-    if (detailScale !== speedLod.scale || options.lodDistances !== speedLod.base) {
-      speedLod.scale = detailScale;
-      speedLod.base = options.lodDistances;
-      speedLod.distances = detailScale === 1 ? options.lodDistances : terrainLodRange(Math.round(options.lodNear * detailScale),
-        Math.round(Math.max(options.lodNear, options.lodFar) * detailScale), options.lodSteps);
-    }
+    const moves = capture ? capture.kind === 'flight' && capture.run?.flightStarted != null : flying || driving;
+    const refinementPriority = streamFocus.update(look, options, view.x - beforeX, view.z - beforeZ,
+      moves, capture ? elapsed : dt, dt);
     stream.keepDistances = options.lodDistances;
     const streamStart = tracing ? performance.now() : 0;
-    const plan = stream.update(look, options.distance, speedLod.distances, capture?.kind !== 'still', refinementPriority);
+    const plan = stream.update(look, options.distance, streamFocus.distances, capture?.kind !== 'still', refinementPriority);
     const openedNow = interiors.update(view, plan.shown, { count: options.openBuildings, reach: options.openDistance });
     const streamMs = tracing ? performance.now() - streamStart : 0;
     const transitions = terrainMorph.update(plan, now / 1000, options.lodSmooth === 'on');
@@ -1106,7 +865,7 @@ try {
           const t = (0.78 - doorTime) / 0.56;
           const [x, y, z] = rotate(car.orientation, [-1.65 + 1.16 * t, -RIDE - t * 0.12, 0.54 - 0.36 * t]);
           survivorRecords(records, { x: car.position[0] + x, y: car.position[1] + y, z: car.position[2] + z,
-            yaw: carYaw() - 1.4, crouch: t, stride: 0.43, phase: t * Math.PI * 2 });
+            yaw: carYaw(car) - 1.4, crouch: t, stride: 0.43, phase: t * Math.PI * 2 });
         }
       }
     }
@@ -1132,10 +891,10 @@ try {
       survival.update(dt, {
         ...leader, vx: (view.x - beforeX) / step, vz: (view.z - beforeZ) / step,
         onFoot: !flying && !driving && reachedGround, raised: leader.y - ground,
-      }, driving && car ? { x: car.position[0], z: car.position[2], yaw: carYaw(), speed: car.speed } : null,
+      }, driving && car ? { x: car.position[0], z: car.position[2], yaw: carYaw(car), speed: car.speed } : null,
       hour < 6 || hour >= 19.5, Math.hypot(view.x - beforeX, view.z - beforeZ) > 0.3 * dt);
       survival.records(records, view, now / 1000);
-      updateHealthHud();
+      playerHud.updateHealthHud(survival);
     }
     if (!capture && thirdPerson()) {
       walkFigure(dt);
@@ -1158,7 +917,7 @@ try {
     if (body) placeCamera(stream, shooting?.weapons.state.aim ?? 0);
     lastEye = [view.x, view.y, view.z];
     sounds.setListener(view.x, view.y, view.z, view.yaw);
-    if (shooting) updateWeaponHud(armed);
+    if (shooting) playerHud.updateWeaponHud(shooting, armed);
     pollInput.touch.update(driving ? 'drive' : flying ? 'fly' : 'walk', car, now);
     renderer.setActors(Float32Array.from(records));
     contacts.vertices = 0;
@@ -1167,7 +926,7 @@ try {
       const close = (x, z) => (x - view.x) ** 2 + (z - view.z) ** 2 < 36 ** 2;
       if (car && close(car.position[0], car.position[2])) {
         const [x, y, z] = car.position;
-        contacts.add(stream, x, y - RIDE, z, carYaw(), 1.34, 2.72, nowS);
+        contacts.add(stream, x, y - RIDE, z, carYaw(car), 1.34, 2.72, nowS);
       }
       if (survivor.shown && !driving && close(survivor.x, survivor.z)) {
         contacts.add(stream, survivor.x, survivor.y, survivor.z, survivor.yaw, 0.53, 0.46, nowS);
@@ -1184,15 +943,15 @@ try {
     waterLayer?.update(view.x, view.z, options.distance);
     if (options.wildlife === 'on') {
       wildlife ??= new Wildlife(seed);
-      const wildN = wildlife.update(view, dt, now / 1000, (x, z) => stream.heightAt(x, z));
+      const wildN = wildlife.update(view, dt, now / 1000, wildlifeHeight);
       renderer.setWildlife(wildlife.data, wildN);
     } else renderer.setWildlife(null, 0);
     updateCarEffects(renderer, dt, now / 1000);
     options.hour = clockHour(now);
     worldMap?.update(now);
-    if (frameCount % 30 === 0 && document.activeElement !== $('hour')) $('hour').value = hourOfDay(options.hour).toFixed(2);
+    if (frameHud.frameCount % 30 === 0 && document.activeElement !== hourSlider) hourSlider.value = hourOfDay(options.hour).toFixed(2);
     // Benchmarks keep their own hour under a clear sky.
-    const renderOptions = { ...options, hour: capture?.settings.time ?? options.hour, weather: capture ? 'clear' : options.weather };
+    const renderOptions = capture ? { ...options, hour: capture.settings.time, weather: 'clear' } : options;
     // The first horizon starts straight away, alongside the coverage tiles (it takes longest);
     // later ones wait until the ground round the camera is in.
     const mountainWindow = horizon.update(view, options.horizon, !horizon.resident || (ground !== null && plan.gaps === 0), options.horizonDetail);
@@ -1200,172 +959,22 @@ try {
     try {
       const timingToken = capture?.run?.flightStarted != null ? capture.started : undefined;
       metrics = renderer.render(view, renderOptions, plan, now / 1000, mountainWindow, transitions, timingToken, holdForGpu, interiors.open);
-      gpuWait = metrics.gpuWait?.then(ms => {
-        if (ms != null && capture) capture.gpuWait.push(ms);
-        return ms;
-      }) ?? null;
     } catch (error) {
       setError(error.message);
       return;
     }
-    lastMetrics = { ...metrics, adapterMode: renderer.adapterMode };
-    // The next case of a suite starts as soon as the previous one has finished.
-    if (suite && !benchmark && metadata && !suite.done) {
-      if (suite.next !== 'still') options.benchmarkRoute = suite.next;
-      begin(suite.next === 'still' ? 'still' : 'flight');
-    }
-    frameCount++;
-    // When this view's coverage, refinement and horizon were first complete, in seconds since the
-    // page started or the last captureMove (the capture tool reports them).
-    const timeline = window.captureTimeline ??= { since: now };
-    const seconds = (now - timeline.since) / 1000;
-    if (plan.gaps === 0) timeline.covered ??= seconds;
-    if (plan.gaps === 0 && !plan.refinements) timeline.refined ??= seconds;
-    if (options.horizon === 0 || mountainWindow?.distance === options.horizon) timeline.horizon ??= seconds;
-    timeline.peakRefinements = Math.max(timeline.peakRefinements ?? 0, plan.refinements);
-    timeline.built ??= stream.built ?? 0;
-    timeline.tiles = (stream.built ?? 0) - timeline.built;
-    timeline.buildMs ??= stream.buildMs ?? 0;
-    timeline.roundTripMs ??= stream.roundTripMs ?? 0;
-    if (timeline.tiles) {
-      timeline.meanBuild = ((stream.buildMs - timeline.buildMs) / timeline.tiles).toFixed(0);
-      timeline.meanRoundTrip = ((stream.roundTripMs - timeline.roundTripMs) / timeline.tiles).toFixed(0);
-    }
-    const horizonStatus = options.horizon === 0 || mountainWindow?.distance === options.horizon ? ''
-      : horizon.failed ? ' · horizon unavailable' : ' · loading horizon';
-    if (now - hudStart > 500) {
-      const fps = Math.round(frameCount * 1000 / (now - hudStart));
-      const carStatus = driving ? `${Math.round(car.speed * 3.6)} km/h · gear ${car.drivetrain.gear} · ` : '';
-      hud.textContent = `${carStatus}${fps} FPS · ${metrics.width}×${metrics.height} · ${metrics.drawCommands} draws · ${plan.gaps ? `${plan.gaps} coarse tiles loading` : `${metrics.tiles} tiles${plan.refinements ? ` · refining ${plan.refinements}` : ''}`}${horizonStatus}`;
-      frameCount = 0;
-      hudStart = now;
-    }
+    lastMetrics = metrics;
+    benchmarks.rendered(metadata, metrics, renderer.adapterMode);
+    const horizonReady = options.horizon === 0 || mountainWindow?.distance === options.horizon;
+    const horizonStatus = frameHud.update(now, metrics, plan, horizonReady, driving ? car : null);
     if (capture) {
-      const covered = plan.gaps === 0 && ground !== null;
-      if (covered) capture.coverageSince ??= now;
-      else capture.coverageSince = null;
-      const pending = stream.pending.size + stream.inbox.length;
-      const readiness = benchmarkReadiness(capture.kind, plan, ground !== null, pending,
-        capture.coverageSince === null ? 0 : now - capture.coverageSince);
-      const waitingForHorizon = options.horizon > 0 && mountainWindow?.distance !== options.horizon;
-      if (!capture.run) {
-        if (waitingForHorizon && horizon.failed) {
-          finish();
-          $('result-status').textContent = 'The mountain horizon could not load. Switch it off to benchmark without it.';
-          return;
-        }
-        if (now - capture.started >= MAX_PREPARATION_MS) {
-          finish();
-          $('result-status').textContent = `Preparation timed out. Coverage tiles left: ${plan.gaps}. Detail tiles queued: ${plan.refinements}.${horizonStatus}`;
-          return;
-        }
-        if (!readiness || waitingForHorizon) {
-          $('result-status').textContent = plan.gaps ? `Loading coverage · ${plan.gaps} tiles left`
-            : readiness && waitingForHorizon ? 'Loading mountain horizon…'
-              : plan.refinements ? `Refining terrain · ${plan.refinements} tiles queued` : 'Finishing terrain uploads…';
-          return;
-        }
-        capture.run = new FlightBenchmark(now, capture.settings,
-          capture.kind === 'still' ? STILL_DURATION_MS : FLIGHT_DURATION_MS, 1000);
-      }
-      const { run } = capture;
-      if (run.flightStarted !== null) {
-        capture.refinementModeFrames[refinementPriority === 'view-ahead' ? 'viewAhead' : 'nearby']++;
-        if (capture.lastRefinementMode && capture.lastRefinementMode !== refinementPriority) capture.refinementModeSwitches++;
-        capture.lastRefinementMode = refinementPriority;
-        if (capture.visibleDetailAt === undefined || now >= capture.visibleDetailAt) {
-          capture.visibleDetailAt = now + DETAIL_SAMPLE_INTERVAL_MS;
-          capture.visibleDetailSamples.push({ view: { ...view }, basis: cameraBasis(view.yaw, view.pitch),
-            shown: plan.shown, scaleX: metrics.width / metrics.height / FOCAL, scaleY: 1 / FOCAL });
-        }
-        capture.submit.push(metrics.submitMs);
-        if (metrics.gpuRenderSample?.token === capture.started) capture.gpuRender.push(metrics.gpuRenderSample.ms);
-        capture.propPreparation.push(metrics.propPreparationMs);
-        capture.terrainPreparation.push(metrics.terrainPreparationMs);
-        capture.terrainEdge.push(metrics.terrainEdgeMs);
-        capture.terrainVisibility.push(metrics.terrainVisibilityMs);
-        capture.terrainInstances.push(metrics.terrainInstancesMs);
-        if (metrics.propStorageMode === 'packed-fallback') capture.propFallbackFrames++;
-        capture.tiles = Math.max(capture.tiles, metrics.tiles);
-        capture.props = Math.max(capture.props, metrics.propCandidates);
-        capture.openBuildings = Math.max(capture.openBuildings, interiors.open.length);
-        if (openedNow) capture.openChanges++;
-        if (plan.refinements) capture.detailFrames++;
-        if (plan.nearRefinements) capture.nearDetailFrames++;
-        capture.peakRefinementQueue = Math.max(capture.peakRefinementQueue, plan.refinements);
-        if (waitingForHorizon) capture.horizonMissingFrames++;
-      }
-      if (tracing) capture.trace.frame(now, previousRaf, run.flightStarted,
-        performance.now() - frameCpuStart, streamMs, metrics.submitMs, pending);
-      const result = run.frame(now, plan.gaps, Boolean(readiness && !waitingForHorizon), { calls: metrics.drawCommands, triangles: 0 });
-      if (result.status === 'flying') {
-        if (capture.kind === 'still') run.settings.camera ??= { ...view };
-        run.settings.initialTerrainReadiness ??= readiness;
-        run.settings.initialRefinementQueue ??= plan.refinements;
-        capture.initialRefinementUploads ??= stream.refinementUploads;
-        capture.initialPropData ??= metrics.propDataBytes;
-        capture.initialPropPages ??= metrics.propPageBytes;
-        capture.initialTerrainInstanceBytes ??= metrics.terrainInstanceBytes;
-        capture.initialTerrainEdgeCacheRebuilds ??= metrics.terrainEdgeCacheRebuilds;
-        $('result-status').textContent = `Measuring · ${Math.round(run.progress(now) * 100)}%`;
-      }
-      if (result.status === 'timeout') {
-        finish();
-        $('result-status').textContent = `Terrain stopped settling. Coverage tiles left: ${plan.gaps}. Detail tiles queued: ${plan.refinements}.`;
-      }
-      if (result.report) {
-        const report = result.report;
-        report.warmupMs += Math.round(run.started - capture.started);
-        delete report.peakTriangles;
-        delete report.shaderCompilesDuringRun;
-        const framePercentiles = samples => {
-          const ordered = samples.toSorted((a, b) => a - b);
-          const percentile = p => Math.round(100 * ordered[Math.ceil(ordered.length * p) - 1]) / 100;
-          return { median: percentile(0.5), p95: percentile(0.95) };
-        };
-        report.cpuRenderSubmitMs = framePercentiles(capture.submit);
-        if (capture.trace) report.frameTrace = capture.trace.report(run.flightStarted, now);
-        if (profileGpu) {
-          report.gpuTimestampQuery = renderer.timestampQuery;
-          report.gpuRenderSamples = capture.gpuRender.length;
-          if (capture.gpuRender.length) report.gpuRenderPassMs = framePercentiles(capture.gpuRender);
-          else if (renderer.timestampError()) report.gpuTimestampError = renderer.timestampError();
-        }
-        if (capture.settings.waitForGpu) {
-          report.gpuWait = gpuTimingReport(capture.gpuWait, renderer.gpuFenceReason());
-          report.frameTimeIncludesGpu = report.gpuWait.available;
-        }
-        report.cpuPropPreparationMs = framePercentiles(capture.propPreparation);
-        report.cpuTerrainPreparationMs = framePercentiles(capture.terrainPreparation);
-        report.cpuTerrainEdgeMs = framePercentiles(capture.terrainEdge);
-        report.cpuTerrainVisibilityMs = framePercentiles(capture.terrainVisibility);
-        report.cpuTerrainInstancesMs = framePercentiles(capture.terrainInstances);
-        report.terrainInstanceBytesUploaded = metrics.terrainInstanceBytes - capture.initialTerrainInstanceBytes;
-        report.terrainEdgeCacheRebuilds = metrics.terrainEdgeCacheRebuilds - capture.initialTerrainEdgeCacheRebuilds;
-        report.propDataBytesUploaded = metrics.propDataBytes - (capture.initialPropData ?? metrics.propDataBytes);
-        report.propPageBytesUploaded = metrics.propPageBytes - (capture.initialPropPages ?? metrics.propPageBytes);
-        report.propStorageFallbackFrames = capture.propFallbackFrames;
-        report.peakVisibleTiles = capture.tiles;
-        report.peakPropCandidates = capture.props;
-        // How many buildings were open at once, and how often the open set changed.
-        report.peakOpenBuildings = capture.openBuildings;
-        report.openBuildingSwaps = capture.openChanges;
-        report.framesAwaitingRefinement = capture.detailFrames;
-        report.framesAwaitingNearRefinement = capture.nearDetailFrames;
-        report.refinementModeFrames = capture.refinementModeFrames;
-        report.refinementModeSwitches = capture.refinementModeSwitches;
-        report.visibleTerrainCoarsePct = summarizeVisibleDetail(capture.visibleDetailSamples,
-          capture.settings.terrainMetres, capture.settings.terrainLodMetres);
-        report.peakRefinementQueue = capture.peakRefinementQueue;
-        report.refinementTilesUploaded = stream.refinementUploads - (capture.initialRefinementUploads ?? stream.refinementUploads);
-        if (capture.settings.mountainHorizonMetres) report.framesWithoutMountainHorizon = capture.horizonMissingFrames;
-        report.tileUnit = '1024 m coarse coverage tiles; refinements counted separately';
-        finish(report);
-      }
+      benchmarks.measure(capture, { now, plan, ground, stream, horizon, mountainWindow, horizonStatus,
+        refinementPriority, metrics, interiors, openedNow, tracing, previousRaf, frameCpuStart, streamMs, renderer });
+      if (metrics.gpuWait) return metrics.gpuWait.then(ms => {
+        if (ms != null) capture.gpuWait.push(ms);
+      });
     }
-    } finally {
-      release();
-    }
+    return metrics.gpuWait;
   }
   requestAnimationFrame(frame);
 } catch (error) {

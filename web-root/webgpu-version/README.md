@@ -2,6 +2,16 @@
 
 [Open the native experiment](https://joakimch.github.io/post-apocalyptic-survival-game/web-root/webgpu-version/).
 
+## Where to change the native build
+
+- `main.js` wires the scene together. The frame scheduler owns the GPU wait. The update runs input, movement, streaming, scene updates, rendering and diagnostics in that order.
+- `driving.js` reconciles changing ground heights, steps the shared car solver and follows the car. Use `car-world.js` for native surface queries. Height-only probes skip tyre normal and material work.
+- `stream-focus.js` chooses refinement priority and distance bands. `stream.js` owns tile requests, residency and uploads.
+- `player-hud.js` handles player status. `frame-hud.js` tracks frame statistics and the capture timeline. Touch controls and gauges live in `touch.js`.
+- `benchmarks.js` owns benchmark sessions, the result dialog and reports. Capture the active session at frame start so a new suite case starts sampling on the following frame.
+- `camera.js` supplies projection math. `renderer.js` owns pipelines and render passes. `landscape-buffers.js` manages landscape textures and streamed water and horizon resources.
+- `shaders.js` is the public entry point for WGSL. Terrain, props, sky and water have individual `*-shaders.js` modules. `shader-common.js` contains the shared uniform layout and packed attribute helpers.
+
 ## Buildings
 
 [Compare the starter fuel stop](https://joakimch.github.io/post-apocalyptic-survival-game/web-root/webgpu-version/?seed=20261201&x=2077&y=42.6&z=2361&yaw=2.8411&pitch=-0.06&distance=1024&objects=256&hour=12) at the first roadside stop. Roadside stops and city lots come from the same shared plans as the original game (`shared/roadside-sites.js`, `shared/city-lots.js`, `shared/modular-building.js`), with the same palette and sign labels.
@@ -107,7 +117,7 @@ fade separately, leaving baked geological colours at distance.
 **Road surface** (Textured only) picks **Detailed** (default) or **Simple**. Detailed
 adds, within about 170 m: sun-bleached asphalt, crazing in worn stretches, tar-sealed
 cracks and repair patches along highways, rare potholes, and sand drifted in from the
-shoulders (`agedRoad` in `shaders.js`). Simple keeps the plain asphalt and markings.
+shoulders (`agedRoad` in `terrain-shaders.js`). Simple keeps the plain asphalt and markings.
 Both settings use the same terrain draw. **Road detail distance** defaults to
 **1,800 m** and reaches **3,200 m**. Coarse coverage tiles carry road
 coordinates so the distant shader can draw pavement and simplified,
