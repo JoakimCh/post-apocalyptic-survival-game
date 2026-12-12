@@ -1,5 +1,5 @@
-import { REGION_SIZE, ROAD_HALF_WIDTH, groundColor, terrainAt } from './terrain.js?v=roadside-26';
-import { createWorldDefinition } from './world-definition.js?v=roadside-26';
+import { REGION_SIZE, ROAD_HALF_WIDTH, groundColor, terrainAt } from './terrain.js?v=roadside-27';
+import { createWorldDefinition } from './world-definition.js?v=roadside-27';
 
 // Shaded relief for the world map: square tiles of the land's real height and ground colour.
 // A tile at `level` spans 2^level map units (regions) and holds TILE_SAMPLES samples across,

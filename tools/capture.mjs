@@ -35,7 +35,7 @@
 // frame rates only to see that a run completed, never as performance numbers.
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
+import { loadPlaywright } from './load-playwright.mjs';
 import { existsSync, mkdirSync, readFileSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -114,24 +114,6 @@ function selectViews(choice) {
 function presetFields(query) {
   const page = query.match(/^([\w-]+):(.*)$/);
   return page ? { page: page[1], query: page[2] } : { page: 'webgpu-version', query };
-}
-
-// Playwright is not a dependency of the game; use a local install if there is one, else the
-// global one (npm root -g).
-async function loadPlaywright() {
-  try {
-    return await import('playwright');
-  } catch {
-    try {
-      const root = execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim();
-      return createRequire(join(root, 'noop.js'))('playwright');
-    } catch {
-      for (const root of ['/opt/node-tools/node_modules']) {
-        if (existsSync(join(root, 'playwright'))) return createRequire(join(root, 'noop.js'))('playwright');
-      }
-      throw new Error('Playwright not found. Install it with `npm i -g playwright` (or `npx playwright install chromium`).');
-    }
-  }
 }
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json',

@@ -1,13 +1,13 @@
-import { FORM_VERTICES } from './actor-meshes.js?v=native-96-watersheds';
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-96-watersheds';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-96-watersheds';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-96-watersheds';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-96-watersheds';
-import { VEHICLE, STYLE, SURFACE, SURFACE_BITS } from './prop-record.js?v=native-96-watersheds';
-import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-96-watersheds';
-import { MAX_OPEN } from './building-interiors.js?v=native-96-watersheds';
-import { buildingShading } from './building-shading.js?v=native-96-watersheds';
-import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-26';
+import { FORM_VERTICES } from './actor-meshes.js?v=native-97-grip';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-97-grip';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-97-grip';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-97-grip';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-97-grip';
+import { VEHICLE, STYLE, SURFACE, SURFACE_BITS } from './prop-record.js?v=native-97-grip';
+import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-97-grip';
+import { MAX_OPEN } from './building-interiors.js?v=native-97-grip';
+import { buildingShading } from './building-shading.js?v=native-97-grip';
+import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-27';
 
 // The water layer (water-worker.js): words per vertex, words per waterfall, how many falls and
 // how many spray puffs each.

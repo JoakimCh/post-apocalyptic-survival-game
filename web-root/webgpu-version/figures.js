@@ -1,5 +1,5 @@
-import { FORM } from './actor-meshes.js?v=native-96-watersheds';
-import { pushBox, wrapYaw } from './prop-record.js?v=native-96-watersheds';
+import { FORM } from './actor-meshes.js?v=native-97-grip';
+import { pushBox, wrapYaw } from './prop-record.js?v=native-97-grip';
 
 // Rigid joints in model space. Forward is -z. Each pose is uploaded in one batch.
 

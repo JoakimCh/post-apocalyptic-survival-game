@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a201d">
   <title>Wasteland Explorer · Native WebGPU</title>
-  <link rel="stylesheet" href="./style.css?v=native-96-watersheds">
+  <link rel="stylesheet" href="./style.css?v=native-97-grip">
 </head>
 <body>
   <canvas id="world" aria-label="Interactive wasteland" tabindex="0"></canvas>
@@ -320,10 +320,10 @@
           </fieldset>
           <fieldset class="card wide-card">
             <legend>Touch controls</legend>
-            <label>Steering <select id="touch-steering"><option value="slide">Slide</option><option value="buttons">Arrows</option></select></label>
+            <label>Steering <select id="touch-steering"><option value="stick">Joystick</option><option value="buttons">Arrows</option></select></label>
             <label>Thumb layout <select id="touch-hand"><option value="right">Right-handed</option><option value="left">Left-handed</option></select></label>
             <label>Size <input id="touch-size" type="range" min="85" max="125" value="100" step="5"></label>
-            <label>Opacity <input id="touch-opacity" type="range" min="35" max="100" value="85" step="5"></label>
+            <label>HUD opacity <input id="touch-opacity" type="range" min="35" max="100" value="55" step="5"></label>
             <label>Bottom inset <input id="touch-inset" type="range" min="0" max="50" value="12"></label>
             <label>Show diagnostics <input id="touch-stats" type="checkbox"></label>
             <p class="card-note">Drag the stick side to move. Push past the ring to sprint. Drag the other side to look. Hold the brake to reverse.</p>
@@ -439,6 +439,6 @@
       <button id="close" type="button">Stop</button>
     </div>
   </dialog>
-  <script type="module" src="./main.js?v=native-96-watersheds"></script>
+  <script type="module" src="./main.js?v=native-97-grip"></script>
 </body>
 </html>

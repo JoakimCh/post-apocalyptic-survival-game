@@ -1,13 +1,13 @@
-import { createDrivetrain } from './drivetrain.js?v=roadside-26';
+import { createDrivetrain } from './drivetrain.js?v=roadside-27';
 
 // Our own car physics: one rigid chassis on four raycast wheels, with no physics library. It
 // needs only two things from the world (see createCar), so the same code runs in the car lab,
-// in Node tests and later in the native build.
+// in Node tests and in the native build.
 //
 // The tuning follows the original game's Rapier car (original-version/rapier-driving.js): the
 // same mass, wheel layout, suspension rates (Rapier's stiffness and damping are per unit of
 // chassis mass), steering limit and drivetrain. Tyres use a cornering stiffness and a friction
-// circle instead of Rapier's impulse solver. Full braking stops at about 1 g on asphalt.
+// circle instead of Rapier's impulse solver. Full braking peaks just above 1 g on asphalt.
 //
 // Car frame: x to the right, y up, z backwards (the car faces -z), as in the original.
 
@@ -177,6 +177,11 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
     const handbrake = driving ? controls.handbrake : true;
     const throttle = driving ? controls.throttle : 0;
     drivetrain = drivetrainStep(dt, handbrake ? Math.min(0, throttle) : throttle, forwardSpeed);
+    // Strong initial bite at speed, easing into a precise low-speed stop. Keep
+    // engine braking independent of the pedal and fade rear slip before reverse.
+    const pressure = drivetrain.braking;
+    const bite = pressure * Math.min(1, speed / 20);
+    const skid = Math.max(0, (pressure - 0.6) / 0.4) * Math.min(1, Math.max(0, (speed - 4) / 8));
     const steerLimit = 0.52 / (1 + (speed / 11) ** 1.35);
     const steerInput = driving ? controls.steer : 0;
     steering += (-steerInput * steerLimit - steering) * (1 - Math.exp(-dt / (steerInput === 0 ? 0.14 : 0.20)));
@@ -223,7 +228,8 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
       const s = cross(f, normal);
       const along = dot(v, f);
       const across = dot(v, s);
-      const grip = (under.grip ?? (under.paved ? GRIP.paved : GRIP.loose)) * load;
+      const friction = under.grip ?? (under.paved ? GRIP.paved : GRIP.loose);
+      const grip = friction * load * (1 + 0.14 * bite);
       const share = layout.front ? 'front' : 'rear';
       const locked = (handbrake && !layout.front) || !driving;
       // How much force would stop this wheel's share of the car within the step.
@@ -237,13 +243,21 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
         fx = sliding > 1e-6 ? -along / sliding * limit : 0;
         fy = sliding > 1e-6 ? -across / sliding * limit : 0;
       } else {
-        const brake = drivetrain.brake * BRAKE_FORCE_PER_UNIT * BRAKE_SHARE[share] * 2 *
-          (under.paved ? 1 : GRIP.loose) + (under.drag ?? 0) / 4 + ROLLING_RESISTANCE * load;
+        // Bias hard stops toward the loaded wheels so the light rear axle
+        // cannot waste the front tyres' remaining braking capacity.
+        const requested = drivetrain.brake * BRAKE_FORCE_PER_UNIT * BRAKE_SHARE[share] * 2 *
+          (under.paved ? 1 : GRIP.loose);
+        const brake = requested * (1 - pressure) + pressure * pressure * grip +
+          (under.drag ?? 0) / 4 + ROLLING_RESISTANCE * load;
         fx = drivetrain.force * DRIVE_SHARE[share] - Math.sign(along) * Math.min(brake, Math.abs(along) * stopping);
         // Cornering stiffness on the slip angle, with a floor on the speed so the car settles
         // instead of jittering when it is nearly still.
         const slipAngle = Math.atan2(across, Math.max(Math.abs(along), 3));
-        fy = -Math.sign(slipAngle) * Math.min(CORNERING_STIFFNESS * Math.abs(slipAngle), Math.abs(across) * stopping);
+        // The rear tyres scrub sideways on sand under hard braking. Rock
+        // retains more lateral control. Only the handbrake locks the axle.
+        const loose = layout.front || under.paved ? 0 : Math.min(1, Math.max(0, (1 - friction) / (1 - GRIP.loose)));
+        fy = -Math.sign(slipAngle) * Math.min(CORNERING_STIFFNESS * Math.abs(slipAngle), Math.abs(across) * stopping)
+          * (1 - 0.78 * skid * loose);
       }
       // The friction circle: drive, brakes and cornering share the tyre's grip.
       const total = Math.hypot(fx, fy);

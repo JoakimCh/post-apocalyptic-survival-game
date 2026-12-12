@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BIRD_VIEW_DISTANCE, THERMAL_CELL, birdPose, birdShape, thermalsNear } from '../shared/wildlife.js?v=roadside-26';
+import { BIRD_VIEW_DISTANCE, THERMAL_CELL, birdPose, birdShape, thermalsNear } from '../shared/wildlife.js?v=roadside-27';
 
 // Vultures circling over the wasteland (rules and shape in shared/wildlife.js). Thermals sit at seeded spots on a coarse grid. A few
 // birds ride each one in slow, banked circles and mostly glide, with a burst of wingbeats now

@@ -1,10 +1,11 @@
-import { IDLE_RPM, REDLINE_RPM } from '../shared/drivetrain.js?v=roadside-26';
+import { IDLE_RPM, REDLINE_RPM } from '../shared/drivetrain.js?v=roadside-27';
 
 export function axes(dx, dy, radius, driving) {
-  const distance = driving ? Math.abs(dx) : Math.hypot(dx, dy);
+  const distance = Math.hypot(dx, dy);
   const magnitude = Math.max(0, Math.min(1, (distance / radius - 0.08) / 0.92));
   const scale = magnitude / (distance || 1);
-  return { x: dx * scale, z: driving ? 0 : dy * scale, sprint: !driving && distance > radius * 1.23 };
+  // The thumb follows both axes. read() takes drive demand exclusively from the pedals.
+  return { x: dx * scale, z: dy * scale, sprint: !driving && distance > radius * 1.23 };
 }
 
 export function setupTouch() {
@@ -42,18 +43,19 @@ export function setupTouch() {
   };
   for (const key of ['steering', 'hand', 'size', 'opacity', 'inset', 'stats']) {
     const field = $('touch-' + key);
-    const storage = 'mosaic.' + field.id;
+    // The old opacity setting dimmed the entire touch layer, including text.
+    const storage = key === 'opacity' ? 'mosaic.hud-opacity' : 'mosaic.' + field.id;
     const apply = () => {
       if (key === 'stats') document.body.classList.toggle('stats', field.checked);
       else if (key === 'steering' || key === 'hand') panel.dataset[key] = field.value;
-      else if (key === 'opacity') panel.style.setProperty('--touch-alpha', field.value / 100);
+      else if (key === 'opacity') document.body.style.setProperty('--hud-alpha', field.value / 100);
       else panel.style.setProperty('--touch-' + key, Number(field.value) * (key === 'size' ? 0.55 : 1) + 'px');
     };
     try {
       const saved = localStorage.getItem(storage);
       if (saved !== null) {
         if (key === 'stats') field.checked = saved === 'true';
-        else field.value = saved;
+        else field.value = key === 'steering' && saved === 'slide' ? 'stick' : saved;
       }
     } catch { /* Storage may be disabled. */ }
     apply();
@@ -124,7 +126,7 @@ export function setupTouch() {
       jump = false;
       return {
         x: x + down('steer-right') - down('steer-left'),
-        z: mode === 'drive' ? (down('brake') || -down('gas')) : auto ? -1 : z,
+        z: mode === 'drive' ? (held.has('brake') ? 1 : held.has('gas') ? -1 : 0) : auto ? -1 : z,
         y: down('rise') - down('sink'), handbrake: held.has('handbrake'),
         fast: sprint || auto, jump: tapped, crouch,
       };
@@ -134,7 +136,7 @@ export function setupTouch() {
         reset();
         mode = panel.dataset.mode = next;
         $('instruments').hidden = next !== 'drive';
-        stick.setAttribute('aria-label', mode === 'drive' ? 'Slide to steer' : 'Drag to move');
+        stick.setAttribute('aria-label', mode === 'drive' ? 'Drag to steer. Reach farther up for finer control.' : 'Drag to move');
       }
       if (mode !== 'drive' || now < nextGauge) return;
       nextGauge = now + 80;

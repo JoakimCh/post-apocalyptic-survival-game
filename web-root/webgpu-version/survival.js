@@ -1,8 +1,8 @@
-import { createFeralDogs } from '../shared/feral-dogs.js?v=roadside-26';
-import { createHealth, TREATMENTS } from '../shared/health.js?v=roadside-26';
-import { hasSupply, saveInventory, useSupply } from '../shared/inventory.js?v=roadside-26';
-import { terrainAt } from '../shared/terrain.js?v=roadside-26';
-import { dogRecords, FERAL_COATS } from './figures.js?v=native-96-watersheds';
+import { createFeralDogs } from '../shared/feral-dogs.js?v=roadside-27';
+import { createHealth, TREATMENTS } from '../shared/health.js?v=roadside-27';
+import { hasSupply, saveInventory, useSupply } from '../shared/inventory.js?v=roadside-27';
+import { terrainAt } from '../shared/terrain.js?v=roadside-27';
+import { dogRecords, FERAL_COATS } from './figures.js?v=native-97-grip';
 
 // Feral dogs and his health in the native build, as in the original: the packs' logic
 // (shared/feral-dogs.js) and his health (shared/health.js) are the original's own. Bites hurt

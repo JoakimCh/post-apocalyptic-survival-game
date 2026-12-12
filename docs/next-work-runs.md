@@ -93,3 +93,16 @@ refinements. Recheck split-ridge, scree-foot and valley-light in motion on
 hardware at Normal and Fine. Compare GPU time in scattered and clear weather
 with 80eae3b. Check the first frame after a horizon window upload on long
 drives. The standard clear-weather benchmark skips the moving shadow sample.
+
+## 12. Native 97 · Driving and code organization
+
+[Touch and braking checks](work-log/2026-12-12-08-31.md) include a repeatable
+browser test. Run `node tools/check-touch.mjs` when changing controls.
+
+Keep the shared generator, car solver and renderer-specific adapters separate.
+The first cleanup target is the WebGPU frame function. Move benchmark
+bookkeeping and HUD updates out before moving simulation steps, preserving
+update order and checking input replay and frame timings. Then separate
+terrain, sky and prop shader sources along existing exports, retaining common
+uniform declarations and comparing built WGSL and captures. Automate the
+cache tag rotation across all three entry points to reduce release mistakes.

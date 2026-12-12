@@ -6,7 +6,7 @@ import * as THREE from 'three';
 // marks darken what lies under them (multiply blending), so they suit any light without lighting
 // of their own.
 
-import { MARK_LIFE as LIFE, ROAD, LOOSE, createMarkRibbons, markStrength } from '../shared/car-effects.js?v=roadside-26';
+import { MARK_LIFE as LIFE, ROAD, LOOSE, createMarkRibbons, markStrength } from '../shared/car-effects.js?v=roadside-27';
 
 export { ROAD, LOOSE, markStrength };
 const SEGMENTS = 12000;

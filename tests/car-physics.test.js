@@ -89,3 +89,37 @@ test('partial throttle builds less load and the inside wheel turns tighter in ei
   assert.ok(left.wheels[0].steer > left.wheels[1].steer && left.wheels[1].steer > 0);
   assert.ok(right.wheels[1].steer < right.wheels[0].steer && right.wheels[0].steer < 0);
 });
+
+// Settle on a level pad before setting speed so acceleration and shifts
+// cannot change the starting point. Stop measuring before reverse engages.
+function brakeRun(paved, steer = 0, throttle = -1, handbrake = false) {
+  const surface = { height: 0, nx: 0, ny: 1, nz: 0, paved, drag: paved ? 0 : 250 };
+  const car = createCar({ ground: () => surface }, { x: 0, z: 0 });
+  for (let i = 0; i < 120; i++) car.step();
+  car.velocity[2] = -100 / 3.6;
+  Object.assign(car.controls, { throttle, steer, handbrake });
+  let sideSpeed = 0;
+  for (let i = 0; i < 1200 && car.forwardSpeed > 0.65; i++) {
+    car.step();
+    // Project velocity onto the chassis' local right axis.
+    const [x, y, z, w] = car.orientation;
+    const [vx, vy, vz] = car.velocity;
+    const lateral = vx * (1 - 2 * (y*y + z*z)) + 2 * (vy * (x*y + z*w) + vz * (x*z - y*w));
+    sideSpeed = Math.max(sideSpeed, Math.abs(lateral));
+  }
+  return { distance: -car.position[2], sideSpeed, speed: car.speed };
+}
+
+test('full stops from 100 km/h stay straight and take longer on sand', () => {
+  const road = brakeRun(true), sand = brakeRun(false);
+  assert.ok(road.distance > 31 && road.distance < 35);
+  assert.ok(sand.distance > 40 && sand.distance < 46);
+  for (const run of [road, sand]) assert.ok(run.speed < 0.7 && run.sideSpeed < 0.01);
+});
+
+test('hard braking in a sandy turn slides more than light braking and less than rear lock', () => {
+  const hard = brakeRun(false, 0.65).sideSpeed;
+  assert.ok(hard > 1.5 * brakeRun(false, 0.65, -0.5).sideSpeed);
+  assert.ok(hard > 1.5 * brakeRun(true, 0.65).sideSpeed);
+  assert.ok(hard < brakeRun(false, 0.65, 0, true).sideSpeed);
+});

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createPuffs, puffRate } from '../shared/car-effects.js?v=roadside-26';
+import { createPuffs, puffRate } from '../shared/car-effects.js?v=roadside-27';
 
 // Dust thrown up by the wheels on sand and gravel, and tyre smoke where they slide on the road.
 // A fixed pool of soft, camera-facing puffs (shared/car-effects.js), drawn in one instanced call.

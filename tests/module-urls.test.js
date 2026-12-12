@@ -21,3 +21,19 @@ test('every game module is imported under one shared cache tag', () => {
   const html = readFileSync(new URL('../web-root/original-version/index.html', import.meta.url), 'utf8');
   assert.match(html, new RegExp(`[.]\\/main\\.js\\?v=${[...tags][0]}"`));
 });
+
+test('WebGPU and car lab entry points, workers and imports use consistent cache tags', () => {
+  const read = path => readFileSync(new URL('../web-root/' + path, import.meta.url), 'utf8');
+  const mainTag = dir => read(dir + '/index.html').match(/src="\.\/[\w-]+\.js\?v=([\w-]+)"/)[1];
+  const shared = mainTag('original-version');
+  for (const dir of ['webgpu-version', 'car-lab']) {
+    const tag = mainTag(dir);
+    const root = new URL('../web-root/' + dir, import.meta.url);
+    for (const file of readdirSync(root).filter(name => name.endsWith('.js') || name === 'index.html')) {
+      const imports = /['"]((?:\.\/|\.\.\/(?:shared|original-version)\/)[\w-]+\.(?:js|css))(?:\?v=([\w-]+))?['"]/g;
+      for (const [, path, version] of read(dir + '/' + file).matchAll(imports)) {
+        assert.equal(version, path.startsWith('../') ? shared : tag, dir + '/' + file + ' → ' + path);
+      }
+    }
+  }
+});

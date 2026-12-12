@@ -1,10 +1,10 @@
-import { bridgeAtRegion } from './river-bridge.js?v=roadside-26';
-import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=roadside-26';
-import { ridgeRoadPlan, ridgeRoadPointAt } from './ridge-road.js?v=roadside-26';
+import { bridgeAtRegion } from './river-bridge.js?v=roadside-27';
+import { DISTRICT_SIZE, mosaicDistrictAt, mosaicRoadOpen } from './mosaic-layout.js?v=roadside-27';
+import { ridgeRoadPlan, ridgeRoadPointAt } from './ridge-road.js?v=roadside-27';
 import {
   CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, heightAt,
   raisedRoad, randomAt, regionAtWorld, worldAtRegion,
-} from './terrain.js?v=roadside-26';
+} from './terrain.js?v=roadside-27';
 
 // What stands along the highways: abandoned wrecks on the shoulders and guardrails over drops,
 // sharp bends and switchbacks, per 128 m chunk. Both builds place them from here (the original
