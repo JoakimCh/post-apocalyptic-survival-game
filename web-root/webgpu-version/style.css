@@ -78,6 +78,24 @@ a { color: #efcf87; }
 #error { position: fixed; inset: 80px auto auto 12px; padding: 14px; max-width: min(28rem, 92vw); }
 dialog { width: min(32rem, 94vw); padding: 16px; }
 dialog::backdrop { background: #0d100d50; }
+body:has(#photo[open]) > :not(#world, #photo) { visibility: hidden; }
+#photo {
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  padding: 0; border: none; border-radius: 0; background: transparent;
+}
+#photo::backdrop { background: transparent; }
+#photo-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; background: #101410; }
+#photo-image:not([src]) { display: none; }
+#photo-controls {
+  position: absolute; bottom: max(12px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+  width: min(42rem, 94vw); max-height: 90%; overflow: auto; padding: 12px 16px;
+  border: 1px solid #89927b9c; border-radius: 10px; background: #18211df5;
+}
+#photo-place { color: #ded8c7; font-size: .88rem; font-variant-numeric: tabular-nums; }
+#photo-controls .actions { justify-content: center; }
+#photo-controls :is(button, a) { padding: 9px 12px; }
+#photo-save { color: #18211d; background: #efcf87; font-weight: 600; border-radius: 5px; text-decoration: none; }
+#photo-link { width: 100%; }
 dialog h1 { font-size: 1.1rem; margin-top: 0; }
 textarea { width: 100%; height: min(54vh, 430px); background: #111816; color: inherit; padding: 10px; resize: vertical; }
 #touch { display: none; }

@@ -1,11 +1,12 @@
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-106-clock';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-106-clock';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-106-clock';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-106-clock';
+import { relief } from './world-relief.js?v=native-107-photo';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-107-photo';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-107-photo';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-107-photo';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-107-photo';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-28';
-import { gpuTimingReport } from './gpu-fence.js?v=native-106-clock';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-106-clock';
-import { cameraBasis, FOCAL } from './camera.js?v=native-106-clock';
+import { gpuTimingReport } from './gpu-fence.js?v=native-107-photo';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-107-photo';
+import { cameraBasis, FOCAL } from './camera.js?v=native-107-photo';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.
@@ -29,7 +30,7 @@ export function createBenchmarks({ params, dialog, view, options, seed, build, b
     const previous = { ...view };
     const settings = {
       route: route?.name ?? 'Stationary view',
-      buildingsShown, riverSurface,
+      buildingsShown, riverSurface, relief,
       horizonLowlands: preserveHorizonLowlands,
       experiment: build.replace(/^native-/, 'native-webgpu-'), renderer: 'native-webgpu',
       adapter: adapterMode, seed, time: kind === 'flight' ? 12 : options.hour,
@@ -46,7 +47,7 @@ export function createBenchmarks({ params, dialog, view, options, seed, build, b
       leaves: options.leaves, treeDistance: options.treeDistance, grass: options.grass, wildlife: options.wildlife, water: options.water, grassMetres: options.grass === 'off' ? 0 : options.grassDistance,
       openBuildings: options.openBuildings, openBuildingMetres: options.openDistance,
       contactShadows: options.shadows === 'on', waitForGpu: options.gpuFence === 'on',
-      renderSize: [lastMetrics.width, lastMetrics.height], pixelRatio: options.scale,
+      pixelRatio: options.scale,
       antialias: false, browser: navigator.userAgent,
     };
     if (route) settings.flightPathMetres = Math.round(route.lengthMetres);
@@ -209,6 +210,8 @@ export function createBenchmarks({ params, dialog, view, options, seed, build, b
   function completeReport(report, capture, now, renderer, metrics, stream) {
     const { run } = capture;
     report.warmupMs += Math.round(run.started - capture.started);
+    // A live scale change may take effect on the first frame of the benchmark.
+    report.renderSize = [metrics.width, metrics.height];
     delete report.peakTriangles;
     delete report.shaderCompilesDuringRun;
     const framePercentiles = samples => {

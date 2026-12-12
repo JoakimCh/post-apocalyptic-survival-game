@@ -24,7 +24,7 @@ seed=20261201&x=2077&y=42.6&z=2361&yaw=2.8411&pitch=-0.06&hour=12&distance=1024&
 
 ## 1. Measure the approach to the shop
 
-Partly answered: **City street v1** drives down Saltridge's main streets at street level, and `tools/capture.mjs --profile` shows that streaming does not stall the main thread there (2026-12-10). What is left is the open road: create a repeatable route that starts with the shop outside its detailed tile range, approaches from the road, passes close enough to see the entrance, and then moves away.
+The reference seed now has a repeatable 493 m **Roadside shop approach v1**. Run `node tools/capture.mjs --device tablet --views none --suite still,roadside-shop --profile --set profileGpu=1`. The [December 12 tablet checks](work-log/2026-12-12-19-40.md) restored 58 FPS on the approach after changing terrain shader evaluation order. An isolated shop cost remains open because both `shop=0` and `buildings=0` disable all buildings.
 
 - Capture the same approach with the shop enabled and disabled. Use fresh navigation and match terrain distance, refinement priority, object budget, render size, and GPU settings. Alternate run order and keep the settled view as a control.
 - Compare p95 and p99 frame times, slow frames, tile generation and upload work, and missing or coarse terrain near the shop. Instrument worker generation only if the existing report cannot explain a stall. Inspect the frame where the distant box gives way to detailed parts and watch for duplicate geometry or pieces disappearing across tiles.

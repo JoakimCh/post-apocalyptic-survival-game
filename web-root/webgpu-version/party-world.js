@@ -1,11 +1,11 @@
-import { appearance } from './traveler-profile.js?v=native-106-clock';
+import { appearance } from './traveler-profile.js?v=native-107-photo';
 // Only the host creates and steps this world. One shared streaming window
 // bounds the party until independent terrain regions are supported.
 import { createCar } from '../shared/car-physics.js?v=roadside-28';
 import { startingInventory, moveItem, visibleGear } from '../shared/inventory.js?v=roadside-28';
-import { createCarWorld } from './car-world.js?v=native-106-clock';
-import { stepCar, carYaw } from './driving.js?v=native-106-clock';
-import { EYE_HEIGHT, walkStep, WALK_SPEED, WALK_FAST } from './movement.js?v=native-106-clock';
+import { createCarWorld } from './car-world.js?v=native-107-photo';
+import { stepCar, carYaw } from './driving.js?v=native-107-photo';
+import { EYE_HEIGHT, walkStep, WALK_SPEED, WALK_FAST } from './movement.js?v=native-107-photo';
 
 const clamp = (x, limit = 1) => Number.isFinite(x) ? Math.min(limit, Math.max(-limit, x)) : 0;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);

@@ -1,5 +1,5 @@
-import { MAX_OPEN } from './building-interiors.js?v=native-106-clock';
-import { ATLAS_COLUMNS, STRIDE } from './tiles.js?v=native-106-clock';
+import { MAX_OPEN } from './building-interiors.js?v=native-107-photo';
+import { ATLAS_COLUMNS, STRIDE } from './tiles.js?v=native-107-photo';
 
 export const camera = /* wgsl */ `
 struct View {

@@ -1,10 +1,11 @@
+import { worldWorker, relief } from './world-relief.js?v=native-107-photo';
 // The world definition and railway plan for a seed (shared/world-definition.js,
 // shared/railway-plan.js): from the browser's cache when this build has planned them before,
 // otherwise from a worker, then cached. The plan shapes the terrain (cuts, fills and
 // embankments), so the terrain workers need it before they build any tile; the world definition
 // saves each worker planning it again. The cache key holds both builds' cache tags, so a new
 // version of the code plans afresh (rotating the tags rewrites the shared one below).
-const SHARED_TAG = 'roadside-27';
+const SHARED_TAG = 'roadside-28';
 const PLAN_VERSION = `world-1:${SHARED_TAG}:${new URL(import.meta.url).searchParams.get('v')}`;
 const STORE = 'plans';
 
@@ -30,7 +31,7 @@ function cached(db, key) {
 
 function plan(seed) {
   return new Promise(resolve => {
-    const worker = new Worker(new URL('./railway-worker.js?v=native-106-clock', import.meta.url), { type: 'module' });
+    const worker = worldWorker('./railway-worker.js?v=native-107-photo');
     worker.onmessage = ({ data }) => { worker.terminate(); resolve(data); };
     worker.onerror = event => {
       worker.terminate();
@@ -43,7 +44,7 @@ function plan(seed) {
 
 // { world, railway }, or null when planning failed.
 export async function loadWorldPlan(seed) {
-  const key = `${PLAN_VERSION}:${seed}`;
+  const key = `${PLAN_VERSION}:${seed}:${relief}`;
   const db = await openCache();
   const hit = db && await cached(db, key);
   if (hit) return hit;

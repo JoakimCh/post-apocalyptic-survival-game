@@ -1,7 +1,7 @@
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-106-clock';
-import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-106-clock';
-import { MAX_TILES, MIN_TILE } from './tiles.js?v=native-106-clock';
-import { camera, atlasAddress, packedNormal } from './shader-common.js?v=native-106-clock';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-107-photo';
+import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-107-photo';
+import { MAX_TILES, MIN_TILE } from './tiles.js?v=native-107-photo';
+import { camera, atlasAddress, packedNormal } from './shader-common.js?v=native-107-photo';
 
 const terrainGrid = atlasAddress + packedNormal + /* wgsl */ `
 @group(1) @binding(0) var heights: texture_2d<u32>;
@@ -275,16 +275,6 @@ fn roadHash(cell: vec2i) -> vec2f {
   h = h ^ (h >> vec2u(16u));
   return vec2f(h) / 4294967296.0;
 }
-fn roadNoise(p: vec2f) -> f32 {
-  let i = vec2i(floor(p));
-  let f = fract(p);
-  let u = f * f * (3.0 - 2.0 * f);
-  let a = roadHash(i).x;
-  let b = roadHash(i + vec2i(1, 0)).x;
-  let c = roadHash(i + vec2i(0, 1)).x;
-  let d = roadHash(i + vec2i(1, 1)).x;
-  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
-}
 // Distance to the nearest border between irregular cells (F2 - F1), for crazed asphalt.
 fn cellBorder(p: vec2f) -> f32 {
   let i = vec2i(floor(p));
@@ -306,32 +296,37 @@ fn cellBorder(p: vec2f) -> f32 {
 // patches, potholes and sand blown in from the shoulders. Highways only get the features laid
 // out along the road (sealed cracks, patches); town streets get the rest.
 fn agedRoad(base: vec3f, ground: vec3f, world: vec2f, along: f32, cross: f32, roadHalf: f32,
-    city: bool, range: f32, pixel: f32) -> vec3f {
+    city: bool, range: f32, pixel: f32, grit: f32, wheel: f32) -> vec3f {
   let near = 1.0 - smoothstep(110.0, 170.0, range);
   // Bleached by the sun; paint keeps its tone.
   let bleach = mix(1.42, 1.0, smoothstep(0.12, 0.3, max(base.r, base.g)));
-  var road = base * mix(1.0, bleach, near) * (0.92 + 0.16 * roadNoise(world * 0.11));
-  let worn = smoothstep(0.55, 0.82, roadNoise(world * 0.03 + 17.0));
-  // Crazing: fine cracks round cells about 1.3 m across, faded out once a crack is under a pixel.
-  let crackWidth = max(0.012, pixel * 0.5);
-  // Crazing costs nine cell hashes a pixel: only close by.
-  let crackFade = (1.0 - smoothstep(0.03, 0.09, pixel)) * (1.0 - smoothstep(45.0, 75.0, range));
-  if (crackFade * worn > 0.01) {
-    let border = cellBorder(world / 1.3) * 1.3;
-    // Not every border has opened: the cracks come and go along their length.
-    let open = smoothstep(0.35, 0.6, roadNoise(world * 1.7 + 3.0));
-    road = mix(road, base * 0.55, (1.0 - smoothstep(crackWidth * 0.5, crackWidth, border)) * worn * open * crackFade);
+  // Reuse the sky's filtered noise lattice for broad wear. Keep integer
+  // hashes for the distinct crack cells, repair locations and potholes.
+  let exposure = valueNoise(world * 0.11);
+  var road = base * mix(1.0, bleach, near) * (0.87 + 0.26 * exposure);
+  if (range < 75.0 && pixel < 0.09) {
+    let worn = smoothstep(0.55, 0.82, valueNoise(world * 0.03 + 17.0));
+    // Crazing: fine cracks round cells about 1.3 m across, faded out once a crack is under a pixel.
+    let crackWidth = max(0.012, pixel * 0.5);
+    // Crazing costs nine cell hashes a pixel: only close by.
+    let crackFade = (1.0 - smoothstep(0.03, 0.09, pixel)) * (1.0 - smoothstep(45.0, 75.0, range));
+    if (crackFade * worn > 0.01) {
+      let border = cellBorder(world / 1.3) * 1.3;
+      // Not every border has opened: the cracks come and go along their length.
+      let open = smoothstep(0.35, 0.6, valueNoise(world * 1.7 + 3.0));
+      road = mix(road, base * 0.55, (1.0 - smoothstep(crackWidth * 0.5, crackWidth, border)) * worn * open * crackFade);
+    }
   }
   let tar = vec3f(0.028, 0.026, 0.024);
-  if (!city) {
+  if (!city && range < 170.0) {
     // Sealed cracks: tar lines wandering along the road in some 40 m stretches.
     let stretch = floor(along / 41.0);
     let roll = roadHash(vec2i(i32(stretch), 91)).x;
-    if (roll > 0.45) {
-      let wander = (roadNoise(vec2f(along * 0.045, stretch)) - 0.5) * 3.2 + (roll - 0.7) * 4.0;
-      let seal = line(cross - wander, 0.03 + 0.025 * roadNoise(vec2f(along * 0.3, 5.0)), max(0.02, pixel));
+    if (roll > 0.45 && pixel < 0.2) {
+      let wander = (valueNoise(vec2f(along * 0.045, stretch)) - 0.5) * 3.2 + (roll - 0.7) * 4.0;
+      let seal = line(cross - wander, 0.03 + 0.025 * valueNoise(vec2f(along * 0.3, 5.0)), max(0.02, pixel));
       // In broken runs, not one unbroken line down the lane.
-      let runs = smoothstep(0.4, 0.5, roadNoise(vec2f(along * 0.09, stretch + 7.0)));
+      let runs = smoothstep(0.4, 0.5, valueNoise(vec2f(along * 0.09, stretch + 7.0)));
       road = mix(road, tar, seal * runs * near * (1.0 - smoothstep(0.08, 0.2, pixel)));
     }
     // Repair patches: darker, newer rectangles of asphalt.
@@ -344,23 +339,32 @@ fn agedRoad(base: vec3f, ground: vec3f, world: vec2f, along: f32, cross: f32, ro
       let side = select(-1.0, 1.0, roadHash(vec2i(i32(section), 38)).x > 0.5);
       let inPatch = step(start, local) * step(local, start + span)
         * step(0.2, cross * side) * step(cross * side, 2.2 + p.y * 1.5);
-      road = mix(road, base * (0.72 + 0.1 * roadNoise(world * 0.8)), inPatch * near);
+      road = mix(road, base * (0.72 + 0.1 * valueNoise(world * 0.8)), inPatch * near);
     }
   }
   // Potholes: rare, with a dark hollow and a pale broken rim.
   let hole = roadHash(vec2i(floor(world / 9.0)) + vec2i(311, 17));
-  if (hole.x > 0.86) {
+  if (range < 170.0 && hole.x > 0.86) {
     let centre = (floor(world / 9.0) + 0.2 + 0.6 * roadHash(vec2i(floor(world / 9.0)) + vec2i(5, 3))) * 9.0;
     let radius = 0.25 + hole.y * 0.45;
-    let d = length(world - centre) / radius + (roadNoise(world * 3.0) - 0.5) * 0.5;
+    let d = length(world - centre) / radius + (valueNoise(world * 3.0) - 0.5) * 0.5;
     road = mix(road, mix(base * 1.5, tar * 1.4, smoothstep(0.8, 0.6, d)), (1.0 - smoothstep(0.95, 1.1, d)) * near);
   }
-  // Sand blown in from the shoulders in drifts, thicker where the wind has piled it.
+  // Wind combs the shoulder sand into streaks. Vary the reach slowly
+  // along the road, then break up the leading edge with finer crosswind
+  // ripples. Leave the crown exposed, even on narrow streets.
   let inside = roadHalf - abs(cross);
-  let reach = 0.3 + 3.2 * pow(roadNoise(vec2f(world.x * 0.06, world.y * 0.06) + 41.0), 2.2);
-  let drift = (1.0 - smoothstep(reach - 0.5, reach + 0.35 * roadNoise(world * 0.9), inside))
-    * (0.55 + 0.45 * roadNoise(world * 0.35));
-  return mix(road, ground * 0.95, clamp(drift, 0.0, 1.0) * mix(0.55, 1.0, near));
+  let limit = min(3.0, roadHalf * 0.74);
+  if (inside >= limit) { return road; }
+  let wind = vec2f(dot(world, vec2f(0.8, 0.6)), dot(world, vec2f(-0.6, 0.8)));
+  let bank = valueNoise(wind * vec2f(0.052, 0.15) + 41.0);
+  let reach = limit * (0.035 + 0.90 * bank * bank);
+  if (inside > reach + 0.52) { return road; }
+  let ripple = valueNoise(wind * vec2f(0.39, 2.25));
+  let edge = reach + (ripple - 0.5) * 0.52 + (grit - 0.5) * 0.24;
+  let sand = (1.0 - smoothstep(edge - 0.5, edge + 0.18, inside))
+    * (1.0 - smoothstep(limit * 0.72, limit, inside)) * (1.0 - 0.58 * wheel);
+  return mix(road, ground * 0.91, sand * (0.64 + 0.32 * ripple) * mix(0.55, 1.0, near));
 }
 
 // Intersect a pixel footprint with a strip. Subpixel markings contribute partial coverage.
@@ -384,6 +388,13 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
   let dy = dpdy(wall);
   let du = select(dpdx(sand), select(dx.xy, dx.zy, side), cliffFace);
   let dv = select(dpdy(sand), select(dy.xy, dy.zy, side), cliffFace);
+  // Sample before road reconstruction so the projected coordinates and both
+  // gradients can be released here. Asphalt uses grain to 205 m even when
+  // ground textures stop sooner. The masks below decide where to apply it.
+  var grain = vec4f(0.5);
+  if (in.lighting.z < view.quality.x || in.lighting.z <= 205.0) {
+    grain = textureSampleGrad(pattern, patternSampler, grainUV, du, dv);
+  }
   // World-fixed macro stone, shared across tile boundaries and filtered using its own pixel footprint.
   let rockMacroUV = in.rockMacroUV;
   let macroDx = dpdx(rockMacroUV);
@@ -428,10 +439,6 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
   }
   // Keep the asphalt grain independent of the ground texture control.
   let roadTextured = nearRoad && range <= 205.0;
-  var grain = vec4f(0.5);
-  if (groundTextured || roadTextured) {
-    grain = textureSampleGrad(pattern, patternSampler, grainUV, du, dv);
-  }
   var tone = in.ground.rgb * rockTone;
   if (groundTextured) {
     let groundBlend = mix(grain.r, grain.g, 0.62);
@@ -469,7 +476,10 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
     let erodedEdge = (roadGrain.g - 0.5) * 0.30;
     let pavement = line(cross, roadHalf + erodedEdge, roadAA);
     let wear = smoothstep(0.43, 0.68, roadGrain.a * 0.73 + 0.25 * sin(along * 0.19));
-    let wheel = line(abs(cross) - 1.42, 0.38, 0.27);
+    // A pair of worn tracks in each lane. Mottle the edges with the
+    // gravel already sampled for asphalt instead of painting solid bands.
+    let track = abs(abs(cross) - roadHalf * 0.5) - 0.78;
+    let wheel = line(track, 0.32, 0.26) * (0.48 + 0.52 * roadGrain.b);
     let asphalt = vec3f(0.092, 0.089, 0.078) * (0.82 + roadGrain.g * 0.25 + wear * 0.25 + 0.18 * wheel);
     let paintFade = 1.0 - smoothstep(95.0, 540.0, range);
     let wornPaint = smoothstep(0.32, 0.60, roadGrain.r);
@@ -478,25 +488,12 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
     let edge = line(abs(cross) - (roadHalf - 0.31), 0.075, roadAA) * junction
       * paintFade * (0.57 + 0.43 * wornPaint);
     let markings = mix(mix(asphalt, vec3f(0.49, 0.46, 0.36), edge), vec3f(0.74, 0.51, 0.13), stripe);
-    var breakup = 0.0;
-    if (range < 155.0) {
-      let section = floor(along / 19.0);
-      let corridor = round(select(in.routes.y, in.routes.x, northSouth) / 1152.0);
-      let key = section * 0.487 + corridor * 2.173;
-      let roll = fract(sin(key) * 18361.69);
-      let center = (fract(sin(key + 0.78) * 15731.31) - 0.5) * 1.7;
-      let local = fract(along / 19.0) * 19.0 - (7.0 + 5.0 * roll);
-      let footprint = length(vec2f(local / (2.9 + roll * 1.5), (cross - center) / (1.2 + roll * 1.8)));
-      breakup = (1.0 - smoothstep(0.68, 1.12, footprint + (roadGrain.r - 0.5) * 0.55))
-        * step(0.63, roll) * (1.0 - smoothstep(72.0, 155.0, range));
-    }
     var surfaceColor = markings;
-    if (view.surfaceQuality.y > 0.5) {
-      surfaceColor = agedRoad(markings, tone, in.world.xz, along, cross, roadHalf, city, range, pixelHalf);
+    if (view.surfaceQuality.y > 0.5 && pavement > 0.0) {
+      surfaceColor = agedRoad(markings, tone, in.world.xz, along, cross, roadHalf, city, range, pixelHalf, roadGrain.r, wheel);
     }
-    let exposedSand = mix(surfaceColor, tone * 0.72, breakup * 0.76);
     tone *= 1.0 - 0.11 * shoulder;
-    tone = mix(tone, exposedSand, pavement);
+    tone = mix(tone, surfaceColor, pavement);
   }
   let detailed = mix(tone * in.light, view.horizon.rgb, fog);
   return displayColor(mix(detailed, distant, smoothstep(300.0, 480.0, range)));

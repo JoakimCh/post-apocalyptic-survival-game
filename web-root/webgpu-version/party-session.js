@@ -1,17 +1,22 @@
-import { identity, fingerprint, verify } from './party-identity.js?v=native-106-clock';
-import { openLinks } from './peer-link.js?v=native-106-clock';
-import { createPartyWorld, MAX_PLAYERS, profile, acceptInput, supplies, transfer } from './party-world.js?v=native-106-clock';
+import { relief } from './world-relief.js?v=native-107-photo';
+import { RELIEF_SETTINGS } from '../shared/region-warp.js?v=roadside-28';
+import { identity, fingerprint, verify } from './party-identity.js?v=native-107-photo';
+import { openLinks } from './peer-link.js?v=native-107-photo';
+import { createPartyWorld, MAX_PLAYERS, profile, acceptInput, supplies, transfer } from './party-world.js?v=native-107-photo';
 import { ITEMS } from '../shared/inventory.js?v=roadside-28';
 
 const $ = id => document.getElementById(id);
 const protocol = 1;
+// Preserve existing normal-world saves and proofs. Include non-default relief
+// in the signed world identity so guests load the same terrain as the host.
+const worldKey = (seed, mountains) => mountains === 'normal' ? String(seed) : seed + '/' + mountains;
 
 export async function startParty(menu, { seed, stream, railway, view, options, clock }) {
   const { hosting, session, status, notice } = menu;
   const { code, info } = session;
   const key = hosting ? await menu.hostIdentity() : await identity('guest.' + code);
   if (hosting && key.code !== code) throw Error('The host code changed. Leave and host again.');
-  const saveKey = 'mosaic.expedition.v1.' + seed;
+  const saveKey = 'mosaic.expedition.v1.' + worldKey(seed, relief);
   let saved;
   if (hosting) {
     const raw = localStorage.getItem(saveKey);
@@ -99,8 +104,8 @@ export async function startParty(menu, { seed, stream, railway, view, options, c
     if (link.phase === 'hello' && msg.type === 'hello' && typeof msg.nonce === 'string' && msg.nonce.length === 36) {
       link.phase = 'proof';
       link.nonce = crypto.randomUUID();
-      const proof = await key.sign('host/' + msg.nonce + '/' + link.nonce + '/' + seed);
-      link.send({ type: 'challenge', publicKey: key.publicKey, nonce: link.nonce, seed, version: protocol, proof });
+      const proof = await key.sign('host/' + msg.nonce + '/' + link.nonce + '/' + worldKey(seed, relief));
+      link.send({ type: 'challenge', publicKey: key.publicKey, nonce: link.nonce, seed, relief, version: protocol, proof });
     } else if (link.phase === 'proof' && msg.type === 'proof') {
       link.phase = 'checking';
       if (!await verify(msg.publicKey, 'guest/' + code + '/' + link.nonce, msg.proof)) return link.close();
@@ -129,16 +134,18 @@ export async function startParty(menu, { seed, stream, railway, view, options, c
       stop();
     } else if (msg.type === 'challenge' && link.phase === 'hello') {
       link.phase = 'checking';
-      if (msg.version !== protocol || !Number.isInteger(msg.seed) || (msg.seed | 0) !== msg.seed ||
+      const mountains = msg.relief ?? 'normal';
+      if (!RELIEF_SETTINGS.includes(mountains) || msg.version !== protocol || !Number.isInteger(msg.seed) || (msg.seed | 0) !== msg.seed ||
           await fingerprint(msg.publicKey) !== code ||
-          !await verify(msg.publicKey, 'host/' + link.nonce + '/' + msg.nonce + '/' + msg.seed, msg.proof)) {
+          !await verify(msg.publicKey, 'host/' + link.nonce + '/' + msg.nonce + '/' + worldKey(msg.seed, mountains), msg.proof)) {
         status('Host identity or version mismatch');
         menu.show();
         return stop();
       }
-      if (msg.seed !== seed) {
+      if (msg.seed !== seed || mountains !== relief) {
         const url = new URL(location.href);
         url.searchParams.set('seed', msg.seed);
+        url.searchParams.set('relief', mountains);
         location.replace(url);
         return;
       }

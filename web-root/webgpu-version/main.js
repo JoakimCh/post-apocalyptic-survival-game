@@ -1,36 +1,38 @@
-import { setupMenu, setupSettings } from './explorer-menu.js?v=native-106-clock';
-import { createTravelerMotion } from './traveler-motion.js?v=native-106-clock';
-import { travelerPreview } from './traveler-preview.js?v=native-106-clock';
-import { partyMenu } from './party-menu.js?v=native-106-clock';
-import { createPlayerHud } from './player-hud.js?v=native-106-clock';
-import { createBenchmarks } from './benchmarks.js?v=native-106-clock';
-import { createStreamFocus } from './stream-focus.js?v=native-106-clock';
-import { carYaw, stepCar, followCar } from './driving.js?v=native-106-clock';
-import { createFrameHud } from './frame-hud.js?v=native-106-clock';
-import { Wildlife } from './wildlife.js?v=native-106-clock';
-import { WaterLayer } from './water.js?v=native-106-clock';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-106-clock';
-import { loadWorldPlan } from './railway.js?v=native-106-clock';
+import { setupPhoto } from './photo-mode.js?v=native-107-photo';
+import { worldWorker, relief } from './world-relief.js?v=native-107-photo';
+import { setupMenu, setupSettings } from './explorer-menu.js?v=native-107-photo';
+import { createTravelerMotion } from './traveler-motion.js?v=native-107-photo';
+import { travelerPreview } from './traveler-preview.js?v=native-107-photo';
+import { partyMenu } from './party-menu.js?v=native-107-photo';
+import { createPlayerHud } from './player-hud.js?v=native-107-photo';
+import { createBenchmarks } from './benchmarks.js?v=native-107-photo';
+import { createStreamFocus } from './stream-focus.js?v=native-107-photo';
+import { carYaw, stepCar, followCar } from './driving.js?v=native-107-photo';
+import { createFrameHud } from './frame-hud.js?v=native-107-photo';
+import { Wildlife } from './wildlife.js?v=native-107-photo';
+import { WaterLayer } from './water.js?v=native-107-photo';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-107-photo';
+import { loadWorldPlan } from './railway.js?v=native-107-photo';
 import { createCar } from '../shared/car-physics.js?v=roadside-28';
-import { createCarWorld } from './car-world.js?v=native-106-clock';
-import { carRecords, rotate, RIDE } from './car-model.js?v=native-106-clock';
-import { createCarEffects, GroundContacts } from './car-effects.js?v=native-106-clock';
+import { createCarWorld } from './car-world.js?v=native-107-photo';
+import { carRecords, rotate, RIDE } from './car-model.js?v=native-107-photo';
+import { createCarEffects, GroundContacts } from './car-effects.js?v=native-107-photo';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-28';
-import { dogRecords, survivorRecords } from './figures.js?v=native-106-clock';
-import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-106-clock';
-import { TerrainMorph } from './terrain-morph.js?v=native-106-clock';
-import { createRenderer } from './renderer.js?v=native-106-clock';
-import { cameraBasis, FOCAL } from './camera.js?v=native-106-clock';
-import { TerrainStream } from './stream.js?v=native-106-clock';
-import { HorizonStream } from './horizon.js?v=native-106-clock';
-import { setupInput } from './input.js?v=native-106-clock';
-import { BuildingInteriors } from './building-interiors.js?v=native-106-clock';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-106-clock';
+import { dogRecords, survivorRecords } from './figures.js?v=native-107-photo';
+import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-107-photo';
+import { TerrainMorph } from './terrain-morph.js?v=native-107-photo';
+import { createRenderer } from './renderer.js?v=native-107-photo';
+import { cameraBasis, FOCAL } from './camera.js?v=native-107-photo';
+import { TerrainStream } from './stream.js?v=native-107-photo';
+import { HorizonStream } from './horizon.js?v=native-107-photo';
+import { setupInput } from './input.js?v=native-107-photo';
+import { BuildingInteriors } from './building-interiors.js?v=native-107-photo';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-107-photo';
 import { hourOfDay } from '../shared/world-time.js?v=roadside-28';
 import { createWorldMap } from '../shared/world-map.js?v=roadside-28';
-import { createGear } from './gear.js?v=native-106-clock';
-import { createShooting } from './shooting.js?v=native-106-clock';
-import { createSurvival } from './survival.js?v=native-106-clock';
+import { createGear } from './gear.js?v=native-107-photo';
+import { createShooting } from './shooting.js?v=native-107-photo';
+import { createSurvival } from './survival.js?v=native-107-photo';
 import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-28';
 import { visibleGear } from '../shared/inventory.js?v=roadside-28';
 import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-28';
@@ -53,6 +55,7 @@ const build = new URL(import.meta.url).searchParams.get('v') ?? 'local';
 $('build').textContent = build.replace(/^native-/, 'Build ');
 
 const showPanel = setupMenu(canvas);
+$('relief').value = relief;
 if (seed !== FLIGHT_REFERENCE_SEED) $('benchmarkRoute').querySelector('[value="roadside-shop"]').remove();
 const { options, clock, clockHour, showClock, showTime, restoreHour, writeOptions } = setupSettings(params, seed);
 
@@ -85,7 +88,7 @@ let shooting = null;
 let survival = null;
 const sounds = createSoundEffects();
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => sounds.unlock(), { capture: true });
-document.addEventListener('visibilitychange', () => sounds.setVisible(!document.hidden));
+document.addEventListener('visibilitychange', () => sounds.setVisible(!document.hidden && !$('photo').open));
 // A passing line ("No rifle on your back"), shown for a few seconds.
 let note = { text: '', until: 0 };
 const flashNote = text => { note = { text, until: performance.now() + 2800 }; };
@@ -221,7 +224,7 @@ const carAudio = createCarAudio();
 let nextCarSound = 0;
 // Browsers start sound only from a press or a click; the first one in the car does it.
 for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { if (driving) carAudio.unlock(); });
-document.addEventListener('visibilitychange', () => carAudio.setVisible(!document.hidden));
+document.addEventListener('visibilitychange', () => carAudio.setVisible(!document.hidden && !$('photo').open));
 function updateCarEffects(renderer, dt, seconds) {
   const near = car && Math.hypot(car.position[0] - view.x, car.position[2] - view.z) < 300;
   const tyres = near ? car.wheels.map(({ contact, paved, rolling, slip }) => contact
@@ -289,13 +292,23 @@ $('walk').addEventListener('click', () => {
 });
 $('home').addEventListener('click', () => { if (metadata) move(metadata.home.x, metadata.home.z); });
 $('city').addEventListener('click', () => { if (metadata?.city) move(metadata.city.x, metadata.city.z); });
-$('share').addEventListener('click', async () => {
+function viewLink() {
   const url = new URL(location.href);
   url.searchParams.set('seed', seed);
   writeOptions(url);
   if (clock.paused) url.searchParams.set('paused', '1');
   else url.searchParams.delete('paused');
   Object.entries(view).forEach(([key, value]) => url.searchParams.set(key, value.toFixed(4)));
+  return url;
+}
+$('relief').disabled = Boolean(multiplayer.session);
+$('relief').addEventListener('change', () => {
+  const url = viewLink();
+  url.searchParams.set('relief', $('relief').value);
+  location.assign(url);
+});
+$('share').addEventListener('click', async () => {
+  const url = viewLink();
   try {
     await navigator.clipboard.writeText(url.href);
     $('share').textContent = 'Link copied';
@@ -319,7 +332,7 @@ try {
   travelerPreview(renderer, multiplayer.look, options);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-106-clock', import.meta.url), { type: 'module' });
+    const worker = worldWorker('./river-ribbon-worker.js?v=native-107-photo');
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -387,6 +400,19 @@ try {
   const horizon = new HorizonStream(seed, renderer.uploadHorizon, preserveHorizonLowlands, worldPlan?.world);
   const terrainMorph = new TerrainMorph();
   let previousTime = 0;
+  const photo = setupPhoto({
+    canvas, view, seed, build, options, clock, viewLink,
+    suspend() {
+      pollInput.reset();
+      sounds.setVisible(false);
+      carAudio.setVisible(false);
+    },
+    resume() {
+      previousTime = 0;
+      sounds.setVisible(!document.hidden);
+      carAudio.setVisible(!document.hidden);
+    },
+  });
   const playerHud = createPlayerHud();
   const frameHud = createFrameHud(hud, stream, horizon);
   const records = [];
@@ -394,7 +420,7 @@ try {
   let playTogether;
   if (multiplayer.session) {
     try {
-      const { partyScene } = await import('./party-scene.js?v=native-106-clock');
+      const { partyScene } = await import('./party-scene.js?v=native-107-photo');
       playTogether = await partyScene(multiplayer, { view, seed, stream, railway, options, clock, worldMap, pollInput,
         clockHour, showTime, renderer, interiors, terrainMorph, horizon, frameHud, waterLayer, contacts });
       showClock();
@@ -421,6 +447,7 @@ try {
   }
 
   function updateFrame(now, holdForGpu) {
+    if (photo.dialog.open) return;
     if (!stream.metadata) {
       hud.textContent = 'Planning the world…';
       return;
@@ -694,6 +721,8 @@ try {
       setError(error.message);
       return;
     }
+    if (!lastMetrics) $('enter-photo').disabled = false;
+    photo.afterRender(ground);
     lastMetrics = metrics;
     benchmarks.rendered(metadata, metrics, renderer.adapterMode);
     const horizonReady = options.horizon === 0 || mountainWindow?.distance === options.horizon;

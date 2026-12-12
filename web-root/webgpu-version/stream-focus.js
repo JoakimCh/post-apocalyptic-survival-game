@@ -1,5 +1,5 @@
-import { RefinementMotion } from './refinement-motion.js?v=native-106-clock';
-import { terrainLodRange } from './tiles.js?v=native-106-clock';
+import { RefinementMotion } from './refinement-motion.js?v=native-107-photo';
+import { terrainLodRange } from './tiles.js?v=native-107-photo';
 
 export function createStreamFocus() {
   const refinementMotion = new RefinementMotion();

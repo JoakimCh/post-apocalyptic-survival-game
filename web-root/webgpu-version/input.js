@@ -1,4 +1,4 @@
-import { setupTouch } from './touch.js?v=native-106-clock';
+import { setupTouch } from './touch.js?v=native-107-photo';
 import { createGamepadControls } from '../shared/gamepad-controls.js?v=roadside-28';
 
 // Keyboard, mouse, touch and controller. Keys are read as actions through the player's bindings
@@ -137,6 +137,14 @@ export function setupInput(canvas, { bindings, mapper = null } = {}) {
     return result;
   };
   // The Controller tab holds the pad while a button is being set.
+  poll.reset = () => {
+    keys.clear();
+    tapped.clear();
+    currentLook = undefined;
+    aimHeld = fireTapped = false;
+    look.x = look.y = 0;
+    touch.reset();
+  };
   poll.touch = touch;
   poll.pausePad = paused => { padPaused = paused; };
   return poll;

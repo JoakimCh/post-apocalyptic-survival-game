@@ -82,7 +82,7 @@ Each building is a handful of instances in the existing prop batch instead of hu
 
 **Car.** F interacts with a nearby wreck on foot or gets in and out of the car. C calls the car. W/S drive and brake, A/D steer and Space applies the handbrake. On the default controller use X to interact, A/B for gas and brake and Y for the handbrake. The physics is our own (`shared/car-physics.js`, see the car lab); `car-world.js` gives it the native ground, bridge decks and blockers, with paving from `car-surface-worker.js`; `car-model.js` animates the doors, wheel travel and lights. Sudden deceleration can dent the front trim cosmetically. A car left on its side or roof for two seconds is set back on its wheels square on the slope (facing downhill on a steep one). `drive=0.6` in a link gets in and holds that throttle (capture views `drive`, `drive-sand`); `flip=1` drops the car on its side when it first appears, for checking crashes. As in the original, the tyres leave rubber marks where they slide on the road and ruts on loose ground, kick up dust (thinner on grassy ground) and smoke when they slide on asphalt (`car-effects.js` over `shared/car-effects.js`; Graphics → Car effects), the engine and tyres sound (`shared/car-audio.js`), and loose ground drags at the wheels by what it is: most on open sand, less on gravel and scrub, little on rock (`car-surface-worker.js`).
 
-**Quality.** **Explore → Graphics → Quality** picks Basic, Simple, Normal (default), Better or Best (`quality-presets.js`); changing a control by hand shows Custom, and `quality=` works in the link. Normal is tuned on the reference tablet: 100% render scale, 3 km terrain, 512 m objects, 32 km horizon, 10 open buildings at 26 m, and it holds 58 FPS in every benchmark there at 6–10 ms of GPU time. Render scale is what costs on the tablet; Better (125%) and Best (150%) are for stronger devices. A browser with saved settings from before starts at Custom.
+**Quality.** **Explore → Graphics → Quality** picks Basic, Simple, Normal (default), Better or Best (`quality-presets.js`); changing a control by hand shows Custom, and `quality=` works in the link. Normal is tuned on the reference tablet: 100% render scale, 3 km terrain, 512 m objects, 32 km horizon, 10 open buildings at 26 m, as measured in the December 10 quality sweep. Frame costs vary with the build and view. Better (125%) and Best (150%) are for stronger devices. A browser with saved settings from before starts at Custom.
 
 **Settings.** **Explore → Graphics → Open buildings** sets how many may be open at once (off, 2, 4, 6, 10 or 16; 6 by default) and **Open building distance** how close their walls must be (10–50 m, 18 m by default; they close 12 m farther out). A faster device can open more buildings from farther away. The open buildings get their own share of the prop budget (1,024 records each), on top of the tiles' 8,192.
 
@@ -94,7 +94,15 @@ terrain stream, controls, render pipelines, and qualitative art choices.
 - **Explore → World** has time of day, seed, a city jump, and links to shared
   views. The clock slider moves in five-minute steps. Blue bands mark night.
   Use **Pause clock** to hold a time, including in a copied view link.
-  **Explore → Graphics** has distance sliders, render settings, and
+  **Mountains** reloads the world with flat, normal or dramatic relief. The
+  choice travels with view links and expedition invites. Leave a multiplayer
+  session before changing terrain.
+- **Photo mode** freezes a solo view. **Save PNG** saves the scene without
+  the controls at the current render size. **Hide controls** clears the screen.
+  Tap the image to bring them back. **Resume** or Escape returns to play.
+  **Copy view link** shares the camera, settings and paused time. Moving
+  actors and vehicles are only captured in the PNG.
+- **Explore → Graphics** has distance sliders, render settings, and
   benchmarks. The browser saves changes to graphics settings. Settings
   specified in a shared view take precedence when you open that link.
   Fly or walk with keyboard, touch, or gamepad. Flying speed follows the
@@ -174,7 +182,10 @@ fade separately, leaving baked geological colours at distance.
 adds, within about 170 m: sun-bleached asphalt, crazing in worn stretches, tar-sealed
 cracks and repair patches along highways, rare potholes, and sand drifted in from the
 shoulders (`agedRoad` in `terrain-shaders.js`). Simple keeps the plain asphalt and markings.
-Both settings use the same terrain draw. **Road detail distance** defaults to
+Both settings have paired wear tracks in each lane and use the same terrain draw.
+Sand tapers from the shoulders before reaching the crown. The detailed shader
+uses the existing filtered noise lattice for wear and wind streaks, leaving
+individual hashes for potholes, repair placement and crack cells. **Road detail distance** defaults to
 **1,800 m** and reaches **3,200 m**. Coarse coverage tiles carry road
 coordinates so the distant shader can draw pavement and simplified,
 antialiased markings before terrain refinement. Asphalt grain and small damage

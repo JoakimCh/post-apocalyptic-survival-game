@@ -1,3 +1,4 @@
+import './world-relief.js?v=native-107-photo';
 import { ROAD_HALF_WIDTH, surfaceAt, terrainAt } from '../shared/terrain.js?v=roadside-28';
 import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-28';
 

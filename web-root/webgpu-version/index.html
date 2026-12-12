@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a201d">
   <title>Wasteland Explorer · Native WebGPU</title>
-  <link rel="stylesheet" href="./style.css?v=native-106-clock">
+  <link rel="stylesheet" href="./style.css?v=native-107-photo">
 </head>
 <body>
   <canvas id="world" aria-label="Interactive wasteland" tabindex="0"></canvas>
@@ -372,11 +372,20 @@
               <button id="open-gear" type="button" aria-keyshortcuts="I">Gear</button>
               <button id="home" type="button">Return home</button>
               <button id="city" type="button" disabled>Go to city</button>
+              <button id="enter-photo" type="button" disabled>Photo mode</button>
               <button id="share" type="button">Copy view link</button>
             </div>
           </fieldset>
           <fieldset class="card">
             <legend>World</legend>
+            <label>Mountains
+              <select id="relief" aria-describedby="relief-note">
+                <option value="flat">Flat</option>
+                <option value="normal" selected>Normal</option>
+                <option value="dramatic">Dramatic</option>
+              </select>
+            </label>
+            <p class="card-note" id="relief-note">Changing mountain heights reloads the world.</p>
             <label>Seed <input id="seed" type="number" step="1" value="20261201"></label>
             <p class="card-note"><a href="../original-version/">Open the original Three.js game</a></p>
           </fieldset>
@@ -504,6 +513,20 @@
     <p id="error-message"></p>
     <a href="../original-version/">Open the original game</a>
   </div>
+  <dialog id="photo" aria-label="Photo mode. Tap the scene to restore hidden controls.">
+    <img id="photo-image" alt="">
+    <div id="photo-controls">
+      <div id="photo-place"></div>
+      <div class="actions">
+        <a id="photo-save" hidden>Save PNG</a>
+        <button id="photo-copy">Copy view link</button>
+        <button id="photo-hide">Hide controls</button>
+        <button id="photo-resume" autofocus>Resume</button>
+      </div>
+      <output id="photo-status"></output>
+      <input id="photo-link" aria-label="Photo link" type="text" readonly hidden>
+    </div>
+  </dialog>
   <dialog id="result">
     <h1>Benchmark</h1>
     <p id="result-status" role="status"></p>
@@ -513,6 +536,6 @@
       <button id="close" type="button">Stop</button>
     </div>
   </dialog>
-  <script type="module" src="./main.js?v=native-106-clock"></script>
+  <script type="module" src="./main.js?v=native-107-photo"></script>
 </body>
 </html>

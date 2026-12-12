@@ -1,5 +1,5 @@
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-106-clock';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-106-clock';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-107-photo';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-107-photo';
 import { advanceHour, clockLabel, hourOfDay } from '../shared/world-time.js?v=roadside-28';
 
 const $ = id => document.getElementById(id);
@@ -255,6 +255,7 @@ export function setupSettings(params, seed) {
     const url = new URL(location.href);
     url.search = '';
     url.searchParams.set('seed', String(Number($('seed').value) | 0));
+    url.searchParams.set('relief', $('relief').value);
     writeOptions(url);
     location.assign(url);
   });

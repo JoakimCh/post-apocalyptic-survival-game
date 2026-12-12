@@ -1,5 +1,6 @@
-import { appearance } from './traveler-profile.js?v=native-106-clock';
-import { identity } from './party-identity.js?v=native-106-clock';
+import { relief } from './world-relief.js?v=native-107-photo';
+import { appearance } from './traveler-profile.js?v=native-107-photo';
+import { identity } from './party-identity.js?v=native-107-photo';
 
 const $ = id => document.getElementById('party-' + id);
 const sessionKey = 'mosaic.party.session';
@@ -35,13 +36,13 @@ export function partyMenu(seed, view, open) {
     if (!valid(code)) return status('Enter the 12-character host code.');
     sessionStorage.setItem(sessionKey, JSON.stringify({ role, code, info, x: view.x, z: view.z, yaw: view.yaw }));
     const url = new URL(location.href);
-    url.search = new URLSearchParams({ seed, party: role });
+    url.search = new URLSearchParams({ relief, seed, party: role });
     location.assign(url);
   }
   function leave() {
     sessionStorage.removeItem(sessionKey);
     const url = new URL(location.href);
-    url.search = new URLSearchParams({ seed });
+    url.search = new URLSearchParams({ relief, seed });
     location.replace(url);
   }
   $('leave').onclick = leave;
@@ -97,7 +98,7 @@ export function partyMenu(seed, view, open) {
   $('auto').onchange = remember;
   async function invite() {
     const url = new URL(location.href);
-    url.search = new URLSearchParams({ seed, join: (await hostIdentity()).code });
+    url.search = new URLSearchParams({ relief, seed, join: (await hostIdentity()).code });
     url.hash = '';
     return url.href;
   }
@@ -109,7 +110,7 @@ export function partyMenu(seed, view, open) {
   task('qr', async () => {
     const canvas = $('image');
     if (!canvas.hidden) { canvas.hidden = true; return; }
-    const { qrcode } = await import('./qr-code.js?v=native-106-clock');
+    const { qrcode } = await import('./qr-code.js?v=native-107-photo');
     const qr = qrcode(0, 'M');
     qr.addData(await invite(), 'Byte');
     qr.make();
