@@ -1,34 +1,35 @@
-import { createPlayerHud } from './player-hud.js?v=native-100-controls';
-import { createBenchmarks } from './benchmarks.js?v=native-100-controls';
-import { createStreamFocus } from './stream-focus.js?v=native-100-controls';
-import { carYaw, stepCar, followCar } from './driving.js?v=native-100-controls';
-import { createFrameHud } from './frame-hud.js?v=native-100-controls';
-import { Wildlife } from './wildlife.js?v=native-100-controls';
-import { WaterLayer } from './water.js?v=native-100-controls';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-100-controls';
-import { loadWorldPlan } from './railway.js?v=native-100-controls';
+import { partyMenu } from './party-menu.js?v=native-101-party';
+import { createPlayerHud } from './player-hud.js?v=native-101-party';
+import { createBenchmarks } from './benchmarks.js?v=native-101-party';
+import { createStreamFocus } from './stream-focus.js?v=native-101-party';
+import { carYaw, stepCar, followCar } from './driving.js?v=native-101-party';
+import { createFrameHud } from './frame-hud.js?v=native-101-party';
+import { Wildlife } from './wildlife.js?v=native-101-party';
+import { WaterLayer } from './water.js?v=native-101-party';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-101-party';
+import { loadWorldPlan } from './railway.js?v=native-101-party';
 import { createCar } from '../shared/car-physics.js?v=roadside-27';
-import { createCarWorld } from './car-world.js?v=native-100-controls';
-import { carRecords, rotate, RIDE } from './car-model.js?v=native-100-controls';
-import { createCarEffects, GroundContacts } from './car-effects.js?v=native-100-controls';
+import { createCarWorld } from './car-world.js?v=native-101-party';
+import { carRecords, rotate, RIDE } from './car-model.js?v=native-101-party';
+import { createCarEffects, GroundContacts } from './car-effects.js?v=native-101-party';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-27';
-import { dogRecords, survivorRecords } from './figures.js?v=native-100-controls';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-100-controls';
-import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-100-controls';
-import { TerrainMorph } from './terrain-morph.js?v=native-100-controls';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-100-controls';
-import { createRenderer } from './renderer.js?v=native-100-controls';
-import { cameraBasis, FOCAL } from './camera.js?v=native-100-controls';
-import { TerrainStream } from './stream.js?v=native-100-controls';
-import { HorizonStream } from './horizon.js?v=native-100-controls';
-import { setupInput } from './input.js?v=native-100-controls';
-import { BuildingInteriors } from './building-interiors.js?v=native-100-controls';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-100-controls';
+import { dogRecords, survivorRecords } from './figures.js?v=native-101-party';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-101-party';
+import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-101-party';
+import { TerrainMorph } from './terrain-morph.js?v=native-101-party';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-101-party';
+import { createRenderer } from './renderer.js?v=native-101-party';
+import { cameraBasis, FOCAL } from './camera.js?v=native-101-party';
+import { TerrainStream } from './stream.js?v=native-101-party';
+import { HorizonStream } from './horizon.js?v=native-101-party';
+import { setupInput } from './input.js?v=native-101-party';
+import { BuildingInteriors } from './building-interiors.js?v=native-101-party';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-101-party';
 import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-27';
 import { createWorldMap } from '../shared/world-map.js?v=roadside-27';
-import { createGear } from './gear.js?v=native-100-controls';
-import { createShooting } from './shooting.js?v=native-100-controls';
-import { createSurvival } from './survival.js?v=native-100-controls';
+import { createGear } from './gear.js?v=native-101-party';
+import { createShooting } from './shooting.js?v=native-101-party';
+import { createSurvival } from './survival.js?v=native-101-party';
 import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-27';
 import { visibleGear } from '../shared/inventory.js?v=roadside-27';
 import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-27';
@@ -201,6 +202,10 @@ const view = {
   x: getNumber('x', 0), z: getNumber('z', 0), y: getNumber('y', 0),
   yaw: getNumber('yaw', 0.4), pitch: Math.max(-1.45, Math.min(1.45, getNumber('pitch', -0.20))),
 };
+const multiplayer = partyMenu(seed, view, () => {
+  $('menu').open = true;
+  showPanel($('party-tab'));
+});
 const numericOptions = new Set(['lodNear', 'lodFar', 'lodSteps', 'distance', 'horizon', 'objects', 'scale', 'hour', 'roadDetail', 'groundTexture', 'propDetail', 'grassDistance', 'openBuildings', 'openDistance']);
 const optionValue = id => numericOptions.has(id) ? Number(controlValue(id)) : controlValue(id);
 const options = {};
@@ -610,7 +615,7 @@ try {
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-100-controls', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-101-party', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -633,10 +638,12 @@ try {
   // The world map and minimap (shared/world-map.js, as in the original): M or the minimap opens it.
   if (worldPlan?.world) {
     worldMap = createWorldMap({ ...worldPlan.world, railway: worldPlan.railway }, () => ({ x: view.x, z: view.z, yaw: view.yaw }),
-      { teleport: ({ x, z }) => { $('map-dialog').close(); move(x, z, view.yaw, view.pitch); } });
+      { teleport: ({ x, z }) => { if (multiplayer.session) return; $('map-dialog').close(); move(x, z, view.yaw, view.pitch); } });
     $('navigation-hud').hidden = false;
     $('minimap-open').addEventListener('click', () => worldMap.toggle());
     $('map-dialog').addEventListener('close', () => canvas.focus({ preventScroll: true }));
+  }
+  if (worldPlan?.world && !multiplayer.session) {
     // His gear and the wrecks to search (gear.js): F at a wreck searches it, I or Gear opens the bags.
     gear = createGear({
       seed, world: { ...worldPlan.world, railway: worldPlan.railway }, dialog: $('inventory-dialog'),
@@ -681,6 +688,19 @@ try {
   const frameHud = createFrameHud(hud, stream, horizon);
   const hourSlider = $('hour');
   const wildlifeHeight = (x, z) => stream.heightAt(x, z);
+  let playTogether;
+  if (multiplayer.session) {
+    try {
+      const { partyScene } = await import('./party-scene.js?v=native-101-party');
+      playTogether = await partyScene(multiplayer, { view, seed, stream, railway, options, clock, worldMap, pollInput,
+        clockHour, renderer, interiors, terrainMorph, horizon, frameHud, waterLayer, contacts });
+      showClock();
+    } catch (error) {
+      multiplayer.status('Could not start multiplayer. ' + error.message);
+      multiplayer.show();
+      playTogether = () => null;
+    }
+  }
   const scheduleFrame = () => requestAnimationFrame(frame);
 
   // Keep scheduling separate from simulation. With the optional GPU fence,
@@ -704,13 +724,13 @@ try {
     }
     if (!initialized) {
       metadata = stream.metadata;
-      if (!params.has('x') || !params.has('z')) {
+      if (!playTogether && (!params.has('x') || !params.has('z'))) {
         const { home } = metadata;
         if (!params.has('x')) view.x = home.x;
         if (!params.has('z')) view.z = home.z;
       }
       startup.world = performance.now() / 1000;
-      $('city').disabled = !metadata.city;
+      $('city').disabled = !!playTogether || !metadata.city;
       if (metadata.city) $('city').textContent = `Go to ${metadata.city.name}`;
       initialized = true;
     }
@@ -721,6 +741,7 @@ try {
     const elapsed = Math.max(0, (now - previousRaf) / 1000);
     const dt = Math.min(0.05, elapsed);
     previousTime = now;
+    if (playTogether) return playTogether(now, dt, holdForGpu);
     // Back to the walker's own pose; the camera stood behind him for the last frame.
     if (body && !capture) Object.assign(view, body);
     body = null;

@@ -2,7 +2,7 @@
 // built in water-worker.js and drawn by the renderer as their own surface, with waterfall spray.
 export class WaterLayer {
   constructor(seed, renderer) {
-    this.worker = new Worker(new URL('./water-worker.js?v=native-100-controls', import.meta.url), { type: 'module' });
+    this.worker = new Worker(new URL('./water-worker.js?v=native-101-party', import.meta.url), { type: 'module' });
     this.worker.onmessage = ({ data }) => renderer.setWater(data);
     this.worker.postMessage({ type: 'init', seed });
     this.asked = null;

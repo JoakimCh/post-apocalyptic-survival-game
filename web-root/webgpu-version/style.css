@@ -292,3 +292,30 @@ body.touch.stats #hud { max-width: calc(100% - 270px); font-size: 11px; }
   #touch .arrows button { width: min(19vw,1.32 * var(--unit)); }
   #touch #move-zone { width: 45%; }
 }
+
+.tabs { flex-wrap: wrap; }
+#party-panel { padding: 12px; }
+#party-panel input:not([type=checkbox]) { min-width: 0; width: 56%; padding: 7px; }
+#party-code { font: 700 1.28rem monospace; letter-spacing: .12em; color: #ffdb94; }
+#party-image { display: block; width: min(100%, 244px); margin: 10px auto; image-rendering: pixelated; }
+#party-notice {
+  position: fixed; z-index: 4; top: 24%; left: 50%; transform: translateX(-50%);
+  color: #ffdb94; background: #101718ec; padding: 10px 16px; max-width: 80vw;
+}
+body:has(#menu[open]) #party-notice { display: none; }
+#party-requests > div, #party-roster > div { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+#supplies-dialog { width: min(95vw, 32rem); }
+#supplies-list button { margin: 3px; }
+
+#party-tags { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#party-tags span {
+  position: absolute; top: 0; left: 0; padding: 3px 8px; border-radius: 9px; font-weight: 600;
+  background: var(--hud-panel); color: #ffedbe; white-space: nowrap; text-shadow: 0 1px 2px black;
+}
+.in-party :is(#map-teleport, #walk, #home, #city, #share, #still, #flight) { display: none; }
+.in-party #touch .kit { display: none; }
+#party-panel output { display: block; overflow-wrap: anywhere; }
+@media (max-width: 500px) {
+  body.touch .tabs button { font-size: 11px; }
+  #menu[open] section { max-height: calc(100dvh - 148px); }
+}

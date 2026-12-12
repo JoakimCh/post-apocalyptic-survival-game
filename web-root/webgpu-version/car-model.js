@@ -1,6 +1,6 @@
-import { FORM } from './actor-meshes.js?v=native-100-controls';
+import { FORM } from './actor-meshes.js?v=native-101-party';
 import { WHEEL_ANCHOR, WHEEL_LAYOUT, WHEEL_RADIUS } from '../shared/car-physics.js?v=roadside-27';
-import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-100-controls';
+import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-101-party';
 
 // The survivor's car as rigid parts, rebuilt from the physics pose every frame (drawn as
 // actors, renderer.js setActors). After the original's dark car (vehicle-models.js): a low body,
@@ -12,6 +12,7 @@ import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-100-co
 // at rest.
 export const RIDE = 0.685;
 const PAINT = paletteColor(0x485253);
+const FINISHES = [null, paletteColor(0x974932), paletteColor(0x516638)];
 const TRIM = paletteColor(0x1b1d1f);
 const GLASS = paletteColor(0x273942);
 const METAL = paletteColor(0x65615b);
@@ -88,7 +89,7 @@ export function carRecords(out, car, { door = 0, passenger = false, time = 0 } =
       yaw: wrapYaw(-yaw), color, code: glow, a: pitch, b: form, c: roll });
   };
   const dust = car.dust ?? 0;
-  const paint = paletteColor((72 + Math.round(53 * dust)) << 16 | (82 + Math.round(26 * dust)) << 8 | 83);
+  const paint = FINISHES[car.paint] ?? paletteColor((72 + Math.round(53 * dust)) << 16 | (82 + Math.round(26 * dust)) << 8 | 83);
   const braking = car.controls.driving && (car.drivetrain?.braking || car.controls.handbrake);
   const reversing = car.controls.driving && car.drivetrain?.gear === 'R';
   for (const [x, y, z, w, h, d, color, form] of BODY) {
@@ -105,6 +106,17 @@ export function carRecords(out, car, { door = 0, passenger = false, time = 0 } =
       place(side * 0.88 + offset * Math.sin(angle), y - RIDE, -0.59 + offset * Math.cos(angle), w, h, d, color, hinge);
     panel(0.57, 0.626, 0.056, 0.42, 1.14, paint);
     panel(0.94, 0.741, 0.082, 0.036, 0.199, METAL);
+  }
+  // Co-op variants share all suspension and collision dimensions.
+  if (car.paint === 1) {
+    for (const side of [-1, 1]) {
+      place(side * 0.52, 1.04 - RIDE, 1.81, 0.065, 0.31, 0.14, TRIM);
+      place(side * 0.39, 0.912 - RIDE, -1.33, 0.16, 0.015, 1.36, LAMP);
+    }
+    place(0, 1.2 - RIDE, 1.81, 1.72, 0.068, 0.3, TRIM);
+  } else if (car.paint === 2) {
+    place(0, 1.62 - RIDE, 0.49, 1.04, 0.3, 0.9, paint);
+    for (const side of [-1, 1]) place(side * 0.32, 1.624 - RIDE, 0.49, 0.064, 0.31, 0.915, TRIM);
   }
   if (passenger) {
     // The companion rides at the passenger window, moving with the chassis.

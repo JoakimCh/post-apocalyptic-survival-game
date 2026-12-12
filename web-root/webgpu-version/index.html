@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a201d">
   <title>Wasteland Explorer · Native WebGPU</title>
-  <link rel="stylesheet" href="./style.css?v=native-100-controls">
+  <link rel="stylesheet" href="./style.css?v=native-101-party">
 </head>
 <body>
   <canvas id="world" aria-label="Interactive wasteland" tabindex="0"></canvas>
@@ -17,7 +17,41 @@
         <button type="button" role="tab" id="graphics-tab" aria-selected="false" aria-controls="graphics-panel" tabindex="-1">Graphics</button>
         <button type="button" role="tab" id="keyboard-tab" aria-selected="false" aria-controls="panel-keyboard" tabindex="-1">Keyboard</button>
         <button type="button" role="tab" id="controller-tab" aria-selected="false" aria-controls="panel-controller" tabindex="-1">Controller</button>
+        <button type="button" role="tab" id="party-tab" aria-selected="false" aria-controls="party-panel" tabindex="-1">Multiplayer</button>
       </div>
+      <section id="party-panel" role="tabpanel" aria-labelledby="party-tab" hidden>
+        <div class="cards">
+          <fieldset class="card" id="party-profile">
+            <legend>Your traveler</legend>
+            <label>Nickname <input id="party-name" maxlength="20" placeholder="Traveler" autocomplete="off"></label>
+            <label>Character <select id="party-character"><option>Scout</option><option>Mechanic</option><option>Ranger</option></select></label>
+            <label>Car <select id="party-paint"><option>Slate coupe</option><option>Rust racer</option><option>Olive hauler</option></select></label>
+            <p class="card-note">Each traveler has a dog and a car. Stay within 180 m of the host or regroup automatically.</p>
+          </fieldset>
+          <fieldset class="card" id="party-host">
+            <legend>Host a game</legend>
+            <output id="party-code"></output>
+            <div class="actions"><button id="party-start">Host</button><button id="party-renew">New code</button></div>
+            <label>Approve automatically <input type="checkbox" id="party-auto" checked></label>
+            <div id="party-requests"></div>
+            <div class="actions"><button id="party-copy">Copy invite</button><button id="party-qr">Show QR</button></div>
+            <canvas id="party-image" hidden aria-label="Scan this invitation with a phone camera"></canvas>
+          </fieldset>
+          <fieldset class="card" id="party-join">
+            <legend>Join a game</legend>
+            <label>Host code <input id="party-destination" placeholder="12 characters" maxlength="16" autocomplete="off" spellcheck="false"></label>
+            <div class="actions"><button id="party-connect">Join</button></div>
+            <p class="card-note">Or scan the host's QR with your camera to open the invitation.</p>
+          </fieldset>
+          <fieldset class="card">
+            <legend>Multiplayer · preview</legend>
+            <output id="party-status">Solo</output>
+            <div id="party-roster"></div>
+            <div class="actions"><button id="party-reload" hidden>Reload &amp; resume</button><button id="party-leave" hidden>Leave game</button></div>
+            <p class="card-note">Up to four players. Explore, drive and move supplies. Separate from solo saves. Direct WebRTC shares network addresses with peers. Only invite people you trust. Some networks block direct connections.</p>
+          </fieldset>
+        </div>
+      </section>
       <!-- Keyboard and controller set-up (shared/keyboard-menu.js, shared/gamepad-menu.js), as in the original. -->
       <section id="panel-keyboard" role="tabpanel" aria-labelledby="keyboard-tab" hidden>
         <p class="pad-status">Click a key to change it, then press the new key. Each action takes two keys.</p>
@@ -349,6 +383,11 @@
       <svg viewBox="0 0 20 20" aria-hidden="true"><path class="enter" d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/><path class="exit" d="M8 3v5H3M17 8h-5V3M12 17v-5h5M3 12h5v5"/></svg>
     </button>
   </header>
+  <div id="party-tags" aria-hidden="true"></div>
+  <button id="party-notice" hidden></button>
+  <dialog id="supplies-dialog"><h2>Travel supplies</h2><p id="supplies-status"></p><div id="supplies-list"></div>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
   <div id="touch" aria-label="Touch movement">
     <div id="move-zone">
       <button type="button" id="stick" aria-label="Drag to move"><span></span></button>
@@ -446,6 +485,6 @@
       <button id="close" type="button">Stop</button>
     </div>
   </dialog>
-  <script type="module" src="./main.js?v=native-100-controls"></script>
+  <script type="module" src="./main.js?v=native-101-party"></script>
 </body>
 </html>

@@ -1,0 +1,146 @@
+import { identity } from './party-identity.js?v=native-101-party';
+
+const $ = id => document.getElementById('party-' + id);
+const sessionKey = 'mosaic.party.session';
+const profileKey = 'mosaic.party.profile';
+const valid = code => /^[A-F0-9]{12}$/.test(code);
+const clean = value => value.toUpperCase().replace(/[-\s]/g, '');
+
+export function partyMenu(seed, view, open) {
+  const params = new URLSearchParams(location.search);
+  const status = text => { $('status').textContent = text; };
+  const show = () => { open(); $('notice').hidden = true; };
+  $('notice').onclick = show;
+  const notice = text => {
+    $('notice').hidden = !text;
+    $('notice').textContent = text;
+  };
+  let saved, session;
+  try {
+    saved = JSON.parse(localStorage.getItem(profileKey));
+    session = JSON.parse(sessionStorage.getItem(sessionKey));
+  } catch { /* Private browsing may deny storage. */ }
+  $('name').value = saved?.name ?? '';
+  $('character').selectedIndex = saved?.character ?? 0;
+  $('paint').selectedIndex = saved?.paint ?? 0;
+  $('auto').checked = saved?.auto !== false;
+  $('destination').value = params.get('join') ?? saved?.destination ?? '';
+  function remember() {
+    const info = { name: $('name').value.trim() || 'Traveler', character: $('character').selectedIndex,
+      paint: $('paint').selectedIndex, auto: $('auto').checked, destination: clean($('destination').value) };
+    localStorage.setItem(profileKey, JSON.stringify(info));
+    return info;
+  }
+  function launch(role, code) {
+    const info = remember();
+    if (!valid(code)) return status('Enter the 12-character host code.');
+    sessionStorage.setItem(sessionKey, JSON.stringify({ role, code, info, x: view.x, z: view.z, yaw: view.yaw }));
+    const url = new URL(location.href);
+    url.search = new URLSearchParams({ seed, party: role });
+    location.assign(url);
+  }
+  function leave() {
+    sessionStorage.removeItem(sessionKey);
+    const url = new URL(location.href);
+    url.search = new URLSearchParams({ seed });
+    location.replace(url);
+  }
+  $('leave').onclick = leave;
+  const active = session && valid(session.code) && params.get('party') === session.role && ['host','join'].includes(session.role);
+  const hosting = active && session.role === 'host';
+  if (active) {
+    $('profile').disabled = true;
+    $('join').hidden = true;
+    $('host').hidden = !hosting;
+    $('start').hidden = $('renew').hidden = true;
+    $('leave').hidden = false;
+    $('reload').hidden = false;
+    $('reload').onclick = () => location.reload();
+    status('Connecting…');
+    document.body.classList.add('in-party');
+  } else if (params.has('join')) show();
+
+  let hostKey;
+  if (hosting) $('code').textContent = session.code;
+
+  async function hostIdentity(renew = false) {
+    hostKey ??= identity('host', renew);
+    const key = await hostKey;
+    $('code').textContent = key.code;
+    return key;
+  }
+  function task(id, fn) {
+    $(id).onclick = async () => {
+      try { await fn(); } catch (e) { status(e.message || 'Storage or WebRTC unavailable.'); }
+    };
+  }
+  $('tab').addEventListener('click', () => {
+    if (!active || hosting) hostIdentity().catch(() => status('Persistent storage requires a secure browser context.'));
+  });
+  task('start', async () => launch('host', (await hostIdentity()).code));
+  task('connect', () => launch('join', clean($('destination').value)));
+  task('renew', async () => {
+    hostKey = null;
+    await hostIdentity(true);
+    $('image').hidden = true;
+    status('Code renewed. Share a new invite.');
+  });
+  $('auto').onchange = remember;
+  async function invite() {
+    const url = new URL(location.href);
+    url.search = new URLSearchParams({ seed, join: (await hostIdentity()).code });
+    url.hash = '';
+    return url.href;
+  }
+  task('copy', async () => {
+    const url = await invite();
+    try { await navigator.clipboard.writeText(url); status('Invite copied'); }
+    catch { status(url); }
+  });
+  task('qr', async () => {
+    const canvas = $('image');
+    if (!canvas.hidden) { canvas.hidden = true; return; }
+    const { qrcode } = await import('./qr-code.js?v=native-101-party');
+    const qr = qrcode(0, 'M');
+    qr.addData(await invite(), 'Byte');
+    qr.make();
+    const n = qr.getModuleCount();
+    canvas.width = canvas.height = (n + 8) * 5;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = 'black';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      if (qr.isDark(y, x)) ctx.fillRect((x + 4) * 5, (y + 4) * 5, 5, 5);
+    }
+    canvas.hidden = false;
+  });
+  const requests = new Map();
+  function request(link, name, approve, deny) {
+    const row = document.createElement('div');
+    row.textContent = name;
+    for (const [label, action] of [['Approve', approve], ['Decline', deny]]) {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.onclick = action;
+      row.append(button);
+    }
+    $('requests').append(row);
+    requests.set(link, row);
+    notice(name + ' wants to join · Review');
+  }
+  function clear(link) {
+    requests.get(link)?.remove();
+    requests.delete(link);
+    if (!requests.size) notice('');
+  }
+  let lastNames;
+  function roster(players) {
+    const names = players.map(p => p.profile.name).join(' · ');
+    if (lastNames === names) return;
+    lastNames = names;
+    $('roster').textContent = names;
+  }
+  return { session: active ? session : null, hosting, hostIdentity, status, show, notice, request, clear, roster,
+    auto: () => $('auto').checked, leave };
+}

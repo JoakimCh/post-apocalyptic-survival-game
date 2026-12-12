@@ -1,9 +1,9 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-100-controls';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-100-controls';
-import { VEHICLE, STYLE, SURFACE, SURFACE_BITS } from './prop-record.js?v=native-100-controls';
-import { MAX_OPEN } from './building-interiors.js?v=native-100-controls';
-import { buildingShading } from './building-shading.js?v=native-100-controls';
-import { camera, atlasAddress } from './shader-common.js?v=native-100-controls';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-101-party';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-101-party';
+import { VEHICLE, STYLE, SURFACE, SURFACE_BITS } from './prop-record.js?v=native-101-party';
+import { MAX_OPEN } from './building-interiors.js?v=native-101-party';
+import { buildingShading } from './building-shading.js?v=native-101-party';
+import { camera, atlasAddress } from './shader-common.js?v=native-101-party';
 
 const propData = /* wgsl */ `
 // One prop record (prop-record.js) plus the tile that owns it.

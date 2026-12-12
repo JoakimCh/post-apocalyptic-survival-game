@@ -118,3 +118,9 @@ against d9c2c22 when testing resumes. Cache tag automation remains separate.
 [Map shortcuts and touch selection](work-log/2026-12-12-08-56.md) replace
 the touch Gun/Aim layout from the earlier run. Include these changes in
 the deferred native-98 review.
+
+## 15. Native 101 · Two-device multiplayer
+
+[Multiplayer preview](work-log/2026-12-12-13-14.md) follows the native-100
+touch fix. Verify real WebRTC and reload behavior on two devices before
+expanding the set of replicated systems. Keep deferred solo checks separate.

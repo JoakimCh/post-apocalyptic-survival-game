@@ -2,6 +2,37 @@
 
 [Open the native experiment](https://joakimch.github.io/post-apocalyptic-survival-game/web-root/webgpu-version/).
 
+## Multiplayer preview
+
+Choose **Explore → Multiplayer**, set a nickname, outfit and car, then Host.
+Share the code or use Copy invite or Show QR. A phone camera opens the join
+screen. Guests select their own profile and press Join. The host sees
+requests in the Multiplayer tab if automatic approval is off.
+
+Walk together, jump, sprint, crouch or drive. Every player gets a dog.
+Stop before getting out of the car. Gear moves supplies between the pack
+and the car trunk within 5 m. The preview supports the host plus three
+guests. Stay within 180 m of the host or regroup automatically. Multiplayer
+is a separate exploration mode. Solo combat, survival, looting, interiors
+outside the host's loaded area, and collisions between players' cars are
+outside this first pass.
+
+The host tab must stay active. Choose Reload & resume to pick up a new
+build. The host checkpoints the current expedition per seed locally every
+three seconds, on inventory changes, and when the page hides. Refreshes
+recreate connections. Browser storage holds the host identity and each
+guest's identity per host code. Renewing a code starts new guest identities.
+Clearing site storage loses local identities and saves. Keep the same browser
+profile. One hosting tab per profile is recommended.
+
+**Networking.** Host and guest use Web Crypto challenge signatures. The
+12-character code is a shortened hash of the host public key. Do not treat
+it as a private password. Use manual approval for games with friends and
+avoid posting the code publicly. Direct connections can expose peer network
+addresses. PeerServer handles signaling and Google STUN assists discovery.
+No TURN relay is configured, so some networks cannot connect. Use the same
+Wi-Fi for the first trial. See the [session notes](../../docs/work-log/2026-12-12-13-14.md).
+
 ## Where to change the native build
 
 - `main.js` wires the scene together. The frame scheduler owns the GPU wait. The update runs input, movement, streaming, scene updates, rendering and diagnostics in that order.
