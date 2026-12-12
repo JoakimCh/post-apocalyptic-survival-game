@@ -77,3 +77,11 @@ have square outlines.
 and weathering work above. Compare native-94 with 1450e2a on hardware, especially
 when approaching a pack of dogs. Check thumb reach and steering sensitivity during
 a drive. Next gameplay candidate is a short scavenging trip with a visible goal.
+
+## 10. Native 95 · Rendering and driving
+
+See the [valley and cloud comparisons](work-log/2026-12-12-07-43.md). Prioritize visual stability
+before new gameplay. On hardware, fly through the saved horizon-valley and cloud
+views, then cross a 4,096 m horizon anchor at speed with Normal settings. Watch
+for a distant ridge changing shape when it enters the denser band. Compare GPU
+frame times with a54f95b. Keep the current seeded world for comparisons.

@@ -7,7 +7,9 @@ const FINAL_DRIVE = 4.1;
 const METRES_PER_ROTATION = 2 * Math.PI * 0.35;
 const WHEEL_RPM = 60 / METRES_PER_ROTATION;
 
-export function createDrivetrain() {
+// Keep the original Rapier car as the lab reference. Native driving can
+// scale forward torque and feed proportional demand into load, RPM and shifts.
+export function createDrivetrain({ forwardGain = 1, analog = false } = {}) {
   let gear = 1;
   let shiftTime = 0;
   let pedal = 0;
@@ -25,7 +27,7 @@ export function createDrivetrain() {
     if (gear < 0 && forwardSpeed > 0.7) gear = 1;
     const wheelRPM = Math.abs(forwardSpeed) * WHEEL_RPM * FINAL_DRIVE;
     shiftTime = Math.max(0, shiftTime - delta);
-    const demand = !braking && throttle !== 0 ? 1 : 0;
+    const demand = braking || !throttle ? 0 : analog ? Math.min(1, Math.abs(throttle)) : 1;
     pedal += (demand - pedal) * (1 - Math.exp(-delta / (demand ? 0.13 : 0.08)));
 
     if (gear > 0 && shiftTime === 0) {
@@ -56,7 +58,7 @@ export function createDrivetrain() {
     state.gear = gear < 0 ? 'R' : String(gear);
     state.rpm = rpm;
     state.load = pedal * shiftFactor;
-    state.force = throttle === 0 || braking ? 0 : Math.sign(gear) * driveForce * state.load * revLimit;
+    state.force = throttle === 0 || braking ? 0 : (gear < 0 ? -1 : forwardGain) * driveForce * state.load * revLimit;
     // An analog trigger or stick brakes as hard as it is pressed.
     state.braking = braking ? Math.min(1, Math.abs(throttle)) : 0;
     state.brake = braking ? 104 * state.braking : throttle === 0 ? 5 + Math.min(12, wheelRPM / 175) : 0;

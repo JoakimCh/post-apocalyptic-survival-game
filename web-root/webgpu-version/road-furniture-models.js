@@ -1,7 +1,7 @@
-import { CHUNK_SIZE, heightAt } from '../shared/terrain.js?v=roadside-24';
-import { guardrailsForChunk, railSpan, RAIL_HEIGHT, RAIL_WIDTH, WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-24';
-import { pushBlocker } from './collision.js?v=native-94-travellers';
-import { paletteColor, pushBox, wrapYaw, surfaceCode, SURFACE, VEHICLE } from './prop-record.js?v=native-94-travellers';
+import { CHUNK_SIZE, heightAt } from '../shared/terrain.js?v=roadside-25';
+import { guardrailsForChunk, railSpan, RAIL_HEIGHT, RAIL_WIDTH, WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-25';
+import { pushBlocker } from './collision.js?v=native-95-ridgelines';
+import { paletteColor, pushBox, wrapYaw, surfaceCode, SURFACE, VEHICLE } from './prop-record.js?v=native-95-ridgelines';
 
 // The highways' wrecks and guardrails as native props, placed by the same shared plan as the
 // original's (shared/road-furniture.js, 128 m chunks). A wreck is a handful of boxes after the

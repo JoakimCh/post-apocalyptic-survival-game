@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { terrainDistanceFade } from './terrain-fade.js?v=roadside-24';
+import { terrainDistanceFade } from './terrain-fade.js?v=roadside-25';
 
 export function createWaterMaterial(drawDistance, river = null) {
   const water = new THREE.MeshLambertMaterial({ color: 0x4e766a });

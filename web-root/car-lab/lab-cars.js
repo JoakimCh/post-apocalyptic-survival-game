@@ -1,5 +1,5 @@
-import { createCar, STEP, WHEEL_LAYOUT } from '../shared/car-physics.js?v=roadside-24';
-import { BOXES, CELL, COLUMNS, ROWS, X0, Z0 } from './lab-world.js?v=car-lab-1';
+import { createCar, STEP, WHEEL_LAYOUT } from '../shared/car-physics.js?v=roadside-25';
+import { BOXES, CELL, COLUMNS, ROWS, X0, Z0 } from './lab-world.js?v=car-lab-2';
 
 // The same car in either physics mode, behind one interface for the lab page and the scenarios:
 // step(seconds) for one rendered frame, controls { throttle, steer, handbrake }, and a pose.
@@ -41,8 +41,8 @@ export function createOwnCar(world, start) {
 // with the lab's height grid as a heightfield and its boxes as cuboids.
 export async function createRapierCar(world, start) {
   const [{ loadRapier, createCarBody, BODY_HEIGHT }, { createPhysicsWorld }] = await Promise.all([
-    import('../original-version/rapier-driving.js?v=roadside-24'),
-    import('../original-version/physics-world.js?v=roadside-24'),
+    import('../original-version/rapier-driving.js?v=roadside-25'),
+    import('../original-version/physics-world.js?v=roadside-25'),
   ]);
   await loadRapier();
   const physics = createPhysicsWorld({ origin: { x: 0, z: 0 } });

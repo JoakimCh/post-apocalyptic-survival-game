@@ -74,3 +74,18 @@ test('a car set back on its wheels square on a steep slope, facing downhill, sta
   }
   assert.ok(car.wheels.every(wheel => wheel.contact), 'all four wheels on the ground');
 });
+
+test('partial throttle builds less load and the inside wheel turns tighter in either direction', () => {
+  const ground = slope(0);
+  const drive = (throttle, steer) => {
+    const car = createCar(ground, { x: 0, z: 0 });
+    Object.assign(car.controls, { throttle, steer });
+    for (let i = 0; i < 60; i++) car.step();
+    return car;
+  };
+  const left = drive(0.35, -1), right = drive(0.35, 1);
+  assert.ok(left.drivetrain.load > 0.3 && left.drivetrain.load < 0.36);
+  assert.ok(drive(1, 0).speed > 2 * drive(0.35, 0).speed);
+  assert.ok(left.wheels[0].steer > left.wheels[1].steer && left.wheels[1].steer > 0);
+  assert.ok(right.wheels[1].steer < right.wheels[0].steer && right.wheels[0].steer < 0);
+});

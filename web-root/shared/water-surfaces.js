@@ -1,5 +1,5 @@
-import { RIVER_SURFACE_OVERLAP } from './river-plan.js?v=roadside-24';
-import { worldAtRegion } from './terrain.js?v=roadside-24';
+import { RIVER_SURFACE_OVERLAP } from './river-plan.js?v=roadside-25';
+import { worldAtRegion } from './terrain.js?v=roadside-25';
 
 // The water surfaces of rivers and lakes, without any renderer (the original's mosaic-features.js
 // and the native water layer draw them).

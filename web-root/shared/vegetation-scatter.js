@@ -1,5 +1,5 @@
-import { roadsideClearing } from './roadside-sites.js?v=roadside-24';
-import { ROAD_HALF_WIDTH, ROAD_SHOULDER, noise, randomAt, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=roadside-24';
+import { roadsideClearing } from './roadside-sites.js?v=roadside-25';
+import { ROAD_HALF_WIDTH, ROAD_SHOULDER, noise, randomAt, saltedRandom, surfaceAt, terrainAt } from './terrain.js?v=roadside-25';
 
 // Where plants, rocks, grass and bones grow, for both builds. The rules came from the original
 // game's terrain worker (vegetation-data.js, ground-cover.js, skeletons.js); each build draws the

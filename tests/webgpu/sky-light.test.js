@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { skyLight } from '../../web-root/webgpu-version/sky-light.js';
+import { skyLight, cloudDrift } from '../../web-root/webgpu-version/sky-light.js';
 
 test('noon keeps the native light levels; night is dark and blue with moonlight', () => {
   const noon = skyLight(1, 12, 'clear');
@@ -17,4 +17,16 @@ test('overcast dims the sun and greys the sky', () => {
   const overcast = skyLight(1, 12, 'overcast');
   assert.ok(overcast.sun[0] < clear.sun[0] * 0.35);
   assert.ok(overcast.clouds[2] > 0.9);
+});
+
+test('cloud lattice phase crosses positive and negative integer boundaries continuously', () => {
+  for (const wind of [0.041, 0.023]) {
+    for (const phase of [-1, 1, 2]) {
+      const x = (phase - 15 * wind) * 9000;
+      const before = cloudDrift(15, x - 1, wind);
+      const after = cloudDrift(15, x + 1, wind);
+      assert.ok(Math.abs(after - before - 2 / 9000) < 1e-12);
+    }
+    assert.ok(Math.abs(cloudDrift(24.01, 0, wind) - cloudDrift(23.99, 0, wind) - 0.02 * wind) < 1e-12);
+  }
 });

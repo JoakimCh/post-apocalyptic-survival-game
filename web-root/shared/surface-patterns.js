@@ -1,4 +1,4 @@
-import { noise, randomAt } from './terrain-noise.js?v=roadside-24';
+import { noise, randomAt } from './terrain-noise.js?v=roadside-25';
 
 // Tileable 128 x 128 detail patterns for the terrain shader. Channels: R sand, G gravel, B rock,
 // A scrub. Variant 0 and 1 differ in character (layered or fractured rock, straight or diagonal
@@ -95,12 +95,16 @@ function scrub(x, y, seed, variant) {
   return 0.35 + 0.38 * fbm(x, y, variant === 0 ? 8 : 6, 3, seed ^ (variant === 0 ? 101 : 103));
 }
 
-export function surfacePatternData(seed, variant = 0) {
+export function surfacePatternData(seed, variant = 0, rockVariant = variant) {
   const data = new Uint8Array(PATTERN_SIZE * PATTERN_SIZE * 4);
   const clamp = v => Math.max(0, Math.min(255, Math.round(v * 255)));
   for (let y = 0; y < PATTERN_SIZE; y++) {
     for (let x = 0; x < PATTERN_SIZE; x++) {
-      data.set([sand, gravel, rock, scrub].map(channel => clamp(channel(x, y, seed, variant))), (y * PATTERN_SIZE + x) * 4);
+      const i = (y * PATTERN_SIZE + x) * 4;
+      data[i] = clamp(sand(x, y, seed, variant));
+      data[i + 1] = clamp(gravel(x, y, seed, variant));
+      data[i + 2] = clamp(rock(x, y, seed, rockVariant));
+      data[i + 3] = clamp(scrub(x, y, seed, variant));
     }
   }
   return data;

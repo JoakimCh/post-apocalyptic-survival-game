@@ -1,4 +1,4 @@
-import { skyState } from '../shared/world-time.js?v=roadside-24';
+import { skyState } from '../shared/world-time.js?v=roadside-25';
 
 // The sky and the light for an hour and a weather, after the original game's atmosphere
 // (original-version/sky.js): its sky colours, sun and moon, clouds and day/night cycle. Colours
@@ -49,3 +49,7 @@ export function skyLight(seed, hour, weather = 'auto') {
     zenith, horizon, cloudLight, clouds: [low, high, sheet], ambient, ground, sun, moon,
   };
 }
+
+// Cloud noise is a non-periodic integer lattice. Keep both position and time
+// continuous, including across midnight and when crossing a 9 km boundary.
+export const cloudDrift = (hour, metres, wind) => hour * wind + metres / 9000;

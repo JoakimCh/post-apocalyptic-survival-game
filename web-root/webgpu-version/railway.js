@@ -4,7 +4,7 @@
 // embankments), so the terrain workers need it before they build any tile; the world definition
 // saves each worker planning it again. The cache key holds both builds' cache tags, so a new
 // version of the code plans afresh (rotating the tags rewrites the shared one below).
-const SHARED_TAG = 'roadside-24';
+const SHARED_TAG = 'roadside-25';
 const PLAN_VERSION = `world-1:${SHARED_TAG}:${new URL(import.meta.url).searchParams.get('v')}`;
 const STORE = 'plans';
 
@@ -30,7 +30,7 @@ function cached(db, key) {
 
 function plan(seed) {
   return new Promise(resolve => {
-    const worker = new Worker(new URL('./railway-worker.js?v=native-94-travellers', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./railway-worker.js?v=native-95-ridgelines', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { worker.terminate(); resolve(data); };
     worker.onerror = event => {
       worker.terminate();

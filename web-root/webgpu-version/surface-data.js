@@ -1,5 +1,5 @@
-import { PATTERN_SIZE, surfacePatternData } from '../shared/surface-patterns.js?v=roadside-24';
-import { ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-24';
+import { PATTERN_SIZE, surfacePatternData } from '../shared/surface-patterns.js?v=roadside-25';
+import { ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-25';
 
 // The lake colour of the detailed water layer (shaders.js waterFragment), so painted water on
 // coarse tiles and the distant horizon match it.
@@ -51,7 +51,9 @@ export function fillRoadMaterial(material, routes, index, a, b) {
 // The original terrain texture has sand, gravel, rock and scrub in separate channels.
 // Build the mip chain once so distant and grazing samples don't turn into noisy stripes.
 export function patternLevels(seed) {
-  const levels = [{ size: PATTERN_SIZE, pixels: surfacePatternData(seed) }];
+  // The terrain already has folded strata. Use fractured rock for small
+  // details so a close cliff does not repeat the same six stripes per tile.
+  const levels = [{ size: PATTERN_SIZE, pixels: surfacePatternData(seed, 0, 1) }];
   while (levels.at(-1).size > 1) {
     const { size: sourceSize, pixels: source } = levels.at(-1);
     const size = sourceSize >> 1;

@@ -67,9 +67,10 @@ export class HorizonStream {
       };
       try {
         if (!this.worker) {
-          const worker = new Worker(new URL('./horizon-worker.js?v=native-94-travellers', import.meta.url), { type: 'module' });
+          const worker = new Worker(new URL('./horizon-worker.js?v=native-95-ridgelines', import.meta.url), { type: 'module' });
           this.worker = worker;
           worker.onmessage = ({ data }) => {
+            if (this.worker !== worker || !this.pending) return;
             this.resident = this.pending;
             this.upload(data.samples, this.resident.stride);
             this.pending = null;
@@ -87,4 +88,16 @@ export class HorizonStream {
     return resident && Math.abs(camera.x - resident.x) <= resident.margin
       && Math.abs(camera.z - resident.z) <= resident.margin ? resident : null;
   }
+}
+
+// Spend two thirds of the cells on the middle third of a long view.
+// The outer third pays for it with double spacing. The extent and vertex
+// count are unchanged and both lattices stay aligned as the window moves.
+export function horizonOffsets(stride, step, distance) {
+  const rim = (stride - 1) / 6;
+  return Float64Array.from({ length: stride }, (_, i) => {
+    if (distance < 32000) return i * step;
+    const outer = Math.min(i, rim) + Math.max(0, i - 5 * rim);
+    return (i + 3 * outer) * (step / 2);
+  });
 }

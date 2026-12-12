@@ -1,6 +1,6 @@
-import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-24';
-import { randomAt } from '../shared/terrain.js?v=roadside-24';
-import { WIND_DIRECTION, thermalsNear, tumbleweedGround } from '../shared/wildlife.js?v=roadside-24';
+import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-25';
+import { randomAt } from '../shared/terrain.js?v=roadside-25';
+import { WIND_DIRECTION, thermalsNear, tumbleweedGround } from '../shared/wildlife.js?v=roadside-25';
 
 // The wildlife's questions about the world, off the main thread: which thermals are near the
 // camera (and the birds over them), and where on open, dry ground a tumbleweed can start.

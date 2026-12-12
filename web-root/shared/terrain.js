@@ -1,17 +1,17 @@
-import { railwayAt } from './railway-layout.js?v=roadside-24';
-import { railGround } from './railway-terrain.js?v=roadside-24';
-import { bridgeAtRegion } from './river-bridge.js?v=roadside-24';
-import { RIVER_SURFACE_OVERLAP, riverAt } from './river-plan.js?v=roadside-24';
-import { defineSummitLevel, mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=roadside-24';
-import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=roadside-24';
-import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=roadside-24';
-import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=roadside-24';
-import { pointToStreet } from './city-plan.js?v=roadside-24';
-import { citiesNear } from './world-definition.js?v=roadside-24';
+import { railwayAt } from './railway-layout.js?v=roadside-25';
+import { railGround } from './railway-terrain.js?v=roadside-25';
+import { bridgeAtRegion } from './river-bridge.js?v=roadside-25';
+import { RIVER_SURFACE_OVERLAP, riverAt } from './river-plan.js?v=roadside-25';
+import { defineSummitLevel, mosaicCellAt, reservoirDistance } from './mosaic-layout.js?v=roadside-25';
+import { mountainRelief, noise, randomAt, saltedRandom } from './terrain-noise.js?v=roadside-25';
+import { REGION_SIZE, cellUplift, regionAtWorld, reliefSettingName, reliefStyleAt, worldAtRegion } from './region-warp.js?v=roadside-25';
+import { projectRidgeRoad, ridgeRoadClimb, ridgeRoadEnvelopeAt, ridgeRoadPlan, ridgeRoadProgressAt } from './ridge-road.js?v=roadside-25';
+import { pointToStreet } from './city-plan.js?v=roadside-25';
+import { citiesNear } from './world-definition.js?v=roadside-25';
 
 export { noise, randomAt, saltedRandom };
 export { REGION_SIZE, regionAtWorld, worldAtRegion };
-export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=roadside-24';
+export { RELIEF_SETTINGS, reliefSettingName, setReliefSetting } from './region-warp.js?v=roadside-25';
 
 export const CHUNK_SIZE = 128;
 export const HORIZON_GRID_STEP = 64;
@@ -129,10 +129,12 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   const floor = lowlandRiver ? mix(lowlandRiver.level + 2.5, landFloor, blend(70, 260, lowlandRiver.distance)) : landFloor;
   // Big mountains and long ridges stand back from the river as they do from the highways.
   const reliefDistance = Math.min(valleyDistance, riverValley);
-  const ordinaryRelief = mountainRelief(x, z, seed, reliefStyle);
+  // On valley floors the relief multiplier is exactly zero. Only a
+  // switchback plan still needs the underlying ridge there.
+  const ordinaryRelief = upland || plan ? mountainRelief(x, z, seed, reliefStyle) : 0;
   // The cell's own spurs and gullies carry on up a big mountain's flanks.
   const cellDetail = 0.4 * (ordinaryRelief - 150) / Math.max(1, reliefStyle.height);
-  const relief = cell?.massif
+  const relief = !upland ? 0 : cell?.massif
     ? mix(ordinaryRelief, massifRelief(u, v, cell.massif, seed) + cellDetail, blend(45, 450, reliefDistance))
     : cell?.ridge
       ? mix(ordinaryRelief, ridgeRelief(u, v, cell.ridge, seed) + cellDetail, blend(45, 450, reliefDistance))
@@ -174,7 +176,7 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     blend(0.42, 0.62, noise(x / 430, z / 430, seed ^ 0x5be17) + 0.25 * (noise(x / 140, z / 140, seed ^ 0x2a9d3) - 0.5));
   const bedEdge = blend(0.48, 0.73, bed) * (1 - blend(0.83, 1, bed)) * bedsShowing;
   const exposure = blend(0.34, 0.83, upland);
-  let outcrop = 0;
+  let outcrop = 0, runoff = 0;
   if (exposure > 0) {
     // Use two differently oriented scales for knobs and shallow breaks in the slope.
     const joint = noise((0.8 * x + 0.6 * z) / 37, (0.8 * z - 0.6 * x) / 23, seed ^ 0x62f9c);
@@ -184,6 +186,9 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
     const channelX = x * 0.91 + z * 0.41 + 29 * (weathering - 0.5);
     const drainage = noise(channelX / 49, z / 245, seed ^ 0x2958d);
     const gully = 1 - blend(0.025, 0.15, Math.abs(drainage - 0.43));
+    // Reuse the channels carving the mesh for the darker, weathered rock.
+    // A broad stain surrounds a narrower core where several beds are cut.
+    runoff = exposure * (0.65 * gully + 0.35 * (1 - blend(0.08, 0.24, Math.abs(drainage - 0.43))));
     const ledge = (5 * bedEdge - 1.8 * bedsShowing) * blend(0.24, 0.68, 0.48 * weathering + 0.52 * bedStrength) *
       (1 - 0.87 * gully);
     outcrop = exposure * (ledge + 6.5 * (joint - 0.5) + 4 * (weathering - 0.5) - 7 * gully);
@@ -389,7 +394,7 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   const railway = region?.railway && !submerged && !bridgeHit ? railwayAt(region.railway, x, z) : null;
   height = railGround(railway, height, roadDistance);
   const deck = bridgeHit && bridgeHit.along < bridgeHit.bridge.halfSpan;
-  return { height, meadow, site: Math.max(site, cityBlend), city, upland, wash, fan, gravelBar, bedEdge, u, v, roadDistance,
+  return { height, meadow, site: Math.max(site, cityBlend), city, upland, wash, fan, gravelBar, bedEdge, runoff, u, v, roadDistance,
     openU: openU && !(deck && !bridgeHit.bridge.acrossX),
     openV: openV && !(deck && bridgeHit.bridge.acrossX), submerged, lake, shore, riverGravel, riverBank,
     waterLevel: waterLevel !== null && waterLevel > height ? waterLevel : null,
@@ -659,7 +664,7 @@ const palette = {
 };
 
 // The ground's linear colour at a point, written to `out` at `offset`. Returns the surface mix.
-export function groundColor(x, z, seed, terrain, normalY, out, offset = 0, normalX = 0, normalZ = 0) {
+export function groundColor(x, z, seed, terrain, normalY, out, offset = 0) {
   const surface = surfaceAt(x, z, seed, terrain, normalY);
   const { rock, gravel, scrub } = surface;
   const tone = 0.82 + 0.27 * noise(x / 112, z / 112, seed ^ 0x7282b);
@@ -671,16 +676,14 @@ export function groundColor(x, z, seed, terrain, normalY, out, offset = 0, norma
   const geology = noise(x / 900, z / 900, seed ^ 0x2e6f1) + 0.25 * (terrain.bedEdge - 0.3);
   const red = blend(0.52, 0.72, geology);
   const dark = 1 - blend(0.25, 0.42, geology);
-  // Desert varnish: dark streaks down the rock faces where water runs after rain, drawn along
-  // the fall line, and a patchwork of darker and paler stone across a face.
-  const level = Math.hypot(normalX, normalZ);
+  // Stains follow the same channels at every LOD. Rotating world
+  // coordinates by the local normal made distant streaks jump when a
+  // neighbouring sample changed. A vertical projection stretches naturally
+  // down cliffs, with a little elevation drift on near-vertical walls.
   let varnish = 0;
-  if (rock > 0.05 && level > 0.08) {
-    const downX = normalX / level;
-    const downZ = normalZ / level;
-    const across = z * downX - x * downZ;
-    const along = x * downX + z * downZ;
-    varnish = blend(0.5, 0.78, noise(across / 15, along / 95, seed ^ 0x6a3d5)) * blend(0.1, 0.3, 1 - normalY);
+  if (rock > 0.05 && normalY < 0.90) {
+    const stain = noise(x / 13 + terrain.height / 113, z / 13 - terrain.height / 157, seed ^ 0x6a3d5);
+    varnish = (0.63 * blend(0.45, 0.76, stain) + 0.72 * (terrain.runoff ?? 0)) * blend(0.1, 0.3, 1 - normalY);
   }
   const fresh = roadCut(terrain, 1 - normalY);
   varnish *= 1 - fresh;
@@ -802,8 +805,7 @@ export function buildChunk(cx, cz, seed, coarse = false, region) {
       }
     }
     const length = Math.hypot(nx, ny, nz);
-    const { rock, gravel, scrub } = groundColor(worldX, worldZ, seed, terrain, ny / length, colors, index,
-      nx / length, nz / length);
+    const { rock, gravel, scrub } = groundColor(worldX, worldZ, seed, terrain, ny / length, colors, index);
     positions.set([x, terrain.height, z], index);
     if (region?.kind === 'mosaic') {
       roadCoordinates.set([terrain.u * REGION_SIZE, terrain.v * REGION_SIZE, Number(terrain.openU), Number(terrain.openV)], i * 2);

@@ -1,13 +1,13 @@
-import { FORM_VERTICES } from './actor-meshes.js?v=native-94-travellers';
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-94-travellers';
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-94-travellers';
-import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-94-travellers';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-94-travellers';
-import { VEHICLE, STYLE, SURFACE, SURFACE_BITS } from './prop-record.js?v=native-94-travellers';
-import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-94-travellers';
-import { MAX_OPEN } from './building-interiors.js?v=native-94-travellers';
-import { buildingShading } from './building-shading.js?v=native-94-travellers';
-import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-24';
+import { FORM_VERTICES } from './actor-meshes.js?v=native-95-ridgelines';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-95-ridgelines';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-95-ridgelines';
+import { ATLAS_COLUMNS, MAX_TILES, MIN_TILE, STRIDE } from './tiles.js?v=native-95-ridgelines';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-95-ridgelines';
+import { VEHICLE, STYLE, SURFACE, SURFACE_BITS } from './prop-record.js?v=native-95-ridgelines';
+import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-95-ridgelines';
+import { MAX_OPEN } from './building-interiors.js?v=native-95-ridgelines';
+import { buildingShading } from './building-shading.js?v=native-95-ridgelines';
+import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-25';
 
 // The water layer (water-worker.js): words per vertex, words per waterfall, how many falls and
 // how many spray puffs each.
@@ -211,6 +211,19 @@ struct GroundVertex {
   blend: f32,
   edge: EdgeSample,
 }
+
+// Preserve the worker's geology (varnish, scree, folded beds and mineral
+// colours) at both detail levels. Modulate the pigment instead of replacing it.
+fn bedLight(g: GroundVertex) -> f32 {
+  let exposure = (1.0 - smoothstep(0.73, 0.93, g.normal.y)) * (1.0 - g.water);
+  let phase = dot(g.world, vec3f(0.028, 0.14, 0.017));
+  return 1.0 + exposure * (0.11 * sin(phase) + 0.04);
+}
+fn slopeLight(normal: vec3f) -> vec3f {
+  let steep = 1.0 - smoothstep(0.68, 0.93, normal.y);
+  return illumination(normal) * mix(vec3f(1.0), vec3f(0.81, 0.84, 0.90), steep);
+}
+
 fn groundVertex(coord: vec4u, instance: Tile) -> GroundVertex {
   let grid = vec2i(coord.xy);
   let layer = i32(instance.origin.w);
@@ -289,14 +302,10 @@ export const terrain = camera + terrainGrid + /* wgsl */ `
 }
 @vertex fn distantVertex(@location(0) coord: vec4u, instance: Tile) -> VertexOut {
   let g = groundVertex(coord, instance);
-  // Same rock tint the textured vertex shader bakes in before its distant early-out.
-  let rockFace = (1.0 - smoothstep(0.73, 0.93, g.normal.y)) * smoothstep(40.0, 190.0, g.world.y);
-  let bed = 0.90 + 0.10 * sin(g.world.y * 0.14 + g.world.x * 0.028 + g.world.z * 0.017);
-  let rockWeight = rockFace * (1.0 - g.water) * 0.75;
-  let base = mix(g.base, vec3f(0.235, 0.224, 0.199) * bed, rockWeight);
+  let base = g.base * bedLight(g);
   var out: VertexOut;
   out.position = project(g.world);
-  out.color = shade(base, g.normal, g.world);
+  out.color = mix(base * slopeLight(g.normal), view.horizon.rgb, distanceFog(length(g.world - view.eye.xyz)));
   return out;
 }
 `;
@@ -322,18 +331,11 @@ struct SurfaceOut {
 @vertex fn surfaceVertex(@location(0) coord: vec4u, instance: Tile) -> SurfaceOut {
   let g = groundVertex(coord, instance);
   let range = length(g.world - view.eye.xyz);
-  // Bare rock darker and greyer on steep faces, as the original's ranges are.
-  let steep = 1.0 - smoothstep(0.68, 0.93, g.normal.y);
-  let light = illumination(g.normal) * mix(vec3f(1.0), vec3f(0.7, 0.72, 0.76), steep);
+  let light = slopeLight(g.normal) * bedLight(g);
   let fog = distanceFog(range);
   var out: SurfaceOut;
   out.position = project(g.world);
-  let rockFace = (1.0 - smoothstep(0.73, 0.93, g.normal.y)) * smoothstep(40.0, 190.0, g.world.y);
-  let bed = 0.90 + 0.10 * sin(g.world.y * 0.14 + g.world.x * 0.028 + g.world.z * 0.017);
-  let rockTint = vec3f(0.235, 0.224, 0.199) * bed;
-  let rockWeight = rockFace * (1.0 - g.water) * 0.75;
-  let baked = mix(g.base, rockTint, rockWeight);
-  out.baked = mix(baked * light, view.horizon.rgb, fog);
+  out.baked = mix(g.base * light, view.horizon.rgb, fog);
   out.world = g.world;
   out.lighting = vec4f(0.0, g.water, range, fog);
   out.light = light;
@@ -368,7 +370,7 @@ struct SurfaceOut {
       + vec4f(rgb(c), f32(c >> 24u) / 255.0) * tri.weights.z;
     pigment = mix(pigment, coarse, g.edge.weight);
   }
-  out.ground = vec4f(mix(pigment.rgb, rockTint, rockWeight), pigment.a);
+  out.ground = pigment;
   out.routes = vec4f(bitcast<f32>(data.x), bitcast<f32>(data.y),
     f32(flags & 1u), f32((flags >> 1u) & 1u));
   out.street = vec4f((f32(data.z & 4095u) - 2048.0) / 64.0,
@@ -489,11 +491,18 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
 @fragment fn surfaceFragment(in: SurfaceOut) -> @location(0) vec4f {
   // Like the original terrain, rock samples climb the slope while sand stays horizontal.
   let stone = 1.0 - smoothstep(0.73, 0.94, in.slope.y);
-  let acrossSlope = vec2f(in.slope.z, -in.slope.x);
-  let rockUV = vec2f(dot(in.world.xz, acrossSlope), in.world.y) * 0.32;
-  let grainUV = mix(in.world.xz * 0.26 + vec2f(1.3, -1.6) * in.lighting.x, rockUV, stone);
-  let du = dpdx(grainUV);
-  let dv = dpdy(grainUV);
+  // Project onto the dominant plane. Differentiating a varying normal
+  // times world position used to force even nearby cliffs to the last mip.
+  // Take gradients before choosing the plane to avoid seams at axis changes.
+  let sand = in.world.xz * 0.26 + vec2f(1.3, -1.6) * in.lighting.x;
+  let wall = in.world * vec3f(0.105, 0.14, 0.105);
+  let side = abs(in.slope.x) > abs(in.slope.z);
+  let cliffFace = stone > 0.5;
+  let grainUV = select(sand, select(wall.xy, wall.zy, side), cliffFace);
+  let dx = dpdx(wall);
+  let dy = dpdy(wall);
+  let du = select(dpdx(sand), select(dx.xy, dx.zy, side), cliffFace);
+  let dv = select(dpdy(sand), select(dy.xy, dy.zy, side), cliffFace);
   // World-fixed macro stone, shared across tile boundaries and filtered using its own pixel footprint.
   let rockMacroUV = in.rockMacroUV;
   let macroDx = dpdx(rockMacroUV);
@@ -520,13 +529,13 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
   let open = city || min(edges.x, edges.y) < 9999.0;
   let nearRoad = open && range < roadRange && abs(cross) < roadHalf + max(2.0, pixelHalf);
   let macroRange = min(2400.0, max(1.0, groundTextureRange * 5.0));
-  let macroWeight = stone * smoothstep(30.0, 170.0, in.world.y)
+  let macroWeight = stone * (0.56 + 0.44 * smoothstep(30.0, 170.0, in.world.y))
     * (1.0 - smoothstep(macroRange * 0.42, macroRange, range));
   var rockTone = 1.0;
   if (groundTextureRange > 0.0 && macroWeight > 0.045) {
     // Use the mottled scrub channel to break up parallel strata on bare cliffs.
     let cliff = textureSampleGrad(pattern, patternSampler, rockMacroUV, macroDx, macroDy);
-    rockTone = 1.0 + dot(cliff.gba - vec3f(0.46, 0.50, 0.54), vec3f(0.34, 0.54, 1.55)) * macroWeight;
+    rockTone = 1.0 + dot(cliff.gba - vec3f(0.46, 0.50, 0.54), vec3f(0.38, 0.85, 2.05)) * macroWeight;
   }
   let baked = in.baked + in.ground.rgb * in.light * (1.0 - in.lighting.w) * (rockTone - 1.0);
   // Keep the sharp reconstructed strip from sitting on top of the dark, baked road halo.
@@ -548,7 +557,7 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
     let dryDetail = mix(groundBlend, grain.b, stone);
     let grit = mix(dryDetail, grain.a, in.ground.a * 0.82);
     let textureFade = 1.0 - smoothstep(groundTextureRange * 0.22, groundTextureRange, range);
-    tone *= 1.0 + (grit - 0.50) * 1.18 * textureFade;
+    tone *= 1.0 + (grit - 0.50) * (1.18 + 0.58 * stone) * textureFade;
   }
 
   let fog = in.lighting.w;
@@ -1348,9 +1357,10 @@ struct MountainOut {
   let stride = u32(view.mountainWindow.w);
   let cell = vec2i(i32(i % stride), i32(i / stride));
   let step = view.mountainWindow.z;
-  let horizontal = view.mountainWindow.xy + vec2f(cell) * step;
-  let range = distance(horizontal, view.eye.xz);
   let sampled = textureLoad(mountainSamples, cell, 0);
+  let offsets = vec2u(sampled.w & 65535u, sampled.w >> 16u);
+  let horizontal = view.mountainWindow.xy + vec2f(offsets) * (0.5 * step);
+  let range = distance(horizontal, view.eye.xz);
   let elevation = bitcast<f32>(sampled.x);
   let normal = storedNormal(sampled.z);
   let near = view.quality.z;
@@ -1359,7 +1369,12 @@ struct MountainOut {
   let clip = project(world);
   let depth = 0.999 + 0.00085 * clamp(clip.w / (view.quality.w + 4000.0), 0.0, 1.0);
   var out: MountainOut;
-  out.position = vec4f(clip.xy, depth * clip.w, clip.w);
+  // A coarse triangle can bridge a valley and pass through the eye even
+  // with back-face culling. Clip the inner patch against z=w in hardware.
+  // Positive bias can only move it farther back in the reserved depth band.
+  let inner = max(near * 0.62, step * 0.85);
+  let reject = max(0.0, inner - range) * 0.012;
+  out.position = vec4f(clip.xy, depth * clip.w + reject, clip.w);
   out.relative = world - view.eye.xyz;
   out.rock = rgb(sampled.y) * illumination(normal) * mix(vec3f(1.0), vec3f(0.7, 0.72, 0.76), 1.0 - smoothstep(0.68, 0.93, normal.y));
   return out;

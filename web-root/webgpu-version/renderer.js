@@ -1,20 +1,20 @@
-import { actorMeshes } from './actor-meshes.js?v=native-94-travellers';
-import { createRenderTimer } from './render-timer.js?v=native-94-travellers';
-import { createGpuFence } from './gpu-fence.js?v=native-94-travellers';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-94-travellers';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-94-travellers';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-94-travellers';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-94-travellers';
-import { actorShader, FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-94-travellers';
-import { CONTACT_VERTICES, MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-94-travellers';
-import { patternLevels } from './surface-data.js?v=native-94-travellers';
-import { leafCardPixels } from '../shared/plant-shapes.js?v=roadside-24';
-import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-94-travellers';
-import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-94-travellers';
-import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-94-travellers';
-import { MAX_OPEN } from './building-interiors.js?v=native-94-travellers';
-import { skyLight } from './sky-light.js?v=native-94-travellers';
-import { horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-94-travellers';
+import { actorMeshes } from './actor-meshes.js?v=native-95-ridgelines';
+import { createRenderTimer } from './render-timer.js?v=native-95-ridgelines';
+import { createGpuFence } from './gpu-fence.js?v=native-95-ridgelines';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-95-ridgelines';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-95-ridgelines';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-95-ridgelines';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-95-ridgelines';
+import { actorShader, FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-95-ridgelines';
+import { CONTACT_VERTICES, MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-95-ridgelines';
+import { patternLevels } from './surface-data.js?v=native-95-ridgelines';
+import { leafCardPixels } from '../shared/plant-shapes.js?v=roadside-25';
+import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-95-ridgelines';
+import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-95-ridgelines';
+import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-95-ridgelines';
+import { MAX_OPEN } from './building-interiors.js?v=native-95-ridgelines';
+import { skyLight, cloudDrift } from './sky-light.js?v=native-95-ridgelines';
+import { horizonIndices, horizonWindowUniforms } from './horizon.js?v=native-95-ridgelines';
 
 export const FOCAL = 1 / Math.tan(57 * Math.PI / 360);
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -760,8 +760,8 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     frame[42] = grassDistance;
     frame[43] = options.grass === 'sparse' ? 0.5 : 1;
     // Clouds drift with the hour and the camera, as in the original.
-    const driftX = (options.hour * 0.041 + camera.x / 9000) % 1;
-    const driftZ = (options.hour * 0.023 + camera.z / 9000) % 1;
+    const driftX = cloudDrift(options.hour, camera.x, 0.041);
+    const driftZ = cloudDrift(options.hour, camera.z, 0.023);
     frame.set([...light.zenith, light.night], 44);
     frame.set([...light.cloudLight, driftX], 48);
     frame.set([...light.clouds, driftZ], 52);

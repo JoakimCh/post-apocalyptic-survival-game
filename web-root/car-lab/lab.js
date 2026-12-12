@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { BODY_HALF } from '../shared/car-physics.js?v=roadside-24';
-import { BOXES, CELL, COLUMNS, PAD, ROWS, X0, Z0, createLabWorld } from './lab-world.js?v=car-lab-1';
-import { createLabCar } from './lab-cars.js?v=car-lab-1';
-import { runAll } from './scenarios.js?v=car-lab-1';
+import { BODY_HALF } from '../shared/car-physics.js?v=roadside-25';
+import { BOXES, CELL, COLUMNS, PAD, ROWS, X0, Z0, createLabWorld } from './lab-world.js?v=car-lab-2';
+import { createLabCar } from './lab-cars.js?v=car-lab-2';
+import { runAll } from './scenarios.js?v=car-lab-2';
 
 // The car lab: one car on a small test ground, in either physics mode, without loading the game.
 // ?mode=rapier starts in Rapier; ?compare=1 runs the scripted comparison and puts the result on

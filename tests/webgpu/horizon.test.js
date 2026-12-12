@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HorizonStream, HORIZON_STRIDE, horizonIndices, horizonSampleHeight, horizonWindowUniforms } from '../../web-root/webgpu-version/horizon.js';
+import { createHorizonGrid } from '../../web-root/shared/horizon-grid.js';
+import { horizonOffsets, HorizonStream, HORIZON_STRIDE, horizonIndices, horizonSampleHeight, horizonWindowUniforms } from '../../web-root/webgpu-version/horizon.js';
 
 test('one horizon window covers the camera while a neighboring window loads', t => {
   const workers = [];
@@ -57,4 +58,37 @@ test('lowland preservation limits valley lift without changing the upland skylin
   assert.ok(horizonSampleHeight(25, 125, 105, 0.4, true) > 25);
   assert.ok(horizonSampleHeight(25, 125, 105, 0.4, true) < lifted);
   assert.equal(horizonSampleHeight(25, 125, 105, 0.9, true), lifted);
+});
+
+test('long horizon redistributes the same samples and scrolls on a fixed lattice', () => {
+  for (const [stride, step] of [[145, 512], [193, 384]]) {
+    const axis = horizonOffsets(stride, step, 32000);
+    const mid = (stride - 1) / 2;
+    assert.equal(axis[0], 0);
+    assert.equal(axis[mid], mid * step);
+    assert.equal(axis.at(-1), 2 * mid * step);
+    assert.equal(axis[mid + 1] - axis[mid], step / 2);
+    assert.equal(axis[1], 2 * step);
+    assert.equal(horizonOffsets(stride, step, 16000)[1], step);
+    let calls = 0;
+    const grid = createHorizonGrid(stride, (x, z) => {
+      calls++;
+      return 2 * x - z;
+    }, step, null, axis);
+    for (const left of [-step * mid, -step * (mid - 8)]) {
+      calls = 0;
+      grid(left, 0, (i, height, dx, dz) => {
+        assert.equal(height, 2 * (left + dx) - dz);
+        assert.equal(dx, axis[i % stride]);
+        assert.equal(dz, axis[Math.floor(i / stride)]);
+        assert.ok(Number.isInteger(dx * 2 / step));
+      }, (i, x, y, z) => {
+        if (i === mid * stride + mid / 3) {
+          assert.equal(x / y, -2);
+          assert.equal(z / y, 1);
+        }
+      });
+      assert.equal(calls, left === -step * mid ? stride ** 2 : 16 * stride);
+    }
+  }
 });

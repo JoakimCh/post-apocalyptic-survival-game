@@ -240,6 +240,18 @@
       "page": "original-version",
       "query": "seed=20261201&x=3560&y=58&z=1856&yaw=-1.5708&pitch=0.12&time=6.3&paused=1&weather=clear"
     },
+    "horizon-valley": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=9760&z=9056&y=139.19&yaw=0.55548&pitch=0.35&hour=17&weather=scattered&quality=normal&distance=1024&horizon=32000&horizonDetail=normal"
+    },
+    "cloud-west": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=3464&z=1856&y=58&yaw=-1.5708&pitch=0.25&hour=15&weather=scattered&quality=normal&distance=1024&horizon=32000&horizonDetail=normal"
+    },
+    "cloud-east": {
+      "page": "webgpu-version",
+      "query": "seed=20261201&x=3466&z=1856&y=58&yaw=-1.5708&pitch=0.25&hour=15&weather=scattered&quality=normal&distance=1024&horizon=32000&horizonDetail=normal"
+    },
     "sky-scattered": {
       "page": "webgpu-version",
       "query": "seed=20261201&x=3560&y=58&z=1856&yaw=-1.5708&pitch=0.25&hour=15&weather=scattered&quality=normal"

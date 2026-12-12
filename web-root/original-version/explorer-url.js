@@ -1,4 +1,4 @@
-import { PRESETS } from '../shared/world-time.js?v=roadside-24';
+import { PRESETS } from '../shared/world-time.js?v=roadside-25';
 
 export const MIN_DRAW_RADIUS = 2;
 export const MAX_DRAW_RADIUS = 24;

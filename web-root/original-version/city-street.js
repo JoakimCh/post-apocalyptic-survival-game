@@ -1,7 +1,7 @@
-import { applyCityLamps } from './city-lamps.js?v=roadside-24';
+import { applyCityLamps } from './city-lamps.js?v=roadside-25';
 import * as THREE from 'three';
-import { cityLightFixtures } from './city-lighting.js?v=roadside-24';
-import { randomAt } from '../shared/terrain-noise.js?v=roadside-24';
+import { cityLightFixtures } from './city-lighting.js?v=roadside-25';
+import { randomAt } from '../shared/terrain-noise.js?v=roadside-25';
 
 export function createCityStreet(gallery, originX, originZ, pavementLight = { value: 0 }, cityLamps = null) {
   const lamps = cityLightFixtures(gallery).filter(fixture => fixture.kind !== 'ceiling');

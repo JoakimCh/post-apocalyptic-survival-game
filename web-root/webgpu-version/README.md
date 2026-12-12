@@ -61,16 +61,20 @@ terrain stream, controls, render pipelines, and qualitative art choices.
 
 ## Mountain horizon
 
-**Mountain horizon** defaults to **16 km** and goes up to **32 km**. It draws
-distant ridgelines from the same seeded terrain, independently of **Terrain
-distance**. A separate worker scales the sample spacing with the selected range
-(256 m at 16 km and 512 m at 32 km) and reuses overlapping samples as the window
-moves. The layer uses one indexed draw. Its worker packs the original terrain palette
-and the slope normal alongside the heights, including local rock colors, ground and water.
-The vertex shader reads that normal from the same texel as the height, instead of
-sampling the four neighbors again. Lighting and haze match streamed terrain at the
-handoff. The benchmark waits for the horizon when enabled and reports any frames
-where its window was unavailable.
+**Mountain horizon** reaches 32 km on the Normal preset. The normal grid
+has 145 × 145 samples. At 32 km the middle 24.576 km across each axis uses
+256 m spacing, with 1,024 m spacing at the outer edges. The Fine grid has
+193 × 193 samples at 192 m and 768 m respectively. Shorter view ranges
+keep a uniform grid (256 m at 16 km on Normal).
+
+A worker reuses heights and colours where world coordinates overlap after
+a scroll. The fourth word of each texel packs the two horizontal offsets.
+The first three carry height, colour and normal. One indexed draw renders
+the horizon behind streamed terrain. The vertex shader clips the central
+patch so coarse triangles cannot fill the sky from inside a valley.
+At 32 km the worker takes one height per vertex. Shorter ranges bias
+uplands towards nearby peaks. `horizonLowland=0` forces peak bias everywhere
+for comparisons. The benchmark waits for a resident window.
 
 ## Ground and roads
 
@@ -78,9 +82,9 @@ The **Ground and roads** setting switches between **Textured** and the earlier
 **Sketch** surface. Textured reconstructs the nearby road ribbon from signed
 world road coordinates, independently of the height-grid triangle edges.
 Shoulders, edge lines, center dashes, faded paint, and exposed sand share the
-terrain shader. The original game's repeating sand, gravel, rock, and scrub
-pattern adds near-ground texture with a mip chain for grazing views. It is
-sampled once in the nearby terrain shader. Distant terrain keeps its baked colors.
+terrain shader. A mipmapped pattern provides sand, gravel, fractured rock and scrub.
+Steep faces project grain on the dominant vertical plane. Larger stone markings
+fade separately, leaving baked geological colours at distance.
 **Road surface** (Textured only) picks **Detailed** (default) or **Simple**. Detailed
 adds, within about 170 m: sun-bleached asphalt, crazing in worn stretches, tar-sealed
 cracks and repair patches along highways, rare potholes, and sand drifted in from the

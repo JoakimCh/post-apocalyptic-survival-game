@@ -1,4 +1,4 @@
-import { createDrivetrain } from './drivetrain.js?v=roadside-24';
+import { createDrivetrain } from './drivetrain.js?v=roadside-25';
 
 // Our own car physics: one rigid chassis on four raycast wheels, with no physics library. It
 // needs only two things from the world (see createCar), so the same code runs in the car lab,
@@ -102,7 +102,7 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
   const velocity = [0, 0, 0];
   const spin = [0, 0, 0];
   const controls = { throttle: 0, steer: 0, handbrake: false, driving: true };
-  const drivetrainStep = createDrivetrain();
+  const drivetrainStep = createDrivetrain({ forwardGain: 1.12, analog: true });
   let drivetrain = drivetrainStep(0, 0, 0);
   let steering = 0;
   // Per wheel, for rendering and effects: suspension length, steering, spin, where it touches the
@@ -181,11 +181,16 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
     const steerInput = driving ? controls.steer : 0;
     steering += (-steerInput * steerLimit - steering) * (1 - Math.exp(-dt / (steerInput === 0 ? 0.14 : 0.20)));
 
-    for (const [i, layout] of WHEEL_LAYOUT.entries()) {
+    // Ackermann geometry. Both front wheels turn about the same point on
+    // the rear axle, reducing tyre scrub on tight, low-speed turns.
+    const curvature = Math.tan(steering) / (2 * AXLE_Z);
+    for (let i = 0; i < WHEEL_LAYOUT.length; i++) {
+      const layout = WHEEL_LAYOUT[i];
       const wheel = wheels[i];
       const r = rotate(orientation, [layout.x, WHEEL_ANCHOR, layout.z]);
       anchor[0] = position[0] + r[0]; anchor[1] = position[1] + r[1]; anchor[2] = position[2] + r[2];
-      wheel.steer = layout.front ? steering : 0;
+      wheel.steer = layout.front && curvature
+        ? Math.atan2(2 * AXLE_Z * curvature, 1 + layout.x * curvature) : 0;
       const under = up[1] > 0.2 ? world.ground(anchor[0], anchor[2]) : null;
       const length = under ? (anchor[1] - under.height) / up[1] - WHEEL_RADIUS : Infinity;
       // A wheel whose mount is already under the ground (a car falling on its side or rolling

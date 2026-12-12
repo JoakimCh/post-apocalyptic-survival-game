@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { createCityLampSelector, createCityLampUniforms } from './city-lamps.js?v=roadside-24';
-import { modularStoreyHeights } from '../shared/modular-building.js?v=roadside-24';
-import { smoothstep } from '../shared/world-time.js?v=roadside-24';
-import { CITY_LIGHTING_MODES } from './graphics-settings.js?v=roadside-24';
+import { createCityLampSelector, createCityLampUniforms } from './city-lamps.js?v=roadside-25';
+import { modularStoreyHeights } from '../shared/modular-building.js?v=roadside-25';
+import { smoothstep } from '../shared/world-time.js?v=roadside-25';
+import { CITY_LIGHTING_MODES } from './graphics-settings.js?v=roadside-25';
 
 const ACTIVE_LIGHTS = 8;
 const FADE_SECONDS = 0.26;

@@ -62,7 +62,8 @@ export function mountainRelief(x, z, seed, style = RELIEF_STYLES.ranges) {
   // Taller ranges stand on broader bases, as big mountains do, so their height does not come
   // from ever narrower needles: part of the crest's profile widens with the range's height.
   const broad = Math.min(0.55, 0.45 * Math.max(0, style.height - 1));
-  const body = main ** style.sharpness + broad * (main ** 1.5 - main ** style.sharpness);
+  const peak = main ** style.sharpness;
+  const body = broad ? peak + broad * (main ** 1.5 - peak) : peak;
   const ridge = body * (1 - spurs + spurs * spur) +
     0.22 * style.spurs * high * spur ** 3 * (0.6 + 0.4 * gully) + 0.06 * style.gullies * high * gully ** 2;
   const relief = 175 * style.height * ridge;
