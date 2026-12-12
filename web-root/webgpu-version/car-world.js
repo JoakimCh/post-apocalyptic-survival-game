@@ -1,6 +1,6 @@
-import { PROP, ANGLE_STRIDE } from './prop-meshes.js?v=native-104-fastback';
-import { RECORD_WORDS } from './prop-record.js?v=native-104-fastback';
-import { BLOCKER_WORDS } from './collision.js?v=native-104-fastback';
+import { PROP, ANGLE_STRIDE } from './prop-meshes.js?v=native-105-rails';
+import { RECORD_WORDS } from './prop-record.js?v=native-105-rails';
+import { BLOCKER_WORDS } from './collision.js?v=native-105-rails';
 
 // The native world as the car's physics (shared/car-physics.js) sees it: the ground under a
 // wheel, including bridge decks and floors (the stream's supportAt, no higher than a little
@@ -16,7 +16,7 @@ const GRID_STEP = 2;
 const BOX_REFRESH = 0.12;
 
 export function createCarWorld(stream, seed, railway) {
-  const worker = new Worker(new URL('./car-surface-worker.js?v=native-104-fastback', import.meta.url), { type: 'module' });
+  const worker = new Worker(new URL('./car-surface-worker.js?v=native-105-rails', import.meta.url), { type: 'module' });
   worker.postMessage({ type: 'init', seed, railway });
   let grid = null;
   let asked = null;
@@ -32,7 +32,7 @@ export function createCarWorld(stream, seed, railway) {
     if (col < 0 || row < 0 || col >= grid.cells || row >= grid.cells) return -1;
     return row * grid.cells + col;
   };
-  const height = (x, z) => stream.supportAt(x, z, probe) ?? stream.heightAt(x, z) ?? 0;
+  const height = (x, z) => stream.supportAt(x, z, probe, true) ?? stream.heightAt(x, z) ?? 0;
 
   let boxes = [];
   let boxesAt = null;
@@ -90,6 +90,7 @@ export function collectBoxes(stream, x, z, radius) {
   const boxes = [];
   // A blocker that reaches into several tiles is listed by each.
   const seen = new Set();
+  const ends = [];
   for (const tile of tiles) {
     if (tile.props?.length) {
       const solids = naturalObstacles(tile.props);
@@ -106,7 +107,25 @@ export function collectBoxes(stream, x, z, radius) {
       const key = `${b[i]},${b[i + 1]},${b[i + 2]},${b[i + 6]}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      boxes.push({ x: b[i], y: b[i + 1] + b[i + 3] / 2, z: b[i + 2], hx: b[i + 4], hy: b[i + 3] / 2, hz: b[i + 5], yaw: -b[i + 6], reach });
+      const box = { x: b[i], y: b[i + 1] + b[i + 3] / 2, z: b[i + 2], hx: b[i + 4], hy: b[i + 3] / 2, hz: b[i + 5], yaw: -b[i + 6], reach };
+      boxes.push(box);
+      if (!b[i + 8]) continue;
+      // Omit internal end faces where two sections meet. Keep the real
+      // ends of a barrier solid, even in a head-on impact.
+      box.rail = true;
+      box.hz *= Math.cos(b[i + 7]);
+      for (const side of [-1, 1]) {
+        const ex = box.x + side * box.hz * Math.sin(box.yaw);
+        const ez = box.z + side * box.hz * Math.cos(box.yaw);
+        const ey = box.y - side * b[i + 5] * Math.sin(b[i + 7]);
+        for (const end of ends) {
+          if (Math.abs(end.y - ey) < 0.4 && Math.hypot(end.x - ex, end.z - ez) < 0.18) {
+            box[side < 0 ? 'joinedStart' : 'joinedEnd'] = true;
+            end.box[end.side < 0 ? 'joinedStart' : 'joinedEnd'] = true;
+          }
+        }
+        ends.push({ x: ex, y: ey, z: ez, box, side });
+      }
     }
   }
   return boxes;

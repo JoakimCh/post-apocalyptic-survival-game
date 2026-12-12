@@ -1,5 +1,5 @@
-import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-104-fastback';
-import { camera } from './shader-common.js?v=native-104-fastback';
+import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-105-rails';
+import { camera } from './shader-common.js?v=native-105-rails';
 
 // The water layer (water-worker.js): words per vertex, words per waterfall, how many falls and
 // how many spray puffs each.

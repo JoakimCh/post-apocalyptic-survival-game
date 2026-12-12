@@ -1,4 +1,4 @@
-import { BOXES, LANES, RAMP } from './lab-world.js?v=car-lab-4';
+import { BOXES, LANES, RAMP } from './lab-world.js?v=car-lab-5';
 
 // Scripted drives for comparing the physics modes on the same ground. Each takes a fresh car
 // (from `make(start)`), drives it at 60 frames a second with a simple driver, and returns a few

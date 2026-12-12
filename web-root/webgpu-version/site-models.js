@@ -1,11 +1,11 @@
-import { buildingFinishes, modularStoreyHeights, SLAB, TOWN_TYPES, WALL } from '../shared/modular-building.js?v=roadside-27';
-import { masonryTints } from '../shared/masonry-tints.js?v=roadside-27';
-import { cityLotsForChunk } from '../shared/city-lots.js?v=roadside-27';
+import { buildingFinishes, modularStoreyHeights, SLAB, TOWN_TYPES, WALL } from '../shared/modular-building.js?v=roadside-28';
+import { masonryTints } from '../shared/masonry-tints.js?v=roadside-28';
+import { cityLotsForChunk } from '../shared/city-lots.js?v=roadside-28';
 import { rangeParts, roadsideBuildingHeight, roadsideFinishes, roadsideModularParts, roadsideStopsNearChunk,
-  rooftopSign, signLabels, sitePoint } from '../shared/roadside-sites.js?v=roadside-27';
-import { CHUNK_SIZE, terrainAt } from '../shared/terrain.js?v=roadside-27';
-import { FACADE_TYPES, SURFACE, facadeFields, paletteColor, pushBox, signFields, surfaceCode, wrapYaw } from './prop-record.js?v=native-104-fastback';
-import { pushBlocker } from './collision.js?v=native-104-fastback';
+  rooftopSign, signLabels, sitePoint } from '../shared/roadside-sites.js?v=roadside-28';
+import { CHUNK_SIZE, terrainAt } from '../shared/terrain.js?v=roadside-28';
+import { FACADE_TYPES, SURFACE, facadeFields, paletteColor, pushBox, signFields, surfaceCode, wrapYaw } from './prop-record.js?v=native-105-rails';
+import { pushBlocker } from './collision.js?v=native-105-rails';
 
 // Native models of the original's roadside stops and town lots.
 //

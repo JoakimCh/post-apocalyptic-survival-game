@@ -1,5 +1,5 @@
-import { STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-27';
-import { rotate } from './car-model.js?v=native-104-fastback';
+import { STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-28';
+import { rotate } from './car-model.js?v=native-105-rails';
 
 export function carYaw(car) {
   const [x, y, z, w] = car.orientation;
@@ -74,13 +74,13 @@ export function stepCar(car, carWorld, input, dt, seconds) {
     car.stuck = 0;
   }
   car.accumulator = Math.min((car.accumulator ?? 0) + dt, CAR_STEP * 12);
-  const previousSpeed = car.speed;
+  car.impacts.speed = car.impacts.scrape = 0;
   while (car.accumulator >= CAR_STEP) {
     car.step(CAR_STEP);
     car.accumulator -= CAR_STEP;
   }
-  // A sudden loss of speed beyond normal tyre braking dents the front trim.
-  if (previousSpeed - car.speed > 4) car.dent = Math.min(1, (car.dent ?? 0) + (previousSpeed - car.speed) / 22);
+  // Only the velocity into the obstacle counts. Sliding along it is harmless.
+  if (car.impacts.speed > 4) car.dent = Math.min(1, (car.dent ?? 0) + car.impacts.speed / 22);
 }
 
 export function followCar(car, chase, view, stream, input, dt) {

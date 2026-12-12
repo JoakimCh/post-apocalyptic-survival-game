@@ -1,4 +1,4 @@
-import { ITEMS } from '../shared/inventory.js?v=roadside-27';
+import { ITEMS } from '../shared/inventory.js?v=roadside-28';
 
 // Keep presentation state and the delayed blackout transition out of the simulation.
 export function createPlayerHud() {

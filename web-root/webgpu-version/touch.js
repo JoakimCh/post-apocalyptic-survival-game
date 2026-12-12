@@ -1,5 +1,5 @@
-import { setupTouchPicker } from './touch-picker.js?v=native-104-fastback';
-import { IDLE_RPM, REDLINE_RPM } from '../shared/drivetrain.js?v=roadside-27';
+import { setupTouchPicker } from './touch-picker.js?v=native-105-rails';
+import { IDLE_RPM, REDLINE_RPM } from '../shared/drivetrain.js?v=roadside-28';
 
 export function axes(dx, dy, radius, driving) {
   const distance = Math.hypot(dx, dy);

@@ -1,9 +1,9 @@
-import { CHUNK_SIZE } from '../shared/terrain.js?v=roadside-27';
-import { WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-27';
-import { furnitureClear } from '../shared/furniture-clearance.js?v=roadside-27';
-import { loadInventory, saveInventory, searchWreck, wreckSearched } from '../shared/inventory.js?v=roadside-27';
-import { createInventoryPanel } from '../shared/inventory-panel.js?v=roadside-27';
-import { rollLoot, wreckId } from '../shared/wreck-loot.js?v=roadside-27';
+import { CHUNK_SIZE } from '../shared/terrain.js?v=roadside-28';
+import { WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-28';
+import { furnitureClear } from '../shared/furniture-clearance.js?v=roadside-28';
+import { loadInventory, saveInventory, searchWreck, wreckSearched } from '../shared/inventory.js?v=roadside-28';
+import { createInventoryPanel } from '../shared/inventory-panel.js?v=roadside-28';
+import { rollLoot, wreckId } from '../shared/wreck-loot.js?v=roadside-28';
 
 // His gear and the wrecks he can search, as in the original (shared/inventory.js,
 // inventory-panel.js, wreck-loot.js; saved per world in this browser, shared with the original).

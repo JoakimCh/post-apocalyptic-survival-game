@@ -1,5 +1,5 @@
-import { PATTERN_SIZE, surfacePatternData } from '../shared/surface-patterns.js?v=roadside-27';
-import { ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-27';
+import { PATTERN_SIZE, surfacePatternData } from '../shared/surface-patterns.js?v=roadside-28';
+import { ROAD_HALF_WIDTH } from '../shared/terrain.js?v=roadside-28';
 
 // The lake colour of the detailed water layer (shaders.js waterFragment), so painted water on
 // coarse tiles and the distant horizon match it.

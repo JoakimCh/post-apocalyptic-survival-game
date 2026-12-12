@@ -1,13 +1,13 @@
 // Solid boxes for the flying camera, in the same frame as the drawn props: a box stands on
 // (x, y, z), is yawed by the native prop rotation, then pitched about its own x axis around
-// its centre. Eight words each: x, base y, z, height, half width, half length, yaw, pitch.
-export const BLOCKER_WORDS = 8;
+// its centre. Nine words each: x, base y, z, height, half width, half length, yaw, pitch, guardrail flag.
+export const BLOCKER_WORDS = 9;
 
 // Same radius as the original survivor capsule. Callers pass their own radius.
 export const OCCUPANT_RADIUS = 0.3;
 
-export function pushBlocker(out, x, y, z, height, halfWidth, halfLength, yaw, pitch = 0) {
-  out.push(x, y, z, height, halfWidth, halfLength, yaw, pitch);
+export function pushBlocker(out, x, y, z, height, halfWidth, halfLength, yaw, pitch = 0, rail = false) {
+  out.push(x, y, z, height, halfWidth, halfLength, yaw, pitch, Number(rail));
 }
 
 // The world-space half extents of a blocker's footprint, so a tile can tell whether a
@@ -125,9 +125,10 @@ export function pointBlocked(blockers, x, y, z, radius = OCCUPANT_RADIUS, open =
 // stand on floors, steps and the plan's stair ramps; -Infinity when there is none. A pitched
 // box's top is a sloping plane: in the box frame, the top face's points are
 // (h/2) * (cos, sin) + t * (-sin, cos) in (y, z), so its height over z is h / (2 cos) - z tan.
-export function supportBelow(blockers, x, z, limit, open = NONE) {
+export function supportBelow(blockers, x, z, limit, open = NONE, wheels = false) {
   let best = -Infinity;
   for (let i = 0; i < blockers.length; i += BLOCKER_WORDS) {
+    if (wheels && blockers[i + 8]) continue;
     if (outOfReach(blockers, i, x, z, 0)) continue;
     if (open.length && openShell(blockers, i, open)) continue;
     const dx = x - blockers[i];

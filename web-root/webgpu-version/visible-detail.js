@@ -1,4 +1,4 @@
-import { distanceToTile, MIN_TILE, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-104-fastback';
+import { distanceToTile, MIN_TILE, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-105-rails';
 
 export const DETAIL_SAMPLE_INTERVAL_MS = 500;
 const COLS = 7;

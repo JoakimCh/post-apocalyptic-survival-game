@@ -1,5 +1,5 @@
-import { EYE_HEIGHT } from './movement.js?v=native-104-fastback';
-import { shortestTurn } from './camera.js?v=native-104-fastback';
+import { EYE_HEIGHT } from './movement.js?v=native-105-rails';
+import { shortestTurn } from './camera.js?v=native-105-rails';
 
 // The survivor and his dog. Walking is seen from behind him: the walker's eye-level pose
 // (`body`) moves as before, and the camera stands back from his head along the view. The dog

@@ -1,5 +1,5 @@
-import { createWeapons, WEAPONS } from '../shared/weapons.js?v=roadside-27';
-import { ITEMS, saveInventory } from '../shared/inventory.js?v=roadside-27';
+import { createWeapons, WEAPONS } from '../shared/weapons.js?v=roadside-28';
+import { ITEMS, saveInventory } from '../shared/inventory.js?v=roadside-28';
 
 // His guns in the native build, as in the original: 1 and 2 (or RB)
 // draw the pistol or rifle, the right mouse button (or LT) raises it, a click (Fire, RT)

@@ -1,7 +1,7 @@
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-104-fastback';
-import { patternLevels } from './surface-data.js?v=native-104-fastback';
-import { leafCardPixels } from '../shared/plant-shapes.js?v=roadside-27';
-import { FALL_LIMIT, FALL_WORDS } from './water-shaders.js?v=native-104-fastback';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-105-rails';
+import { patternLevels } from './surface-data.js?v=native-105-rails';
+import { leafCardPixels } from '../shared/plant-shapes.js?v=roadside-28';
+import { FALL_LIMIT, FALL_WORDS } from './water-shaders.js?v=native-105-rails';
 
 // Procedural textures are uploaded once. Keep their CPU-side mip chains
 // local to initialization so the render loop only holds GPU handles.

@@ -1,6 +1,6 @@
-import { FORM } from './actor-meshes.js?v=native-104-fastback';
-import { paletteColor } from './prop-record.js?v=native-104-fastback';
-import { WHEEL_RADIUS, WHEEL_LAYOUT } from '../shared/car-physics.js?v=roadside-27';
+import { FORM } from './actor-meshes.js?v=native-105-rails';
+import { paletteColor } from './prop-record.js?v=native-105-rails';
+import { WHEEL_RADIUS, WHEEL_LAYOUT } from '../shared/car-physics.js?v=roadside-28';
 
 // Model metres, nose at -z. Each face carries either a palette colour or
 // the driver's paint (-1), and a small sky reflection on polished surfaces.

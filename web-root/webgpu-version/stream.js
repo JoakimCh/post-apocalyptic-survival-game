@@ -1,7 +1,7 @@
-import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-104-fastback';
-import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-104-fastback';
-import { RUIN_FLAG } from './prop-meshes.js?v=native-104-fastback';
-import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-104-fastback';
+import { distanceToTile, makePlan, LOD_TILE_SIZES, BASE_TILES, terrainCapacity, MIN_TILE, orderedRequests, ROOT, sampleHeight, tileKey } from './tiles.js?v=native-105-rails';
+import { OCCUPANT_RADIUS, pointBlocked, segmentBlocked, supportBelow, withinShell } from './collision.js?v=native-105-rails';
+import { RUIN_FLAG } from './prop-meshes.js?v=native-105-rails';
+import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-105-rails';
 
 const QUERY_SIZES = [...LOD_TILE_SIZES, ROOT].toSorted((a, b) => a - b);
 
@@ -34,7 +34,7 @@ export class TerrainStream {
     // Open buildings (building-interiors.js) replace their shells' blockers with their parts.
     this.interiors = NO_OPEN;
     this.workers = Array.from({ length: workers }, () => {
-      const worker = new Worker(new URL('./world-worker.js?v=native-104-fastback', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./world-worker.js?v=native-105-rails', import.meta.url), { type: 'module' });
       const slot = { worker, key: null, ready: false };
       worker.onmessage = ({ data }) => {
         if (data.type === 'ready') {
@@ -215,14 +215,14 @@ export class TerrainStream {
 
   // The highest ground or structure top at (x, z) no higher than `limit`: terrain, a step, a
   // floor, a stair ramp or a roof. Null where no tile has loaded.
-  supportAt(x, z, limit) {
+  supportAt(x, z, limit, wheels = false) {
     const tile = this.queryTile(x, z);
     if (!tile) return null;
     // Inside a building the terrain does not count: a hillside or a coarse tile can rise
     // above the floor where the foundation is cut into a slope.
     if (!tile.blockers.length && !this.interiors.open.length) return sampleHeight(tile, x, z);
     const terrain = this.insideBuilding(x, z, tile) ? -Infinity : sampleHeight(tile, x, z);
-    let top = Math.max(terrain, supportBelow(tile.blockers, x, z, limit, this.interiors.centres));
+    let top = Math.max(terrain, supportBelow(tile.blockers, x, z, limit, this.interiors.centres, wheels));
     if (this.interiors.open.length) {
       for (const building of this.openNear(x, z, x, z, 0)) {
         top = Math.max(top, supportBelow(building.blockers, x, z, limit));

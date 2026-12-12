@@ -1,7 +1,7 @@
-import { identity, fingerprint, verify } from './party-identity.js?v=native-104-fastback';
-import { openLinks } from './peer-link.js?v=native-104-fastback';
-import { createPartyWorld, MAX_PLAYERS, profile, acceptInput, supplies, transfer } from './party-world.js?v=native-104-fastback';
-import { ITEMS } from '../shared/inventory.js?v=roadside-27';
+import { identity, fingerprint, verify } from './party-identity.js?v=native-105-rails';
+import { openLinks } from './peer-link.js?v=native-105-rails';
+import { createPartyWorld, MAX_PLAYERS, profile, acceptInput, supplies, transfer } from './party-world.js?v=native-105-rails';
+import { ITEMS } from '../shared/inventory.js?v=roadside-28';
 
 const $ = id => document.getElementById(id);
 const protocol = 1;

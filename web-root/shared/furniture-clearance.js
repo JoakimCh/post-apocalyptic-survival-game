@@ -1,6 +1,6 @@
-import { railwayAt } from './railway-layout.js?v=roadside-27';
-import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=roadside-27';
-import { CHUNK_SIZE, terrainAt } from './terrain.js?v=roadside-27';
+import { railwayAt } from './railway-layout.js?v=roadside-28';
+import { roadsideAccessClear, roadsideClearing, roadsideStopsNearChunk } from './roadside-sites.js?v=roadside-28';
+import { CHUNK_SIZE, terrainAt } from './terrain.js?v=roadside-28';
 
 // Whether a highway wreck or guardrail may stand at (x, z): off roadside stops and their drives,
 // town streets and the railway (outside its tunnels), as in the original's terrain worker.

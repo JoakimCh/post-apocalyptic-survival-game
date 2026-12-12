@@ -1,4 +1,4 @@
-import { createDrivetrain } from './drivetrain.js?v=roadside-27';
+import { createDrivetrain } from './drivetrain.js?v=roadside-28';
 
 // Our own car physics: one rigid chassis on four raycast wheels, with no physics library. It
 // needs only two things from the world (see createCar), so the same code runs in the car lab,
@@ -138,10 +138,22 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
   let corrections = 0;
   let touches = 0;
   const correction = [0, 0, 0];
-  function contact(r, normal, depth) {
+  // Accumulate contacts over all fixed steps of one rendered frame.
+  const impacts = { speed: 0, scrape: 0, x: 0, y: 0, z: 0 };
+  function contact(r, normal, depth, rail = false) {
     const v = pointVelocity(r);
     const vn = dot(v, normal);
     touches++;
+    if (Math.abs(normal[1]) < 0.5) impacts.speed = Math.max(impacts.speed, -vn);
+    if (rail && vn <= 0.25) {
+      const speed = Math.abs(v[0] * normal[2] - v[2] * normal[0]);
+      if (speed > impacts.scrape) {
+        impacts.scrape = speed;
+        impacts.x = position[0] + r[0];
+        impacts.y = position[1] + r[1];
+        impacts.z = position[2] + r[2];
+      }
+    }
     if (vn < 0) {
       const k = 1 / CAR_MASS + dot(normal, cross(inverseInertia(cross(r, normal)), r));
       const jn = -(1 + RESTITUTION) * vn / k;
@@ -153,7 +165,7 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
       if (speed > 1e-6) {
         const dir = tangent.map(c => c / speed);
         const kt = 1 / CAR_MASS + dot(dir, cross(inverseInertia(cross(r, dir)), r));
-        const jt = Math.min(speed / kt, CONTACT_FRICTION * jn);
+        const jt = Math.min(speed / kt, (rail ? 0.09 : CONTACT_FRICTION) * jn);
         applyImpulse(dir.map(c => -c * jt), r);
       }
     }
@@ -181,7 +193,7 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
     // engine braking independent of the pedal and fade rear slip before reverse.
     const pressure = drivetrain.braking;
     const bite = pressure * Math.min(1, speed / 20);
-    const skid = Math.max(0, (pressure - 0.6) / 0.4) * Math.min(1, Math.max(0, (speed - 4) / 8));
+    const skid = Math.max(0, (pressure - 0.35) / 0.65) * Math.min(1, Math.max(0, (speed - 4) / 8));
     const steerLimit = 0.52 / (1 + (speed / 11) ** 1.35);
     const steerInput = driving ? controls.steer : 0;
     steering += (-steerInput * steerLimit - steering) * (1 - Math.exp(-dt / (steerInput === 0 ? 0.14 : 0.20)));
@@ -257,7 +269,7 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
         // retains more lateral control. Only the handbrake locks the axle.
         const loose = layout.front || under.paved ? 0 : Math.min(1, Math.max(0, (1 - friction) / (1 - GRIP.loose)));
         fy = -Math.sign(slipAngle) * Math.min(CORNERING_STIFFNESS * Math.abs(slipAngle), Math.abs(across) * stopping)
-          * (1 - 0.78 * skid * loose);
+          * (1 - 0.91 * skid * loose);
       }
       // The friction circle: drive, brakes and cornering share the tyre's grip.
       const total = Math.hypot(fx, fy);
@@ -270,7 +282,12 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
       wheel.contact = [position[0] + contactR[0], position[1] + contactR[1], position[2] + contactR[2]];
       wheel.paved = Boolean(under.paved);
       wheel.rolling = locked ? 0 : Math.abs(along);
-      wheel.slip = locked ? Math.hypot(along, across) : Math.abs(across) + (wheel.grip >= 1 ? Math.abs(fx) / grip * 0.35 * Math.abs(along) : 0);
+      // A fast bend needs some lateral speed even with rolling tyres.
+      // Ignore the first ~5 degrees on asphalt and only infer longitudinal
+      // skid when the pedal actually saturates the tyre.
+      const scrub = Math.max(0, Math.abs(across) - (under.paved ? 0.09 * Math.abs(along) : 0));
+      const brakingSlip = pressure > 0.5 && wheel.grip >= 1 ? Math.abs(fx) / grip * 0.35 * Math.abs(along) : 0;
+      wheel.slip = locked ? Math.hypot(along, across) : scrub + brakingSlip;
       if (!locked) wheel.rotation -= along * dt / WHEEL_RADIUS;
     }
 
@@ -307,7 +324,7 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
       if (depth > 0) contact(r, [under.nx, under.ny, under.nz], depth);
       for (const box of boxes) {
         const hit = insideBox(box, px, py, pz);
-        if (hit) contact(r, hit.normal, hit.depth);
+        if (hit) contact(r, hit.normal, hit.depth, box.rail);
       }
     }
     // A post or a thin wall can reach into the body between its corners: test the boxes' own
@@ -319,7 +336,7 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
         if (!hit) continue;
         const normal = rotate(orientation, hit.normal).map(c => -c);
         const r = [corner[0] - position[0], corner[1] - position[1], corner[2] - position[2]];
-        contact(r, normal, hit.depth);
+        contact(r, normal, hit.depth, box.rail);
       }
     }
     if (corrections) for (let i = 0; i < 3; i++) position[i] += correction[i] * POSITION_CORRECTION / corrections;
@@ -332,7 +349,7 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
   }
 
   return {
-    controls,
+    controls, impacts,
     wheels,
     step,
     get position() { return position; },
@@ -380,11 +397,13 @@ function insideBox(box, x, y, z) {
   const oy = box.hy - Math.abs(ly);
   const oz = box.hz - Math.abs(lz);
   if (ox <= 0 || oy <= 0 || oz <= 0) return null;
-  if (ox <= oy && ox <= oz) {
+  // A joined rail has no face across the direction of travel.
+  const seam = box.rail && (lz < 0 ? box.joinedStart : box.joinedEnd);
+  if (ox <= oy && (seam || ox <= oz)) {
     const sx = Math.sign(lx) || 1;
     return { depth: ox, normal: [c * sx, 0, -s * sx] };
   }
-  if (oz <= oy) {
+  if (!seam && oz <= oy) {
     const sz = Math.sign(lz) || 1;
     return { depth: oz, normal: [s * sz, 0, c * sz] };
   }
@@ -398,6 +417,7 @@ function boxCorners(box) {
   for (const sx of [-1, 1]) {
     for (const sy of [-1, 1]) {
       for (const sz of [-1, 1]) {
+        if (box.rail && (sz < 0 ? box.joinedStart : box.joinedEnd)) continue;
         const lx = sx * box.hx;
         const lz = sz * box.hz;
         corners.push([box.x + c * lx + s * lz, box.y + sy * box.hy, box.z - s * lx + c * lz]);

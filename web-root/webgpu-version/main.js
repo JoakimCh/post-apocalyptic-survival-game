@@ -1,42 +1,42 @@
-import { setupMenu, setupSettings } from './explorer-menu.js?v=native-104-fastback';
-import { createTravelerMotion } from './traveler-motion.js?v=native-104-fastback';
-import { travelerPreview } from './traveler-preview.js?v=native-104-fastback';
-import { partyMenu } from './party-menu.js?v=native-104-fastback';
-import { createPlayerHud } from './player-hud.js?v=native-104-fastback';
-import { createBenchmarks } from './benchmarks.js?v=native-104-fastback';
-import { createStreamFocus } from './stream-focus.js?v=native-104-fastback';
-import { carYaw, stepCar, followCar } from './driving.js?v=native-104-fastback';
-import { createFrameHud } from './frame-hud.js?v=native-104-fastback';
-import { Wildlife } from './wildlife.js?v=native-104-fastback';
-import { WaterLayer } from './water.js?v=native-104-fastback';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-104-fastback';
-import { loadWorldPlan } from './railway.js?v=native-104-fastback';
-import { createCar } from '../shared/car-physics.js?v=roadside-27';
-import { createCarWorld } from './car-world.js?v=native-104-fastback';
-import { carRecords, rotate, RIDE } from './car-model.js?v=native-104-fastback';
-import { createCarEffects, GroundContacts } from './car-effects.js?v=native-104-fastback';
-import { createCarAudio } from '../shared/car-audio.js?v=roadside-27';
-import { dogRecords, survivorRecords } from './figures.js?v=native-104-fastback';
-import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-104-fastback';
-import { TerrainMorph } from './terrain-morph.js?v=native-104-fastback';
-import { createRenderer } from './renderer.js?v=native-104-fastback';
-import { cameraBasis, FOCAL } from './camera.js?v=native-104-fastback';
-import { TerrainStream } from './stream.js?v=native-104-fastback';
-import { HorizonStream } from './horizon.js?v=native-104-fastback';
-import { setupInput } from './input.js?v=native-104-fastback';
-import { BuildingInteriors } from './building-interiors.js?v=native-104-fastback';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-104-fastback';
-import { hourOfDay } from '../shared/world-time.js?v=roadside-27';
-import { createWorldMap } from '../shared/world-map.js?v=roadside-27';
-import { createGear } from './gear.js?v=native-104-fastback';
-import { createShooting } from './shooting.js?v=native-104-fastback';
-import { createSurvival } from './survival.js?v=native-104-fastback';
-import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-27';
-import { visibleGear } from '../shared/inventory.js?v=roadside-27';
-import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-27';
-import { createKeyboardMenu } from '../shared/keyboard-menu.js?v=roadside-27';
-import { createGamepadMapper } from '../shared/gamepad-mapping.js?v=roadside-27';
-import { createGamepadMenu } from '../shared/gamepad-menu.js?v=roadside-27';
+import { setupMenu, setupSettings } from './explorer-menu.js?v=native-105-rails';
+import { createTravelerMotion } from './traveler-motion.js?v=native-105-rails';
+import { travelerPreview } from './traveler-preview.js?v=native-105-rails';
+import { partyMenu } from './party-menu.js?v=native-105-rails';
+import { createPlayerHud } from './player-hud.js?v=native-105-rails';
+import { createBenchmarks } from './benchmarks.js?v=native-105-rails';
+import { createStreamFocus } from './stream-focus.js?v=native-105-rails';
+import { carYaw, stepCar, followCar } from './driving.js?v=native-105-rails';
+import { createFrameHud } from './frame-hud.js?v=native-105-rails';
+import { Wildlife } from './wildlife.js?v=native-105-rails';
+import { WaterLayer } from './water.js?v=native-105-rails';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-105-rails';
+import { loadWorldPlan } from './railway.js?v=native-105-rails';
+import { createCar } from '../shared/car-physics.js?v=roadside-28';
+import { createCarWorld } from './car-world.js?v=native-105-rails';
+import { carRecords, rotate, RIDE } from './car-model.js?v=native-105-rails';
+import { createCarEffects, GroundContacts } from './car-effects.js?v=native-105-rails';
+import { createCarAudio } from '../shared/car-audio.js?v=roadside-28';
+import { dogRecords, survivorRecords } from './figures.js?v=native-105-rails';
+import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-105-rails';
+import { TerrainMorph } from './terrain-morph.js?v=native-105-rails';
+import { createRenderer } from './renderer.js?v=native-105-rails';
+import { cameraBasis, FOCAL } from './camera.js?v=native-105-rails';
+import { TerrainStream } from './stream.js?v=native-105-rails';
+import { HorizonStream } from './horizon.js?v=native-105-rails';
+import { setupInput } from './input.js?v=native-105-rails';
+import { BuildingInteriors } from './building-interiors.js?v=native-105-rails';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-105-rails';
+import { hourOfDay } from '../shared/world-time.js?v=roadside-28';
+import { createWorldMap } from '../shared/world-map.js?v=roadside-28';
+import { createGear } from './gear.js?v=native-105-rails';
+import { createShooting } from './shooting.js?v=native-105-rails';
+import { createSurvival } from './survival.js?v=native-105-rails';
+import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-28';
+import { visibleGear } from '../shared/inventory.js?v=roadside-28';
+import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-28';
+import { createKeyboardMenu } from '../shared/keyboard-menu.js?v=roadside-28';
+import { createGamepadMapper } from '../shared/gamepad-mapping.js?v=roadside-28';
+import { createGamepadMenu } from '../shared/gamepad-menu.js?v=roadside-28';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -240,19 +240,19 @@ function updateCarEffects(renderer, dt, seconds) {
     car.dust = Math.min(1, (car.dust ?? 0) + car.speed * dt / 650);
   }
   carEffects.update(tyres, { x: ahead[0], z: ahead[2] }, velocity, dt, seconds,
-    (x, z) => carWorld?.greenAt(x, z) ?? 0, options.carEffects !== 'off', options.carEffects === 'marks-dust');
+    (x, z) => carWorld?.greenAt(x, z) ?? 0, options.carEffects !== 'off', options.carEffects === 'marks-dust', near ? car.impacts : null);
   carEffects.flush(renderer);
   if (!driving || seconds < nextCarSound) return;
   nextCarSound = seconds + 0.085;
-  let touching = 0, unpaved = 0;
+  let touching = 0, unpaved = 0, slip = 0;
   for (const tyre of tyres) {
     if (!tyre.contact) continue;
     touching++;
+    slip = Math.max(slip, tyre.slip);
     if (!tyre.paved) unpaved++;
   }
   const loose = touching ? unpaved / touching : 0;
-  const right = rotate(car.orientation, [1, 0, 0]);
-  const slide = Math.min(1, Math.abs(car.velocity[0] * right[0] + car.velocity[2] * right[2]) / 5);
+  const slide = Math.min(1, slip / 5);
   carAudio.update(car.drivetrain, car.speed, loose, slide);
 }
 $('drive').addEventListener('click', () => { toggleCar(); canvas.focus({ preventScroll: true }); });
@@ -316,7 +316,7 @@ try {
   travelerPreview(renderer, multiplayer.look, options);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-104-fastback', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-105-rails', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -393,7 +393,7 @@ try {
   let playTogether;
   if (multiplayer.session) {
     try {
-      const { partyScene } = await import('./party-scene.js?v=native-104-fastback');
+      const { partyScene } = await import('./party-scene.js?v=native-105-rails');
       playTogether = await partyScene(multiplayer, { view, seed, stream, railway, options, clock, worldMap, pollInput,
         clockHour, renderer, interiors, terrainMorph, horizon, frameHud, waterLayer, contacts });
       showClock();

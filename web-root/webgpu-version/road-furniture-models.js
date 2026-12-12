@@ -1,7 +1,7 @@
-import { CHUNK_SIZE, heightAt } from '../shared/terrain.js?v=roadside-27';
-import { guardrailsForChunk, railSpan, RAIL_HEIGHT, RAIL_WIDTH, WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-27';
-import { pushBlocker } from './collision.js?v=native-104-fastback';
-import { paletteColor, pushBox, wrapYaw, surfaceCode, SURFACE, VEHICLE } from './prop-record.js?v=native-104-fastback';
+import { CHUNK_SIZE, heightAt } from '../shared/terrain.js?v=roadside-28';
+import { guardrailsForChunk, railSpan, RAIL_HEIGHT, RAIL_WIDTH, WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-28';
+import { pushBlocker } from './collision.js?v=native-105-rails';
+import { paletteColor, pushBox, wrapYaw, surfaceCode, SURFACE, VEHICLE } from './prop-record.js?v=native-105-rails';
 
 // The highways' wrecks and guardrails as native props, placed by the same shared plan as the
 // original's (shared/road-furniture.js, 128 m chunks). A wreck is a handful of boxes after the
@@ -147,7 +147,7 @@ export function roadFurnitureBlockers(out, tile, seed, world, clear, reach) {
     for (const rail of chunkContent(cx, cz, seed, world).rails) {
       if (!clear(rail.a.x, rail.a.z) || !clear(rail.b.x, rail.b.z)) continue;
       const span = railSpan(rail);
-      pushBlocker(out, span.x, span.y - 0.97, span.z, 0.97 + RAIL_HEIGHT / 2, RAIL_WIDTH / 2, span.length / 2, nativeYaw(span.yaw), span.pitch);
+      pushBlocker(out, span.x, span.y - 0.97, span.z, 0.97 + RAIL_HEIGHT / 2, RAIL_WIDTH / 2, span.length / 2, nativeYaw(span.yaw), span.pitch, true);
     }
   });
 }

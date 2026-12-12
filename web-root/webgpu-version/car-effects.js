@@ -1,4 +1,4 @@
-import { createMarkRibbons, createPuffs } from '../shared/car-effects.js?v=roadside-27';
+import { createMarkRibbons, createPuffs } from '../shared/car-effects.js?v=roadside-28';
 
 // The car's tyre marks and its dust and smoke for the native renderer (renderer.js
 // setCarEffects), laid and simulated by the shared code the original build uses.
@@ -13,6 +13,7 @@ export const PUFF_WORDS = 8;
 const QUAD_WORDS = 6 * MARK_VERTEX_WORDS;
 
 export function createCarEffects() {
+  let nextSpark = 0;
   const marks = new Float32Array(MARK_SEGMENTS * QUAD_WORDS);
   const puffData = new Float32Array(PUFF_COUNT * PUFF_WORDS);
   // Quads written since the last upload, as a range of slots (it may wrap).
@@ -35,7 +36,15 @@ export function createCarEffects() {
   return {
     // `tyres` (or null when the car is not on show), `forward` and `velocity` the car's heading
     // and velocity in (x, z), `greenAt(x, z)` how grassy; `marksOn`, `dustOn` the setting.
-    update(tyres, forward, velocity, delta, now, greenAt, marksOn, dustOn) {
+    update(tyres, forward, velocity, delta, now, greenAt, marksOn, dustOn, impacts) {
+      // Limit emission independently of the number of physics steps and contacts.
+      if (dustOn && impacts?.scrape > 4 && now >= nextSpark) {
+        nextSpark = now + 0.045;
+        puffs.burst(impacts.x, impacts.y, impacts.z, {
+          count: Math.min(6, Math.ceil(impacts.scrape / 5)), color: [1, 0.63, 0.15],
+          size: 0.045, grow: 0, alpha: 1, speed: 2.4, rise: 0.15, life: 0.22,
+        });
+      }
       if (marksOn && tyres) markCount = ribbons.update(tyres, forward, now);
       else ribbons.breakOff();
       if (!marksOn && markCount) {

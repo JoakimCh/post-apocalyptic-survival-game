@@ -1,8 +1,8 @@
-import { startParty } from './party-session.js?v=native-104-fastback';
-import { survivorRecords, dogRecords } from './figures.js?v=native-104-fastback';
-import { carRecords } from './car-model.js?v=native-104-fastback';
-import { EYE_HEIGHT } from './movement.js?v=native-104-fastback';
-import { FOCAL, cameraBasis, shortestTurn } from './camera.js?v=native-104-fastback';
+import { startParty } from './party-session.js?v=native-105-rails';
+import { survivorRecords, dogRecords } from './figures.js?v=native-105-rails';
+import { carRecords } from './car-model.js?v=native-105-rails';
+import { EYE_HEIGHT } from './movement.js?v=native-105-rails';
+import { FOCAL, cameraBasis, shortestTurn } from './camera.js?v=native-105-rails';
 
 const $ = id => document.getElementById(id);
 

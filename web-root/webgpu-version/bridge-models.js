@@ -1,9 +1,9 @@
-import { roadBridgeStyle, throughTruss } from '../shared/bridge-structures.js?v=roadside-27';
-import { BRIDGE_HALF_WIDTH, riverBridgesInRegion } from '../shared/river-bridge.js?v=roadside-27';
-import { regionAtWorld } from '../shared/region-warp.js?v=roadside-27';
-import { heightAt } from '../shared/terrain.js?v=roadside-27';
-import { pushBlocker } from './collision.js?v=native-104-fastback';
-import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-104-fastback';
+import { roadBridgeStyle, throughTruss } from '../shared/bridge-structures.js?v=roadside-28';
+import { BRIDGE_HALF_WIDTH, riverBridgesInRegion } from '../shared/river-bridge.js?v=roadside-28';
+import { regionAtWorld } from '../shared/region-warp.js?v=roadside-28';
+import { heightAt } from '../shared/terrain.js?v=roadside-28';
+import { pushBlocker } from './collision.js?v=native-105-rails';
+import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-105-rails';
 
 // The river bridges as native props: the same plans as the original's river-bridge-model.js
 // (shared/river-bridge.js, shared/bridge-structures.js), built from boxes. A bridge belongs to the
@@ -164,7 +164,7 @@ export function bridgeBlockers(out, bridge, seed, world) {
     for (const side of [-1, 1]) {
       const rx = s.x + Math.cos(s.yaw) * side * (BRIDGE_HALF_WIDTH - 0.1);
       const rz = s.z - Math.sin(s.yaw) * side * (BRIDGE_HALF_WIDTH - 0.1);
-      pushBlocker(out, rx, s.y, rz, 0.9, 0.1, s.length / 2 + 0.03, yaw);
+      pushBlocker(out, rx, s.y, rz, 0.9, 0.1, s.length / 2 + 0.03, yaw, 0, true);
     }
   }
   const openings = Math.max(3, Math.round(length / 24));

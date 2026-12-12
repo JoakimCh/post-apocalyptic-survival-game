@@ -1,6 +1,6 @@
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-104-fastback';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-104-fastback';
-import { advanceHour } from '../shared/world-time.js?v=roadside-27';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-105-rails';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-105-rails';
+import { advanceHour } from '../shared/world-time.js?v=roadside-28';
 
 const $ = id => document.getElementById(id);
 

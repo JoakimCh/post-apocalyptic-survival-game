@@ -123,3 +123,16 @@ test('hard braking in a sandy turn slides more than light braking and less than 
   assert.ok(hard > 1.5 * brakeRun(true, 0.65).sideSpeed);
   assert.ok(hard < brakeRun(false, 0.65, 0, true).sideSpeed);
 });
+
+test('rolling on asphalt allows a small slip angle, while rear lock reports the slide', () => {
+  const surface = { height: 0, nx: 0, ny: 1, nz: 0, paved: true, drag: 0 };
+  const car = createCar({ ground: () => surface }, { x: 0, z: 0 });
+  for (let i = 0; i < 120; i++) car.step();
+  car.velocity[2] = -25;
+  car.velocity[0] = 1.8;
+  car.step();
+  assert.ok(car.wheels.every(wheel => wheel.contact && wheel.slip === 0));
+  car.controls.handbrake = true;
+  car.step();
+  assert.equal(car.wheels.filter(wheel => wheel.slip > 20).length, 2);
+});
