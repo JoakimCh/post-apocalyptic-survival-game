@@ -1,6 +1,7 @@
-import { FORM } from './actor-meshes.js?v=native-101-party';
+import { COMPANIONS } from './figures.js?v=native-102-traveler';
+import { FORM } from './actor-meshes.js?v=native-102-traveler';
 import { WHEEL_ANCHOR, WHEEL_LAYOUT, WHEEL_RADIUS } from '../shared/car-physics.js?v=roadside-27';
-import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-101-party';
+import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-102-traveler';
 
 // The survivor's car as rigid parts, rebuilt from the physics pose every frame (drawn as
 // actors, renderer.js setActors). After the original's dark car (vehicle-models.js): a low body,
@@ -22,32 +23,30 @@ const RUBBER = paletteColor(0x252320);
 const HUB = paletteColor(0x8a857a);
 
 const BODY = [
-  [0, 0.64, 0, 1.76, 0.36, 4.1, PAINT],
+  [0, 0.64, 0, 1.74, 0.36, 4.1, PAINT, FORM.body],
   [0, 0.4, 0, 1.66, 0.16, 3.96, TRIM],
-  [0, 1.08, 0.38, 1.54, 0.48, 1.87, GLASS, FORM.cabin],
-  [0, 1.345, 0.48, 1.32, 0.075, 1.24, PAINT],
-  [0, 0.86, -1.3, 1.6, 0.08, 1.45, PAINT],
-  [0, 0.96, -1.03, 0.42, 0.2, 0.57, METAL],
-  [0, 0.86, 1.62, 1.62, 0.1, 0.8, PAINT],
-  [0, 0.47, -2.06, 1.69, 0.16, 0.21, TRIM],
-  [0, 0.47, 2.06, 1.69, 0.16, 0.21, TRIM],
+  [0, 1.025, 0.33, 1.55, 0.45, 2.05, GLASS, FORM.cabin],
+  [0, 1.26, 0.44, 1.31, 0.064, 1.19, PAINT, FORM.body],
+  [0, 0.811, -1.29, 1.58, 0.075, 1.41, PAINT, FORM.body],
+  [0, 0.86, -1.03, 0.56, 0.06, 0.66, TRIM, FORM.body],
+  [0, 0.81, 1.58, 1.54, 0.08, 0.84, PAINT, FORM.body],
+  [0, 0.47, -2.06, 1.61, 0.114, 0.19, TRIM, FORM.body],
+  [0, 0.47, 2.06, 1.61, 0.114, 0.19, TRIM, FORM.body],
   [0, 0.65, -2.07, 0.84, 0.18, 0.075, TRIM],
-  [0, 0.665, 2.057, 0.44, 0.166, 0.036, LAMP],
+  [0, 0.665, 2.083, 0.44, 0.166, 0.036, LAMP],
   [0, 0.81, 2.02, 1.68, 0.043, 0.12, TRIM],
-  // Rear screen louvres and a roof rack.
-  ...[0, 1, 2].map(i => [0, 0.95 + i * 0.12, 1.41 - i * 0.08, 1.29 - i * 0.06, 0.036, 0.104, TRIM]),
+  // Rear glass slats and a recessed lamp panel.
+  [0, 0.672, 2.047, 1.56, 0.16, 0.062, TRIM],
+  ...[0, 1, 2].map(i => [0, 0.917 + i * 0.097, 1.302 - i * 0.087, 1.29 - i * 0.06, 0.024, 0.086, TRIM]),
   ...[-1, 1].flatMap(side => [
-    [side * 0.56, 1.409, 0.49, 0.054, 0.08, 1.16, TRIM],
-    [0, 1.453, 0.47 + side * 0.42, 1.32, 0.041, 0.061, METAL],
-    [side * 0.698, 1.069, 0.52, 0.091, 0.499, 0.093, TRIM],
-    [side * 0.927, 0.955, -0.32, 0.21, 0.105, 0.16, PAINT],
-    [side * 0.927, 0.955, -0.234, 0.17, 0.075, 0.019, METAL],
+    [side * 0.864, 0.916, -0.30, 0.31, 0.098, 0.155, PAINT, FORM.body],
+    [side * 0.92, 0.916, -0.219, 0.17, 0.075, 0.019, METAL],
     [side * 0.88, 0.379, 0, 0.12, 0.091, 1.77, TRIM],
-    ...[-1.33,1.33].map(z => [side * 0.86, 0.764, z, 0.264, 0.144, 0.94, PAINT]),
-    [side * 0.55, 0.68, -2.09, 0.14, 0.14, 0.05, LAMP, FORM.oval],
-    [side * 0.72, 0.68, -2.09, 0.14, 0.14, 0.05, LAMP, FORM.oval],
-    [side * 0.62, 0.7, 2.08, 0.34, 0.12, 0.05, TAIL],
-    [side * 0.67, 0.37, 2.08, 0.12, 0.12, 0.25, METAL],
+    ...[-1.33,1.33].map(z => [side * 0.82, 0.748, z, 0.29, 0.12, 1.06, PAINT, FORM.body]),
+    [side * 0.55, 0.68, -2.017, 0.14, 0.14, 0.134, LAMP, FORM.oval],
+    [side * 0.707, 0.68, -1.992, 0.14, 0.14, 0.134, LAMP, FORM.oval],
+    [side * 0.598, 0.678, 2.084, 0.32, 0.088, 0.05, TAIL],
+    [side * 0.67, 0.37, 2.08, 0.109, 0.102, 0.245, METAL, FORM.oval],
   ]),
 ];
 
@@ -79,7 +78,7 @@ export function eulerYXZ([x, y, z, w]) {
 
 // Records for the car at its physics pose: position, orientation (a quaternion), and each
 // wheel's suspension length, steering and spin.
-export function carRecords(out, car, { door = 0, passenger = false, time = 0 } = {}) {
+export function carRecords(out, car, { paint: finish = car.paint, coat = 0, door = 0, passenger = false, time = 0 } = {}) {
   const q = car.orientation;
   const p = car.position;
   const place = (x, y, z, w, h, d, color, turn = q, form = FORM.panel, glow = 0) => {
@@ -89,7 +88,7 @@ export function carRecords(out, car, { door = 0, passenger = false, time = 0 } =
       yaw: wrapYaw(-yaw), color, code: glow, a: pitch, b: form, c: roll });
   };
   const dust = car.dust ?? 0;
-  const paint = FINISHES[car.paint] ?? paletteColor((72 + Math.round(53 * dust)) << 16 | (82 + Math.round(26 * dust)) << 8 | 83);
+  const paint = FINISHES[finish] ?? paletteColor((72 + Math.round(53 * dust)) << 16 | (82 + Math.round(26 * dust)) << 8 | 83);
   const braking = car.controls.driving && (car.drivetrain?.braking || car.controls.handbrake);
   const reversing = car.controls.driving && car.drivetrain?.gear === 'R';
   for (const [x, y, z, w, h, d, color, form] of BODY) {
@@ -104,24 +103,29 @@ export function carRecords(out, car, { door = 0, passenger = false, time = 0 } =
     const hinge = multiply(q, turnY(angle));
     const panel = (offset, y, w, h, d, color) =>
       place(side * 0.88 + offset * Math.sin(angle), y - RIDE, -0.59 + offset * Math.cos(angle), w, h, d, color, hinge);
-    panel(0.57, 0.626, 0.056, 0.42, 1.14, paint);
+    panel(0.57, 0.623, 0.048, 0.349, 1.14, paint);
+    panel(0.57, 0.56, 0.058, 0.032, 1.15, TRIM);
+    // Follow the windscreen taper from the sill to the roof.
+    const tilt = side * 0.31;
+    place(side * 0.711, 1.018 - RIDE, 0.52, 0.058, 0.45, 0.085, TRIM,
+      multiply(q, [0, 0, Math.sin(tilt / 2), Math.cos(tilt / 2)]));
     panel(0.94, 0.741, 0.082, 0.036, 0.199, METAL);
   }
   // Co-op variants share all suspension and collision dimensions.
-  if (car.paint === 1) {
+  if (finish === 1) {
     for (const side of [-1, 1]) {
       place(side * 0.52, 1.04 - RIDE, 1.81, 0.065, 0.31, 0.14, TRIM);
-      place(side * 0.39, 0.912 - RIDE, -1.33, 0.16, 0.015, 1.36, LAMP);
+      place(side * 0.39, 0.848 - RIDE, -1.33, 0.16, 0.015, 1.36, LAMP);
     }
     place(0, 1.2 - RIDE, 1.81, 1.72, 0.068, 0.3, TRIM);
-  } else if (car.paint === 2) {
-    place(0, 1.62 - RIDE, 0.49, 1.04, 0.3, 0.9, paint);
-    for (const side of [-1, 1]) place(side * 0.32, 1.624 - RIDE, 0.49, 0.064, 0.31, 0.915, TRIM);
+  } else if (finish === 2) {
+    place(0, 1.439 - RIDE, 0.49, 1.04, 0.3, 0.9, paint);
+    for (const side of [-1, 1]) place(side * 0.32, 1.442 - RIDE, 0.49, 0.064, 0.31, 0.915, TRIM);
   }
   if (passenger) {
     // The companion rides at the passenger window, moving with the chassis.
     const bob = 0.012 * Math.sin(time * 3.4);
-    const fur = paletteColor(0xb68b5e);
+    const fur = (COMPANIONS[coat] ?? COMPANIONS[0]).coat;
     place(0.77, 0.316 + bob, 0.27, 0.24, 0.29, 0.24, fur, q, FORM.oval);
     place(0.884, 0.45 + bob, 0.2, 0.224, 0.223, 0.254, fur, q, FORM.head);
     place(0.932, 0.422 + bob, 0.067, 0.13, 0.11, 0.157, TRIM, q, FORM.oval);

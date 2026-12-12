@@ -8,6 +8,7 @@
 //   thread with the browser's CPU profiler for that many seconds (tools/cpu-profile.mjs): a
 //   .cpuprofile per view for DevTools, and time by area, file and function in the log and
 //   capture.json. --ui: keep menus and HUD in shots. --cast: keep the original's survivor and dog.
+//   --traveler character|paint|coat opens the native 3D preview in headless shots.
 //   --touch emulates a touchscreen headlessly. Pair with --ui for the tablet overlay.
 //   --no-shots: numbers only (HUD line, settle time, errors), no screenshots or grid.
 //   Native views that differ only in pose (x, y, z, yaw, pitch, hour) share one page load: the
@@ -275,7 +276,7 @@ async function shoot(page, view, file) {
     const data = await Promise.race([page.evaluate(() => window.captureFrame()),
       new Promise(done => setTimeout(() => done('error:no frame within 20 s'), 20000))]);
     if (data.startsWith('error')) throw new Error(data);
-    if (args.ui === '1') {
+    if (args.ui === '1' || args.traveler) {
       // The GPU renders offscreen here. Put the readback beneath the live HUD.
       await page.evaluate(async src => {
         const image = new Image();
@@ -283,6 +284,20 @@ async function shoot(page, view, file) {
         await image.decode();
         document.getElementById('world').style.background = 'url(' + src + ') center / 100% 100%';
       }, data);
+      if (args.traveler) {
+        // Headless WebGPU redirects both canvases to offscreen textures.
+        // Focus selects a preview without modifying the saved outfit.
+        await page.evaluate(async subject => {
+          const menu = document.getElementById('menu');
+          menu.open = true;
+          document.getElementById('traveler-tab').click();
+          const shot = window.captureFrame('turntable');
+          document.getElementById('party-' + subject).focus();
+          const src = await Promise.race([shot, new Promise(resolve => setTimeout(() => resolve('error:preview timed out'), 10000))]);
+          if (src.startsWith('error')) throw new Error(src);
+          document.getElementById('turntable').style.background = 'url(' + src + ') center / 100% 100%';
+        }, args.traveler);
+      }
       await page.screenshot({ path: file });
     } else writeFileSync(file, Buffer.from(data.split(',')[1], 'base64'));
   } else {

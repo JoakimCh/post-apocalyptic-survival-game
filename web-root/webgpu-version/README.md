@@ -2,11 +2,22 @@
 
 [Open the native experiment](https://joakimch.github.io/post-apocalyptic-survival-game/web-root/webgpu-version/).
 
+## Traveler
+
+Open **Explore → Traveler**. Pick an outfit, car and dog coat. Touch a label
+to preview its model and drag across the model to rotate it. Choices apply
+in solo and are saved in this browser for the next expedition. Choose before
+hosting or joining. The three cars share handling and collision dimensions.
+
+Cars collide with substantial rocks, trunks, tall cacti and large shrubs.
+Low brush and small stones remain passable. Fullscreen follows the device's
+orientation settings.
+
 ## Multiplayer preview
 
 The [multiplayer plan](../../docs/multiplayer-plan.md) explains the current range limit and a proposed Free Roam mode.
 
-Choose **Explore → Multiplayer**, set a nickname, outfit and car, then Host.
+Choose **Explore → Multiplayer**, set a nickname, then Host.
 Share the code or use Copy invite or Show QR. A phone camera opens the join
 screen. Guests select their own profile and press Join. The host sees
 requests in the Multiplayer tab if automatic approval is off.

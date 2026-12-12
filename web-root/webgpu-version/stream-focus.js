@@ -1,5 +1,5 @@
-import { RefinementMotion } from './refinement-motion.js?v=native-101-party';
-import { terrainLodRange } from './tiles.js?v=native-101-party';
+import { RefinementMotion } from './refinement-motion.js?v=native-102-traveler';
+import { terrainLodRange } from './tiles.js?v=native-102-traveler';
 
 export function createStreamFocus() {
   const refinementMotion = new RefinementMotion();

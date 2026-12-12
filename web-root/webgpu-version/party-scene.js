@@ -1,8 +1,8 @@
-import { startParty } from './party-session.js?v=native-101-party';
-import { survivorRecords, dogRecords } from './figures.js?v=native-101-party';
-import { carRecords } from './car-model.js?v=native-101-party';
-import { EYE_HEIGHT } from './movement.js?v=native-101-party';
-import { FOCAL, cameraBasis } from './camera.js?v=native-101-party';
+import { startParty } from './party-session.js?v=native-102-traveler';
+import { survivorRecords, dogRecords } from './figures.js?v=native-102-traveler';
+import { carRecords } from './car-model.js?v=native-102-traveler';
+import { EYE_HEIGHT } from './movement.js?v=native-102-traveler';
+import { FOCAL, cameraBasis } from './camera.js?v=native-102-traveler';
 
 const $ = id => document.getElementById(id);
 
@@ -109,10 +109,10 @@ export async function partyScene(menu, context) {
     const records = [], time = now / 1000;
     contacts.vertices = 0;
     for (const p of players) {
-      if (p.car) carRecords(records, { ...p.car, paint: p.profile.paint }, { passenger: p.driving, time });
+      if (p.car) carRecords(records, p.car, { paint: p.profile.paint, coat: p.profile.coat, passenger: p.driving, time });
       if (!p.driving) {
         survivorRecords(records, { ...p, y: p.y - EYE_HEIGHT, character: p.profile.character, time });
-        if (p.dog) dogRecords(records, { ...p.dog, time, wag: Math.sin(time * 6) * 0.45 });
+        if (p.dog) dogRecords(records, { ...p.dog, coat: p.profile.coat, time, wag: Math.sin(time * 6) * 0.45 });
         if (options.shadows === 'on') contacts.add(stream, p.x, p.y - EYE_HEIGHT, p.z, p.yaw, 0.53, 0.46, time);
       }
     }

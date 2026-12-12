@@ -1,5 +1,5 @@
-import { FORM } from './actor-meshes.js?v=native-101-party';
-import { pushBox, wrapYaw } from './prop-record.js?v=native-101-party';
+import { FORM } from './actor-meshes.js?v=native-102-traveler';
+import { pushBox, wrapYaw } from './prop-record.js?v=native-102-traveler';
 
 // Rigid joints in model space. Forward is -z. Each pose is uploaded in one batch.
 
@@ -61,6 +61,11 @@ export const FERAL_COATS = [
   { coat: [0.38, 0.29, 0.18], saddle: [0.18, 0.13, 0.075], pale: [0.50, 0.43, 0.32], muzzle: [0.12, 0.09, 0.06] },
 ].map(coat => Object.fromEntries(Object.entries(coat).map(([name, rgb]) => [name, linear(rgb)])));
 
+export const COMPANIONS = [DOG,
+  { ...DOG, ...FERAL_COATS[2], pale: linear([0.78, 0.74, 0.66]), collar: linear([0.11, 0.33, 0.37]) },
+  { ...DOG, coat: linear([0.8, 0.66, 0.46]), pale: linear([0.92, 0.84, 0.69]), saddle: linear([0.62, 0.46, 0.3]) },
+];
+
 const OUTFITS = [MAN,
   { ...MAN, jacket: linear([0.07, 0.15, 0.19]), trousers: linear([0.11, 0.10, 0.08]), hair: linear([0.43, 0.26, 0.09]) },
   { ...MAN, jacket: linear([0.25, 0.09, 0.04]), trousers: linear([0.10, 0.14, 0.09]), skin: linear([0.29, 0.15, 0.08]) },
@@ -87,10 +92,10 @@ export function survivorRecords(out, figure) {
     // Solve two rigid links to a planted ankle. A short probe at each
     // footprint lets the uphill boot lift independently on uneven ground.
     const beat = side * Math.sin(phase);
-    const travel = beat * stride * (0.41 + 0.09 * run) * (1 - 0.36 * crouch);
+    const travel = 0.068 * side * (1 - stride) + beat * stride * (0.41 + 0.09 * run) * (1 - 0.36 * crouch);
     const lift = Math.max(0, side * Math.cos(phase)) ** 2 * stride * (0.16 + run * 0.17);
     const rise = figure.stepAt?.(side * 0.1, -travel) ?? 0;
-    const drop = 0.804 - crouch * 0.35 - lift - rise - 0.083 * stride - (figure.airborne ? 0.095 : 0);
+    const drop = 0.812 - crouch * 0.35 - lift - rise - 0.083 * stride - (figure.airborne ? 0.095 : 0);
     const reach = Math.min(0.82, Math.hypot(drop, travel));
     const bend = Math.acos(Math.max(-1, Math.min(1, (reach * reach - 0.42 ** 2 - 0.4 ** 2) / (2 * 0.42 * 0.4))));
     const swing = Math.atan2(travel, drop) + Math.atan2(0.4 * Math.sin(bend), 0.42 + 0.4 * Math.cos(bend));
@@ -100,7 +105,7 @@ export function survivorRecords(out, figure) {
     box(side * 0.1, foot[1] - 0.112, foot[2] - 0.05, 0.145, 0.03, 0.29, outfit.belt);
     box(...knee, 0.14, 0.14, 0.17, outfit.strap, swing, 0, FORM.oval);
     // Arms swing against the legs, the elbows a little bent; a drawn gun brings them up.
-    let arm = -beat * stride * 0.65 - run * 0.28;
+    let arm = -0.105 * (1 - stride) - beat * stride * 0.65 - run * 0.28;
     let fore = arm + 0.25 + 0.3 * stride + 0.77 * run;
     let turn = 0;
     if (gun && (side > 0 || gun.kind === 'rifle' || gun.aim > 0)) {
@@ -112,9 +117,9 @@ export function survivorRecords(out, figure) {
       // Both hands meet on a pistol; on a rifle the left one reaches along the fore-end.
       turn = side * (gun.kind === 'pistol' ? 0.32 : 0.18) * gun.aim * gun.draw;
     }
-    const elbow = limb(side * 0.23 + sway, 1.44 + breath, lean * 0.15 - side * twist * 0.22, 0.29, 0.145, 0.155, outfit.jacket, arm, turn);
-    const hand = limb(elbow[0], elbow[1], elbow[2], 0.26, 0.09, 0.1, outfit.jacket, fore, turn * 1.6);
-    box(hand[0], hand[1] + 0.02, hand[2], 0.09, 0.1, 0.1, outfit.glove);
+    const elbow = limb(side * 0.23 + sway, 1.44 + breath, lean * 0.15 - side * twist * 0.22, 0.29, 0.133, 0.148, outfit.jacket, arm, turn);
+    const hand = limb(elbow[0], elbow[1], elbow[2], 0.26, 0.115, 0.118, outfit.jacket, fore, turn * 1.6);
+    box(hand[0], hand[1] + 0.02, hand[2], 0.105, 0.12, 0.115, outfit.glove, fore, turn, FORM.oval);
     if (side > 0) rightHand = { hand, fore };
   }
   if (gun && gun.draw > 0.35) {
@@ -123,10 +128,12 @@ export function survivorRecords(out, figure) {
     const pitch = rightHand.fore - Math.PI / 2;
     const along = (d, up = 0) => [hx, hy + Math.sin(pitch) * d + Math.cos(pitch) * up, hz - Math.cos(pitch) * d + Math.sin(pitch) * up];
     if (gun.kind === 'pistol') {
-      box(...along(0.07, 0.07), 0.035, 0.035, 0.2, GUN.steel, pitch);
+      box(...along(0.07, 0.07), 0.041, 0.042, 0.2, GUN.steel, pitch, 0, FORM.boot);
+      box(...along(0.06, 0.046), 0.043, 0.018, 0.16, GUN.magazine, pitch);
       box(...along(0.0, 0.0), 0.03, 0.11, 0.045, GUN.grip, pitch);
     } else {
-      box(...along(0.25, 0.06), 0.045, 0.06, 0.85, GUN.wood, pitch);
+      box(...along(0.25, 0.06), 0.052, 0.075, 0.75, GUN.wood, pitch, 0, FORM.boot);
+      box(...along(0.12, 0.07), 0.058, 0.083, 0.24, GUN.steel, pitch);
       box(...along(0.55, 0.08), 0.025, 0.025, 0.4, GUN.steel, pitch);
       box(...along(0.12, 0.13), 0.035, 0.035, 0.18, GUN.sight, pitch);
       box(...along(0.15, -0.02), 0.03, 0.1, 0.06, GUN.magazine, pitch);
@@ -134,15 +141,18 @@ export function survivorRecords(out, figure) {
   }
   // Holstered: the pistol at his right hip, the rifle slung across his back.
   if (figure.gear?.pistol) box(0.22, 0.97, 0.02, 0.04, 0.17, 0.1, GUN.grip, 0.15);
-  if (figure.gear?.rifle) box(0.05, 1.25, 0.27, 0.05, 0.95, 0.06, GUN.wood, 0.08);
+  if (figure.gear?.rifle) {
+    box(-0.19 + sway, 1.19 + breath, 0.22, 0.065, 0.63, 0.094, GUN.wood, 0.08, 0, FORM.limb);
+    box(-0.19 + sway, 1.49 + breath, 0.245, 0.04, 0.47, 0.043, GUN.steel, 0.08);
+  }
   box(0, 0.965, 0, 0.36, 0.20, 0.23, outfit.trousers, 0, 0, FORM.oval);
   box(0, 1.02, 0, 0.36, 0.065, 0.24, outfit.belt);
   const upper = 1.275 + breath;
   const z = lean * 0.25;
-  box(sway, upper, z, 0.48, 0.52, 0.30, outfit.jacket, lean, twist, FORM.chest);
-  box(sway, upper, z - 0.132, 0.16, 0.39, 0.04, outfit.shirt, lean, twist);
+  box(sway, upper, z, 0.435, 0.52, 0.28, outfit.jacket, lean, twist, FORM.chest);
+  box(sway, upper, z - 0.125, 0.119, 0.405, 0.045, outfit.shirt, lean, twist, FORM.limb);
   // Canvas pack, flap, rolled blanket and cinch straps.
-  box(sway, upper, z + 0.19, 0.34, 0.40, 0.18, outfit.pack, lean, twist);
+  box(sway, upper, z + 0.19, 0.33, 0.40, 0.18, outfit.pack, lean, twist, FORM.boot);
   box(sway, upper + 0.10, z + 0.28, 0.34, 0.12, 0.035, outfit.trousers, lean);
   box(sway, upper - 0.092, z + 0.286, 0.26, 0.12, 0.07, outfit.strap, lean);
   box(sway, upper + 0.213, z + 0.20, 0.39, 0.115, 0.117, outfit.pack, 0, 0, FORM.wheel);
@@ -154,13 +164,15 @@ export function survivorRecords(out, figure) {
   const look = figure.look ?? 0;
   const head = (dy, dz, w, h, d, color, form = FORM.oval) =>
     box(sway + Math.sin(look) * dz, upper + dy, z * 1.7 + Math.cos(look) * dz, w, h, d, color, 0, look, form);
-  head(0.255, 0, 0.28, 0.14, 0.28, SCARF);
+  head(0.247, -0.03, 0.31, 0.151, 0.308, SCARF);
   head(0.408, -0.01, 0.218, 0.267, 0.24, outfit.skin, FORM.head);
   head(0.374, -0.117, 0.048, 0.066, 0.071, outfit.skin);
-  head(0.328, -0.067, 0.18, 0.10, 0.15, outfit.hair);
-  head(0.49, 0, 0.25, 0.155, 0.275, outfit.hair);
-  head(0.46, -0.115, 0.233, 0.025, 0.207, outfit.strap, FORM.boot);
-  head(0.422, -0.117, 0.20, 0.058, 0.044, outfit.lens, FORM.panel);
+  head(0.334, -0.057, 0.19, 0.113, 0.18, outfit.hair);
+  const cap = figure.character === 1;
+  head(0.49, 0, 0.25, cap ? 0.19 : 0.155, 0.275, cap ? outfit.jacket : outfit.hair);
+  if (cap) head(0.47, 0, 0.259, 0.06, 0.283, outfit.strap);
+  else head(0.46, -0.064, figure.character === 2 ? 0.41 : 0.253, 0.025, 0.32, outfit.strap, FORM.oval);
+  head(0.422, -0.117, 0.216, 0.063, 0.06, outfit.lens, FORM.oval);
   plant(out, start, figure.y);
 }
 
@@ -168,7 +180,7 @@ export function survivorRecords(out, figure) {
 // tail; `sit` (0-1) lowers the hindquarters; `lie` (0-1) folds the legs under it; `hostile`
 // (0-1) drops the head and tail; `dead` lays the head down. `colors` a coat (FERAL_COATS) over
 // his dog's; `collar` false for a feral dog. `scale` sizes the whole dog.
-export function dogRecords(out, figure, colors = DOG, collar = true) {
+export function dogRecords(out, figure, colors = COMPANIONS[figure.coat] ?? DOG, collar = true) {
   const start = out.length;
   const { box, limb } = poser(out, figure);
   const { phase = 0, stride = 0, wag = 0, sit = 0, lie = 0, hostile = 0, dead = false } = figure;

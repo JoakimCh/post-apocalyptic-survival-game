@@ -30,7 +30,7 @@ function cached(db, key) {
 
 function plan(seed) {
   return new Promise(resolve => {
-    const worker = new Worker(new URL('./railway-worker.js?v=native-101-party', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./railway-worker.js?v=native-102-traveler', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { worker.terminate(); resolve(data); };
     worker.onerror = event => {
       worker.terminate();

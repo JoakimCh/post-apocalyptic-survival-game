@@ -2,9 +2,9 @@
 // bounds the party until independent terrain regions are supported.
 import { createCar } from '../shared/car-physics.js?v=roadside-27';
 import { startingInventory, moveItem, visibleGear } from '../shared/inventory.js?v=roadside-27';
-import { createCarWorld } from './car-world.js?v=native-101-party';
-import { stepCar, carYaw } from './driving.js?v=native-101-party';
-import { EYE_HEIGHT, walkStep, WALK_SPEED, WALK_FAST } from './movement.js?v=native-101-party';
+import { createCarWorld } from './car-world.js?v=native-102-traveler';
+import { stepCar, carYaw } from './driving.js?v=native-102-traveler';
+import { EYE_HEIGHT, walkStep, WALK_SPEED, WALK_FAST } from './movement.js?v=native-102-traveler';
 
 const clamp = (x, limit = 1) => Number.isFinite(x) ? Math.min(limit, Math.max(-limit, x)) : 0;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -14,6 +14,7 @@ export function profile(raw) {
   return {
     name: String(raw?.name ?? '').replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 20) || 'Traveler',
     character: [1, 2].includes(raw?.character) ? raw.character : 0,
+    coat: [1, 2].includes(raw?.coat) ? raw.coat : 0,
     paint: [1, 2].includes(raw?.paint) ? raw.paint : 0,
   };
 }

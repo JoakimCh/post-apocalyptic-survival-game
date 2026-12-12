@@ -1,4 +1,4 @@
-import { identity } from './party-identity.js?v=native-101-party';
+import { identity } from './party-identity.js?v=native-102-traveler';
 
 const $ = id => document.getElementById('party-' + id);
 const sessionKey = 'mosaic.party.session';
@@ -21,14 +21,14 @@ export function partyMenu(seed, view, open) {
     session = JSON.parse(sessionStorage.getItem(sessionKey));
   } catch { /* Private browsing may deny storage. */ }
   $('name').value = saved?.name ?? '';
-  $('character').selectedIndex = saved?.character ?? 0;
-  $('paint').selectedIndex = saved?.paint ?? 0;
+  const look = {};
+  const fields = ['character', 'paint', 'coat'];
   $('auto').checked = saved?.auto !== false;
   $('destination').value = params.get('join') ?? saved?.destination ?? '';
   function remember() {
-    const info = { name: $('name').value.trim() || 'Traveler', character: $('character').selectedIndex,
-      paint: $('paint').selectedIndex, auto: $('auto').checked, destination: clean($('destination').value) };
-    localStorage.setItem(profileKey, JSON.stringify(info));
+    const info = { name: $('name').value.trim() || 'Traveler', ...look, auto: $('auto').checked, destination: clean($('destination').value) };
+    try { localStorage.setItem(profileKey, JSON.stringify(info)); }
+    catch { document.getElementById('look-note').textContent = 'Storage unavailable. Changes last until reload.'; }
     return info;
   }
   function launch(role, code) {
@@ -47,9 +47,19 @@ export function partyMenu(seed, view, open) {
   }
   $('leave').onclick = leave;
   const active = session && valid(session.code) && params.get('party') === session.role && ['host','join'].includes(session.role);
+  for (const field of fields) {
+    const value = (active ? session.info : saved)?.[field];
+    look[field] = $(field).selectedIndex = [1, 2].includes(value) ? value : 0;
+    $(field).addEventListener('change', () => {
+      look[field] = $(field).selectedIndex;
+      remember();
+    });
+  }
   const hosting = active && session.role === 'host';
   if (active) {
     $('profile').disabled = true;
+    document.getElementById('appearance').disabled = true;
+    document.getElementById('look-note').textContent = 'Leave the expedition to change your appearance.';
     $('join').hidden = true;
     $('host').hidden = !hosting;
     $('start').hidden = $('renew').hidden = true;
@@ -100,7 +110,7 @@ export function partyMenu(seed, view, open) {
   task('qr', async () => {
     const canvas = $('image');
     if (!canvas.hidden) { canvas.hidden = true; return; }
-    const { qrcode } = await import('./qr-code.js?v=native-101-party');
+    const { qrcode } = await import('./qr-code.js?v=native-102-traveler');
     const qr = qrcode(0, 'M');
     qr.addData(await invite(), 'Byte');
     qr.make();
@@ -141,6 +151,6 @@ export function partyMenu(seed, view, open) {
     lastNames = names;
     $('roster').textContent = names;
   }
-  return { session: active ? session : null, hosting, hostIdentity, status, show, notice, request, clear, roster,
+  return { look, session: active ? session : null, hosting, hostIdentity, status, show, notice, request, clear, roster,
     auto: () => $('auto').checked, leave };
 }

@@ -319,3 +319,21 @@ body:has(#menu[open]) #party-notice { display: none; }
   body.touch .tabs button { font-size: 11px; }
   #menu[open] section { max-height: calc(100dvh - 148px); }
 }
+
+#traveler-panel { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(16rem, 1fr); gap: 14px; padding: 0 12px 12px; }
+.showroom {
+  position: relative; border-radius: 10px; overflow: hidden;
+  background: radial-gradient(ellipse 36% 7% at 50% 85%, #101615ad, transparent),
+    radial-gradient(ellipse at 50% 33%, #58625a, #303d36 67%, #1c2622);
+}
+#turntable { display: block; width: 100%; touch-action: none; cursor: grab; }
+#turntable:active { cursor: grabbing; }
+.showroom button { position: absolute; top: 50%; transform: translateY(-50%); border-radius: 50%; width: 36px; height: 36px; padding: 0; font-size: 24px; }
+#turn-left { left: 4px; }
+#turn-right { right: 4px; }
+#appearance label { cursor: pointer; min-height: 42px; }
+#appearance label[data-preview] { color: #efcf87; }
+#appearance select { width: 60%; }
+@media (max-width: 640px) {
+  #traveler-panel { grid-template-columns: minmax(0, 1fr); }
+}

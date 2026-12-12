@@ -1,35 +1,36 @@
-import { partyMenu } from './party-menu.js?v=native-101-party';
-import { createPlayerHud } from './player-hud.js?v=native-101-party';
-import { createBenchmarks } from './benchmarks.js?v=native-101-party';
-import { createStreamFocus } from './stream-focus.js?v=native-101-party';
-import { carYaw, stepCar, followCar } from './driving.js?v=native-101-party';
-import { createFrameHud } from './frame-hud.js?v=native-101-party';
-import { Wildlife } from './wildlife.js?v=native-101-party';
-import { WaterLayer } from './water.js?v=native-101-party';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-101-party';
-import { loadWorldPlan } from './railway.js?v=native-101-party';
+import { travelerPreview } from './traveler-preview.js?v=native-102-traveler';
+import { partyMenu } from './party-menu.js?v=native-102-traveler';
+import { createPlayerHud } from './player-hud.js?v=native-102-traveler';
+import { createBenchmarks } from './benchmarks.js?v=native-102-traveler';
+import { createStreamFocus } from './stream-focus.js?v=native-102-traveler';
+import { carYaw, stepCar, followCar } from './driving.js?v=native-102-traveler';
+import { createFrameHud } from './frame-hud.js?v=native-102-traveler';
+import { Wildlife } from './wildlife.js?v=native-102-traveler';
+import { WaterLayer } from './water.js?v=native-102-traveler';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-102-traveler';
+import { loadWorldPlan } from './railway.js?v=native-102-traveler';
 import { createCar } from '../shared/car-physics.js?v=roadside-27';
-import { createCarWorld } from './car-world.js?v=native-101-party';
-import { carRecords, rotate, RIDE } from './car-model.js?v=native-101-party';
-import { createCarEffects, GroundContacts } from './car-effects.js?v=native-101-party';
+import { createCarWorld } from './car-world.js?v=native-102-traveler';
+import { carRecords, rotate, RIDE } from './car-model.js?v=native-102-traveler';
+import { createCarEffects, GroundContacts } from './car-effects.js?v=native-102-traveler';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-27';
-import { dogRecords, survivorRecords } from './figures.js?v=native-101-party';
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-101-party';
-import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-101-party';
-import { TerrainMorph } from './terrain-morph.js?v=native-101-party';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-101-party';
-import { createRenderer } from './renderer.js?v=native-101-party';
-import { cameraBasis, FOCAL } from './camera.js?v=native-101-party';
-import { TerrainStream } from './stream.js?v=native-101-party';
-import { HorizonStream } from './horizon.js?v=native-101-party';
-import { setupInput } from './input.js?v=native-101-party';
-import { BuildingInteriors } from './building-interiors.js?v=native-101-party';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-101-party';
+import { dogRecords, survivorRecords } from './figures.js?v=native-102-traveler';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-102-traveler';
+import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-102-traveler';
+import { TerrainMorph } from './terrain-morph.js?v=native-102-traveler';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-102-traveler';
+import { createRenderer } from './renderer.js?v=native-102-traveler';
+import { cameraBasis, FOCAL } from './camera.js?v=native-102-traveler';
+import { TerrainStream } from './stream.js?v=native-102-traveler';
+import { HorizonStream } from './horizon.js?v=native-102-traveler';
+import { setupInput } from './input.js?v=native-102-traveler';
+import { BuildingInteriors } from './building-interiors.js?v=native-102-traveler';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-102-traveler';
 import { advanceHour, hourOfDay } from '../shared/world-time.js?v=roadside-27';
 import { createWorldMap } from '../shared/world-map.js?v=roadside-27';
-import { createGear } from './gear.js?v=native-101-party';
-import { createShooting } from './shooting.js?v=native-101-party';
-import { createSurvival } from './survival.js?v=native-101-party';
+import { createGear } from './gear.js?v=native-102-traveler';
+import { createShooting } from './shooting.js?v=native-102-traveler';
+import { createSurvival } from './survival.js?v=native-102-traveler';
 import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-27';
 import { visibleGear } from '../shared/inventory.js?v=roadside-27';
 import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-27';
@@ -206,6 +207,8 @@ const multiplayer = partyMenu(seed, view, () => {
   $('menu').open = true;
   showPanel($('party-tab'));
 });
+$('edit-traveler').onclick = () => showPanel($('traveler-tab'));
+$('to-party').onclick = () => $('party-tab').click();
 const numericOptions = new Set(['lodNear', 'lodFar', 'lodSteps', 'distance', 'horizon', 'objects', 'scale', 'hour', 'roadDetail', 'groundTexture', 'propDetail', 'grassDistance', 'openBuildings', 'openDistance']);
 const optionValue = id => numericOptions.has(id) ? Number(controlValue(id)) : controlValue(id);
 const options = {};
@@ -442,8 +445,7 @@ $('drive-menu').addEventListener('click', () => {
   canvas.focus({ preventScroll: true });
 });
 
-// Full screen, where the browser allows a page to fill it (as in the original). On a phone or
-// tablet it also asks to stay in landscape.
+// Full screen, where the browser allows a page to fill it (as in the original). Leave orientation to the device.
 {
   const root = document.documentElement;
   const fullscreenElement = () => document.fullscreenElement ?? document.webkitFullscreenElement ?? null;
@@ -459,10 +461,7 @@ $('drive-menu').addEventListener('click', () => {
   button.addEventListener('click', async () => {
     try {
       if (fullscreenElement()) await leave();
-      else {
-        await request({ navigationUI: 'hide' });
-        if (matchMedia('(pointer: coarse)').matches) await screen.orientation?.lock?.('landscape').catch(() => {});
-      }
+      else await request({ navigationUI: 'hide' });
     } catch {
       // Refused (no user gesture, or not allowed in this frame): stay as we are.
     }
@@ -613,9 +612,10 @@ try {
   // When each startup step finished, in seconds since the page began loading (capture tool).
   const startup = window.captureStartup = { modules: performance.now() / 1000 };
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
+  travelerPreview(renderer, multiplayer.look);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-101-party', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-102-traveler', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -691,7 +691,7 @@ try {
   let playTogether;
   if (multiplayer.session) {
     try {
-      const { partyScene } = await import('./party-scene.js?v=native-101-party');
+      const { partyScene } = await import('./party-scene.js?v=native-102-traveler');
       playTogether = await partyScene(multiplayer, { view, seed, stream, railway, options, clock, worldMap, pollInput,
         clockHour, renderer, interiors, terrainMorph, horizon, frameHud, waterLayer, contacts });
       showClock();
@@ -885,13 +885,13 @@ try {
       doorTime = Math.max(0, doorTime - dt);
       const door = Math.sin(Math.PI * doorTime / 0.78) * Math.max(0, 1 - car.speed / 5);
       if (driving || Math.hypot(car.position[0] - view.x, car.position[2] - view.z) < 300) {
-        carRecords(records, car, { door, passenger: driving, time: now / 1000 });
+        carRecords(records, car, { ...multiplayer.look, door, passenger: driving, time: now / 1000 });
         // During boarding the survivor steps up at the open door and ducks into the cabin.
         if (driving && doorTime > 0.22 && car.speed < 3 && !capture) {
           const t = (0.78 - doorTime) / 0.56;
           const [x, y, z] = rotate(car.orientation, [-1.65 + 1.16 * t, -RIDE - t * 0.12, 0.54 - 0.36 * t]);
           survivorRecords(records, { x: car.position[0] + x, y: car.position[1] + y, z: car.position[2] + z,
-            yaw: carYaw(car) - 1.4, crouch: t, stride: 0.43, phase: t * Math.PI * 2 });
+            character: multiplayer.look.character, yaw: carYaw(car) - 1.4, crouch: t, stride: 0.43, phase: t * Math.PI * 2 });
         }
       }
     }
@@ -937,6 +937,8 @@ try {
         const y = stream.heightAt(survivor.x + x * c + z * s, survivor.z - x * s + z * c);
         return y !== null && Math.abs(y - survivor.y) < 0.21 ? Math.max(0, y - survivor.y) : 0;
       };
+      survivor.character = multiplayer.look.character;
+      dog.coat = multiplayer.look.coat;
       survivorRecords(records, survivor);
       dogRecords(records, dog);
     }

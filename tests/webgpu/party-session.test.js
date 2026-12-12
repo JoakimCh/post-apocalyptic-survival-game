@@ -76,7 +76,8 @@ for (const auto of [true, false]) test('host and guest negotiate, approve and re
     request(link, name, accept) { approve = accept; }, auto: () => auto,
   };
   const host = await startParty({ ...menu, hosting: true }, context);
-  const guest = await startParty({ ...menu, hosting: false }, context);
+  const info = { name: 'Guest', character: 1, paint: 2, coat: 1 };
+  const guest = await startParty({ ...menu, session: { ...menu.session, info }, hosting: false }, context);
   try {
     if (!auto) {
       await until(() => approve);
@@ -94,5 +95,6 @@ for (const auto of [true, false]) test('host and guest negotiate, approve and re
     assert.equal(frame.players[1].x, 12.25);
     assert.equal(frame.players[1].x, expected.players[1].x);
     assert.equal(frame.players[1].id, guest.id);
+    assert.deepEqual(frame.players[1].profile, info);
   } finally { guest.stop(); host.stop(); }
 });

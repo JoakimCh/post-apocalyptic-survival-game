@@ -1,4 +1,6 @@
-import { BLOCKER_WORDS } from './collision.js?v=native-101-party';
+import { PROP, ANGLE_STRIDE } from './prop-meshes.js?v=native-102-traveler';
+import { RECORD_WORDS } from './prop-record.js?v=native-102-traveler';
+import { BLOCKER_WORDS } from './collision.js?v=native-102-traveler';
 
 // The native world as the car's physics (shared/car-physics.js) sees it: the ground under a
 // wheel, including bridge decks and floors (the stream's supportAt, no higher than a little
@@ -14,7 +16,7 @@ const GRID_STEP = 2;
 const BOX_REFRESH = 0.12;
 
 export function createCarWorld(stream, seed, railway) {
-  const worker = new Worker(new URL('./car-surface-worker.js?v=native-101-party', import.meta.url), { type: 'module' });
+  const worker = new Worker(new URL('./car-surface-worker.js?v=native-102-traveler', import.meta.url), { type: 'module' });
   worker.postMessage({ type: 'init', seed, railway });
   let grid = null;
   let asked = null;
@@ -79,17 +81,25 @@ export function createCarWorld(stream, seed, railway) {
 
 // The blockers of the tiles around (x, z) as the car's boxes: centre, half extents and a yaw in
 // the car's (three.js) sense. Pitch is left out; it only tilts ramps and rails a little.
-function collectBoxes(stream, x, z, radius) {
+export function collectBoxes(stream, x, z, radius) {
   const tiles = new Set();
   for (const [dx, dz] of [[-radius, -radius], [radius, -radius], [-radius, radius], [radius, radius], [0, 0]]) {
     const tile = stream.queryTile(x + dx, z + dz);
-    if (tile?.blockers?.length) tiles.add(tile);
+    if (tile?.blockers?.length || tile?.props?.length) tiles.add(tile);
   }
   const boxes = [];
   // A blocker that reaches into several tiles is listed by each.
   const seen = new Set();
   for (const tile of tiles) {
-    const b = tile.blockers;
+    if (tile.props?.length) {
+      const solids = naturalObstacles(tile.props);
+      for (const box of solids) {
+        if (Math.abs(box.x - x) > radius + box.reach || Math.abs(box.z - z) > radius + box.reach) continue;
+        // A parent and its finer child may be resident at the same time.
+        if (tiles.size === 1 || stream.queryTile(box.x, box.z) === tile) boxes.push(box);
+      }
+    }
+    const b = tile.blockers ?? [];
     for (let i = 0; i < b.length; i += BLOCKER_WORDS) {
       const reach = Math.hypot(b[i + 4], b[i + 5]);
       if (Math.abs(b[i] - x) > radius + reach || Math.abs(b[i + 2] - z) > radius + reach) continue;
@@ -100,4 +110,37 @@ function collectBoxes(stream, x, z, radius) {
     }
   }
   return boxes;
+}
+
+// A prop belongs to exactly one tile. Share its car-only shapes across drivers
+// until that tile's records are evicted. Keep them out of supportAt so wheels
+// never snap to a treetop and pedestrians keep their existing ground probes.
+const obstacles = new WeakMap();
+function naturalObstacles(props) {
+  if (obstacles.has(props)) return obstacles.get(props);
+  const result = [];
+  for (let i = 0; i < props.length; i += RECORD_WORDS) {
+    const packed = props[i + 6];
+    const kind = Math.floor(packed / ANGLE_STRIDE);
+    const h = props[i + 3], r = props[i + 4];
+    let hx, hz, height;
+    if (kind === PROP.ROCK && h >= 0.48) {
+      hx = r * 0.65;
+      hz = r * 0.52;
+      // Scatter sinks the rock by a tenth of its scale. Keep upper
+      // probes near bumper height even for tall, narrow boulders.
+      height = Math.min(h, 0.69 + r * 0.09);
+    } else if (kind === PROP.TREE || kind === PROP.SNAG || (kind === PROP.CACTUS && h >= 1)) {
+      hx = hz = Math.min(0.44, Math.max(0.16, h * 0.046));
+      // A top corner inside the chassis catches a narrow trunk between hull probes.
+      height = 0.72;
+    } else if ((kind === PROP.BUSH || kind === PROP.SCRUB || kind === PROP.SUCCULENT) && h >= 1.2 && r >= 0.5) {
+      hx = hz = Math.min(0.52, r * 0.42);
+      height = 0.72;
+    } else continue;
+    result.push({ x: props[i], y: props[i + 1] + height / 2, z: props[i + 2], hx, hy: height / 2, hz,
+      yaw: kind * ANGLE_STRIDE - packed, reach: Math.hypot(hx, hz) });
+  }
+  obstacles.set(props, result);
+  return result;
 }

@@ -1,7 +1,7 @@
 import { CHUNK_SIZE, heightAt } from '../shared/terrain.js?v=roadside-27';
 import { guardrailsForChunk, railSpan, RAIL_HEIGHT, RAIL_WIDTH, WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-27';
-import { pushBlocker } from './collision.js?v=native-101-party';
-import { paletteColor, pushBox, wrapYaw, surfaceCode, SURFACE, VEHICLE } from './prop-record.js?v=native-101-party';
+import { pushBlocker } from './collision.js?v=native-102-traveler';
+import { paletteColor, pushBox, wrapYaw, surfaceCode, SURFACE, VEHICLE } from './prop-record.js?v=native-102-traveler';
 
 // The highways' wrecks and guardrails as native props, placed by the same shared plan as the
 // original's (shared/road-furniture.js, 128 m chunks). A wreck is a handful of boxes after the
@@ -69,18 +69,21 @@ function wreckParts(style, roll) {
   const cabinLength = [0.83, 1.17, 0.66, 0.80][style];
   const cabinZ = style >= 2 ? -0.45 : 0.12;
   const caved = roll < 0.3 ? 0.13 : 0;
-  add(0, 0.66, 0, 1.74, 0.26, 4.06, paint, VEHICLE.chassis);
-  add(0, 0.44, 0, 1.68, 0.2, 3.96, RUST);
-  add(0, 1.03 - caved / 2, cabinZ, 1.3, 0.5 - caved, 1.75 * cabinLength, BLACK, VEHICLE.cabin);
-  add(0, 1.33 - caved, cabinZ + 0.05, 1.15, 0.09, 1.2 * cabinLength, paint);
+  add(0, 0.66, 0, 1.69, 0.246, 4.06, paint, VEHICLE.chassis);
+  add(0, 0.481, 0, 1.54, 0.149, 3.96, RUST);
+  add(0, 0.994 - caved / 2, cabinZ, 1.42, 0.438 - caved, 1.96 * cabinLength, BLACK, VEHICLE.cabin);
+  add(0, 1.235 - caved, cabinZ, 1.16, 0.063, 1.24 * cabinLength, paint);
   if (style === 2) for (const side of [-1, 1]) add(side * 0.77, 0.98, 1.26, 0.12, 0.21, 1.52, paint);
   if (style === 3) add(0, 1.16, 0.93, 1.64, 0.69, 2.08, paint);
-  add(0, 0.47, -2.04, 1.69, 0.16, 0.21, BLACK);
-  add(0, 0.47, 2.04, 1.69, 0.16, 0.21, BLACK);
+  add(0, 0.47, -2.04, 1.59, 0.11, 0.18, BLACK);
+  add(0, 0.47, 2.04, 1.59, 0.11, 0.18, BLACK);
   add(0, 0.65, -2.06, 0.84, 0.18, 0.075, BLACK);
   const lost = roll > 0.7 ? (roll > 0.85 ? 1 : -1) : 0;
   for (const side of [-1, 1]) {
-    add(side * 0.62, 0.67, -2.07, 0.34, 0.13, 0.05, METAL);
+    // One broken headlight, oxidised rear lamp surrounds and exposed rocker panels.
+    add(side * 0.62, 0.67, -2.045, 0.31, 0.108, 0.05, side === lost ? BLACK : METAL);
+    add(side * 0.61, 0.674, 2.04, 0.32, 0.092, 0.044, side < 0 && caved ? BLACK : RUST);
+    add(side * 0.821, 0.49, 0, 0.066, 0.108, 1.91, RUST);
     for (const z of [-1.33, 1.33]) if (!(z < 0 && side === lost)) {
       // Three overlapping slabs form a hexagon using the existing static box pipeline.
       for (let k = 0; k < 3; k++) {

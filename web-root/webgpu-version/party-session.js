@@ -1,6 +1,6 @@
-import { identity, fingerprint, verify } from './party-identity.js?v=native-101-party';
-import { openLinks } from './peer-link.js?v=native-101-party';
-import { createPartyWorld, MAX_PLAYERS, profile, acceptInput, supplies, transfer } from './party-world.js?v=native-101-party';
+import { identity, fingerprint, verify } from './party-identity.js?v=native-102-traveler';
+import { openLinks } from './peer-link.js?v=native-102-traveler';
+import { createPartyWorld, MAX_PLAYERS, profile, acceptInput, supplies, transfer } from './party-world.js?v=native-102-traveler';
 import { ITEMS } from '../shared/inventory.js?v=roadside-27';
 
 const $ = id => document.getElementById(id);

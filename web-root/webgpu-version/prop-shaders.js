@@ -1,9 +1,9 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-101-party';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-101-party';
-import { VEHICLE, STYLE, SURFACE, SURFACE_BITS } from './prop-record.js?v=native-101-party';
-import { MAX_OPEN } from './building-interiors.js?v=native-101-party';
-import { buildingShading } from './building-shading.js?v=native-101-party';
-import { camera, atlasAddress } from './shader-common.js?v=native-101-party';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-102-traveler';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-102-traveler';
+import { VEHICLE, STYLE, SURFACE, SURFACE_BITS } from './prop-record.js?v=native-102-traveler';
+import { MAX_OPEN } from './building-interiors.js?v=native-102-traveler';
+import { buildingShading } from './building-shading.js?v=native-102-traveler';
+import { camera, atlasAddress } from './shader-common.js?v=native-102-traveler';
 
 const propData = /* wgsl */ `
 // One prop record (prop-record.js) plus the tile that owns it.
@@ -157,7 +157,13 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
   } else if (surface == SURFACE_BOX) {
     if (u32(p.detail.x) == ${VEHICLE.cabin}u) {
       placed.x *= 1.0 - 0.16 * point.y;
-      placed.z *= 1.0 - 0.31 * point.y;
+      placed.z *= 1.0 - 0.38 * point.y;
+      // Interpolate actual glass coordinates across the two triangles.
+      local = placed;
+    } else if (u32(p.detail.x) == ${VEHICLE.chassis}u) {
+      placed.x *= 0.93 + 0.07 * point.y;
+      placed.z *= 0.96 + 0.04 * point.y;
+      local = placed;
     }
     // Roll about local z, then pitch about x. Sleepers store track distance in the roll slot.
     let roll = select(0.0, p.detail.w, ((u32(p.detail.x) >> ${SURFACE_BITS}u) & 7u) != ${STYLE.sleepers}u);
@@ -223,9 +229,14 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
       let r = length(vec2f(along, in.local.y - 0.5 * in.dims.z)) / half.y;
       let rim = 1.0 - smoothstep(0.42, 0.58, r);
       albedo = mix(albedo, vec3f(0.13, 0.086, 0.055) * (0.5 + r), rim);
+    } else if (code == ${VEHICLE.chassis}u && side) {
+      let seam = 1.0 - smoothstep(0.006, 0.013 + footprint, abs(abs(along) - 0.64));
+      let trim = 1.0 - smoothstep(0.032, 0.065 + footprint, abs(up - 0.74));
+      albedo *= 1.0 - (0.54 * seam + 0.35 * trim) * (1.0 - smoothstep(0.02, 0.09, footprint));
     } else if (code == ${VEHICLE.cabin}u) {
       let u = abs(along / select(half.x, half.y, side));
-      let frame = u > 0.90 || (side && u < 0.065) || up < 0.09 || up > 0.92;
+      let edge = 1.0 - select(0.16, 0.38, side) * up;
+      let frame = u > edge - 0.085 || (side && u < 0.049) || up < 0.09 || up > 0.92;
       albedo = select(vec3f(0.017, 0.026, 0.032) * (0.45 + 1.3 * up), vec3f(0.12, 0.066, 0.037), frame);
     }
   } else if (style == ${STYLE.sleepers}u && face == 4u) {

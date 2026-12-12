@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a201d">
   <title>Wasteland Explorer · Native WebGPU</title>
-  <link rel="stylesheet" href="./style.css?v=native-101-party">
+  <link rel="stylesheet" href="./style.css?v=native-102-traveler">
 </head>
 <body>
   <canvas id="world" aria-label="Interactive wasteland" tabindex="0"></canvas>
@@ -14,18 +14,35 @@
       <summary>Explore <small id="build"></small></summary>
       <div class="tabs" role="tablist" aria-label="Explorer menu">
         <button type="button" role="tab" id="explore-tab" aria-selected="true" aria-controls="explore-panel">World</button>
+        <button type="button" role="tab" id="traveler-tab" aria-selected="false" aria-controls="traveler-panel" tabindex="-1">Traveler</button>
         <button type="button" role="tab" id="graphics-tab" aria-selected="false" aria-controls="graphics-panel" tabindex="-1">Graphics</button>
         <button type="button" role="tab" id="keyboard-tab" aria-selected="false" aria-controls="panel-keyboard" tabindex="-1">Keyboard</button>
         <button type="button" role="tab" id="controller-tab" aria-selected="false" aria-controls="panel-controller" tabindex="-1">Controller</button>
         <button type="button" role="tab" id="party-tab" aria-selected="false" aria-controls="party-panel" tabindex="-1">Multiplayer</button>
       </div>
+      <section id="traveler-panel" role="tabpanel" aria-labelledby="traveler-tab" hidden>
+        <div class="showroom">
+          <canvas id="turntable" width="720" height="450" aria-label="3D preview. Drag to rotate."></canvas>
+          <button id="turn-left" aria-label="Rotate left">‹</button>
+          <button id="turn-right" aria-label="Rotate right">›</button>
+        </div>
+        <div>
+          <fieldset class="card" id="appearance">
+            <legend>On the road</legend>
+            <label>Character <select id="party-character"><option>Scout</option><option>Mechanic</option><option>Ranger</option></select></label>
+            <label>Car <select id="party-paint"><option>Slate coupe</option><option>Rust racer</option><option>Olive hauler</option></select></label>
+            <label>Dog <select id="party-coat"><option>Shepherd</option><option>Silver</option><option>Honey</option></select></label>
+            <p id="look-note" class="card-note">Saved for solo and multiplayer. Drag to rotate.</p>
+          </fieldset>
+          <div class="actions"><button id="to-party">Multiplayer</button></div>
+        </div>
+      </section>
       <section id="party-panel" role="tabpanel" aria-labelledby="party-tab" hidden>
         <div class="cards">
           <fieldset class="card" id="party-profile">
             <legend>Your traveler</legend>
             <label>Nickname <input id="party-name" maxlength="20" placeholder="Traveler" autocomplete="off"></label>
-            <label>Character <select id="party-character"><option>Scout</option><option>Mechanic</option><option>Ranger</option></select></label>
-            <label>Car <select id="party-paint"><option>Slate coupe</option><option>Rust racer</option><option>Olive hauler</option></select></label>
+            <button id="edit-traveler">Customize traveler</button>
             <p class="card-note">Each traveler has a dog and a car. Stay within 180 m of the host or regroup automatically.</p>
           </fieldset>
           <fieldset class="card" id="party-host">
@@ -485,6 +502,6 @@
       <button id="close" type="button">Stop</button>
     </div>
   </dialog>
-  <script type="module" src="./main.js?v=native-101-party"></script>
+  <script type="module" src="./main.js?v=native-102-traveler"></script>
 </body>
 </html>

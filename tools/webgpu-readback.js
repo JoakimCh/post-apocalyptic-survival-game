@@ -8,7 +8,8 @@
   if (!globalThis.GPUCanvasContext) return;
   let requested = null;
   let context = null;
-  window.captureFrame = () => new Promise(resolve => { requested = resolve; });
+  let canvasId;
+  window.captureFrame = (id = 'world') => new Promise(resolve => { requested = resolve; canvasId = id; });
   GPUCanvasContext.prototype.configure = function (configuration) { this.configuration = configuration; this.target = null; };
   GPUCanvasContext.prototype.unconfigure = function () {};
   GPUCanvasContext.prototype.getCurrentTexture = function () {
@@ -25,11 +26,12 @@
   const submit = GPUQueue.prototype.submit;
   GPUQueue.prototype.submit = function (buffers) {
     const result = submit.call(this, buffers);
-    if (!requested || !context?.target) return result;
+    if (!requested || !context?.target || context.canvas.id !== canvasId) return result;
     const resolve = requested;
     requested = null;
     const { device, format } = context.configuration;
     const texture = context.target;
+    const textureAlpha = context.configuration.alphaMode === 'premultiplied';
     const { width, height } = texture;
     const bytesPerRow = Math.ceil(width * 4 / 256) * 256;
     const buffer = device.createBuffer({ size: bytesPerRow * height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
@@ -51,7 +53,7 @@
           image.data[o] = source[s + (bgra ? 2 : 0)];
           image.data[o + 1] = source[s + 1];
           image.data[o + 2] = source[s + (bgra ? 0 : 2)];
-          image.data[o + 3] = 255;
+          image.data[o + 3] = textureAlpha ? source[s + 3] : 255;
         }
       }
       draw.putImageData(image, 0, 0);
