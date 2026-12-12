@@ -1,3 +1,4 @@
+import { addVehicleMeshes } from '../../web-root/webgpu-version/vehicle-meshes.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FORM, FORM_VERTICES, actorMeshes } from '../../web-root/webgpu-version/actor-meshes.js';
@@ -26,6 +27,7 @@ test('all actor profiles share a closed indexed surface with finite normals', ()
 const pose = { x: 4, y: 12, z: 0, yaw: 0.4, time: 1 };
 const car = createCar({ ground: () => ({ height: 10, nx: 0, ny: 1, nz: 0, paved: true, drag: 0 }) }, pose);
 test('a full party exceeds the old cap and every joint has a valid mesh and emissive value', () => {
+  const { ranges } = addVehicleMeshes(actorMeshes());
   const parts = [];
   carRecords(parts, car, { door: 0.7, passenger: true });
   survivorRecords(parts, { ...pose, crouch: 1, stepAt: () => 0.18 });
@@ -33,7 +35,7 @@ test('a full party exceeds the old cap and every joint has a valid mesh and emis
   assert.ok(parts.length > 128 * RECORD_WORDS);
   assert.ok(parts.every(Number.isFinite));
   for (let i = 0; i < parts.length; i += RECORD_WORDS) {
-    assert.ok(Object.values(FORM).includes(parts[i + 10]));
+    assert.ok(Object.values(FORM).includes(parts[i + 10]) || ranges[parts[i + 10]]);
     assert.ok(parts[i + 8] >= 0 && parts[i + 8] <= 1);
   }
 });

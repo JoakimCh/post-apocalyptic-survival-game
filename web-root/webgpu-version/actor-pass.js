@@ -1,11 +1,12 @@
-import { actorMeshes } from './actor-meshes.js?v=native-103-cleanup';
-import { cameraBasis } from './camera.js?v=native-103-cleanup';
-import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-103-cleanup';
+import { addVehicleMeshes } from './vehicle-meshes.js?v=native-104-fastback';
+import { actorMeshes } from './actor-meshes.js?v=native-104-fastback';
+import { cameraBasis } from './camera.js?v=native-104-fastback';
+import { RECORD_WORDS, recordCount } from './prop-record.js?v=native-104-fastback';
 
 export async function createActorPass({ device, format, depth, makeBuffer, layout, actorSource, makeFrameGroup, viewWords }) {
-  // One indexed draw, with a compact instance per rigid joint. No tile
-  // padding, identity lookup or truncation if a pack joins the scene.
-  const parts = actorMeshes();
+  const rings = actorMeshes();
+  const parts = addVehicleMeshes(rings);
+  const standard = { count: rings.indices.length, first: 0 };
   const actorIndex = makeBuffer(parts.indices.byteLength, GPUBufferUsage.INDEX, 'Actor topology');
   const forms = makeBuffer(parts.vertices.byteLength, GPUBufferUsage.STORAGE, 'Actor profiles');
   device.queue.writeBuffer(actorIndex, 0, parts.indices);
@@ -24,12 +25,23 @@ export async function createActorPass({ device, format, depth, makeBuffer, layou
     depthStencil: depth,
   });
 
-  function draw(pass, buffer, count) {
+  function draw(pass, buffer, count, staging) {
     pass.setPipeline(pipeline);
     pass.setVertexBuffer(0, buffer);
     pass.setBindGroup(1, actorGroup);
     pass.setIndexBuffer(actorIndex, 'uint16');
-    pass.drawIndexed(parts.indices.length, count);
+    // Adjacent instances sharing topology draw together (all four wheels,
+    // or the whole run of ordinary actors). No copy or sort per frame.
+    let draws = 0;
+    for (let i = 0; i < count;) {
+      const range = parts.ranges[staging[i*RECORD_WORDS+10]] ?? standard;
+      let end = i+1;
+      while (end < count && (parts.ranges[staging[end*RECORD_WORDS+10]] ?? standard) === range) end++;
+      pass.drawIndexed(range.count, end-i, range.first, 0, i);
+      draws++;
+      i = end;
+    }
+    return draws;
   }
 
   // The queue copies the submitted range synchronously. Reuse the staging
@@ -48,8 +60,7 @@ export async function createActorPass({ device, format, depth, makeBuffer, layou
       device.queue.writeBuffer(buffer, 0, staging, 0, records.length);
     }
     function render(pass) {
-      if (count) draw(pass, buffer, count);
-      return count > 0;
+      return count ? draw(pass, buffer, count, staging) : 0;
     }
     return { upload, render };
   }

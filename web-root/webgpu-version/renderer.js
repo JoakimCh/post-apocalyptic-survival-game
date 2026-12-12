@@ -1,20 +1,20 @@
-import { createSurfacePattern, leafCardTexture, createLandscapeBuffers } from './landscape-buffers.js?v=native-103-cleanup';
-import { cameraBasis, FOCAL } from './camera.js?v=native-103-cleanup';
-import { createActorPass } from './actor-pass.js?v=native-103-cleanup';
-import { createRenderTimer } from './render-timer.js?v=native-103-cleanup';
-import { createGpuFence } from './gpu-fence.js?v=native-103-cleanup';
-import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-103-cleanup';
-import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-103-cleanup';
-import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-103-cleanup';
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-103-cleanup';
-import { actorShader, FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-103-cleanup';
-import { CONTACT_VERTICES, MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-103-cleanup';
-import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-103-cleanup';
-import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-103-cleanup';
-import { recordCount } from './prop-record.js?v=native-103-cleanup';
-import { MAX_OPEN } from './building-interiors.js?v=native-103-cleanup';
-import { skyLight, cloudDrift, cloudLattice, cloudShadow } from './sky-light.js?v=native-103-cleanup';
-import { horizonWindowUniforms } from './horizon.js?v=native-103-cleanup';
+import { createSurfacePattern, leafCardTexture, createLandscapeBuffers } from './landscape-buffers.js?v=native-104-fastback';
+import { cameraBasis, FOCAL } from './camera.js?v=native-104-fastback';
+import { createActorPass } from './actor-pass.js?v=native-104-fastback';
+import { createRenderTimer } from './render-timer.js?v=native-104-fastback';
+import { createGpuFence } from './gpu-fence.js?v=native-104-fastback';
+import { TerrainSubmission, TERRAIN_INSTANCE_WORDS } from './terrain-submission.js?v=native-104-fastback';
+import { PROP_PAGE_SIZE, PROP_WORDS, ResidentProps, packProps, selectPropTiles } from './prop-storage.js?v=native-104-fastback';
+import { gridGeometry, STRIDE, ATLAS_COLUMNS, BASE_TILES, MAX_TILES, distanceToTile, orderShadedTiles, texturedShadeDistance } from './tiles.js?v=native-104-fastback';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-104-fastback';
+import { actorShader, FALL_LIMIT, FALL_PUFFS, FALL_WORDS, WATER_VERTEX_WORDS, waterSurface, riverRibbonShader, terrain, texturedTerrain, sky, mountainHorizon, propsDraw, propsCull, detailedProps, contactShadows, carEffectsShader, grassPatches, leafyImpostors, wildlifeDraw } from './shaders.js?v=native-104-fastback';
+import { CONTACT_VERTICES, MARK_SEGMENTS, MARK_VERTEX_WORDS, PUFF_COUNT, PUFF_WORDS } from './car-effects.js?v=native-104-fastback';
+import { WILD_LIMIT, WILD_WORDS } from './wildlife.js?v=native-104-fastback';
+import { DRAW_SLOTS, IMPOSTOR_BUCKET, MESH_VERTEX_WORDS, PROP, PROP_LIMIT, PROP_BUCKETS, SHADOW_BUCKET, bucketKind, propMeshes } from './prop-meshes.js?v=native-104-fastback';
+import { recordCount } from './prop-record.js?v=native-104-fastback';
+import { MAX_OPEN } from './building-interiors.js?v=native-104-fastback';
+import { skyLight, cloudDrift, cloudLattice, cloudShadow } from './sky-light.js?v=native-104-fastback';
+import { horizonWindowUniforms } from './horizon.js?v=native-104-fastback';
 
 export { cameraBasis, FOCAL };
 const PAGE_BYTES = PROP_PAGE_SIZE * PROP_WORDS * Float32Array.BYTES_PER_ELEMENT;
@@ -671,7 +671,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     const shadows = options.shadows === 'on';
     // Tree leaves: big leaves from 30 px on screen, only close up (80 px), or solid crowns.
     const leafMode = { big: 0, close: 1, solid: 2 }[options.leaves] ?? 0;
-    const propSettings = Number(detailed) | Number(shadows) << 1 | leafMode << 2;
+    const propSettings = Number(detailed) | Number(shadows) << 1 | leafMode << 2 | Number(options.carDetail !== 'low') << 4;
     frame.set([options.objects, propCount, FOCAL * height * 0.5, propSettings], 28);
     const propDetail = detailed ? options.propDetail : 0;
     const hasHorizon = Boolean(backdrop && mountainWindow && options.horizon);
@@ -801,7 +801,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       pass.draw(wildVertices, wildCount);
       propDraws++;
     }
-    if (drawActors(pass)) propDraws++;
+    propDraws += drawActors(pass);
     if (hasHorizon) {
       pass.setViewport(0, 0, width, height, 0, 1);
       pass.setPipeline(horizonPipeline);

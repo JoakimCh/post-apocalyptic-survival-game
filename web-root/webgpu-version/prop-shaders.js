@@ -1,9 +1,9 @@
-import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-103-cleanup';
-import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-103-cleanup';
-import { VEHICLE, STYLE, SURFACE, SURFACE_BITS } from './prop-record.js?v=native-103-cleanup';
-import { MAX_OPEN } from './building-interiors.js?v=native-103-cleanup';
-import { buildingShading } from './building-shading.js?v=native-103-cleanup';
-import { camera, atlasAddress } from './shader-common.js?v=native-103-cleanup';
+import { PROP_PAGE_SIZE } from './prop-storage.js?v=native-104-fastback';
+import { ANGLE_STRIDE, BUSH_MID_BUCKET, DESERT_GAIN, IMPOSTOR_BUCKET, LEAFY_GAIN, PROP_LIMIT, PROP, RUIN_FLAG, SHADOW_BUCKET, TREE_MID_BUCKET, VARIANTS, PROP_BUCKETS } from './prop-meshes.js?v=native-104-fastback';
+import { VEHICLE, STYLE, SURFACE, SURFACE_BITS } from './prop-record.js?v=native-104-fastback';
+import { MAX_OPEN } from './building-interiors.js?v=native-104-fastback';
+import { buildingShading } from './building-shading.js?v=native-104-fastback';
+import { camera, atlasAddress } from './shader-common.js?v=native-104-fastback';
 
 const propData = /* wgsl */ `
 // One prop record (prop-record.js) plus the tile that owns it.
@@ -599,6 +599,7 @@ fn cullProp(index: u32) {
   // Only visible candidates need to check the list of open buildings.
   if (openShell(p)) { return; }
   let settings = u32(view.limits.w);
+  if (u32(p.detail.x) == ${VEHICLE.trim}u && ((settings & 16u) == 0u || range > 80.0)) { return; }
   let species = kind(p);
   if (species == ${PROP.GRASS}u) {
     // Grass only near the camera, in its own draw; none when its distance is zero.

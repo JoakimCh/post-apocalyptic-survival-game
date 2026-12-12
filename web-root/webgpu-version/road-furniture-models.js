@@ -1,7 +1,7 @@
 import { CHUNK_SIZE, heightAt } from '../shared/terrain.js?v=roadside-27';
 import { guardrailsForChunk, railSpan, RAIL_HEIGHT, RAIL_WIDTH, WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-27';
-import { pushBlocker } from './collision.js?v=native-103-cleanup';
-import { paletteColor, pushBox, wrapYaw, surfaceCode, SURFACE, VEHICLE } from './prop-record.js?v=native-103-cleanup';
+import { pushBlocker } from './collision.js?v=native-104-fastback';
+import { paletteColor, pushBox, wrapYaw, surfaceCode, SURFACE, VEHICLE } from './prop-record.js?v=native-104-fastback';
 
 // The highways' wrecks and guardrails as native props, placed by the same shared plan as the
 // original's (shared/road-furniture.js, 128 m chunks). A wreck is a handful of boxes after the
@@ -84,7 +84,12 @@ function wreckParts(style, roll) {
     add(side * 0.62, 0.67, -2.045, 0.31, 0.108, 0.05, side === lost ? BLACK : METAL);
     add(side * 0.61, 0.674, 2.04, 0.32, 0.092, 0.044, side < 0 && caved ? BLACK : RUST);
     add(side * 0.821, 0.49, 0, 0.066, 0.108, 1.91, RUST);
+    // Extra wreck pieces use the same graphics switch as drivable cars.
+    add(side*.855,.694,.16,.036,.044,.175,METAL,VEHICLE.trim);
+    add(side*.79,.852,cabinZ-.48,.19,.074,.112,BLACK,VEHICLE.trim);
     for (const z of [-1.33, 1.33]) if (!(z < 0 && side === lost)) {
+      add(side*.874,.35,z,.177,.203,.205,RUST,VEHICLE.trim);
+      add(side*.814,.781,z,.206,.055,.816,paint,VEHICLE.trim);
       // Three overlapping slabs form a hexagon using the existing static box pipeline.
       for (let k = 0; k < 3; k++) {
         add(side * 0.84, 0.35, z, 0.23, 0.404, 0.7, RUBBER, VEHICLE.tyre);

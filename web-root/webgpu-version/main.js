@@ -1,36 +1,36 @@
-import { setupMenu, setupSettings } from './explorer-menu.js?v=native-103-cleanup';
-import { createTravelerMotion } from './traveler-motion.js?v=native-103-cleanup';
-import { travelerPreview } from './traveler-preview.js?v=native-103-cleanup';
-import { partyMenu } from './party-menu.js?v=native-103-cleanup';
-import { createPlayerHud } from './player-hud.js?v=native-103-cleanup';
-import { createBenchmarks } from './benchmarks.js?v=native-103-cleanup';
-import { createStreamFocus } from './stream-focus.js?v=native-103-cleanup';
-import { carYaw, stepCar, followCar } from './driving.js?v=native-103-cleanup';
-import { createFrameHud } from './frame-hud.js?v=native-103-cleanup';
-import { Wildlife } from './wildlife.js?v=native-103-cleanup';
-import { WaterLayer } from './water.js?v=native-103-cleanup';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-103-cleanup';
-import { loadWorldPlan } from './railway.js?v=native-103-cleanup';
+import { setupMenu, setupSettings } from './explorer-menu.js?v=native-104-fastback';
+import { createTravelerMotion } from './traveler-motion.js?v=native-104-fastback';
+import { travelerPreview } from './traveler-preview.js?v=native-104-fastback';
+import { partyMenu } from './party-menu.js?v=native-104-fastback';
+import { createPlayerHud } from './player-hud.js?v=native-104-fastback';
+import { createBenchmarks } from './benchmarks.js?v=native-104-fastback';
+import { createStreamFocus } from './stream-focus.js?v=native-104-fastback';
+import { carYaw, stepCar, followCar } from './driving.js?v=native-104-fastback';
+import { createFrameHud } from './frame-hud.js?v=native-104-fastback';
+import { Wildlife } from './wildlife.js?v=native-104-fastback';
+import { WaterLayer } from './water.js?v=native-104-fastback';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-104-fastback';
+import { loadWorldPlan } from './railway.js?v=native-104-fastback';
 import { createCar } from '../shared/car-physics.js?v=roadside-27';
-import { createCarWorld } from './car-world.js?v=native-103-cleanup';
-import { carRecords, rotate, RIDE } from './car-model.js?v=native-103-cleanup';
-import { createCarEffects, GroundContacts } from './car-effects.js?v=native-103-cleanup';
+import { createCarWorld } from './car-world.js?v=native-104-fastback';
+import { carRecords, rotate, RIDE } from './car-model.js?v=native-104-fastback';
+import { createCarEffects, GroundContacts } from './car-effects.js?v=native-104-fastback';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-27';
-import { dogRecords, survivorRecords } from './figures.js?v=native-103-cleanup';
-import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-103-cleanup';
-import { TerrainMorph } from './terrain-morph.js?v=native-103-cleanup';
-import { createRenderer } from './renderer.js?v=native-103-cleanup';
-import { cameraBasis, FOCAL } from './camera.js?v=native-103-cleanup';
-import { TerrainStream } from './stream.js?v=native-103-cleanup';
-import { HorizonStream } from './horizon.js?v=native-103-cleanup';
-import { setupInput } from './input.js?v=native-103-cleanup';
-import { BuildingInteriors } from './building-interiors.js?v=native-103-cleanup';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-103-cleanup';
+import { dogRecords, survivorRecords } from './figures.js?v=native-104-fastback';
+import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-104-fastback';
+import { TerrainMorph } from './terrain-morph.js?v=native-104-fastback';
+import { createRenderer } from './renderer.js?v=native-104-fastback';
+import { cameraBasis, FOCAL } from './camera.js?v=native-104-fastback';
+import { TerrainStream } from './stream.js?v=native-104-fastback';
+import { HorizonStream } from './horizon.js?v=native-104-fastback';
+import { setupInput } from './input.js?v=native-104-fastback';
+import { BuildingInteriors } from './building-interiors.js?v=native-104-fastback';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-104-fastback';
 import { hourOfDay } from '../shared/world-time.js?v=roadside-27';
 import { createWorldMap } from '../shared/world-map.js?v=roadside-27';
-import { createGear } from './gear.js?v=native-103-cleanup';
-import { createShooting } from './shooting.js?v=native-103-cleanup';
-import { createSurvival } from './survival.js?v=native-103-cleanup';
+import { createGear } from './gear.js?v=native-104-fastback';
+import { createShooting } from './shooting.js?v=native-104-fastback';
+import { createSurvival } from './survival.js?v=native-104-fastback';
 import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-27';
 import { visibleGear } from '../shared/inventory.js?v=roadside-27';
 import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-27';
@@ -313,10 +313,10 @@ try {
   // When each startup step finished, in seconds since the page began loading (capture tool).
   const startup = window.captureStartup = { modules: performance.now() / 1000 };
   const renderer = await createRenderer(canvas, seed, setError, ribbon ? riverMode : null, profileGpu);
-  travelerPreview(renderer, multiplayer.look);
+  travelerPreview(renderer, multiplayer.look, options);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-103-cleanup', import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./river-ribbon-worker.js?v=native-104-fastback', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -393,7 +393,7 @@ try {
   let playTogether;
   if (multiplayer.session) {
     try {
-      const { partyScene } = await import('./party-scene.js?v=native-103-cleanup');
+      const { partyScene } = await import('./party-scene.js?v=native-104-fastback');
       playTogether = await partyScene(multiplayer, { view, seed, stream, railway, options, clock, worldMap, pollInput,
         clockHour, renderer, interiors, terrainMorph, horizon, frameHud, waterLayer, contacts });
       showClock();
@@ -587,7 +587,7 @@ try {
       doorTime = Math.max(0, doorTime - dt);
       const door = Math.sin(Math.PI * doorTime / 0.78) * Math.max(0, 1 - car.speed / 5);
       if (driving || Math.hypot(car.position[0] - view.x, car.position[2] - view.z) < 300) {
-        carRecords(records, car, { ...multiplayer.look, door, passenger: driving, time: now / 1000 });
+        carRecords(records, car, { ...multiplayer.look, carDetail: options.carDetail, door, passenger: driving, time: now / 1000 });
         // During boarding the survivor steps up at the open door and ducks into the cabin.
         if (driving && doorTime > 0.22 && car.speed < 3 && !capture) {
           const t = (0.78 - doorTime) / 0.56;

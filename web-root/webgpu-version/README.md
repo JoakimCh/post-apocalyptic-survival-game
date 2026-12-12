@@ -9,6 +9,11 @@ to preview its model and drag across the model to rotate it. Choices apply
 in solo and are saved in this browser for the next expedition. Choose before
 hosting or joining. The three cars share handling and collision dimensions.
 
+**Graphics → Car models** switches between Low poly and Higher poly (default).
+The choice is saved on this device and applies to the Traveler preview, your
+car, other players’ cars and nearby wreck trim. Low poly keeps the fastback
+silhouette and simplifies wheels, arches, lights and engine parts.
+
 Cars collide with substantial rocks, trunks, tall cacti and large shrubs.
 Low brush and small stones remain passable. Fullscreen follows the device's
 orientation settings.

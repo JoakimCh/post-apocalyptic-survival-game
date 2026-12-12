@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a201d">
   <title>Wasteland Explorer · Native WebGPU</title>
-  <link rel="stylesheet" href="./style.css?v=native-103-cleanup">
+  <link rel="stylesheet" href="./style.css?v=native-104-fastback">
 </head>
 <body>
   <canvas id="world" aria-label="Interactive wasteland" tabindex="0"></canvas>
@@ -30,7 +30,7 @@
           <fieldset class="card" id="appearance">
             <legend>On the road</legend>
             <label>Character <select id="party-character"><option>Scout</option><option>Mechanic</option><option>Ranger</option></select></label>
-            <label>Car <select id="party-paint"><option>Slate coupe</option><option>Rust racer</option><option>Olive hauler</option></select></label>
+            <label>Car <select id="party-paint"><option>Black fastback</option><option>Rust racer</option><option>Olive hauler</option></select></label>
             <label>Dog <select id="party-coat"><option>Shepherd</option><option>Silver</option><option>Honey</option></select></label>
             <p id="look-note" class="card-note">Saved for solo and multiplayer. Drag to rotate.</p>
           </fieldset>
@@ -236,6 +236,12 @@
           <select id="wildlife">
             <option value="on" selected>On</option>
             <option value="off">Off</option>
+          </select>
+        </label>
+        <label title="Vehicle geometry in the world and Traveler preview. Low poly reduces triangles.">Car models
+          <select id="carDetail">
+            <option value="low">Low poly</option>
+            <option value="high" selected>Higher poly</option>
           </select>
         </label>
         <label title="Tyre marks on the road and ruts in the sand behind the car; dust from the wheels on loose ground and smoke where the tyres slide.">Car effects
@@ -502,6 +508,6 @@
       <button id="close" type="button">Stop</button>
     </div>
   </dialog>
-  <script type="module" src="./main.js?v=native-103-cleanup"></script>
+  <script type="module" src="./main.js?v=native-104-fastback"></script>
 </body>
 </html>

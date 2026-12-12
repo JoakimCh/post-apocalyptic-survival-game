@@ -1,5 +1,5 @@
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-103-cleanup';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-103-cleanup';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-104-fastback';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-104-fastback';
 import { advanceHour } from '../shared/world-time.js?v=roadside-27';
 
 const $ = id => document.getElementById(id);
@@ -76,7 +76,7 @@ export function setupSettings(params, seed) {
     'distance', 'horizon', 'horizonDetail', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth',
     'speedDetail', 'refinementPriority', 'surface', 'roads', 'roadDetail', 'groundTexture', 'props',
     'propStorage', 'propDetail', 'leaves', 'treeDistance', 'grass', 'grassDistance', 'wildlife', 'water', 'shadows',
-    'carEffects', 'openBuildings', 'openDistance', 'benchmarkRoute', 'gpuFence',
+    'carDetail', 'carEffects', 'openBuildings', 'openDistance', 'benchmarkRoute', 'gpuFence',
   ];
   const controls = [...graphics, 'hour', 'weather'];
   const sliders = new Map([...document.querySelectorAll('[data-metres], [data-stops]')]

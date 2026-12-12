@@ -1,5 +1,5 @@
-import { carRecords, RIDE } from './car-model.js?v=native-103-cleanup';
-import { survivorRecords, dogRecords } from './figures.js?v=native-103-cleanup';
+import { carRecords, RIDE } from './car-model.js?v=native-104-fastback';
+import { survivorRecords, dogRecords } from './figures.js?v=native-104-fastback';
 import { WHEEL_ANCHOR, WHEEL_LAYOUT, WHEEL_RADIUS } from '../shared/car-physics.js?v=roadside-27';
 
 const standing = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -16,7 +16,7 @@ export function previewPose(subject, look) {
   return Float32Array.from(parts);
 }
 
-export function travelerPreview(renderer, look) {
+export function travelerPreview(renderer, look, options) {
   const canvas = document.getElementById('turntable');
   const fields = document.querySelectorAll('#appearance select');
   let draw, scheduled, drag;
@@ -27,8 +27,8 @@ export function travelerPreview(renderer, look) {
       scheduled = null;
       draw ??= renderer.createPreview(canvas);
       const car = subject === 'paint', dog = subject === 'coat';
-      draw(previewPose(subject, look), yaw, car ? 0.25 : 0.13,
-        car ? 5.95 : dog ? 2.13 : 3.56, car ? 0.67 : dog ? 0.45 : 0.91);
+      draw(previewPose(subject, { ...look, carDetail: options.carDetail }), car ? yaw - 0.21 : yaw, car ? 0.19 : 0.13,
+        car ? 5.72 : dog ? 2.13 : 3.56, car ? 0.67 : dog ? 0.45 : 0.91);
     });
   };
   for (const field of fields) {

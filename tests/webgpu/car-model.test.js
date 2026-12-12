@@ -1,20 +1,43 @@
+import { actorMeshes } from '../../web-root/webgpu-version/actor-meshes.js';
+import { addVehicleMeshes, vehicleForm } from '../../web-root/webgpu-version/vehicle-meshes.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { carRecords, eulerYXZ } from '../../web-root/webgpu-version/car-model.js';
+import { carRecords, eulerYXZ, RIDE } from '../../web-root/webgpu-version/car-model.js';
 import { RECORD_WORDS } from '../../web-root/webgpu-version/prop-record.js';
 import { ANGLE_STRIDE } from '../../web-root/webgpu-version/prop-meshes.js';
 import { createCar } from '../../web-root/shared/car-physics.js';
 
 const flat = { ground: () => ({ height: 10, nx: 0, ny: 1, nz: 0, paved: true, drag: 0 }) };
 
-// A plain box record's eight corners, placed as the prop vertex shader places them: roll about
-// z, pitch about x (both around the centre), then the native yaw.
-function corners(r, i) {
+const meshes = addVehicleMeshes(actorMeshes());
+function points(form) {
+  const { first, count } = meshes.ranges[form];
+  const ids = new Set(meshes.indices.subarray(first, first + count));
+  return Array.from(ids, id => meshes.vertices.slice(id * 8, id * 8 + 3));
+}
+
+test('each car mesh has two finite indexed versions with distinct triangle budgets', () => {
+  assert.ok(meshes.vertices.every(Number.isFinite));
+  assert.ok(meshes.vertices.length / 8 < 65536);
+  for (const part of ['shell', 'door', 'wheel']) {
+    const low = meshes.ranges[vehicleForm(part, 'low')];
+    const high = meshes.ranges[vehicleForm(part, 'high')];
+    assert.ok(high.count > low.count && low.count > 0);
+    for (const { first, count } of [low, high]) {
+      assert.equal(count % 3, 0);
+      assert.ok(first + count <= meshes.indices.length);
+      for (const id of meshes.indices.subarray(first, first + count)) assert.ok(id * 8 < meshes.vertices.length);
+    }
+  }
+});
+
+// Place the actual shell and tyre vertices in the same order as actorVertex.
+function transformed(r, i) {
   const [x, y, z, height, hx, hz, yawWord, , , pitch, , roll] = r.slice(i, i + RECORD_WORDS);
   const yaw = yawWord % ANGLE_STRIDE;
   const result = [];
-  for (const cx of [-1, 1]) for (const cy of [0, 1]) for (const cz of [-1, 1]) {
-    let px = cx * hx, py = cy * height - height / 2, pz = cz * hz;
+  for (const [cx, cy, cz] of points(r[i + 10])) {
+    let px = cx * hx, py = cy * height / 2, pz = cz * hz;
     [px, py] = [px * Math.cos(roll) - py * Math.sin(roll), px * Math.sin(roll) + py * Math.cos(roll)];
     [py, pz] = [py * Math.cos(pitch) - pz * Math.sin(pitch), py * Math.sin(pitch) + pz * Math.cos(pitch)];
     py += height / 2;
@@ -32,20 +55,24 @@ function rotate([x, y, z, w], v) {
 test('the native car model follows the physics pose, round wheels on the ground', () => {
   const car = createCar(flat, { x: 5, z: -3, yaw: 0.7 });
   for (let i = 0; i < 240; i++) car.step();
-  const out = [];
-  carRecords(out, car);
-  assert.ok(out.length / RECORD_WORDS >= 40 && out.length / RECORD_WORDS <= 60);
-  assert.ok(out.every(Number.isFinite));
-  // Every part near the car, none below the ground; the tyres reach down to it.
-  let lowest = Infinity;
-  for (let i = 0; i < out.length; i += RECORD_WORDS) {
-    assert.ok(Math.hypot(out[i] - 5, out[i + 2] + 3) < 2.6);
-    for (const c of corners(out, i)) lowest = Math.min(lowest, c[1]);
+  for (const carDetail of ['low', 'high']) for (const paint of [0,1,2]) {
+    const out = [];
+    carRecords(out, car, { carDetail, paint });
+    assert.ok(out.every(Number.isFinite));
+    for (let i = 0; i < out.length; i += RECORD_WORDS) {
+      assert.ok(Math.hypot(out[i] - 5, out[i + 2] + 3) < 2.6);
+    }
+    for (const [index, part] of ['shell','door','wheel','wheel','wheel','wheel'].entries()) {
+      const offset = index * RECORD_WORDS;
+      assert.equal(out[offset + 10], vehicleForm(part, carDetail));
+      const lowest = Math.min(...transformed(out, offset).map(v => v[1]));
+      if (part === 'wheel') assert.ok(Math.abs(lowest - 10) < 0.08, `tyre at ${lowest}`);
+      else assert.ok(lowest > 10);
+    }
   }
-  assert.ok(Math.abs(lowest - 10) < 0.08, `lowest part at ${lowest}`);
 });
 
-test('every car part tilts with the body: the drawn box matches the rotated model box', () => {
+test('the fastback tilts about the physics origin on a side slope', () => {
   const car = createCar(flat, { x: 0, z: 0, yaw: 0 });
   // Tilt it nose down and rolled to the right, turned, as on a side slope.
   const tilt = [[0.12, 0, 0], [0, 0.9, 0], [0, 0, 0.21]].reduce((q, [x, y, z]) => {
@@ -58,15 +85,10 @@ test('every car part tilts with the body: the drawn box matches the rotated mode
   car.orientation.splice(0, 4, ...tilt);
   const out = [];
   carRecords(out, car);
-  // The first record is the main body: its corners are the model box's corners, rotated.
-  const [x, y, z, height, hx, hz] = out;
-  const centre = [x, y + height / 2, z];
-  const drawn = corners(out, 0);
-  let k = 0;
-  for (const cx of [-1, 1]) for (const cy of [-1, 1]) for (const cz of [-1, 1]) {
-    const expected = rotate(tilt, [cx * hx, cy * height / 2, cz * hz]).map((v, j) => v + centre[j]);
-    for (let j = 0; j < 3; j++) assert.ok(Math.abs(drawn[k][j] - expected[j]) < 1e-6, `corner ${k}`);
-    k++;
+  const drawn = transformed(out, 0);
+  for (const [k, [x,y,z]] of points(out[10]).entries()) {
+    const expected = rotate(tilt, [x, y - RIDE, z]).map((v, j) => v + car.position[j]);
+    for (let j = 0; j < 3; j++) assert.ok(Math.abs(drawn[k][j] - expected[j]) < 1e-6, `vertex ${k}`);
   }
 });
 

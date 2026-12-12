@@ -1,20 +1,22 @@
-import { FORM_VERTICES } from './actor-meshes.js?v=native-103-cleanup';
+import { VEHICLE_START } from './vehicle-meshes.js?v=native-104-fastback';
+import { FORM_VERTICES } from './actor-meshes.js?v=native-104-fastback';
 import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-27';
-import { camera } from './shader-common.js?v=native-103-cleanup';
+import { camera } from './shader-common.js?v=native-104-fastback';
 
 // Public shader entry point. Pass families share the camera and packing code.
-export { terrain, texturedTerrain, riverRibbonShader } from './terrain-shaders.js?v=native-103-cleanup';
-export { sky, mountainHorizon } from './sky-shaders.js?v=native-103-cleanup';
+export { terrain, texturedTerrain, riverRibbonShader } from './terrain-shaders.js?v=native-104-fastback';
+export { sky, mountainHorizon } from './sky-shaders.js?v=native-104-fastback';
 export { propsDraw, detailedProps, wildlifeDraw, leafyImpostors, grassPatches, contactShadows, propsCull }
-  from './prop-shaders.js?v=native-103-cleanup';
-export { waterSurface, WATER_VERTEX_WORDS, FALL_WORDS, FALL_LIMIT, FALL_PUFFS } from './water-shaders.js?v=native-103-cleanup';
+  from './prop-shaders.js?v=native-104-fastback';
+export { waterSurface, WATER_VERTEX_WORDS, FALL_WORDS, FALL_LIMIT, FALL_PUFFS } from './water-shaders.js?v=native-104-fastback';
 
 export const actorShader = camera + /* wgsl */ `
 struct PartVertex { point: vec4f, normal: vec4f }
 @group(1) @binding(0) var<storage, read> forms: array<PartVertex>;
 @vertex fn actorVertex(@builtin(vertex_index) vertex: u32, @location(0) root: vec4f,
     @location(1) shape: vec4f, @location(2) detail: vec4f) -> VertexOut {
-  let part = forms[u32(detail.z) * ${FORM_VERTICES}u + vertex];
+  let vehicle = u32(detail.z) >= ${VEHICLE_START}u;
+  let part = forms[select(u32(detail.z) * ${FORM_VERTICES}u, 0u, vehicle) + vertex];
   let scale = vec3f(shape.x, root.w * 0.5, shape.y);
   let c = cos(vec3f(detail.y, shape.z, detail.w));
   let s = sin(vec3f(detail.y, shape.z, detail.w));
@@ -22,11 +24,26 @@ struct PartVertex { point: vec4f, normal: vec4f }
   let pitch = mat3x3f(vec3f(1,0,0), vec3f(0,c.x,s.x), vec3f(0,-s.x,c.x));
   let roll = mat3x3f(vec3f(c.z,s.z,0), vec3f(-s.z,c.z,0), vec3f(0,0,1));
   let turn = yaw * pitch * roll;
-  let world = root.xyz + vec3f(0,scale.y,0) + turn * (part.point.xyz * scale);
+  var local = part.point.xyz * scale;
+  if (vehicle && local.z < -1.85) {
+    let crush = detail.x * smoothstep(1.85, 2.2, -local.z) * (0.16 + local.x * 0.13);
+    local += vec3f(0.0, crush * 0.42, crush);
+  }
+  let world = root.xyz + vec3f(0,scale.y,0) + turn * local;
   let n = normalize(turn * (part.normal.xyz / scale));
-  let paint = rgb(u32(shape.w));
-  // Actor detail.x is the emissive fraction for active lamps.
-  let color = mix(shade(paint, n, world), paint, detail.x);
+  let paint = rgb(u32(select(shape.w, part.point.w, vehicle && part.point.w >= 0.0)));
+  var color = shade(paint, n, world);
+  if (vehicle && part.normal.w > 0.0) {
+    // Sky and warm ground reflected across the shoulder crease. Reuse the
+    // frame lighting so the metal and glass darken naturally at night.
+    let ray = reflect(normalize(world - view.eye.xyz), n);
+    let sky = smoothstep(-0.04, 0.37, ray.y);
+    let glint = pow(max(dot(ray, view.sun.xyz), 0.0), 32.0);
+    color += part.normal.w * (mix(view.groundLight.rgb * 0.035, view.ambient.rgb * 0.28, sky)
+      + view.sunLight.rgb * glint * 0.8);
+  } else if (!vehicle) {
+    color = mix(color, paint, detail.x);
+  }
   return VertexOut(project(world), color);
 }
 `;
