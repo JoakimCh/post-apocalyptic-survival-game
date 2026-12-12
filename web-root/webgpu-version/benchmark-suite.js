@@ -4,7 +4,7 @@
 //
 // Runs in one load share warm caches (shaders, worker modules, generated tiles that are still
 // resident), so use them for frame cost. Use a fresh page for first-load questions.
-export const SUITE_CASES = Object.freeze(['still', 'river-valley', 'mosaic', 'city-orbit', 'city-street']);
+export const SUITE_CASES = Object.freeze(['still', 'river-valley', 'roadside-shop', 'mosaic', 'city-orbit', 'city-street']);
 export const DEFAULT_SUITE = Object.freeze(['still', 'city-street', 'city-orbit']);
 
 export function parseSuite(value) {

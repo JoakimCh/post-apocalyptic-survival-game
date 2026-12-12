@@ -30,6 +30,14 @@ export const RIVER_VALLEY_FLIGHT = straightRoute({
   pitch: -0.18,
 });
 
+export const ROADSIDE_SHOP_FLIGHT = straightRoute({
+  name: 'Roadside shop approach v1',
+  from: Object.freeze({ x: 1768, z: 2271 }),
+  to: Object.freeze({ x: 2240, z: 2413 }),
+  altitude: 52,
+  pitch: -0.08,
+});
+
 // One lap around a city at a fixed radius, looking at its centre, then straight in. The
 // height follows the city's shelf, so the same route works on any seed.
 export const CITY_ORBIT = Object.freeze({ radius: 260, clearance: 32, pitch: -0.32, lapShare: 0.7 });
@@ -108,6 +116,7 @@ export function cityStreetRoute(city) {
 }
 
 export function flightRoute(choice, metadata) {
+  if (choice === 'roadside-shop') return ROADSIDE_SHOP_FLIGHT;
   if (choice === 'river-valley') return RIVER_VALLEY_FLIGHT;
   if (choice === 'city-orbit' && metadata.city) return cityOrbitRoute(metadata.city);
   if (choice === 'city-street' && metadata.city?.mains?.length) return cityStreetRoute(metadata.city);

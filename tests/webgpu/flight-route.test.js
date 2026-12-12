@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { roadsideStopAt, sitePoint } from '../../web-root/shared/roadside-sites.js';
 import { terrainAt } from '../../web-root/shared/terrain.js';
 import { createWorldDefinition } from '../../web-root/shared/world-definition.js';
 import { FLIGHT_REFERENCE_SEED, RIVER_VALLEY_FLIGHT, flightRoute } from '../../web-root/webgpu-version/flight-route.js';
@@ -92,4 +93,23 @@ test('the city street flight drives down the main streets at street level, past 
     assert.ok(looksAt(previous, pose) > 0.5, `looking within 60 degrees of where it goes at ${p.toFixed(2)}`);
     previous = pose;
   }
+});
+
+test('the roadside route starts beyond object range, passes the shop and clears the terrain', () => {
+  const seed = FLIGHT_REFERENCE_SEED;
+  const world = createWorldDefinition(seed);
+  const site = roadsideStopAt(0, 0, seed, world);
+  const building = site.buildings.find(entry => entry.type === 'fuel' && entry.modular);
+  const shop = sitePoint(site, building.along, building.depth);
+  const { from, to, altitude, sample } = flightRoute('roadside-shop');
+  const distance = (x, z) => Math.hypot(x - shop.x, z - shop.z);
+  assert.ok(distance(from.x, from.z) > 256);
+  assert.ok(distance(to.x, to.z) > 128);
+  let nearest = Infinity;
+  for (let step = 0; step <= 96; step++) {
+    const { x, z } = sample(step / 96);
+    nearest = Math.min(nearest, distance(x, z));
+    assert.ok(terrainAt(x, z, seed, world).height + 2 < altitude);
+  }
+  assert.ok(nearest < 25);
 });

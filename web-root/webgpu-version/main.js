@@ -53,6 +53,7 @@ const build = new URL(import.meta.url).searchParams.get('v') ?? 'local';
 $('build').textContent = build.replace(/^native-/, 'Build ');
 
 const showPanel = setupMenu(canvas);
+if (seed !== FLIGHT_REFERENCE_SEED) $('benchmarkRoute').querySelector('[value="roadside-shop"]').remove();
 const { options, clock, clockHour, showClock, restoreHour, writeOptions } = setupSettings(params, seed);
 
 const setError = message => {
@@ -303,7 +304,9 @@ $('share').addEventListener('click', async () => {
   }
 });
 
+const buildingsShown = params.get('buildings') !== '0' && params.get('shop') !== '0';
 const benchmarks = createBenchmarks({
+  buildingsShown,
   params, dialog, view, options, seed, build, riverSurface: ribbon ? riverMode : 'terrain-grid',
   preserveHorizonLowlands, profileGpu, resetMotion: streamFocus.reset,
   restoreCamera() { flightGround = null; },
@@ -325,7 +328,6 @@ try {
     worker.postMessage(seed);
   }
   // `buildings=0` (or the older `shop=0`) takes a baseline without roadside stops and towns.
-  const buildingsShown = params.get('buildings') !== '0' && params.get('shop') !== '0';
   // The world and railway plans (railway.js). `rail=0` leaves the railway out.
   $('hud').textContent = 'Planning the world…';
   const worldPlan = await loadWorldPlan(seed);

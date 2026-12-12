@@ -15,11 +15,11 @@ const $ = id => document.getElementById(id);
 
 // Capture state belongs to a single run. A late GPU completion must stay with
 // the run that submitted it, even after the next suite case starts.
-export function createBenchmarks({ params, dialog, view, options, seed, build, riverSurface,
+export function createBenchmarks({ params, dialog, view, options, seed, build, buildingsShown, riverSurface,
   preserveHorizonLowlands, profileGpu, resetMotion, restoreCamera }) {
   const profileFrames = params.get('profileFrames') === '1';
-  const cases = parseSuite(params.get('suite'));
-  let suite = cases && new BenchmarkSuite(cases);
+  const cases = parseSuite(params.get('suite'))?.filter(name => name !== 'roadside-shop' || seed === FLIGHT_REFERENCE_SEED);
+  let suite = cases?.length ? new BenchmarkSuite(cases) : null;
   let benchmark, metadata, lastMetrics, adapterMode;
 
   function begin(kind) {
@@ -29,7 +29,7 @@ export function createBenchmarks({ params, dialog, view, options, seed, build, r
     const previous = { ...view };
     const settings = {
       route: route?.name ?? 'Stationary view',
-      riverSurface,
+      buildingsShown, riverSurface,
       horizonLowlands: preserveHorizonLowlands,
       experiment: build.replace(/^native-/, 'native-webgpu-'), renderer: 'native-webgpu',
       adapter: adapterMode, seed, time: kind === 'flight' ? 12 : options.hour,
