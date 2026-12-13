@@ -1,6 +1,12 @@
 # Next work runs
 
-This is the starting point for a new chat about the game. Each run is a focused pass with a working result or a measured answer. Start with the first open run unless Joakim gives a different priority.
+**Before using any budget or threshold below, follow [Verify inherited limits](../AGENTS.md#verify-inherited-limits-before-acting-on-them).**
+
+Start with the [progress dashboard](progress.md) for current priorities and the exact resume point. This file preserves earlier engineering runs, measurement recipes and deferred checks. Their numbering is historical.
+
+## WebGPU gameplay
+
+[The Living Wasteland](living-wasteland.md) is the gameplay roadmap. Use the dashboard’s linked phase checklist and [priority queue](checklists/miscellaneous.md) for task order. Keep the original game intact. The numbered runs below track earlier engineering work separately.
 
 ## When you start a fresh chat
 
@@ -121,7 +127,7 @@ the deferred native-98 review.
 
 ## 15. Native 101 · Two-device multiplayer
 
-See the [independent exploration plan](multiplayer-plan.md) for the Nearby baseline measurements and the proposed Free Roam rollout.
+See the [independent exploration plan](multiplayer-plan.md) for the Nearby baseline measurements and the experimental Free Roam hardware checks.
 
 [Multiplayer preview](work-log/2026-12-12-13-14.md) follows the native-100
 touch fix. Verify real WebRTC and reload behavior on two devices before

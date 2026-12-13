@@ -55,6 +55,7 @@ export function createCarWorld(stream, seed, railway) {
         boxTime = seconds;
       }
     },
+    surfaceReady: (x, z) => cellAt(x - 8, z - 8) >= 0 && cellAt(x + 8, z + 8) >= 0,
     heightAt: height,
     ground(x, z) {
       const h = height(x, z);

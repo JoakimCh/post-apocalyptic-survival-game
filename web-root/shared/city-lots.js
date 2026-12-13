@@ -183,7 +183,8 @@ export function cityLots(world, city) {
         // A type at its limit gives way to the district's other types.
         const open = (village && district === 'industrial' ? [['house', 0.7], ['warehouse', 0.3]] : DISTRICT_TYPES[district](profile.size))
           .filter(([kind]) => (built[kind] ?? 0) < (TYPE_LIMITS[kind]?.[profile.size] ?? Infinity));
-        const type = open.length ? weighted(r(2), open) : 'house';
+        const church = world.generatedSettlements && profile.landmark === 'church' && !built.church;
+        const type = church ? 'church' : open.length ? weighted(r(2), open) : 'house';
         const spec = TYPES[type];
         const designs = POOL_QUOTA[type] ? (pool[type] ??= []) : null;
         const reuse = designs && designs.length >= POOL_QUOTA[type] ? designs[Math.floor(r(14) * designs.length)] : null;
@@ -234,9 +235,39 @@ export function cityLots(world, city) {
       }
     }
   }
+  if (world.generatedSettlements) assignUses(buildings, city, roll);
   const sites = groupSites(buildings, city.id);
   byCity.set(city, sites);
   return sites;
+}
+
+// Reuse central premises. Several services can share a roof in smaller settlements.
+function assignUses(buildings, city, roll) {
+  const { profile } = city;
+  if (!buildings.length) return;
+  const uses = [...profile.services];
+  if (profile.law === 'ruined station') uses.push('police');
+  const preferred = {
+    sheriff: ['shop', 'house'], police: ['works', 'warehouse', 'apartments'],
+    'town hall': ['school', 'church'], clinic: ['house', 'motel'],
+    'trading post': ['shop', 'diner'], 'water store': ['warehouse', 'works', 'fuel'],
+  };
+  for (const name of uses) {
+    const score = b => (b.uses?.length ?? 0) * 5 + (preferred[name].includes(b.type) ? 0 : 1) +
+      Math.hypot(b.x - city.x, b.z - city.z) / city.shelf.flat;
+    const host = buildings.reduce((best, b) => score(b) < score(best) ? b : best);
+    (host.uses ??= []).push(name);
+    host.sign = false;
+    host.modular.damaged = name === 'police';
+  }
+  buildings.forEach((b, i) => {
+    b.modular.clearEntry = true;
+    b.powered = profile.power > 0 && (roll(i, 124) < profile.power ||
+      (profile.settled === 'rebuilding' && !!b.uses));
+    b.occupied = profile.settled !== 'abandoned' && !b.uses?.includes('police') &&
+      (!!b.uses || roll(i, 125) < (profile.settled === 'rebuilding' ? 0.68 : 0.2));
+    if (b.occupied && profile.settled === 'rebuilding') b.modular.damaged = false;
+  });
 }
 
 // Levels the building on a pad over the ground, and gives it its storeys, style and condition.

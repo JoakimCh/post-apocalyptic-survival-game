@@ -182,7 +182,7 @@ export function roadsideStopsNearChunk(cx, cz, seed, region) {
 
 export function roadsideModularParts(building) {
   const { width, length, along, depth, y, foundation, modular } = building;
-  return createModularBuilding({ type: building.type, width, length, foundation, storeys: building.storeys,
+  return createModularBuilding({ type: building.type, uses: building.uses, width, length, foundation, storeys: building.storeys,
     seed: Math.floor(building.detail * 1e6), ...modular }).map(part => ({
     ...part, x: along - width / 2 + part.x, y: y + part.y, z: depth - length / 2 + part.z,
   }));

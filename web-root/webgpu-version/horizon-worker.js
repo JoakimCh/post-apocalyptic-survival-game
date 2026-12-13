@@ -1,7 +1,7 @@
 import './world-relief.js?v=native-107-photo';
 import { createHorizonGrid } from '../shared/horizon-grid.js?v=roadside-28';
 import { groundColor, heightAt, terrainAt } from '../shared/terrain.js?v=roadside-28';
-import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-28';
+import { createGeneratedWorld } from '../shared/world-definition.js?v=roadside-28';
 import { LOWLAND_LIFT_START, horizonSampleHeight, horizonOffsets, horizonIndices } from './horizon.js?v=native-107-photo';
 import { packUnitNormal } from './tiles.js?v=native-107-photo';
 
@@ -16,7 +16,7 @@ self.onmessage = ({ data: { left, top, seed, step, stride, distance, preserveLow
     previousDistance = distance;
     previousStep = step;
     previousStride = stride;
-    world ??= planned ?? createWorldDefinition(seed);
+    world ??= planned ?? createGeneratedWorld(seed);
     const reach = step * (distance >= 32000 ? 0.175 : 0.35);
     fill = createHorizonGrid(stride, (px, pz) => {
       // The long view already doubles inner resolution. Use actual heights there

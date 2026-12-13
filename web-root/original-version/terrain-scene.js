@@ -84,6 +84,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
   const stopChunks = new Set();
   const arrivals = [];
   const railBox = new THREE.BoxGeometry();
+  const sceneryMaterial = new THREE.MeshLambertMaterial();
   const railMaterial = new THREE.MeshLambertMaterial({ color: 0x8b8370 });
   const railTransform = new THREE.Object3D();
   railTransform.rotation.order = 'YXZ';
@@ -130,7 +131,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
   }
 
   function add(data) {
-    const { x: cx, z: cz, positions, horizon, coarse, coarseProps, coarseTrees, plants, wrecks, guardrails, stops, cityStreet } = data;
+    const { x: cx, z: cz, positions, horizon, coarse, coarseProps, coarseTrees, plants, wrecks, guardrails, stops, cityStreet, scenery } = data;
     const x = cx * CHUNK_SIZE;
     const z = cz * CHUNK_SIZE;
     const geometry = terrainGeometry(data);
@@ -145,7 +146,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     if (coarse) {
       chunk.batchSlot = coarseBatch.add(geometry, x, z, stream.queue.size);
       geometry.dispose();
-      if (stops.length || wrecks.length || guardrails.length || cityStreet) {
+      if (stops.length || wrecks.length || guardrails.length || cityStreet || scenery.length) {
         anchor = new THREE.Group();
         anchor.position.set(x, 0, z);
       }
@@ -160,6 +161,22 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
       chunk.cityStreet = createCityStreet(cityStreet, x, z, pavementLight, cityLamps);
       anchor.add(chunk.cityStreet.mesh);
       chunk.roadsideObstacles = galleryPropColliders(cityStreet);
+    }
+    if (scenery.length) {
+      const mesh = new THREE.InstancedMesh(railBox, sceneryMaterial, scenery.length);
+      const transform = new THREE.Object3D();
+      const tint = new THREE.Color();
+      scenery.forEach((part, i) => {
+        transform.position.set(part.x - x, part.y, part.z - z);
+        transform.scale.set(part.width, part.height, part.length);
+        transform.rotation.set(0, part.yaw, part.roll, 'YXZ');
+        transform.updateMatrix();
+        mesh.setMatrixAt(i, transform.matrix);
+        mesh.setColorAt(i, tint.setHex(part.color));
+      });
+      chunk.scenery = mesh;
+      anchor.add(mesh);
+      chunk.roadsideObstacles = [...(chunk.roadsideObstacles ?? []), ...scenery.filter(part => part.solid)];
     }
     if (stops.length) {
       stopChunks.add(chunk);
@@ -220,6 +237,7 @@ export function createTerrainScene({ seed, region, foreground, materials, vehicl
     roadsideChunks.delete(chunk);
     stopChunks.delete(chunk);
     detailedChunks.delete(chunk);
+    chunk.scenery?.dispose();
     chunk.railMesh?.dispose();
     chunk.cityStreet?.dispose();
     chunk.stopModels?.forEach(model => model.dispose());

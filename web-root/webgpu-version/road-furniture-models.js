@@ -1,3 +1,4 @@
+import { settlementWrecks } from './settlement-models.js?v=native-107-photo';
 import { CHUNK_SIZE, heightAt } from '../shared/terrain.js?v=roadside-28';
 import { guardrailsForChunk, railSpan, RAIL_HEIGHT, RAIL_WIDTH, WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-28';
 import { pushBlocker } from './collision.js?v=native-107-photo';
@@ -30,11 +31,11 @@ function chunksOf(tile, margin, take) {
 let chunkCache = new Map();
 let olderChunks = new Map();
 function chunkContent(cx, cz, seed, world) {
-  const key = `${seed}:${cx},${cz}`;
+  const key = `${seed}:${world?.generatedSettlements}:${cx},${cz}`;
   let content = chunkCache.get(key);
   if (content) return content;
   content = olderChunks.get(key)
-    ?? { wrecks: wrecksForChunk(cx, cz, seed, world), rails: guardrailsForChunk(cx, cz, seed, world) };
+    ?? { wrecks: [...wrecksForChunk(cx, cz, seed, world), ...settlementWrecks(world, cx, cz)], rails: guardrailsForChunk(cx, cz, seed, world) };
   chunkCache.set(key, content);
   if (chunkCache.size >= 1024) {
     olderChunks = chunkCache;
@@ -123,7 +124,7 @@ function wreckBoxes(out, wreck, y) {
 export function roadFurnitureProps(out, tile, seed, world, clear) {
   chunksOf(tile, 0, (cx, cz) => {
     for (const wreck of chunkContent(cx, cz, seed, world).wrecks) {
-      if (!inside(tile, wreck.x, wreck.z) || !clear(wreck.x, wreck.z)) continue;
+      if (!inside(tile, wreck.x, wreck.z) || (!wreck.city && !clear(wreck.x, wreck.z))) continue;
       wreckBoxes(out, wreck, heightAt(wreck.x, wreck.z, seed, world) - 0.04);
     }
     for (const rail of chunkContent(cx, cz, seed, world).rails) {
@@ -140,7 +141,7 @@ export function roadFurnitureProps(out, tile, seed, world, clear) {
 export function roadFurnitureBlockers(out, tile, seed, world, clear, reach) {
   chunksOf(tile, reach, (cx, cz) => {
     for (const wreck of chunkContent(cx, cz, seed, world).wrecks) {
-      if (!clear(wreck.x, wreck.z)) continue;
+      if ((!wreck.city && !clear(wreck.x, wreck.z))) continue;
       const { length, width, height } = WRECK_TYPES[wreck.style];
       pushBlocker(out, wreck.x, heightAt(wreck.x, wreck.z, seed, world) - 0.05, wreck.z, height * 0.81, width / 2, length / 2, nativeYaw(wreck.yaw));
     }

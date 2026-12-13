@@ -92,7 +92,7 @@ function sampleTerrain(x, z, seed, region, includeTraverse) {
   // and keep the ground flat across them. `street` is the nearest one, for the road shader.
   let street = null;
   for (const other of near) {
-    const hit = nearestStreet(other, x, z);
+    const hit = nearestStreet(other, x, z, region.generatedSettlements);
     if (hit && (!street || hit.distance < street.distance)) street = hit;
   }
   // The land rises away from the nearer valley. A plain minimum of the two distances folds along
@@ -597,7 +597,7 @@ function climbRamp(progress) {
 // beyond a highway-wide road the point lies, so wider and narrower streets share the road tests
 // (`roadDistance < ROAD_HALF_WIDTH` is on the pavement). `clearance` is the distance along the
 // street to the nearest junction, and `lined` whether it has a centre line.
-function nearestStreet(city, x, z) {
+function nearestStreet(city, x, z, generated) {
   if (!city) return null;
   let best = null;
   for (const street of city.streets) {
@@ -607,6 +607,11 @@ function nearestStreet(city, x, z) {
     let clearance = 1e3;
     for (const crossing of street.crossings) clearance = Math.min(clearance, Math.abs(hit.along - crossing.along) - crossing.half);
     best = { distance, along: hit.along, across: hit.across, half: street.width / 2, clearance, lined: street.lined };
+    if (generated) {
+      best.sidewalk = city.profile.mainStreet.sidewalks && street.kind !== 'spoke';
+      best.sand = city.profile.sand;
+      best.alongX = Math.abs(street.x1 - street.x0) > Math.abs(street.z1 - street.z0);
+    }
   }
   return best;
 }

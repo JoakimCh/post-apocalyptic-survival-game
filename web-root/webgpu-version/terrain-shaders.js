@@ -183,7 +183,7 @@ export const terrain = camera + terrainGrid + /* wgsl */ `
 }
 @vertex fn distantVertex(@location(0) coord: vec4u, instance: Tile) -> VertexOut {
   let g = groundVertex(coord, instance);
-  let base = g.base * bedLight(g) * cloudTransmission(g.world.xz);
+  let base = g.base * bedLight(g) * cloudTransmission(g.world.xz) + localLight(g.world);
   var out: VertexOut;
   out.position = project(g.world);
   out.color = mix(base * slopeLight(g.normal), view.horizon.rgb, distanceFog(length(g.world - view.eye.xyz)));
@@ -207,12 +207,13 @@ struct SurfaceOut {
   @location(6) slope: vec3f,
   @location(7) rockMacroUV: vec2f,
   @location(8) light: vec3f,
+  @location(9) paving: vec4f,
 }
 
 @vertex fn surfaceVertex(@location(0) coord: vec4u, instance: Tile) -> SurfaceOut {
   let g = groundVertex(coord, instance);
   let range = length(g.world - view.eye.xyz);
-  let light = slopeLight(g.normal) * bedLight(g) * cloudTransmission(g.world.xz);
+  let light = slopeLight(g.normal) * bedLight(g) * cloudTransmission(g.world.xz) + localLight(g.world);
   let fog = distanceFog(range);
   var out: SurfaceOut;
   out.position = project(g.world);
@@ -254,8 +255,13 @@ struct SurfaceOut {
   out.ground = pigment;
   out.routes = vec4f(bitcast<f32>(data.x), bitcast<f32>(data.y),
     f32(flags & 1u), f32((flags >> 1u) & 1u));
+  let width = (data.z >> 12u) & 255u;
+  let category = width & 3u;
+  let halfWidth = select(f32(width) / 16.0, select(select(3.5, 4.2, category == 1u), 7.0, category == 2u), width >= 128u);
+  out.paving = select(vec4f(0.0), vec4f(f32((width >> 2u) & 1u), f32((width >> 3u) & 1u),
+    f32((width >> 4u) & 1u), f32((width >> 5u) & 3u) / 3.0), width >= 128u);
   out.street = vec4f((f32(data.z & 4095u) - 2048.0) / 64.0,
-    f32((data.z >> 12u) & 255u) / 16.0, f32((flags >> 2u) & 1u), f32(data.z >> 23u) / 16.0);
+    halfWidth, f32((flags >> 2u) & 1u), f32(data.z >> 23u) / 16.0);
   return out;
 }
 
@@ -403,11 +409,12 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
   let edges = select(vec2f(10000.0), abs(offset), in.routes.zw > vec2f(0.5));
   let northSouth = edges.x < edges.y;
   let highwayCross = select(offset.y, offset.x, northSouth);
-  let along = select(in.routes.x, in.routes.y, northSouth);
+  let highwayAlong = select(in.routes.x, in.routes.y, northSouth);
   // The street offset jumps between streets and past street ends; the segment distance (w) does
   // not, so the larger of the two keeps interpolation from painting a seam (surface-data.js).
   let streetCross = select(-1.0, 1.0, in.street.x >= 0.0) * max(abs(in.street.x), in.street.w);
   let city = in.street.z > 0.65 && abs(streetCross) < min(edges.x, edges.y);
+  let along = select(highwayAlong, select(in.world.z, in.world.x, in.paving.z > 0.5), city);
   let cross = select(highwayCross, streetCross, city);
   let roadHalf = select(4.2, in.street.y, city);
   let pixelHalf = max(0.045, fwidth(abs(cross)) * 0.5);
@@ -448,13 +455,14 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
     tone *= 1.0 + (grit - 0.50) * (1.18 + 0.58 * stone) * textureFade;
   }
 
+  let lit = in.light + travelLight(in.world);
   let fog = in.lighting.w;
   let groundStrength = max(cleanShoulder, 1.0 - smoothstep(590.0, max(780.0, groundTextureRange), range));
-  let groundColor = mix(baked, mix(tone * in.light, view.horizon.rgb, fog), groundStrength);
+  let groundColor = mix(baked, mix(tone * lit, view.horizon.rgb, fog), groundStrength);
   if (!nearRoad) { return displayColor(groundColor); }
 
   let roadStrength = 1.0 - smoothstep(roadRange * 0.77, roadRange, range);
-  let junction = smoothstep(8.0, 13.0, max(abs(offset.x), abs(offset.y)));
+  let junction = select(smoothstep(8.0, 13.0, max(abs(offset.x), abs(offset.y))), smoothstep(0.45, 0.98, in.paving.x), city);
   let phase = fract(along / 9.5);
   let dash = smoothstep(0.14, 0.19, phase) * (1.0 - smoothstep(0.52, 0.57, phase));
   // Keep a thin edge and center stripe at flight altitude without chasing individual subpixels.
@@ -462,11 +470,10 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
   let edgeDistance = abs(cross) - (roadHalf - 0.31);
   let distantEdge = stripCoverage(edgeDistance, 0.16, pixelHalf) * distantPaint;
   let distantDash = mix(dash, 0.38, smoothstep(2.0, 10.0, alongPixel));
-  let distantStripe = stripCoverage(cross, 0.17, pixelHalf) * distantDash * distantPaint
-    * select(1.0, 0.0, city);
+  let distantStripe = stripCoverage(cross, 0.17, pixelHalf) * distantDash * distantPaint;
   let distantAsphalt = mix(mix(vec3f(0.077, 0.074, 0.071), vec3f(0.49, 0.46, 0.36), distantEdge),
     vec3f(0.74, 0.51, 0.13), distantStripe);
-  let roadColor = mix(distantAsphalt * in.light, view.horizon.rgb, fog);
+  let roadColor = mix(distantAsphalt * lit, view.horizon.rgb, fog);
   let distant = mix(groundColor, roadColor, stripCoverage(cross, roadHalf, pixelHalf) * roadStrength);
   if (range >= 480.0) { return displayColor(distant); }
   {
@@ -483,8 +490,7 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
     let asphalt = vec3f(0.092, 0.089, 0.078) * (0.82 + roadGrain.g * 0.25 + wear * 0.25 + 0.18 * wheel);
     let paintFade = 1.0 - smoothstep(95.0, 540.0, range);
     let wornPaint = smoothstep(0.32, 0.60, roadGrain.r);
-    let stripe = line(cross, 0.105, roadAA) * dash * junction * paintFade * wornPaint
-      * select(1.0, 0.0, city);
+    let stripe = line(cross, 0.105, roadAA) * dash * junction * paintFade * wornPaint;
     let edge = line(abs(cross) - (roadHalf - 0.31), 0.075, roadAA) * junction
       * paintFade * (0.57 + 0.43 * wornPaint);
     let markings = mix(mix(asphalt, vec3f(0.49, 0.46, 0.36), edge), vec3f(0.74, 0.51, 0.13), stripe);
@@ -493,9 +499,17 @@ fn stripCoverage(offset: f32, halfWidth: f32, pixelHalf: f32) -> f32 {
       surfaceColor = agedRoad(markings, tone, in.world.xz, along, cross, roadHalf, city, range, pixelHalf, roadGrain.r, wheel);
     }
     tone *= 1.0 - 0.11 * shoulder;
-    tone = mix(tone, surfaceColor, pavement);
+    if (city) {
+      let seam = smoothstep(0.01, 0.042, abs(fract(along / 1.65) - 0.5));
+      let slab = vec3f(0.28,0.247,0.204) * (0.56 + 0.23 * seam + roadGrain.g * 0.36);
+      let walk = line(cross, roadHalf + 1.78, roadAA) * smoothstep(0.35,0.92,in.paving.y);
+      let drift = in.paving.w * smoothstep(roadHalf - 2.2, roadHalf + 1.6, abs(cross) + roadGrain.b + sin(along * 0.31));
+      tone = mix(tone, mix(mix(tone, slab, walk), surfaceColor, pavement), 1.0 - drift);
+    } else {
+      tone = mix(tone, surfaceColor, pavement);
+    }
   }
-  let detailed = mix(tone * in.light, view.horizon.rgb, fog);
+  let detailed = mix(tone * lit, view.horizon.rgb, fog);
   return displayColor(mix(detailed, distant, smoothstep(300.0, 480.0, range)));
 }
 `;

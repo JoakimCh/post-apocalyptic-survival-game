@@ -1,3 +1,5 @@
+import { MAX_PLAYERS } from './traveler-profile.js?v=native-107-photo';
+import { LOCAL_LIGHTS } from './settlement-light.js?v=native-107-photo';
 import { MAX_OPEN } from './building-interiors.js?v=native-107-photo';
 import { ATLAS_COLUMNS, STRIDE } from './tiles.js?v=native-107-photo';
 
@@ -27,10 +29,65 @@ struct View {
   groundLight: vec4f,
   // Centres of the open buildings, two per vec4; unused slots lie far away.
   open: array<vec4f, ${MAX_OPEN / 2}>,
+  lamps: array<vec4f, ${LOCAL_LIGHTS}>,
+  travel: array<vec4f, ${MAX_PLAYERS * 4}>,
 }
 @group(0) @binding(0) var<uniform> view: View;
 @group(0) @binding(1) var cloudGrid: texture_2d<f32>;
 @group(0) @binding(2) var cloudSampler: sampler;
+// Evaluate cones at the shaded point so even a large wall can catch a
+// narrow beam when all four corners are outside it.
+fn traveler(world: vec3f, slot: u32) -> vec3f {
+  let source = view.travel[slot];
+  if (source.w == 0.0) { return vec3f(0.0); }
+  let delta = world - source.xyz;
+  if (dot(delta, delta) > source.w * source.w) { return vec3f(0.0); }
+  if (all(view.travel[slot + 1u].xyz == vec3f(0.0))) {
+    let radius = length(delta);
+    let fade = 1.0 - smoothstep(1.0, source.w, radius);
+    return vec3f(2.35, 1.32, 0.51) * fade / (1.0 + radius * radius * 0.13);
+  }
+  let car = view.travel[slot + 2u].w > 0.0;
+  var intensity = 0.0;
+  for (var i = 0u; i < 4u; i += 2u) {
+    let lamp = view.travel[slot + i];
+    if (lamp.w == 0.0) { break; }
+    let ray = view.travel[slot + i + 1u];
+    let d = world - lamp.xyz;
+    let range = max(0.001, length(d));
+    let axis = dot(d, ray.xyz) / range;
+    let core = smoothstep(select(0.953, 0.938, car), 0.996, axis);
+    let spill = smoothstep(0.72, 0.97, axis) * (1.0 - smoothstep(1.0, 12.0, range));
+    let falloff = 1.0 - smoothstep(0.06, 1.0, range / lamp.w);
+    intensity += ray.w * (core + 0.20 * spill) * falloff * falloff;
+  }
+  return select(vec3f(2.65, 2.78, 2.9), vec3f(1.47, 1.26, 0.91), car) * intensity;
+}
+fn travelLightOn(world: vec3f, normal: vec3f) -> vec3f {
+  var value = vec3f(0.0);
+  for (var slot = 0u; slot < ${MAX_PLAYERS * 4}u; slot += 4u) {
+    let source = view.travel[slot];
+    if (source.w == 0.0) { break; }
+    let toLamp = source.xyz - world;
+    let facing = dot(normal, toLamp) * inverseSqrt(max(0.001, dot(toLamp, toLamp)));
+    let scale = select(1.0, 0.085 + 0.85 * max(0.0, facing), any(normal != vec3f(0.0)));
+    value += traveler(world, slot) * scale;
+  }
+  return value;
+}
+fn travelLight(world: vec3f) -> vec3f { return travelLightOn(world, vec3f(0.0)); }
+fn localLight(world: vec3f) -> vec3f {
+  if (view.lamps[0].w <= 0.0) { return vec3f(0.0); }
+  var weight = 0.0;
+  for (var i = 0u; i < ${LOCAL_LIGHTS}u; i++) {
+    let lamp = view.lamps[i];
+    if (lamp.w <= 0.0) { break; }
+    let d = world - lamp.xyz;
+    let fade = max(0.0, 1.0 - dot(d,d) / (lamp.w * lamp.w));
+    weight += fade * fade;
+  }
+  return vec3f(1.45, 0.82, 0.39) * weight * view.skyZenith.w;
+}
 fn valueNoise(p: vec2f) -> f32 {
   let f = fract(p);
   let coord = floor(p) + f * f * (3.0 - 2.0 * f) + 0.5;
@@ -68,7 +125,8 @@ fn distanceFog(range: f32) -> f32 {
   return 1.0 - exp(-max(range - 250.0, 0.0) * density);
 }
 fn shade(base: vec3f, normal: vec3f, world: vec3f) -> vec3f {
-  return mix(base * illumination(normal), view.horizon.rgb, distanceFog(length(world - view.eye.xyz)));
+  let light = illumination(normal) + travelLightOn(world, normal);
+  return mix(base * light, view.horizon.rgb, distanceFog(length(world - view.eye.xyz)));
 }
 fn displayColor(linear: vec3f) -> vec4f {
   return vec4f(sqrt(max(linear, vec3f(0.0))), 1.0);

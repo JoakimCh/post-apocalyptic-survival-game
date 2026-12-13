@@ -1,6 +1,17 @@
 # City plan
 
+[The Living Wasteland](living-wasteland.md) · WebGPU design · [Jump to Living settlements](#living-settlements)
+
 This plan replaces the fixed building gallery with generated cities that differ in size, layout and character, and whose streets join the highways.
+
+## WebGPU implementation
+
+WebGPU calls `createGeneratedWorld(seed)` for every plan, including the one sent to the map and workers. Its first city uses the same street and lot rules as the other cities. The original build still uses the gallery. The implementation notes below about the gallery, Three.js and BatchedMesh describe that build.
+
+- `shared/city-lots.js` assigns services, occupation and electricity to individual buildings. `shared/modular-building.js` adapts their ground floors while keeping the upstairs rooms. These are places to enter and explore. NPC services and an economy remain separate gameplay work.
+- `webgpu-version/settlement-models.js` places structures on clear terrain, reserves churches through the lot generator, dresses yards and streets and locates wrecks. The same wreck list supplies drawing, collision and searches. Freight depots have a derelict siding independent of the working railway.
+- The terrain shader reads crossing clearance, sidewalks and drifting sand from the road data. Emissive fittings follow the day cycle. `settlement-light.js` chooses nearby lights for local illumination.
+- To inspect seed 20261201, visit Copperwell near (-519, -599) for a grid city or Silver Creek near (-4581, 16141) for an adobe junction town with a water tower and repurposed buildings.
 
 ## Where settlements sit
 
@@ -83,9 +94,29 @@ In abandoned cities, `law` can instead give a pre-collapse police station: a lar
 
    **Adobe villages.** About three in five hamlets and one in ten towns, where adobe leads the profile's styles, build every building in adobe: earth-plaster walls in ochre, rose, pale clay or whitewash, flat roofs behind a thick parapet, roof beams through the walls, chimneys and water barrels on the roofs, and at most two storeys. Their church has a mission bell wall over the door instead of a tower, and they have no factories. Cities are never adobe; elsewhere adobe's share of the style builds in concrete.
 
-   Houses, shops, churches, diners and motels can be timber (painted boards); the rest are brick or concrete. The landmarks in the table are still to come.
+   Houses, shops, churches, diners and motels can be timber (painted boards); the rest are brick or concrete. The original build still lacks the landmarks in the table.
 6. **Distance and performance.** Each settlement draws from a pool of up to 48 shared designs, in one `BatchedMesh` per material with far boxes per building beyond 240 m. [Building performance](building-performance.md) has the benchmark, its results on a desktop, a phone and a tablet, and ideas still unmeasured: hidden faces, a middle level of detail.
 
 ## Open questions
 
-- What happens inside a sheriff's post depends on how the player meets other survivors. That design is still open in `survivor-simulation.md`.
+- The [reputation guide](reputation-and-law.md) describes civic duties. Which local customs distinguish individual offices remains open.
+
+## Living settlements
+
+**Implemented.** Settlement profiles already vary architecture, condition, law, service assignments and occupancy. Some homes now have [working farms](survivor-simulation.md). A generated business is still a physical location awaiting staff and trade.
+
+**Agreed direction.** Preserve lonely roads and ruined districts while giving each state a functioning, reachable community at world creation. Generate all settlements. An adobe village can farm, trade and operate an inn without needing its own bespoke layout.
+
+## Proposed population and development
+
+A check of seeds 20261201 through 20261220 found 41 of 100 states without a rebuilding settlement, including 13 with only abandoned settlements. Check actual services after lot generation. For each underserved state use the best connected existing site with usable ground, breaking ties by stable ID. Replan its occupation and service assignments, then validate again. Try the next candidate if required. Ensure road access, staffed food, water, trade, lodging, fuel and a feasible link to another market. Share premises in small places. A reachable roadside stop can supply a missing service. Keep the guarantee a starting condition so later events can change the region.
+
+Distinguish settlement condition (abandoned, squatters, rebuilding) from livelihoods (farming, mining, industry, oil, trading) and control (independent, civic, faction). Include independent homesteads, temporary camps and [underground societies](underground-locations.md). Use real homes and beds for households before assigning jobs. An empty building can be genuinely vacant.
+
+Maintain population, housing, employment, food and clean water reserves, fuel, power, medicine, wealth, transport links, infrastructure, morale, preparedness, neighbors, incidents and [standing per player](reputation-and-law.md). Derive totals from households and stores. Avoid a second spendable copy of local goods.
+
+A water project consumes parts and labor. Once completed it supplies more farms. Surplus supports a market and incoming workers occupy vacant homes. Reverse the process over prolonged shortages, with reduced hours, darkened streets, departures and abandoned homes. Allow recovery through repairs, migration and reoccupation. A sheriff's post can coordinate reports and restitution.
+
+**Checks.** Across seeds inspect usable doors, travel costs, service staffing and housing. Simulate a week of scarcity and a week of recovery. Verify changes in opening hours, lighting, local work and occupied homes. Compare quiet regions with active ones.
+
+**Later.** Property ownership, festivals, market calendars and community-led expansion.

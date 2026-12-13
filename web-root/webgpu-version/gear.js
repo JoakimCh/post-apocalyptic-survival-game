@@ -1,3 +1,4 @@
+import { settlementWrecks } from './settlement-models.js?v=native-107-photo';
 import { CHUNK_SIZE } from '../shared/terrain.js?v=roadside-28';
 import { WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-28';
 import { furnitureClear } from '../shared/furniture-clearance.js?v=roadside-28';
@@ -22,6 +23,7 @@ export function createGear({ seed, world, dialog, state, onOpenChange = () => {}
     let list = chunks.get(key);
     if (!list) {
       list = wrecksForChunk(cx, cz, seed, world).filter(wreck => furnitureClear(wreck.x, wreck.z, seed, world));
+      list.push(...settlementWrecks(world, cx, cz));
       if (chunks.size > 64) chunks.clear();
       chunks.set(key, list);
     }
@@ -79,6 +81,7 @@ export function createGear({ seed, world, dialog, state, onOpenChange = () => {}
   }
   return {
     inventory,
+    save: () => saveInventory(seed, inventory),
     context,
     get open() { return dialog.open; },
     get near() { return near; },

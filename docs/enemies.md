@@ -1,5 +1,28 @@
 # Enemies
 
+[The Living Wasteland](living-wasteland.md) · WebGPU design
+
+**Implemented.** WebGPU already has feral dogs, wildlife and scavenging birds. The following ecology proposals extend those systems underground. Older source names below belong to the original game.
+
+**Agreed direction.** Use original creatures with recognizable habitats and daily rhythms. Let a traveler encounter quiet stretches, living colonies and places where only traces remain.
+
+## Proposed ecology
+
+| Habitat | Inhabitants | Signs and consequences |
+|---|---|---|
+| Grain stores and abandoned stations | Giant rats | Spoiled sacks and a kitchen asking for fresh grain |
+| Dry caves and shafts | Pale cliff-clinging scavengers | Droppings, unfamiliar sounds and disturbed salvage |
+| Underground water | Mutated amphibious creatures | Ripples, abandoned equipment and reports from miners |
+| Isolated chambers | Rare large territorial monsters | Missing expeditions and local stories |
+
+Choose habitats from water, space, food and connections in the [underground plan](underground-locations.md). Track local populations and recent disturbances. Use schedules to place active creatures near the visitor. A return trip should reflect an earlier encounter. Avoid repopulating a cleared chamber on tile reload. Civilian activity and livestock can affect what survives nearby.
+
+**Checks.** Compare several visits, crossing a level boundary, saving during exploration and two travelers sharing a cave. Check accessible exits, empty spaces, distinct habitats and persistent losses. Tie creature-related [jobs](jobs-and-stories.md) to real changes in the area.
+
+**Later.** Livestock, migration, seasonal population changes and more varied original species.
+
+## Earlier creature implementation notes
+
 ## Feral dogs
 
 The first enemies, and not part of any mission: packs of feral dogs live out in the open desert.

@@ -1,5 +1,7 @@
 # Procedural world
 
+For current WebGPU gameplay see [The Living Wasteland](living-wasteland.md) and [generated settlements](city-plan.md). The fixed gallery and historical milestone descriptions below refer to the original build. WebGPU generates the first settlement like other settlements.
+
 ## Agreed scope
 Generate an explorable open landscape, mountains, roads, buildings, settlements or cities, caves and textures procedurally. The first milestone is a freely navigable 3D world with a flying camera and prototype driving. Sparse vegetation, survivor farms and eventual creatures belong to the world vision.
 

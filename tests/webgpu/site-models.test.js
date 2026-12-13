@@ -119,7 +119,7 @@ test('an open fuel stop can be entered through its door, and its walls and floor
   const tile = blockersFor(owner(outside.x, outside.z, 64)).concat(blockersFor(owner(center.x, center.z, 64)));
   const { props, blockers } = buildingInterior(entry);
   for (const record of records(props)) {
-    assert.equal(surface(record), SURFACE.BOX);
+    assert.ok([SURFACE.BOX, SURFACE.GLASS, SURFACE.FURNITURE].includes(surface(record)));
     assert.ok((record[8] >>> 6) > 0);
     for (const word of [record[8], record[10]]) assert.equal(Math.fround(word), word);
   }
@@ -131,7 +131,7 @@ test('an open fuel stop can be entered through its door, and its walls and floor
   assert.ok(Math.abs(supportBelow(blockers, inside.x, inside.z, fuel.y + 0.4) - fuel.y) < 0.01, 'the floor is under your feet');
   assert.ok(props.length / RECORD_WORDS > 100 && props.every(Number.isFinite));
   const glass = paletteColor(0x313b3e);
-  assert.ok(!records(props).some(record => record[7] === glass), 'windows can be seen through');
+  assert.ok(records(props).some(record => record[7] === glass && surface(record) === SURFACE.GLASS), 'window panes use the see-through shader');
 });
 
 test('a building opens close by and stays open until the camera is well away', () => {

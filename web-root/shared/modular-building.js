@@ -36,7 +36,7 @@ buildingFinishes.adobe = {
 export const ADOBE_STOREYS = 2;
 // Shared by every style: dusty window glass, weathered boards, and rooftop metal.
 for (const finishes of Object.values(buildingFinishes)) {
-  Object.assign(finishes, { glass: 0x313b3e, board: 0x7a6248, metal: 0x76736b, sill: 0x8d8779 });
+  Object.assign(finishes, { glass: 0x313b3e, board: 0x7a6248, metal: 0x76736b, sill: 0x8d8779, linen: 0xe7d8ba, canvas: 0x548077 });
 }
 
 // The town types (step 5 of docs/city-plan.md). Each sets its windows (`window` on the sides and
@@ -61,7 +61,7 @@ export function modularStoreyHeights(type, storeys = 2) {
 }
 
 // `seed` varies the window fills and rooftop clutter between buildings.
-export function createModularBuilding({ type = 'fuel', width, length, door, damaged, approachY, foundation, storeys, seed = 0, style }) {
+export function createModularBuilding({ type = 'fuel', width, length, door, damaged, approachY, foundation, storeys, seed = 0, style, clearEntry = false, uses }) {
   const roll = (a, b = 0) => randomAt(Math.round(a * 7), Math.round(b * 13), seed ^ 0x51c3);
   const town = TOWN_TYPES[type];
   // Adobe keeps flat roofs behind a plain parapet, with beams through the walls, and a church
@@ -494,7 +494,8 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
       const left = Math.max(0.4, doorCenter - 2.6 - roll(width, 33) * 1.5);
       const right = Math.min(width - 0.4, doorCenter + 2.4 + roll(width, 35) * 1.5);
       const reach = 2.3;
-      for (const x of [left + 0.1, (left + right) / 2, right - 0.1]) add(x, 1.25, -reach, 0.16, 2.5, 0.16, 'board');
+      const posts = clearEntry ? [left + 0.1, right - 0.1] : [left + 0.1, (left + right) / 2, right - 0.1];
+      for (const x of posts) add(x, 1.25, -reach, 0.16, 2.5, 0.16, 'board');
       add((left + right) / 2, 2.55, -reach, right - left + 0.3, 0.16, 0.16, 'board', { solid: false });
       for (let z = -reach + 0.25; z < -0.2; z += 0.55) add((left + right) / 2, 2.67, z, right - left + 0.4, 0.07, 0.07, 'trim', { solid: false });
       for (let x = left - 0.1; x < right + 0.1; x += 0.16) {
@@ -599,7 +600,10 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
     deck(doorCenter - 0.89, z0, doorCenter + 0.89, z1, y, 'foundation', y - approachY + 0.25);
   }
 
+  // Reuse the upstairs rooms, replacing only the old ground-floor fittings.
+  if (uses?.length) furnishServices(uses, width, length, doorCenter, add);
   function furnishing(x, floor, z, w, h, d, finish = 'furniture') {
+    if (uses?.length && floor < STOREY_HEIGHT) return;
     add(x, floor + h / 2, z, w, h, d, finish, { interior: true });
   }
   if (type === 'diner') {
@@ -646,6 +650,7 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
   } else if (type === 'motel' || type === 'apartments') {
     const roomDepth = type === 'motel' ? 4 : 6;
     for (const floor of [0, ...upperFloors]) {
+      if (uses?.length && floor === 0) continue;
       for (const x of [6, 11, 16, width - 1]) {
         add(x, floor + 1.23, length - roomDepth / 2, 0.12, 2.46, roomDepth, 'accent', { interior: true });
       }
@@ -665,4 +670,81 @@ export function createModularBuilding({ type = 'fuel', width, length, door, dama
     }
   }
   return parts;
+}
+
+// Service bays occupy the far wall. The door aisle and the stairs along the
+// left wall stay clear, even in a house converted for several uses.
+function furnishServices(uses, width, length, door, add) {
+  const piece = (x, y, z, w, h, d, finish = 'furniture') =>
+    add(x, y + h / 2, z, w, h, d, finish, { interior: true });
+  const span = (width - 1) / uses.length;
+  for (const [i, use] of uses.entries()) {
+    const left = 0.5 + i * span;
+    const mid = left + span / 2;
+    const back = length - 0.5;
+    if (i) piece(left, 0, back - 1.5, 0.09, 2.4, 3, 'accent');
+    if (use === 'sheriff' || use === 'police') {
+      const cells = Math.min(3, Math.max(1, Math.floor(span / 4)));
+      const bay = Math.min(3.4, span / cells);
+      for (let j = 0; j < cells; j++) {
+        const x = left + j * bay;
+        piece(x, 0, back - 1.45, 0.1, 2.5, 2.9, 'wall');
+        piece(x + 0.58, 0, back - 1.33, 0.83, 0.44, 2, 'board');
+        for (let u = 0.12; u < bay - 1.05; u += 0.16) piece(x + u, 0, back - 2.9, 0.045, 2.5, 0.05, 'metal');
+        for (const y of [0.16, 1.1, 2.31]) piece(x + (bay - 1) / 2, y, back - 2.9, bay - 1, 0.07, 0.07, 'metal');
+      }
+      piece(left + cells * bay, 0, back - 1.45, 0.1, 2.5, 2.9, 'wall');
+    } else if (use === 'clinic') {
+      for (let x = left + 1; x < left + span - 0.6; x += 2.8) {
+        for (const z of [back - 2.32, back - 0.38]) {
+          for (const side of [-0.46, 0.46]) {
+            piece(x + side, 0, z, 0.11, 0.11, 0.12, 'trim');
+            piece(x + side, 0.08, z, 0.052, 0.94, 0.052, 'metal');
+          }
+          piece(x, 0.98, z, 0.96, 0.055, 0.055, 'metal');
+          piece(x, 0.76, z, 0.94, 0.052, 0.045, 'metal');
+        }
+        piece(x, 0.5, back - 1.35, 1.04, 0.07, 2.1, 'metal');
+        piece(x, 0.57, back - 1.35, 1.02, 0.17, 1.84, 'linen');
+        piece(x, 0.74, back - 0.64, 0.73, 0.12, 0.4, 'linen');
+        piece(x, 0.74, back - 1.64, 1.05, 0.045, 1.13, 'canvas');
+        for (const side of [-0.52, 0.52]) piece(x + side, 0.39, back - 1.64, 0.04, 0.38, 1.13, 'canvas');
+        if (x + 2.8 < left + span - 0.6) {
+          piece(x + 1.4, 2.38, back - 1.3, 0.05, 0.06, 2.58, 'metal');
+          for (const z of [back - 2.5, back - 0.2]) piece(x + 1.4, 2.4, z, 0.045, 0.4, 0.045, 'metal');
+          for (let fold = 0; fold < 9; fold++) {
+            const offset = fold % 2 ? 0.04 : -0.04;
+            piece(x + 1.4 + offset, 0.33, back - 0.19 - fold * 0.16, 0.1, 2.05, 0.17, 'canvas');
+          }
+        }
+      }
+    } else if (use === 'town hall') {
+      piece(mid, 0, back - 0.72, Math.min(4, span - 0.35), 0.94, 0.8, 'board');
+      for (let z = back - 3; z > 3.5; z -= 1.45) {
+        for (const x of [door - 2.4, door + 2.4]) {
+          if (x - 1.2 < (z < 7 ? 3.3 : left) || x + 1.2 > left + span) continue;
+          piece(x, 0, z, 2.4, 0.46, 0.51);
+          piece(x, 0.46, z - 0.22, 2.4, 0.43, 0.08, 'board');
+        }
+      }
+    } else if (use === 'water store') {
+      for (let x = left + 0.85; x < left + span - 0.7; x += 1.7) {
+        piece(x, 0, back - 0.85, 1.32, 1.45, 1.32, 'sill');
+        for (const y of [0.14, 0.72, 1.34]) piece(x, y, back - 0.85, 1.38, 0.07, 1.38, 'metal');
+        piece(x, 0.32, back - 1.62, 0.08, 0.08, 0.25, 'metal');
+      }
+    } else if (use === 'trading post') {
+      for (let x = left + 0.95; x < left + span - 0.85; x += 2) {
+        for (const side of [-0.86, 0.86]) piece(x + side, 0, back - 0.45, 0.08, 2.18, 0.62, 'metal');
+        for (const y of [0.15, 0.75, 1.35, 1.95]) {
+          piece(x, y, back - 0.45, 1.76, 0.06, 0.58, 'board');
+          if (y < 1.9) piece(x - 0.28, y + 0.06, back - 0.45, 0.82, 0.35, 0.44, 'trim');
+        }
+      }
+    }
+  }
+  if (!uses.includes('town hall')) {
+    piece(width - 1.8, 0, 3.45, 2.2, 0.84, 0.7);
+    piece(width - 1.8, 0.84, 3.45, 2.36, 0.07, 0.8, 'trim');
+  }
 }

@@ -1,0 +1,21 @@
+# Miscellaneous priorities
+
+[Dashboard](../progress.md) · [Ideas](backlog.md) · [Issues](known-issues.md)
+
+Add requested interruptions here in priority order. The first actionable row takes precedence over the main plan. Keep the main task's status and continuation note in its phase file. Use a permanent M number and move closed rows to the history below with evidence. Link to existing tasks instead of duplicating their acceptance criteria.
+
+## Queue
+
+## Completed requests
+
+Historical numbers group previous requests by outcome. Hardware follow-ups have separate entries in [known issues](known-issues.md).
+
+- [x] ✅ **M001** Scatter ruins, roadside finds, vegetation and street debris. [Street work](../work-log/2026-12-12-23-32.md) · [Highway tests](../../tests/webgpu/highway-scenery.test.js)
+- [x] ✅ **M002** Refine building styles and bring generated settlement services to WebGPU. [Architecture](../work-log/2026-12-12-23-46.md) · [Settlement review](../work-log/2026-12-13-00-11.md)
+- [x] ✅ **M003** Require every agent to verify inherited limits. [Guidance](../../AGENTS.md) · [Decision](../work-log/2026-12-12-23-48.md)
+- [x] ✅ **M004** Cover automatic vehicle lights and personal light charge in automated tests. [Results](../work-log/2026-12-13-09-17.md)
+- [x] ✅ **M005** Separate body and camera heading in simulated multiplayer movement. [Regression](../work-log/2026-12-13-09-21.md)
+- [x] ✅ **M006** Preserve idle orbit and dog position, reset on movement or gas, and simulate split exploration. [Tests](../../tests/webgpu/free-roam.test.js) · [Results](../work-log/2026-12-13-09-38.md)
+- [x] ✅ **M007** Add reusable furniture, wear variants, detail settings and shared placement. [Design](../webgpu-furniture.md) · [Results](../work-log/2026-12-13-10-00.md)
+- [x] ✅ **M008** Give travelers configurable appearance and farmers scheduled routines. [Verified scope](../work-log/2026-12-13-14-51.md)
+- [x] ✅ **M009** Add the priority queue, phase checklists and automatic handoff. [Tracker tests](../../tests/progress.test.js) · [Work log](../work-log/2026-12-13-16-20.md)

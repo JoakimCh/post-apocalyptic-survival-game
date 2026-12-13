@@ -29,7 +29,11 @@
         <div>
           <fieldset class="card" id="appearance">
             <legend>On the road</legend>
-            <label>Character <select id="party-character"><option>Scout</option><option>Mechanic</option><option>Ranger</option></select></label>
+            <label>Outfit <select id="party-character"><option>Scout</option><option>Mechanic</option><option>Ranger</option></select></label>
+            <label>Build <select id="party-build"><option>Regular</option><option>Lean</option><option>Broad</option></select></label>
+            <label>Skin <select id="party-skin"><option>Original</option><option>Light</option><option>Tan</option><option>Brown</option><option>Deep</option></select></label>
+            <label>Hair <select id="party-hair"><option>Original</option><option>Crop</option><option>Braid</option><option>Silver</option><option>Shaved</option></select></label>
+            <label>Headwear <select id="party-hat"><option>Original</option><option>None</option><option>Watch cap</option><option>Dust hat</option><option>Field hat</option></select></label>
             <label>Car <select id="party-paint"><option>Black fastback</option><option>Rust racer</option><option>Olive hauler</option></select></label>
             <label>Dog <select id="party-coat"><option>Shepherd</option><option>Silver</option><option>Honey</option></select></label>
             <p id="look-note" class="card-note">Saved for solo and multiplayer. Drag to rotate.</p>
@@ -43,10 +47,11 @@
             <legend>Your traveler</legend>
             <label>Nickname <input id="party-name" maxlength="20" placeholder="Traveler" autocomplete="off"></label>
             <button id="edit-traveler">Customize traveler</button>
-            <p class="card-note">Each traveler has a dog and a car. Stay within 180 m of the host or regroup automatically.</p>
+            <p class="card-note">Each traveler has a dog and a car. Nearby regroups travelers beyond 180 m. Free Roam lets you split up and keeps a separate save.</p>
           </fieldset>
           <fieldset class="card" id="party-host">
             <legend>Host a game</legend>
+            <label>Travel <select id="party-mode"><option value="nearby">Nearby</option><option value="free">Free Roam · experimental</option></select></label>
             <output id="party-code"></output>
             <div class="actions"><button id="party-start">Host</button><button id="party-renew">New code</button></div>
             <label>Approve automatically <input type="checkbox" id="party-auto" checked></label>
@@ -64,6 +69,7 @@
             <legend>Multiplayer · preview</legend>
             <output id="party-status">Solo</output>
             <div id="party-roster"></div>
+            <button hidden id="party-regroup">Return to host on foot · leave car here</button>
             <div class="actions"><button id="party-reload" hidden>Reload &amp; resume</button><button id="party-leave" hidden>Leave game</button></div>
             <p class="card-note">Up to four players. Explore, drive and move supplies. Separate from solo saves. Direct WebRTC shares network addresses with peers. Only invite people you trust. Some networks block direct connections.</p>
           </fieldset>
@@ -260,6 +266,12 @@
         </fieldset>
         <fieldset class="card">
           <legend>Buildings</legend>
+        <label title="Simple keeps the same layout and collision shapes but skips small fittings and trim.">Furniture detail
+          <select id="furnitureDetail">
+            <option value="simple">Simple</option>
+            <option value="normal" selected>Normal</option>
+          </select>
+        </label>
         <label title="Buildings near the camera are drawn and collided from their real walls, floors, stairs and furniture, so you can look inside and enter them. More open buildings cost more GPU and memory.">Open buildings
           <select id="openBuildings">
             <option value="0">Off</option>
@@ -408,7 +420,7 @@
               <div><dt>C</dt><dd>Call the car</dd></div><div><dt>W/S A/D Space</dt><dd>Drive, steer, handbrake</dd></div>
               <div><dt>1 / 2</dt><dd>Pistol or rifle</dd></div><div><dt>Right mouse</dt><dd>Aim, click to fire</dd></div>
               <div><dt>R</dt><dd>Reload</dd></div><div><dt>H</dt><dd>Bandage</dd></div>
-              <div><dt>I</dt><dd>Gear</dd></div><div><dt>M</dt><dd>Map</dd></div>
+              <div><dt>I</dt><dd>Gear</dd></div><div><dt>L / R3</dt><dd>Toggle equipped light</dd></div><div><dt>M</dt><dd>Map</dd></div>
             </dl>
             <p class="card-note">Keys and controller buttons can be changed in their tabs.</p>
           </fieldset>
@@ -435,6 +447,7 @@
     </div>
     <div id="actions">
       <div class="utilities">
+        <button id="light-touch" aria-pressed="false" hidden>Light</button>
         <button id="heal-touch" hidden>Heal</button>
         <button id="search-touch" hidden>Search</button>
       </div>

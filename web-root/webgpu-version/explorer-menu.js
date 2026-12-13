@@ -76,7 +76,7 @@ export function setupSettings(params, seed) {
     'distance', 'horizon', 'horizonDetail', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth',
     'speedDetail', 'refinementPriority', 'surface', 'roads', 'roadDetail', 'groundTexture', 'props',
     'propStorage', 'propDetail', 'leaves', 'treeDistance', 'grass', 'grassDistance', 'wildlife', 'water', 'shadows',
-    'carDetail', 'carEffects', 'openBuildings', 'openDistance', 'benchmarkRoute', 'gpuFence',
+    'carDetail', 'carEffects', 'furnitureDetail', 'openBuildings', 'openDistance', 'benchmarkRoute', 'gpuFence',
   ];
   const controls = [...graphics, 'weather'];
   const sliders = new Map([...document.querySelectorAll('[data-metres], [data-stops]')]

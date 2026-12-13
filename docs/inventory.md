@@ -1,5 +1,23 @@
 # Inventory, guns, health and sounds
 
+[The Living Wasteland](living-wasteland.md) · WebGPU design
+
+**Implemented.** The [WebGPU build](../web-root/webgpu-version/README.md) shares inventory rules for carried gear, food, water, tools, cans and storage. It supports personal lighting and transfers near the car. Wreck searching currently differs between solo and party play. The older source paths below describe historical work.
+
+**Agreed direction.** A purchase, meal, delivery or change of accommodation alters actual belongings. Show who owns an item, where it is, how much is available and what consuming it will do.
+
+## Proposed transfers and survival
+
+Use one transfer operation for personal gear, dog storage, trunk, shop stock, rented lockers and collection storage. Check reach, permission, capacity, weight and stack room for all resulting containers before committing. A failed exchange preserves both sides. A portable fuel can stores a quantity distinct from lamp oil and from the vehicle tank. Commercial cargo belongs to the contract even when carried in a personal vehicle.
+
+Food reduces hunger, water relieves thirst and rest reduces fatigue. Give clear warnings and gradual effects on stamina and recovery. Offer food at carts, water at stores and paid work to stranded travelers. Explicitly show the time and commitments affected by sleep. Use [lodging](businesses-and-lodging.md) for tenancy and [trade](economy-and-trade.md) for pricing.
+
+**Checks.** Split and recombine a stack, refuse an overweight purchase, consume a meal once, partially empty a can and recover a previous tenant's items as their rightful owner. Reload during a purchase and compare both inventories. Test simultaneous requests for the last unit.
+
+**Later.** Perishable batches and regional food specialties.
+
+## Original game reference
+
 What the survivor carries, what the dog carries, and what stays in the car's trunk. Code:
 `src/inventory.js` (rules and saving, tested in `test/inventory.test.js`), `src/gear-models.js`
 (the gear shown on the bodies), `src/weapon-rig.js` (the gun in his hands) and

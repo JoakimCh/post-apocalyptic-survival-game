@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { displayPose } from '../../web-root/webgpu-version/party-scene.js';
 import { acceptInput, createPartyWorld, supplies, transfer } from '../../web-root/webgpu-version/party-world.js';
 import { identity, fingerprint, verify } from '../../web-root/webgpu-version/party-identity.js';
 import { carRecords } from '../../web-root/webgpu-version/car-model.js';
@@ -77,4 +78,79 @@ test('saved keys survive reload, reject old challenges and rotate codes on deman
   assert.equal(await verify(guest.publicKey, 'different challenge', sig), false);
   assert.equal((await identity('host')).code, await fingerprint(host.publicKey));
   assert.notEqual((await identity('host', true)).code, host.code);
+});
+
+test('each traveler has one host-controlled light, and a repeated switch packet cannot toggle twice', t => {
+  globalThis.Worker = class { postMessage() {} terminate() {} };
+  t.after(() => delete globalThis.Worker);
+  const world = flat();
+  const host = world.add('host', {});
+  const guest = world.add('guest', {});
+  const frames = now => world.step(now, 0.05, 23, 'clear').players;
+  const [a, b] = frames(1);
+  assert.ok(a.light.active && b.light.active);
+  assert.equal(b.light.type, 'lantern');
+  acceptInput(guest, { seq: 1, light: 1 }, 2);
+  assert.equal(frames(2)[1].light.active, false);
+  const charge = guest.inventory.body.lantern.charge;
+  acceptInput(guest, { seq: 2, light: 1 }, 3);
+  const snapshot = frames(3);
+  assert.equal(snapshot[1].light.active, false);
+  assert.equal(guest.inventory.body.lantern.charge, charge);
+  assert.ok(host.inventory.body.lantern.charge < charge);
+  const index = guest.inventory.trunk.findIndex(i => i.type === 'flashlight');
+  const command = { from: 'trunk', index, equip: true };
+  assert.equal(transfer(guest, command), undefined);
+  acceptInput(guest, { seq: 3, car: 1 }, 4);
+  assert.equal(frames(4)[1].light, null);
+  assert.ok(transfer(guest, command).ok);
+  assert.equal(guest.inventory.trunk[index].type, 'lantern');
+  assert.equal(supplies(guest).light.type, 'flashlight');
+  assert.equal(transfer(guest, { from: 'trunk', index: 0, equip: true }), undefined);
+});
+
+test('host and guest turn toward travel without steering the camera or curving their paths', () => {
+  const world = flat();
+  const host = world.add('host', {});
+  const guest = world.add('guest', {});
+  let players;
+  for (let i = 1; i <= 12; i++) {
+    acceptInput(host, { seq: i, x: 1 }, i * 50);
+    acceptInput(guest, { seq: i, x: -1, z: 1 }, i * 50);
+    players = world.step(i * 50, 0.05, 12, 'clear').players;
+  }
+  const [a, b] = players;
+  assert.equal(a.yaw, 0);
+  assert.equal(b.yaw, 0);
+  assert.equal(a.z, spawn.z);
+  assert.equal(a.x, spawn.x + 3);
+  assert.ok(Math.abs(a.facing + Math.PI / 2) < 0.001);
+  assert.ok(Math.abs(b.facing - 3 * Math.PI / 4) < 0.001);
+  assert.ok(Math.abs((b.x - 12) + (b.z - 10)) < 0.001);
+  acceptInput(host, { seq: 13 }, 650);
+  const stopped = world.step(650, 0.05, 12, 'clear').players[0];
+  assert.equal(stopped.facing, a.facing);
+  acceptInput(host, { seq: 14, turn: 0.2 }, 700);
+  const rotated = world.step(700, 0.05, 12, 'clear').players[0];
+  assert.equal(rotated.facing, stopped.facing);
+  assert.equal(rotated.yaw, 0.2);
+});
+
+test('a blocked axis turns the walker along the wall', () => {
+  const world = createPartyWorld({ seed: 5, spawn, stream: { ...stream, bodyClear: x => x <= spawn.x } });
+  const host = world.add('host', {});
+  acceptInput(host, { seq: 1, x: 1, z: -1 }, 0);
+  const [p] = world.step(10, 0.05, 12, 'clear').players;
+  assert.equal(p.x, spawn.x);
+  assert.ok(p.z < spawn.z);
+  assert.equal(p.facing, 0);
+});
+
+test('guest smoothing turns across the angle boundary and keeps the flashlight on the view', () => {
+  const p = { ...spawn, y: 2, pitch: 0, phase: 0, facing: Math.PI - 0.1 };
+  const mid = displayPose(p, { ...p, facing: -Math.PI + 0.1 }, 0.5);
+  assert.ok(Math.abs(mid.facing - Math.PI) < 1e-6);
+  assert.equal(mid.yaw, 0);
+  const beam = survivorRecords([], { ...mid, yaw: mid.facing, light: { type: 'flashlight', active: true, yaw: mid.yaw } });
+  assert.equal(beam[6], -1);
 });

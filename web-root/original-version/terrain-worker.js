@@ -1,3 +1,4 @@
+import { wastelandChunk } from '../shared/wasteland.js?v=roadside-28';
 import { railwayAt } from '../shared/railway-layout.js?v=roadside-28';
 import { tunnelTerrainIndices } from '../shared/railway-terrain.js?v=roadside-28';
 import { cityGallery, galleryBuildingsForChunk, galleryClearing, galleryWrecks } from '../shared/city-gallery.js?v=roadside-28';
@@ -70,6 +71,7 @@ function buildTerrainChunk({ x, z, seed, coarse, coarseProps, coarseTrees }) {
   const townSites = cityLotsNearChunk(region, x, z);
   const cityStreet = gallery && Math.floor(gallery.x / CHUNK_SIZE) === x && Math.floor(gallery.z / CHUNK_SIZE) === z
     ? gallery : null;
+  const scenery = hasProps ? wastelandChunk(region, seed, x, z) : [];
   const clearOfTowns = (x, z) => {
     const track = railwayAt(region.railway, x, z, 6);
     return (!track || track.bore && track.s > track.bore.start + 14 && track.s < track.bore.end - 14) &&
@@ -90,7 +92,7 @@ function buildTerrainChunk({ x, z, seed, coarse, coarseProps, coarseTrees }) {
   if (!coarse) transfer.push(weights.buffer);
   for (const { matrices, colors, sizes } of plants) transfer.push(matrices.buffer, colors.buffer, sizes.buffer);
   self.postMessage({ type: 'chunk', x, z, coarse, coarseProps, coarseTrees, positions, normals, colors, horizon, roadCoordinates, cityRoads,
-    terrainIndices, weights: coarse ? null : weights, stops, plants, cityStreet,
+    terrainIndices, weights: coarse ? null : weights, stops, plants, cityStreet, scenery,
     wrecks: hasProps ? [...wrecksForChunk(x, z, seed, region).filter(clearOfStops),
       ...(cityStreet ? galleryWrecks(cityStreet) : [])] : [],
     guardrails: hasProps ? guardrailsForChunk(x, z, seed, region).filter(rail => clearOfStops(rail.a) && clearOfStops(rail.b)) : [] },

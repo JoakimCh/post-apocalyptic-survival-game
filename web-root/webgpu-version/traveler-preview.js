@@ -12,7 +12,7 @@ export function previewPose(subject, look) {
   const parts = [];
   if (subject === 'paint') carRecords(parts, parked, look);
   else if (subject === 'coat') dogRecords(parts, { ...standing, coat: look.coat, wag: 0.3 });
-  else survivorRecords(parts, { ...standing, character: look.character, gear: { pistol: true, rifle: true } });
+  else survivorRecords(parts, { ...standing, ...look, gear: { pistol: true, rifle: true } });
   return Float32Array.from(parts);
 }
 

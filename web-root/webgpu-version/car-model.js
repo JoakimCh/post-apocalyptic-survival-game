@@ -40,7 +40,7 @@ export function eulerYXZ([x, y, z, w]) {
 
 // Records for the car at its physics pose: position, orientation (a quaternion), and each
 // wheel's suspension length, steering and spin.
-export function carRecords(out, car, { paint: finish = car.paint, coat = 0, carDetail = 'high', door = 0, passenger = false, time = 0 } = {}) {
+export function carRecords(out, car, { paint: finish = car.paint, coat = 0, carDetail = 'high', door = 0, passenger = false, time = 0, headlights = 0 } = {}) {
   const q = car.orientation;
   const p = car.position;
   // Almost every panel shares one rotation. Wheels and hinged parts
@@ -71,8 +71,12 @@ export function carRecords(out, car, { paint: finish = car.paint, coat = 0, carD
     place(spot.x, WHEEL_ANCHOR - wheel.length, spot.z, 2, 2, 2, TRIM, spin, vehicleForm('wheel',carDetail));
   }
   for (const side of [-1, 1]) {
+    if (headlights) {
+      const rake = eulerYXZ(multiply(q, turnX(Math.atan(0.66))));
+      for (const x of [0.48, 0.69]) place(side*x, .617-RIDE, -2.139, .173, .149, .012, LAMP, rake, FORM.panel, headlights);
+    }
     place(side*.558, .67-RIDE, 2.126, .419,.107,.024, paletteColor(braking ? 0xff4926 : 0xa12d23),
-      chassis, FORM.panel, braking ? 1 : 0);
+      chassis, FORM.panel, braking ? 1 : 0.42 * headlights);
     place(side*.278, .67-RIDE, 2.126, .107,.085,.023, reversing ? LAMP : METAL, chassis, FORM.panel, reversing ? 1 : 0);
     if (carDetail !== 'low') for (const x of [.482,.633]) place(side*x,.67-RIDE,2.14,.014,.12,.012,TRIM);
     if (finish === 1) {

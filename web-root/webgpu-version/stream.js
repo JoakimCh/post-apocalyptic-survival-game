@@ -15,8 +15,110 @@ export const WALKER_RADIUS = 0.26;
 const BODY_HEIGHTS = [0.55, 1.1, 1.6];
 const NO_OPEN = { open: [], centres: new Float64Array(0) };
 
-export class TerrainStream {
+export class CollisionQueries {
+  heightAt(x, z) {
+    const found = this.queryTile(x, z);
+    return found ? sampleHeight(found, x, z) : null;
+  }
+
+  // Whether the walker's body fits at (x, z) with its feet at `feet`: ruins, building
+  // shells and the parts of open buildings stop it.
+  bodyClear(x, z, feet) {
+    const tile = this.queryTile(x, z);
+    if (!tile) return false;
+    const props = tile.props;
+    for (let i = tile.ruinStart ?? 0; i < props.length; i += RECORD_WORDS) {
+      if (props[i + 7] < RUIN_FLAG) continue;
+      if (Math.abs(x - props[i]) < props[i + 4] + WALKER_RADIUS
+        && Math.abs(z - props[i + 2]) < props[i + 5] + WALKER_RADIUS) return false;
+    }
+    const { centres } = this.interiors;
+    if (!tile.blockers.length && !this.interiors.open.length) return true;
+    for (const lift of BODY_HEIGHTS) {
+      if (pointBlocked(tile.blockers, x, feet + lift, z, WALKER_RADIUS, centres)) return false;
+    }
+    if (!this.interiors.open.length) return true;
+    for (const building of this.openNear(x, z, x, z, WALKER_RADIUS)) {
+      for (const lift of BODY_HEIGHTS) {
+        if (pointBlocked(building.blockers, x, feet + lift, z, WALKER_RADIUS)) return false;
+      }
+    }
+    return true;
+  }
+
+  // The highest ground or structure top at (x, z) no higher than `limit`: terrain, a step, a
+  // floor, a stair ramp or a roof. Null where no tile has loaded.
+  supportAt(x, z, limit, wheels = false) {
+    const tile = this.queryTile(x, z);
+    if (!tile) return null;
+    // Inside a building the terrain does not count: a hillside or a coarse tile can rise
+    // above the floor where the foundation is cut into a slope.
+    if (!tile.blockers.length && !this.interiors.open.length) return sampleHeight(tile, x, z);
+    const terrain = this.insideBuilding(x, z, tile) ? -Infinity : sampleHeight(tile, x, z);
+    let top = Math.max(terrain, supportBelow(tile.blockers, x, z, limit, this.interiors.centres, wheels));
+    if (this.interiors.open.length) {
+      for (const building of this.openNear(x, z, x, z, 0)) {
+        top = Math.max(top, supportBelow(building.blockers, x, z, limit));
+      }
+    }
+    return top === -Infinity ? sampleHeight(tile, x, z) : top;
+  }
+
+  // Whether (x, z) lies in a building's footprint, open or closed (the tile lists the centres
+  // of its buildings, and each one's shell blocker stands there).
+  insideBuilding(x, z, tile = this.queryTile(x, z)) {
+    const footprints = tile?.footprints;
+    if (!footprints?.length || !tile.blockers?.length) return false;
+    if (!tile.centres) {
+      tile.centres = new Float64Array(footprints.length / FOOTPRINT_WORDS * 2);
+      for (let i = 0, k = 0; i < footprints.length; i += FOOTPRINT_WORDS, k += 2) {
+        tile.centres[k] = footprints[i];
+        tile.centres[k + 1] = footprints[i + 1];
+      }
+    }
+    return withinShell(tile.blockers, x, z, tile.centres);
+  }
+
+  // Open buildings whose footprint the segment from a to b, grown by `radius`, may touch.
+  *openNear(ax, az, bx, bz, radius) {
+    const dx = bx - ax, dz = bz - az;
+    const length2 = dx * dx + dz * dz;
+    for (const building of this.interiors.open) {
+      const reach = building.radius + radius + 0.5;
+      const x = building.x - ax, z = building.z - az;
+      const t = length2 ? Math.max(0, Math.min(1, (x * dx + z * dz) / length2)) : 0;
+      if ((dx * t - x) ** 2 + (dz * t - z) ** 2 < reach * reach) yield building;
+    }
+  }
+
+  // Whether a sphere can move from a to b without touching a building. Mountains are not
+  // blockers: the camera is held above the terrain after each move. A long move (a frame
+  // hitch) is split so that each piece starts or ends in every tile it can touch.
+  pathClear(ax, ay, az, bx, by, bz, radius = OCCUPANT_RADIUS) {
+    const { centres } = this.interiors;
+    const pieces = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / MAX_SWEEP_PIECE));
+    for (let k = 0; k < pieces; k++) {
+      const t0 = k / pieces;
+      const t1 = (k + 1) / pieces;
+      const x0 = ax + (bx - ax) * t0, y0 = ay + (by - ay) * t0, z0 = az + (bz - az) * t0;
+      const x1 = ax + (bx - ax) * t1, y1 = ay + (by - ay) * t1, z1 = az + (bz - az) * t1;
+      const first = this.queryTile(x0, z0);
+      const last = this.queryTile(x1, z1);
+      for (const tile of first === last ? [first] : [first, last]) {
+        if (tile?.blockers?.length && segmentBlocked(tile.blockers, x0, y0, z0, x1, y1, z1, radius, centres)) return false;
+      }
+    }
+    if (!this.interiors.open.length) return true;
+    for (const building of this.openNear(ax, az, bx, bz, radius)) {
+      if (segmentBlocked(building.blockers, ax, ay, az, bx, by, bz, radius)) return false;
+    }
+    return true;
+  }
+}
+
+export class TerrainStream extends CollisionQueries {
   constructor(renderer, seed, onFailure, workers = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)), ribbon = false, buildings = true, railway = null, waterLayer = false, world = null) {
+    super();
     this.renderer = renderer;
     this.available = new Map();
     this.pending = new Set();
@@ -182,105 +284,6 @@ export class TerrainStream {
       if (found) return found;
     }
     return this.tileAt(x, z);
-  }
-
-  heightAt(x, z) {
-    const found = this.queryTile(x, z);
-    return found ? sampleHeight(found, x, z) : null;
-  }
-
-  // Whether the walker's body fits at (x, z) with its feet at `feet`: ruins, building
-  // shells and the parts of open buildings stop it.
-  bodyClear(x, z, feet) {
-    const tile = this.queryTile(x, z);
-    if (!tile) return false;
-    const props = tile.props;
-    for (let i = tile.ruinStart ?? 0; i < props.length; i += RECORD_WORDS) {
-      if (props[i + 7] < RUIN_FLAG) continue;
-      if (Math.abs(x - props[i]) < props[i + 4] + WALKER_RADIUS
-        && Math.abs(z - props[i + 2]) < props[i + 5] + WALKER_RADIUS) return false;
-    }
-    const { centres } = this.interiors;
-    if (!tile.blockers.length && !this.interiors.open.length) return true;
-    for (const lift of BODY_HEIGHTS) {
-      if (pointBlocked(tile.blockers, x, feet + lift, z, WALKER_RADIUS, centres)) return false;
-    }
-    if (!this.interiors.open.length) return true;
-    for (const building of this.openNear(x, z, x, z, WALKER_RADIUS)) {
-      for (const lift of BODY_HEIGHTS) {
-        if (pointBlocked(building.blockers, x, feet + lift, z, WALKER_RADIUS)) return false;
-      }
-    }
-    return true;
-  }
-
-  // The highest ground or structure top at (x, z) no higher than `limit`: terrain, a step, a
-  // floor, a stair ramp or a roof. Null where no tile has loaded.
-  supportAt(x, z, limit, wheels = false) {
-    const tile = this.queryTile(x, z);
-    if (!tile) return null;
-    // Inside a building the terrain does not count: a hillside or a coarse tile can rise
-    // above the floor where the foundation is cut into a slope.
-    if (!tile.blockers.length && !this.interiors.open.length) return sampleHeight(tile, x, z);
-    const terrain = this.insideBuilding(x, z, tile) ? -Infinity : sampleHeight(tile, x, z);
-    let top = Math.max(terrain, supportBelow(tile.blockers, x, z, limit, this.interiors.centres, wheels));
-    if (this.interiors.open.length) {
-      for (const building of this.openNear(x, z, x, z, 0)) {
-        top = Math.max(top, supportBelow(building.blockers, x, z, limit));
-      }
-    }
-    return top === -Infinity ? sampleHeight(tile, x, z) : top;
-  }
-
-  // Whether (x, z) lies in a building's footprint, open or closed (the tile lists the centres
-  // of its buildings, and each one's shell blocker stands there).
-  insideBuilding(x, z, tile = this.queryTile(x, z)) {
-    const footprints = tile?.footprints;
-    if (!footprints?.length || !tile.blockers?.length) return false;
-    if (!tile.centres) {
-      tile.centres = new Float64Array(footprints.length / FOOTPRINT_WORDS * 2);
-      for (let i = 0, k = 0; i < footprints.length; i += FOOTPRINT_WORDS, k += 2) {
-        tile.centres[k] = footprints[i];
-        tile.centres[k + 1] = footprints[i + 1];
-      }
-    }
-    return withinShell(tile.blockers, x, z, tile.centres);
-  }
-
-  // Open buildings whose footprint the segment from a to b, grown by `radius`, may touch.
-  *openNear(ax, az, bx, bz, radius) {
-    const dx = bx - ax, dz = bz - az;
-    const length2 = dx * dx + dz * dz;
-    for (const building of this.interiors.open) {
-      const reach = building.radius + radius + 0.5;
-      const x = building.x - ax, z = building.z - az;
-      const t = length2 ? Math.max(0, Math.min(1, (x * dx + z * dz) / length2)) : 0;
-      if ((dx * t - x) ** 2 + (dz * t - z) ** 2 < reach * reach) yield building;
-    }
-  }
-
-  // Whether a sphere can move from a to b without touching a building. Mountains are not
-  // blockers: the camera is held above the terrain after each move. A long move (a frame
-  // hitch) is split so that each piece starts or ends in every tile it can touch.
-  pathClear(ax, ay, az, bx, by, bz, radius = OCCUPANT_RADIUS) {
-    const { centres } = this.interiors;
-    const pieces = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / MAX_SWEEP_PIECE));
-    for (let k = 0; k < pieces; k++) {
-      const t0 = k / pieces;
-      const t1 = (k + 1) / pieces;
-      const x0 = ax + (bx - ax) * t0, y0 = ay + (by - ay) * t0, z0 = az + (bz - az) * t0;
-      const x1 = ax + (bx - ax) * t1, y1 = ay + (by - ay) * t1, z1 = az + (bz - az) * t1;
-      const first = this.queryTile(x0, z0);
-      const last = this.queryTile(x1, z1);
-      for (const tile of first === last ? [first] : [first, last]) {
-        if (tile?.blockers?.length && segmentBlocked(tile.blockers, x0, y0, z0, x1, y1, z1, radius, centres)) return false;
-      }
-    }
-    if (!this.interiors.open.length) return true;
-    for (const building of this.openNear(ax, az, bx, bz, radius)) {
-      if (segmentBlocked(building.blockers, ax, ay, az, bx, by, bz, radius)) return false;
-    }
-    return true;
   }
 
   dispose() {

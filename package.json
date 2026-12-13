@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "progress": "node tools/progress.mjs",
+    "progress:check": "node tools/progress.mjs --check"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",

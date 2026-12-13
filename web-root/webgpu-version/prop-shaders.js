@@ -17,6 +17,7 @@ struct Prop {
 const propLimit = ${PROP_LIMIT}u;
 const angleStride = ${ANGLE_STRIDE}.0;
 const ruinFlag = ${RUIN_FLAG}u;
+const SURFACE_FURNITURE = ${SURFACE.FURNITURE}u;
 const SURFACE_BOX = ${SURFACE.BOX}u;
 const SURFACE_FACADE = ${SURFACE.FACADE}u;
 const SURFACE_GABLE = ${SURFACE.GABLE}u;
@@ -31,7 +32,7 @@ fn surfaceOf(p: Prop) -> u32 {
 }
 // A plain box's faces that look into a building's rooms, one bit per face (site-models.js).
 fn indoorFace(p: Prop, face: u32) -> bool {
-  return surfaceOf(p) == SURFACE_BOX && ((u32(p.detail.z) >> face) & 1u) != 0u;
+  return (surfaceOf(p) == SURFACE_BOX || surfaceOf(p) == SURFACE_FURNITURE) && ((u32(p.detail.z) >> face) & 1u) != 0u;
 }
 fn rotation(p: Prop) -> mat2x2f {
   let a = p.shape.z - f32(kind(p)) * angleStride;
@@ -71,6 +72,7 @@ struct PropOut {
   @location(4) @interpolate(flat) dims: vec4f,
   // The record's detail y as a number (a facade's foundation depth).
   @location(5) @interpolate(flat) value: f32,
+  @location(6) world: vec3f,
 }
 // Rooms get no direct sun, only the daylight through the openings (a little dimmer than a
 // shaded outside wall): brighter on floors than on ceilings.
@@ -87,7 +89,7 @@ fn plantBase(species: u32, tint: vec3f) -> vec3f {
   return tint;
 }
 fn plantOut(position: vec4f, color: vec3f) -> PropOut {
-  return PropOut(position, color, vec4f(0.0), vec3f(0.0), vec4u(0u), vec4f(0.0), 0.0);
+  return PropOut(position, color, vec4f(0.0), vec3f(0.0), vec4u(0u), vec4f(0.0), 0.0, vec3f(0.0));
 }
 // Far branching plants keep their silhouette with three crossed, tapered strips.
 fn branchProxy(p: Prop, vertex: u32, species: u32) -> PropOut {
@@ -154,7 +156,7 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
     // The top edge folds onto the ridge, along x over the middle of the box.
     if (point.y > 0.5) { placed.z = 0.0; }
     if (face == 0u || face == 2u) { normal = normalize(vec3f(0.0, half.y, height * normal.z)); }
-  } else if (surface == SURFACE_BOX) {
+  } else if (surface == SURFACE_BOX || surface == SURFACE_FURNITURE) {
     if (u32(p.detail.x) == ${VEHICLE.cabin}u) {
       placed.x *= 1.0 - 0.16 * point.y;
       placed.z *= 1.0 - 0.38 * point.y;
@@ -167,14 +169,15 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
     }
     // Roll about local z, then pitch about x. Sleepers store track distance in the roll slot.
     let roll = select(0.0, p.detail.w, ((u32(p.detail.x) >> ${SURFACE_BITS}u) & 7u) != ${STYLE.sleepers}u);
-    if (roll != 0.0 || p.detail.y != 0.0) {
+    let pitch = select(p.detail.y, 0.0, surface == SURFACE_FURNITURE);
+    if (roll != 0.0 || pitch != 0.0) {
       var centred = vec3f(placed.x, placed.y - height * 0.5, placed.z);
       let cr = cos(roll);
       let sr = sin(roll);
       centred = vec3f(centred.x * cr - centred.y * sr, centred.x * sr + centred.y * cr, centred.z);
       normal = vec3f(normal.x * cr - normal.y * sr, normal.x * sr + normal.y * cr, normal.z);
-      let c = cos(p.detail.y);
-      let s = sin(p.detail.y);
+      let c = cos(pitch);
+      let s = sin(pitch);
       placed = vec3f(centred.x, centred.y * c - centred.z * s + height * 0.5, centred.y * s + centred.z * c);
       normal = vec3f(normal.x, normal.y * c - normal.z * s, normal.y * s + normal.z * c);
     }
@@ -187,8 +190,10 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
   out.position = project(world);
   out.color = rgb(u32(p.shape.w));
   let lit = select(illumination(vec3f(nxz.x, normal.y, nxz.y)), indoorIllumination(normal.y), indoorFace(p, face));
-  out.light = vec4f(lit, distanceFog(length(world - view.eye.xyz)));
+  let glow = select(0.0, 2.4 * view.skyZenith.w, surface == ${SURFACE.LAMP}u);
+  out.light = vec4f(lit + localLight(world) + vec3f(glow), distanceFog(length(world - view.eye.xyz)));
   out.local = local;
+  out.world = world;
   out.tag = vec4u(u32(p.detail.x), face, u32(max(p.detail.y, 0.0)), u32(p.detail.w));
   out.dims = vec4f(half, height, p.detail.z);
   out.value = p.detail.y;
@@ -206,11 +211,21 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
   // Along the face from the viewer's left, and up from the base.
   let along = select(select(-in.local.z, in.local.z, face == 3u), select(-in.local.x, in.local.x, face == 2u), face == 0u || face == 2u);
   var albedo = in.color;
+  if (surface == ${SURFACE.GLASS}u) {
+    // Screen-door coverage keeps both sides visible in the opaque depth pass.
+    let pixel = vec2u(in.position.xy);
+    if (((pixel.x + 3u * pixel.y) & 7u) > 1u) { discard; }
+    albedo = mix(albedo, view.skyZenith.rgb, 0.55);
+  }
   if (surface == SURFACE_FACADE) {
     albedo = facadeAlbedo(face, in.local, half, code, in.color, rgb(in.tag.w), in.value, u32(in.dims.w), footprint);
   } else if (surface == SURFACE_GABLE) {
     let end = face == 1u || face == 3u;
-    albedo = select(rgb(in.tag.z), in.color * wallTone(style, along, in.local.y, footprint), end);
+    let seam = abs(fract(in.local.x * 2.2) - 0.5);
+    let rib = 1.0 - smoothstep(0.025, 0.055 + footprint, seam);
+    let sheet = 0.87 + 0.17 * hashAt(i32(floor(in.local.x * 2.2 + 0.5)), 0, 179u);
+    let roof = rgb(in.tag.z) * mix(sheet - 0.32 * rib, 0.93, smoothstep(0.04, 0.21, footprint));
+    albedo = select(roof, in.color * wallTone(style, along, in.local.y, footprint), end);
   } else if (surface == SURFACE_SIGN) {
     let fields = code >> FIELD_SHIFT;
     let sides = ((fields >> 4u) & 1u) != 0u;
@@ -251,7 +266,7 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
   let major = max(max(half.x, half.y), in.dims.z);
   if (major > 0.45 && footprint < 0.32 && surface != SURFACE_SIGN && (u32(view.limits.w) & 1u) != 0u) {
     var uv = select(vec2f(along, in.local.y), in.local.xz, face >= 4u);
-    let indoor = surface == SURFACE_BOX && ((u32(in.dims.w) >> face) & 1u) != 0u;
+    let indoor = (surface == SURFACE_BOX || surface == SURFACE_FURNITURE) && ((u32(in.dims.w) >> face) & 1u) != 0u;
     if (indoor && (code >> FIELD_SHIFT) != 0u) {
       let span = vec2f(vec2u(code >> FIELD_SHIFT, code >> (FIELD_SHIFT + 9u)) & vec2u(511u)) * 0.125;
       let packed = u32(in.dims.w) >> 6u;
@@ -266,9 +281,33 @@ fn plantVertex(p: Prop, vertex: u32) -> PropOut {
     let wear = textureSampleLevel(wearMap, wearSampler, uv * 0.53, log2(max(1.0, footprint * 68.0)));
     let grain = (wear.g - 0.46) * 0.20 + (wear.a - 0.54) * 1.28 + (wear.b - 0.49) * 0.23;
     let fade = 1.0 - smoothstep(0.10, 0.32, footprint);
-    albedo *= 1.0 + grain * fade;
+    if (surface == SURFACE_FURNITURE) {
+      let age = f32(in.tag.z & 3u);
+      let finish = in.tag.z >> 3u;
+      let grime = smoothstep(0.71 - age * 0.105, 0.85 - age * 0.105, wear.a + wear.g * 0.12);
+      var stain = albedo * vec3f(0.58, 0.46, 0.34);
+      if (finish == 1u) {
+        albedo *= 1.0 + 0.11 * sin(uv.y * 165.0 + wear.g * 13.0) * (1.0 - smoothstep(0.006,0.03,footprint));
+      } else if (finish == 2u) {
+        albedo *= 0.92 + wear.b * 0.16;
+      } else if (finish == 3u) {
+        stain = vec3f(0.24,0.069,0.025);
+      }
+      albedo = mix(albedo, stain, grime * age * 0.48 * fade);
+      albedo *= 1.0 + grain * fade * (0.22 + age * 0.5);
+    } else {
+      albedo *= 1.0 + grain * fade;
+    }
+    if (!indoor && face < 4u && style >= 1u && style <= 4u) {
+      // Old paint flakes along the grain. Earth plaster exposes darker clay as it erodes.
+      if (style == 3u || style == 4u) {
+        let exposed = smoothstep(0.59, 0.69, wear.a + (wear.g - 0.46) * 0.28);
+        let undercoat = select(vec3f(0.20, 0.115, 0.064), vec3f(0.26, 0.14, 0.076), style == 4u);
+        albedo = mix(albedo, undercoat * (0.7 + wear.b * 0.5), exposed * fade * 0.58);
+      }
+    }
   }
-  return displayColor(mix(albedo * in.light.rgb, view.horizon.rgb, in.light.w));
+  return displayColor(mix(albedo * (in.light.rgb + travelLight(in.world)), view.horizon.rgb, in.light.w));
 }
 `;
 
@@ -599,6 +638,7 @@ fn cullProp(index: u32) {
   // Only visible candidates need to check the list of open buildings.
   if (openShell(p)) { return; }
   let settings = u32(view.limits.w);
+  if (surfaceOf(p) == SURFACE_FURNITURE && (u32(p.detail.y) & 4u) != 0u && (settings & 32u) == 0u) { return; }
   if (u32(p.detail.x) == ${VEHICLE.trim}u && ((settings & 16u) == 0u || range > 80.0)) { return; }
   let species = kind(p);
   if (species == ${PROP.GRASS}u) {

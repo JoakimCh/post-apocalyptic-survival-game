@@ -25,7 +25,9 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
   const dialog = document.querySelector('#map-dialog');
   const canvas = document.querySelector('#map-canvas');
   const context = canvas.getContext('2d');
-  const drawMinimap = createMinimap(document.querySelector('#minimap-canvas'), seed, cityGallery(definition), definition.railway);
+  const generated = definition.generatedSettlements;
+  const drawMinimap = createMinimap(document.querySelector('#minimap-canvas'), seed, generated ? null : cityGallery(definition),
+    definition.railway, generated ? worldCities(definition) : []);
   const mapStatus = document.querySelector('#map-status');
   const waypointStatus = document.querySelector('#map-waypoint');
   const clearButton = document.querySelector('#map-clear');
@@ -52,10 +54,10 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
   let queued = false;
   const pointers = new Map();
   let dragged = false;
-  const relief = createReliefTiles(seed, () => schedule());
+  const relief = createReliefTiles(seed, () => schedule(), generated);
   const cellKey = (u, v) => `${Math.floor(u)},${Math.floor(v)}`;
   const known = point => visited.has(cellKey(point.u, point.v));
-  const galleryCity = cityGallerySite(definition);
+  const galleryCity = generated ? null : cityGallerySite(definition);
   // A development build: every city shows its name, visited or not.
   const cityName = city => city.id === galleryCity?.id ? city.name + ' · Building gallery' : city.name;
 
@@ -596,7 +598,7 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
 }
 
 // Requests the relief tiles a view needs and draws what is ready, filling gaps from coarser tiles.
-function createReliefTiles(seed, ready) {
+function createReliefTiles(seed, ready, generated) {
   const tiles = new Map();
   const wanted = [];
   const waiting = new Set();
@@ -633,7 +635,7 @@ function createReliefTiles(seed, ready) {
       if (tiles.has(job.key) || waiting.has(job.key)) continue;
       waiting.add(job.key);
       busy++;
-      worker.postMessage({ ...job, seed, relief: reliefSettingName() });
+      worker.postMessage({ ...job, seed, generated, relief: reliefSettingName() });
     }
   }
 

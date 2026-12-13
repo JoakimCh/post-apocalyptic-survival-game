@@ -84,21 +84,29 @@ export function stepCar(car, carWorld, input, dt, seconds) {
 }
 
 export function followCar(car, chase, view, stream, input, dt) {
-  // Dragging looks round the car; the view swings back behind it when let go.
-  chase.look -= input.lookX * 0.004 + input.padX * dt * 2.2;
-  if (!input.lookX && !input.padX) chase.look *= Math.exp(-dt * 1.5);
-  const yaw = carYaw(car) + chase.look;
-  const [px, py, pz] = car.position;
-  const follow = chase.ready ? 1 - Math.exp(-dt * 6) : 1;
-  chase.x += (px + Math.sin(yaw) * 6.6 - chase.x) * follow;
-  chase.y += (py + 2.2 - chase.y) * follow;
-  chase.z += (pz + Math.cos(yaw) * 6.6 - chase.z) * follow;
+  const gas = input.z < -0.05;
+  if (!chase.ready || (gas && !chase.gas)) {
+    chase.orbit = false;
+    chase.pitch = -0.195;
+  }
   chase.ready = true;
-  const ground = stream.heightAt(chase.x, chase.z);
-  if (ground !== null) chase.y = Math.max(chase.y, ground + 0.9);
-  view.x = chase.x;
-  view.y = chase.y;
-  view.z = chase.z;
-  view.yaw = Math.atan2(chase.x - px, chase.z - pz);
-  view.pitch = Math.atan2(py + 0.9 - chase.y, Math.hypot(chase.x - px, chase.z - pz));
+  chase.gas = gas;
+  if (!chase.orbit) chase.yaw = carYaw(car);
+  const turn = (input.lookX || 0) * 0.004 + (input.padX || 0) * dt * 2.2;
+  const tilt = (input.lookY || 0) * 0.004 + (input.padY || 0) * dt * 2;
+  if (turn || tilt) chase.orbit = true;
+  chase.yaw -= turn;
+  chase.pitch = Math.max(-1.45, Math.min(1.45, chase.pitch - tilt));
+  const [x, y, z] = car.position;
+  const anchor = y + 0.9;
+  const dx = Math.sin(chase.yaw) * Math.cos(chase.pitch);
+  const dz = Math.cos(chase.yaw) * Math.cos(chase.pitch);
+  const dy = -Math.sin(chase.pitch);
+  let d = 6.6;
+  while (d > 1 && !stream.pathClear(x, anchor, z, x + dx*d, anchor + dy*d, z + dz*d, 0.2)) d *= 0.7;
+  view.x = x + dx*d;
+  view.z = z + dz*d;
+  view.y = Math.max(anchor + dy*d, (stream.heightAt(view.x, view.z) ?? -Infinity) + 0.4);
+  view.yaw = chase.yaw;
+  view.pitch = Math.atan2(anchor - view.y, Math.hypot(dx, dz)*d);
 }

@@ -1,3 +1,6 @@
+import { MAX_PLAYERS } from './traveler-profile.js?v=native-107-photo';
+import { TRAVEL_WORDS } from './travel-light.js?v=native-107-photo';
+import { LOCAL_LIGHTS, writeLights } from './settlement-light.js?v=native-107-photo';
 import { createSurfacePattern, leafCardTexture, createLandscapeBuffers } from './landscape-buffers.js?v=native-107-photo';
 import { cameraBasis, FOCAL } from './camera.js?v=native-107-photo';
 import { createActorPass } from './actor-pass.js?v=native-107-photo';
@@ -23,7 +26,9 @@ const INITIAL_RESIDENT_PAGES = 2 * PROP_LIMIT / PROP_PAGE_SIZE;
 const DRAW_BYTES = 20;
 // The frame uniform, ending in the centres of up to MAX_OPEN open buildings, two per vec4.
 const OPEN_WORDS = 72;
-const VIEW_WORDS = OPEN_WORDS + MAX_OPEN * 2;
+const LAMP_WORDS = OPEN_WORDS + MAX_OPEN * 2;
+const TRAVEL_OFFSET = LAMP_WORDS + LOCAL_LIGHTS * 4;
+const VIEW_WORDS = TRAVEL_OFFSET + TRAVEL_WORDS * MAX_PLAYERS;
 const FAR_AWAY = 1e9;
 
 async function compiled(device, source, label) {
@@ -644,7 +649,7 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     return lastBundle;
   }
 
-  function render(camera, options, plan, seconds, mountainWindow, transitions, timingToken, waitForGpu = false, open = []) {
+  function render(camera, options, plan, seconds, mountainWindow, transitions, timingToken, waitForGpu = false, open = [], beams = null) {
     const { backdrop, waterIndices, waterVertexBuffer, waterIndexBuffer, riverBuffer, riverVertices, fallCount } = landscape;
     const started = performance.now();
     resize(options.scale);
@@ -671,7 +676,8 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
     const shadows = options.shadows === 'on';
     // Tree leaves: big leaves from 30 px on screen, only close up (80 px), or solid crowns.
     const leafMode = { big: 0, close: 1, solid: 2 }[options.leaves] ?? 0;
-    const propSettings = Number(detailed) | Number(shadows) << 1 | leafMode << 2 | Number(options.carDetail !== 'low') << 4;
+    const propSettings = Number(detailed) | Number(shadows) << 1 | leafMode << 2 | Number(options.carDetail !== 'low') << 4
+      | Number(options.furnitureDetail !== 'simple') << 5;
     frame.set([options.objects, propCount, FOCAL * height * 0.5, propSettings], 28);
     const propDetail = detailed ? options.propDetail : 0;
     const hasHorizon = Boolean(backdrop && mountainWindow && options.horizon);
@@ -700,6 +706,9 @@ export async function createRenderer(canvas, seed, onFailure, riverMode = null, 
       frame[OPEN_WORDS + i * 2] = open[i].x;
       frame[OPEN_WORDS + i * 2 + 1] = open[i].z;
     }
+    writeLights(frame, LAMP_WORDS, plan.shown, camera, light.night);
+    frame.fill(0, TRAVEL_OFFSET);
+    if (beams) frame.set(beams, TRAVEL_OFFSET);
     device.queue.writeBuffer(uniforms, 0, frame);
 
     const terrainStarted = performance.now();

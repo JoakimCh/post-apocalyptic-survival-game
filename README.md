@@ -42,7 +42,9 @@ npm test
 
 ## Documentation
 
-The docs are still a bit of a scratchpad for ideas and note taking. They cover what the game does today, what we are experimenting with, and where we might take it next.
+[**Development progress**](docs/progress.md) lists the next task, miscellaneous priorities, known issues and phase checklists. Refresh counts with `npm run progress`.
+
+Start with **[The Living Wasteland](docs/living-wasteland.md)** for the WebGPU game design, linked system guides and development milestones. For playable features see the [WebGPU build notes](web-root/webgpu-version/README.md). Older technical notes also cover the original game.
 
 - [Vision and atmosphere](docs/vision.md) and [technical direction](docs/technical-direction.md)
 - [World generation](docs/world-generation.md), [terrain research](docs/terrain-generation-research.md), and [vegetation](docs/vegetation-plan.md)

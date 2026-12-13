@@ -17,8 +17,8 @@ const LIGHT = (() => {
 const toSRGB = linear => 255 * Math.min(1, Math.max(0, linear)) ** (1 / 2.2);
 
 let world;
-function regionFor(seed) {
-  if (world?.seed !== seed) world = { seed, region: createWorldDefinition(seed) };
+function regionFor(seed, generated) {
+  if (world?.seed !== seed || world.generated !== generated) world = { seed, generated, region: createWorldDefinition(seed, generated) };
   return world.region;
 }
 
@@ -27,8 +27,8 @@ export function tileSpan(level) {
 }
 
 // RGBA pixels for one tile, row by row from its top-left corner.
-export function reliefTile(seed, level, tileU, tileV) {
-  const region = regionFor(seed);
+export function reliefTile(seed, level, tileU, tileV, generated = false) {
+  const region = regionFor(seed, generated);
   const span = tileSpan(level);
   const size = TILE_SAMPLES;
   const step = span / size;

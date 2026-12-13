@@ -1,6 +1,6 @@
 import './world-relief.js?v=native-107-photo';
 import { ROAD_HALF_WIDTH, surfaceAt, terrainAt } from '../shared/terrain.js?v=roadside-28';
-import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-28';
+import { createGeneratedWorld } from '../shared/world-definition.js?v=roadside-28';
 
 // The ground under the car's tyres (car-world.js), as grids around a point planned off the main
 // thread: `grid` 1 where paved; `drag` how much the loose ground holds a wheel back (0 to 255
@@ -10,7 +10,7 @@ import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-
 let world;
 self.onmessage = ({ data }) => {
   if (data.type === 'init') {
-    world = createWorldDefinition(data.seed);
+    world = createGeneratedWorld(data.seed);
     world.railway = data.railway ?? null;
     return;
   }

@@ -1,5 +1,5 @@
 import './world-relief.js?v=native-107-photo';
-import { createWorldDefinition } from '../shared/world-definition.js?v=roadside-28';
+import { createGeneratedWorld } from '../shared/world-definition.js?v=roadside-28';
 import { randomAt } from '../shared/terrain.js?v=roadside-28';
 import { WIND_DIRECTION, thermalsNear, tumbleweedGround } from '../shared/wildlife.js?v=roadside-28';
 
@@ -30,7 +30,7 @@ function spawnSpots(x, z, count, anywhere, round) {
 self.onmessage = ({ data }) => {
   if (data.type === 'init') {
     seed = data.seed;
-    world = createWorldDefinition(seed);
+    world = createGeneratedWorld(seed);
     world.railway = null;
     return;
   }

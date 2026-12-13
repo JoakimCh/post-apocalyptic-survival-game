@@ -242,6 +242,7 @@ body.pad-active #touch { display: none; }
 #touch .arrows button { font-size: 38px; width: calc(var(--unit) * 1.32); height: calc(var(--unit) * 1.32); }
 #actions { position: absolute; bottom: var(--bottom); right: max(18px, env(safe-area-inset-right)); display: grid; justify-items: end; gap: 9px; }
 #actions > div { display: flex; gap: 8px; align-items: end; }
+#touch #light-touch[aria-pressed=true] { color: #ffe4a4; border-color: #ffc363; background: #513c24dd; }
 #touch #actions .utilities:not(:has(> button:not([hidden]))) { display: none; }
 #touch #gun-touch { min-width: max(70px, var(--unit)); }
 #touch #gun-touch::before { content: '⌃'; font-size: 15px; line-height: .75; color: var(--gold); }

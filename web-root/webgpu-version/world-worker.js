@@ -1,19 +1,23 @@
+import { farmsForChunk, farmClearing, plantField } from './farm-plan.js?v=native-107-photo';
+import { settlementParts } from './settlement-models.js?v=native-107-photo';
+import { highwayScenery, furnishRuins } from './highway-scenery.js?v=native-107-photo';
+import { wastelandChunk } from '../shared/wasteland.js?v=roadside-28';
 import './world-relief.js?v=native-107-photo';
-import { blockersInTile } from './collision.js?v=native-107-photo';
+import { blockersInTile, pushBlocker } from './collision.js?v=native-107-photo';
 import { bridgeBlockers, bridgeProps, bridgesInTile, bridgesNearTile } from './bridge-models.js?v=native-107-photo';
 import { railBlockers, railProps } from './rail-models.js?v=native-107-photo';
 import { roadFurnitureBlockers, roadFurnitureProps } from './road-furniture-models.js?v=native-107-photo';
 import { roadsideClearing, roadsideStopsNearChunk } from '../shared/roadside-sites.js?v=roadside-28';
 import { railwayAt } from '../shared/railway-layout.js?v=roadside-28';
 import { buildingAt, buildingBlockers, buildingFootprint, buildingInterior, buildingProps, buildingsNear, DETAIL_TILE } from './site-models.js?v=native-107-photo';
-import { RECORD_WORDS, pushGrass, pushPlant } from './prop-record.js?v=native-107-photo';
+import { RECORD_WORDS, paletteColor, pushBox, surfaceCode, SURFACE, textSign, wrapYaw, pushGrass, pushPlant } from './prop-record.js?v=native-107-photo';
 import { CHUNK_SIZE, groundColor, terrainAt, randomAt, worldAtRegion, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER } from '../shared/terrain.js?v=roadside-28';
 import { cityLotClearing, cityLotsNearChunk } from '../shared/city-lots.js?v=roadside-28';
 import { thermalCarcass, thermalsNear } from '../shared/wildlife.js?v=roadside-28';
 import { PLANT_CELL, PLANT_STRIDE, groundCoverAt, scatterPlants, skeletonsInArea } from '../shared/vegetation-scatter.js?v=roadside-28';
-import { createWorldDefinition, worldCities } from '../shared/world-definition.js?v=roadside-28';
+import { createGeneratedWorld, worldCities } from '../shared/world-definition.js?v=roadside-28';
 import { shadeFoundations, fillRoadMaterial, packRoad, packSurfaceColor as color, WATER_SURFACE_COLOR } from './surface-data.js?v=native-107-photo';
-import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, RUIN_FLAG, propMeshes } from './prop-meshes.js?v=native-107-photo';
+import { ANGLE_STRIDE, DESERT_GAIN, LEAFY_GAIN, PROP, propMeshes } from './prop-meshes.js?v=native-107-photo';
 import { fillCoverageGrid, GRID, MIN_TILE, ROOT, packSlopeNormal, sampleHeight, STRIDE } from './tiles.js?v=native-107-photo';
 
 import { furnitureClear } from '../shared/furniture-clearance.js?v=roadside-28';
@@ -59,28 +63,103 @@ function sample(x, z) {
 // as in the original's terrain worker (shared/furniture-clearance.js).
 const clearOfStops = (x, z) => furnitureClear(x, z, seed, world, (px, pz) => sample(px, pz).street);
 
+// Adjacent 64 m tiles share a 128 m plan. Keep the cache bounded on long drives.
+const scenery = new Map();
+function sceneryFor(cx, cz) {
+  const key = `${cx},${cz}`;
+  if (!scenery.has(key)) {
+    if (scenery.size >= 64) scenery.delete(scenery.keys().next().value);
+    const parts = wastelandChunk(world, seed, cx, cz);
+    furnishRuins(parts, sample);
+    parts.push(...highwayScenery(world, seed, cx, cz));
+    parts.push(...settlementParts(world, cx, cz));
+    const farms = farmsForChunk(world,cx,cz,parts);
+    for (const farm of farms) plantField(farm,parts,sample);
+    scenery.set(key, { parts, farms, solids: parts.filter(part => part.solid) });
+  }
+  return scenery.get(key);
+}
+
+function dressTile(tile, props, blockers, lights, residents) {
+  const { x, z, size } = tile;
+  // A barrel belongs to its building's chunk but can be on the other side of a
+  // tile boundary. Include neighbouring solids around the near collision tiles.
+  const margin = size <= CHUNK_SIZE ? 40 : 0;
+  for (let cz = Math.floor((z - margin) / CHUNK_SIZE); cz * CHUNK_SIZE < z + size + margin; cz++) {
+    for (let cx = Math.floor((x - margin) / CHUNK_SIZE); cx * CHUNK_SIZE < x + size + margin; cx++) {
+      const { parts, farms, solids } = sceneryFor(cx, cz);
+      for (const p of solids) {
+        pushBlocker(blockers, p.x, p.y - p.height / 2, p.z, p.height, p.width / 2, p.length / 2, -p.yaw);
+      }
+      // Clamp overhanging pieces to their owner's outermost child.
+      const left = cx * CHUNK_SIZE, top = cz * CHUNK_SIZE;
+      if (left >= x + size || top >= z + size || left + CHUNK_SIZE <= x || top + CHUNK_SIZE <= z) continue;
+      for (const farm of farms) {
+        const p = farm.home;
+        if (!tile.collision && p.x >= x && p.x < x+size && p.z >= z && p.z < z+size) residents.push(farm);
+      }
+      for (const part of parts) {
+        if ((x > left && part.x < x) || (x + size < left + CHUNK_SIZE && part.x >= x + size) ||
+            (z > top && part.z < z) || (z + size < top + CHUNK_SIZE && part.z >= z + size)) continue;
+        if (part.plant) {
+          const [kind, tint] = yardPlants[part.plant];
+          pushPlant(props, part.x, part.y - part.height / 2, part.z, part.height,
+            part.width / 2, part.length / 2, kind, wrapYaw(-part.yaw), part.plant === 'fruit' ? paletteColor(part.color) : color(...TINTS[tint](0.55)));
+          continue;
+        }
+        if (tile.collision) continue;
+        if (part.blockerOnly) continue;
+        if (part.furniture != null) {
+          pushBox(props, { ...part, y: part.y - part.height/2, yaw: -part.yaw,
+            color: paletteColor(part.color), code: SURFACE.FURNITURE, a: part.furniture, c: part.roll });
+          continue;
+        }
+        if (part.light) lights.push(part.x, part.y, part.z, part.light);
+        const sign = part.label && textSign(part.label, 'front');
+        pushBox(props, { ...part, y: part.y - part.height / 2, yaw: -part.yaw,
+          color: paletteColor(part.color), b: sign?.b, c: sign?.c ?? part.roll,
+          code: part.light ? surfaceCode(SURFACE.LAMP, 'none') : sign ? surfaceCode(SURFACE.SIGN, 'none', sign.fields) : surfaceCode(SURFACE.BOX, part.style) });
+      }
+    }
+  }
+}
+
 // A building belongs to the tile that holds its centre, so a refinement hands it to exactly
 // one child, which also lists its footprint. Its colliders go to every tile they reach.
 function siteContent(tile, pixels, material) {
   const props = [];
   const blockers = [];
-  const footprints = [];
-  for (const bridge of bridgesInTile(tile, seed)) bridgeProps(props, bridge, seed, world, tile.size <= DETAIL_TILE);
+  const footprints = [], lights = [], residents = [];
+  if (!tile.collision) for (const bridge of bridgesInTile(tile, seed)) bridgeProps(props, bridge, seed, world, tile.size <= DETAIL_TILE);
   const reach = 40;
   for (const bridge of bridgesNearTile(tile, seed, reach)) bridgeBlockers(blockers, bridge, seed, world);
-  railProps(props, world.railway, tile, seed, world, tile.size <= DETAIL_TILE);
-  if (tile.size <= DETAIL_TILE) roadFurnitureProps(props, tile, seed, world, clearOfStops);
+  if (!tile.collision) railProps(props, world.railway, tile, seed, world, tile.size <= DETAIL_TILE);
+  if (!tile.collision && tile.size <= DETAIL_TILE) roadFurnitureProps(props, tile, seed, world, clearOfStops);
   if (tile.size <= DETAIL_TILE) roadFurnitureBlockers(blockers, tile, seed, world, clearOfStops, reach);
   railBlockers(blockers, world.railway, tile, seed, world);
-  if (!buildings) return { props, blockers: blockersInTile(blockers, tile), footprints };
-  for (const entry of buildingsNear(world, seed, tile)) {
+  if (!buildings) return { props, blockers: blockersInTile(blockers, tile), footprints, lights };
+  if (tile.size <= DETAIL_TILE) dressTile(tile, props, blockers, lights, residents);
+  if (!tile.collision) for (const entry of buildingsNear(world, seed, tile)) {
     buildingProps(props, entry, seed, world, tile.size <= DETAIL_TILE);
     buildingFootprint(footprints, entry);
   }
   const nearby = buildingsNear(world, seed, tile, reach);
-  shadeFoundations(tile, nearby, pixels, material, GRID);
+  if (!tile.collision) shadeFoundations(tile, nearby, pixels, material, GRID);
   for (const entry of nearby) buildingBlockers(blockers, entry, seed, world);
-  return { props, blockers: blockersInTile(blockers, tile), footprints };
+  const rooms = [];
+  if (tile.collision) {
+    // A footprint can straddle a seam even if its centre tile is unloaded.
+    for (const entry of nearby) {
+      const footprint = [];
+      buildingFootprint(footprint, entry);
+      const [x, z, radius] = footprint;
+      if (x + radius < tile.x || z + radius < tile.z ||
+          x - radius > tile.x + tile.size || z - radius > tile.z + tile.size) continue;
+      footprints.push(...footprint);
+      rooms.push({ x, z, radius, blockers: Float32Array.from(buildingInterior(entry, true).blockers) });
+    }
+  }
+  return { props, blockers: blockersInTile(blockers, tile), footprints, lights, rooms, residents };
 }
 
 // The original's tints for each list (vegetation-data.js), in linear colour. Leafy plants,
@@ -94,6 +173,10 @@ const TINTS = {
   leafy: tone => [0.78 + tone * 0.45, 0.92 + tone * 0.16, 0.8 + tone * 0.1].map(v => v / LEAFY_GAIN),
   succulents: tone => [0.85 + tone * 0.3, 0.85 + tone * 0.3, 0.85 + tone * 0.28].map(v => v / DESERT_GAIN),
   deadwood: tone => [0.8 + tone * 0.35, 0.8 + tone * 0.33, 0.8 + tone * 0.3].map(v => v / DESERT_GAIN),
+};
+const yardPlants = {
+  fruit: [PROP.ROCK, 'rocks'],
+  tree: [PROP.TREE, 'leafy'], bush: [PROP.BUSH, 'leafy'], snag: [PROP.SNAG, 'snags'], scrub: [PROP.SCRUB, 'scrub'],
 };
 const PLANT_LISTS = [
   ['scrub', PROP.SCRUB, 'scrub'], ['snags', PROP.SNAG, 'snags'], ['rocks', PROP.ROCK, 'rocks'],
@@ -121,8 +204,10 @@ function vegetation(tile, output) {
       const cz = Math.floor(az / CHUNK_SIZE);
       const stops = roadsideStopsNearChunk(cx, cz, seed, world);
       const townSites = cityLotsNearChunk(world, cx, cz);
+      const farms = buildings && size <= DETAIL_TILE ? sceneryFor(cx,cz).farms : [];
       // Plant spots fall anywhere: their samples come from the scatter, not the tile cache.
       const allowed = (px, pz, terrain) => {
+        if (farms.some(farm => farmClearing(farm,px,pz))) return false;
         const track = railwayAt(world.railway, px, pz, 6);
         if (track && !(track.bore && track.s > track.bore.start + 14 && track.s < track.bore.end - 14)) return false;
         return !cityLotClearing(townSites, px, pz) && !terrain.street;
@@ -142,10 +227,10 @@ function vegetation(tile, output) {
             radius * plantSize, radius * plantSize, kind, data[i + 3], color(...TINTS[tint](tone)), variant);
         }
       }
-      if (size <= MIN_TILE) grassCells(tile, ax, az, area, stops, allowed, output);
+      if (!tile.collision && size <= MIN_TILE) grassCells(tile, ax, az, area, stops, allowed, output);
     }
   }
-  if (coarse) return;
+  if (tile.collision || coarse) return;
   // The skeletons, and a carcass under each thermal where the vultures circle.
   const carcasses = thermalsNear(x + size / 2, z + size / 2, seed, world, size)
     .filter(thermal => thermal.carcass && thermal.x >= x && thermal.x < x + size && thermal.z >= z && thermal.z < z + size)
@@ -197,34 +282,6 @@ function treeRecords(props) {
   return Float32Array.from(trees);
 }
 
-function detail(tile, output) {
-  const { x, z, size } = tile;
-  vegetation(tile, output);
-  // Only the gallery ruins appended below need foot collision tests.
-  const ruinStart = output.length;
-  // Ruined blocks use the actual settlement positions. Scatter is fixed in world space so a
-  // refinement never duplicates the buildings from its parent.
-  for (const city of settlements) {
-    // Generated settlements use their street lots. The gallery still uses these blocks.
-    if (city.profile?.layout !== 'gallery') continue;
-    if (city.x + 125 < x || city.x - 125 >= x + size || city.z + 125 < z || city.z - 125 >= z + size) continue;
-    for (let iz = -3; iz <= 3; iz++) {
-      for (let ix = -3; ix <= 3; ix++) {
-        const px = city.x + ix * 31 + randomAt(ix, iz, seed) * 7;
-        const pz = city.z + iz * 31 + randomAt(iz, ix, seed ^ 919) * 7;
-        if (px < x || px >= x + size || pz < z || pz >= z + size) continue;
-        const t = sample(px, pz);
-        if (t.waterLevel !== null || t.roadDistance < 11) continue;
-        const roll = randomAt(ix, iz, seed ^ 9001);
-        const pigment = color(0.25 + roll * 0.13, 0.23 + roll * 0.10, 0.20 + roll * 0.08);
-        pushPlant(output, px, sampleHeight(tile, px, pz) - 0.17, pz, 3 + roll ** 2 * 15, 3.5 + roll * 5, 5 + roll * 6,
-          PROP.RUIN, 0, pigment + RUIN_FLAG);
-      }
-    }
-  }
-  return { props: Float32Array.from(output), ruinStart };
-}
-
 function build(t, started = performance.now()) {
   const { x, z, size } = t;
   const step = size / GRID;
@@ -254,6 +311,17 @@ function build(t, started = performance.now()) {
   }
   for (let row = 0; row < STRIDE; row += delta) {
     for (let col = 0; col < STRIDE; col += delta) take(col, row);
+  }
+  if (t.collision) {
+    const sites = siteContent(t);
+    vegetation({ ...t, heights }, sites.props);
+    const props = Float32Array.from(sites.props);
+    const blockers = Float32Array.from(sites.blockers);
+    const footprints = Float32Array.from(sites.footprints);
+    const rooms = sites.rooms ?? [];
+    self.postMessage({ type: 'collision', ...t, heights, props, blockers, footprints, rooms, ruinStart: props.length },
+      [buffer, props.buffer, blockers.buffer, footprints.buffer, ...rooms.map(room => room.blockers.buffer)]);
+    return;
   }
   if (delta === 2) {
     // Spend exact 64 m samples where the coarse mesh would smear slopes and waterways.
@@ -304,7 +372,8 @@ function build(t, started = performance.now()) {
       (col, row) => sampled[row * STRIDE + col] !== undefined);
   }
   const sites = siteContent({ x, z, size }, pixels, material);
-  const { props, ruinStart } = detail({ x, z, size, heights }, sites.props);
+  vegetation({ x, z, size, heights }, sites.props);
+  const props = Float32Array.from(sites.props);
   // The tall trees again on their own, for drawing far beyond the object distance.
   const farTrees = treeRecords(props);
   const blockers = Float32Array.from(sites.blockers);
@@ -320,7 +389,7 @@ function build(t, started = performance.now()) {
       atlas[dst + 2] = packSlopeNormal(heights, col, row, stepWorld);
     }
   }
-  self.postMessage({ type: 'tile', ...t, buildMs: performance.now() - started, low, high, buffer, props, ruinStart, farTrees, blockers, footprints, material, atlas },
+  self.postMessage({ type: 'tile', ...t, buildMs: performance.now() - started, low, high, buffer, props, lights: sites.lights, residents: sites.residents, ruinStart: props.length, farTrees, blockers, footprints, material, atlas },
     [buffer, props.buffer, farTrees.buffer, blockers.buffer, footprints.buffer, material.buffer, atlas.buffer]);
 }
 
@@ -340,18 +409,19 @@ const waterBed = (terrain, px, pz, step) => (waterLayer && step <= 8) || (ribbon
 
 self.onmessage = ({ data }) => {
   if (data.type === 'init') {
+    scenery.clear();
     seed = data.seed;
     ribbon = data.ribbon;
     waterLayer = Boolean(data.waterLayer);
     // The world definition comes planned with the railway (railway.js), which saves each worker
     // planning every state's rivers again.
-    world = data.world ?? createWorldDefinition(seed);
+    world = data.world ?? createGeneratedWorld(seed);
     // The railway shapes the terrain (terrainAt reads world.railway) and brings its track.
     world.railway = data.railway ?? null;
     settlements = worldCities(world);
     buildings = data.buildings !== false;
     const home = worldAtRegion(2.55, 3.15, seed);
-    const city = settlements.find(entry => entry.profile?.layout !== 'gallery' && entry.profile?.size === 'city')
+    const city = settlements.find(entry => entry.profile?.size === 'city')
       ?? settlements[0];
     self.postMessage({
       type: 'ready', home,

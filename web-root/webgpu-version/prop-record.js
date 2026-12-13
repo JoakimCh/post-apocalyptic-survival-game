@@ -28,6 +28,10 @@ export const SURFACE = Object.freeze({
   GABLE: 3,
   // A sign board with a painted word. The code carries the word and the painted faces.
   SIGN: 4,
+  LAMP: 5,
+  GLASS: 6,
+  // Furniture uses pitch storage for wear, detail and material. Roll stays available.
+  FURNITURE: 7,
 });
 export const SURFACE_BITS = 3;
 

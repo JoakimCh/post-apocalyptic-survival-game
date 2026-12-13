@@ -1,3 +1,4 @@
+import { PartyTerrain } from './party-terrain.js?v=native-107-photo';
 import { relief } from './world-relief.js?v=native-107-photo';
 import { RELIEF_SETTINGS } from '../shared/region-warp.js?v=roadside-28';
 import { identity, fingerprint, verify } from './party-identity.js?v=native-107-photo';
@@ -9,14 +10,16 @@ const $ = id => document.getElementById(id);
 const protocol = 1;
 // Preserve existing normal-world saves and proofs. Include non-default relief
 // in the signed world identity so guests load the same terrain as the host.
-const worldKey = (seed, mountains) => mountains === 'normal' ? String(seed) : seed + '/' + mountains;
+const worldKey = (seed, mountains, free) =>
+  (mountains === 'normal' ? String(seed) : seed + '/' + mountains) + (free ? '/free' : '');
 
-export async function startParty(menu, { seed, stream, railway, view, options, clock }) {
+export async function startParty(menu, { seed, stream, railway, view, options, clock, worldPlan, ribbon, buildingsShown, waterLayer }) {
   const { hosting, session, status, notice } = menu;
   const { code, info } = session;
   const key = hosting ? await menu.hostIdentity() : await identity('guest.' + code);
   if (hosting && key.code !== code) throw Error('The host code changed. Leave and host again.');
-  const saveKey = 'mosaic.expedition.v1.' + worldKey(seed, relief);
+  const freeRoam = hosting && session.mode === 'free';
+  const saveKey = 'mosaic.expedition.v1.' + worldKey(seed, relief, freeRoam);
   let saved;
   if (hosting) {
     const raw = localStorage.getItem(saveKey);
@@ -24,7 +27,9 @@ export async function startParty(menu, { seed, stream, railway, view, options, c
   }
   const spawn = { x: session.x, z: session.z, yaw: session.yaw };
   let me, state, remote, stopped = false, saveError = false;
-  const world = hosting && createPartyWorld({ stream, seed, railway, spawn, saved, onSave(data) {
+  const terrain = freeRoam && new PartyTerrain({ seed, railway, world: worldPlan, ribbon,
+    buildings: buildingsShown, waterLayer: !!waterLayer }, message => notice('Terrain error · ' + message));
+  const world = hosting && createPartyWorld({ stream: terrain || stream, freeRoam, seed, railway, spawn, saved, onSave(data) {
     try { localStorage.setItem(saveKey, JSON.stringify({ ...data, paused: clock.paused })); }
     catch { if (!saveError) notice('Storage full · session not saved'); saveError = true; }
   } });
@@ -43,11 +48,16 @@ export async function startParty(menu, { seed, stream, railway, view, options, c
   const checkpoint = () => { if (hosting && !stopped) world.save(options.hour, options.weather); };
   const bag = $('supplies-dialog');
   let revision = 0;
-  function showItems({ pack, trunk, reason, version }) {
+  function showItems({ pack, trunk, light, reason, version }) {
     revision = version;
     const list = $('supplies-list');
     list.replaceChildren();
     $('supplies-status').textContent = reason || (trunk ? 'Tap to move supplies between pack and trunk.' : 'Come within 5 m of your car to access the trunk.');
+    if (light) {
+      const status = document.createElement('p');
+      status.textContent = ITEMS[light.type].name + ' · ' + Math.ceil(light.charge * 100) + '% equipped';
+      list.append(status);
+    }
     for (const [area, items] of [['pack', pack], ['trunk', trunk]]) {
       if (!items) continue;
       const header = document.createElement('h3');
@@ -60,6 +70,12 @@ export async function startParty(menu, { seed, stream, railway, view, options, c
         button.disabled = !trunk;
         button.onclick = () => gear({ type: 'gear', from: area, index, version: revision });
         list.append(button);
+        if (trunk && ITEMS[item.type].fuel) {
+          const equip = document.createElement('button');
+          equip.textContent = 'Equip ' + ITEMS[item.type].name;
+          equip.onclick = () => gear({ type: 'gear', from: area, index, equip: true, version: revision });
+          list.append(equip);
+        }
       });
     }
     if (!bag.open) bag.showModal();
@@ -97,15 +113,18 @@ export async function startParty(menu, { seed, stream, railway, view, options, c
     if (!links.has(link)) return;
     if (link.phase === 'playing') {
       if (fast && msg.type === 'input') acceptInput(link.player, msg, performance.now());
-      else if (!fast && msg.type === 'gear') link.send(inventory(link.player, msg));
+      else if (!fast && freeRoam && msg.type === 'regroup') {
+        link.send({ type: 'regrouped', ok: world.regroup(link.player) });
+        checkpoint();
+      } else if (!fast && msg.type === 'gear') link.send(inventory(link.player, msg));
       return;
     }
     if (fast || msg.version !== protocol) return reject(link, 'Update both games and retry');
     if (link.phase === 'hello' && msg.type === 'hello' && typeof msg.nonce === 'string' && msg.nonce.length === 36) {
       link.phase = 'proof';
       link.nonce = crypto.randomUUID();
-      const proof = await key.sign('host/' + msg.nonce + '/' + link.nonce + '/' + worldKey(seed, relief));
-      link.send({ type: 'challenge', publicKey: key.publicKey, nonce: link.nonce, seed, relief, version: protocol, proof });
+      const proof = await key.sign('host/' + msg.nonce + '/' + link.nonce + '/' + worldKey(seed, relief, freeRoam));
+      link.send({ type: 'challenge', publicKey: key.publicKey, nonce: link.nonce, seed, relief, freeRoam, version: protocol, proof });
     } else if (link.phase === 'proof' && msg.type === 'proof') {
       link.phase = 'checking';
       if (!await verify(msg.publicKey, 'guest/' + code + '/' + link.nonce, msg.proof)) return link.close();
@@ -137,7 +156,7 @@ export async function startParty(menu, { seed, stream, railway, view, options, c
       const mountains = msg.relief ?? 'normal';
       if (!RELIEF_SETTINGS.includes(mountains) || msg.version !== protocol || !Number.isInteger(msg.seed) || (msg.seed | 0) !== msg.seed ||
           await fingerprint(msg.publicKey) !== code ||
-          !await verify(msg.publicKey, 'host/' + link.nonce + '/' + msg.nonce + '/' + worldKey(msg.seed, mountains), msg.proof)) {
+          !await verify(msg.publicKey, 'host/' + link.nonce + '/' + msg.nonce + '/' + worldKey(msg.seed, mountains, msg.freeRoam === true), msg.proof)) {
         status('Host identity or version mismatch');
         menu.show();
         return stop();
@@ -148,6 +167,10 @@ export async function startParty(menu, { seed, stream, railway, view, options, c
         url.searchParams.set('relief', mountains);
         location.replace(url);
         return;
+      }
+      if ($('party-regroup')) {
+        $('party-regroup').hidden = msg.freeRoam !== true;
+        $('party-regroup').onclick = () => link.send({ type: 'regroup' });
       }
       link.phase = 'proof';
       link.send({ type: 'proof', version: protocol, info: profile(info), publicKey: key.publicKey,
@@ -162,10 +185,13 @@ export async function startParty(menu, { seed, stream, railway, view, options, c
       notice('');
       status('Connected · ' + code);
       $('menu').open = false;
+    } else if (msg.type === 'regrouped' && link.accepted) {
+      if (msg.ok) $('menu').open = false;
+      else status('Get out of the car and wait for clear ground near the host.');
     } else if (msg.type === 'items' && link.accepted) showItems(msg);
   }
 
-  const controls = { type: 'input', seq: 0, jump: 0, car: 0, turn: 0, tilt: 0 };
+  const controls = { type: 'input', seq: 0, jump: 0, car: 0, light: 0, turn: 0, tilt: 0 };
   const close = openLinks({ hosting, code, status,
     connected(link) {
       links.add(link);
@@ -189,7 +215,7 @@ export async function startParty(menu, { seed, stream, railway, view, options, c
         checkpoint();
       } else if (link === remote) {
         remote = state = me = null;
-        controls.turn = controls.tilt = controls.car = controls.jump = 0;
+        controls.turn = controls.tilt = controls.car = controls.light = controls.jump = 0;
         if (!stopped) notice('Disconnected · retrying…');
       }
     },
@@ -199,6 +225,7 @@ export async function startParty(menu, { seed, stream, railway, view, options, c
     checkpoint();
     stopped = true;
     close();
+    if (terrain) terrain.dispose();
     if (hosting) world.remove('host');
   }
   addEventListener('pagehide', stop);
@@ -216,9 +243,13 @@ export async function startParty(menu, { seed, stream, railway, view, options, c
       controls.crouch = !!input.crouch;
       controls.handbrake = !!input.handbrake;
       if (input.jump) controls.jump++;
+      if (input.light) controls.light++;
       if (input.car || input.interact) controls.car++;
-      controls.turn -= (input.lookX || 0) * 0.004 + (input.padX || 0) * dt * 2.2;
-      controls.tilt -= (input.lookY || 0) * 0.004 + (input.padY || 0) * dt * 2;
+      // Car orbit is local. Avoid feeding a backlog of turns to the walker on exit.
+      if (!state?.players.find(p => p.id === me.id)?.driving) {
+        controls.turn -= (input.lookX || 0) * 0.004 + (input.padX || 0) * dt * 2.2;
+        controls.tilt -= (input.lookY || 0) * 0.004 + (input.padY || 0) * dt * 2;
+      }
       if (hosting) {
         acceptInput(me, controls, now);
         state = world.step(now, dt, options.hour, options.weather);
@@ -232,7 +263,7 @@ export async function startParty(menu, { seed, stream, railway, view, options, c
       }
     }
     if (state && state !== lastRosterFrame && now >= nextRoster) {
-      menu.roster(state.players);
+      menu.roster(state.players, me?.id, state.freeRoam);
       lastRosterFrame = state;
       nextRoster = now + 500;
     }

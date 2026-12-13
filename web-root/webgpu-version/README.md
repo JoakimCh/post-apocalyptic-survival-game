@@ -4,7 +4,8 @@
 
 ## Traveler
 
-Open **Explore → Traveler**. Pick an outfit, car and dog coat. Touch a label
+Open **Explore → Traveler**. Choose an outfit, build, skin tone, hair,
+headwear, car and dog coat. Touch a label
 to preview its model and drag across the model to rotate it. Choices apply
 in solo and are saved in this browser for the next expedition. Choose before
 hosting or joining. The three cars share handling and collision dimensions.
@@ -18,11 +19,29 @@ Cars collide with substantial rocks, trunks, tall cacti and large shrubs.
 Low brush and small stones remain passable. Fullscreen follows the device's
 orientation settings.
 
+## Working farms
+
+Look for small plots next to occupied city houses and larger fields beside
+isolated adobe or timber farmhouses. Maize, climbing beans and squash have
+distinct planting details. Each plot belongs to one resident.
+To see a rural example, use seed `20261201`, near X −1706, Z 71 at 08:00.
+
+Residents start from their assigned bed, walk through the house to the field,
+work along the rows, pause for lunch and return home. The base schedule has
+a 06:15 departure, lunch from 12:00 to 12:33, a 17:27 return and sleep by
+21:00. Each household starts up to 51 minutes later. Open the house to see
+its resident indoors. Pausing the world clock also pauses residents.
+
+`farm-plan.js` chooses plots, beds, approaches and crops from the world seed.
+`field-workers.js` reconstructs each pose from game time, using the host clock
+in multiplayer. Returning to a streamed area needs no saved NPC position.
+These are ambient workers. Crops have no harvest or inventory state.
+
 ## Multiplayer preview
 
-The [multiplayer plan](../../docs/multiplayer-plan.md) explains the current range limit and a proposed Free Roam mode.
+The [multiplayer plan](../../docs/multiplayer-plan.md) covers the two travel modes and remaining hardware checks.
 
-Choose **Explore → Multiplayer**, set a nickname, then Host.
+Choose **Explore → Multiplayer**, set a nickname, choose a travel mode and press **Host**.
 Share the code or use Copy invite or Show QR. A phone camera opens the join
 screen. Guests select their own profile and press Join. The host sees
 requests in the Multiplayer tab if automatic approval is off.
@@ -30,10 +49,18 @@ requests in the Multiplayer tab if automatic approval is off.
 Walk together, jump, sprint, crouch or drive. Every player gets a dog.
 Stop before getting out of the car. Gear moves supplies between the pack
 and the car trunk within 5 m. The preview supports the host plus three
-guests. Stay within 180 m of the host or regroup automatically. Multiplayer
-is a separate exploration mode. Solo combat, survival, looting, interiors
-outside the host's loaded area, and collisions between players' cars are
-outside this first pass.
+guests. Multiplayer has its own saves. Combat, survival and wreck searches
+remain solo activities. Players’ cars do not collide with one another.
+
+- **Nearby** is the default. A warning appears at 140 m. Beyond 180 m the
+  guest returns on foot to clear ground near the host. Call the car again with C.
+- **Free Roam** is experimental. You can split up and resume far from the host.
+  Check Multiplayer for distances and bearings. A loading message means the
+  host is preparing the ground around you. Others can continue exploring.
+  C brings your first car. After parking, return to within 9 m to get in.
+  **Return to host on foot** brings you and your dog back and leaves your car
+  where you parked it. Each mode has its own checkpoint for the same seed.
+  Performance with players driving apart on tablets still needs testing.
 
 The host tab must stay active. Choose Reload & resume to pick up a new
 build. The host checkpoints the current expedition per seed locally every
@@ -72,9 +99,23 @@ Each building is a handful of instances in the existing prop batch instead of hu
 - **Signs** painted from a small 5×7 font on the original faces (`FUEL`, `MOTEL`, …).
 - Within 256 m tiles, the parts that stand outside the walls: the fuel canopy, pumps and posts, roof pieces, aerials and the roadside marker.
 
-**Going inside.** Buildings within 18 m of the camera open, and stay open until 30 m (at most six, `building-interiors.js`). A worker of their own builds them from the original's full part list: walls around every opening, frames, sills, boards, floors, stairs and furniture. Window glass is left out so that you can look through a building and out the other side. The renderer swaps a building in only once its parts have arrived, and the cull drops its facade shell and gable in the same frame. Faces that look into a room get no direct sun and plain plaster. Open buildings collide with their real walls, so the flying camera fits through doors and windows. The walker (`movement.js`) stands on floors, steps and stair ramps, climbs to the upper storeys and falls from ledges. Inside an open building the terrain no longer lifts the camera, because a hillside can rise above a floor cut into it.
+**Furniture.** Graphics → Buildings → Furniture detail switches between Normal and Simple. Simple hides fine pieces such as drawer handles, taps and shelf contents. Both modes keep the same layout, wear and collision. The Basic and Simple presets start with Simple furniture. See the [catalog and renderer notes](../../docs/webgpu-furniture.md).
+
+**Going inside.** Nearby buildings open according to the distance and count in Graphics → Buildings. A worker builds the walls, frames, panes, stairs and floors from the shared plan, then adds the WebGPU furnishing layout. The renderer swaps a building in only once its parts have arrived, and the cull drops its facade shell and gable in the same frame. Faces that look into a room get no direct sun and plain plaster. Open buildings collide with their real walls, so the flying camera fits through doors and windows. The walker (`movement.js`) stands on floors, steps and stair ramps, climbs to the upper storeys and falls from ledges. Inside an open building the terrain no longer lifts the camera, because a hillside can rise above a floor cut into it.
+
+**Looking around.** Drag or use the right stick to orbit. On foot, looking
+around while stopped leaves your dog in place. Your first step restores the
+previous chase angle. In the car, the view holds through steering, coasting,
+braking and reversing. Press the gas again to restore chase view. You can
+orbit while holding the pedal.
 
 **Survivor and dog.** Press G to alternate between flight and walking, or open a link with `mode=walk`. Shift runs and Space jumps. The camera follows the survivor and pulls in near walls. His dog trots alongside, sits when waiting and rides at the passenger window. The survivor, dogs and car share a single instanced draw using the profiles in `actor-meshes.js`. Distant feral dogs use a simpler silhouette.
+
+**Lights.** While driving, the headlights and rear running lights fade on at dusk and off at dawn. Leaving the car switches them off. On foot, the equipped light follows dusk until you use **L**, press the right stick, or tap **Light**. You can switch it on in a dark building during the day. The touch button shows the remaining percentage while lit.
+
+In solo play, open **Gear** with **I** at the trunk. Select the flashlight and then the **Light** slot to swap it with the starting lantern. The lantern casts warm light all around you. The flashlight follows your view and moves under the weapon during the aim animation. Only the equipped light uses fuel. A full lantern lasts 15 minutes and a flashlight lasts 10 minutes. When empty, the light takes one lamp oil or one battery supply from the backpack, nearby saddlebags or accessible trunk. If you run out, search wrecks with **F**, move the supplies into your pack and switch the light on again.
+
+In multiplayer, open **Gear** near your car and use **Equip** to swap lights. The host tracks charge and the supplies in each player's pack and trunk. Wreck searches remain a solo activity.
 
 **Touch.** Drag the movement stick past its rim to sprint. Drag outside the controls to turn the camera. Crouch lowers the pose and camera and slows the walker. Collision clearance stays at standing height. Tap Car, then steer with the same stick. Reach farther up for smaller corrections. Gas, Brake (hold to reverse) and Handbrake are independent of the stick. Hard braking bites more at speed and lets the rear slide on loose ground. Explore → World → Touch controls offers steering arrows, a mirrored layout, size, HUD background opacity (55% by default), bottom inset and diagnostics. The game remembers these choices.
 

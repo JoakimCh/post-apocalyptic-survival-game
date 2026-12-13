@@ -27,9 +27,9 @@ const mix = (a, b, t) => a + (b - a) * t;
 function poser(out, { x, y, z, yaw, scale: k = 1 }) {
   const cos = Math.cos(yaw);
   const sin = Math.sin(yaw);
-  const box = (cx, cy, cz, w, h, d, color, pitch = 0, turn = 0, form = FORM.panel) => {
+  const box = (cx, cy, cz, w, h, d, color, pitch = 0, turn = 0, form = FORM.panel, glow = 0) => {
     pushBox(out, { x: x + (cx * cos + cz * sin) * k, y: y + (cy - h / 2) * k, z: z + (-cx * sin + cz * cos) * k,
-      width: w * k, height: h * k, length: d * k, yaw: wrapYaw(-(yaw + turn)), color, code: 0, a: pitch, b: form });
+      width: w * k, height: h * k, length: d * k, yaw: wrapYaw(-(yaw + turn)), color, code: glow, a: pitch, b: form });
   };
   // A limb of length `length` hanging from (jx, jy, jz), swung by `angle`; returns its far end.
   const limb = (jx, jy, jz, length, w, d, color, angle, turn = 0) => {
@@ -71,15 +71,24 @@ const OUTFITS = [MAN,
   { ...MAN, jacket: linear([0.25, 0.09, 0.04]), trousers: linear([0.10, 0.14, 0.09]), skin: linear([0.29, 0.15, 0.08]) },
 ];
 
+const skins = [null,linear([.73,.47,.32]),linear([.49,.27,.155]),linear([.265,.116,.066]),linear([.12,.052,.034])];
+function wardrobe(figure) {
+  const base = OUTFITS[figure.character] ?? MAN;
+  return { ...base, skin: skins[figure.skin] ?? base.skin,
+    hair: figure.hair === 3 ? linear([.41,.38,.31]) : base.hair };
+}
+
 export function survivorRecords(out, figure) {
-  const outfit = OUTFITS[figure.character] ?? MAN;
+  const outfit = wardrobe(figure);
+  const breadth = [1,.86,1.16][figure.build] ?? 1;
   const start = out.length;
   const { box, limb } = poser(out, figure);
   const { phase = 0, stride = 0 } = figure;
   const time = figure.time ?? 0;
   const crouch = figure.crouch ?? 0;
   const run = Math.max(0, (stride - 0.55) / 0.45);
-  const lean = -0.06 * stride - 0.18 * run - 0.32 * crouch;
+  const effort = figure.effort ?? 0;
+  const lean = -0.32 * effort - 0.06 * stride - 0.18 * run - 0.32 * crouch;
   const breath = 0.012 * Math.sin(time * 2.7) * (1 - stride);
   const twist = Math.sin(phase) * stride * 0.12;
   const sway = Math.sin(time * 1.3) * 0.018 * (1 - stride);
@@ -87,7 +96,11 @@ export function survivorRecords(out, figure) {
   const gun = figure.weapon;
   const aimAngle = Math.PI / 2 + Math.max(-1, Math.min(1, gun?.pitch ?? 0));
   const kick = (gun?.recoil ?? 0) * 0.18;
-  let rightHand = null;
+  const light = figure.light;
+  const torch = light?.type === 'flashlight';
+  const lightYaw = light?.yaw ?? figure.yaw;
+  const pitchLight = Math.max(-1.1, Math.min(0.7, light?.pitch ?? 0));
+  let rightHand = null, leftHand = null, lensIndex;
   for (const side of [-1, 1]) {
     // Solve two rigid links to a planted ankle. A short probe at each
     // footprint lets the uphill boot lift independently on uneven ground.
@@ -117,10 +130,21 @@ export function survivorRecords(out, figure) {
       // Both hands meet on a pistol; on a rifle the left one reaches along the fore-end.
       turn = side * (gun.kind === 'pistol' ? 0.32 : 0.18) * gun.aim * gun.draw;
     }
-    const elbow = limb(side * 0.23 + sway, 1.44 + breath, lean * 0.15 - side * twist * 0.22, 0.29, 0.133, 0.148, outfit.jacket, arm, turn);
+    if (side < 0 && light?.active && !gun) {
+      arm = (torch ? 0.54 : 0.32) + beat * stride * 0.08;
+      fore = torch ? Math.PI / 2 + pitchLight * 0.65 : 1.05;
+      turn = 0.13;
+    }
+    if (effort) {
+      arm = .47 + effort * .26 + side*.1;
+      fore = 1.1 - effort*.7;
+      turn = side*.26;
+    }
+    const elbow = limb(side * 0.23 * breadth + sway, 1.44 + breath, lean * 0.15 - side * twist * 0.22, 0.29, 0.133*breadth, 0.148, outfit.jacket, arm, turn);
     const hand = limb(elbow[0], elbow[1], elbow[2], 0.26, 0.115, 0.118, outfit.jacket, fore, turn * 1.6);
     box(hand[0], hand[1] + 0.02, hand[2], 0.105, 0.12, 0.115, outfit.glove, fore, turn, FORM.oval);
     if (side > 0) rightHand = { hand, fore };
+    else leftHand = hand;
   }
   if (gun && gun.draw > 0.35) {
     // The gun in his right hand, along the forearm.
@@ -139,41 +163,113 @@ export function survivorRecords(out, figure) {
       box(...along(0.15, -0.02), 0.03, 0.1, 0.06, GUN.magazine, pitch);
     }
   }
+  if (light) {
+    const metal = linear([0.081, 0.071, 0.055]);
+    const brass = linear([0.39, 0.235, 0.091]);
+    const belt = [-0.25, 1.03, 0.012];
+    const glow = light.active ? 1 : 0;
+    if (torch) {
+      // Anchor the prop to the animated pose, then take the beam origin
+      // from its lens after the foot planting correction.
+      const raised = gun && gun.draw > 0.35 && gun.aim > 0.05;
+      const pitch = light.active ? pitchLight : -Math.PI / 2;
+      const turn = light.active ? lightYaw - figure.yaw : 0;
+      const offset = ([x, y, z], d, up = 0) => {
+        const forward = Math.cos(pitch) * d - Math.sin(pitch) * up;
+        return [x - Math.sin(turn) * forward, y + Math.sin(pitch) * d + Math.cos(pitch) * up,
+          z - Math.cos(turn) * forward];
+      };
+      const grip = !light.active ? belt : raised
+        ? offset(rightHand.hand, gun.kind === 'rifle' ? 0.39 : 0.125, -0.021)
+        : gun ? offset(leftHand, 0.085) : leftHand;
+      box(...grip, 0.043, 0.043, 0.16, metal, pitch, turn, FORM.oval);
+      box(...offset(grip, 0.067), 0.066, 0.066, 0.072, metal, pitch, turn, FORM.boot);
+      box(...offset(grip, 0.092), 0.068, 0.068, 0.012, brass, pitch, turn);
+      lensIndex = out.length;
+      box(...offset(grip, 0.105), 0.052, 0.052, 0.011, linear([0.85, 0.94, 1]), pitch, turn, FORM.oval, glow);
+    } else {
+      const [x, y, z] = light.active && !gun ? leftHand : belt;
+      box(x, y - 0.27, z, 0.164, 0.072, 0.164, brass, 0, 0, FORM.boot);
+      box(x, y - 0.094, z, 0.157, 0.05, 0.157, metal, 0, 0, FORM.oval);
+      for (const side of [-1, 1]) {
+        box(x + side * 0.069, y - 0.176, z, 0.014, 0.15, 0.014, metal);
+        box(x + side * 0.053, y - 0.045, z, 0.01, 0.09, 0.012, brass);
+      }
+      box(x, y, z, 0.116, 0.013, 0.014, brass);
+      lensIndex = out.length;
+      box(x, y - 0.174, z, 0.12, 0.155, 0.12, linear([1, 0.61, 0.17]), 0, 0, FORM.oval, glow);
+    }
+  }
   // Holstered: the pistol at his right hip, the rifle slung across his back.
   if (figure.gear?.pistol) box(0.22, 0.97, 0.02, 0.04, 0.17, 0.1, GUN.grip, 0.15);
   if (figure.gear?.rifle) {
     box(-0.19 + sway, 1.19 + breath, 0.22, 0.065, 0.63, 0.094, GUN.wood, 0.08, 0, FORM.limb);
     box(-0.19 + sway, 1.49 + breath, 0.245, 0.04, 0.47, 0.043, GUN.steel, 0.08);
   }
-  box(0, 0.965, 0, 0.36, 0.20, 0.23, outfit.trousers, 0, 0, FORM.oval);
-  box(0, 1.02, 0, 0.36, 0.065, 0.24, outfit.belt);
+  box(0, 0.965, 0, 0.36*breadth, 0.20, 0.23, outfit.trousers, 0, 0, FORM.oval);
+  box(0, 1.02, 0, 0.36*breadth, 0.065, 0.24, outfit.belt);
   const upper = 1.275 + breath;
   const z = lean * 0.25;
-  box(sway, upper, z, 0.435, 0.52, 0.28, outfit.jacket, lean, twist, FORM.chest);
+  box(sway, upper, z, 0.435*breadth, 0.52, 0.28, outfit.jacket, lean, twist, FORM.chest);
   box(sway, upper, z - 0.125, 0.119, 0.405, 0.045, outfit.shirt, lean, twist, FORM.limb);
-  // Canvas pack, flap, rolled blanket and cinch straps.
-  box(sway, upper, z + 0.19, 0.33, 0.40, 0.18, outfit.pack, lean, twist, FORM.boot);
-  box(sway, upper + 0.10, z + 0.28, 0.34, 0.12, 0.035, outfit.trousers, lean);
-  box(sway, upper - 0.092, z + 0.286, 0.26, 0.12, 0.07, outfit.strap, lean);
-  box(sway, upper + 0.213, z + 0.20, 0.39, 0.115, 0.117, outfit.pack, 0, 0, FORM.wheel);
-  for (const side of [-1, 1]) {
-    box(sway + side * 0.104, upper, z + 0.306, 0.028, 0.34, 0.02, outfit.belt, lean);
-    box(sway + side * 0.11, upper + 0.213, z + 0.20, 0.028, 0.124, 0.127, outfit.belt, 0, 0, FORM.wheel);
-    box(sway + side * 0.14, upper, z - 0.12, 0.045, 0.42, 0.04, outfit.strap, lean);
+  box(0,1.02,-.127,.082,.052,.022,outfit.strap);
+  for (const side of [-1,1]) {
+    const sx = sway + side*.132*breadth;
+    box(sx,upper+.04,z-.114,.115,.128,.038,outfit.strap,lean,twist,FORM.boot);
+    box(sx,upper+.09,z-.134,.118,.038,.024,outfit.jacket,lean,twist);
+    box(side*.133*breadth,.909,.026,.117,.157,.205,outfit.trousers,0,0,FORM.boot);
+    box(side*.196*breadth,.94,.026,.02,.044,.14,outfit.strap);
+  }
+  if (figure.worker) {
+    box(0,1.16,z-.14,.30,.49,.035,outfit.pack,lean);
+    box(0,1.04,z-.164,.244,.142,.021,outfit.strap,lean);
+    for (const side of [-1,1]) box(side*.104,1.44,z-.109,.038,.197,.04,outfit.strap,lean);
+  } else {
+    // Canvas pack, flap, rolled blanket and cinch straps.
+    box(sway, upper, z + 0.19, 0.33, 0.40, 0.18, outfit.pack, lean, twist, FORM.boot);
+    box(sway, upper + 0.10, z + 0.28, 0.34, 0.12, 0.035, outfit.trousers, lean);
+    box(sway, upper - 0.092, z + 0.286, 0.26, 0.12, 0.07, outfit.strap, lean);
+    box(sway, upper + 0.213, z + 0.20, 0.39, 0.115, 0.117, outfit.pack, 0, 0, FORM.wheel);
+    for (const side of [-1, 1]) {
+      box(sway + side * 0.104, upper, z + 0.306, 0.028, 0.34, 0.02, outfit.belt, lean);
+      box(sway + side * 0.11, upper + 0.213, z + 0.20, 0.028, 0.124, 0.127, outfit.belt, 0, 0, FORM.wheel);
+      box(sway + side * 0.14, upper, z - 0.12, 0.045, 0.42, 0.04, outfit.strap, lean);
+    }
   }
   const look = figure.look ?? 0;
-  const head = (dy, dz, w, h, d, color, form = FORM.oval) =>
-    box(sway + Math.sin(look) * dz, upper + dy, z * 1.7 + Math.cos(look) * dz, w, h, d, color, 0, look, form);
-  head(0.247, -0.03, 0.31, 0.151, 0.308, SCARF);
-  head(0.408, -0.01, 0.218, 0.267, 0.24, outfit.skin, FORM.head);
-  head(0.374, -0.117, 0.048, 0.066, 0.071, outfit.skin);
-  head(0.334, -0.057, 0.19, 0.113, 0.18, outfit.hair);
-  const cap = figure.character === 1;
-  head(0.49, 0, 0.25, cap ? 0.19 : 0.155, 0.275, cap ? outfit.jacket : outfit.hair);
-  if (cap) head(0.47, 0, 0.259, 0.06, 0.283, outfit.strap);
-  else head(0.46, -0.064, figure.character === 2 ? 0.41 : 0.253, 0.025, 0.32, outfit.strap, FORM.oval);
-  head(0.422, -0.117, 0.216, 0.063, 0.06, outfit.lens, FORM.oval);
+  const head = (dy, dz, w, h, d, color, form = FORM.oval, dx = 0) =>
+    box(sway + Math.sin(look)*dz + Math.cos(look)*dx, upper+dy, z*1.7 + Math.cos(look)*dz - Math.sin(look)*dx,
+      w,h,d,color,0,look,form);
+  head(.247,-.03,.31,.151,.308,figure.worker ? outfit.strap : SCARF);
+  head(.408,-.01,.218,.267,.24,outfit.skin,FORM.head);
+  head(.382,-.124,.036,.065,.052,outfit.skin);
+  head(.338,-.109,.056,.009,.014,outfit.strap);
+  const hat = figure.hat || [1,2,3][figure.character ?? 0];
+  for (const side of [-1,1]) {
+    head(.392,.003,.038,.067,.045,outfit.skin,FORM.oval,side*.106);
+    head(.414,-.126,.041,.015,.016,outfit.lens,FORM.oval,side*.043);
+    head(.438,-.122,.051,.012,.019,outfit.hair,FORM.limb,side*.046);
+    if (!figure.worker && !figure.hat) head(.417,-.127,.101,.051,.043,outfit.lens,FORM.boot,side*.055);
+  }
+  if (!figure.hair || figure.hair === 3) head(.319,-.04,.174,.085,.19,outfit.hair);
+  if (figure.hair !== 4) {
+    head(.502,.008,.223,.112,.244,outfit.hair);
+    head(.438,.078,.204,.14,.11,outfit.hair);
+    if (figure.hair === 2) for (let i=0;i<5;i++)
+      head(.436-i*.053,.135+i*.017,.088-i*.007,.086,.078,i===4?outfit.strap:outfit.hair);
+  }
+  if (hat >= 2) {
+    const tint = hat === 4 ? linear([.56,.365,.132]) : outfit.jacket;
+    head(.523,.002,.246,.158,.27,tint,hat===2?FORM.oval:FORM.chest);
+    head(.477,.001,.257,.043,.28,outfit.belt);
+    if (hat !== 2) head(.457,-.022,hat===4?.52:.409,.027,hat===4?.484:.381,tint);
+  }
   plant(out, start, figure.y);
+  if (!light?.active) return null;
+  const origin = [out[lensIndex], out[lensIndex + 1] + out[lensIndex + 3] / 2, out[lensIndex + 2]];
+  if (!torch) return [...origin, 9, 0, 0, 0, 1];
+  const c = Math.cos(pitchLight);
+  return [...origin, 52, -Math.sin(lightYaw) * c, Math.sin(pitchLight), -Math.cos(lightYaw) * c, 1];
 }
 
 // The dog: about 0.6 m at the shoulder. A trot moves diagonal legs together; `wag` swings the
@@ -236,4 +332,28 @@ export function dogRecords(out, figure, colors = COMPANIONS[figure.coat] ?? DOG,
   const mid = limb(0, spine + 0.03 - sit * 0.1, 0.28, 0.185, 0.07, 0.065, colors.coat, tail, wag);
   limb(...mid, 0.16, 0.052, 0.05, colors.pale, tail + 0.46, wag * 1.42);
   plant(out, start, figure.y);
+}
+
+// The local +Z end of a bed is its headboard. Tuck the legs under
+// a quilt, with one forearm across the chest and the other at the side.
+export function sleepingRecords(out,figure) {
+  const {box}=poser(out,figure);
+  const outfit=wardrobe(figure);
+  // During the short get-up and lie-down transitions the trunk pivots
+  // about the hips. Stand at the foot before beginning a walking route.
+  const lying=figure.sleep??1;
+  if (lying<.33) return survivorRecords(out,{...figure,crouch:lying*3});
+  const incline=(1-lying)/.67*Math.PI/2;
+  const rise=.009*Math.sin(figure.time*1.8);
+  const torso=(x,y,z,w,h,d,color,pitch=0,turn=0,form=FORM.oval)=>
+    box(x,y+Math.sin(incline)*z,Math.cos(incline)*z,w,h,d,color,pitch-incline,turn,form);
+  torso(0,.19,.71,.213,.224,.255,outfit.skin,-Math.PI/2,0,FORM.head);
+  if (figure.hair!==4) torso(0,.181,.792,.222,.214,.123,outfit.hair,-Math.PI/2,0,FORM.oval);
+  torso(0,.145+rise,.29,.437,.278,.591,outfit.shirt,Math.PI/2,0,FORM.chest);
+  torso(-.227,.129,.28,.132,.134,.52,outfit.shirt,Math.PI/2,0,FORM.limb);
+  torso(.221,.145,.345,.132,.138,.33,outfit.shirt,Math.PI/2,0,FORM.limb);
+  torso(.127,.281+rise,.204,.123,.102,.265,outfit.shirt,Math.PI/2,.99,FORM.limb);
+  torso(.011,.287+rise,.133,.104,.093,.125,outfit.skin,0,0,FORM.oval);
+  box(0,.128,-.362,.761,.31,1.101,outfit.pack,0,0,FORM.boot);
+  box(0,.25,.083,.747,.114,.145,outfit.trousers,0,0,FORM.boot);
 }

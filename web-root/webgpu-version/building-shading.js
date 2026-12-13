@@ -128,28 +128,44 @@ fn roll(a: f32, b: f32, seed: u32) -> f32 {
 fn wallTone(style: u32, along: f32, up: f32, footprint: f32) -> f32 {
   switch style {
     case 1u: {
-      // The original brick texture: 0.25 m by 0.08 m courses, staggered.
-      let row = floor(up * 12.5);
-      let column = along * 4.0 + select(0.0, 0.5, fract(row * 0.5) > 0.25);
-      let mortar = fract(up * 12.5) < 0.125 || fract(column) < 0.0625;
-      let tone = select(0.86 + 0.2 * hashAt(i32(floor(column)), i32(row), 1971u), 0.66, mortar);
-      return mix(tone, 0.9, smoothstep(0.03, 0.07, footprint));
+      // Running bond, recessed bed joints and the sunlit lip below each joint.
+      let course = up * 12.5;
+      let row = floor(course);
+      let column = along * 4.0 + fract(row * 0.5);
+      let brick = hashAt(i32(floor(column)), i32(row), 1971u);
+      let joint = min(fract(course), fract(column) * 3.0);
+      let tone = select(0.8 + 0.32 * brick, 0.57, joint < 0.115);
+      return mix(tone + select(0.0, 0.18, joint >= 0.115 && joint < 0.19), 0.91, smoothstep(0.018, 0.084, footprint));
     }
     case 2u: {
-      // Cast concrete in 2.5 m panels with faint seams.
-      let seam = min(fract(along * 0.4), fract(up * 0.4));
-      let tone = select(1.0, 0.86, seam < 0.012) * (0.94 + 0.08 * hashAt(i32(floor(along * 0.4)), i32(floor(up * 0.4)), 4201u));
-      return mix(tone, 0.97, smoothstep(0.05, 0.2, footprint));
+      // Cast panels with recessed form ties and vertical runoff.
+      let panel = vec2f(along / 2.4, up / 1.4);
+      let seam = min(fract(panel.x) * 1.7, fract(panel.y));
+      let tie = abs(fract(panel * vec2f(2.0, 1.0)) - 0.5) * vec2f(1.2, 1.4);
+      let hole = 1.0 - smoothstep(0.018, 0.032 + footprint, length(tie));
+      let streak = hashAt(i32(floor(along * 10.0)), 0, 391u);
+      let panelTone = 0.89 + 0.13 * hashAt(i32(floor(panel.x)), i32(floor(panel.y)), 4201u);
+      let tone = panelTone + 0.065 * streak - 0.45 * hole - select(0.0, 0.25, seam < 0.012);
+      return mix(tone, 0.97, smoothstep(0.028, 0.16, footprint));
     }
     case 3u: {
-      // Weatherboards 0.2 m tall, each a slightly different tone.
-      let board = floor(up * 5.0);
-      let tone = select(0.9 + 0.14 * hashAt(i32(board), i32(floor(along * 0.25)), 811u), 0.7, fract(up * 5.0) < 0.1);
-      return mix(tone, 0.92, smoothstep(0.03, 0.08, footprint));
+      // Overlapping clapboards cast a narrow shadow on the next board.
+      let course = up * 5.6;
+      let row = i32(floor(course));
+      let x = along / 3.7 + hashAt(row, 1, 437u);
+      let board = 0.8 + 0.21 * hashAt(row, i32(floor(x)), 811u);
+      let light = 0.75 + 0.33 * fract(course);
+      let tone = select(board * light, 0.48, fract(course) < 0.075 || fract(x) < 0.005);
+      return mix(tone, 0.83, smoothstep(0.028, 0.11, footprint));
     }
     case 4u: {
-      let blotch = hashAt(i32(floor(along * 0.7)), i32(floor(up * 0.9)), 4701u);
-      return 0.93 + 0.09 * blotch;
+      // Smooth irregular patches in hand-applied earthen plaster.
+      let p = vec2f(along * 0.78, up * 1.12);
+      let cell = vec2i(floor(p));
+      let f = smoothstep(vec2f(0.0), vec2f(1.0), fract(p));
+      let a = mix(hashAt(cell.x, cell.y, 4701u), hashAt(cell.x+1, cell.y, 4701u), f.x);
+      let b = mix(hashAt(cell.x, cell.y+1, 4701u), hashAt(cell.x+1, cell.y+1, 4701u), f.x);
+      return 0.8 + 0.32 * mix(a, b, f.y);
     }
     default: { return 1.0; }
   }
@@ -354,11 +370,18 @@ fn openingPaint(o: Opening, du: f32, y: f32, bottom: f32, fixed: f32, style: u32
   }
   if (!inside) { return Paint(vec3f(-1.0), 1.0); }
   if (abs(du) > half - 0.06 || y > high - 0.06) { return Paint(finish(style, TRIM), 0.0); }
-  let glass = finish(style, GLASS) + view.horizon.rgb * 0.05;
+  // Deep jambs, divided lights and a dusty sky reflection on the surviving panes.
+  let pane = (y - low) / height;
+  let reveal = min(half - abs(du), high - y);
+  let shade = 0.46 + 0.54 * smoothstep(0.055, 0.19, reveal);
+  let bar = (span > 1.4 && abs(du) < 0.024) || (height > 1.25 && abs(pane - 0.73) * height < 0.025);
+  if (bar && fill < 0.56) { return Paint(finish(style, TRIM) * shade, 0.0); }
+  let glass = (finish(style, GLASS) * (0.55 + pane * 0.6) + view.horizon.rgb * (0.025 + pane * 0.12)) * shade;
   if (fill < 0.38) { return Paint(glass, 0.0); }
   if (fill < 0.56) {
     // Broken: a jagged lower pane and a shard hanging from the top.
-    let lower = abs(du + span * 0.12) < span * 0.37 && y < low + height * 0.42;
+    let chip = hashAt(i32(floor(du * 14.0)), 2, seed);
+    let lower = abs(du + span * 0.12) < span * 0.37 && pane < 0.22 + chip * 0.23;
     let shard = abs(du - span * 0.22) < span * 0.2 && y > high - height * 0.25;
     return Paint(select(INTERIOR, glass, lower || shard), 0.0);
   }
@@ -411,7 +434,9 @@ fn facadeAlbedo(face: u32, local: vec3f, half: vec2f, code: u32, wall: vec3f, ac
   // Dust and shade accumulate at street level and below the projecting cornice.
   let baseLight = 0.62 + 0.38 * smoothstep(0.0, 1.65, y);
   let eaves = 0.68 + 0.32 * smoothstep(0.0, 0.45, roof - y);
-  let tone = wallTone(style, along, local.y, footprint) * baseLight * select(eaves, 1.0, y >= roof);
+  let streak = hashAt(i32(floor(along * 5.5)), 7, seed);
+  let run = (1.0 - smoothstep(0.0, 0.45 + streak * 1.8, roof - y)) * streak;
+  let tone = wallTone(style, along, y, footprint) * baseLight * select(eaves - run * 0.17, 1.0, y >= roof);
   if (y < 0.0) { return finish(style, FOUNDATION); }
   if (y >= roof) {
     if (adobe) { return wall * tone; }
@@ -452,7 +477,10 @@ fn facadeAlbedo(face: u32, local: vec3f, half: vec2f, code: u32, wall: vec3f, ac
   if (o.kind == 0u) { return wall * tone; }
   let paint = openingPaint(o, u - o.center, level, bottom, fixed, style, adobe, seed);
   if (paint.color.x >= 0.0) { return paint.color; }
-  return accent * tone;
+  let below = o.size.y - level;
+  let drip = (1.0 - smoothstep(0.0, 0.15 + streak * 0.65, below)) *
+    (1.0 - smoothstep(0.0, 0.14, abs(u - o.center) - o.size.x * 0.5));
+  return accent * tone * select(1.0, 1.0 - 0.27 * drip, below > 0.0);
 }
 
 // A sign board's painted face: border and word in cream on the board colour. A text sign

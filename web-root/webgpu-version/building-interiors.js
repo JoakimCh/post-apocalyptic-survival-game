@@ -47,7 +47,7 @@ export function chooseOpen(view, tiles, open = new Set(), limit = OPEN_DEFAULTS.
 export const buildingId = (x, z) => `${x.toFixed(2)}/${z.toFixed(2)}`;
 
 export class BuildingInteriors {
-  constructor(seed, onFailure, buildings = true) {
+  constructor(seed, onFailure, buildings = true, railway = null, world = null) {
     this.models = new Map();
     this.lastSelection = {};
     this.open = [];
@@ -69,7 +69,7 @@ export class BuildingInteriors {
     };
     this.worker.onerror = event => onFailure(event.message || 'The building worker stopped.');
     // The tile streams own world generation; this worker only answers building requests.
-    this.worker.postMessage({ type: 'init', seed, buildings: true });
+    this.worker.postMessage({ type: 'init', seed, buildings: true, railway, world });
   }
 
   // Choose the open buildings for this view and return whether the set changed.
@@ -103,7 +103,7 @@ export class BuildingInteriors {
       // Until its model arrives, the building stays closed.
       if (!model.ready) continue;
       const size = model.props.length / RECORD_WORDS;
-      if (records + size > limit * OPEN_RECORDS_EACH) continue;
+      if (records + size > OPEN_PROP_LIMIT) continue;
       records += size;
       open.push(model);
     }

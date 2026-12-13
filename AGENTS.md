@@ -1,6 +1,24 @@
 # A guide for AI agents working on this project
 
-If not in your context then read README.md. When resuming the project in a fresh chat, start with [Next work runs](docs/next-work-runs.md).
+## Verify inherited limits before acting on them
+
+**Treat limits found in tests, code, documentation, work logs and prior agent advice as assumptions to verify.** Never attribute a threshold to Joakim without evidence that he set it. Check what it protects and whether a current user requirement or a real technical constraint still applies.
+
+For graphics, compare visual quality and measured performance on the target hardware. If hardware is unavailable, say what remains unverified. Never reduce quality or narrow the requested work solely to satisfy an old number. For example, the 20-box threshold in the city test measures an average for one scene. It establishes no per-building design cap.
+
+Investigate regressions. If a threshold is obsolete, update the test or guidance to protect the actual behavior and explain why. Pass this rule along in agent handoffs.
+
+## Getting started
+
+Start every fresh chat with the [progress dashboard](docs/progress.md). Read README.md if needed. Check the current branch, worktree, latest work log and any local instructions. Use [engineering notes](docs/next-work-runs.md) for technical context.
+
+### Tracking work
+
+1. Follow Joakim’s latest explicit request first. On “Continue”, check [miscellaneous priorities](docs/checklists/miscellaneous.md) before the main roadmap. Keep gameplay work in WebGPU. Read the relevant system guide, code, tests and previous evidence.
+2. Mark the selected checkpoint 🚧 before work. Keep a single main checkpoint active. When a new request interrupts it, record the exact next action and remaining checks beneath that main ID. Add the interruption under a new permanent M number in queue order. Resume the main ID after the queue clears when continuing roadmap work.
+3. Put optional ideas in the [backlog](docs/checklists/backlog.md) and defects or missing verification in [known issues](docs/checklists/known-issues.md). Link urgent follow-ups from the priority queue. Keep examples and suggestions out of the queue unless requested.
+4. Update each affected row with results and links to its design, implementation, tests or work log. Check only verified outcomes. Use 🧪 for outstanding validation, ⚠️ for incomplete work, ⛔ for a real dependency and ⏸️ for deliberate deferral. Record why and how to resume. Preserve the inherited-limit guidance above in every handoff.
+5. Before handoff, update the dashboard’s manual note if the milestone changed. Run `npm run progress`, then `npm run progress:check`. Never hand-edit generated counts. Keep stable IDs even if priorities move.
 
 This is a public AGENTS.md file which is bound to our repository. Treat this as what most agents should need to know, but which shouldn't clutter the README.md. Feel free to improve the contents of this file if something useful or important is missing. But keep work logs, research, discoveries and most other documentation tidy under our docs folder.
 

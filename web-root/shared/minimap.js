@@ -6,7 +6,7 @@ import { REGION_SIZE, worldAtRegion } from './terrain.js?v=roadside-28';
 const RANGE = 675;
 const GOLD = '#ffc96e';
 
-export function createMinimap(canvas, seed, gallery, railway) {
+export function createMinimap(canvas, seed, gallery, railway, settlements = []) {
   const ctx = canvas.getContext('2d');
   const geometry = new Map();
   const tracks = [];
@@ -44,7 +44,10 @@ export function createMinimap(canvas, seed, gallery, railway) {
     const radius = size / 2;
     ctx.fillStyle = '#222822';
     ctx.fillRect(0, 0, size, size);
-    const cityDistance = gallery ? Math.hypot(gallery.x - player.x, gallery.z - player.z) : Infinity;
+    let cityDistance = gallery ? Math.hypot(gallery.x - player.x, gallery.z - player.z) : Infinity;
+    for (const town of settlements) {
+      cityDistance = Math.min(cityDistance, Math.hypot(town.x - player.x, town.z - player.z) - town.shelf.flat + 100);
+    }
     const cityZoom = Math.min(1, Math.max(0, (cityDistance - 90) / 220));
     const range = 105 + (RANGE - 105) * cityZoom;
     const scale = radius / range;
@@ -114,7 +117,17 @@ export function createMinimap(canvas, seed, gallery, railway) {
     ctx.strokeStyle = '#aba68d';
     ctx.stroke();
 
-    if (cityDistance < range + 100) {
+    for (const town of settlements) {
+      if (Math.hypot(town.x - player.x, town.z - player.z) > range + town.shelf.flat + REGION_SIZE) continue;
+      for (const street of town.streets) {
+        ctx.beginPath();
+        trace([{ x: street.x0, z: street.z0 }, { x: street.x1, z: street.z1 }]);
+        ctx.lineWidth = Math.max(1, street.width * scale);
+        ctx.strokeStyle = street.lined ? '#aba68d' : '#827b6b';
+        ctx.stroke();
+      }
+    }
+    if (gallery && cityDistance < range + 100) {
       ctx.fillStyle = '#827b6b';
       for (const street of gallery.streets) {
         ctx.beginPath();

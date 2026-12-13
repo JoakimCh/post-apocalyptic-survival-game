@@ -123,7 +123,7 @@ export function setupInput(canvas, { bindings, mapper = null } = {}) {
       interact: pressedOnce('interact') || pad.interact,
       car: pressedOnce('summon') || (!driving && pad.summon),
       map: pressedOnce('map') || pad.toggleMap,
-      gear: pressedOnce('gear'),
+      gear: pressedOnce('gear'), light: pressedOnce('light') || pad.toggleLight,
       handbrake: Boolean(held('jump') || pad.handbrake || finger.handbrake),
       heal: pressedOnce('heal') || pad.heal,
       pistol: pressedOnce('pistol'), rifle: pressedOnce('rifle'),

@@ -21,7 +21,7 @@ export const TUMBLEWEED_MESH = 17;
 export const BIRD_MESH = 18;
 const MESH_SLOTS = BIRD_MESH + 1;
 // Room for the tiles' records in range and, staged ahead of them, the open buildings'
-// (building-interiors.js): up to OPEN_RECORDS_EACH for each of at most 16 open buildings.
+// (building-interiors.js): shared allocation across up to 16 open buildings, not a per-model cap.
 export const TILE_PROP_LIMIT = 16384;
 export const OPEN_RECORDS_EACH = 1024;
 export const OPEN_PROP_LIMIT = 16 * OPEN_RECORDS_EACH;

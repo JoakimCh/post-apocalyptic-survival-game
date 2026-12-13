@@ -45,7 +45,7 @@ export function createBenchmarks({ params, dialog, view, options, seed, build, b
       groundTextureMetres: options.surface === 'textured' ? options.groundTexture : 0,
       props: options.props, propStorage: options.propStorage, detailedObjectMetres: options.props === 'detailed' ? options.propDetail : 0,
       leaves: options.leaves, treeDistance: options.treeDistance, grass: options.grass, wildlife: options.wildlife, water: options.water, grassMetres: options.grass === 'off' ? 0 : options.grassDistance,
-      openBuildings: options.openBuildings, openBuildingMetres: options.openDistance,
+      furnitureDetail: options.furnitureDetail, openBuildings: options.openBuildings, openBuildingMetres: options.openDistance,
       contactShadows: options.shadows === 'on', waitForGpu: options.gpuFence === 'on',
       pixelRatio: options.scale,
       antialias: false, browser: navigator.userAgent,

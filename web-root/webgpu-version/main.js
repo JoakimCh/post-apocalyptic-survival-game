@@ -1,3 +1,5 @@
+import { drawWorkers } from './field-workers.js?v=native-107-photo';
+import { createTravelLight, darkness, headlights, updateLightButton } from './travel-light.js?v=native-107-photo';
 import { setupPhoto } from './photo-mode.js?v=native-107-photo';
 import { worldWorker, relief } from './world-relief.js?v=native-107-photo';
 import { setupMenu, setupSettings } from './explorer-menu.js?v=native-107-photo';
@@ -22,7 +24,7 @@ import { dogRecords, survivorRecords } from './figures.js?v=native-107-photo';
 import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-107-photo';
 import { TerrainMorph } from './terrain-morph.js?v=native-107-photo';
 import { createRenderer } from './renderer.js?v=native-107-photo';
-import { cameraBasis, FOCAL } from './camera.js?v=native-107-photo';
+import { cameraBasis, walkLook, finishWalkLook, FOCAL } from './camera.js?v=native-107-photo';
 import { TerrainStream } from './stream.js?v=native-107-photo';
 import { HorizonStream } from './horizon.js?v=native-107-photo';
 import { setupInput } from './input.js?v=native-107-photo';
@@ -81,7 +83,7 @@ const multiplayer = partyMenu(seed, view, () => {
 });
 let wildlife = null;
 let worldMap = null;
-let gear = null;
+let gear = null, travelLight = null, lightRequested = false;
 // His guns (shooting.js) and the original's sound effects: shots, reloads, dirt and ricochets.
 let shooting = null;
 // Feral dogs and his health (survival.js).
@@ -123,6 +125,7 @@ let initialized = false;
 let metadata;
 let lastMetrics;
 const move = (x, z, yaw = 0.4, pitch = -0.20) => {
+  walker.chase = null;
   Object.assign(view, { x, y: 0, z, yaw, pitch });
   reachedGround = false;
   flightGround = null;
@@ -144,6 +147,7 @@ window.captureMove = pose => {
 function toggleWalk() {
   if (driving) leaveCar();
   flying = !flying;
+  walker.chase = null;
   walker.crouch = 0;
   walker.fall = 0;
   $('walk').textContent = flying ? 'Walk' : 'Fly';
@@ -159,7 +163,7 @@ let carContext = null;
 let driving = false;
 let doorTime = 0;
 let carTime = 0;
-const chase = { x: 0, y: 0, z: 0, look: 0, ready: false };
+const chase = { ready: false };
 function enterCar() {
   if (!carContext || !reachedGround) return;
   const { stream, railway } = carContext;
@@ -187,6 +191,7 @@ function enterCar() {
   driving = true;
   carAudio.setDriving(true);
   flying = false;
+  walker.chase = null;
   chase.ready = false;
   $('walk').textContent = 'Fly';
   $('drive').textContent = $('drive-menu').textContent = 'Get out';
@@ -371,6 +376,11 @@ try {
       onOpenChange: open => { if (!open) canvas.focus({ preventScroll: true }); },
     });
     $('open-gear').addEventListener('click', () => { $('menu').open = false; gear.show(); });
+    travelLight = createTravelLight({ inventory: gear.inventory, context: gear.context, save: gear.save,
+      hint: flashNote, click: () => sounds.play('light-switch') });
+    addEventListener('pagehide', travelLight.flush);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) travelLight.flush(); });
+    $('light-touch').addEventListener('click', () => lightRequested = true);
     $('gear-touch').addEventListener('click', () => gear.show());
     $('search-touch').addEventListener('click', () => { searchNote = gear.search(); });
     shooting = createShooting({ seed, inventory: () => gear.inventory, stream, sounds, effects: carEffects, hint: flashNote });
@@ -395,7 +405,7 @@ try {
     });
   }
   carContext = { stream, railway };
-  const interiors = new BuildingInteriors(seed, setError, buildingsShown);
+  const interiors = new BuildingInteriors(seed, setError, buildingsShown, railway, worldPlan?.world);
   stream.interiors = interiors;
   const horizon = new HorizonStream(seed, renderer.uploadHorizon, preserveHorizonLowlands, worldPlan?.world);
   const terrainMorph = new TerrainMorph();
@@ -421,7 +431,7 @@ try {
   if (multiplayer.session) {
     try {
       const { partyScene } = await import('./party-scene.js?v=native-107-photo');
-      playTogether = await partyScene(multiplayer, { view, seed, stream, railway, options, clock, worldMap, pollInput,
+      playTogether = await partyScene(multiplayer, { view, seed, stream, railway, worldPlan: worldPlan?.world, ribbon, buildingsShown, options, clock, worldMap, pollInput,
         clockHour, showTime, renderer, interiors, terrainMorph, horizon, frameHud, waterLayer, contacts });
       showClock();
     } catch (error) {
@@ -550,8 +560,8 @@ try {
       if (moveInput.toggle) toggleWalk();
       // Aiming, a drag turns half as far, for a steadier aim.
       const lookRate = aiming ? 0.002 : 0.004;
-      view.yaw -= moveInput.lookX * lookRate + moveInput.padX * dt * 2.2;
-      view.pitch = Math.max(-1.45, Math.min(1.45, view.pitch - moveInput.lookY * lookRate - moveInput.padY * dt * 2));
+      const attempt = walkLook(walker, view, -moveInput.lookX * lookRate - moveInput.padX * dt * 2.2,
+        -moveInput.lookY * lookRate - moveInput.padY * dt * 2, !!(moveInput.x || moveInput.z), flying || aiming);
       // Flying slows down near the ground, a roof or a floor, so a doorway is easy to line up.
       const below = flying ? stream.supportAt(view.x, view.z, view.y) ?? flightGround : null;
       const speed = (flying ? flightSpeed(below === null ? Infinity : view.y - below, moveInput.fast)
@@ -571,6 +581,7 @@ try {
         walker.crouch = (walker.crouch ?? 0) + (Number(Boolean(moveInput.crouch)) - (walker.crouch ?? 0)) * Math.min(1, 9 * dt);
         walkStep(walker, stream, view, nextX, nextZ, dt, moveInput.jump && !moveInput.crouch);
       }
+      finishWalkLook(walker, view, attempt);
     }
 
     const horizontalScale = lastMetrics ? lastMetrics.width / lastMetrics.height / FOCAL : 1;
@@ -608,6 +619,17 @@ try {
       reachedGround = true;
     }
 
+    options.hour = clockHour(now);
+    const dark = darkness(seed, options.hour, options.weather);
+    const headlightsOn = driving && !capture ? dark : 0;
+    let beams = car && headlightsOn ? headlights(car, headlightsOn) : null;
+    const personal = travelLight?.update({
+      dark, onFoot: thirdPerson() && !capture && !out, toggle: lightRequested || moveInput.light,
+      seconds: Math.min(elapsed, 1), paused: !free || document.hidden,
+    });
+    lightRequested = false;
+    updateLightButton($('light-touch'), personal);
+    survivor.light = personal && { ...personal, yaw: view.yaw, pitch: view.pitch };
     records.length = 0;
     if (car) {
       // A parked car keeps settling; far away it waits.
@@ -615,19 +637,19 @@ try {
       doorTime = Math.max(0, doorTime - dt);
       const door = Math.sin(Math.PI * doorTime / 0.78) * Math.max(0, 1 - car.speed / 5);
       if (driving || Math.hypot(car.position[0] - view.x, car.position[2] - view.z) < 300) {
-        carRecords(records, car, { ...multiplayer.look, carDetail: options.carDetail, door, passenger: driving, time: now / 1000 });
+        carRecords(records, car, { ...multiplayer.look, carDetail: options.carDetail, door, headlights: headlightsOn, passenger: driving, time: now / 1000 });
         // During boarding the survivor steps up at the open door and ducks into the cabin.
         if (driving && doorTime > 0.22 && car.speed < 3 && !capture) {
           const t = (0.78 - doorTime) / 0.56;
           const [x, y, z] = rotate(car.orientation, [-1.65 + 1.16 * t, -RIDE - t * 0.12, 0.54 - 0.36 * t]);
           survivorRecords(records, { x: car.position[0] + x, y: car.position[1] + y, z: car.position[2] + z,
-            character: multiplayer.look.character, yaw: carYaw(car) - 1.4, crouch: t, stride: 0.43, phase: t * Math.PI * 2 });
+            ...multiplayer.look, yaw: carYaw(car) - 1.4, crouch: t, stride: 0.43, phase: t * Math.PI * 2 });
         }
       }
     }
     // They wait where the explorer first comes down, until he walks.
     if (!capture && !survivor.shown && reachedGround && ground !== null) {
-      Object.assign(survivor, { x: view.x, y: stream.supportAt(view.x, view.z, ground + 2) ?? ground, z: view.z, yaw: view.yaw, shown: true });
+      Object.assign(survivor, { x: view.x, y: stream.supportAt(view.x, view.z, ground + 2) ?? ground, z: view.z, yaw: view.yaw, travelYaw: view.yaw, shown: true });
     }
     if (shooting && !capture) {
       // Fires along the middle of last frame's view, from about where he stands.
@@ -667,9 +689,9 @@ try {
         const y = stream.heightAt(survivor.x + x * c + z * s, survivor.z - x * s + z * c);
         return y !== null && Math.abs(y - survivor.y) < 0.21 ? Math.max(0, y - survivor.y) : 0;
       };
-      survivor.character = multiplayer.look.character;
+      Object.assign(survivor, multiplayer.look);
       dog.coat = multiplayer.look.coat;
-      survivorRecords(records, survivor);
+      beams = survivorRecords(records, survivor);
       dogRecords(records, dog);
     }
     if (body) placeCamera(stream, shooting?.weapons.state.aim ?? 0);
@@ -677,7 +699,6 @@ try {
     sounds.setListener(view.x, view.y, view.z, view.yaw);
     if (shooting) playerHud.updateWeaponHud(shooting, armed);
     pollInput.touch.update(driving ? 'drive' : flying ? 'fly' : 'walk', car, now);
-    renderer.setActors(records);
     contacts.vertices = 0;
     if (options.shadows === 'on' && !capture) {
       const nowS = now / 1000;
@@ -696,6 +717,8 @@ try {
         if (h != null) contacts.add(stream, d.x, h + (d.hop ?? 0), d.z, d.yaw, 0.37 * d.scale, 0.76 * d.scale, nowS, h);
       }
     }
+    drawWorkers(records, plan.shown, view, stream, options.hour, options.shadows === 'on' ? contacts : null, now/1000);
+    renderer.setActors(records);
     renderer.setContacts(contacts);
     // Tumbleweeds and circling vultures (Graphics → Wildlife).
     waterLayer?.update(view.x, view.z, options.distance);
@@ -705,7 +728,6 @@ try {
       renderer.setWildlife(wildlife.data, wildN);
     } else renderer.setWildlife(null, 0);
     updateCarEffects(renderer, dt, now / 1000);
-    options.hour = clockHour(now);
     worldMap?.update(now);
     if ($('menu').open) showTime(options.hour);
     // Benchmarks keep their own hour under a clear sky.
@@ -716,7 +738,7 @@ try {
     let metrics;
     try {
       const timingToken = capture?.run?.flightStarted != null ? capture.started : undefined;
-      metrics = renderer.render(view, renderOptions, plan, now / 1000, mountainWindow, transitions, timingToken, holdForGpu, interiors.open);
+      metrics = renderer.render(view, renderOptions, plan, now / 1000, mountainWindow, transitions, timingToken, holdForGpu, interiors.open, beams);
     } catch (error) {
       setError(error.message);
       return;

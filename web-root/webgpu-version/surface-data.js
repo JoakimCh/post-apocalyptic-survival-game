@@ -26,7 +26,15 @@ export function packRoad(terrain) {
   const fromSegment = street ? street.distance + street.half - ROAD_HALF_WIDTH : Infinity;
   const hasStreet = Number.isFinite(across) && fromSegment < STREET_REACH;
   const cross = hasStreet ? Math.max(0, Math.min(4094, Math.round(across * 64) + 2048)) : 4095;
-  const width = hasStreet ? Math.min(255, Math.round(street.half * 16)) : 0;
+  let width = hasStreet ? Math.min(127, Math.round(street.half * 16)) : 0;
+  // Profile streets have three standard widths. Reuse the remaining bits for
+  // paint, pedestrian paving, dominant axis and windblown sand.
+  if (hasStreet && street.sidewalk !== undefined) {
+    const clear = street.clearance > 2;
+    width = 128 | (street.half > 5 ? 2 : street.half > 4 ? 1 : 0) |
+      Number(clear && street.lined) << 2 | Number(clear && street.sidewalk) << 3 |
+      Number(street.alongX) << 4 | Math.round(street.sand * 3) << 5;
+  }
   const reach = hasStreet ? Math.min(511, Math.round(Math.max(0, fromSegment) * 16)) : 511;
   const flags = Number(Boolean(terrain.openU)) | Number(Boolean(terrain.openV)) << 1 | Number(hasStreet) << 2;
   return (cross | width << 12 | flags << 20 | reach << 23) >>> 0;
@@ -42,7 +50,8 @@ export function fillRoadMaterial(material, routes, index, a, b) {
   const flags = ((p & q) >>> 20) & 7;
   const street = (flags & 4) !== 0;
   const cross = street ? ((p & 4095) + (q & 4095)) >>> 1 : 4095;
-  const width = street ? (((p >>> 12) & 255) + ((q >>> 12) & 255)) >>> 1 : 0;
+  const widthA = (p >>> 12) & 255, widthB = (q >>> 12) & 255;
+  const width = !street ? 0 : (widthA | widthB) & 128 ? (widthA & ~12) | (widthA & widthB & 12) : (widthA + widthB) >>> 1;
   const reach = street ? ((p >>> 23) + (q >>> 23)) >>> 1 : 511;
   material[index + 2] = (cross | width << 12 | flags << 20 | reach << 23) >>> 0;
   material[index + 3] = ((material[a + 3] & 0xfefefefe) >>> 1) + ((material[b + 3] & 0xfefefefe) >>> 1);

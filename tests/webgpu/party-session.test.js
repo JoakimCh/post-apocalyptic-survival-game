@@ -16,6 +16,12 @@ function setup(t) {
   replace('document', { getElementById: () => ({}), addEventListener() {} });
   replace('addEventListener', () => {});
   replace('localStorage', { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) });
+  replace('Worker', class {
+    postMessage({ tile }) {
+      if (tile) queueMicrotask(() => this.onmessage({ data: { ...tile, rooms: [], blockers: [], props: [], heights: new Float32Array(578) } }));
+    }
+    terminate() {}
+  });
   replace('WebSocket', class {
     constructor(url) {
       this.id = new URL(url).searchParams.get('id');
@@ -64,21 +70,25 @@ async function until(fn) {
   assert.ok(fn());
 }
 
-for (const auto of [true, false]) test('host and guest negotiate, approve and replicate input · auto=' + auto, async t => {
+for (const mode of ['nearby', 'free']) for (const auto of [true, false]) test(mode + ' host and guest negotiate, approve and replicate input · auto=' + auto, async t => {
   setup(t);
   const hostKey = await identity('host');
   const context = { seed: 13, view: {}, options: { hour: 9, weather: 'clear' }, clock: {},
     stream: { heightAt: () => 0, supportAt: () => 0, bodyClear: () => true } };
   let approve;
   const menu = {
-    session: { code: hostKey.code, x: 10, z: 10, yaw: 0, info: { name: 'Scout' } },
+    session: { mode, code: hostKey.code, x: 10, z: 10, yaw: 0, info: { name: 'Scout' } },
     hostIdentity: () => hostKey, status() {}, notice() {}, show() {}, roster() {}, clear() {},
     request(link, name, accept) { approve = accept; }, auto: () => auto,
   };
   const host = await startParty({ ...menu, hosting: true }, context);
-  const info = { name: 'Guest', character: 1, paint: 2, coat: 1 };
+  const info = { name: 'Guest', character: 1, build: 2, skin: 3, hair: 2, hat: 4, paint: 2, coat: 1 };
   const guest = await startParty({ ...menu, session: { ...menu.session, info }, hosting: false }, context);
   try {
+    if (mode === 'free') {
+      host.update(0, 0.05, {});
+      await sleep(0);
+    }
     if (!auto) {
       await until(() => approve);
       assert.equal(guest.id, undefined);
@@ -91,10 +101,14 @@ for (const auto of [true, false]) test('host and guest negotiate, approve and re
     const expected = host.update(performance.now() + 100, 0.05, {});
     await sleep(0);
     const frame = guest.update(150, 0.05, {});
+    assert.equal(frame.freeRoam, mode === 'free');
     assert.equal(frame.players.length, 2);
     assert.equal(frame.players[1].x, 12.25);
     assert.equal(frame.players[1].x, expected.players[1].x);
     assert.equal(frame.players[1].id, guest.id);
+    assert.equal(frame.players[1].yaw, 0);
+    assert.ok(frame.players[1].facing < 0);
+    assert.equal(frame.players[1].facing, expected.players[1].facing);
     assert.deepEqual(frame.players[1].profile, info);
   } finally { guest.stop(); host.stop(); }
 });

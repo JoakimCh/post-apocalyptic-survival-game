@@ -1,6 +1,13 @@
 import { EYE_HEIGHT } from './movement.js?v=native-107-photo';
 import { shortestTurn } from './camera.js?v=native-107-photo';
 
+// Follow actual displacement so sliding along a wall turns the body along it.
+// The view angle remains independent of the walk animation.
+export function walkFacing(yaw, dx, dz, dt) {
+  const heading = Math.atan2(-dx, -dz);
+  return yaw + shortestTurn(heading - yaw) * Math.min(1, dt * 12);
+}
+
 // The survivor and his dog. Walking is seen from behind him: the walker's eye-level pose
 // (`body`) moves as before, and the camera stands back from his head along the view. The dog
 // follows on foot, sits when waiting and rides at the passenger window.
@@ -14,10 +21,8 @@ export function createTravelerMotion(view, walker, canvas) {
     const moved = survivor.shown ? Math.hypot(dx, dz) : 0;
     const speed = dt > 0 ? moved / dt : 0;
     if (moved > 1e-3 && moved < 3) {
-      const heading = Math.atan2(-dx, -dz);
-      const turn = shortestTurn(heading - survivor.yaw);
-      survivor.yaw += turn * Math.min(1, dt * 12);
-    } else if (!survivor.shown) survivor.yaw = view.yaw;
+      survivor.travelYaw = survivor.yaw = walkFacing(survivor.yaw, dx, dz, dt);
+    } else if (!survivor.shown) survivor.travelYaw = survivor.yaw = view.yaw;
     survivor.stride += (Math.min(1, speed / 8.5) - survivor.stride) * Math.min(1, dt * 8);
     survivor.phase += Math.min(moved, 1) * Math.PI / (0.88 + 0.53 * survivor.stride);
     survivor.time = (survivor.time ?? 0) + dt;
@@ -29,15 +34,15 @@ export function createTravelerMotion(view, walker, canvas) {
   }
 
   function followDog(dt, stream, seconds) {
-    const { x, z, yaw } = survivor;
+    const { x, z, travelYaw: yaw = survivor.yaw } = survivor;
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
-    if (!dog.placed || Math.hypot(dog.x - x, dog.z - z) > 90) {
-      Object.assign(dog, { x: x - cos * 1.3, z: z + sin * 1.3, vx: 0, vz: 0, placed: true });
-    }
     // At his left, a step ahead where the camera behind him sees it; well clear of a car.
     const side = Math.min(1.2, 0.78 * canvas.width / Math.max(1, canvas.height) + 0.36), behind = -0.6;
     const tx = x - cos * side + sin * behind;
     const tz = z + sin * side + cos * behind;
+    if (!dog.placed || Math.hypot(dog.x - x, dog.z - z) > 90) {
+      Object.assign(dog, { x: tx, z: tz, vx: 0, vz: 0, placed: true });
+    }
     const gap = Math.hypot(tx - dog.x, tz - dog.z);
     const want = gap < 0.5 ? 0 : Math.min(10, (gap - 0.3) * 2.8);
     const ux = gap > 1e-3 ? (tx - dog.x) / gap : 0, uz = gap > 1e-3 ? (tz - dog.z) / gap : 0;
@@ -68,7 +73,7 @@ export function createTravelerMotion(view, walker, canvas) {
   function placeCamera(stream, aim = 0) {
     const t = aim * aim * (3 - 2 * aim);
     const head = { x: view.x + Math.cos(view.yaw) * 0.68 * t, y: view.y - EYE_HEIGHT + 1.65 - 0.34 * (walker.crouch ?? 0), z: view.z - Math.sin(view.yaw) * 0.68 * t };
-    const pitch = Math.max(-1.1, Math.min(0.7, view.pitch));
+    const pitch = view.pitch;
     const fx = -Math.sin(view.yaw) * Math.cos(pitch), fy = Math.sin(pitch), fz = -Math.cos(view.yaw) * Math.cos(pitch);
     let distance = 3.95 - 2.45 * t;
     for (let tries = 0; tries < 4; tries++) {

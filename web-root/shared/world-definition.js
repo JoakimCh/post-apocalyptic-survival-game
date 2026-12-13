@@ -13,7 +13,13 @@ const names = [
   { regions: ['Ash Hollow', 'Sunset Plateau', 'Gila Reach'], cities: ['Ashford', 'Sundown', 'Gila Bend Crossing', 'Old Mission'] },
 ];
 
-export function createWorldDefinition(seed) {
+// WebGPU uses normal city planning for every site. Only the legacy renderer
+// requests the historical gallery through the original entry point.
+export function createGeneratedWorld(seed) {
+  return createWorldDefinition(seed, true);
+}
+
+export function createWorldDefinition(seed, generatedSettlements = false) {
   const roll = key => randomAt(key, 21, seed ^ 0x186a4);
   // Five states round the start, each five or six cells across, with four to six cells of open
   // country between neighbours: a long drive from one to the next.
@@ -51,7 +57,7 @@ export function createWorldDefinition(seed) {
       // The building gallery still stands on the first site, on a levelled shelf, until step 4
       // of docs/city-plan.md moves its lamps and dressing to the generated streets.
       const gallery = { size: 'city', layout: 'gallery', connections: ['west', 'east'], rotation: 0, ground: 'levelled' };
-      const { centre, ...plan } = planCity(seed, u, v, index === 0 && n === 0 ? gallery : { size: 'city' });
+      const { centre, ...plan } = planCity(seed, u, v, !generatedSettlements && index === 0 && n === 0 ? gallery : { size: 'city' });
       const cityNames = names[index].cities;
       return {
         id: n === 0 ? `${id}-city` : `${id}-city-${n + 1}`, name: cityNames[(name + n) % cityNames.length],
@@ -99,7 +105,7 @@ export function createWorldDefinition(seed) {
     if (!clear(site.u, site.v) || placed.some(other => Math.hypot(site.u - other.u, site.v - other.v) < 1.9)) continue;
     towns.push(addTown(site, `town-${towns.length + 1}`, 1.9));
   }
-  return { kind: 'mosaic', seed, states, towns };
+  return { kind: 'mosaic', seed, states, towns, generatedSettlements };
 }
 
 const HOME = { u: 2.55, v: 3.15 };

@@ -1,6 +1,12 @@
 # Exploring together and apart
 
-**Proposal for the WebGPU multiplayer preview.** Keep **Nearby** as the default. Add **Free Roam** as an opt-in hosting choice once a tablet can sustain two separate driving areas. Start Free Roam with two players. Raise its cap to four only after measuring four players driving apart.
+[The Living Wasteland](living-wasteland.md) · WebGPU design · [Jump to Shared living world](#shared-living-world)
+
+**WebGPU preview status, 13 December 2026.** Nearby is the default. Free Roam is an experimental hosting option with a separate save. Both use the existing four-player session format. Two-device play and tablet capacity still need measurement.
+
+[PartyTerrain](../web-root/webgpu-version/party-terrain.js) shares one worker and the finest collision tiles across the host and guests. It requests the area around each player, with extra coverage for driving and parked car restoration. The host holds a traveler when required terrain or tyre data is missing. The party list shows bearings and distances. Guests can return on foot with their dog. Cars stay parked in Free Roam.
+
+The remaining design and release checks below include future work. In particular, a shared meeting marker, speed-based prefetch, durable shared loot and independent parked cars after an owner disconnects are still open.
 
 Imagine the host walking through a town while a friend drives 10 km down the highway, parks and explores a farmhouse. Both see the same sunset. The host checks movement in the town and around the farmhouse. The empty stretch of highway between them costs no active simulation. When they meet again, both see the same parked car and its trunk contents. This is the first end-to-end scenario to aim for.
 
@@ -16,11 +22,11 @@ Imagine the host walking through a town while a friend drives 10 km down the hig
 
 Show the mode and player cap before joining. Keep the mode fixed for the session. Give the two modes separate expedition saves under the same host identity and seed so starting Nearby cannot reset a distant Free Roam trip. Treat existing unlabelled saves as Nearby. Keep the same invites, approvals, profiles, dogs and input controls.
 
-## Why the current limit exists
+## Why Nearby has a range limit
 
-In [party-scene.js](../web-root/webgpu-version/party-scene.js) each browser streams the view around its own camera. On the host, [party-world.js](../web-root/webgpu-version/party-world.js) also uses that one stream for every walker, dog and vehicle. A guest can see a road on their screen while the host has no collision data for it. Walking can stop on a missing height. [car-world.js](../web-root/webgpu-version/car-world.js) can fall back to zero ground and assumes paving until its surface grid arrives. Interior generation also follows the local view.
+In [party-scene.js](../web-root/webgpu-version/party-scene.js) each browser streams the view around its own camera. In Nearby, [party-world.js](../web-root/webgpu-version/party-world.js) also uses that one stream for every walker, dog and vehicle. A guest can see a road on their screen while the host has no collision data for it. Walking can stop on a missing height. [car-world.js](../web-root/webgpu-version/car-world.js) can fall back to zero ground and assumes paving until its surface grid arrives. Interior generation also follows the local view.
 
-The preview regroups guests beyond 180 m and restores returning guests only within 140 m of the host. Regroup clears the live car and dog, and entering a distant car can move it to the player. These rules all need explicit treatment. Removing just the distance check would leave the underlying problems in place.
+Nearby regroups guests beyond 180 m and restores returning guests only within 140 m of the host. Automatic regroup stops the vehicle and returns the guest and dog to the host. The guest can recall the car. Removing just the distance check would leave the underlying problems in place.
 
 ## Approaches and tradeoffs
 
@@ -75,4 +81,22 @@ Keep the current periodic and page-hide checkpoints. Save before unloading chang
 4. **Prove persistence and reunion.** Leave a car in a third location, visit it from the other device and check trunk ownership. Repeat split and reunion cycles with delayed snapshots. As shared loot arrives, race two requests for one item and replay the winning request after reload. Exactly one copy should survive.
 5. **Decide the cap on hardware.** Compare the same route in Nearby, Free Roam together, two apart and four apart at the same visual settings. Record p95 host frame and simulation times, p99 tile readiness, peak resident tiles, worker backlog, memory after repeated reunions, forced stops and bytes per second. Use the existing capture workflow for rendering and separate session counters for multiplayer. Keep the lower cap if the queue grows continuously, memory fails to settle, normal driving repeatedly outruns loading or the agreed tablet frame budget is missed.
 
-**First implementation milestone** — after the two-device baseline, build the single-area collision comparison. It answers the largest unknown before changing the menu or promising unrestricted travel. Defer host migration, shared combat, long-distance AI and a dedicated server.
+**Next verification** — run the two-device baseline and extend the automated city collision comparison to driving routes and varying terrain. Defer host migration, shared combat, long-distance AI and a dedicated server.
+
+## Shared living world
+
+**Implemented.** Nearby and experimental Free Roam use a host clock and separate party checkpoints. Farmers currently derive poses from time. The preview saves players, hour and weather. A persistent regional economy and shared simulation of incidents still need implementation.
+
+**Agreed direction.** Share one history, with personal belongings, relationships and voluntary participation. Solo uses the same simulation locally.
+
+## Proposed authority and recovery
+
+Guests request actions. The host verifies player identity, reach, custody, current terms and capacity. Commit all inventory, payment, standing and event changes together under one request ID. Repeated requests return the original outcome. Send reliable changes and a fresh area snapshot on entry. Discard updates from superseded subscriptions. Keep nearby movement updates separate.
+
+Use the union of player areas, with one resident, parked vehicle or loaded interior record wherever regions overlap. A player underground and another on the road can progress independently. Distant events run once. Scope personal calls by relationship and public news by reception. Joining a shared contract requires consent. Record participants, cargo receipts and agreed reward shares at acceptance. Only participants receive credit for their actions.
+
+Rest restores individual fatigue. Offer shared time advance only with unanimous active-player consent to the same wake time. Cancel a pending skip on membership changes. Advance through due events in order. A disconnect preserves the traveler's room, work, cargo and vehicle. Resume from the host's [world checkpoint](world-persistence.md). Pause on host departure.
+
+**Checks.** Compete for one room and the last item, split two deliveries, reconnect after payment, reunite around the same vehicle and resume a raid across a save. Verify no duplicate ownership, notification or rewards. Compare host CPU load and network traffic for nearby and separated groups.
+
+**Later.** Larger parties or persistent hosting require new capacity measurements and explicit design work.

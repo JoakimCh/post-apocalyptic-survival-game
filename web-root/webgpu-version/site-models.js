@@ -1,3 +1,7 @@
+import { farmSites } from './farm-plan.js?v=native-107-photo';
+import { basicFitting, roomFurniture } from './room-furniture.js?v=native-107-photo';
+import { furnitureParts, sizes } from './furniture.js?v=native-107-photo';
+import { buildingDetails } from './building-details.js?v=native-107-photo';
 import { buildingFinishes, modularStoreyHeights, SLAB, TOWN_TYPES, WALL } from '../shared/modular-building.js?v=roadside-28';
 import { masonryTints } from '../shared/masonry-tints.js?v=roadside-28';
 import { cityLotsForChunk } from '../shared/city-lots.js?v=roadside-28';
@@ -20,7 +24,7 @@ export const PARAPET = 0.63;
 const ADOBE_PARAPET = 0.7;
 // Parts whose box stays within this distance of the walls are drawn by the facade shader.
 const WALL_REACH = 0.3;
-// Small loose parts (vigas, ladders, trim) are left out; solid parts and rooftop metal stay.
+// Small loose parts (ladders and trim) are left out; solid parts and rooftop metal stay.
 const MIN_LOOSE_MASS = 0.05;
 // Collision ignores small solid parts: steps and pumps stay, a door leaf or a vent does not.
 const MIN_BLOCKER_MASS = 0.2;
@@ -73,14 +77,14 @@ export function buildingsNear(world, seed, { x, z, size }, reach = 0) {
     for (let cx = x0; cx <= x1; cx++) {
       const roadside = roadsideStopsNearChunk(cx, cz, seed, world)
         .filter(site => Math.floor(site.x / CHUNK_SIZE) === cx && Math.floor(site.z / CHUNK_SIZE) === cz);
-      for (const site of [...roadside, ...cityLotsForChunk(world, cx, cz)]) {
+      for (const site of [...roadside, ...cityLotsForChunk(world, cx, cz), ...farmSites(world, cx, cz)]) {
         if (seen.has(site)) continue;
         seen.add(site);
         site.buildings.forEach((building, index) => {
           if (!building.modular || !FACADE_TYPES.includes(building.type)) return;
           const center = sitePoint(site, building.along, building.depth);
           if (center.x < x - reach || center.x >= x + size + reach || center.z < z - reach || center.z >= z + size + reach) return;
-          found.push({ site, building, center, first: index === 0 });
+          found.push({ site, building, center, first: index === 0, tileSize: size });
         });
       }
     }
@@ -113,7 +117,10 @@ export function buildingProps(out, entry, seed, world, detailed) {
   }
   signBoxes(out, site, building, yaw);
   if (!detailed) return;
+  const close = entry.tileSize <= 128;
+  buildingDetails(out, site, building, shape, palette, { close });
   for (const part of outerParts(building, shape)) {
+    if (!close && part.finish === 'board' && !part.solid && mass(part) < MIN_LOOSE_MASS) continue;
     const at = sitePoint(site, part.x, part.z);
     const wall = part.finish === 'wall' || part.finish === 'accent';
     pushBox(out, {
@@ -122,8 +129,8 @@ export function buildingProps(out, entry, seed, world, detailed) {
       code: surfaceCode(SURFACE.BOX, wall ? style : 'none'), a: part.pitch || 0,
     });
   }
-  if (building.type === 'fuel') forecourt(out, site, building, seed, world, yaw);
-  if (entry.first && !site.city) {
+  if (building.type === 'fuel') forecourt(out, site, building, seed, world, yaw, true);
+  if (entry.first && !site.city && !site.farm) {
     marker(out, site, building, seed, world, yaw);
     for (const part of rangeParts(site)) {
       const at = sitePoint(site, part.x, part.z);
@@ -139,6 +146,9 @@ export function buildingBlockers(out, entry, seed, world) {
   const { site, building, center } = entry;
   const yaw = siteYaw(site);
   const shape = buildingEnvelope(building);
+  if (entry.tileSize <= DETAIL_TILE) {
+    buildingDetails(null, site, building, shape, buildingStyle(building).palette, { blockers: out });
+  }
   pushBlocker(out, center.x, shape.base, center.z, shape.top - shape.base + shape.rise,
     shape.outerWidth / 2, shape.outerLength / 2, yaw);
   for (const part of outerParts(building, shape)) {
@@ -149,7 +159,7 @@ export function buildingBlockers(out, entry, seed, world) {
   if (building.type === 'fuel') {
     const scratch = [];
     forecourt(scratch, site, building, seed, world, yaw);
-    // The forecourt's records: islands, pumps, pump faces, posts, then the canopy deck and roof.
+    // Ignore the thin pump trim and hose when collecting substantial obstacles.
     for (let i = 0; i < scratch.length; i += 12) {
       const [x, y, z, height, halfWidth, halfLength] = scratch.slice(i, i + 6);
       if (halfWidth * halfLength * height * 4 >= MIN_BLOCKER_MASS) pushBlocker(out, x, y, z, height, halfWidth, halfLength, yaw);
@@ -192,9 +202,11 @@ function insideShell(part, bounds) {
 }
 
 // Parts drawn with the closed model at every detailed distance: outside the walls, and big
-// enough to read. Small loose parts (vigas, ladders, trim) wait for the open model.
+// enough to read. Small loose parts (ladders and trim) wait for the open model.
 function drawnOutside(part, bounds) {
   if (part.interior || !part.visible) return false;
+  // Exposed adobe beam ends are legible well before a room opens.
+  if (part.finish === 'board' && part.y > bounds.roofLine - 0.4 && part.length > 0.3) return true;
   if (!(part.solid || part.finish === 'metal' || mass(part) >= MIN_LOOSE_MASS)) return false;
   return !insideShell(part, bounds);
 }
@@ -227,12 +239,12 @@ export function indoorFaces(part, room) {
 }
 
 // The open model of a building, for a camera close enough to look inside or to enter: the
-// shared plan's walls around real openings, window frames, sills and boards (no glass), floors, stairs and furniture
+// shared plan's walls around real openings, window frames, sills, boards and glass, floors, stairs and furniture
 // replace the facade box and the gable prism, whose records the renderer then skips (they
 // are found by the building's centre). The outer parts, signs and forecourt stay with the
 // tile. Blockers follow the same split: every solid part the tile does not already carry,
 // including the plan's invisible stair ramps and rails, which make the floors reachable.
-export function buildingInterior(entry) {
+export function buildingInterior(entry, collisionOnly = false) {
   const { site, building } = entry;
   const yaw = siteYaw(site);
   const { style, palette } = buildingStyle(building);
@@ -246,19 +258,39 @@ export function buildingInterior(entry) {
   const room = bounds.room;
   const span = pair(room.x1 - room.x0, room.z1 - room.z0);
   for (const part of roadsideModularParts(building)) {
+    if (basicFitting(part, building)) continue;
     const at = sitePoint(site, part.x, part.z);
     const base = part.y - part.height / 2;
     if (part.solid && !outerBlocker(part, bounds)) {
       pushBlocker(blockers, at.x, base, at.z, part.height, part.width / 2, part.length / 2, yaw, part.pitch || 0);
     }
-    // Window glass is left out, so you can look into a building and out through the far side.
-    if (!part.visible || part.finish === 'glass' || drawnOutside(part, bounds)) continue;
+    if (collisionOnly || !part.visible || drawnOutside(part, bounds)) continue;
     const wall = part.finish === 'wall' || part.finish === 'accent';
     pushBox(props, {
       x: at.x, y: base, z: at.z, width: part.width, height: part.height, length: part.length, yaw,
       color: paletteColor(palette[part.finish] ?? palette.wall),
-      code: surfaceCode(SURFACE.BOX, wall ? style : 'none', span), a: part.pitch || 0,
+      code: surfaceCode(part.finish === 'glass' ? SURFACE.GLASS : SURFACE.BOX, wall ? style : 'none', span), a: part.pitch || 0,
       b: indoorFaces(part, room) | (pair(part.x - room.x0, part.z - room.z0) << 6),
+    });
+  }
+  for (const item of roomFurniture(entry)) {
+    const x = building.along - building.width/2 + item.x;
+    const z = building.depth - building.length/2 + item.z;
+    const base = building.y + item.y;
+    const angle = wrapYaw(yaw - item.yaw);
+    const [width, height, length] = sizes[item.kind];
+    if (item.solid) {
+      const at = sitePoint(site,x,z);
+      pushBlocker(blockers,at.x,base,at.z,height,width/2,length/2,angle);
+    }
+    if (collisionOnly) continue;
+    const c = Math.cos(item.yaw), s = Math.sin(item.yaw);
+    furnitureParts(item.kind,item.wear,item.seed,part => {
+      const px = x + part.x*c + part.z*s, pz = z - part.x*s + part.z*c;
+      const at = sitePoint(site,px,pz);
+      pushBox(props, { ...part, ...at, y: base + part.y - part.height/2, yaw: angle,
+        color: paletteColor(part.color), code: surfaceCode(SURFACE.FURNITURE,'none',span),
+        a: part.furniture, b: 63 | (pair(px-room.x0,pz-room.z0) << 6), c: part.roll });
     });
   }
   return { props, blockers };
@@ -290,11 +322,12 @@ function signBoxes(out, site, building, yaw) {
   if (rooftop) {
     const { panel, posts } = rooftop;
     const at = sitePoint(site, panel.x, panel.z);
-    pushBox(out, { x: at.x, y: panel.y - panel.height / 2, z: at.z, width: panel.width, height: panel.height,
+    const lift = buildingEnvelope(building).parapet;
+    pushBox(out, { x: at.x, y: panel.y + lift - panel.height / 2, z: at.z, width: panel.width, height: panel.height,
       length: panel.length, yaw, color: trim, code, a: signColors.plate });
     for (const post of posts) {
       const p = sitePoint(site, post.x, post.z);
-      pushBox(out, { x: p.x, y: post.y - post.height / 2, z: p.z, width: post.width, height: post.height,
+      pushBox(out, { x: p.x, y: post.y - post.height / 2, z: p.z, width: post.width, height: post.height + lift,
         length: post.length, yaw, color: signColors.post });
     }
     return;
@@ -310,7 +343,7 @@ function signBoxes(out, site, building, yaw) {
 }
 
 // Pump islands, pumps, canopy posts and the flat canopy, at the original's positions.
-function forecourt(out, site, building, seed, world, yaw) {
+function forecourt(out, site, building, seed, world, yaw, dress = false) {
   const { roof, trim } = roadsideFinishes[building.variant];
   const along = building.along;
   const depth = building.forecourt?.depth ?? 19;
@@ -320,17 +353,40 @@ function forecourt(out, site, building, seed, world, yaw) {
     const at = sitePoint(site, alongAt, depthAt);
     pushBox(out, { x: at.x, y: centerY - height / 2, z: at.z, width, height, length, yaw, color: paletteColor(hex) });
   };
+  // Shallow paving flush with the track, skipped on sloping forecourts.
+  if (dress && [-6, 6].every(dx => [-3.5, 3.5].every(dz => {
+    const p = sitePoint(site, along + dx, depth + dz);
+    return Math.abs(terrainAt(p.x, p.z, seed, world).height - pumpsY) < 0.105;
+  }))) {
+    for (let i = 0; i < 4; i++) for (const side of [-1, 1]) {
+      const x = along + (i - 1.5) * 3.1;
+      box(x, depth + side * 1.79, pumpsY - 0.085, 3.065, 0.24, 3.54,
+        [0x807567, 0x867c6d, 0x756e64, 0x8a8070][(i + (side > 0 ? 1 : 0)) % 4]);
+    }
+    for (const side of [-1, 1]) {
+      box(along + side * 2.62, depth, pumpsY + 0.04, 0.105, 0.014, 5.8, 0xb89c5e);
+      box(along + side * 4, depth - 1.29, pumpsY + 0.04, 2.4, 0.014, 0.11, 0xb89c5e);
+    }
+  }
   for (const side of [-1, 1]) {
     const x = along + side * 4;
     box(x, depth, pumpsY + 0.13, 1.75, 0.26, 1.19, 0x8b8270);
     box(x, depth, pumpsY + 0.72, 0.68, 1.3, 0.52, trim);
     box(x, depth - 0.27, pumpsY + 1.1, 0.54, 0.26, 0.06, 0xc5bb9d);
+    box(x, depth - 0.308, pumpsY + 1.11, 0.42, 0.14, 0.022, 0x302e25);
+    box(x, depth, pumpsY + 1.39, 0.75, 0.085, 0.59, 0xc1ac8c);
+    box(x + side * 0.39, depth, pumpsY + 0.77, 0.065, 0.91, 0.09, 0x322a22);
+    box(x + side * 0.46, depth, pumpsY + 0.32, 0.21, 0.07, 0.08, 0x322a22);
+    box(x + side * 0.55, depth, pumpsY + 0.59, 0.065, 0.58, 0.09, 0x322a22);
+    box(x + side * 0.47, depth, pumpsY + 0.9, 0.23, 0.15, 0.11, 0x554b38);
     const postX = along + side * 5.25;
     const foot = sitePoint(site, postX, depth + 2);
     const ground = terrainAt(foot.x, foot.z, seed, world).height;
     box(postX, depth + 2, (ground + canopyY) / 2, 0.28, canopyY - ground, 0.29, 0x72695a);
   }
   box(along, depth, canopyY, 12, 0.35, 6.4, trim);
+  box(along, depth - 3.21, canopyY, 12.04, 0.085, 0.05, 0xe0c9a1);
+  box(along, depth - 3.19, canopyY - 0.17, 12.06, 0.055, 0.11, 0x49352b);
   box(along, depth, canopyY + 0.23, 11.85, 0.13, 6.29, roof);
 }
 

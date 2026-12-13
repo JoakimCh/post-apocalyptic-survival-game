@@ -24,6 +24,7 @@ export function partyMenu(seed, view, open) {
   } catch { /* Private browsing may deny storage. */ }
   $('name').value = saved?.name ?? '';
   $('auto').checked = saved?.auto !== false;
+  if (params.get('travel') === 'free') $('mode').value = 'free';
   $('destination').value = params.get('join') ?? saved?.destination ?? '';
   function remember() {
     const info = { name: $('name').value.trim() || 'Traveler', ...look, auto: $('auto').checked, destination: clean($('destination').value) };
@@ -34,7 +35,7 @@ export function partyMenu(seed, view, open) {
   function launch(role, code) {
     const info = remember();
     if (!valid(code)) return status('Enter the 12-character host code.');
-    sessionStorage.setItem(sessionKey, JSON.stringify({ role, code, info, x: view.x, z: view.z, yaw: view.yaw }));
+    sessionStorage.setItem(sessionKey, JSON.stringify({ role, code, info, mode: $('mode').value, x: view.x, z: view.z, yaw: view.yaw }));
     const url = new URL(location.href);
     url.search = new URLSearchParams({ relief, seed, party: role });
     location.assign(url);
@@ -57,6 +58,8 @@ export function partyMenu(seed, view, open) {
   }
   const hosting = active && session.role === 'host';
   if (active) {
+    $('mode').disabled = true;
+    $('mode').value = session.mode ?? 'nearby';
     $('profile').disabled = true;
     document.getElementById('appearance').disabled = true;
     document.getElementById('look-note').textContent = 'Leave the expedition to change your appearance.';
@@ -98,7 +101,7 @@ export function partyMenu(seed, view, open) {
   $('auto').onchange = remember;
   async function invite() {
     const url = new URL(location.href);
-    url.search = new URLSearchParams({ relief, seed, join: (await hostIdentity()).code });
+    url.search = new URLSearchParams({ relief, seed, travel: $('mode').value, join: (await hostIdentity()).code });
     url.hash = '';
     return url.href;
   }
@@ -145,12 +148,22 @@ export function partyMenu(seed, view, open) {
     if (!requests.size) notice('');
   }
   let lastNames;
-  function roster(players) {
-    const names = players.map(p => p.profile.name).join(' · ');
+  function roster(players, id, freeRoam) {
+    const me = players.find(p => p.id === id);
+    const names = [freeRoam ? 'Free Roam' : 'Nearby', ...players.map(p => {
+      const name = p.profile.name + (p.host ? ' (host)' : '');
+      return !me || me === p ? name : name + ' ' + bearing(me, p);
+    })].join(' · ');
     if (lastNames === names) return;
     lastNames = names;
     $('roster').textContent = names;
   }
   return { look, session: active ? session : null, hosting, hostIdentity, status, show, notice, request, clear, roster,
     auto: () => $('auto').checked, leave };
+}
+
+export function bearing(me, target) {
+  const dx = target.x - me.x, dz = target.z - me.z;
+  const direction = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][(Math.round(Math.atan2(dx, -dz) * 4 / Math.PI) + 8) % 8];
+  return Math.round(Math.hypot(dx, dz)) + ' m ' + direction;
 }
