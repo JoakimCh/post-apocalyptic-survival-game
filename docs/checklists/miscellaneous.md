@@ -6,6 +6,8 @@ Add requested interruptions here in priority order. The first actionable row tak
 
 ## Queue
 
+- [ ] ⬜ **M012** Start the shared world library before further multiplayer and resident work. Begin with [slot identity and existing-save migration](../world-persistence.md#world-library), then follow 1.3.7–1.3.9.
+
 - [ ] 🧪 **M010** Verify the shared multiplayer meeting point and reconnection on two devices in both modes. [Browser results](../work-log/2026-12-13-16-39.md)
   - Host marking, clearing, turning and reload passed with simulated channels. Complete I001 with real WebRTC and check the HUD after driving apart. Main resume point remains 1.1.3.
 
@@ -22,3 +24,5 @@ Historical numbers group previous requests by outcome. Hardware follow-ups have 
 - [x] ✅ **M007** Add reusable furniture, wear variants, detail settings and shared placement. [Design](../webgpu-furniture.md) · [Results](../work-log/2026-12-13-10-00.md)
 - [x] ✅ **M008** Give travelers configurable appearance and farmers scheduled routines. [Verified scope](../work-log/2026-12-13-14-51.md)
 - [x] ✅ **M009** Add the priority queue, phase checklists and automatic handoff. [Tracker tests](../../tests/progress.test.js) · [Work log](../work-log/2026-12-13-16-20.md)
+- [x] ✅ **M011** Review state generation and plan configurable settlement regions and shared worlds. [Findings](../world-creation.md) · [Verification](../work-log/2026-12-13-16-59.md)
+- [x] ✅ **M013** Design the finite frontier and [Angel rescue](../world-creation.md#the-radiation-belt). [Geometry review](../work-log/2026-12-13-17-07.md). Gameplay remains open at 1.3.10.

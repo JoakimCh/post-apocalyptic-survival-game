@@ -22,7 +22,9 @@ Imagine the host walking through a town while a friend drives 10 km down the hig
 | At the boundary | Warn both players. Offer regroup, then automatically regroup at safe ground if needed | If terrain falls behind, slow only the affected traveller and show a loading indicator |
 | Reconnecting | Rejoin nearby if the old position is out of range | Load the saved location before resuming, even when the host is far away |
 
-Show the mode and player cap before joining. Keep the mode fixed for the session. Give the two modes separate expedition saves under the same host identity and seed so starting Nearby cannot reset a distant Free Roam trip. Treat existing unlabelled saves as Nearby. Keep the same invites, approvals, profiles, dogs and input controls.
+Show the mode and player cap before joining. Keep the mode fixed for the session. The preview currently keeps separate saves. The [world library](world-persistence.md#world-library) will let the owner open a solo slot in either mode and continue it alone afterward. Preserve distant vehicles and inventory when changing travel rules. Share the generation descriptor and revision when joining. Keep a guest's character, property, progress and reputation scoped to the host world. Copy initial appearance only. A visit never overwrites the guest's own adventure.
+
+Let hosts manage approval, trusted friends, invitation visibility, removal and bans. Configure access to storage, vehicle borrowing, trading, property changes, friendly fire, travel rules and shared rewards. Check permissions on the host. Keep the same invites, approvals, profiles, dogs and input controls.
 
 ## Why Nearby has a range limit
 

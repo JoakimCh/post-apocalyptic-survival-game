@@ -6,20 +6,22 @@ The latest explicit request comes first. On “Continue”, use the work item be
 
 <!-- progress:start -->
 
-**Work next** — ⬜ [**1.1.3**](checklists/01-persistent-inhabitants.md) Give founding farmers stable personal IDs and generated names independent of their current job or home.
+**Work next** — ⬜ [**M012**](checklists/miscellaneous.md) Start the shared world library before further multiplayer and resident work. Begin with slot identity and existing-save migration, then follow 1.3.7–1.3.9.
 
 **Main phase** — [1 · Persistent inhabitants](checklists/01-persistent-inhabitants.md)
 
-**Queues** — [Miscellaneous priorities](checklists/miscellaneous.md) (1 open) · [Known issues and verification](checklists/known-issues.md) (4 open) · [Ideas for later](checklists/backlog.md) (6 open)
+**Main resume point** — ⬜ [**1.1.3**](checklists/01-persistent-inhabitants.md) Give founding farmers stable personal IDs and generated names independent of their current job or home.
+
+**Queues** — [Miscellaneous priorities](checklists/miscellaneous.md) (2 open) · [Known issues and verification](checklists/known-issues.md) (4 open) · [Ideas for later](checklists/backlog.md) (6 open)
 
 ## Roadmap
 
-**14 of 101** main checkpoints verified. Each checkpoint counts once regardless of effort.
+**14 of 105** main checkpoints verified. Each checkpoint counts once regardless of effort.
 
 | Phase | Verified | Awaiting checks | First unfinished |
 | --- | ---: | ---: | --- |
 | [0 · Design consolidation](checklists/00-design.md) | 4/4 | 0 | ✅ Complete |
-| [1 · Persistent inhabitants](checklists/01-persistent-inhabitants.md) | 5/19 | 0 | ⬜ 1.1.3 |
+| [1 · Persistent inhabitants](checklists/01-persistent-inhabitants.md) | 5/23 | 0 | ⬜ 1.1.3 |
 | [2 · Economy and businesses](checklists/02-economy.md) | 2/13 | 0 | ⬜ 2.1.3 |
 | [3 · Living communities](checklists/03-communities.md) | 0/10 | 0 | ⬜ 3.1.1 |
 | [4 · Jobs and radio](checklists/04-jobs-and-radio.md) | 0/11 | 0 | ⬜ 4.1.1 |
@@ -33,7 +35,7 @@ The latest explicit request comes first. On “Continue”, use the work item be
 
 ## Handoff
 
-Multiplayer is the current focus. [M010](checklists/miscellaneous.md) awaits physical-device testing. See the [browser results](work-log/2026-12-13-16-39.md) for the simulated checks and remaining gaps. The main checkpoint above is preserved for when roadmap work resumes.
+The [world library](world-persistence.md#world-library) comes first so hosting and solo play can share a world. [M010](checklists/miscellaneous.md) awaits physical-device testing. See the [browser results](work-log/2026-12-13-16-39.md) for the simulated checks and remaining gaps. The main checkpoint above is preserved for when roadmap work resumes.
 
 The last completed milestone was [the living world design](work-log/2026-12-13-16-08.md). The next playable milestone is one interrupted workday that survives leaving town, saving and returning. [Farmers today](work-log/2026-12-13-14-51.md) reconstruct their routines from time. Their plot keys identify homes, so residents still need separate identities.
 

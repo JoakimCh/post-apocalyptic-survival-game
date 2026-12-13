@@ -14,6 +14,10 @@ The [WebGPU build](../web-root/webgpu-version/README.md) generates settlements, 
 
 This book is the gameplay plan for WebGPU. The original game remains a reference. **Implemented** describes observed features. **Agreed direction** describes intended experiences. **Proposed** covers implementation choices and defaults to playtest. **Later** marks extensions. Older experiments and test thresholds need verification before reuse.
 
+## One world, alone or together
+
+[Create a world](world-creation.md) with a configurable settled region surrounded by open wilderness. Far beyond the last settlements, [the radiation belt and the Angel](world-creation.md#the-radiation-belt) give exploration a natural limit. Keep several independent adventures in [My Worlds](world-persistence.md#world-library). Hosting opens the same history to friends. Returning to solo keeps their contributions.
+
 ## One trip through the world
 
 1. Wake in a rented room. Take the goods you stored in your locker. Downstairs, the owner tells you which roads have been quiet lately.

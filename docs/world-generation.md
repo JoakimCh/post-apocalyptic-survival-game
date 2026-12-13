@@ -33,7 +33,7 @@ Some districts reserve four adjoining cells for a single 2×2 mountain massif. T
 
 Open **Map** or press **M** in flight or while driving. The map shows the Mosaic grid, roads, reservoirs, state borders, and city sites. Drag to pan, use the wheel or plus and minus buttons to zoom, and use **All states** to return to the overview. Tap the map or choose a city or town to place a waypoint. The map shows discovered city names and roadside stops as you visit their cells. Discovery is saved separately for each seed in the browser.
 
-A future creator format can supply this same world definition with a selected seed, state bounds, and rules for what each state contains. It can also pin specific landmarks when the story calls for it.
+See [world creation](world-creation.md) for the proposed WebGPU settlement scale, frontier and world configuration. The optional hand-authored examples below are historical exploration.
 
 ## Proposed generation architecture
 1. Generate a reproducible regional terrain and biome field from a world seed.

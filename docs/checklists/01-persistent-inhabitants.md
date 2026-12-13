@@ -33,6 +33,10 @@
 - [ ] ⬜ **1.3.4** Preserve compatible existing inventory and clock on import. Test incompatible saves, export, interrupted writes and full storage.
 - [ ] ⬜ **1.3.5** Give solo and the party host one authoritative resident per ID across overlapping and separated areas.
 - [ ] ⬜ **1.3.6** Measure resident CPU, save size, memory and transition times on desktop and tablet. [Measurement guide](../capture-and-benchmark.md)
+- [ ] ⬜ **1.3.7** Build [My Worlds](../world-persistence.md#world-library) with independent named slots, thumbnails, duplication, backups and import/export without private credentials.
+- [ ] ⬜ **1.3.8** Generate a [configurable settled region](../world-creation.md) with scalable railways, frontier activity and consistent worker and map data.
+- [ ] ⬜ **1.3.9** Play solo, host the same slot in both modes and resume solo. Verify guest isolation, permissions and preserved shared history. [Hosting](../multiplayer-plan.md)
+- [ ] ⬜ **1.3.10** Implement [radiation warnings and the Angel rescue](../world-creation.md#the-radiation-belt) on foot and in cars. Test retreat, safe recovery, reload and isolated guest rescue.
 
 ## 1.4 Playable check
 
