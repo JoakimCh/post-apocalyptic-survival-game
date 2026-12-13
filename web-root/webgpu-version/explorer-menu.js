@@ -1,6 +1,6 @@
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-108-meet';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-108-meet';
-import { advanceHour, clockLabel, hourOfDay } from '../shared/world-time.js?v=roadside-28';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-109-worlds';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-109-worlds';
+import { REAL_MS_PER_DAY, advanceHour, clockLabel, hourOfDay } from '../shared/world-time.js?v=roadside-28';
 
 const $ = id => document.getElementById(id);
 
@@ -71,7 +71,7 @@ function setupFullscreen() {
   show();
 }
 
-export function setupSettings(params, seed) {
+export function setupSettings(params, seed, dayMinutes) {
   const graphics = [
     'distance', 'horizon', 'horizonDetail', 'objects', 'scale', 'lodNear', 'lodFar', 'lodSteps', 'lodSmooth',
     'speedDetail', 'refinementPriority', 'surface', 'roads', 'roadDetail', 'groundTexture', 'props',
@@ -167,7 +167,8 @@ export function setupSettings(params, seed) {
   // The day and night go round as in the original (shared/world-time.js): about 15 real minutes
   // of daylight and 5 of night. The Hour slider sets the clock; `paused=1` stops it.
   const clock = { start: Number.isFinite(initialHour) ? hourOfDay(initialHour) : 12, at: performance.now(), paused: params.get('paused') === '1' };
-  const clockHour = now => clock.paused ? clock.start : advanceHour(clock.start, Math.max(0, now - clock.at));
+  const speed = dayMinutes ? REAL_MS_PER_DAY / (dayMinutes * 60000) : 1;
+  const clockHour = now => clock.paused ? clock.start : advanceHour(clock.start, Math.max(0, now - clock.at) * speed);
   function setClock(hour, now = performance.now()) {
     // Keep the day count: the changing weather follows the whole clock.
     clock.start = Math.floor(clockHour(now) / 24) * 24 + hour;

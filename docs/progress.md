@@ -6,7 +6,7 @@ The latest explicit request comes first. On “Continue”, use the work item be
 
 <!-- progress:start -->
 
-**Work next** — ⬜ [**M012**](checklists/miscellaneous.md) Start the shared world library before further multiplayer and resident work. Begin with slot identity and existing-save migration, then follow 1.3.7–1.3.9.
+**Work next** — 🚧 [**M012**](checklists/miscellaneous.md) Continue the shared world library with recoverable checkpoints and full save transfer.
 
 **Main phase** — [1 · Persistent inhabitants](checklists/01-persistent-inhabitants.md)
 
@@ -35,9 +35,9 @@ The latest explicit request comes first. On “Continue”, use the work item be
 
 ## Handoff
 
-The [world library](world-persistence.md#world-library) comes first so hosting and solo play can share a world. [M010](checklists/miscellaneous.md) awaits physical-device testing. See the [browser results](work-log/2026-12-13-16-39.md) for the simulated checks and remaining gaps. The main checkpoint above is preserved for when roadmap work resumes.
+The [WebGPU world library](work-log/2026-12-13-19-52.md) now saves named slots and creation choices. Next make progress recoverable and portable before unifying solo and hosted history. [M010](checklists/miscellaneous.md) awaits physical-device testing. See the [browser results](work-log/2026-12-13-16-39.md) for the simulated checks and remaining gaps. The main checkpoint above is preserved for when roadmap work resumes.
 
-The last completed milestone was [the living world design](work-log/2026-12-13-16-08.md). The next playable milestone is one interrupted workday that survives leaving town, saving and returning. [Farmers today](work-log/2026-12-13-14-51.md) reconstruct their routines from time. Their plot keys identify homes, so residents still need separate identities.
+The next playable milestone is one interrupted workday that survives leaving town, saving and returning. [Farmers today](work-log/2026-12-13-14-51.md) reconstruct their routines from time. Their plot keys identify homes, so residents still need separate identities.
 
 ## Updating the tracker
 

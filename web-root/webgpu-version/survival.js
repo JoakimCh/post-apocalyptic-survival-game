@@ -2,7 +2,7 @@ import { createFeralDogs } from '../shared/feral-dogs.js?v=roadside-28';
 import { createHealth, TREATMENTS } from '../shared/health.js?v=roadside-28';
 import { hasSupply, saveInventory, useSupply } from '../shared/inventory.js?v=roadside-28';
 import { terrainAt } from '../shared/terrain.js?v=roadside-28';
-import { dogRecords, FERAL_COATS } from './figures.js?v=native-108-meet';
+import { dogRecords, FERAL_COATS } from './figures.js?v=native-109-worlds';
 
 // Feral dogs and his health in the native build, as in the original: the packs' logic
 // (shared/feral-dogs.js) and his health (shared/health.js) are the original's own. Bites hurt
@@ -12,7 +12,7 @@ import { dogRecords, FERAL_COATS } from './figures.js?v=native-108-meet';
 
 const BLOOD = [0.25, 0.02, 0.015];
 
-export function createSurvival({ seed, world, stream, gear, sounds, effects, hint }) {
+export function createSurvival({ seed, saveId = seed, world, stream, gear, sounds, effects, hint }) {
   const inventory = gear.inventory;
   const health = createHealth(inventory.condition);
   inventory.condition = health;
@@ -34,7 +34,7 @@ export function createSurvival({ seed, world, stream, gear, sounds, effects, hin
   let warned = false;
   let saved = 0;
   const save = () => {
-    saveInventory(seed, inventory);
+    saveInventory(saveId, inventory);
     saved = performance.now();
   };
 

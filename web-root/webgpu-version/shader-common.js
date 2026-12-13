@@ -1,7 +1,7 @@
-import { MAX_PLAYERS } from './traveler-profile.js?v=native-108-meet';
-import { LOCAL_LIGHTS } from './settlement-light.js?v=native-108-meet';
-import { MAX_OPEN } from './building-interiors.js?v=native-108-meet';
-import { ATLAS_COLUMNS, STRIDE } from './tiles.js?v=native-108-meet';
+import { MAX_PLAYERS } from './traveler-profile.js?v=native-109-worlds';
+import { LOCAL_LIGHTS } from './settlement-light.js?v=native-109-worlds';
+import { MAX_OPEN } from './building-interiors.js?v=native-109-worlds';
+import { ATLAS_COLUMNS, STRIDE } from './tiles.js?v=native-109-worlds';
 
 export const camera = /* wgsl */ `
 struct View {

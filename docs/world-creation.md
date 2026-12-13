@@ -12,7 +12,13 @@ For WebGPU seed 20261201, the five states cover a span of 32 × 20 Mosaic cells 
 
 [Roadside stops](../web-root/shared/roadside-sites.js) and [homesteads](../web-root/webgpu-version/farm-plan.js) use independent local placement rules. The reference seed produces a fuel site near (70194, 2297) and a farmhouse candidate near (65597, 1081) in meters. A building does not imply a staffed business. There is no general outward reduction of activity today.
 
-## Proposed creation screen
+## WebGPU creation screen
+
+[My worlds](../web-root/webgpu-version/worlds.html) uses a [shared settings catalog](../web-root/webgpu-version/world-settings.js) for defaults, labels, choices, status, editing rules and presets. The seed, mountain height, starting hour and weather work today. Day length is experimental. The other 31 choices are stored without gameplay effects. The preview shows actual generated state bounds and home, even when the planned state count differs.
+
+Worlds remember the active keys reviewed at creation or last save. When a planned key becomes active, review it in Settings before playing. Keep planned choices editable. Lock active generation and starting choices after approval. Changes that would regenerate existing geography will need explicit migration or a new slot before activation.
+
+## Remaining design
 
 Offer a random seed for each new world with a manual override. Keep explicit development seeds and the current five-state layout reproducible. Show a generated preview of the starting area, state outlines, approximate span and representative road travel times. Preserve undiscovered secrets.
 
@@ -27,7 +33,7 @@ Offer a random seed for each new world with a manual override. Keep explicit dev
 | Geography and resources | Terrain relief, vegetation, water, underground sites, vehicles and resource scarcity. |
 | Threats | Raider presence and monster population independently of civilian density. |
 
-Offer Classic Wasteland, The Last Survivors, Rebuilding Civilization, Hostile Territory and Custom as editable starting configurations. Freeze geography and initial placement settings when creating the slot. Starting equipment, vehicle, money and permanent-death rules belong to creation. Expose survival needs, fuel use, day length, economy, event frequency and friendly fire separately. Default to paused time when closed. Keep graphics and controls device-local. Only expose settings once their systems consume them.
+Offer Classic Wasteland, The Last Survivors, Rebuilding Civilization, Hostile Territory and Custom as editable starting configurations. Freeze geography and initial placement settings when creating the slot. Starting equipment, vehicle, money and permanent-death rules belong to creation. Expose survival needs, fuel use, day length, economy, event frequency and friendly fire separately. Default to paused time when closed. Keep graphics and controls device-local. Expose unfinished controls with a visible status and explain when they take effect.
 
 ## A gradual frontier
 

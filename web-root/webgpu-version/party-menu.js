@@ -1,6 +1,6 @@
-import { relief } from './world-relief.js?v=native-108-meet';
-import { appearance } from './traveler-profile.js?v=native-108-meet';
-import { identity } from './party-identity.js?v=native-108-meet';
+import { relief } from './world-relief.js?v=native-109-worlds';
+import { appearance } from './traveler-profile.js?v=native-109-worlds';
+import { identity } from './party-identity.js?v=native-109-worlds';
 
 const $ = id => document.getElementById('party-' + id);
 const sessionKey = 'mosaic.party.session';
@@ -38,12 +38,14 @@ export function partyMenu(seed, view, open) {
     sessionStorage.setItem(sessionKey, JSON.stringify({ role, code, info, mode: $('mode').value, x: view.x, z: view.z, yaw: view.yaw }));
     const url = new URL(location.href);
     url.search = new URLSearchParams({ relief, seed, party: role });
+    if (role === 'host' && params.has('slot')) url.searchParams.set('slot', params.get('slot'));
     location.assign(url);
   }
   function leave() {
     sessionStorage.removeItem(sessionKey);
     const url = new URL(location.href);
     url.search = new URLSearchParams({ relief, seed });
+    if (hosting && params.has('slot')) url.searchParams.set('slot', params.get('slot'));
     location.replace(url);
   }
   $('leave').onclick = leave;
@@ -113,7 +115,7 @@ export function partyMenu(seed, view, open) {
   task('qr', async () => {
     const canvas = $('image');
     if (!canvas.hidden) { canvas.hidden = true; return; }
-    const { qrcode } = await import('./qr-code.js?v=native-108-meet');
+    const { qrcode } = await import('./qr-code.js?v=native-109-worlds');
     const qr = qrcode(0, 'M');
     qr.addData(await invite(), 'Byte');
     qr.make();

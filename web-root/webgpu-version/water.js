@@ -1,9 +1,9 @@
-import { worldWorker } from './world-relief.js?v=native-108-meet';
+import { worldWorker } from './world-relief.js?v=native-109-worlds';
 // The water layer (Graphics → Water: Detailed): the rivers and lakes within the terrain distance,
 // built in water-worker.js and drawn by the renderer as their own surface, with waterfall spray.
 export class WaterLayer {
   constructor(seed, renderer) {
-    this.worker = worldWorker('./water-worker.js?v=native-108-meet');
+    this.worker = worldWorker('./water-worker.js?v=native-109-worlds');
     this.worker.onmessage = ({ data }) => renderer.setWater(data);
     this.worker.postMessage({ type: 'init', seed });
     this.asked = null;

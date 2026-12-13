@@ -1,9 +1,10 @@
-import { PartyTerrain } from './party-terrain.js?v=native-108-meet';
-import { relief } from './world-relief.js?v=native-108-meet';
+import { slotKey } from './world-library.js?v=native-109-worlds';
+import { PartyTerrain } from './party-terrain.js?v=native-109-worlds';
+import { relief } from './world-relief.js?v=native-109-worlds';
 import { RELIEF_SETTINGS } from '../shared/region-warp.js?v=roadside-28';
-import { identity, fingerprint, verify } from './party-identity.js?v=native-108-meet';
-import { openLinks } from './peer-link.js?v=native-108-meet';
-import { createPartyWorld, MAX_PLAYERS, profile, acceptInput, supplies, transfer } from './party-world.js?v=native-108-meet';
+import { identity, fingerprint, verify } from './party-identity.js?v=native-109-worlds';
+import { openLinks } from './peer-link.js?v=native-109-worlds';
+import { createPartyWorld, MAX_PLAYERS, profile, acceptInput, supplies, transfer } from './party-world.js?v=native-109-worlds';
 import { ITEMS } from '../shared/inventory.js?v=roadside-28';
 
 const $ = id => document.getElementById(id);
@@ -13,13 +14,14 @@ const protocol = 1;
 const worldKey = (seed, mountains, free) =>
   (mountains === 'normal' ? String(seed) : seed + '/' + mountains) + (free ? '/free' : '');
 
-export async function startParty(menu, { seed, stream, railway, view, options, clock, worldPlan, ribbon, buildingsShown, waterLayer }) {
+export async function startParty(menu, { seed, slotId, stream, railway, view, options, clock, worldPlan, ribbon, buildingsShown, waterLayer }) {
   const { hosting, session, status, notice } = menu;
   const { code, info } = session;
   const key = hosting ? await menu.hostIdentity() : await identity('guest.' + code);
   if (hosting && key.code !== code) throw Error('The host code changed. Leave and host again.');
   const freeRoam = hosting && session.mode === 'free';
-  const saveKey = 'mosaic.expedition.v1.' + worldKey(seed, relief, freeRoam);
+  const saveKey = 'mosaic.expedition.v1.' + (slotId
+    ? slotKey(slotId) + (freeRoam ? '/free' : '') : worldKey(seed, relief, freeRoam));
   let saved;
   if (hosting) {
     const raw = localStorage.getItem(saveKey);

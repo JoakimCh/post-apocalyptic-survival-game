@@ -1,4 +1,4 @@
-import { worldWorker } from './world-relief.js?v=native-108-meet';
+import { worldWorker } from './world-relief.js?v=native-109-worlds';
 // Cells each way from the centre, by Graphics → Horizon detail. Fine (96) costs the tablet about
 // 3 FPS where the horizon fills the view, so Normal keeps 72.
 export const HORIZON_CELLS = Object.freeze({ normal: 72, fine: 96 });
@@ -77,7 +77,7 @@ export class HorizonStream {
       };
       try {
         if (!this.worker) {
-          const worker = worldWorker('./horizon-worker.js?v=native-108-meet');
+          const worker = worldWorker('./horizon-worker.js?v=native-109-worlds');
           this.worker = worker;
           worker.onmessage = ({ data }) => {
             if (this.worker !== worker || !this.pending) return;

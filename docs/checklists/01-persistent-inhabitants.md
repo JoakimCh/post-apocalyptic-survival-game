@@ -27,15 +27,16 @@
 
 [Persistence design](../world-persistence.md) · [Party checkpoints](../../web-root/webgpu-version/party-world.js) · [Host design](../multiplayer-plan.md)
 
-- [ ] ⬜ **1.3.1** Store independent versioned IndexedDB slots, stable world identity and elapsed days plus time. Pause when closed.
+- [ ] ⚠️ **1.3.1** Store independent versioned IndexedDB slots, stable world identity and elapsed days plus time. Pause when closed.
 - [ ] ⬜ **1.3.2** Restore changed people, trips, reservations and removals without regenerating duplicates.
 - [ ] ⬜ **1.3.3** Advance distant schedules through interruptions and midnight once. Compare watched, skipped and reloaded histories.
-- [ ] ⬜ **1.3.4** Preserve compatible existing inventory and clock on import. Test incompatible saves, export, interrupted writes and full storage.
+- [ ] ⚠️ **1.3.4** Preserve compatible existing inventory and clock on import. Test incompatible saves, export, interrupted writes and full storage.
 - [ ] ⬜ **1.3.5** Give solo and the party host one authoritative resident per ID across overlapping and separated areas.
 - [ ] ⬜ **1.3.6** Measure resident CPU, save size, memory and transition times on desktop and tablet. [Measurement guide](../capture-and-benchmark.md)
-- [ ] ⬜ **1.3.7** Build [My Worlds](../world-persistence.md#world-library) with independent named slots, thumbnails, duplication, backups and import/export without private credentials.
-- [ ] ⬜ **1.3.8** Generate a [configurable settled region](../world-creation.md) with scalable railways, frontier activity and consistent worker and map data.
-- [ ] ⬜ **1.3.9** Play solo, host the same slot in both modes and resume solo. Verify guest isolation, permissions and preserved shared history. [Hosting](../multiplayer-plan.md)
+- [ ] ⚠️ **1.3.7** Build [My Worlds](../world-persistence.md#world-library) with independent named slots, thumbnails, duplication, backups and import/export without private credentials.
+- [ ] ⚠️ **1.3.8** Generate a [configurable settled region](../world-creation.md) with scalable railways, frontier activity and consistent worker and map data.
+- [ ] ⚠️ **1.3.9** Play solo, host the same slot in both modes and resume solo. Verify guest isolation, permissions and preserved shared history. [Hosting](../multiplayer-plan.md)
+  - [First library pass for 1.3.1, 1.3.4 and 1.3.7–1.3.9](../work-log/2026-12-13-19-52.md) covers slot IDs, solo checkpoints, copying old saves and creation controls. Finish durable storage, full archives, thumbnails, generator integration and shared host history. Resident work and profiling remain separate.
 - [ ] ⬜ **1.3.10** Implement [radiation warnings and the Angel rescue](../world-creation.md#the-radiation-belt) on foot and in cars. Test retreat, safe recovery, reload and isolated guest rescue.
 
 ## 1.4 Playable check

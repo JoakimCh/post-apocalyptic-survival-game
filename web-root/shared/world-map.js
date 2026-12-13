@@ -20,7 +20,7 @@ const formatDistance = metres => metres >= 1000 ? `${(metres / 1000).toFixed(1)}
 const label = { fuel: 'Fuel stop', motel: 'Motel', diner: 'Diner', works: 'Industrial site' };
 const colors = { grid: '#e8dcc017', road: '#b7a47c', station: '#eeaf8d', city: '#e5b474', stop: '#cdd0b3' };
 
-export function createWorldMap(definition, playerPosition, { teleport } = {}) {
+export function createWorldMap(definition, playerPosition, { teleport, discoveryId = definition.seed } = {}) {
   const { seed, states } = definition;
   const dialog = document.querySelector('#map-dialog');
   const canvas = document.querySelector('#map-canvas');
@@ -34,7 +34,7 @@ export function createWorldMap(definition, playerPosition, { teleport } = {}) {
   const teleportButton = document.querySelector('#map-teleport');
   const destinations = document.querySelector('#map-destinations');
   const visited = new Set();
-  const progressKey = `mosaic-map-visited-v1:${seed}`;
+  const progressKey = `mosaic-map-visited-v1:${discoveryId}`;
   try {
     const saved = JSON.parse(localStorage.getItem(progressKey) ?? '[]');
     if (Array.isArray(saved)) for (const cell of saved.slice(-4096)) if (typeof cell === 'string') visited.add(cell);

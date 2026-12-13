@@ -1,4 +1,4 @@
-import { settlementWrecks } from './settlement-models.js?v=native-108-meet';
+import { settlementWrecks } from './settlement-models.js?v=native-109-worlds';
 import { CHUNK_SIZE } from '../shared/terrain.js?v=roadside-28';
 import { WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-28';
 import { furnitureClear } from '../shared/furniture-clearance.js?v=roadside-28';
@@ -12,8 +12,8 @@ import { rollLoot, wreckId } from '../shared/wreck-loot.js?v=roadside-28';
 const WRECK_REACH = 1.4;
 const TRUNK_REACH = 2.2;
 
-export function createGear({ seed, world, dialog, state, onOpenChange = () => {} }) {
-  const inventory = loadInventory(seed);
+export function createGear({ seed, saveId = seed, world, dialog, state, onOpenChange = () => {} }) {
+  const inventory = loadInventory(saveId);
   const chunks = new Map();
   let near = null;
   let checkAt = 0;
@@ -70,7 +70,7 @@ export function createGear({ seed, world, dialog, state, onOpenChange = () => {}
   }
   const panel = createInventoryPanel({
     dialog, getState: () => inventory, getContext: context,
-    onChange: () => saveInventory(seed, inventory),
+    onChange: () => saveInventory(saveId, inventory),
   });
   dialog.querySelector('#inventory-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => onOpenChange(false));
@@ -81,7 +81,7 @@ export function createGear({ seed, world, dialog, state, onOpenChange = () => {}
   }
   return {
     inventory,
-    save: () => saveInventory(seed, inventory),
+    save: () => saveInventory(saveId, inventory),
     context,
     get open() { return dialog.open; },
     get near() { return near; },
@@ -96,7 +96,7 @@ export function createGear({ seed, world, dialog, state, onOpenChange = () => {}
       let note = '';
       if (!wreckSearched(inventory, near.id)) {
         const items = searchWreck(inventory, near.id, rollLoot(seed, near.wreck));
-        saveInventory(seed, inventory);
+        saveInventory(saveId, inventory);
         near.searched = true;
         if (!items.length) note = 'Picked clean long ago';
       }

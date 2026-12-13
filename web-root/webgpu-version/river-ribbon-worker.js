@@ -1,5 +1,5 @@
-import './world-relief.js?v=native-108-meet';
-import { riverRibbon } from './river-ribbon.js?v=native-108-meet';
+import './world-relief.js?v=native-109-worlds';
+import { riverRibbon } from './river-ribbon.js?v=native-109-worlds';
 
 self.onmessage = ({ data: seed }) => {
   const vertices = riverRibbon(seed);

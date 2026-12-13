@@ -1,4 +1,4 @@
-import './world-relief.js?v=native-108-meet';
+import './world-relief.js?v=native-109-worlds';
 import { createGeneratedWorld } from '../shared/world-definition.js?v=roadside-28';
 import { randomAt } from '../shared/terrain.js?v=roadside-28';
 import { WIND_DIRECTION, thermalsNear, tumbleweedGround } from '../shared/wildlife.js?v=roadside-28';

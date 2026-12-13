@@ -2,6 +2,17 @@
 
 [Open the native experiment](https://joakimch.github.io/post-apocalyptic-survival-game/web-root/webgpu-version/).
 
+## My worlds
+
+Open **Explore → World → My worlds** or [open the library directly](worlds.html).
+Choose a preset, customize it and give the world a name. Implemented choices affect play immediately.
+The experimental day length changes clock speed. Planned choices are saved until you review their activation.
+The preview shows the layout the current generator will create.
+
+Worlds are local to this browser. Duplicate copies progress. Export settings shares a recipe for a fresh world.
+Copy an earlier save leaves its source intact. Solo and each multiplayer mode still have separate checkpoints.
+[Persistence and remaining work](../../docs/world-persistence.md#world-library)
+
 ## Traveler
 
 Open **Explore → Traveler**. Choose an outfit, build, skin tone, hair,

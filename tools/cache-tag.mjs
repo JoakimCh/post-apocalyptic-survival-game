@@ -15,7 +15,7 @@ let changes = 0;
 for (const dir of [...builds, 'shared']) {
   const folder = new URL(dir + '/', root);
   for (const name of readdirSync(folder)) {
-    if (!name.endsWith('.js') && name !== 'index.html') continue;
+    if (!name.endsWith('.js') && !name.endsWith('.html')) continue;
     const file = new URL(name, folder);
     const source = readFileSync(file, 'utf8');
     const next = source.replace(urls, (url, quote, path) => {

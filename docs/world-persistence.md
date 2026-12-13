@@ -8,7 +8,9 @@
 
 ## World library
 
-Continue resumes the last owned world. My Worlds lists thumbnails, name, day, population and last played. Offer Play, Host, Rename, Duplicate, Export and confirmed Delete. Create New World opens the [region and rules preview](world-creation.md). Join Multiplayer connects to a host without replacing a local slot.
+**Available now.** The [WebGPU library](../web-root/webgpu-version/world-library.js) keeps versioned names and settings in IndexedDB. Local storage uses the unique slot ID for inventory, discoveries, solo position and clock, Nearby and Free Roam. Solo resumes on foot after driving. Copy individual earlier saves without deleting them. Earlier solo inventory keys contain no mountain setting, so copies assume normal relief. Duplicate copies local progress. Export and import cover settings only. Browser data loss still removes local progress.
+
+**Next.** Continue resumes the last owned world. My Worlds lists thumbnails, name, day, population and last played. Offer Play, Host, Rename, Duplicate, Export and confirmed Delete. Create New World opens the [region and rules preview](world-creation.md). Join Multiplayer connects to a host without replacing a local slot.
 
 Autosave, offer named saves, rotate recovery snapshots, show storage usage and take a checkpoint before opening a world to guests. Duplicate and import into fresh independent IDs. Validate a compressed .wasteland archive containing generation settings, revisions, time, residents, guest records, inventory, discoveries and all subsequent changes. Keep private keys, invitations and device preferences out of exports. Restore the local owner role on transfer and issue fresh hosting credentials. Verify backup recovery and a solo → host → solo round trip before retiring old save paths.
 

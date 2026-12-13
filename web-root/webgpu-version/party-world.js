@@ -1,17 +1,17 @@
-import { walkLook, finishWalkLook } from './camera.js?v=native-108-meet';
-import { walkFacing } from './traveler-motion.js?v=native-108-meet';
-import { createTravelLight, darkness } from './travel-light.js?v=native-108-meet';
-import { appearance } from './traveler-profile.js?v=native-108-meet';
+import { walkLook, finishWalkLook } from './camera.js?v=native-109-worlds';
+import { walkFacing } from './traveler-motion.js?v=native-109-worlds';
+import { createTravelLight, darkness } from './travel-light.js?v=native-109-worlds';
+import { appearance } from './traveler-profile.js?v=native-109-worlds';
 // Only the host creates and steps this world.
 import { createCar } from '../shared/car-physics.js?v=roadside-28';
 import { startingInventory, moveItem, visibleGear } from '../shared/inventory.js?v=roadside-28';
-import { createCarWorld } from './car-world.js?v=native-108-meet';
-import { stepCar, carYaw } from './driving.js?v=native-108-meet';
-import { EYE_HEIGHT, walkStep, WALK_SPEED, WALK_FAST } from './movement.js?v=native-108-meet';
+import { createCarWorld } from './car-world.js?v=native-109-worlds';
+import { stepCar, carYaw } from './driving.js?v=native-109-worlds';
+import { EYE_HEIGHT, walkStep, WALK_SPEED, WALK_FAST } from './movement.js?v=native-109-worlds';
 
 const clamp = (x, limit = 1) => Number.isFinite(x) ? Math.min(limit, Math.max(-limit, x)) : 0;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-export { MAX_PLAYERS } from './traveler-profile.js?v=native-108-meet';
+export { MAX_PLAYERS } from './traveler-profile.js?v=native-109-worlds';
 
 export function profile(raw) {
   return {

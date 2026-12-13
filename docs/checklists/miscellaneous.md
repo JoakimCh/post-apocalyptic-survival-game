@@ -6,12 +6,15 @@ Add requested interruptions here in priority order. The first actionable row tak
 
 ## Queue
 
-- [ ] ⬜ **M012** Start the shared world library before further multiplayer and resident work. Begin with [slot identity and existing-save migration](../world-persistence.md#world-library), then follow 1.3.7–1.3.9.
+- [ ] 🚧 **M012** Continue the [shared world library](../world-persistence.md#world-library) with recoverable checkpoints and full save transfer.
+  - [Named slots and settings](../work-log/2026-12-13-19-52.md) are playable. Next test interrupted writes and full storage, then finish 1.3.7–1.3.9 before returning to residents.
 
 - [ ] 🧪 **M010** Verify the shared multiplayer meeting point and reconnection on two devices in both modes. [Browser results](../work-log/2026-12-13-16-39.md)
   - Host marking, clearing, turning and reload passed with simulated channels. Complete I001 with real WebRTC and check the HUD after driving apart. Main resume point remains 1.1.3.
 
 ## Completed requests
+
+- [x] ✅ **M014** Make unfinished world creation choices editable, label their status and require review before activation. [Catalog](../../web-root/webgpu-version/world-settings.js) · [Checks](../work-log/2026-12-13-19-52.md)
 
 Historical numbers group previous requests by outcome. Hardware follow-ups have separate entries in [known issues](known-issues.md).
 

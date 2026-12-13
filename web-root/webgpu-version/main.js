@@ -1,51 +1,75 @@
-import { drawWorkers } from './field-workers.js?v=native-108-meet';
-import { createTravelLight, darkness, headlights, updateLightButton } from './travel-light.js?v=native-108-meet';
-import { setupPhoto } from './photo-mode.js?v=native-108-meet';
-import { worldWorker, relief } from './world-relief.js?v=native-108-meet';
-import { setupMenu, setupSettings } from './explorer-menu.js?v=native-108-meet';
-import { createTravelerMotion } from './traveler-motion.js?v=native-108-meet';
-import { travelerPreview } from './traveler-preview.js?v=native-108-meet';
-import { partyMenu } from './party-menu.js?v=native-108-meet';
-import { createPlayerHud } from './player-hud.js?v=native-108-meet';
-import { createBenchmarks } from './benchmarks.js?v=native-108-meet';
-import { createStreamFocus } from './stream-focus.js?v=native-108-meet';
-import { carYaw, stepCar, followCar } from './driving.js?v=native-108-meet';
-import { createFrameHud } from './frame-hud.js?v=native-108-meet';
-import { Wildlife } from './wildlife.js?v=native-108-meet';
-import { WaterLayer } from './water.js?v=native-108-meet';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-108-meet';
-import { loadWorldPlan } from './railway.js?v=native-108-meet';
+import { drawWorkers } from './field-workers.js?v=native-109-worlds';
+import { createTravelLight, darkness, headlights, updateLightButton } from './travel-light.js?v=native-109-worlds';
+import { setupPhoto } from './photo-mode.js?v=native-109-worlds';
+import { worldWorker, relief } from './world-relief.js?v=native-109-worlds';
+import { setupMenu, setupSettings } from './explorer-menu.js?v=native-109-worlds';
+import { createTravelerMotion } from './traveler-motion.js?v=native-109-worlds';
+import { travelerPreview } from './traveler-preview.js?v=native-109-worlds';
+import { partyMenu } from './party-menu.js?v=native-109-worlds';
+import { createPlayerHud } from './player-hud.js?v=native-109-worlds';
+import { createBenchmarks } from './benchmarks.js?v=native-109-worlds';
+import { createStreamFocus } from './stream-focus.js?v=native-109-worlds';
+import { carYaw, stepCar, followCar } from './driving.js?v=native-109-worlds';
+import { createFrameHud } from './frame-hud.js?v=native-109-worlds';
+import { Wildlife } from './wildlife.js?v=native-109-worlds';
+import { WaterLayer } from './water.js?v=native-109-worlds';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-109-worlds';
+import { loadWorldPlan } from './railway.js?v=native-109-worlds';
 import { createCar } from '../shared/car-physics.js?v=roadside-28';
-import { createCarWorld } from './car-world.js?v=native-108-meet';
-import { carRecords, rotate, RIDE } from './car-model.js?v=native-108-meet';
-import { createCarEffects, GroundContacts } from './car-effects.js?v=native-108-meet';
+import { createCarWorld } from './car-world.js?v=native-109-worlds';
+import { carRecords, rotate, RIDE } from './car-model.js?v=native-109-worlds';
+import { createCarEffects, GroundContacts } from './car-effects.js?v=native-109-worlds';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-28';
-import { dogRecords, survivorRecords } from './figures.js?v=native-108-meet';
-import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-108-meet';
-import { TerrainMorph } from './terrain-morph.js?v=native-108-meet';
-import { createRenderer } from './renderer.js?v=native-108-meet';
-import { cameraBasis, walkLook, finishWalkLook, FOCAL } from './camera.js?v=native-108-meet';
-import { TerrainStream } from './stream.js?v=native-108-meet';
-import { HorizonStream } from './horizon.js?v=native-108-meet';
-import { setupInput } from './input.js?v=native-108-meet';
-import { BuildingInteriors } from './building-interiors.js?v=native-108-meet';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-108-meet';
+import { dogRecords, survivorRecords } from './figures.js?v=native-109-worlds';
+import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-109-worlds';
+import { TerrainMorph } from './terrain-morph.js?v=native-109-worlds';
+import { createRenderer } from './renderer.js?v=native-109-worlds';
+import { cameraBasis, walkLook, finishWalkLook, FOCAL } from './camera.js?v=native-109-worlds';
+import { TerrainStream } from './stream.js?v=native-109-worlds';
+import { HorizonStream } from './horizon.js?v=native-109-worlds';
+import { setupInput } from './input.js?v=native-109-worlds';
+import { BuildingInteriors } from './building-interiors.js?v=native-109-worlds';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-109-worlds';
 import { hourOfDay } from '../shared/world-time.js?v=roadside-28';
 import { createWorldMap } from '../shared/world-map.js?v=roadside-28';
-import { createGear } from './gear.js?v=native-108-meet';
-import { createShooting } from './shooting.js?v=native-108-meet';
-import { createSurvival } from './survival.js?v=native-108-meet';
+import { createGear } from './gear.js?v=native-109-worlds';
+import { createShooting } from './shooting.js?v=native-109-worlds';
+import { createSurvival } from './survival.js?v=native-109-worlds';
 import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-28';
 import { visibleGear } from '../shared/inventory.js?v=roadside-28';
 import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-28';
 import { createKeyboardMenu } from '../shared/keyboard-menu.js?v=roadside-28';
 import { createGamepadMapper } from '../shared/gamepad-mapping.js?v=roadside-28';
 import { createGamepadMenu } from '../shared/gamepad-menu.js?v=roadside-28';
+import { loadSlot, slotKey } from './world-library.js?v=native-109-worlds';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+let slot, checkpoint;
+if (params.has('slot') && params.get('party') !== 'join') {
+  try {
+    slot = await loadSlot(params);
+    if (!slot) throw Error('Opening the saved world…');
+    if (!params.has('party')) {
+      checkpoint = JSON.parse(localStorage.getItem('mosaic.position.' + slotKey(slot.id)));
+      for (const key of ['x', 'y', 'z', 'yaw', 'pitch', 'paused']) {
+        if (Number.isFinite(checkpoint?.[key])) params.set(key, checkpoint[key]);
+      }
+    }
+    params.set('mode', checkpoint?.mode ?? 'walk');
+    params.set('hour', checkpoint?.hour ?? slot.settings.hour);
+    params.set('weather', checkpoint?.weather ?? slot.settings.weather);
+  } catch (error) {
+    const link = document.createElement('a');
+    link.href = './worlds.html';
+    link.textContent = 'Return to My worlds';
+    document.body.replaceChildren(error.message + ' ', link);
+    throw error;
+  }
+}
 const seedParam = Number(params.get('seed'));
 const seed = params.has('seed') && Number.isInteger(seedParam) ? seedParam | 0 : FLIGHT_REFERENCE_SEED;
+const saveId = slot ? slotKey(slot.id) : seed;
 const profileGpu = params.get('profileGpu') === '1';
 const preserveHorizonLowlands = params.get('horizonLowland') !== '0';
 const riverMode = params.get('river');
@@ -59,7 +83,13 @@ $('build').textContent = build.replace(/^native-/, 'Build ');
 const showPanel = setupMenu(canvas);
 $('relief').value = relief;
 if (seed !== FLIGHT_REFERENCE_SEED) $('benchmarkRoute').querySelector('[value="roadside-shop"]').remove();
-const { options, clock, clockHour, showClock, showTime, restoreHour, writeOptions } = setupSettings(params, seed);
+const { options, clock, clockHour, showClock, showTime, restoreHour, writeOptions } = setupSettings(params, seed, Number(slot?.settings.duration));
+if (Number.isFinite(checkpoint?.hour)) clock.start = checkpoint.hour;
+if (slot) {
+  $('library-link').textContent = 'My worlds · ' + slot.name;
+  $('seed').disabled = true;
+  $('relief-note').textContent = 'Seed and mountain height are fixed for this world.';
+}
 
 const setError = message => {
   if (!$('error').hidden) return;
@@ -81,6 +111,13 @@ const multiplayer = partyMenu(seed, view, () => {
   $('menu').open = true;
   showPanel($('party-tab'));
 });
+// An old host URL opened without its tab session must resume solo from disk.
+if (slot && params.has('party') && !multiplayer.session) {
+  const solo = new URL(location.href);
+  solo.searchParams.delete('party');
+  location.replace(solo);
+  throw Error('Returning to solo play.');
+}
 let wildlife = null;
 let worldMap = null;
 let gear = null, travelLight = null, lightRequested = false;
@@ -273,6 +310,23 @@ $('drive-menu').addEventListener('click', () => {
 
 const { survivor, dog, walkFigure, followDog, placeCamera } = createTravelerMotion(view, walker, canvas);
 let body = null;
+if (slot && !params.has('party')) {
+  function savePosition() {
+    if (!gear || !reachedGround || benchmarks.active) return;
+    // Resume at the last driving position on foot until vehicle persistence is available.
+    const { x, y, z, yaw, pitch } = driving && car
+      ? { x: car.position[0], z: car.position[2], yaw: carYaw(car) } : body ?? view;
+    try {
+      localStorage.setItem('mosaic.position.' + saveId, JSON.stringify({
+        x, y, z, yaw, pitch, mode: flying ? 'fly' : 'walk', hour: clockHour(performance.now()),
+        paused: Number(clock.paused), weather: options.weather,
+      }));
+    } catch { flashNote('Unable to save position. Check browser storage.'); }
+  }
+  addEventListener('pagehide', savePosition);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) savePosition(); });
+  setInterval(savePosition, 5000);
+}
 const thirdPerson = () => !flying && !driving && reachedGround;
 
 let healRequested = false;
@@ -299,6 +353,7 @@ $('home').addEventListener('click', () => { if (metadata) move(metadata.home.x, 
 $('city').addEventListener('click', () => { if (metadata?.city) move(metadata.city.x, metadata.city.z); });
 function viewLink() {
   const url = new URL(location.href);
+  url.searchParams.delete('slot');
   url.searchParams.set('seed', seed);
   writeOptions(url);
   if (clock.paused) url.searchParams.set('paused', '1');
@@ -306,7 +361,7 @@ function viewLink() {
   Object.entries(view).forEach(([key, value]) => url.searchParams.set(key, value.toFixed(4)));
   return url;
 }
-$('relief').disabled = Boolean(multiplayer.session);
+$('relief').disabled = Boolean(multiplayer.session || slot);
 $('relief').addEventListener('change', () => {
   const url = viewLink();
   url.searchParams.set('relief', $('relief').value);
@@ -337,7 +392,7 @@ try {
   travelerPreview(renderer, multiplayer.look, options);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = worldWorker('./river-ribbon-worker.js?v=native-108-meet');
+    const worker = worldWorker('./river-ribbon-worker.js?v=native-109-worlds');
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -359,7 +414,9 @@ try {
   // The world map and minimap (shared/world-map.js, as in the original): M or the minimap opens it.
   if (worldPlan?.world) {
     worldMap = createWorldMap({ ...worldPlan.world, railway: worldPlan.railway }, () => ({ x: view.x, z: view.z, yaw: view.yaw }),
-      { teleport: ({ x, z }) => { if (multiplayer.session) return; $('map-dialog').close(); move(x, z, view.yaw, view.pitch); } });
+      {
+        discoveryId: multiplayer.session?.role === 'join' ? 'guest-' + multiplayer.session.code + '-' + seed : saveId,
+        teleport: ({ x, z }) => { if (multiplayer.session) return; $('map-dialog').close(); move(x, z, view.yaw, view.pitch); } });
     $('navigation-hud').hidden = false;
     $('minimap-open').addEventListener('click', () => worldMap.toggle());
     $('map-dialog').addEventListener('close', () => canvas.focus({ preventScroll: true }));
@@ -367,7 +424,7 @@ try {
   if (worldPlan?.world && !multiplayer.session) {
     // His gear and the wrecks to search (gear.js): F at a wreck searches it, I or Gear opens the bags.
     gear = createGear({
-      seed, world: { ...worldPlan.world, railway: worldPlan.railway }, dialog: $('inventory-dialog'),
+      seed, saveId, world: { ...worldPlan.world, railway: worldPlan.railway }, dialog: $('inventory-dialog'),
       state: () => ({
         x: view.x, z: view.z, onFoot: !flying && !driving,
         car: car ? { x: car.position[0], z: car.position[2], yaw: carYaw(car) } : null,
@@ -383,8 +440,8 @@ try {
     $('light-touch').addEventListener('click', () => lightRequested = true);
     $('gear-touch').addEventListener('click', () => gear.show());
     $('search-touch').addEventListener('click', () => { searchNote = gear.search(); });
-    shooting = createShooting({ seed, inventory: () => gear.inventory, stream, sounds, effects: carEffects, hint: flashNote });
-    survival = createSurvival({ seed, world: worldPlan.world, stream, gear, sounds, effects: carEffects, hint: flashNote });
+    shooting = createShooting({ seed: saveId, inventory: () => gear.inventory, stream, sounds, effects: carEffects, hint: flashNote });
+    survival = createSurvival({ seed, saveId, world: worldPlan.world, stream, gear, sounds, effects: carEffects, hint: flashNote });
     shooting.targets = survival;
     // For the developer console and test scripts (the original has wastelandDebug).
     globalThis.nativeDebug = Object.assign(globalThis.nativeDebug ?? {}, { survival, shooting, view });
@@ -430,8 +487,8 @@ try {
   let playTogether;
   if (multiplayer.session) {
     try {
-      const { partyScene } = await import('./party-scene.js?v=native-108-meet');
-      playTogether = await partyScene(multiplayer, { view, seed, stream, railway, worldPlan: worldPlan?.world, ribbon, buildingsShown, options, clock, worldMap, pollInput,
+      const { partyScene } = await import('./party-scene.js?v=native-109-worlds');
+      playTogether = await partyScene(multiplayer, { view, seed, slotId: slot?.id, stream, railway, worldPlan: worldPlan?.world, ribbon, buildingsShown, options, clock, worldMap, pollInput,
         clockHour, showTime, renderer, interiors, terrainMorph, horizon, frameHud, waterLayer, contacts });
       showClock();
     } catch (error) {

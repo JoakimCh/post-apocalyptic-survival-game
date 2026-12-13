@@ -1,7 +1,7 @@
-import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-108-meet';
-import { patternLevels } from './surface-data.js?v=native-108-meet';
+import { RIBBON_VERTEX_WORDS } from './river-ribbon.js?v=native-109-worlds';
+import { patternLevels } from './surface-data.js?v=native-109-worlds';
 import { leafCardPixels } from '../shared/plant-shapes.js?v=roadside-28';
-import { FALL_LIMIT, FALL_WORDS } from './water-shaders.js?v=native-108-meet';
+import { FALL_LIMIT, FALL_WORDS } from './water-shaders.js?v=native-109-worlds';
 
 // Procedural textures are uploaded once. Keep their CPU-side mip chains
 // local to initialization so the render loop only holds GPU handles.

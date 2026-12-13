@@ -29,7 +29,7 @@ test('WebGPU and car lab entry points, workers and imports use consistent cache 
   for (const dir of ['webgpu-version', 'car-lab']) {
     const tag = mainTag(dir);
     const root = new URL('../web-root/' + dir, import.meta.url);
-    for (const file of readdirSync(root).filter(name => name.endsWith('.js') || name === 'index.html')) {
+    for (const file of readdirSync(root).filter(name => name.endsWith('.js') || name.endsWith('.html'))) {
       const imports = /['"]((?:\.\/|\.\.\/(?:shared|original-version)\/)[\w-]+\.(?:js|css))(?:\?v=([\w-]+))?['"]/g;
       for (const [, path, version] of read(dir + '/' + file).matchAll(imports)) {
         assert.equal(version, path.startsWith('../') ? shared : tag, dir + '/' + file + ' → ' + path);
