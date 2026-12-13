@@ -1,4 +1,4 @@
-import { settlementWrecks } from './settlement-models.js?v=native-111-atlas';
+import { settlementWrecks } from './settlement-models.js?v=native-112-handling';
 import { CHUNK_SIZE } from '../shared/terrain.js?v=roadside-28';
 import { WRECK_TYPES, wrecksForChunk } from '../shared/road-furniture.js?v=roadside-28';
 import { furnitureClear } from '../shared/furniture-clearance.js?v=roadside-28';

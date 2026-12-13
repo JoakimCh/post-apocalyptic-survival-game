@@ -102,9 +102,10 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
   const velocity = [0, 0, 0];
   const spin = [0, 0, 0];
   const controls = { throttle: 0, steer: 0, handbrake: false, driving: true };
-  const drivetrainStep = createDrivetrain({ forwardGain: 1.12, analog: true });
+  const newDrive = () => createDrivetrain({ forwardGain: 1.12, analog: true, rollingLaunch: true, reverseGain: 1.16 });
+  let drivetrainStep = newDrive();
   let drivetrain = drivetrainStep(0, 0, 0);
-  let steering = 0;
+  let steering = 0, transfer = 0;
   // Per wheel, for rendering and effects: suspension length, steering, spin, where it touches the
   // ground (or null), whether paved, rolling and scrubbing speed over the ground, and grip used.
   const wheels = WHEEL_LAYOUT.map(() => ({
@@ -196,6 +197,12 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
     const skid = Math.max(0, (pressure - 0.35) / 0.65) * Math.min(1, Math.max(0, (speed - 4) / 8));
     const steerLimit = 0.52 / (1 + (speed / 11) ** 1.35);
     const steerInput = driving ? controls.steer : 0;
+    // A rapid reversal catches the chassis still loaded on the old outside
+    // wheels. Use actual steering travel so tiny corrections do not trigger it.
+    const reversal = Math.max(0, steering * steerInput / steerLimit);
+    transfer = Math.max(transfer * Math.exp(-dt / 0.38), Math.min(1, reversal));
+    const fast = Math.min(1, Math.max(0, (forwardSpeed - 13) / 14));
+    const rearUnload = 0.45 * fast * transfer;
     steering += (-steerInput * steerLimit - steering) * (1 - Math.exp(-dt / (steerInput === 0 ? 0.14 : 0.20)));
 
     // Ackermann geometry. Both front wheels turn about the same point on
@@ -241,7 +248,7 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
       const along = dot(v, f);
       const across = dot(v, s);
       const friction = under.grip ?? (under.paved ? GRIP.paved : GRIP.loose);
-      const grip = friction * load * (1 + 0.14 * bite);
+      const grip = friction * load * (1 + 0.14 * bite) * (layout.front || handbrake ? 1 : 1 - rearUnload);
       const share = layout.front ? 'front' : 'rear';
       const locked = (handbrake && !layout.front) || !driving;
       // How much force would stop this wheel's share of the car within the step.
@@ -265,11 +272,12 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
         // Cornering stiffness on the slip angle, with a floor on the speed so the car settles
         // instead of jittering when it is nearly still.
         const slipAngle = Math.atan2(across, Math.max(Math.abs(along), 3));
-        // The rear tyres scrub sideways on sand under hard braking. Rock
-        // retains more lateral control. Only the handbrake locks the axle.
+        // Trail braking unloads the rear. Loose ground retains less lateral
+        // stiffness, while the handbrake alone locks the rear wheels.
         const loose = layout.front || under.paved ? 0 : Math.min(1, Math.max(0, (1 - friction) / (1 - GRIP.loose)));
+        const trail = layout.front ? 0 : skid * (0.84 + 0.09 * loose);
         fy = -Math.sign(slipAngle) * Math.min(CORNERING_STIFFNESS * Math.abs(slipAngle), Math.abs(across) * stopping)
-          * (1 - 0.91 * skid * loose);
+          * (1 - trail);
       }
       // The friction circle: drive, brakes and cornering share the tyre's grip.
       const total = Math.hypot(fx, fy);
@@ -379,7 +387,9 @@ export function createCar(world, { x, z, yaw = 0, y = null }) {
       position.splice(0, 3, tx, under.height + lift / (align ? Math.max(0.5, under.ny) : 1), tz);
       velocity.fill(0);
       spin.fill(0);
-      steering = 0;
+      steering = transfer = 0;
+      drivetrainStep = newDrive();
+      drivetrain = drivetrainStep(0, 0, 0);
     },
   };
 }

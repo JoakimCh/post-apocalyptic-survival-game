@@ -1,4 +1,4 @@
-import { setupTouchPicker } from './touch-picker.js?v=native-111-atlas';
+import { setupTouchPicker } from './touch-picker.js?v=native-112-handling';
 import { IDLE_RPM, REDLINE_RPM } from '../shared/drivetrain.js?v=roadside-28';
 
 export function axes(dx, dy, radius, driving) {

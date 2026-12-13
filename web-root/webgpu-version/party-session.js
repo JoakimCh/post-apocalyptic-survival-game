@@ -1,10 +1,10 @@
-import { slotKey } from './world-library.js?v=native-111-atlas';
-import { PartyTerrain } from './party-terrain.js?v=native-111-atlas';
-import { relief } from './world-relief.js?v=native-111-atlas';
+import { slotKey } from './world-library.js?v=native-112-handling';
+import { PartyTerrain } from './party-terrain.js?v=native-112-handling';
+import { relief } from './world-relief.js?v=native-112-handling';
 import { RELIEF_SETTINGS } from '../shared/region-warp.js?v=roadside-28';
-import { identity, fingerprint, verify } from './party-identity.js?v=native-111-atlas';
-import { openLinks } from './peer-link.js?v=native-111-atlas';
-import { createPartyWorld, MAX_PLAYERS, profile, acceptInput, supplies, transfer } from './party-world.js?v=native-111-atlas';
+import { identity, fingerprint, verify } from './party-identity.js?v=native-112-handling';
+import { openLinks } from './peer-link.js?v=native-112-handling';
+import { createPartyWorld, MAX_PLAYERS, profile, acceptInput, supplies, transfer } from './party-world.js?v=native-112-handling';
 import { ITEMS } from '../shared/inventory.js?v=roadside-28';
 
 const $ = id => document.getElementById(id);

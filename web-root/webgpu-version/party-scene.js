@@ -1,13 +1,13 @@
-import { drawWorkers } from './field-workers.js?v=native-111-atlas';
-import { bearing, meetingHint } from './party-menu.js?v=native-111-atlas';
-import { followCar } from './driving.js?v=native-111-atlas';
-import { MAX_PLAYERS } from './traveler-profile.js?v=native-111-atlas';
-import { darkness, headlights, TRAVEL_WORDS, updateLightButton } from './travel-light.js?v=native-111-atlas';
-import { startParty } from './party-session.js?v=native-111-atlas';
-import { survivorRecords, dogRecords } from './figures.js?v=native-111-atlas';
-import { carRecords } from './car-model.js?v=native-111-atlas';
-import { EYE_HEIGHT } from './movement.js?v=native-111-atlas';
-import { FOCAL, cameraBasis, shortestTurn } from './camera.js?v=native-111-atlas';
+import { drawWorkers } from './field-workers.js?v=native-112-handling';
+import { bearing, meetingHint } from './party-menu.js?v=native-112-handling';
+import { followCar } from './driving.js?v=native-112-handling';
+import { MAX_PLAYERS } from './traveler-profile.js?v=native-112-handling';
+import { darkness, headlights, TRAVEL_WORDS, updateLightButton } from './travel-light.js?v=native-112-handling';
+import { startParty } from './party-session.js?v=native-112-handling';
+import { survivorRecords, dogRecords } from './figures.js?v=native-112-handling';
+import { carRecords } from './car-model.js?v=native-112-handling';
+import { EYE_HEIGHT } from './movement.js?v=native-112-handling';
+import { FOCAL, cameraBasis, shortestTurn } from './camera.js?v=native-112-handling';
 
 const $ = id => document.getElementById(id);
 
@@ -66,11 +66,11 @@ function showNames(players, me, view) {
 }
 
 export async function partyScene(menu, context) {
-  const { view, stream, options, worldMap, pollInput, clockHour, showTime, renderer, interiors,
+  const { view, stream, options, carAudio, worldMap, pollInput, clockHour, showTime, renderer, interiors,
     terrainMorph, horizon, frameHud, waterLayer, contacts } = context;
   const session = await startParty(menu, context);
   const chase = {};
-  let driving = false, requestCar = false;
+  let driving = false, requestCar = false, nextCarSound = 0;
   let previous = [], requestLight = false;
   const beams = new Float32Array(MAX_PLAYERS * TRAVEL_WORDS);
   $('light-touch').addEventListener('click', () => requestLight = true);
@@ -137,8 +137,15 @@ export async function partyScene(menu, context) {
     label.hidden = !hint;
     if (driving !== !!me?.driving) {
       driving = !!me?.driving;
+      carAudio.setDriving(driving);
+      nextCarSound = 0;
       $('drive').textContent = driving ? 'Get out' : 'Car';
       $('drive-menu').textContent = driving ? 'Get out' : 'Drive the car';
+    }
+    if (driving && me.car && now >= nextCarSound) {
+      nextCarSound = now + 85;
+      const { drivetrain, speed, loose = 0, slide = 0 } = me.car;
+      carAudio.update({ load: 0, ...drivetrain }, speed, loose, slide);
     }
     pollInput.touch.update(driving ? 'drive' : 'walk', me?.car, now);
     const look = { ...view, fx: -Math.sin(view.yaw), fz: -Math.cos(view.yaw), horizontalScale: innerWidth / innerHeight / FOCAL };

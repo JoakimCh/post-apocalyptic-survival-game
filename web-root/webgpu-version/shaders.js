@@ -1,14 +1,14 @@
-import { VEHICLE_START } from './vehicle-meshes.js?v=native-111-atlas';
-import { FORM_VERTICES } from './actor-meshes.js?v=native-111-atlas';
+import { VEHICLE_START } from './vehicle-meshes.js?v=native-112-handling';
+import { FORM_VERTICES } from './actor-meshes.js?v=native-112-handling';
 import { LOOSE, MARK_LIFE, ROAD } from '../shared/car-effects.js?v=roadside-28';
-import { camera } from './shader-common.js?v=native-111-atlas';
+import { camera } from './shader-common.js?v=native-112-handling';
 
 // Public shader entry point. Pass families share the camera and packing code.
-export { terrain, texturedTerrain, riverRibbonShader } from './terrain-shaders.js?v=native-111-atlas';
-export { sky, mountainHorizon } from './sky-shaders.js?v=native-111-atlas';
+export { terrain, texturedTerrain, riverRibbonShader } from './terrain-shaders.js?v=native-112-handling';
+export { sky, mountainHorizon } from './sky-shaders.js?v=native-112-handling';
 export { propsDraw, detailedProps, wildlifeDraw, leafyImpostors, grassPatches, contactShadows, propsCull }
-  from './prop-shaders.js?v=native-111-atlas';
-export { waterSurface, WATER_VERTEX_WORDS, FALL_WORDS, FALL_LIMIT, FALL_PUFFS } from './water-shaders.js?v=native-111-atlas';
+  from './prop-shaders.js?v=native-112-handling';
+export { waterSurface, WATER_VERTEX_WORDS, FALL_WORDS, FALL_LIMIT, FALL_PUFFS } from './water-shaders.js?v=native-112-handling';
 
 export const actorShader = camera + /* wgsl */ `
 struct PartVertex { point: vec4f, normal: vec4f }

@@ -1,17 +1,17 @@
-import { walkLook, finishWalkLook } from './camera.js?v=native-111-atlas';
-import { walkFacing } from './traveler-motion.js?v=native-111-atlas';
-import { createTravelLight, darkness } from './travel-light.js?v=native-111-atlas';
-import { appearance } from './traveler-profile.js?v=native-111-atlas';
+import { walkLook, finishWalkLook } from './camera.js?v=native-112-handling';
+import { walkFacing } from './traveler-motion.js?v=native-112-handling';
+import { createTravelLight, darkness } from './travel-light.js?v=native-112-handling';
+import { appearance } from './traveler-profile.js?v=native-112-handling';
 // Only the host creates and steps this world.
 import { createCar } from '../shared/car-physics.js?v=roadside-28';
 import { startingInventory, moveItem, visibleGear } from '../shared/inventory.js?v=roadside-28';
-import { createCarWorld } from './car-world.js?v=native-111-atlas';
-import { stepCar, carYaw } from './driving.js?v=native-111-atlas';
-import { EYE_HEIGHT, walkStep, WALK_SPEED, WALK_FAST } from './movement.js?v=native-111-atlas';
+import { createCarWorld } from './car-world.js?v=native-112-handling';
+import { stepCar, carYaw, tyreSound } from './driving.js?v=native-112-handling';
+import { EYE_HEIGHT, walkStep, WALK_SPEED, WALK_FAST } from './movement.js?v=native-112-handling';
 
 const clamp = (x, limit = 1) => Number.isFinite(x) ? Math.min(limit, Math.max(-limit, x)) : 0;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-export { MAX_PLAYERS } from './traveler-profile.js?v=native-111-atlas';
+export { MAX_PLAYERS } from './traveler-profile.js?v=native-112-handling';
 
 export function profile(raw) {
   return {
@@ -40,10 +40,10 @@ export function acceptInput(p, data, now) {
 
 function carPose(car) {
   if (!car) return null;
-  const { gear, rpm, braking } = car.drivetrain ?? { gear: '1', rpm: 850, braking: 0 };
+  const { gear, rpm, braking, load = 0 } = car.drivetrain ?? { gear: '1', rpm: 850, braking: 0 };
   return { position: [...car.position], orientation: [...car.orientation], speed: car.speed,
     controls: { driving: car.controls.driving, handbrake: car.controls.handbrake },
-    drivetrain: { gear, rpm, braking }, wheels: car.wheels.map(({ length, steer, rotation }) => ({ length, steer, rotation })) };
+    drivetrain: { gear, rpm, braking, load }, ...tyreSound(car.wheels), wheels: car.wheels.map(({ length, steer, rotation }) => ({ length, steer, rotation })) };
 }
 
 export function createPartyWorld({ stream, seed, railway, spawn, saved, onSave, freeRoam = false }) {

@@ -1,5 +1,18 @@
 import { STEP as CAR_STEP } from '../shared/car-physics.js?v=roadside-28';
-import { rotate } from './car-model.js?v=native-111-atlas';
+import { rotate } from './car-model.js?v=native-112-handling';
+
+export function tyreSound(tyres) {
+  let touching = 0, unpaved = 0, slip = 0;
+  for (const tyre of tyres) {
+    if (!tyre.contact) continue;
+    touching++;
+    slip = Math.max(slip, tyre.slip);
+    if (!tyre.paved) unpaved++;
+  }
+  const loose = touching ? unpaved / touching : 0;
+  const slide = Math.min(1, slip / 5);
+  return { loose, slide };
+}
 
 export function carYaw(car) {
   const [x, y, z, w] = car.orientation;

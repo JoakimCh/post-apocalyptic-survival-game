@@ -1,7 +1,7 @@
-import { MORPH_SECONDS } from './terrain-morph.js?v=native-111-atlas';
-import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-111-atlas';
-import { MAX_TILES, MIN_TILE } from './tiles.js?v=native-111-atlas';
-import { camera, atlasAddress, packedNormal } from './shader-common.js?v=native-111-atlas';
+import { MORPH_SECONDS } from './terrain-morph.js?v=native-112-handling';
+import { WATER_SURFACE_COLOR } from './surface-data.js?v=native-112-handling';
+import { MAX_TILES, MIN_TILE } from './tiles.js?v=native-112-handling';
+import { camera, atlasAddress, packedNormal } from './shader-common.js?v=native-112-handling';
 
 const terrainGrid = atlasAddress + packedNormal + /* wgsl */ `
 @group(1) @binding(0) var heights: texture_2d<u32>;

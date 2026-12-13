@@ -1,6 +1,6 @@
-import { archiveFile, readArchive } from './world-archive.js?v=native-111-atlas';
-import { catalog, displayValue, parseSeed, presets, presetValues, randomSeed, reviewKeys, statusLabels } from './world-settings.js?v=native-111-atlas';
-import { addWorld, backupWorld, captureWorld, deleteWorld, editWorld, getWorld, legacySlots, listWorlds, playPath, readSettings, settingsFile, soloDay } from './world-library.js?v=native-111-atlas';
+import { archiveFile, readArchive } from './world-archive.js?v=native-112-handling';
+import { catalog, displayValue, parseSeed, presets, presetValues, randomSeed, reviewKeys, statusLabels } from './world-settings.js?v=native-112-handling';
+import { addWorld, backupWorld, captureWorld, deleteWorld, editWorld, getWorld, legacySlots, listWorlds, playPath, readSettings, settingsFile, soloDay } from './world-library.js?v=native-112-handling';
 
 const $ = id => document.getElementById(id);
 function element(tag, text) {
@@ -89,7 +89,7 @@ const observe = new IntersectionObserver(entries => {
     if (layouts.has(key)) drawRegion(target, layouts.get(key));
     else if (!pending.has(key)) {
       if (!thumbnails) {
-        thumbnails = new Worker(new URL('./world-preview-worker.js?v=native-111-atlas', import.meta.url), { type: 'module' });
+        thumbnails = new Worker(new URL('./world-preview-worker.js?v=native-112-handling', import.meta.url), { type: 'module' });
         thumbnails.onmessage = ({ data: { key, states } }) => {
           pending.delete(key);
           layouts.set(key, states);
@@ -123,7 +123,7 @@ function survey() {
       $('caption').textContent = 'Enter a valid seed to preview.';
       return;
     }
-    worker = new Worker(new URL('./world-preview-worker.js?v=native-111-atlas', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./world-preview-worker.js?v=native-112-handling', import.meta.url), { type: 'module' });
     worker.onerror = () => { $('caption').textContent = 'Region preview unavailable'; };
     worker.onmessage = ({ data: { states, regionSize } }) => {
       const { w, h } = drawRegion($('preview'), states);

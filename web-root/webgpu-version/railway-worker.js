@@ -1,4 +1,4 @@
-import './world-relief.js?v=native-111-atlas';
+import './world-relief.js?v=native-112-handling';
 import { planRailway } from '../shared/railway-plan.js?v=roadside-28';
 import { createGeneratedWorld } from '../shared/world-definition.js?v=roadside-28';
 

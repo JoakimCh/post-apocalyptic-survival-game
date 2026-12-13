@@ -1,6 +1,6 @@
 import { hourOfDay } from '../shared/world-time.js?v=roadside-28';
-import { sleepingRecords, survivorRecords } from './figures.js?v=native-111-atlas';
-import { buildingId } from './building-interiors.js?v=native-111-atlas';
+import { sleepingRecords, survivorRecords } from './figures.js?v=native-112-handling';
+import { buildingId } from './building-interiors.js?v=native-112-handling';
 
 // Daylight lasts 900 real seconds for 13.5 game hours. Distance along
 // a route therefore advances at about 1.2 m/s. Nothing ticks offscreen.

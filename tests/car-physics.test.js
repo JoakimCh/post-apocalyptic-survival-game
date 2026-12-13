@@ -136,3 +136,57 @@ test('rolling on asphalt allows a small slip angle, while rear lock reports the 
   car.step();
   assert.equal(car.wheels.filter(wheel => wheel.slip > 20).length, 2);
 });
+
+test('fast steering reversals break rear traction and recover when straightened', () => {
+  function weave(kmh, direction) {
+    const ground = () => ({ height: 0, nx: 0, ny: 1, nz: 0, paved: true });
+    const car = createCar({ ground }, { x: 0, z: 0 });
+    for (let i = 0; i < 120; i++) car.step();
+    car.velocity[2] = -kmh / 3.6;
+    car.controls.throttle = 0.5;
+    let peak = 0, side = 0;
+    for (let i = 0; i < 480; i++) {
+      car.controls.steer = i >= 195 ? 0 : direction * (i >= 65 && i < 130 ? -1 : 1);
+      car.step();
+      const [x, y, z, w] = car.orientation;
+      const [vx, vy, vz] = car.velocity;
+      side = Math.abs(vx * (1 - 2 * (y*y + z*z)) + 2 * (vy * (x*y + z*w) + vz * (x*z - y*w)));
+      peak = Math.max(peak, side);
+    }
+    return { peak, side };
+  }
+  for (const direction of [-1, 1]) {
+    const fast = weave(100, direction);
+    assert.ok(fast.peak > 3 && fast.side < 0.5, JSON.stringify(fast));
+    assert.ok(weave(30, direction).peak < 1);
+  }
+});
+
+test('braking on a paved bend gives noticeable rotation short of rear lock', () => {
+  const hard = brakeRun(true, 0.65).sideSpeed;
+  assert.ok(hard > 1.5 && hard > brakeRun(true, 0.65, -0.5).sideSpeed);
+  assert.ok(hard < brakeRun(true, 0.65, 0, true).sideSpeed / 2);
+});
+
+test('reverse picks up promptly, then the clutch opens, revs and feeds in first gear', () => {
+  const ground = () => ({ height: 0, nx: 0, ny: 1, nz: 0, paved: true });
+  const car = createCar({ ground }, { x: 0, z: 0 });
+  car.controls.throttle = -1;
+  for (let i = 0; i < 180; i++) car.step();
+  assert.ok(car.forwardSpeed < -5);
+  car.controls.throttle = 1;
+  car.step();
+  assert.equal(car.drivetrain.gear, 'N');
+  const rpm = car.drivetrain.rpm;
+  for (let i = 0; i < 120 && car.drivetrain.gear === 'N'; i++) {
+    assert.equal(car.drivetrain.force, 0);
+    car.step();
+  }
+  assert.equal(car.drivetrain.gear, '1');
+  assert.ok(car.forwardSpeed >= -0.16 && car.drivetrain.rpm > rpm + 500);
+  assert.equal(car.drivetrain.clutch, 0);
+  car.step();
+  const first = car.drivetrain.force;
+  for (let i = 0; i < 36; i++) car.step();
+  assert.ok(first > 0 && car.drivetrain.force > first * 5 && car.forwardSpeed > 0);
+});

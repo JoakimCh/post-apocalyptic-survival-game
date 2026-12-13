@@ -1,5 +1,5 @@
-import { sections, snapshot } from './world-archive.js?v=native-111-atlas';
-import { worldRecord, reviewKeys, updateWorld } from './world-settings.js?v=native-111-atlas';
+import { sections, snapshot } from './world-archive.js?v=native-112-handling';
+import { worldRecord, reviewKeys, updateWorld } from './world-settings.js?v=native-112-handling';
 
 // Named slots live alongside legacy seed saves. Neither opening the library
 // nor copying a legacy expedition changes its original storage keys.

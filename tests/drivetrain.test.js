@@ -41,3 +41,14 @@ test('reverse input brakes forward motion before engaging reverse', () => {
   assert.ok(forwardBrake.brake > 50);
   assert.equal(update(tick, 1, 0).gear, '1');
 });
+
+test('short rollback allows revs to build and releasing the pedal cancels the launch', () => {
+  const step = createDrivetrain({ rollingLaunch: true, analog: true });
+  assert.equal(step(tick, 1, -0.4).gear, 'N');
+  for (let i = 0; i < 6; i++) assert.equal(step(tick, 1, 0).force, 0);
+  assert.ok(step(tick, 1, 0).rpm > IDLE_RPM);
+  const released = step(tick, 0, 0);
+  assert.equal(released.force, 0);
+  assert.equal(released.clutch, 1);
+  assert.ok(step(tick, -1, 0).force < 0);
+});

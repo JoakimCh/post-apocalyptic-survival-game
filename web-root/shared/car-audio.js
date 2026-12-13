@@ -79,6 +79,8 @@ export function createCarAudio() {
         road.connect(roadFilter).connect(roadGain).connect(master);
         road.start();
         context = audio;
+        // The first entry can precede browser audio permission.
+        updateMaster();
       }
       if (context.state !== 'running') context.resume().catch(() => {});
     } catch {

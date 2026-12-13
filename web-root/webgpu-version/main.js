@@ -1,47 +1,47 @@
-import { drawWorkers } from './field-workers.js?v=native-111-atlas';
-import { createTravelLight, darkness, headlights, updateLightButton } from './travel-light.js?v=native-111-atlas';
-import { setupPhoto } from './photo-mode.js?v=native-111-atlas';
-import { worldWorker, relief } from './world-relief.js?v=native-111-atlas';
-import { setupMenu, setupSettings } from './explorer-menu.js?v=native-111-atlas';
-import { createTravelerMotion } from './traveler-motion.js?v=native-111-atlas';
-import { travelerPreview } from './traveler-preview.js?v=native-111-atlas';
-import { partyMenu } from './party-menu.js?v=native-111-atlas';
-import { createPlayerHud } from './player-hud.js?v=native-111-atlas';
-import { createBenchmarks } from './benchmarks.js?v=native-111-atlas';
-import { createStreamFocus } from './stream-focus.js?v=native-111-atlas';
-import { carYaw, stepCar, followCar } from './driving.js?v=native-111-atlas';
-import { createFrameHud } from './frame-hud.js?v=native-111-atlas';
-import { Wildlife } from './wildlife.js?v=native-111-atlas';
-import { WaterLayer } from './water.js?v=native-111-atlas';
-import { RIBBON_SEED } from './river-ribbon.js?v=native-111-atlas';
-import { loadWorldPlan } from './railway.js?v=native-111-atlas';
+import { drawWorkers } from './field-workers.js?v=native-112-handling';
+import { createTravelLight, darkness, headlights, updateLightButton } from './travel-light.js?v=native-112-handling';
+import { setupPhoto } from './photo-mode.js?v=native-112-handling';
+import { worldWorker, relief } from './world-relief.js?v=native-112-handling';
+import { setupMenu, setupSettings } from './explorer-menu.js?v=native-112-handling';
+import { createTravelerMotion } from './traveler-motion.js?v=native-112-handling';
+import { travelerPreview } from './traveler-preview.js?v=native-112-handling';
+import { partyMenu } from './party-menu.js?v=native-112-handling';
+import { createPlayerHud } from './player-hud.js?v=native-112-handling';
+import { createBenchmarks } from './benchmarks.js?v=native-112-handling';
+import { createStreamFocus } from './stream-focus.js?v=native-112-handling';
+import { carYaw, stepCar, followCar, tyreSound } from './driving.js?v=native-112-handling';
+import { createFrameHud } from './frame-hud.js?v=native-112-handling';
+import { Wildlife } from './wildlife.js?v=native-112-handling';
+import { WaterLayer } from './water.js?v=native-112-handling';
+import { RIBBON_SEED } from './river-ribbon.js?v=native-112-handling';
+import { loadWorldPlan } from './railway.js?v=native-112-handling';
 import { createCar } from '../shared/car-physics.js?v=roadside-28';
-import { createCarWorld } from './car-world.js?v=native-111-atlas';
-import { carRecords, rotate, RIDE } from './car-model.js?v=native-111-atlas';
-import { createCarEffects, GroundContacts } from './car-effects.js?v=native-111-atlas';
+import { createCarWorld } from './car-world.js?v=native-112-handling';
+import { carRecords, rotate, RIDE } from './car-model.js?v=native-112-handling';
+import { createCarEffects, GroundContacts } from './car-effects.js?v=native-112-handling';
 import { createCarAudio } from '../shared/car-audio.js?v=roadside-28';
-import { dogRecords, survivorRecords } from './figures.js?v=native-111-atlas';
-import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-111-atlas';
-import { TerrainMorph } from './terrain-morph.js?v=native-111-atlas';
-import { createRenderer } from './renderer.js?v=native-111-atlas';
-import { cameraBasis, walkLook, finishWalkLook, FOCAL } from './camera.js?v=native-111-atlas';
-import { TerrainStream } from './stream.js?v=native-111-atlas';
-import { HorizonStream } from './horizon.js?v=native-111-atlas';
-import { setupInput } from './input.js?v=native-111-atlas';
-import { BuildingInteriors } from './building-interiors.js?v=native-111-atlas';
-import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-111-atlas';
+import { dogRecords, survivorRecords } from './figures.js?v=native-112-handling';
+import { FLIGHT_REFERENCE_SEED } from './flight-route.js?v=native-112-handling';
+import { TerrainMorph } from './terrain-morph.js?v=native-112-handling';
+import { createRenderer } from './renderer.js?v=native-112-handling';
+import { cameraBasis, walkLook, finishWalkLook, FOCAL } from './camera.js?v=native-112-handling';
+import { TerrainStream } from './stream.js?v=native-112-handling';
+import { HorizonStream } from './horizon.js?v=native-112-handling';
+import { setupInput } from './input.js?v=native-112-handling';
+import { BuildingInteriors } from './building-interiors.js?v=native-112-handling';
+import { EYE_HEIGHT, flightSpeed, walkStep, WALK_FAST, WALK_SPEED } from './movement.js?v=native-112-handling';
 import { hourOfDay } from '../shared/world-time.js?v=roadside-28';
 import { createWorldMap } from '../shared/world-map.js?v=roadside-28';
-import { createGear } from './gear.js?v=native-111-atlas';
-import { createShooting } from './shooting.js?v=native-111-atlas';
-import { createSurvival } from './survival.js?v=native-111-atlas';
+import { createGear } from './gear.js?v=native-112-handling';
+import { createShooting } from './shooting.js?v=native-112-handling';
+import { createSurvival } from './survival.js?v=native-112-handling';
 import { createSoundEffects } from '../shared/sound-effects.js?v=roadside-28';
 import { visibleGear } from '../shared/inventory.js?v=roadside-28';
 import { createKeyBindings } from '../shared/key-bindings.js?v=roadside-28';
 import { createKeyboardMenu } from '../shared/keyboard-menu.js?v=roadside-28';
 import { createGamepadMapper } from '../shared/gamepad-mapping.js?v=roadside-28';
 import { createGamepadMenu } from '../shared/gamepad-menu.js?v=roadside-28';
-import { backupWorld, loadSlot, markPlayed, slotKey } from './world-library.js?v=native-111-atlas';
+import { backupWorld, loadSlot, markPlayed, slotKey } from './world-library.js?v=native-112-handling';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -226,6 +226,7 @@ function enterCar() {
   if (!near) car.coldStart = true;
   dog.placed = false;
   driving = true;
+  nextCarSound = 0;
   carAudio.setDriving(true);
   flying = false;
   walker.chase = null;
@@ -264,8 +265,9 @@ const carEffects = createCarEffects();
 const contacts = new GroundContacts();
 const carAudio = createCarAudio();
 let nextCarSound = 0;
-// Browsers start sound only from a press or a click; the first one in the car does it.
-for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { if (driving) carAudio.unlock(); });
+// Keyboard and party entry can be processed on a later animation frame.
+// Unlock during the gesture itself, including touch release on mobile.
+for (const type of ['pointerdown', 'pointerup', 'keydown']) addEventListener(type, carAudio.unlock, { capture: true });
 document.addEventListener('visibilitychange', () => carAudio.setVisible(!document.hidden && !$('photo').open));
 function updateCarEffects(renderer, dt, seconds) {
   const near = car && Math.hypot(car.position[0] - view.x, car.position[2] - view.z) < 300;
@@ -290,15 +292,7 @@ function updateCarEffects(renderer, dt, seconds) {
   carEffects.flush(renderer);
   if (!driving || seconds < nextCarSound) return;
   nextCarSound = seconds + 0.085;
-  let touching = 0, unpaved = 0, slip = 0;
-  for (const tyre of tyres) {
-    if (!tyre.contact) continue;
-    touching++;
-    slip = Math.max(slip, tyre.slip);
-    if (!tyre.paved) unpaved++;
-  }
-  const loose = touching ? unpaved / touching : 0;
-  const slide = Math.min(1, slip / 5);
+  const { loose, slide } = tyreSound(tyres);
   carAudio.update(car.drivetrain, car.speed, loose, slide);
 }
 $('drive').addEventListener('click', () => { toggleCar(); canvas.focus({ preventScroll: true }); });
@@ -402,7 +396,7 @@ try {
   travelerPreview(renderer, multiplayer.look, options);
   startup.renderer = performance.now() / 1000;
   if (ribbon) {
-    const worker = worldWorker('./river-ribbon-worker.js?v=native-111-atlas');
+    const worker = worldWorker('./river-ribbon-worker.js?v=native-112-handling');
     worker.onmessage = ({ data }) => {
       renderer.uploadRiver(data);
       worker.terminate();
@@ -497,8 +491,8 @@ try {
   let playTogether;
   if (multiplayer.session) {
     try {
-      const { partyScene } = await import('./party-scene.js?v=native-111-atlas');
-      playTogether = await partyScene(multiplayer, { view, seed, slotId: slot?.id, stream, railway, worldPlan: worldPlan?.world, ribbon, buildingsShown, options, clock, worldMap, pollInput,
+      const { partyScene } = await import('./party-scene.js?v=native-112-handling');
+      playTogether = await partyScene(multiplayer, { view, seed, carAudio, slotId: slot?.id, stream, railway, worldPlan: worldPlan?.world, ribbon, buildingsShown, options, clock, worldMap, pollInput,
         clockHour, showTime, renderer, interiors, terrainMorph, horizon, frameHud, waterLayer, contacts });
       showClock();
     } catch (error) {

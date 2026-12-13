@@ -1,11 +1,11 @@
-import './world-relief.js?v=native-111-atlas';
+import './world-relief.js?v=native-112-handling';
 import { createHorizonGrid } from '../shared/horizon-grid.js?v=roadside-28';
 import { groundColor, heightAt, terrainAt } from '../shared/terrain.js?v=roadside-28';
 import { createGeneratedWorld } from '../shared/world-definition.js?v=roadside-28';
-import { LOWLAND_LIFT_START, horizonSampleHeight, horizonOffsets, horizonIndices } from './horizon.js?v=native-111-atlas';
-import { packUnitNormal } from './tiles.js?v=native-111-atlas';
+import { LOWLAND_LIFT_START, horizonSampleHeight, horizonOffsets, horizonIndices } from './horizon.js?v=native-112-handling';
+import { packUnitNormal } from './tiles.js?v=native-112-handling';
 
-import { packSurfaceColor, WATER_SURFACE_COLOR } from './surface-data.js?v=native-111-atlas';
+import { packSurfaceColor, WATER_SURFACE_COLOR } from './surface-data.js?v=native-112-handling';
 
 let fill;
 let world;

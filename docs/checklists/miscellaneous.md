@@ -14,6 +14,8 @@ Add requested interruptions here in priority order. The first actionable row tak
 
 ## Completed requests
 
+- [x] ✅ **M015** Tune fast steering reversals, corner braking, reverse acceleration, clutch take-up and first-entry car audio. [Measurements and checks](../work-log/2026-12-13-20-06.md)
+
 - [x] ✅ **M014** Make unfinished world creation choices editable, label their status and require review before activation. [Catalog](../../web-root/webgpu-version/world-settings.js) · [Checks](../work-log/2026-12-13-19-52.md)
 
 Historical numbers group previous requests by outcome. Hardware follow-ups have separate entries in [known issues](known-issues.md).
