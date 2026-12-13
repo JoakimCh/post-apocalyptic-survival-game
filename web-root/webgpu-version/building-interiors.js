@@ -1,7 +1,7 @@
-import { worldWorker } from './world-relief.js?v=native-110-backups';
-import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-110-backups';
-import { OPEN_PROP_LIMIT, OPEN_RECORDS_EACH } from './prop-meshes.js?v=native-110-backups';
-import { distanceToTile } from './tiles.js?v=native-110-backups';
+import { worldWorker } from './world-relief.js?v=native-111-atlas';
+import { FOOTPRINT_WORDS, RECORD_WORDS } from './prop-record.js?v=native-111-atlas';
+import { OPEN_PROP_LIMIT, OPEN_RECORDS_EACH } from './prop-meshes.js?v=native-111-atlas';
+import { distanceToTile } from './tiles.js?v=native-111-atlas';
 
 // Which buildings are open: drawn and collided as the shared plan's walls, floors, stairs and
 // furniture instead of one facade box. A building opens when the camera comes within
@@ -56,7 +56,7 @@ export class BuildingInteriors {
     this.centres = new Float64Array(0);
     this.version = 0;
     if (!buildings) return;
-    this.worker = worldWorker('./world-worker.js?v=native-110-backups');
+    this.worker = worldWorker('./world-worker.js?v=native-111-atlas');
     this.worker.onmessage = ({ data }) => {
       if (data.type !== 'building') {
         if (data.type === 'error') onFailure(`Building model failed: ${data.message}`);

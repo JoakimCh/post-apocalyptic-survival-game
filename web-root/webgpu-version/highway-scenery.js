@@ -1,4 +1,4 @@
-import { furnitureParts, sizes } from './furniture.js?v=native-110-backups';
+import { furnitureParts, sizes } from './furniture.js?v=native-111-atlas';
 import { CHUNK_SIZE, REGION_SIZE, ROAD_HALF_WIDTH, ROAD_SHOULDER, regionAtWorld,
   randomAt, terrainAt } from '../shared/terrain.js?v=roadside-28';
 import { roadPoint } from '../shared/road-furniture.js?v=roadside-28';

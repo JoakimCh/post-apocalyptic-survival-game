@@ -1,5 +1,5 @@
-import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-110-backups';
-import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-110-backups';
+import { DEFAULT_QUALITY, matchingQuality, QUALITY_PRESETS } from './quality-presets.js?v=native-111-atlas';
+import { LOD_TILE_SIZES, terrainLodDistances, terrainLodRange } from './tiles.js?v=native-111-atlas';
 import { REAL_MS_PER_DAY, advanceHour, clockLabel, hourOfDay } from '../shared/world-time.js?v=roadside-28';
 
 const $ = id => document.getElementById(id);

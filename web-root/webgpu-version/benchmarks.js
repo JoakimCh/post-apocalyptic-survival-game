@@ -1,12 +1,12 @@
-import { relief } from './world-relief.js?v=native-110-backups';
-import { createBenchmarkTrace } from './benchmark-trace.js?v=native-110-backups';
-import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-110-backups';
-import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-110-backups';
-import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-110-backups';
+import { relief } from './world-relief.js?v=native-111-atlas';
+import { createBenchmarkTrace } from './benchmark-trace.js?v=native-111-atlas';
+import { DETAIL_SAMPLE_INTERVAL_MS, summarizeVisibleDetail } from './visible-detail.js?v=native-111-atlas';
+import { FLIGHT_REFERENCE_SEED, flightRoute } from './flight-route.js?v=native-111-atlas';
+import { benchmarkReadiness, MAX_PREPARATION_MS } from './benchmark-readiness.js?v=native-111-atlas';
 import { FlightBenchmark, FLIGHT_DURATION_MS } from '../shared/benchmark.js?v=roadside-28';
-import { gpuTimingReport } from './gpu-fence.js?v=native-110-backups';
-import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-110-backups';
-import { cameraBasis, FOCAL } from './camera.js?v=native-110-backups';
+import { gpuTimingReport } from './gpu-fence.js?v=native-111-atlas';
+import { BenchmarkSuite, parseSuite } from './benchmark-suite.js?v=native-111-atlas';
+import { cameraBasis, FOCAL } from './camera.js?v=native-111-atlas';
 
 // A settled view needs fewer frames than a flight to give stable percentiles: 6 s is about
 // 360 frames at 60 Hz. Flights keep 12 s because they cover a fixed path.

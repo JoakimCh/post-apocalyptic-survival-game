@@ -6,8 +6,8 @@ Add requested interruptions here in priority order. The first actionable row tak
 
 ## Queue
 
-- [ ] 🚧 **M012** Continue the [shared world library](../world-persistence.md#world-library) with thumbnails and last-played details.
-  - [Named slots](../work-log/2026-12-13-19-52.md) and [archive transfer](../work-log/2026-12-13-19-58.md) are playable. Finish 1.3.7, then continue 1.3.8–1.3.9 before returning to residents.
+- [ ] 🚧 **M012** Continue with [configurable settled regions](../world-creation.md) and shared world history.
+  - [Named slots](../work-log/2026-12-13-19-52.md) and [archive transfer](../work-log/2026-12-13-19-58.md) are playable. [Library cards](../work-log/2026-12-13-20-00.md) complete 1.3.7. For 1.3.8 separate sector layout from placement and test Classic parity before scaling railways. Then continue 1.3.9 before returning to residents.
 
 - [ ] 🧪 **M010** Verify the shared multiplayer meeting point and reconnection on two devices in both modes. [Browser results](../work-log/2026-12-13-16-39.md)
   - Host marking, clearing, turning and reload passed with simulated channels. Complete I001 with real WebRTC and check the HUD after driving apart. Main resume point remains 1.1.3.

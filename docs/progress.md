@@ -6,7 +6,7 @@ The latest explicit request comes first. On “Continue”, use the work item be
 
 <!-- progress:start -->
 
-**Work next** — 🚧 [**M012**](checklists/miscellaneous.md) Continue the shared world library with thumbnails and last-played details.
+**Work next** — 🚧 [**M012**](checklists/miscellaneous.md) Continue with configurable settled regions and shared world history.
 
 **Main phase** — [1 · Persistent inhabitants](checklists/01-persistent-inhabitants.md)
 
@@ -16,12 +16,12 @@ The latest explicit request comes first. On “Continue”, use the work item be
 
 ## Roadmap
 
-**14 of 105** main checkpoints verified. Each checkpoint counts once regardless of effort.
+**16 of 105** main checkpoints verified. Each checkpoint counts once regardless of effort.
 
 | Phase | Verified | Awaiting checks | First unfinished |
 | --- | ---: | ---: | --- |
 | [0 · Design consolidation](checklists/00-design.md) | 4/4 | 0 | ✅ Complete |
-| [1 · Persistent inhabitants](checklists/01-persistent-inhabitants.md) | 5/23 | 0 | ⬜ 1.1.3 |
+| [1 · Persistent inhabitants](checklists/01-persistent-inhabitants.md) | 7/23 | 0 | ⬜ 1.1.3 |
 | [2 · Economy and businesses](checklists/02-economy.md) | 2/13 | 0 | ⬜ 2.1.3 |
 | [3 · Living communities](checklists/03-communities.md) | 0/10 | 0 | ⬜ 3.1.1 |
 | [4 · Jobs and radio](checklists/04-jobs-and-radio.md) | 0/11 | 0 | ⬜ 4.1.1 |
@@ -35,7 +35,7 @@ The latest explicit request comes first. On “Continue”, use the work item be
 
 ## Handoff
 
-The [WebGPU world library](work-log/2026-12-13-19-52.md) now saves named slots and creation choices. [Backups and transfer](work-log/2026-12-13-19-58.md) now cover all five progress sections. Finish library details before unifying solo and hosted history. [M010](checklists/miscellaneous.md) awaits physical-device testing. See the [browser results](work-log/2026-12-13-16-39.md) for the simulated checks and remaining gaps. The main checkpoint above is preserved for when roadmap work resumes.
+The [WebGPU world library](work-log/2026-12-13-19-52.md) now saves named slots and creation choices. [Backups and transfer](work-log/2026-12-13-19-58.md) now cover all five progress sections. [Library cards](work-log/2026-12-13-20-00.md) are complete. Next verify the five-state layout before adding configurable regions. [M010](checklists/miscellaneous.md) awaits physical-device testing. See the [browser results](work-log/2026-12-13-16-39.md) for the simulated checks and remaining gaps. The main checkpoint above is preserved for when roadmap work resumes.
 
 The next playable milestone is one interrupted workday that survives leaving town, saving and returning. [Farmers today](work-log/2026-12-13-14-51.md) reconstruct their routines from time. Their plot keys identify homes, so residents still need separate identities.
 

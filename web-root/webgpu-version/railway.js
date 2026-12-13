@@ -1,4 +1,4 @@
-import { worldWorker, relief } from './world-relief.js?v=native-110-backups';
+import { worldWorker, relief } from './world-relief.js?v=native-111-atlas';
 // The world definition and railway plan for a seed (shared/world-definition.js,
 // shared/railway-plan.js): from the browser's cache when this build has planned them before,
 // otherwise from a worker, then cached. The plan shapes the terrain (cuts, fills and
@@ -31,7 +31,7 @@ function cached(db, key) {
 
 function plan(seed) {
   return new Promise(resolve => {
-    const worker = worldWorker('./railway-worker.js?v=native-110-backups');
+    const worker = worldWorker('./railway-worker.js?v=native-111-atlas');
     worker.onmessage = ({ data }) => { worker.terminate(); resolve(data); };
     worker.onerror = event => {
       worker.terminate();

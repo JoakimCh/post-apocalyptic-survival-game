@@ -45,6 +45,12 @@ try {
     assert.equal(await page.getAttribute('#pause-clock', 'aria-pressed'), 'true');
   }
   await page.goto(library);
+  await page.waitForSelector('.world-info svg rect');
+  assert.equal(await page.locator('.world-info svg rect').count(), 5);
+  if (process.env.CHECK_GPU) {
+    await page.getByText('Continue solo').waitFor();
+    await page.getByText(/Last played .*Solo day 1/).waitFor();
+  }
   await page.evaluate(k => localStorage.setItem('mosaic-map-visited-v1:' + k, '["2,3"]'), key);
   const click = name => page.getByRole('button', { name, exact: true }).first().click();
   await click('Settings');

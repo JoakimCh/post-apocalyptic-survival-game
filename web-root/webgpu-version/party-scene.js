@@ -1,13 +1,13 @@
-import { drawWorkers } from './field-workers.js?v=native-110-backups';
-import { bearing, meetingHint } from './party-menu.js?v=native-110-backups';
-import { followCar } from './driving.js?v=native-110-backups';
-import { MAX_PLAYERS } from './traveler-profile.js?v=native-110-backups';
-import { darkness, headlights, TRAVEL_WORDS, updateLightButton } from './travel-light.js?v=native-110-backups';
-import { startParty } from './party-session.js?v=native-110-backups';
-import { survivorRecords, dogRecords } from './figures.js?v=native-110-backups';
-import { carRecords } from './car-model.js?v=native-110-backups';
-import { EYE_HEIGHT } from './movement.js?v=native-110-backups';
-import { FOCAL, cameraBasis, shortestTurn } from './camera.js?v=native-110-backups';
+import { drawWorkers } from './field-workers.js?v=native-111-atlas';
+import { bearing, meetingHint } from './party-menu.js?v=native-111-atlas';
+import { followCar } from './driving.js?v=native-111-atlas';
+import { MAX_PLAYERS } from './traveler-profile.js?v=native-111-atlas';
+import { darkness, headlights, TRAVEL_WORDS, updateLightButton } from './travel-light.js?v=native-111-atlas';
+import { startParty } from './party-session.js?v=native-111-atlas';
+import { survivorRecords, dogRecords } from './figures.js?v=native-111-atlas';
+import { carRecords } from './car-model.js?v=native-111-atlas';
+import { EYE_HEIGHT } from './movement.js?v=native-111-atlas';
+import { FOCAL, cameraBasis, shortestTurn } from './camera.js?v=native-111-atlas';
 
 const $ = id => document.getElementById(id);
 

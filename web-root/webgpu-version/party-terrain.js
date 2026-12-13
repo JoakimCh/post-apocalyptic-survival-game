@@ -1,6 +1,6 @@
-import { CollisionQueries } from './stream.js?v=native-110-backups';
-import { MIN_TILE as size, tileKey } from './tiles.js?v=native-110-backups';
-import { worldWorker } from './world-relief.js?v=native-110-backups';
+import { CollisionQueries } from './stream.js?v=native-111-atlas';
+import { MIN_TILE as size, tileKey } from './tiles.js?v=native-111-atlas';
+import { worldWorker } from './world-relief.js?v=native-111-atlas';
 
 const origin = x => Math.floor(x / size) * size;
 
@@ -13,7 +13,7 @@ export class PartyTerrain extends CollisionQueries {
     this.wanted = new Map();
     this.retryAt = new Map();
     this.interiors = { open: [], centres: new Float64Array() };
-    const worker = this.worker = worldWorker('./world-worker.js?v=native-110-backups');
+    const worker = this.worker = worldWorker('./world-worker.js?v=native-111-atlas');
     worker.onerror = event => failure(event.message);
     worker.onmessage = ({ data }) => {
       if (data.type === 'ready') return;

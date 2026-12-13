@@ -8,7 +8,7 @@ import {
 } from '../shared/roadside-sites.js?v=roadside-28';
 import { railwayAt } from '../shared/railway-layout.js?v=roadside-28';
 import { wastelandChunk } from '../shared/wasteland.js?v=roadside-28';
-import { roomFurniture } from './room-furniture.js?v=native-110-backups';
+import { roomFurniture } from './room-furniture.js?v=native-111-atlas';
 
 const ruralCache = new WeakMap();
 const crops = ['maize', 'squash', 'beans'];

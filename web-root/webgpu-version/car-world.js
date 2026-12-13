@@ -1,7 +1,7 @@
-import { worldWorker } from './world-relief.js?v=native-110-backups';
-import { PROP, ANGLE_STRIDE } from './prop-meshes.js?v=native-110-backups';
-import { RECORD_WORDS } from './prop-record.js?v=native-110-backups';
-import { BLOCKER_WORDS } from './collision.js?v=native-110-backups';
+import { worldWorker } from './world-relief.js?v=native-111-atlas';
+import { PROP, ANGLE_STRIDE } from './prop-meshes.js?v=native-111-atlas';
+import { RECORD_WORDS } from './prop-record.js?v=native-111-atlas';
+import { BLOCKER_WORDS } from './collision.js?v=native-111-atlas';
 
 // The native world as the car's physics (shared/car-physics.js) sees it: the ground under a
 // wheel, including bridge decks and floors (the stream's supportAt, no higher than a little
@@ -17,7 +17,7 @@ const GRID_STEP = 2;
 const BOX_REFRESH = 0.12;
 
 export function createCarWorld(stream, seed, railway) {
-  const worker = worldWorker('./car-surface-worker.js?v=native-110-backups');
+  const worker = worldWorker('./car-surface-worker.js?v=native-111-atlas');
   worker.postMessage({ type: 'init', seed, railway });
   let grid = null;
   let asked = null;

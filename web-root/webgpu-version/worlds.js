@@ -1,6 +1,6 @@
-import { archiveFile, readArchive } from './world-archive.js?v=native-110-backups';
-import { catalog, displayValue, parseSeed, presets, presetValues, randomSeed, reviewKeys, statusLabels } from './world-settings.js?v=native-110-backups';
-import { addWorld, backupWorld, captureWorld, deleteWorld, editWorld, getWorld, legacySlots, listWorlds, playPath, readSettings, settingsFile } from './world-library.js?v=native-110-backups';
+import { archiveFile, readArchive } from './world-archive.js?v=native-111-atlas';
+import { catalog, displayValue, parseSeed, presets, presetValues, randomSeed, reviewKeys, statusLabels } from './world-settings.js?v=native-111-atlas';
+import { addWorld, backupWorld, captureWorld, deleteWorld, editWorld, getWorld, legacySlots, listWorlds, playPath, readSettings, settingsFile, soloDay } from './world-library.js?v=native-111-atlas';
 
 const $ = id => document.getElementById(id);
 function element(tag, text) {
@@ -58,6 +58,58 @@ $('total').textContent = Object.entries(statusLabels).map(([status, title]) =>
   catalog.filter(s => s.status === status).length + (status === 'live' ? 1 : 0) + ' ' + title.toLowerCase()).join(' · ');
 for (const name of [...Object.keys(presets), 'Custom']) $('preset').add(new Option(name, name));
 
+function drawRegion(target, states) {
+  target.replaceChildren();
+  const left = Math.min(...states.map(s => s.left)), top = Math.min(...states.map(s => s.top));
+  const w = Math.max(...states.map(s => s.right)) - left;
+  const h = Math.max(...states.map(s => s.bottom)) - top;
+  const k = Math.min(302 / w, 181 / h);
+  const x = u => 170 + (u - left - w / 2) * k, y = v => 113 + (v - top - h / 2) * k;
+  function shape(tag, attrs) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    target.append(node);
+  }
+  for (const s of states) shape('rect', { x: x(s.left), y: y(s.top), width: (s.right - s.left) * k,
+    height: (s.bottom - s.top) * k, fill: '#b3854f59', stroke: '#efbc7e', 'stroke-width': 1.5 });
+  for (const r of [9, 4]) shape('circle', { cx: x(2.55), cy: y(3.15), r, fill: r === 4 ? '#fff' : '#ffffff40' });
+  return { w, h };
+}
+
+// Generate only visible cards. One worker handles the queue and each layout
+// is reused across renames, duplicates and recovery actions on this page.
+const layouts = new Map();
+const pending = new Set();
+let thumbnails;
+const observe = new IntersectionObserver(entries => {
+  for (const { target, isIntersecting } of entries) {
+    if (!isIntersecting) continue;
+    observe.unobserve(target);
+    const key = target.dataset.layout;
+    if (layouts.has(key)) drawRegion(target, layouts.get(key));
+    else if (!pending.has(key)) {
+      if (!thumbnails) {
+        thumbnails = new Worker(new URL('./world-preview-worker.js?v=native-111-atlas', import.meta.url), { type: 'module' });
+        thumbnails.onmessage = ({ data: { key, states } }) => {
+          pending.delete(key);
+          layouts.set(key, states);
+          for (const svg of $('list').querySelectorAll('svg')) {
+            if (svg.dataset.layout === key) drawRegion(svg, states);
+          }
+          if (!pending.size) stopThumbnails();
+        };
+        thumbnails.onerror = stopThumbnails;
+      }
+      pending.add(key);
+      thumbnails.postMessage({ ...JSON.parse(key), key });
+    }
+  }
+});
+function stopThumbnails() {
+  thumbnails?.terminate();
+  thumbnails = null;
+  pending.clear();
+}
 let timer, worker;
 function survey() {
   clearTimeout(timer);
@@ -71,22 +123,10 @@ function survey() {
       $('caption').textContent = 'Enter a valid seed to preview.';
       return;
     }
-    worker = new Worker(new URL('./world-preview-worker.js?v=native-110-backups', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./world-preview-worker.js?v=native-111-atlas', import.meta.url), { type: 'module' });
     worker.onerror = () => { $('caption').textContent = 'Region preview unavailable'; };
     worker.onmessage = ({ data: { states, regionSize } }) => {
-      const left = Math.min(...states.map(s => s.left)), top = Math.min(...states.map(s => s.top));
-      const w = Math.max(...states.map(s => s.right)) - left;
-      const h = Math.max(...states.map(s => s.bottom)) - top;
-      const k = Math.min(302 / w, 181 / h);
-      const x = u => 170 + (u - left - w / 2) * k, y = v => 113 + (v - top - h / 2) * k;
-      function shape(tag, attrs) {
-        const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
-        for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
-        $('preview').append(node);
-      }
-      for (const s of states) shape('rect', { x: x(s.left), y: y(s.top), width: (s.right - s.left) * k,
-        height: (s.bottom - s.top) * k, fill: '#b3854f59', stroke: '#efbc7e', 'stroke-width': 1.5 });
-      for (const r of [9, 4]) shape('circle', { cx: x(2.55), cy: y(3.15), r, fill: r === 4 ? '#fff' : '#ffffff40' });
+      const { w, h } = drawRegion($('preview'), states);
       const km = n => Math.round(n * regionSize / 1000);
       $('caption').textContent = 'Current layout · ' + states.length + ' states · ≈ ' + km(w) + ' × ' + km(h) + ' km · ● Start';
       worker.terminate();
@@ -106,6 +146,8 @@ $('roll').onclick = () => { $('seed').value = randomSeed(); survey(); };
 
 let editing;
 function editor(world) {
+  observe.disconnect();
+  stopThumbnails();
   editing = world?.id ? world : null;
   $('editor').reset();
   $('library').hidden = true;
@@ -157,23 +199,39 @@ async function library() {
   $('editor').hidden = true;
   $('library').hidden = false;
   $('sources').hidden = true;
+  observe.disconnect();
   $('list').replaceChildren();
   const worlds = await listWorlds();
   if (!worlds.length) $('list').append(element('p', 'No named worlds yet. Create your first wasteland or copy an earlier save.'));
-  for (const record of worlds.sort((a, b) => b.created - a.created)) {
+  const recent = worlds.filter(w => w.lastPlayed).sort((a, b) => b.lastPlayed - a.lastPlayed)[0];
+  for (const record of worlds.sort((a, b) => (b.lastPlayed || b.created) - (a.lastPlayed || a.created))) {
     const card = document.createElement('article');
     $('list').append(card);
-    card.append(element('h2', record.name));
+    const header = element('div', '');
+    header.className = 'world-info';
+    const info = element('div', '');
+    info.append(element('h2', record.name));
+    header.append(info);
+    card.append(header);
     let world;
     try { world = await getWorld(record.id); }
     catch (error) { card.append(element('p', error.message)); continue; }
+    const map = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    map.setAttribute('viewBox', '0 0 340 226');
+    map.setAttribute('aria-hidden', 'true');
+    map.dataset.layout = JSON.stringify({ seed: world.seed, relief: world.settings.relief });
+    header.prepend(map);
+    observe.observe(map);
+    const day = soloDay(world.id);
+    const date = new Date(world.lastPlayed || world.created).toLocaleString();
+    info.append(element('p', (world.lastPlayed ? 'Last played ' : 'Created ') + date + (day ? ' · Solo day ' + day : '')));
     const review = reviewKeys(world).length;
     const bytes = new Blob([JSON.stringify(world)]).size;
     const storage = Math.ceil(bytes / 1024) + ' KiB of settings and backups';
-    card.append(element('p', 'Seed ' + world.seed + ' · ' + displayValue('relief', world.settings.relief) + ' terrain · ' + storage));
+    info.append(element('p', 'Seed ' + world.seed + ' · ' + displayValue('relief', world.settings.relief) + ' terrain · ' + storage));
     const actions = element('div', '');
     actions.className = 'actions';
-    const play = button(review ? 'Review changes' : 'Play', () => review ? editor(world) : location.assign(playPath(world)));
+    const play = button(review ? 'Review changes' : record === recent ? 'Continue solo' : 'Play', () => review ? editor(world) : location.assign(playPath(world)));
     play.className = 'primary';
     actions.append(play, button('Settings', () => editor(world)), button('Duplicate', async () => {
       await addWorld({ ...world, name: world.name.slice(0, 53) + ' (copy)' }, { copy: world });

@@ -1,7 +1,7 @@
 import { sitePoint } from '../shared/roadside-sites.js?v=roadside-28';
 import { STOREY_HEIGHT, modularStoreyHeights } from '../shared/modular-building.js?v=roadside-28';
 import { randomAt } from '../shared/terrain.js?v=roadside-28';
-import { condition, sizes } from './furniture.js?v=native-110-backups';
+import { condition, sizes } from './furniture.js?v=native-111-atlas';
 
 // The shared generator also marks rails, dividers, rubble and service
 // fixtures as interior. Only replace its solid basic furnishings.

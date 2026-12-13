@@ -1,4 +1,4 @@
-import { catalog, worldRecord } from './world-settings.js?v=native-110-backups';
+import { catalog, worldRecord } from './world-settings.js?v=native-111-atlas';
 import * as inventory from '../shared/inventory.js?v=roadside-28';
 
 // Only the five game records are portable. Never enumerate browser storage,

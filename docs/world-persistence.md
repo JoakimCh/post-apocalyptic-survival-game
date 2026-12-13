@@ -12,7 +12,9 @@
 
 **Recovery.** Opening a world, including before hosting, takes a snapshot. Every two minutes and on manual backup the library keeps the last three distinct snapshots in IndexedDB. Import and restore create independent worlds. An aborted publication or quota exception rolls back staged local records. Active gameplay still uses local storage, so closing the browser abruptly between writes can leave orphaned records. Keep exported files outside the browser.
 
-**Next.** Continue resumes the last owned world. My Worlds lists thumbnails, name, day, population and last played. Offer Play, Host, Rename, Duplicate, Export and confirmed Delete. Create New World opens the [region and rules preview](world-creation.md). Join Multiplayer connects to a host without replacing a local slot.
+**Library cards.** Continue solo opens the most recently played world. Cards show a generated layout, name, solo day, last played and approximate settings and backup size. Population awaits persistent residents.
+
+**Next.** Offer Play, Host, Rename, Duplicate, Export and confirmed Delete. Create New World opens the [region and rules preview](world-creation.md). Join Multiplayer connects to a host without replacing a local slot.
 
 Autosave, offer named saves, rotate recovery snapshots, show storage usage and take a checkpoint before opening a world to guests. Duplicate and import into fresh independent IDs. Validate a compressed .wasteland archive containing generation settings, revisions, time, residents, guest records, inventory, discoveries and all subsequent changes. Keep private keys, invitations and device preferences out of exports. Restore the local owner role on transfer and issue fresh hosting credentials. Verify backup recovery and a solo → host → solo round trip before retiring old save paths.
 

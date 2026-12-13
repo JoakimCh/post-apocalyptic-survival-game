@@ -1,5 +1,5 @@
-import { EYE_HEIGHT } from './movement.js?v=native-110-backups';
-import { shortestTurn } from './camera.js?v=native-110-backups';
+import { EYE_HEIGHT } from './movement.js?v=native-111-atlas';
+import { shortestTurn } from './camera.js?v=native-111-atlas';
 
 // Follow actual displacement so sliding along a wall turns the body along it.
 // The view angle remains independent of the walk animation.

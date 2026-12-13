@@ -1,5 +1,5 @@
-import { sections, snapshot } from './world-archive.js?v=native-110-backups';
-import { worldRecord, reviewKeys, updateWorld } from './world-settings.js?v=native-110-backups';
+import { sections, snapshot } from './world-archive.js?v=native-111-atlas';
+import { worldRecord, reviewKeys, updateWorld } from './world-settings.js?v=native-111-atlas';
 
 // Named slots live alongside legacy seed saves. Neither opening the library
 // nor copying a legacy expedition changes its original storage keys.
@@ -107,6 +107,15 @@ async function changeWorld(id, change) {
 }
 export function editWorld(world, input) {
   return changeWorld(world.id, current => updateWorld(current, input));
+}
+export function markPlayed(id) {
+  return changeWorld(id, world => ({ ...world, lastPlayed: Date.now() }));
+}
+export function soloDay(id) {
+  try {
+    const hour = JSON.parse(localStorage.getItem('mosaic.position.' + slotKey(id)))?.hour;
+    return Number.isFinite(hour) ? Math.floor(hour / 24) + 1 : null;
+  } catch { return null; }
 }
 export function backupWorld(id) {
   return changeWorld(id, world => {
