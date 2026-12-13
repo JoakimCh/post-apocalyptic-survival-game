@@ -1,9 +1,9 @@
-import { PartyTerrain } from './party-terrain.js?v=native-107-photo';
-import { relief } from './world-relief.js?v=native-107-photo';
+import { PartyTerrain } from './party-terrain.js?v=native-108-meet';
+import { relief } from './world-relief.js?v=native-108-meet';
 import { RELIEF_SETTINGS } from '../shared/region-warp.js?v=roadside-28';
-import { identity, fingerprint, verify } from './party-identity.js?v=native-107-photo';
-import { openLinks } from './peer-link.js?v=native-107-photo';
-import { createPartyWorld, MAX_PLAYERS, profile, acceptInput, supplies, transfer } from './party-world.js?v=native-107-photo';
+import { identity, fingerprint, verify } from './party-identity.js?v=native-108-meet';
+import { openLinks } from './peer-link.js?v=native-108-meet';
+import { createPartyWorld, MAX_PLAYERS, profile, acceptInput, supplies, transfer } from './party-world.js?v=native-108-meet';
 import { ITEMS } from '../shared/inventory.js?v=roadside-28';
 
 const $ = id => document.getElementById(id);
@@ -46,6 +46,11 @@ export async function startParty(menu, { seed, stream, railway, view, options, c
   }
   const links = new Set();
   const checkpoint = () => { if (hosting && !stopped) world.save(options.hour, options.weather); };
+  if (hosting) {
+    $('party-meeting').hidden = false;
+    $('party-mark').onclick = () => { if (!stopped && world.markMeeting()) checkpoint(); };
+    $('party-unmark').onclick = () => { if (!stopped && world.markMeeting(true)) checkpoint(); };
+  }
   const bag = $('supplies-dialog');
   let revision = 0;
   function showItems({ pack, trunk, light, reason, version }) {
@@ -263,7 +268,11 @@ export async function startParty(menu, { seed, stream, railway, view, options, c
       }
     }
     if (state && state !== lastRosterFrame && now >= nextRoster) {
-      menu.roster(state.players, me?.id, state.freeRoam);
+      menu.roster(state.players, me?.id, state.freeRoam, state.meeting);
+      if (hosting) {
+        $('party-mark').disabled = me.loading || !Number.isFinite(me.pose.y);
+        $('party-unmark').disabled = !state.meeting;
+      }
       lastRosterFrame = state;
       nextRoster = now + 500;
     }

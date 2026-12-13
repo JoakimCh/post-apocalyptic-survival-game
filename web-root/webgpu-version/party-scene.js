@@ -1,13 +1,13 @@
-import { drawWorkers } from './field-workers.js?v=native-107-photo';
-import { bearing } from './party-menu.js?v=native-107-photo';
-import { followCar } from './driving.js?v=native-107-photo';
-import { MAX_PLAYERS } from './traveler-profile.js?v=native-107-photo';
-import { darkness, headlights, TRAVEL_WORDS, updateLightButton } from './travel-light.js?v=native-107-photo';
-import { startParty } from './party-session.js?v=native-107-photo';
-import { survivorRecords, dogRecords } from './figures.js?v=native-107-photo';
-import { carRecords } from './car-model.js?v=native-107-photo';
-import { EYE_HEIGHT } from './movement.js?v=native-107-photo';
-import { FOCAL, cameraBasis, shortestTurn } from './camera.js?v=native-107-photo';
+import { drawWorkers } from './field-workers.js?v=native-108-meet';
+import { bearing, meetingHint } from './party-menu.js?v=native-108-meet';
+import { followCar } from './driving.js?v=native-108-meet';
+import { MAX_PLAYERS } from './traveler-profile.js?v=native-108-meet';
+import { darkness, headlights, TRAVEL_WORDS, updateLightButton } from './travel-light.js?v=native-108-meet';
+import { startParty } from './party-session.js?v=native-108-meet';
+import { survivorRecords, dogRecords } from './figures.js?v=native-108-meet';
+import { carRecords } from './car-model.js?v=native-108-meet';
+import { EYE_HEIGHT } from './movement.js?v=native-108-meet';
+import { FOCAL, cameraBasis, shortestTurn } from './camera.js?v=native-108-meet';
 
 const $ = id => document.getElementById(id);
 
@@ -123,14 +123,18 @@ export async function partyScene(menu, context) {
       const [x, , z] = me.car.position;
       if (Math.hypot(x - me.x, z - me.z) > 9) hint = 'Car ' + bearing(me, { x, z });
     }
-    const label = $('action-hint');
-    if (label.textContent !== hint) label.textContent = hint;
-    label.hidden = !hint;
     if (me?.driving && me.car) followCar(me.car, chase, view, stream, blocked ? {} : input, dt);
     else {
       chase.ready = false;
       if (me) camera(view, me, stream);
     }
+    if (me && state.meeting && !me.loading) {
+      const meeting = meetingHint(me, state.meeting, view.yaw);
+      hint = hint ? hint + ' · ' + meeting : meeting;
+    }
+    const label = $('action-hint');
+    if (label.textContent !== hint) label.textContent = hint;
+    label.hidden = !hint;
     if (driving !== !!me?.driving) {
       driving = !!me?.driving;
       $('drive').textContent = driving ? 'Get out' : 'Car';

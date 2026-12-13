@@ -6,7 +6,9 @@
 
 [PartyTerrain](../web-root/webgpu-version/party-terrain.js) shares one worker and the finest collision tiles across the host and guests. It requests the area around each player, with extra coverage for driving and parked car restoration. The host holds a traveler when required terrain or tyre data is missing. The party list shows bearings and distances. Guests can return on foot with their dog. Cars stay parked in Free Roam.
 
-The remaining design and release checks below include future work. In particular, a shared meeting marker, speed-based prefetch, durable shared loot and independent parked cars after an owner disconnects are still open.
+[Native 108](work-log/2026-12-13-16-39.md) adds a host-set meeting point in both modes, persisted per expedition. Run `node tools/check-party.mjs` with Playwright Chromium for two local profiles using real WebRTC and local signaling. Use `--simulated` for a separate check without WebRTC. Physical-device checks remain open.
+
+Speed-based prefetch, durable shared loot and independent parked cars after an owner disconnects are still open.
 
 Imagine the host walking through a town while a friend drives 10 km down the highway, parks and explores a farmhouse. Both see the same sunset. The host checks movement in the town and around the farmhouse. The empty stretch of highway between them costs no active simulation. When they meet again, both see the same parked car and its trunk contents. This is the first end-to-end scenario to aim for.
 

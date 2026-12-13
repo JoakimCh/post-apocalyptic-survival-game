@@ -1,6 +1,6 @@
-import { relief } from './world-relief.js?v=native-107-photo';
-import { appearance } from './traveler-profile.js?v=native-107-photo';
-import { identity } from './party-identity.js?v=native-107-photo';
+import { relief } from './world-relief.js?v=native-108-meet';
+import { appearance } from './traveler-profile.js?v=native-108-meet';
+import { identity } from './party-identity.js?v=native-108-meet';
 
 const $ = id => document.getElementById('party-' + id);
 const sessionKey = 'mosaic.party.session';
@@ -113,7 +113,7 @@ export function partyMenu(seed, view, open) {
   task('qr', async () => {
     const canvas = $('image');
     if (!canvas.hidden) { canvas.hidden = true; return; }
-    const { qrcode } = await import('./qr-code.js?v=native-107-photo');
+    const { qrcode } = await import('./qr-code.js?v=native-108-meet');
     const qr = qrcode(0, 'M');
     qr.addData(await invite(), 'Byte');
     qr.make();
@@ -148,15 +148,16 @@ export function partyMenu(seed, view, open) {
     if (!requests.size) notice('');
   }
   let lastNames;
-  function roster(players, id, freeRoam) {
+  function roster(players, id, freeRoam, meeting) {
     const me = players.find(p => p.id === id);
     const names = [freeRoam ? 'Free Roam' : 'Nearby', ...players.map(p => {
       const name = p.profile.name + (p.host ? ' (host)' : '');
       return !me || me === p ? name : name + ' ' + bearing(me, p);
     })].join(' · ');
-    if (lastNames === names) return;
-    lastNames = names;
-    $('roster').textContent = names;
+    const label = meeting && me ? names + ' · ' + meetingHint(me, meeting) : names;
+    if (lastNames === label) return;
+    lastNames = label;
+    $('roster').textContent = label;
   }
   return { look, session: active ? session : null, hosting, hostIdentity, status, show, notice, request, clear, roster,
     auto: () => $('auto').checked, leave };
@@ -166,4 +167,14 @@ export function bearing(me, target) {
   const dx = target.x - me.x, dz = target.z - me.z;
   const direction = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][(Math.round(Math.atan2(dx, -dz) * 4 / Math.PI) + 8) % 8];
   return Math.round(Math.hypot(dx, dz)) + ' m ' + direction;
+}
+
+export function meetingHint(me, target, yaw) {
+  const dx = target.x - me.x, dz = target.z - me.z;
+  if (Math.hypot(dx, dz) <= 5) return 'At meeting point';
+  const label = 'Meet ' + bearing(me, target);
+  if (yaw == null) return label;
+  // Camera yaw turns west from north. The arrow turns clockwise on screen.
+  const octant = Math.round((Math.atan2(dx, -dz) + yaw) * 4 / Math.PI);
+  return '↑↗→↘↓↙←↖'[(octant % 8 + 8) % 8] + ' ' + label;
 }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a201d">
   <title>Wasteland Explorer · Native WebGPU</title>
-  <link rel="stylesheet" href="./style.css?v=native-107-photo">
+  <link rel="stylesheet" href="./style.css?v=native-108-meet">
 </head>
 <body>
   <canvas id="world" aria-label="Interactive wasteland" tabindex="0"></canvas>
@@ -69,6 +69,10 @@
             <legend>Multiplayer · preview</legend>
             <output id="party-status">Solo</output>
             <div id="party-roster"></div>
+            <div class="actions" id="party-meeting" hidden>
+              <button type="button" id="party-mark" disabled>Meet here</button>
+              <button type="button" id="party-unmark" disabled>Clear meeting point</button>
+            </div>
             <button hidden id="party-regroup">Return to host on foot · leave car here</button>
             <div class="actions"><button id="party-reload" hidden>Reload &amp; resume</button><button id="party-leave" hidden>Leave game</button></div>
             <p class="card-note">Up to four players. Explore, drive and move supplies. Separate from solo saves. Direct WebRTC shares network addresses with peers. Only invite people you trust. Some networks block direct connections.</p>
@@ -549,6 +553,6 @@
       <button id="close" type="button">Stop</button>
     </div>
   </dialog>
-  <script type="module" src="./main.js?v=native-107-photo"></script>
+  <script type="module" src="./main.js?v=native-108-meet"></script>
 </body>
 </html>

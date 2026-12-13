@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { meetingHint } from '../../web-root/webgpu-version/party-menu.js';
 import assert from 'node:assert/strict';
 import { displayPose } from '../../web-root/webgpu-version/party-scene.js';
 import { acceptInput, createPartyWorld, supplies, transfer } from '../../web-root/webgpu-version/party-world.js';
@@ -153,4 +154,28 @@ test('guest smoothing turns across the angle boundary and keeps the flashlight o
   assert.equal(mid.yaw, 0);
   const beam = survivorRecords([], { ...mid, yaw: mid.facing, light: { type: 'flashlight', active: true, yaw: mid.yaw } });
   assert.equal(beam[6], -1);
+});
+
+test('a host meeting point stays fixed through movement, guest input, saves and clearing', () => {
+  let saved;
+  const world = createPartyWorld({ stream, seed: 5, spawn, onSave: value => { saved = structuredClone(value); } });
+  const host = world.add('host', {});
+  const guest = world.add('guest', {});
+  assert.equal(world.markMeeting(), false);
+  assert.equal(world.step(0, .05, 9, 'clear').meeting, null);
+  assert.equal(world.markMeeting(), true);
+  host.pose.x += 20;
+  acceptInput(guest, { seq: 1, meeting: { x: 123, z: 123 } }, 1);
+  const frame = world.step(1, .05, 9, 'clear');
+  assert.deepEqual(frame.meeting, { x: 10, z: 10 });
+  world.save(9, 'clear');
+  const resumed = flat(saved);
+  resumed.add('host', {});
+  assert.deepEqual(resumed.step(0, .05, 9, 'clear').meeting, frame.meeting);
+  resumed.markMeeting(true);
+  assert.equal(resumed.step(1, .05, 9, 'clear').meeting, null);
+  assert.equal(meetingHint(host.pose, frame.meeting, 0), '← Meet 20 m W');
+  assert.equal(meetingHint(host.pose, frame.meeting, Math.PI / 2), '↑ Meet 20 m W');
+  assert.equal(meetingHint(host.pose, frame.meeting, -Math.PI / 2), '↓ Meet 20 m W');
+  assert.equal(meetingHint(guest.pose, frame.meeting), 'At meeting point');
 });

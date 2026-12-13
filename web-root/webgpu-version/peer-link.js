@@ -98,6 +98,12 @@ export function openLinks({ hosting, code, status, connected, disconnected }) {
         };
       });
       if (links.get(id) !== link) return;
+      // Keep negotiating. A peer can sometimes still establish a path
+      // even if the browser advertised no addresses in its offer.
+      if (!hosting && pc.iceGatheringState === 'complete' && typeof pc.localDescription.sdp === 'string' &&
+          !/^a=candidate:/m.test(pc.localDescription.sdp)) {
+        status('No WebRTC addresses available locally. Still trying to connect…');
+      }
       if (!ready) return drop(link);
       socket.send(JSON.stringify({ type: offer ? 'ANSWER' : 'OFFER', dst: id, payload: { sdp: pc.localDescription } }));
     } catch { drop(link); }

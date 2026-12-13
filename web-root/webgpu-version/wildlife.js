@@ -1,6 +1,6 @@
-import { worldWorker } from './world-relief.js?v=native-107-photo';
+import { worldWorker } from './world-relief.js?v=native-108-meet';
 import { BIRD_VIEW_DISTANCE, WIND_DIRECTION, birdPose, gustAt } from '../shared/wildlife.js?v=roadside-28';
-import { BIRD_MESH, TUMBLEWEED_MESH } from './prop-meshes.js?v=native-107-photo';
+import { BIRD_MESH, TUMBLEWEED_MESH } from './prop-meshes.js?v=native-108-meet';
 
 // Tumbleweeds rolling with the wind on open, dry ground near the camera, and vultures circling
 // over the thermals, as in the original game (rules in shared/wildlife.js). A worker answers the
@@ -15,7 +15,7 @@ const ROLL_YAW = Math.atan2(WIND_DIRECTION.x, WIND_DIRECTION.z);
 
 export class Wildlife {
   constructor(seed) {
-    this.worker = worldWorker('./wildlife-worker.js?v=native-107-photo');
+    this.worker = worldWorker('./wildlife-worker.js?v=native-108-meet');
     this.worker.postMessage({ type: 'init', seed });
     this.worker.onmessage = ({ data }) => {
       if (data.type === 'thermals') this.thermals = data.thermals;

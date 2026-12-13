@@ -62,6 +62,13 @@ remain solo activities. Players’ cars do not collide with one another.
   where you parked it. Each mode has its own checkpoint for the same seed.
   Performance with players driving apart on tablets still needs testing.
 
+In either mode the host can choose **Explore → Multiplayer → Meet here**
+to mark their current position. Everyone sees a distance, compass bearing
+and an arrow relative to their camera. Within 5 m the hint says **At meeting
+point**. Walking away leaves the marker in place. Choose **Meet here** again
+to move it or **Clear meeting point** to remove it. It survives reloads
+and leaves your personal map waypoint unchanged.
+
 The host tab must stay active. Choose Reload & resume to pick up a new
 build. The host checkpoints the current expedition per seed locally every
 three seconds, on inventory changes, and when the page hides. Refreshes

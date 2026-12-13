@@ -10,7 +10,7 @@ The latest explicit request comes first. On “Continue”, use the work item be
 
 **Main phase** — [1 · Persistent inhabitants](checklists/01-persistent-inhabitants.md)
 
-**Queues** — [Miscellaneous priorities](checklists/miscellaneous.md) (0 open) · [Known issues and verification](checklists/known-issues.md) (4 open) · [Ideas for later](checklists/backlog.md) (6 open)
+**Queues** — [Miscellaneous priorities](checklists/miscellaneous.md) (1 open) · [Known issues and verification](checklists/known-issues.md) (4 open) · [Ideas for later](checklists/backlog.md) (6 open)
 
 ## Roadmap
 
@@ -32,6 +32,8 @@ The latest explicit request comes first. On “Continue”, use the work item be
 <!-- progress:end -->
 
 ## Handoff
+
+Multiplayer is the current focus. [M010](checklists/miscellaneous.md) awaits physical-device testing. See the [browser results](work-log/2026-12-13-16-39.md) for the simulated checks and remaining gaps. The main checkpoint above is preserved for when roadmap work resumes.
 
 The last completed milestone was [the living world design](work-log/2026-12-13-16-08.md). The next playable milestone is one interrupted workday that survives leaving town, saving and returning. [Farmers today](work-log/2026-12-13-14-51.md) reconstruct their routines from time. Their plot keys identify homes, so residents still need separate identities.
 

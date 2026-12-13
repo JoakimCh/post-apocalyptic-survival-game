@@ -1,4 +1,4 @@
-import { camera, packedNormal } from './shader-common.js?v=native-107-photo';
+import { camera, packedNormal } from './shader-common.js?v=native-108-meet';
 
 const atmosphere = /* wgsl */ `
 fn skyHash(p: vec2f) -> f32 {

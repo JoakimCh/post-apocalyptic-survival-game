@@ -1,17 +1,17 @@
-import { walkLook, finishWalkLook } from './camera.js?v=native-107-photo';
-import { walkFacing } from './traveler-motion.js?v=native-107-photo';
-import { createTravelLight, darkness } from './travel-light.js?v=native-107-photo';
-import { appearance } from './traveler-profile.js?v=native-107-photo';
+import { walkLook, finishWalkLook } from './camera.js?v=native-108-meet';
+import { walkFacing } from './traveler-motion.js?v=native-108-meet';
+import { createTravelLight, darkness } from './travel-light.js?v=native-108-meet';
+import { appearance } from './traveler-profile.js?v=native-108-meet';
 // Only the host creates and steps this world.
 import { createCar } from '../shared/car-physics.js?v=roadside-28';
 import { startingInventory, moveItem, visibleGear } from '../shared/inventory.js?v=roadside-28';
-import { createCarWorld } from './car-world.js?v=native-107-photo';
-import { stepCar, carYaw } from './driving.js?v=native-107-photo';
-import { EYE_HEIGHT, walkStep, WALK_SPEED, WALK_FAST } from './movement.js?v=native-107-photo';
+import { createCarWorld } from './car-world.js?v=native-108-meet';
+import { stepCar, carYaw } from './driving.js?v=native-108-meet';
+import { EYE_HEIGHT, walkStep, WALK_SPEED, WALK_FAST } from './movement.js?v=native-108-meet';
 
 const clamp = (x, limit = 1) => Number.isFinite(x) ? Math.min(limit, Math.max(-limit, x)) : 0;
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-export { MAX_PLAYERS } from './traveler-profile.js?v=native-107-photo';
+export { MAX_PLAYERS } from './traveler-profile.js?v=native-108-meet';
 
 export function profile(raw) {
   return {
@@ -50,6 +50,17 @@ export function createPartyWorld({ stream, seed, railway, spawn, saved, onSave, 
   const people = new Map();
   const archive = new Map(saved?.players ?? []);
   let serial = 0, tick = 0;
+  let meeting = saved?.meeting ?? null;
+
+  // The host marks their own position. Copy it so it stays put while they move.
+  function markMeeting(clear = false) {
+    const host = people.get('host');
+    if (clear) meeting = null;
+    else if (host && !host.loading && Number.isFinite(host.pose.y)) {
+      meeting = { x: host.pose.x, z: host.pose.z };
+    } else return false;
+    return true;
+  }
 
   function savePlayer(p) {
     if (!Number.isFinite(p.pose.y)) return;
@@ -248,15 +259,15 @@ export function createPartyWorld({ stream, seed, railway, spawn, saved, onSave, 
       }
       advance(p, now, dt, dark);
     }
-    return { type: 'state', freeRoam, tick: ++tick, hour, weather, players: [...people.values()].filter(p => Number.isFinite(p.pose.y))
+    return { type: 'state', freeRoam, meeting, tick: ++tick, hour, weather, players: [...people.values()].filter(p => Number.isFinite(p.pose.y))
       .map(p => ({ id: p.id, host: p === host, loading: !!p.loading, profile: p.profile, ...p.pose, phase: p.phase, stride: p.stride, crouch: p.crouch,
         dog: p.dog, light: p.light, driving: p.driving, car: carPose(p.car), gear: visibleGear(p.inventory) })) };
   }
   function save(hour, weather) {
     for (const p of people.values()) if (!p.resume) savePlayer(p);
-    onSave({ players: [...archive], hour, weather });
+    onSave({ players: [...archive], hour, weather, meeting });
   }
-  return { add, remove, step, save, people, regroup };
+  return { add, remove, step, save, people, regroup, markMeeting };
 }
 
 // Gear commands carry slot indexes only. The host derives both the contents

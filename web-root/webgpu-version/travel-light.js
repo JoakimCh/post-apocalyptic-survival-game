@@ -1,6 +1,6 @@
 import { ITEMS, carriedLight, burnLight, refuelLight } from '../shared/inventory.js?v=roadside-28';
 import { skyState, smoothstep } from '../shared/world-time.js?v=roadside-28';
-import { rotate, RIDE } from './car-model.js?v=native-107-photo';
+import { rotate, RIDE } from './car-model.js?v=native-108-meet';
 
 // Use the same twilight transition as the original car.
 export function darkness(seed, hour, weather) {

@@ -6,6 +6,9 @@ Add requested interruptions here in priority order. The first actionable row tak
 
 ## Queue
 
+- [ ] 🧪 **M010** Verify the shared multiplayer meeting point and reconnection on two devices in both modes. [Browser results](../work-log/2026-12-13-16-39.md)
+  - Host marking, clearing, turning and reload passed with simulated channels. Complete I001 with real WebRTC and check the HUD after driving apart. Main resume point remains 1.1.3.
+
 ## Completed requests
 
 Historical numbers group previous requests by outcome. Hardware follow-ups have separate entries in [known issues](known-issues.md).
