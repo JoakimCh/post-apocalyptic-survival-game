@@ -20,6 +20,8 @@ Start every fresh chat with the [progress dashboard](docs/progress.md). Read REA
 4. Update each affected row with results and links to its design, implementation, tests or work log. Check only verified outcomes. Use 🧪 for outstanding validation, ⚠️ for incomplete work, ⛔ for a real dependency and ⏸️ for deliberate deferral. Record why and how to resume. Preserve the inherited-limit guidance above in every handoff.
 5. Before handoff, update the dashboard’s manual note if the milestone changed. Run `npm run progress`, then `npm run progress:check`. Never hand-edit generated counts. Keep stable IDs even if priorities move.
 
+Joakim asks that completed changes always be pushed. After verification, commit the intended files and push to main unless he specifies another destination. Confirm the remote revision and preserve unrelated work. Never force-push over other changes.
+
 This is a public AGENTS.md file which is bound to our repository. Treat this as what most agents should need to know, but which shouldn't clutter the README.md. Feel free to improve the contents of this file if something useful or important is missing. But keep work logs, research, discoveries and most other documentation tidy under our docs folder.
 
 LOCAL-AGENTS.md is private and workspace / environment specific, you and your human supervisor can keep personalized instructions and local knowledge there.

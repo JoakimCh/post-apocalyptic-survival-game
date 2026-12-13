@@ -1,4 +1,5 @@
-import { worldRecord, reviewKeys, updateWorld } from './world-settings.js?v=native-109-worlds';
+import { sections, snapshot } from './world-archive.js?v=native-110-backups';
+import { worldRecord, reviewKeys, updateWorld } from './world-settings.js?v=native-110-backups';
 
 // Named slots live alongside legacy seed saves. Neither opening the library
 // nor copying a legacy expedition changes its original storage keys.
@@ -46,39 +47,78 @@ export function legacySlots(storage = localStorage) {
   }
   return slots;
 }
-export async function addWorld(input, { copy, legacy } = {}) {
+function readProgress(keys) {
+  const progress = {};
+  keys.forEach((key, i) => {
+    const raw = localStorage.getItem(key);
+    if (raw !== null) progress[sections[i]] = JSON.parse(raw);
+  });
+  return progress;
+}
+export const captureWorld = world => snapshot(world, readProgress(progressKeys(world.id)));
+
+export async function addWorld(input, { copy, legacy, progress = {} } = {}) {
   const world = { ...worldRecord(input), id: crypto.randomUUID(), created: Date.now() };
+  if (copy) progress = captureWorld(copy).progress;
+  if (legacy) {
+    const sources = [];
+    sources[legacy.index] = legacy.key;
+    sources[1] = 'mosaic-map-visited-v1:' + legacy.seed;
+    progress = readProgress(sources);
+  }
+  const data = snapshot(world, progress);
   const keys = progressKeys(world.id);
+  const written = [];
   try {
-    const sources = copy ? progressKeys(copy.id) : [];
-    if (legacy) {
-      sources[legacy.index] = legacy.key;
-      sources[1] = 'mosaic-map-visited-v1:' + legacy.seed;
+    for (const [section, value] of Object.entries(data.progress)) {
+      const key = keys[sections.indexOf(section)];
+      localStorage.setItem(key, JSON.stringify(value));
+      written.push(key);
     }
-    sources.forEach((from, i) => {
-      const value = localStorage.getItem(from);
-      if (value !== null) {
-        const data = JSON.parse(value);
-        if (i === 0 && (data?.version !== 3 || !data.body || !data.dog || !Array.isArray(data.trunk)))
-          throw Error('Incompatible inventory. The source save has been preserved.');
-        if (i >= 3 && (!Array.isArray(data?.players) || !Number.isFinite(data.hour)))
-          throw Error('Incompatible party checkpoint. The source save has been preserved.');
-        localStorage.setItem(keys[i], value);
-      }
-    });
+    // Publish only once every section is present. Keep an independent initial
+    // recovery point for imported worlds in the same IndexedDB transaction.
+    if (written.length) world.backups = [{ at: world.created, data }];
     await query('readwrite', store => store.add(world));
     return world;
   } catch (error) {
-    if (copy || legacy) for (const key of keys) localStorage.removeItem(key);
+    for (const key of written) localStorage.removeItem(key);
     throw error;
   }
 }
-export async function editWorld(world, input) {
-  const next = updateWorld(world, input);
-  await query('readwrite', store => store.put(next));
+
+// Serialize edits and backup rotation in IndexedDB. A stale tab cannot
+// recreate a deleted slot or overwrite backups created in another tab.
+async function changeWorld(id, change) {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readwrite');
+    const store = tx.objectStore(storeName);
+    const request = store.get(id);
+    request.onsuccess = () => {
+      try {
+        if (!request.result) throw Error('World no longer exists.');
+        const next = change(request.result);
+        if (next) store.put(next);
+      } catch (error) { tx.abort(); reject(error); }
+    };
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error || Error('Unable to update this world.'));
+  });
+}
+export function editWorld(world, input) {
+  return changeWorld(world.id, current => updateWorld(current, input));
+}
+export function backupWorld(id) {
+  return changeWorld(id, world => {
+    const data = captureWorld(world);
+    const previous = world.backups ?? [];
+    if (JSON.stringify(previous[0]?.data) === JSON.stringify(data)) return;
+    return { ...world, backups: [{ at: Date.now(), data }, ...previous.slice(0, 2)] };
+  });
 }
 export async function deleteWorld(id) {
   await query('readwrite', store => store.delete(id));
+  localStorage.removeItem('mosaic.identity.host.' + id);
   for (const key of progressKeys(id)) localStorage.removeItem(key);
 }
 export function settingsFile(world) {

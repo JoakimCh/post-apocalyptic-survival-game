@@ -45,7 +45,7 @@ try {
     assert.equal(await page.getAttribute('#pause-clock', 'aria-pressed'), 'true');
   }
   await page.goto(library);
-  await page.evaluate(k => localStorage.setItem('mosaic-map-visited-v1:' + k, '[3]'), key);
+  await page.evaluate(k => localStorage.setItem('mosaic-map-visited-v1:' + k, '["2,3"]'), key);
   const click = name => page.getByRole('button', { name, exact: true }).first().click();
   await click('Settings');
   assert.equal(await page.inputValue('[name=states]'), '8');
@@ -56,11 +56,11 @@ try {
   await page.getByText('Dunes', { exact: true }).waitFor();
   await click('Duplicate');
   await page.getByText('Dunes (copy)', { exact: true }).waitFor();
-  assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('mosaic-map-visited-v1:slot-') && localStorage[k] === '[3]').length), 2);
+  assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('mosaic-map-visited-v1:slot-') && localStorage[k] === '["2,3"]').length), 2);
   page.once('dialog', dialog => dialog.accept());
   await click('Delete');
   await page.getByText('Dunes (copy)', { exact: true }).waitFor({ state: 'hidden' });
-  assert.equal(await page.evaluate(k => localStorage.getItem('mosaic-map-visited-v1:' + k), key), '[3]');
+  assert.equal(await page.evaluate(k => localStorage.getItem('mosaic-map-visited-v1:' + k), key), '["2,3"]');
   const legacy = 'mosaic.expedition.v1.-41/dramatic/free';
   const history = JSON.stringify({ players: [], hour: 27, weather: 'clear' });
   await page.evaluate(([key, value]) => localStorage.setItem(key, value), [legacy, history]);
@@ -71,6 +71,61 @@ try {
   assert.equal(await page.evaluate(k => localStorage.getItem(k), legacy), history);
   const copy = await page.evaluate(() => Object.keys(localStorage).find(k => k.startsWith('mosaic.expedition.v1.slot-') && k.endsWith('/free')));
   assert.equal(await page.evaluate(k => localStorage.getItem(k), copy), history);
+  const dunes = page.locator('article').filter({ hasText: 'Dunes' }).first();
+  const download = page.waitForEvent('download');
+  await dunes.getByText('Export world', { exact: true }).click();
+  const file = await download;
+  assert.equal(file.suggestedFilename(), 'Dunes.wasteland');
+  const path = await file.path();
+  // Simulate a full disk on the second section, after the first write.
+  await page.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    let writes = 0;
+    Storage.prototype.setItem = function (...args) {
+      if (++writes === 2) {
+        Storage.prototype.setItem = set;
+        throw new DOMException('Simulated quota failure', 'QuotaExceededError');
+      }
+      return set.apply(this, args);
+    };
+  });
+  if (process.env.CHECK_GPU) {
+    const before = await page.evaluate(() => Object.keys(localStorage).sort());
+    await page.setInputFiles('#archive', path);
+    await page.getByText('Simulated quota failure', { exact: true }).waitFor();
+    assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).sort()), before);
+    assert.equal(await page.locator('article').count(), 2);
+  } else await page.reload();
+  // Abort publication after all local sections were written.
+  const priorKeys = await page.evaluate(() => {
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.add = function (...args) {
+      IDBObjectStore.prototype.add = add;
+      const request = add.apply(this, args);
+      this.transaction.abort();
+      return request;
+    };
+    return Object.keys(localStorage).sort();
+  });
+  await page.setInputFiles('#archive', path);
+  await page.getByText('Could not save this world.', { exact: true }).waitFor();
+  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).sort()), priorKeys);
+  await page.setInputFiles('#archive', path);
+  await page.getByText('Dunes (imported)', { exact: true }).waitFor();
+  const imported = page.locator('article').filter({ hasText: 'Dunes (imported)' });
+  await imported.locator('summary').click();
+  await imported.getByText(/^Restore /).filter({ hasNotText: 'separate' }).first().click();
+  await page.getByText('Dunes (imported) (restored)', { exact: true }).waitFor();
+  assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('mosaic-map-visited-v1:slot-') && localStorage[k] === '["2,3"]').length), 3);
+  const original = page.locator('article').filter({ has: page.getByText('Dunes', { exact: true }) });
+  for (let i = 0; i < 4; i++) {
+    await page.evaluate(([k, i]) => localStorage.setItem('mosaic-map-visited-v1:' + k, JSON.stringify(['0,' + i])), [key, i]);
+    await original.locator('summary').click();
+    const old = await original.elementHandle();
+    await original.getByText('Back up now').click();
+    await old.waitForElementState('hidden');
+  }
+  await original.getByText('Recovery copies · 3').waitFor();
   assert.deepEqual(errors, []);
   console.log('World library checks passed');
 } finally {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#151e1c">
   <title>My worlds · Mosaic</title>
-  <link rel="stylesheet" href="./worlds.css?v=native-109-worlds">
+  <link rel="stylesheet" href="./worlds.css?v=native-110-backups">
 </head>
 <body>
   <header><a href="./index.html">← Explorer</a><span>MOSAIC &nbsp; / &nbsp; WEBGPU</span></header>
@@ -16,11 +16,12 @@
       <p>Your worlds live in this browser. Each has its own settings, gear and map discoveries.</p>
       <div id="list"></div>
       <div class="actions">
+        <button id="restore">Import world</button><input id="archive" type="file" accept=".wasteland" hidden>
         <button id="import">Import settings</button><input id="file" type="file" accept=".json" hidden>
         <button id="legacy" hidden>Copy an earlier save</button>
       </div>
       <div id="sources" hidden></div>
-      <p class="fine">Settings files contain the seed and choices only. Solo, Nearby and Free Roam progress still use separate checkpoints. Clearing site data removes local worlds.</p>
+      <p class="fine">World files include saved progress. Imports and recovery create independent copies. Settings files contain the seed and choices only. Solo, Nearby and Free Roam progress still use separate checkpoints. Clearing site data removes local worlds.</p>
     </section>
     <form id="editor" hidden>
       <div class="heading"><h1 id="title">Create world</h1><button id="cancel" type="button">Back to worlds</button></div>
@@ -45,6 +46,6 @@
       <footer><span id="total"></span><button type="submit" class="primary" id="save">Create &amp; play</button></footer>
     </form>
   </main>
-  <script type="module" src="./worlds.js?v=native-109-worlds"></script>
+  <script type="module" src="./worlds.js?v=native-110-backups"></script>
 </body>
 </html>

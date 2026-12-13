@@ -54,3 +54,6 @@ footer button{flex-shrink:0}
 details label{padding:12px;grid-template-columns:1fr;gap:3px}
 footer{font-size:.74rem;padding:9px 0}.heading{margin:18px 0}
 }
+article details{margin:16px 0 0;padding:0 14px}
+article summary{padding:10px 0;font-size:.93rem;color:var(--sand)}
+article details button{display:inline-block;margin:0 8px 10px 0}

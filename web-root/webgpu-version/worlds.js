@@ -1,5 +1,6 @@
-import { catalog, displayValue, parseSeed, presets, presetValues, randomSeed, reviewKeys, statusLabels } from './world-settings.js?v=native-109-worlds';
-import { addWorld, deleteWorld, editWorld, getWorld, legacySlots, listWorlds, playPath, readSettings, settingsFile } from './world-library.js?v=native-109-worlds';
+import { archiveFile, readArchive } from './world-archive.js?v=native-110-backups';
+import { catalog, displayValue, parseSeed, presets, presetValues, randomSeed, reviewKeys, statusLabels } from './world-settings.js?v=native-110-backups';
+import { addWorld, backupWorld, captureWorld, deleteWorld, editWorld, getWorld, legacySlots, listWorlds, playPath, readSettings, settingsFile } from './world-library.js?v=native-110-backups';
 
 const $ = id => document.getElementById(id);
 function element(tag, text) {
@@ -70,7 +71,7 @@ function survey() {
       $('caption').textContent = 'Enter a valid seed to preview.';
       return;
     }
-    worker = new Worker(new URL('./world-preview-worker.js?v=native-109-worlds', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('./world-preview-worker.js?v=native-110-backups', import.meta.url), { type: 'module' });
     worker.onerror = () => { $('caption').textContent = 'Region preview unavailable'; };
     worker.onmessage = ({ data: { states, regionSize } }) => {
       const left = Math.min(...states.map(s => s.left)), top = Math.min(...states.map(s => s.top));
@@ -143,10 +144,10 @@ $('editor').onsubmit = action(async () => {
     }
   } finally { $('save').disabled = false; }
 });
-function download(world) {
+function download(world, file) {
   const anchor = document.createElement('a');
-  anchor.href = URL.createObjectURL(new Blob([settingsFile(world)], { type: 'application/json' }));
-  anchor.download = world.name + '.mosaic.json';
+  anchor.href = URL.createObjectURL(file ?? new Blob([settingsFile(world)], { type: 'application/json' }));
+  anchor.download = world.name + (file ? '.wasteland' : '.mosaic.json');
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(anchor.href), 30000);
 }
@@ -167,7 +168,9 @@ async function library() {
     try { world = await getWorld(record.id); }
     catch (error) { card.append(element('p', error.message)); continue; }
     const review = reviewKeys(world).length;
-    card.append(element('p', 'Seed ' + world.seed + ' · ' + displayValue('relief', world.settings.relief) + ' terrain'));
+    const bytes = new Blob([JSON.stringify(world)]).size;
+    const storage = Math.ceil(bytes / 1024) + ' KiB of settings and backups';
+    card.append(element('p', 'Seed ' + world.seed + ' · ' + displayValue('relief', world.settings.relief) + ' terrain · ' + storage));
     const actions = element('div', '');
     actions.className = 'actions';
     const play = button(review ? 'Review changes' : 'Play', () => review ? editor(world) : location.assign(playPath(world)));
@@ -175,12 +178,24 @@ async function library() {
     actions.append(play, button('Settings', () => editor(world)), button('Duplicate', async () => {
       await addWorld({ ...world, name: world.name.slice(0, 53) + ' (copy)' }, { copy: world });
       await library();
-    }), button('Export settings', () => download(world)), button('Delete', async () => {
+    }), button('Export world', async () => download(world, await archiveFile(captureWorld(await getWorld(world.id))))),
+      button('Export settings', () => download(world)), button('Delete', async () => {
       if (!confirm('Delete “' + world.name + '” and its local progress permanently?')) return;
       await deleteWorld(world.id);
       await library();
     }));
     card.append(actions);
+    const backups = element('details', '');
+    backups.append(element('summary', 'Recovery copies · ' + (world.backups?.length ?? 0)));
+    backups.append(element('p', 'The last three distinct snapshots are kept. Each restore creates a separate copy.'));
+    backups.append(button('Back up now', async () => { await backupWorld(world.id); await library(); }));
+    for (const { at, data } of world.backups ?? []) {
+      backups.append(button('Restore ' + new Date(at).toLocaleString(), async () => {
+        await addWorld({ ...data.world, name: data.world.name.slice(0, 49) + ' (restored)' }, data);
+        await library();
+      }));
+    }
+    card.append(backups);
   }
   const sources = legacySlots();
   $('legacy').hidden = !sources.length;
@@ -202,5 +217,14 @@ $('file').onchange = action(async () => {
   const file = $('file').files[0];
   $('file').value = '';
   if (file) editor(readSettings(await file.text()));
+});
+$('restore').onclick = () => $('archive').click();
+$('archive').onchange = action(async () => {
+  const file = $('archive').files[0];
+  $('archive').value = '';
+  if (!file) return;
+  const data = await readArchive(file);
+  await addWorld({ ...data.world, name: data.world.name.slice(0, 49) + ' (imported)' }, data);
+  await library();
 });
 window.addEventListener('pageshow', action(library));

@@ -334,6 +334,11 @@ function validWrecks(wrecks) {
     Object.values(wrecks).every(items => Array.isArray(items) && items.length <= WRECK_SLOTS && items.every(item => item && valid(item)));
 }
 
+// Strict check for portable saves. Do not silently replace damaged imports with starter gear.
+export function validInventory(state) {
+  return validState(state) && (state.wrecks === undefined || validWrecks(state.wrecks));
+}
+
 // The saved inventory for this world, or a new one. Storage can be missing or blocked.
 export function loadInventory(seed, storage = globalThis.localStorage) {
   try {

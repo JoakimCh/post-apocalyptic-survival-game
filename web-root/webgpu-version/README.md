@@ -10,6 +10,9 @@ The experimental day length changes clock speed. Planned choices are saved until
 The preview shows the layout the current generator will create.
 
 Worlds are local to this browser. Duplicate copies progress. Export settings shares a recipe for a fresh world.
+Use **Export world** to download a compressed `.wasteland` file containing the current saved progress.
+**Import world** and **Recovery copies** both create independent worlds. Send a new invite after transferring a world.
+Keep an exported copy outside this browser because clearing site data removes local recovery copies too.
 Copy an earlier save leaves its source intact. Solo and each multiplayer mode still have separate checkpoints.
 [Persistence and remaining work](../../docs/world-persistence.md#world-library)
 

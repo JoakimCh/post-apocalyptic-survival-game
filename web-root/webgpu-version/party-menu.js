@@ -1,6 +1,6 @@
-import { relief } from './world-relief.js?v=native-109-worlds';
-import { appearance } from './traveler-profile.js?v=native-109-worlds';
-import { identity } from './party-identity.js?v=native-109-worlds';
+import { relief } from './world-relief.js?v=native-110-backups';
+import { appearance } from './traveler-profile.js?v=native-110-backups';
+import { identity } from './party-identity.js?v=native-110-backups';
 
 const $ = id => document.getElementById('party-' + id);
 const sessionKey = 'mosaic.party.session';
@@ -79,7 +79,7 @@ export function partyMenu(seed, view, open) {
   if (hosting) $('code').textContent = session.code;
 
   async function hostIdentity(renew = false) {
-    hostKey ??= identity('host', renew);
+    hostKey ??= identity(params.has('slot') ? 'host.' + params.get('slot') : 'host', renew);
     const key = await hostKey;
     $('code').textContent = key.code;
     return key;
@@ -115,7 +115,7 @@ export function partyMenu(seed, view, open) {
   task('qr', async () => {
     const canvas = $('image');
     if (!canvas.hidden) { canvas.hidden = true; return; }
-    const { qrcode } = await import('./qr-code.js?v=native-109-worlds');
+    const { qrcode } = await import('./qr-code.js?v=native-110-backups');
     const qr = qrcode(0, 'M');
     qr.addData(await invite(), 'Byte');
     qr.make();

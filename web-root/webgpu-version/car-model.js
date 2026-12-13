@@ -1,8 +1,8 @@
-import { vehicleForm } from './vehicle-meshes.js?v=native-109-worlds';
-import { COMPANIONS } from './figures.js?v=native-109-worlds';
-import { FORM } from './actor-meshes.js?v=native-109-worlds';
+import { vehicleForm } from './vehicle-meshes.js?v=native-110-backups';
+import { COMPANIONS } from './figures.js?v=native-110-backups';
+import { FORM } from './actor-meshes.js?v=native-110-backups';
 import { WHEEL_ANCHOR, WHEEL_LAYOUT } from '../shared/car-physics.js?v=roadside-28';
-import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-109-worlds';
+import { paletteColor, pushBox, wrapYaw } from './prop-record.js?v=native-110-backups';
 
 // Local geometry uses metres above the ground at rest. Only moving parts
 // and variant accessories need separate transforms.
