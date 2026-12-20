@@ -339,7 +339,9 @@ export function map(select) {
         const base = Math.min(rect.width / b.width, rect.height / b.height);
         const span =
           site.anchor || site.site
-            ? 112
+            ? site.profile?.levels
+              ? 136
+              : 112
             : site.kind === 'building'
               ? 56
               : site.kind === 'state'
@@ -349,6 +351,7 @@ export function map(select) {
                   : site.ends
                     ? site.metres * 1.3
                     : 170;
+        if (site.profile?.levels) y += (site.profile.levels.length - 1) * 9 - 8;
         if (site.families) y += 125;
         zoom = site.kind === 'world' ? 1 : limitZoom(Math.min(rect.width, rect.height) / (span * base));
       } else zoom = site.kind === 'town' ? 2.05 : site.parent === 'town' ? 4 : 1.6;

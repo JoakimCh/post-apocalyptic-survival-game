@@ -16,7 +16,7 @@ const trades = {
   Salvage: ['Repair shop', 'Mechanic'],
 };
 
-export function regionalPlan(seed, config, generation = 4) {
+export function regionalPlan(seed, config, generation = 5) {
   const area = region(seed, config, generation);
   const records = {},
     streets = [],

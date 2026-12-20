@@ -230,3 +230,15 @@
   color: #99411f;
   font-weight: 700;
 }
+#variants summary {
+  cursor: pointer;
+  color: #17584c;
+  font-weight: 650;
+  font-size: 14px;
+}
+#profiles {
+  max-height: 220px;
+  overflow: auto;
+  border-left: 3px solid #d6b576;
+  padding-left: 12px;
+}

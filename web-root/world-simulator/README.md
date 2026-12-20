@@ -29,7 +29,7 @@ Serve `web-root` with `python3 -m http.server 8123 --directory web-root` and ope
 2. Reopen the 07:00 save. Under Wolf Valley's connections choose Wolf Valley – Dry Hill, or search for `road:state-1-city-0:state-2-city-0`. Choose **Close to new trips**. Follow Leo again. The detour extends his walk from 13.1 to 34.7 km and leaves time to earn four. Reopen the road to allow direct departures again.
 3. A closure changes future route choices. Anyone already traveling keeps the route admitted at departure. Interrupting a walk is still a separate experiment. Mid-segment blockades, train operations and freight remain scheduled for S12.
 
-**Format 6** adds the four site settings and regenerates frontier geography from the seed. Format 5 keeps its original region without frontier sites. Both store regional settings, local balances, closures and each active traveler's departure access alongside the community state. The reader regenerates the [blueprint](blueprint/region.js), checks the [settlements](blueprint/settlements.js) and reconciles pending trips, pay and water by location. Older worlds retain their original geography. The separate [small community](http://localhost:8123/world-simulator/?small) and [first walk](http://localhost:8123/world-simulator/?walk) remain available for the earlier experiments below.
+**Format 7** adds four variation settings and regenerates the population profiles and level graphs. Format 6 retains the earlier uniform site layouts. It adds the four site settings and regenerates frontier geography from the seed. Format 5 keeps its original region without frontier sites. All three store regional settings, local balances, closures and each active traveler's departure access alongside the community state. The reader regenerates the [blueprint](blueprint/region.js), checks the [settlements](blueprint/settlements.js) and reconciles pending trips, pay and water by location. Older worlds retain their original geography. The separate [small community](http://localhost:8123/world-simulator/?small) and [first walk](http://localhost:8123/world-simulator/?walk) remain available for the earlier experiments below.
 
 
 ### Which sites are placed?
@@ -52,6 +52,23 @@ On the same seed, look for diamonds or open **Frontier sites** in the world, sta
 - Search for **Vault 501** and select **Water purifier**. The purifier sits 27 m below the surface. The 74 m route runs through the service hatch, stair landing and generator room. Direct connections let you step back through each branch. Underground points share a top-down projection with the surface.
 - Search for **Dry Hill fuel station** and choose **Show full route on map**. The planned supply route starts at Wolf Valley refinery, 14.1 km away by road. Select the refinery to trace its 4.9 km approach from Copper Basin oil field. Close the Wolf Valley – Stone Bluff road and inspect the refinery again. It has no open supply route. Reopening the road restores the connection. The experiment measures access only. No fuel changes hands.
 - Search for **Raider camp** to inspect a lookout, bunkhouse, kitchen, workshop and supply cache. Zoom out to see the shaded territory. These ranges describe possible future encounters. No groups move or attack yet.
+
+### Compare vaults, mines and raiders
+
+Try seed **1**, **Custom** with **12** states, **Mines, caves & vaults** and **Raider camps** both set to **Many**. Leave the four variation controls at **Mixed**. Open **Preview vaults, mines and camps** before creating the world. Then search by name, type or monster. In the inspector, use **Mine survey** to open a gallery or **Show full route on map** to check a vault’s surface link.
+
+| Try | What changes |
+| --- | --- |
+| Vault 108 | The pumps failed. Nobody remains, and the storeroom is stripped. |
+| Vault 103 | 80 isolationists guard the entrance and ration power. They send nobody outside. |
+| Vault 107 | 87 people rely on hydroponics and surplus power. They choose to stay below. |
+| Vaults 101 and 112 | Scouts have a survey office. Traders have an exchange depot. Both have surface teams and a route to a populated hub. Closing roads can sever that contact. |
+| Oak Ford and Iron Springs | The prospect is empty. The four-level complex has a territorial beast, two empty galleries and eight cliff scavengers on its deepest level. |
+| Copper Basin Rooks and Marsh Valley Vultures | Inspect the toll gang’s road and compare its territory and vehicles with the motor band. Other groups live in tents or dismantle wrecks. |
+
+To compare the same sites across worlds, hold the seed and placement settings fixed. Override **Vault society**, **Mine size**, **Mine inhabitants** or **Raider group**. Each override applies to all relevant sites. Mine inhabitants apply separately to each level. Use **Empty** to clear every gallery at creation. The setting for wildlife ranges affects surface habitats only.
+
+The [variation generator](blueprint/variants.js) produces starting populations for the blueprint. Counts for vaults, raiders and monsters are separate from the active settlement residents. Surface contact describes intended activity. Sealed vaults have no outside teams or partners, but the lab still lets you inspect their physical entrances and rooms. Travel by those teams, active trade, toll collection and creature behavior remain future work.
 
 ## Follow a working day
 

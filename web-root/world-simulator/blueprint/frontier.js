@@ -1,3 +1,4 @@
+import { workings } from './variants.js';
 // Reserve the same candidate plots even for disabled layers. Toggling wildlife
 // must never move a mine or reroll a settlement.
 export const layers = {
@@ -198,13 +199,14 @@ export function expandFrontier({ area, records, streets, links }) {
     if (s.kind === 'mine' && town.industry === 'Mining') s.destination = town.jobs[0];
     if (s.kind === 'refinery') s.destination = town.station ?? town.jobs[3];
     const depth = 12 + (hash(area.seed, s.id) % 23);
-    function node(parent, key, name, kind, x, y, z = 0) {
+    function node(parent, key, name, kind, x, y, z = 0, extra = {}) {
       const id = s.id + '/' + key;
-      records[id] = { id, name, kind, x: s.x + x, y: s.y + y, z, parent, site: s.id };
+      records[id] = { id, name, kind, x: s.x + x, y: s.y + y, z, parent, site: s.id, ...extra };
       links.push([parent, id]);
       return id;
     }
-    if (s.kind === 'mine') {
+    if (s.kind === 'mine' && s.profile) workings(s, node);
+    else if (s.kind === 'mine') {
       const head = node(s.id, 'head', 'Headframe', 'shaft', 12, 0);
       const shaft = node(head, 'shaft', 'Shaft landing', 'shaft', 12, 0, -depth);
       node(shaft, 'face', 'Ore face', 'workings', 44, 0, -depth);
@@ -216,6 +218,7 @@ export function expandFrontier({ area, records, streets, links }) {
       node(hall, 'bunks', 'Living quarters', 'room', 20, -18, -depth);
       node(hall, 'clinic', 'Infirmary', 'room', 40, 0, -depth);
       const plant = node(hall, 'plant', 'Generator room', 'room', 20, 22, -depth - 8);
+      if (s.profile) node(hall, 'annex', s.profile.room, 'room', -12, -16, -depth);
       node(plant, 'water', 'Water purifier', 'object', 40, 22, -depth - 8);
     } else if (s.kind === 'cave') {
       const cavern = node(s.id, 'cavern', 'Limestone chamber', 'chamber', 23, 0, -depth);
@@ -229,14 +232,18 @@ export function expandFrontier({ area, records, streets, links }) {
         raider: ['Lookout', 'Bunkhouse', 'Camp kitchen', 'Workshop', 'Supply cache'],
         habitat: ['Den', 'Feeding ground', 'Water hole'],
       }[s.kind];
+      if (s.kind === 'raider' && s.profile) {
+        if (s.profile.type === 'Nomads') layout[1] = 'Bedrolls';
+        layout.push(s.profile.room);
+      }
       layout.forEach((name, i) =>
         node(
           s.id,
           'point-' + i,
           name,
           'landmark',
-          Math.round(30 * Math.cos(i * 1.26)),
-          Math.round(30 * Math.sin(i * 1.26)),
+          Math.round(30 * Math.cos(i * (s.profile ? (2 * Math.PI) / layout.length : 1.26))),
+          Math.round(30 * Math.sin(i * (s.profile ? (2 * Math.PI) / layout.length : 1.26))),
           name === 'Buried tank' ? -3 : 0,
         ),
       );

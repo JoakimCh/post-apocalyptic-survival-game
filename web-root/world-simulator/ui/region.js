@@ -1,4 +1,4 @@
-import { plots, markers, frontierPanel } from './frontier.js';
+import { plots, markers, frontierPanel, describeSite } from './frontier.js';
 import { region, choices, defaults } from '../blueprint/region.js';
 import { symbol } from './places.js';
 import { position } from '../core/world.js';
@@ -82,6 +82,10 @@ const labels = {
   fuel: 'Oil & fuel',
   raiders: 'Raider camps',
   wildlife: 'Wildlife ranges',
+  vaultLife: 'Vault society',
+  mineSize: 'Mine size',
+  mineLife: 'Mine inhabitants',
+  raiderStyle: 'Raider group',
 };
 export function creator(start, library) {
   const form = $('setup'),
@@ -108,6 +112,8 @@ export function creator(start, library) {
     const config = Object.fromEntries(Object.keys(choices).map((k) => [k, f[k].value]));
     config.states = f.states.disabled ? 5 : f.states.valueAsNumber;
     config.rail = f.rail.checked;
+    for (const key of ['vaultLife', 'mineSize', 'mineLife']) f[key].disabled = config.underground === 'Off';
+    f.raiderStyle.disabled = config.raiders === 'Off';
     draft = region(f.seed.valueAsNumber, config);
     const { states, towns, population, bounds, roads } = draft;
     if (f.states.disabled) f.states.value = states.length;
@@ -134,6 +140,11 @@ export function creator(start, library) {
       draft.features.length +
       ' frontier sites';
     $('sample').textContent = roads[0].name + ' · ' + km(roads[0].metres) + ' · ' + hours(roads[0].metres);
+    const samples = draft.features.filter((s) => s.profile);
+    $('variants').hidden = !samples.length;
+    $('profiles').innerHTML = samples
+      .map((s) => '<p><b>' + s.name + '</b><br>' + describeSite(s) + '</p>')
+      .join('');
     $('launch').disabled = false;
   }
   function random() {
@@ -399,12 +410,14 @@ export function directory(view, id) {
         .map((p) => link(p, p.kind))
         .join('');
   }
-  const sites = frontier.filter((s) => id === 'world' || s.parent === id || s.anchor === id);
+  const sites = frontier.filter(
+    (s) => id === 'world' || s.parent === id || s.anchor === id || s.profile?.partner === id,
+  );
   if (sites.length)
     html +=
       '<h3>Frontier sites · ' +
       sites.length +
       '</h3>' +
-      sites.map((s) => link(s, records[s.anchor].name)).join('');
+      sites.map((s) => link(s, describeSite(s) || records[s.anchor].name)).join('');
   return header + '<div class="related">' + html + '</div>';
 }

@@ -182,6 +182,9 @@ export function search(records, query) {
   const exact = items.find((r) => r.id.toLowerCase() === text);
   if (exact) return [exact];
   return items.filter((r) =>
-    [r.name, r.kind, r.id, r.occupation, siteOf(records, r).name].join(' ').toLowerCase().includes(text),
+    [r.name, r.kind, r.id, r.occupation, r.profile?.type, r.species, siteOf(records, r).name]
+      .join(' ')
+      .toLowerCase()
+      .includes(text),
   );
 }

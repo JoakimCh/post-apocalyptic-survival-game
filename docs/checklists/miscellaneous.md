@@ -17,6 +17,8 @@ Add requested interruptions here in priority order. The first actionable row tak
 
 ## Completed requests
 
+- [x] ✅ **M021** Vary vault communities, mine ecology and raider groups. [S06E results](../work-log/2026-12-20-18-45.md)
+
 - [x] ✅ **M020** Generate and inspect frontier sites, underground access and fuel routes before S07. [S06D results](../work-log/2026-12-20-18-36.md) · [Site inventory](../../web-root/world-simulator/README.md#which-sites-are-placed)
 
 - [x] ✅ **M019** Create configurable standalone regions with living settlements before S07. [S06C results](../work-log/2026-12-20-18-04.md) · [World creation](../../web-root/world-simulator/README.md#create-a-world)

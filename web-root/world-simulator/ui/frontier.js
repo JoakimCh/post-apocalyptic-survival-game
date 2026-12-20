@@ -34,7 +34,7 @@ export function approach(view, target) {
   const key = [target.id, ...closed].join('|');
   if (last?.plan === plan && last.key === key) return last;
   const site = plan.records[target.site] ?? target;
-  const from = target.site ? site.id : (site.source ?? site.anchor);
+  const from = target.site ? site.id : (site.profile?.partner ?? site.source ?? site.anchor);
   const trip = route(plan, from, target.id, closed);
   last = { plan, key, site, from, trip };
   return last;
@@ -56,10 +56,28 @@ export function markers(view, target, visible, scale, label, labels, paths) {
       for (const p of Object.values(records).filter((p) => p.site === s.id)) {
         const parent = records[p.parent];
         html += `<path d="${segment(parent, p)}" pointer-events="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/><circle data-id="${p.id}" cx="${p.x}" cy="${p.y}" r="${6 / scale}" fill="${target === p ? '#de561a' : color}" stroke="white" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
-        if (labels) label(p, p.name, p.y < s.y ? -20 : 20, color);
+        if (labels)
+          label(p, p.monsters ? p.monsters + ' · ' + p.species : p.name, p.y < s.y ? -20 : 20, color);
       }
     }
   return html;
+}
+
+export function describeSite(s) {
+  const p = s.profile;
+  if (!p) return '';
+  if (p.levels)
+    return (
+      p.type +
+      ' · ' +
+      p.levels.length +
+      (p.levels.length === 1 ? ' level' : ' levels') +
+      ' · ' +
+      p.monsters +
+      ' monsters'
+    );
+  if (p.members) return p.type + ' · ' + p.members + ' members';
+  return p.type + ' · ' + p.residents + ' inhabitants';
 }
 
 export function frontierPanel(view, target, link, metrics) {
@@ -69,18 +87,35 @@ export function frontierPanel(view, target, link, metrics) {
   const next = area.features.filter((s) => s.source === site.id);
   const parts = Object.values(records).filter((p) => p.site === site.id);
   const level = (p) => (p.z ? p.z + ' m' : 'Surface');
+  const p = site.profile;
   let html = metrics({
+    ...(p ? { Variant: p.type } : {}),
+    ...(p?.contact
+      ? { Inhabitants: p.residents, Power: p.power, 'Surface contact': p.contact, 'Surface teams': p.teams }
+      : {}),
+    ...(p?.members ? { Members: p.members, Vehicles: p.vehicles } : {}),
+    ...(p?.levels
+      ? { Levels: p.levels.length, Depth: p.levels.at(-1).depth + ' m', Monsters: p.monsters }
+      : {}),
+    ...(target.species ? { Habitat: target.species, Here: target.monsters } : {}),
     Terrain: site.terrain,
     ...(site.radius ? { 'Range radius': metres(site.radius) } : {}),
     ...(inside ? { Elevation: level(target) } : {}),
-    [inside ? 'From entrance' : site.source ? 'Supply route' : 'Approach']: trip
-      ? metres(trip.length)
-      : 'No open route',
+    [inside ? 'From entrance' : site.source ? 'Supply route' : p?.partner ? 'Contact route' : 'Approach']:
+      trip ? metres(trip.length) : 'No open route',
   });
   html += '<p>' + site.reason + '. Blueprint only.</p>';
+  if (p?.road) html += link(records[p.road], 'Toll road');
+  if (p?.levels)
+    html +=
+      '<h3>Mine survey</h3>' +
+      parts
+        .filter((r) => r.species)
+        .map((r) => link(r, r.species === 'Empty' ? 'Empty' : r.monsters + ' · ' + r.species))
+        .join('');
   html +=
     '<h3>' +
-    (inside ? 'Entrance' : site.source ? 'Supplied from' : 'Access via') +
+    (inside ? 'Entrance' : site.source ? 'Supplied from' : p?.partner ? 'Surface contact' : 'Access via') +
     '</h3>' +
     link(records[from]);
   if (trip && !inside) html += '<button id="traceRoute">Show full route on map →</button>';

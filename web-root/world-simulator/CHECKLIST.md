@@ -28,6 +28,8 @@ Read the [vision](VISION.md) for creative intent, then the [plan](README.md) for
 
 ## One working community
 
+- [x] ✅ **S06E** [M021 evidence and scope](../../docs/work-log/2026-12-20-18-45.md) · Vary vault contact, mine levels and inhabitants, and raider groups.
+
 - [x] ✅ **S06D** [M020 evidence and scope](../../docs/work-log/2026-12-20-18-36.md) · Place frontier sites, underground routes and resource chains in configurable regions.
 
 - [x] ✅ **S06C** [M019 evidence and scope](../../docs/work-log/2026-12-20-18-04.md) · Configurable regional generation, live preview, inhabited settlements, routes and portable settings before S07.

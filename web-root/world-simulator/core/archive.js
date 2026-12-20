@@ -36,7 +36,8 @@ export function restore(archive) {
     !([2, 3, 4].includes(archive.version) && archive.generation === 2) &&
     !(
       ((archive.version === 5 && archive.generation === 3) ||
-        (archive.version === 6 && archive.generation === 4)) &&
+        (archive.version === 6 && archive.generation === 4) ||
+        (archive.version === 7 && archive.generation === 5)) &&
       archive.config &&
       typeof archive.config === 'object'
     )
