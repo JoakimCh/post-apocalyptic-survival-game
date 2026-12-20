@@ -2,9 +2,9 @@
 
 [Plan](README.md) · [M016 priority](../../docs/checklists/miscellaneous.md) · [Dashboard](../../docs/progress.md) · [Agent guide](../../AGENTS.md)
 
-**Current milestone** — M016, standalone simulator and test page. Planning complete. No executable feature claimed.
+**Current milestone** — M016, standalone simulator and test page. [First observable journey](../../docs/work-log/2026-12-20-12-29.md) verified in Node and Chromium.
 
-**In progress** — None at handoff. **Next** — S01. Make a seeded journey run under Node, then show that same journey in the browser through S02–S03. Do not start 3D integration.
+**In progress** — None at handoff. **Next** — S04. Save during the walk, restore in isolation and compare pending events and future arrivals.
 
 ## How to continue
 
@@ -16,9 +16,9 @@
 ## First observable journey
 
 - [x] ✅ **S00** Establish [scope, boundaries and experiments](README.md), priority and handoff. [Planning record](../../docs/work-log/2026-12-20-12-10.md)
-- [ ] ⬜ **S01** Create a tiny seeded blueprint with a home, field, shop, resident and connected paths. Implement stable IDs, ordered events, clock and a journey in plain modules. Compare one advance with many steps, including halfway position, equal-time ordering and exactly one arrival.
-- [ ] ⬜ **S02** Add a module worker and in-process client with commands, snapshots, revisions and deltas. Compare traces across runtimes. Pause a long advance, reject stale data and resubscribe without losing a change.
-- [ ] ⬜ **S03** Serve `/world-simulator/` from web-root. Create by seed, pan, zoom, pick, search and follow. Show time, step, run, pause, speed, run-until, route, ETA, inspector and linked events. Watch S01 arrive. Verify touch, keyboard, resize and identical results with the tab's map hidden.
+- [x] ✅ **S01** [Evidence](../../docs/work-log/2026-12-20-12-29.md) · Create a tiny seeded blueprint with a home, field, shop, resident and connected paths. Implement stable IDs, ordered events, clock and a journey in plain modules. Compare one advance with many steps, including halfway position, equal-time ordering and exactly one arrival.
+- [x] ✅ **S02** [Evidence](../../docs/work-log/2026-12-20-12-29.md) · Add a module worker and in-process client with commands, snapshots, revisions and deltas. Compare traces across runtimes. Pause a long advance, reject stale data and resubscribe without losing a change.
+- [x] ✅ **S03** [Evidence](../../docs/work-log/2026-12-20-12-29.md) · Serve `/world-simulator/` from web-root. Create by seed, pan, zoom, pick, search and follow. Show time, step, run, pause, speed, run-until, route, ETA, inspector and linked events. Watch S01 arrive. Verify touch, keyboard, resize and identical results with the tab's map hidden.
 - [ ] ⬜ **S04** Save locally, export, import, fork and replay mid-trip. Compare future state including draws and pending work. Test invalid archives, storage failure, version mismatch and recovery without overwriting a good slot.
 
 ## One working community
@@ -26,7 +26,7 @@
 - [ ] ⬜ **S05** Generate towns, isolated households and interactive sites. Validate beds, entrances, room links and reachable services. Index every ruin, wreck, plot, building, container and object. Compare the searchable registry with map selections across layers and overlapping targets.
 - [ ] ⬜ **S06** Give residents families, body stats, feelings, traits, skills, memories, funds and possessions. Inspect a day of chores, paid work, meals, visits and sleep. Interrupt care or a shift, release reservations and resume only feasible work.
 - [ ] ⬜ **S07** Show the reasons behind each decision, candidates, weights, odds and draw. Tune named chances and save changes. Verify impossible, certain, seeded and forced outcomes. Panning or selecting must consume no draws.
-- [ ] ⬜ **S08** Implement the farmer, shopkeeper and cook chain. Chart labor, water, harvest, storage, spoilage, wages, stock, demand and prices. Compare blocked and ordinary workdays. Reconcile goods and funds after each.
+- [ ] ⬜ **S08** Implement the farmer, shopkeeper and cook chain. Chart labor, water, harvest, storage, spoilage, wages, stock, demand and prices. Compare a week of ordinary workdays with the same week interrupted by blocked access. Reconcile goods and funds after each.
 - [ ] ⬜ **S09** Drop a player into town, travel, speak, trade, barter, rent, store items and rest. Separate observer overrides from normal actions. Race for the last item and retry after reload. Verify one receipt, capacity, ownership and rejected out-of-reach trades.
 
 ## Consequences and travel

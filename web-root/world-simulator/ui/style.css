@@ -1,0 +1,318 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font: 14px system-ui;
+  color: #203735;
+  background: #fbfaf5;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+header,
+nav,
+form,
+.line,
+#layers {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header,
+nav {
+  padding: 12px 22px;
+}
+header {
+  background: #173432;
+  color: white;
+}
+header strong {
+  font-size: 22px;
+  letter-spacing: -1px;
+}
+header span {
+  border-left: 1px solid #607975;
+  padding-left: 14px;
+  margin-left: 5px;
+  color: #d5e0db;
+}
+#create {
+  margin-left: auto;
+}
+#seed {
+  width: 114px;
+  margin-left: 8px;
+  background: #284846;
+  color: white;
+  border-color: #57716e;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  padding: 8px 11px;
+  background: white;
+  border: 1px solid #ccd3ca;
+  border-radius: 7px;
+  accent-color: #16705e;
+}
+button,
+select {
+  cursor: pointer;
+  font-weight: 600;
+}
+button:hover {
+  background: #ebf2e9;
+}
+#create button {
+  background: #fac456;
+  color: #29372e;
+  border: none;
+}
+nav {
+  box-shadow: 0 2px 7px #21332b20;
+  z-index: 1;
+  flex-wrap: wrap;
+}
+#clock {
+  font: 600 17px monospace;
+  margin-right: 10px;
+}
+#play,
+#follow.active {
+  background: #166957;
+  color: white;
+  border-color: transparent;
+  min-width: 88px;
+}
+#until {
+  border-left: 1px solid #ddd;
+  padding-left: 16px;
+  margin-left: 6px;
+}
+#status {
+  font: 13px monospace;
+  margin-left: auto;
+}
+main {
+  display: grid;
+  grid-template-columns: 1fr 330px;
+  min-height: 0;
+  flex: 1;
+}
+#map {
+  background: #e6e4c9;
+  position: relative;
+  overflow: hidden;
+}
+#atlas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+#atlas:active {
+  cursor: grabbing;
+}
+[data-id] {
+  cursor: pointer;
+}
+#tools,
+#layers,
+#scale {
+  position: absolute;
+  left: 18px;
+  background: #fffef7ed;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px #34392a22;
+}
+#tools {
+  top: 18px;
+  display: grid;
+}
+#tools button {
+  font-size: 21px;
+  border: none;
+  background: none;
+  width: 40px;
+}
+#layers {
+  bottom: 18px;
+  padding: 5px 9px;
+  gap: 6px;
+  font-size: 13px;
+}
+#layers button {
+  background: none;
+  border: none;
+}
+#scale {
+  bottom: 22px;
+  right: 18px;
+  left: auto;
+  text-align: center;
+  font: 12px monospace;
+  border-bottom: 3px solid;
+  border-radius: 2px;
+  padding: 4px;
+}
+aside {
+  padding: 20px;
+  overflow: auto;
+  border-left: 1px solid #b3b6a8;
+}
+#search {
+  width: 100%;
+  padding: 11px;
+}
+#results button,
+#log button {
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 10px 0;
+}
+#results button:hover,
+#log button:hover {
+  color: #15785a;
+}
+article {
+  padding: 22px 0;
+  border-bottom: 1px solid #dedfd6;
+}
+h2,
+h3,
+p {
+  margin: 0;
+}
+h2 {
+  font-size: 23px;
+  letter-spacing: -0.6px;
+}
+h3 {
+  font-size: 16px;
+}
+small {
+  color: #526760;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+}
+.line {
+  justify-content: space-between;
+  margin: 14px 0;
+}
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  margin-bottom: 0;
+}
+dt,
+p,
+time {
+  color: #5d6c63;
+}
+dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+}
+progress {
+  width: 100%;
+  accent-color: #177260;
+  height: 10px;
+}
+#log button {
+  display: flex;
+  gap: 10px;
+  border-top: 1px solid #e4e5dd;
+  font-size: 13px;
+  line-height: 1.6;
+}
+time {
+  font: 12px monospace;
+  padding-top: 3px;
+}
+#filter {
+  font-size: 12px;
+}
+@media (max-width: 800px) {
+  body {
+    height: auto;
+  }
+  header,
+  nav {
+    padding: 8px;
+    gap: 5px;
+  }
+  header span {
+    display: none;
+  }
+  header strong {
+    font-size: 17px;
+  }
+  #seed {
+    width: 84px;
+    margin-left: 0;
+  }
+  button,
+  select,
+  input {
+    padding: 7px;
+  }
+  #clock {
+    font-size: 14px;
+    margin-right: 2px;
+  }
+  #until {
+    padding: 0;
+    margin: 0;
+    border: none;
+  }
+  main {
+    display: block;
+  }
+  #map {
+    height: 52dvh;
+    min-height: 300px;
+  }
+  #layers {
+    bottom: 7px;
+    left: 6px;
+    gap: 1px;
+    padding: 2px;
+  }
+  #scale {
+    bottom: 10px;
+    right: 6px;
+  }
+  #tools {
+    top: 7px;
+    left: 7px;
+  }
+  aside {
+    padding: 14px;
+  }
+  article {
+    padding: 12px 0;
+  }
+}
+#days {
+  width: 74px;
+}
+@media (max-width: 420px) {
+  #until {
+    gap: 4px;
+  }
+  #days {
+    width: 54px;
+  }
+  #until button {
+    font-size: 12px;
+  }
+}

@@ -2,7 +2,13 @@
 
 [Implementation checklist](CHECKLIST.md) · [Game design and system guides](../../docs/living-wasteland.md#system-guides) · [Project dashboard](../../docs/progress.md)
 
-**M016 · Standalone first.** Build the society and its 2D laboratory here. The page must let us inspect, influence, save and reproduce every simulated feature without loading either game. Keep the laboratory usable after integration. This is a design and work plan. See the checklist for what runs today.
+**M016 · Standalone first.** Build the society and its 2D laboratory here. The page must let us inspect, influence, save and reproduce every simulated feature without loading either game. Keep the laboratory usable after integration. The [planning conversation](https://chatgpt.com/share/6b27c9d7-43dc-83eb-ba88-4c8a7b224d28) describes the longer-term goals.
+
+## Try the first journey
+
+Serve the repository with `python3 -m http.server 8123 --directory web-root` and open [the simulator](http://localhost:8123/world-simulator/). Seed 42 starts paused. Press **Step** to leave home, **Follow** to center Ada Reed and **Run** to watch the walk. Pause and step again to reach the field at 07:07:27. Later departures lead to the trading post and back home. Click a place or search by name. Drag or use arrow keys to pan, use + and − to zoom and 0 to reset. Run until uses the next occurrence of the chosen time with zero days added.
+
+The schedule repeats daily. One simulation second is the smallest clock unit. Equal-time arrivals precede departures, then subject ID and insertion sequence break ties. Positions use metres along straight road segments at 1.25 m/s. The trees and river are decorative. The inspector shows the last 100 events. Generating or refreshing starts over. Saves, decisions, disruptions and trade remain planned.
 
 ## The first experiment
 

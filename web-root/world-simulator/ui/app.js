@@ -1,0 +1,193 @@
+import { day, pace, position } from '../core/world.js';
+import { update } from '../runtime/session.js';
+import { map } from './map.js';
+
+const $ = (id) => document.getElementById(id);
+const clock = (t) =>
+  [Math.floor(t / 3600) % 24, Math.floor(t / 60) % 60, t % 60].map((n) => String(n).padStart(2, '0')).join(':');
+const date = (t) => 'Day ' + (1 + Math.floor(t / day)) + ' · ' + clock(t);
+const worker = new Worker(new URL('../runtime/worker.js', import.meta.url), { type: 'module' });
+let view,
+  selected,
+  playing = false,
+  pending = false,
+  last,
+  fraction = 0;
+const atlas = map(select);
+let deferred;
+function send(type, data = {}) {
+  if (pending && (type === 'create' || type === 'advance')) {
+    deferred = () => send(type, data);
+    return;
+  }
+  pending = true;
+  worker.postMessage({ type, revision: view?.revision ?? 0, ...data });
+}
+function select(id, center = false) {
+  if (id) {
+    selected = id;
+    atlas.follow(false);
+    if (center) atlas.center(view.plan.sites[id] ?? position(view));
+    $('search').value = '';
+    $('results').replaceChildren();
+  }
+  inspect();
+}
+
+function inspect() {
+  const { plan, time, location, trip, next } = view;
+  const { sites, resident } = plan;
+  const site = sites[selected];
+  const p = site ?? position(view);
+  const rows = site
+    ? {
+        Occupant: location === selected ? resident.name : 'None',
+        Connections: plan.roads
+          .filter((edge) => edge.includes(selected))
+          .map((edge) => sites[edge.find((id) => id !== selected)].name)
+          .join(', '),
+      }
+    : {
+        Activity: trip ? 'Walking' : 'At ' + sites[location].name,
+        Home: sites[resident.home].name,
+        ...(trip
+          ? {
+              Destination: sites[trip.to].name,
+              Arrival: clock(trip.eta),
+              Remaining: Math.ceil(trip.length - (time - trip.start) * pace) + ' m',
+            }
+          : { 'Next departure': clock(next.at) }),
+      };
+  rows.Position = Math.round(p.x) + ' m E · ' + Math.round(p.y) + ' m S';
+  const panel = $('inspect');
+  if (panel.dataset.id !== selected) {
+    panel.dataset.id = selected;
+    panel.innerHTML = `<small>${site ? 'Place' : resident.occupation}</small>
+      <div class="line"><h2>${(site ?? resident).name}</h2><button id="follow"></button></div>
+      <progress></progress><dl></dl>`;
+    $('follow').onclick = () => {
+      if (site) select(resident.id, true);
+      else {
+        atlas.follow(!atlas.following);
+        inspect();
+      }
+    };
+  }
+  $('follow').textContent = site ? 'Farmer' : atlas.following ? 'Following' : 'Follow';
+  $('follow').classList.toggle('active', atlas.following);
+  const bar = panel.querySelector('progress');
+  bar.hidden = !!site || !trip;
+  if (trip) bar.value = (time - trip.start) / (trip.eta - trip.start);
+  panel.querySelector('dl').innerHTML = Object.entries(rows)
+    .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
+    .join('');
+}
+function log() {
+  const { plan, history } = view;
+  $('log').innerHTML =
+    history
+      .slice()
+      .reverse()
+      .filter((e) => !$('filter').value || $('filter').value === e.type)
+      .map(
+        (e) => `<button data-id="${e.to}"><time>${clock(e.at)}<br>Day ${1 + Math.floor(e.at / day)}</time>
+    ${plan.resident.name} ${e.type === 'depart' ? 'left ' + plan.sites[e.from].name + ' for' : 'arrived at'} ${plan.sites[e.to].name}</button>`,
+      )
+      .join('') || `<p>${history.length ? 'No matching events.' : 'Run or step to start the journey.'}</p>`;
+}
+function controls() {
+  const busy = playing || view?.target != null;
+  $('play').textContent = busy ? 'Ⅱ Pause' : '▶ Run';
+  $('step').disabled = busy;
+  $('status').textContent = view?.target != null ? 'To ' + date(view.target) : playing ? 'Running' : 'Paused';
+}
+let lastProgress = -Infinity;
+worker.onmessage = ({ data }) => {
+  pending = false;
+  if (data.type === 'error') {
+    playing = false;
+    controls();
+    $('status').textContent = data.reason;
+    send('subscribe');
+    return;
+  }
+  const next = update(view, data);
+  if (!next) return send('subscribe');
+  const changed = !view || view.plan.seed !== next.plan.seed;
+  view = next;
+  if (changed) {
+    selected = view.plan.resident.id;
+    delete $('inspect').dataset.id;
+  }
+  // Consume every delta, but leave time for input during multi-day advances.
+  if (view.target !== null && performance.now() - lastProgress < 100) return;
+  lastProgress = view.target === null ? -Infinity : performance.now();
+  $('clock').textContent = date(view.time);
+  atlas.render(view);
+  inspect();
+  controls();
+  if (data.type === 'snapshot' || data.events.length) log();
+  if (deferred) {
+    const command = deferred;
+    deferred = null;
+    command();
+  }
+};
+worker.onerror = () => ($('status').textContent = 'Worker failed to load');
+$('filter').onchange = log;
+$('search').oninput = () => {
+  const query = $('search').value.trim().toLowerCase();
+  $('results').innerHTML = query
+    ? [view.plan.resident, ...Object.values(view.plan.sites)]
+        .filter((a) => [a.name, a.id, a.occupation].join(' ').toLowerCase().includes(query))
+        .map((a) => `<button data-id="${a.id}">${a.name}</button>`)
+        .join('') || 'No matches'
+    : '';
+};
+for (const id of ['results', 'log'])
+  $(id).onclick = (e) => {
+    const key = e.target.closest('button')?.dataset.id;
+    if (key) select(key, true);
+  };
+$('create').onsubmit = (e) => {
+  e.preventDefault();
+  if (pending && !playing) return;
+  playing = false;
+  selected = view?.plan.resident.id;
+  $('search').value = '';
+  $('results').replaceChildren();
+  if (view) $('fit').click();
+  send('create', { seed: $('seed').valueAsNumber });
+};
+$('step').onclick = () => {
+  if (!pending) send('step');
+};
+$('until').onsubmit = (e) => {
+  e.preventDefault();
+  if (!view || view.target != null) return;
+  playing = false;
+  const seconds = $('target').valueAsNumber / 1000;
+  const until = view.time - (view.time % day) + seconds + $('days').valueAsNumber * day;
+  send('advance', { until: until <= view.time ? until + day : until });
+};
+$('play').onclick = () => {
+  if (playing || view?.target != null) {
+    playing = false;
+    send('pause');
+  } else {
+    playing = true;
+    last = performance.now();
+    fraction = 0;
+  }
+  controls();
+};
+setInterval(() => {
+  if (!playing || pending || !view) return;
+  const now = performance.now();
+  fraction += ((now - last) * parseInt($('speed').value, 10)) / 1000;
+  last = now;
+  const seconds = Math.floor(fraction);
+  fraction -= seconds;
+  if (seconds) send('advance', { until: view.time + seconds });
+}, 50);
+send('create', { seed: $('seed').valueAsNumber });

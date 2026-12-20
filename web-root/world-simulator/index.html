@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="data:," /><title>Mosaic · World simulator</title>
+  <link rel="stylesheet" href="ui/style.css" />
+  <header>
+    <svg width="34" height="34" viewBox="0 0 32 32" fill="#f6c050">
+      <path d="M1 9 15 2v12L1 21zm16-7 14 7v12l-14-7zM3 23l13-7 13 7-13 7z" />
+    </svg>
+    <strong>Mosaic</strong><span>World simulator</span>
+    <form id="create">
+      <label>Seed <input id="seed" type="number" min="0" max="4294967295" value="42" required /></label
+      ><button>Generate</button>
+    </form>
+  </header>
+  <nav>
+    <b id="clock"></b>
+    <button id="play">▶ Run</button><button id="step" title="Advance to next event">Step ›</button>
+    <select id="speed" aria-label="Speed">
+      <option>1×</option>
+      <option selected>10×</option>
+      <option>60×</option>
+      <option>600×</option>
+      <option>3600×</option>
+    </select>
+    <form id="until">
+      <label
+        >+
+        <input aria-label="Days ahead" id="days" type="number" min="0" max="999999" value="0" required /> d</label
+      ><input aria-label="Target time" id="target" type="time" value="08:00" required /><button>Run until</button>
+    </form>
+    <output id="status"></output>
+  </nav>
+  <main>
+    <section id="map">
+      <svg id="atlas" tabindex="0" aria-label="World map. Arrow keys pan, plus and minus zoom, zero resets."></svg>
+      <div id="tools">
+        <button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button
+        ><button id="fit" aria-label="Fit map">⌖</button>
+      </div>
+      <div id="layers">
+        <label><input type="checkbox" id="paths" checked /> Route</label
+        ><label><input type="checkbox" id="labels" checked /> Labels</label><button id="hide">Hide map</button>
+      </div>
+      <span id="scale"></span>
+    </section>
+    <aside>
+      <input type="search" id="search" placeholder="Find a person or place" aria-label="Find a person or place" />
+      <div id="results"></div>
+      <article id="inspect"></article>
+      <div class="line">
+        <h3>Event log</h3>
+        <select id="filter" aria-label="Filter events">
+          <option value="">All events</option>
+          <option value="depart">Departures</option>
+          <option value="arrive">Arrivals</option>
+        </select>
+      </div>
+      <div id="log"></div>
+    </aside>
+  </main>
+  <script type="module" src="ui/app.js"></script>
+</html>

@@ -35,7 +35,7 @@ The latest explicit request comes first. On “Continue”, use the work item be
 
 ## Handoff
 
-**M016 takes priority.** Open the [simulator checklist](../web-root/world-simulator/CHECKLIST.md) for done, active and next work. The [plan](../web-root/world-simulator/README.md) defines the standalone acceptance tests. Counts above cover the WebGPU roadmap separately.
+**M016 takes priority.** Open the [simulator checklist](../web-root/world-simulator/CHECKLIST.md) for done, active and next work. The [first journey](work-log/2026-12-20-12-29.md) runs in the standalone page. Next is S04 for mid-trip saves and replay. The [plan](../web-root/world-simulator/README.md) defines the standalone acceptance tests. Counts above cover the WebGPU roadmap separately.
 
 M012 pauses at 1.3.8 after [library cards](work-log/2026-12-13-20-00.md). At integration compare the Classic five-state layout with the simulator blueprint before scaling railways, then check shared history at 1.3.9. Keep 1.1.3 for resident integration and M010 for device checks.
 
