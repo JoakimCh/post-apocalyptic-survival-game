@@ -4,7 +4,7 @@
 
 **Current milestone** — M016, standalone simulator and test page. [First observable journey](../../docs/work-log/2026-12-20-12-29.md) verified in Node and Chromium.
 
-**In progress** — None at handoff. **Next** — S06. Give the generated households persistent personal state. Start with one resident choosing between care and work. Revisit [archive validation](README.md#save-and-replay-a-journey) before changing schedules.
+**In progress** — S06. [First morning plans](README.md#compare-the-first-morning-plans) are inspectable and saved. Next replace the [fixed itinerary replay assumptions](README.md#save-and-replay-a-journey) before scheduling a second traveler. Route the diner worker to their sibling or shift, update occupancy and personal state in worker deltas, and compare stepped, accelerated and restored journeys. Preserve the old walk fixture.
 
 ## How to continue
 
@@ -26,7 +26,8 @@ Read the [vision](VISION.md) for creative intent, then the [plan](README.md) for
 ## One working community
 
 - [x] ✅ **S05** [Evidence](../../docs/work-log/2026-12-20-13-02.md) · Generate towns, isolated households and interactive sites. Validate beds, entrances, room links and reachable services. Index every ruin, wreck, plot, building, container and object. Compare the searchable registry with map selections across layers and overlapping targets.
-- [ ] ⬜ **S06** Give residents families, body stats, feelings, traits, skills, memories, funds and possessions. Inspect a day of chores, paid work, meals, visits and sleep. Interrupt care or a shift, release reservations and resume only feasible work.
+- [ ] 🚧 **S06** Give residents families, body stats, feelings, traits, skills, memories, funds and possessions. Inspect a day of chores, paid work, meals, visits and sleep. Interrupt care or a shift, release reservations and resume only feasible work.
+  - [Progress](../../docs/work-log/2026-12-20-13-19.md) · Seeded profiles, sibling links and a remembered choice. Still to verify daily routines, changing needs, care, interruptions, reservations and safe resumption.
 - [ ] ⬜ **S07** Show the reasons behind each decision, candidates, weights, odds and draw. Tune named chances and save changes. Verify impossible, certain, seeded and forced outcomes. Panning or selecting must consume no draws.
 - [ ] ⬜ **S08** Implement the farmer, shopkeeper and cook chain. Chart labor, water, harvest, storage, spoilage, wages, stock, demand and prices. Compare a week of ordinary workdays with the same week interrupted by blocked access. Reconcile goods and funds after each.
 - [ ] ⬜ **S09** Drop a player into town, travel, speak, trade, barter, rent, store items and rest. Separate observer overrides from normal actions. Race for the last item and retry after reload. Verify one receipt, capacity, ownership and rejected out-of-reach trades.

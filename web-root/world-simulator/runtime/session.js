@@ -70,8 +70,8 @@ export function update(view, message) {
   if (message.revision < (view?.revision ?? 0)) return view;
   const { revision, target } = message;
   if (message.type === 'snapshot') {
-    const { plan, time, trip, location, queue, history } = message.world;
-    return { revision, target, plan, time, trip, location, next: queue[0], history };
+    const { plan, people, time, trip, location, queue, history } = message.world;
+    return { revision, target, plan, people, time, trip, location, next: queue[0], history };
   }
   if (message.type !== 'delta' || revision !== view?.revision + 1) return null;
   const { time, trip, location, next, events } = message;
@@ -79,6 +79,7 @@ export function update(view, message) {
     revision,
     target,
     plan: view.plan,
+    people: view.people,
     time,
     trip,
     location,

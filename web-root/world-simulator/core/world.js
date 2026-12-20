@@ -1,3 +1,4 @@
+import { foundingResidents } from './residents.js';
 import { community } from '../blueprint/community.js';
 // Metres east and south of the local origin, seconds since day one midnight.
 export const day = 86400;
@@ -90,6 +91,7 @@ export function createWorld(seed) {
   const plan = blueprint(seed);
   const world = {
     plan,
+    people: foundingResidents(plan, start),
     time: start,
     location: plan.resident.home,
     trip: null,

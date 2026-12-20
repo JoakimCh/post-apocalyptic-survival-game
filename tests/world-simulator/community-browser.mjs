@@ -30,6 +30,13 @@ try {
   await page.tap('#neighbors [data-id="resident:1"]');
   await page.tap('#picker [data-id="resident:1"]');
   assert.equal(await selected(), 'resident:1');
+  assert.match(await page.innerText('.decision'), /Go to work/);
+  await page.tap('.profile summary');
+  await page.tap('.profile [data-id="resident:2"]');
+  assert.equal(await selected(), 'resident:2');
+  await page.tap('.profile summary');
+  await page.tap('.profile [data-id="resident:1"]');
+  assert.equal(await selected(), 'resident:1');
   await page.uncheck('#people');
   assert.equal(await page.isVisible('#person'), false);
   assert.equal(await page.isVisible('#neighbors [data-id="resident:1"]'), false);
@@ -69,6 +76,18 @@ try {
   await choose('home');
   assert.equal(await page.innerText('#present'), 'Nobody');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  for (const [seed, choice] of [
+    ['7', 'Give urgent care'],
+    ['2', 'Visit before work'],
+  ]) {
+    await page.fill('#seed', seed);
+    await page.click('#create button');
+    await page.waitForSelector('#inspect[data-id="resident:0"]');
+    await choose('resident:1');
+    assert.equal(await page.innerText('.decision strong'), choice);
+    await page.tap('.profile summary');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
   assert.deepEqual(errors, []);
   console.log(found.length, 'registry entries matched search, map and site layers.');
 } finally {

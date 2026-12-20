@@ -31,6 +31,8 @@ try {
     return JSON.parse(await readFile(await (await download).path(), 'utf8'));
   };
   const archive = await exportFile();
+  assert.equal(archive.version, 2);
+  assert.equal(archive.state.people['resident:1'].memories[0].choice, 'Go to work');
   assert.equal(archive.state.trip.eta, 7 * 3600 + 447);
   await click('#close');
   await click('#step');

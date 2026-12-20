@@ -78,7 +78,7 @@ export function library(date, load) {
     if (!file) return;
     $('file').value = '';
     try {
-      if (file.size > maxBytes) throw Error('Save exceeds the version 1 size limit.');
+      if (file.size > maxBytes) throw Error('Save exceeds the save size limit.');
       const archive = JSON.parse(await file.text());
       restore(archive);
       await save('Import · ' + file.name.slice(0, 52), archive);

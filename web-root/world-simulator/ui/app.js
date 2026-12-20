@@ -55,6 +55,35 @@ function select(id, center = false) {
   inspect();
 }
 
+function profile(id) {
+  const p = view.people[id];
+  if (!p) return '';
+  const link = (key) => `<button data-id="${key}">${view.plan.records[key].name}</button>`;
+  const memory = p.memories[0];
+  return `<details class="profile"><summary>Personal details · ${p.age} · ${p.trait}</summary>
+    <dl>
+    ${p.siblings.map((key) => `<dt>Sibling</dt><dd>${link(key)}</dd>`).join('')}
+    ${p.workplace ? `<dt>Workplace</dt><dd>${link(p.workplace)}</dd>` : ''}
+    <dt>Health</dt><dd>${p.health}%</dd>
+    <dt>Morale</dt><dd>${p.morale}%</dd>
+    <dt>Hunger</dt><dd>${p.hunger}%</dd>
+    <dt>Thirst</dt><dd>${p.thirst}%</dd>
+    <dt>Fatigue</dt><dd>${p.fatigue}%</dd>
+    <dt>Skills</dt><dd>Farming ${p.skills.farming} · Cooking ${p.skills.cooking}</dd>
+    <dt>Funds</dt><dd>${p.funds}</dd>
+    <dt>Carrying</dt><dd>${p.possessions.join(', ')}</dd>
+    </dl></details>
+    ${
+      memory
+        ? `<section class="decision"><h3>First morning plan</h3>
+    <small>${date(memory.at)} · ${view.plan.records[memory.place].name}</small>
+    <p>${view.plan.records[memory.from].name} asked for ${memory.request} help.</p>
+    <strong>${memory.choice}</strong>
+    <p>${memory.reason}</p></section>`
+        : ''
+    }`;
+}
+
 function inspect() {
   const { plan, time, location, trip, next } = view;
   const { sites, resident } = plan;
@@ -63,6 +92,7 @@ function inspect() {
     if (panel.dataset.id !== selected) {
       panel.dataset.id = selected;
       panel.innerHTML = placePanel(plan, selected);
+      panel.querySelector('dl').insertAdjacentHTML('afterend', profile(selected));
       $('follow').onclick = () => select(resident.id, true);
     }
     const site = siteOf(plan.records, plan.records[selected]);
@@ -91,7 +121,7 @@ function inspect() {
     panel.dataset.id = selected;
     panel.innerHTML = `<small>${resident.occupation}</small>
       <div class="line"><h2>${resident.name}</h2><button id="follow"></button></div>
-      <progress></progress><dl></dl>`;
+      <progress></progress><dl></dl>${profile(selected)}`;
     $('follow').onclick = () => {
       $('people').checked = true;
       atlas.follow(!atlas.following);

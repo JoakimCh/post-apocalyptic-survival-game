@@ -1,8 +1,8 @@
 import { createWorld, replayWindow, start } from './world.js';
 
 const format = 'mosaic-simulator';
-const version = 1;
-// Version 1 carries one itinerary and the last 100 events. Bound untrusted input before parsing.
+const version = 2;
+// Both versions carry one itinerary and the last 100 events. Bound untrusted input before parsing.
 export const maxBytes = 128 * 1024;
 
 export function checkpoint(world, revision) {
@@ -21,7 +21,10 @@ function matches(expected, actual) {
 
 export function restore(archive) {
   if (archive?.format !== format) throw Error('Choose a Mosaic simulator save.');
-  if (archive.version !== version || ![1, 2].includes(archive.generation))
+  if (
+    !(archive.version === 1 && [1, 2].includes(archive.generation)) &&
+    !(archive.version === version && archive.generation === 2)
+  )
     throw Error('Unsupported save or generator version.');
   const { seed, revision, state } = archive;
   if (!Number.isSafeInteger(revision) || revision < 1 || !Number.isSafeInteger(state?.time) || state.time < start)
@@ -30,7 +33,11 @@ export function restore(archive) {
   const world = state.seq === 1 ? createWorld(seed) : replayWindow(seed, state.time);
   // Generation 2 adds static geography without changing any generation 1 journey.
   const expected = checkpoint(world, revision);
-  expected.generation = archive.generation;
+  if (archive.version === 1) {
+    expected.version = 1;
+    expected.generation = archive.generation;
+    delete expected.state.people;
+  }
   if (!matches(expected, archive)) throw Error('Save does not match its seeded journey.');
   return world;
 }

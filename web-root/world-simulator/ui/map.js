@@ -86,8 +86,7 @@ export function map(select) {
     if (!view || svg.style.visibility === 'hidden') return;
     const p = position(view);
     if (following) ({ x, y } = p);
-    const w = svg.clientWidth,
-      h = svg.clientHeight;
+    const { width: w, height: h } = svg.getBoundingClientRect();
     scale = Math.min(w / 810, h / 520) * zoom;
     if (!scale) return;
     svg.setAttribute('viewBox', [x - w / scale / 2, y - h / scale / 2, w / scale, h / scale].join(' '));
@@ -148,8 +147,9 @@ export function map(select) {
     draw();
     select(null);
   }
+  const limitZoom = (value) => Math.max(0.5, Math.min(10, value));
   function magnify(by) {
-    zoom = Math.max(0.5, Math.min(10, zoom * by));
+    zoom = limitZoom(zoom * by);
     draw();
   }
   $('plus').onclick = () => magnify(1.35);
@@ -191,30 +191,67 @@ export function map(select) {
     const id = e.target.closest('button')?.dataset.id;
     if (id) select(id);
   };
-  let drag;
+  const pointers = new Map();
+  let tap, pinch;
+  function pair() {
+    const [a, b] = pointers.values();
+    const rect = svg.getBoundingClientRect();
+    return {
+      dx: (a.x + b.x - rect.width) / 2 - rect.left,
+      dy: (a.y + b.y - rect.height) / 2 - rect.top,
+      span: Math.hypot(a.x - b.x, a.y - b.y),
+    };
+  }
+  function anchorPinch() {
+    const { dx, dy, span } = pair();
+    // Hold the world point beneath the midpoint even when zoom hits a limit.
+    pinch = span >= 1 ? { x: x + dx / scale, y: y + dy / scale, span, zoom } : null;
+  }
   svg.onpointerdown = (e) => {
+    if (e.button !== 0) return;
     svg.setPointerCapture(e.pointerId);
     picker.hidden = true;
-    const ids = new Set();
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size > 1) {
+      tap = null;
+      if (pointers.size === 2) anchorPinch();
+      return;
+    }
+    tap = new Set();
     for (const el of document.elementsFromPoint(e.clientX, e.clientY)) {
       const id = el.closest('#atlas [data-id]')?.dataset.id;
-      if (id) ids.add(id);
+      if (id) tap.add(id);
     }
-    drag = { x: e.clientX, y: e.clientY, ids: [...ids] };
   };
   svg.onpointermove = (e) => {
-    if (!drag) return;
-    const dx = e.clientX - drag.x,
-      dy = e.clientY - drag.y;
-    if (drag.ids && Math.hypot(dx, dy) < 5) return;
-    drag = { x: e.clientX, y: e.clientY };
-    pan(dx, dy);
+    const previous = pointers.get(e.pointerId);
+    if (!previous) return;
+    const dx = e.clientX - previous.x,
+      dy = e.clientY - previous.y;
+    if (tap && Math.hypot(dx, dy) < 5) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    tap = null;
+    if (pointers.size === 1) return pan(dx, dy);
+    if (pointers.size > 2) return;
+    if (!pinch) return anchorPinch();
+    const mid = pair();
+    const next = limitZoom((pinch.zoom * mid.span) / pinch.span);
+    const nextScale = (scale * next) / zoom;
+    zoom = next;
+    following = false;
+    x = pinch.x - mid.dx / nextScale;
+    y = pinch.y - mid.dy / nextScale;
+    draw();
+    select(null);
   };
-  svg.onpointercancel = () => (drag = null);
-  svg.onpointerup = () => {
-    if (drag?.ids) pick(drag.ids);
-    drag = null;
-  };
+  function release(e) {
+    if (!pointers.delete(e.pointerId)) return;
+    if (pointers.size === 2) anchorPinch();
+    else pinch = null;
+    if (tap && e.type === 'pointerup') pick([...tap]);
+    tap = null;
+  }
+  svg.onpointercancel = svg.onlostpointercapture = svg.onpointerup = release;
   svg.onkeydown = (e) => {
     const keys = { ArrowLeft: [50, 0], ArrowRight: [-50, 0], ArrowUp: [0, 50], ArrowDown: [0, -50] };
     if (keys[e.key]) {

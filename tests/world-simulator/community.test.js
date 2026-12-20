@@ -56,6 +56,8 @@ test('generation one saves gain the town without changing history, clocks or pen
   const w = restore(walk);
   assert.equal(w.plan.records.town.name, 'Copper Crossing');
   const saved = checkpoint(w, walk.revision);
-  assert.deepEqual(saved, { ...walk, generation: 2 });
+  const oldTown = { ...walk, generation: 2 };
+  assert.deepEqual(restore(oldTown), w);
+  assert.deepEqual(saved, { ...oldTown, version: 2, state: { ...walk.state, people: w.people } });
   assert.deepEqual(restore(saved), w);
 });
