@@ -35,7 +35,7 @@ try {
   await page.selectOption('#filter', 'arrive');
   assert.equal(await page.locator('#log button').count(), 1);
   await page.click('#log button');
-  assert.equal(await page.innerText('h2'), 'Crop field');
+  assert.equal(await page.innerText('#inspect h2'), 'Crop field');
   await page.fill('#search', 'farmer');
   await page.click('#results button');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -47,13 +47,13 @@ try {
   assert.notEqual(await box(), before);
   await page.keyboard.press('0');
   await page.tap('#names [data-id=shop]');
-  assert.equal(await page.innerText('h2'), 'Trading post');
+  assert.equal(await page.innerText('#inspect h2'), 'Trading post');
   await page.tap('#plus');
   assert.notEqual(await box(), before);
   await page.fill('#seed', '20261201');
   await page.tap('#create button');
   await waitForTime('07:00:00');
-  assert.equal(await page.innerText('h2'), 'Leo Pike');
+  assert.equal(await page.innerText('#inspect h2'), 'Leo Pike');
   await page.fill('#days', '1000');
   await page.click('#until button');
   await page.waitForFunction(() => document.querySelector('#status').textContent.startsWith('To Day'));

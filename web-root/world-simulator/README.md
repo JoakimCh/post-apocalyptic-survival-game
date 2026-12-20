@@ -8,7 +8,18 @@
 
 Serve the repository with `python3 -m http.server 8123 --directory web-root` and open [the simulator](http://localhost:8123/world-simulator/). Seed 42 starts paused. Press **Step** to leave home, **Follow** to center Ada Reed and **Run** to watch the walk. Pause and step again to reach the field at 07:07:27. Later departures lead to the trading post and back home. Click a place or search by name. Drag or use arrow keys to pan, use + and − to zoom and 0 to reset. Run until uses the next occurrence of the chosen time with zero days added.
 
-The schedule repeats daily. One simulation second is the smallest clock unit. Equal-time arrivals precede departures, then subject ID and insertion sequence break ties. Positions use metres along straight road segments at 1.25 m/s. The trees and river are decorative. The inspector shows the last 100 events. Generating or refreshing starts over. Saves, decisions, disruptions and trade remain planned.
+The schedule repeats daily. One simulation second is the smallest clock unit. Equal-time arrivals precede departures, then subject ID and insertion sequence break ties. Positions use metres along straight road segments. The farmer walks at 1.25 m/s to work and the shop. Each return home uses a seeded choice of 1.1, 1.25 or 1.4 m/s to exercise replay of future draws. The trees and river are decorative. The inspector shows the last 100 events. Decisions, disruptions and trade remain planned.
+
+## Save and replay a journey
+
+1. Start seed 42. Set **Run until** to 07:03, then open **Saved worlds**. Opening the dialog pauses at a committed point, including during a long advance.
+2. Name the moment and choose **Save new**. Close the dialog and step to the field at 07:07:27. Refresh the page. It starts fresh, with saved moments available in **Saved worlds**.
+3. **Open** restores the selected moment paused. **Replay** starts it running at the selected speed. **Fork** creates a new local copy and opens it paused. Advance the fork and choose **Save new** to keep the result. Each save has its own number, even when names and seeds match.
+4. **Export current** downloads a simulator JSON file even when local storage is unavailable. On another browser, **Import file** adds a validated copy to the list. Open it to resume. An incompatible file or failed write leaves existing saves untouched.
+
+Saves are manual. Save before generating, opening another moment or leaving the page. Browser data can be cleared, so export important runs. These files are separate from WebGPU world archives. Camera, playback speed and pending fast-forward targets stay outside the archive.
+
+**Format 1.** The archive carries the generator version, seed, source revision, time, location, trip, event queue, ordering counter, return-speed draw count and recent history. The worker keeps its own revision sequence across restores. Validation checks the saved state against a bounded replay of the current daily itinerary, including the distinction between 07:00 before and after departure. This shortcut relies on each day starting at home with three trips and one return-speed draw. Version the format and replace that assumption when residents can change plans. See the [archive tests](../../tests/world-simulator/archive.test.js) and [browser scenario](../../tests/world-simulator/saves-browser.mjs).
 
 ## The first experiment
 

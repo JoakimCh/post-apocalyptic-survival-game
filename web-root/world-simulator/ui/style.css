@@ -316,3 +316,55 @@ time {
     font-size: 12px;
   }
 }
+
+#library {
+  width: min(94vw, 490px);
+  max-height: 88dvh;
+  border: 0;
+  border-radius: 14px;
+  background: #fbfaf5;
+  padding: 20px;
+  color: inherit;
+  box-shadow: 0 16px 70px #08282240;
+}
+#library::backdrop {
+  background: #09221c80;
+}
+#library .line {
+  margin-top: 0;
+}
+#library p {
+  line-height: 1.5;
+  margin: 6px 0 12px;
+}
+#name {
+  min-width: 0;
+  flex: 1;
+}
+#save button,
+#slots button:first-of-type {
+  background: #166957;
+  color: white;
+}
+.files,
+#slots section {
+  margin-top: 12px;
+}
+.files button,
+#slots button {
+  margin-right: 7px;
+}
+#slots section {
+  padding: 14px;
+  border: 1px solid #ccd3ca;
+  border-radius: 9px;
+  background: white;
+  overflow-wrap: anywhere;
+}
+#library #notice {
+  color: #924317;
+  min-height: 1.5em;
+}
+#slots {
+  margin-top: 12px;
+}

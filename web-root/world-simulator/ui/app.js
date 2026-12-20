@@ -1,5 +1,6 @@
-import { day, pace, position } from '../core/world.js';
+import { day, position } from '../core/world.js';
 import { update } from '../runtime/session.js';
+import { library } from './library.js';
 import { map } from './map.js';
 
 const $ = (id) => document.getElementById(id);
@@ -14,7 +15,20 @@ let view,
   last,
   fraction = 0;
 const atlas = map(select);
-let deferred;
+let deferred,
+  saving = false,
+  replaying = false;
+const saves = library(date, (archive, replay) => {
+  replaying = replay;
+  send('restore', { archive });
+});
+$('saves').onclick = () => {
+  playing = false;
+  deferred = null;
+  saving = true;
+  $('saves').disabled = true;
+  send('pause', { checkpoint: true });
+};
 function send(type, data = {}) {
   if (pending && (type === 'create' || type === 'advance')) {
     deferred = () => send(type, data);
@@ -54,7 +68,8 @@ function inspect() {
           ? {
               Destination: sites[trip.to].name,
               Arrival: clock(trip.eta),
-              Remaining: Math.ceil(trip.length - (time - trip.start) * pace) + ' m',
+              'Walking speed': trip.speed + ' m/s',
+              Remaining: Math.ceil(trip.length - (time - trip.start) * trip.speed) + ' m',
             }
           : { 'Next departure': clock(next.at) }),
       };
@@ -106,6 +121,8 @@ worker.onmessage = ({ data }) => {
   pending = false;
   if (data.type === 'error') {
     playing = false;
+    replaying = false;
+    saves.error(data.reason);
     controls();
     $('status').textContent = data.reason;
     send('subscribe');
@@ -127,6 +144,19 @@ worker.onmessage = ({ data }) => {
   inspect();
   controls();
   if (data.type === 'snapshot' || data.events.length) log();
+  if (data.checkpoint) {
+    saving = false;
+    saves.open(data.world, data.revision);
+  }
+  $('saves').disabled = saving;
+  if (data.restored) {
+    $('seed').value = view.plan.seed;
+    $('fit').click();
+    select(view.plan.resident.id);
+    saves.close();
+    if (replaying) $('play').click();
+    replaying = false;
+  }
   if (deferred) {
     const command = deferred;
     deferred = null;
@@ -157,6 +187,7 @@ $('create').onsubmit = (e) => {
   $('search').value = '';
   $('results').replaceChildren();
   if (view) $('fit').click();
+  saves.reset();
   send('create', { seed: $('seed').valueAsNumber });
 };
 $('step').onclick = () => {

@@ -1,0 +1,33 @@
+import { createWorld, replayWindow, start } from './world.js';
+
+const format = 'mosaic-simulator';
+const version = 1;
+// Version 1 carries one itinerary and the last 100 events. Bound untrusted input before parsing.
+export const maxBytes = 128 * 1024;
+
+export function checkpoint(world, revision) {
+  const { plan, ...state } = world;
+  return structuredClone({ format, version, generation: plan.generation, seed: plan.seed, revision, state });
+}
+
+// Compare plain JSON without trusting key order or copying imported fields into the live world.
+function matches(expected, actual) {
+  if (expected === actual) return true;
+  if (!expected || !actual || typeof expected !== 'object' || typeof actual !== 'object') return false;
+  if (Array.isArray(expected) !== Array.isArray(actual)) return false;
+  const keys = Object.keys(expected);
+  return keys.length === Object.keys(actual).length && keys.every((k) => matches(expected[k], actual[k]));
+}
+
+export function restore(archive) {
+  if (archive?.format !== format) throw Error('Choose a Mosaic simulator save.');
+  if (archive.version !== version || archive.generation !== 1)
+    throw Error('Unsupported save or generator version.');
+  const { seed, revision, state } = archive;
+  if (!Number.isSafeInteger(revision) || revision < 1 || !Number.isSafeInteger(state?.time) || state.time < start)
+    throw Error('Invalid revision or simulation time.');
+  // A new world and its first departure have the same timestamp.
+  const world = state.seq === 1 ? createWorld(seed) : replayWindow(seed, state.time);
+  if (!matches(checkpoint(world, revision), archive)) throw Error('Save does not match its seeded journey.');
+  return world;
+}

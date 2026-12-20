@@ -1,0 +1,41 @@
+{
+  "format": "mosaic-simulator",
+  "version": 1,
+  "generation": 1,
+  "seed": 42,
+  "revision": 2,
+  "state": {
+    "time": 25380,
+    "location": null,
+    "trip": {
+      "from": "home",
+      "to": "field",
+      "start": 25200,
+      "eta": 25647,
+      "length": 557.7344180044515,
+      "speed": 1.25
+    },
+    "queue": [
+      {
+        "at": 25647,
+        "type": "arrive",
+        "index": 0,
+        "subject": "resident:0",
+        "seq": 1
+      }
+    ],
+    "history": [
+      {
+        "at": 25200,
+        "type": "depart",
+        "index": 0,
+        "subject": "resident:0",
+        "seq": 0,
+        "from": "home",
+        "to": "field"
+      }
+    ],
+    "seq": 2,
+    "draws": 0
+  }
+}

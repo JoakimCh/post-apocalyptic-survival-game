@@ -30,8 +30,29 @@
         <input aria-label="Days ahead" id="days" type="number" min="0" max="999999" value="0" required /> d</label
       ><input aria-label="Target time" id="target" type="time" value="08:00" required /><button>Run until</button>
     </form>
+    <button id="saves" disabled>Saved worlds</button>
     <output id="status"></output>
   </nav>
+  <dialog id="library" aria-labelledby="library-title">
+    <div class="line">
+      <h2 id="library-title">Saved worlds</h2>
+      <button id="close">Close</button>
+    </div>
+    <p id="current"></p>
+    <form id="save">
+      <input aria-label="Save name" id="name" maxlength="64" required placeholder="Name this moment" />
+      <button>Save new</button>
+    </form>
+    <div class="files">
+      <button id="export">Export current</button>
+      <button id="import">Import file</button>
+      <input type="file" id="file" hidden accept=".json,application/json" />
+    </div>
+    <p role="status" id="notice"></p>
+    <h3>On this device</h3>
+    <p>Open paused, replay from here or fork a separate copy. Each save keeps its original history.</p>
+    <div id="slots"></div>
+  </dialog>
   <main>
     <section id="map">
       <svg id="atlas" tabindex="0" aria-label="World map. Arrow keys pan, plus and minus zoom, zero resets."></svg>

@@ -4,7 +4,7 @@
 
 **Current milestone** — M016, standalone simulator and test page. [First observable journey](../../docs/work-log/2026-12-20-12-29.md) verified in Node and Chromium.
 
-**In progress** — None at handoff. **Next** — S04. Save during the walk, restore in isolation and compare pending events and future arrivals.
+**In progress** — None at handoff. **Next** — S05. Generate a settlement and an isolated household. Connect their sites to a searchable registry and check reachable beds and services. Keep the [format 1 assumptions](README.md#save-and-replay-a-journey) in mind when changing the blueprint.
 
 ## How to continue
 
@@ -21,7 +21,7 @@ Read the [vision](VISION.md) for creative intent, then the [plan](README.md) for
 - [x] ✅ **S01** [Evidence](../../docs/work-log/2026-12-20-12-29.md) · Create a tiny seeded blueprint with a home, field, shop, resident and connected paths. Implement stable IDs, ordered events, clock and a journey in plain modules. Compare one advance with many steps, including halfway position, equal-time ordering and exactly one arrival.
 - [x] ✅ **S02** [Evidence](../../docs/work-log/2026-12-20-12-29.md) · Add a module worker and in-process client with commands, snapshots, revisions and deltas. Compare traces across runtimes. Pause a long advance, reject stale data and resubscribe without losing a change.
 - [x] ✅ **S03** [Evidence](../../docs/work-log/2026-12-20-12-29.md) · Serve `/world-simulator/` from web-root. Create by seed, pan, zoom, pick, search and follow. Show time, step, run, pause, speed, run-until, route, ETA, inspector and linked events. Watch S01 arrive. Verify touch, keyboard, resize and identical results with the tab's map hidden.
-- [ ] ⬜ **S04** Save locally, export, import, fork and replay mid-trip. Compare future state including draws and pending work. Test invalid archives, storage failure, version mismatch and recovery without overwriting a good slot.
+- [x] ✅ **S04** [Evidence](../../docs/work-log/2026-12-20-12-45.md) · Save locally, export, import, fork and replay mid-trip. Compare future state including draws and pending work. Test invalid archives, storage failure, version mismatch and recovery without overwriting a good slot.
 
 ## One working community
 

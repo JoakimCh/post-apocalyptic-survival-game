@@ -1,4 +1,5 @@
-import { advance, createWorld, day, step } from '../core/world.js';
+import { restore } from '../core/archive.js';
+import { advance, createWorld, day, historyLimit, step } from '../core/world.js';
 
 // A revision belongs to the session, even when a new seed replaces the world.
 export function session(send) {
@@ -10,8 +11,8 @@ export function session(send) {
     clearTimeout(timer);
     target = null;
   }
-  function snapshot() {
-    send(structuredClone({ type: 'snapshot', revision, world, target }));
+  function snapshot(flags = {}) {
+    send(structuredClone({ type: 'snapshot', revision, world, target, ...flags }));
   }
   function commit(action) {
     const seq = world.history.at(-1)?.seq ?? -1;
@@ -37,20 +38,20 @@ export function session(send) {
     });
     if (target !== null) timer = setTimeout(chunk, 0);
   }
-  return ({ type, seed, until, revision: expected }) => {
+  return ({ type, seed, until, archive, checkpoint, revision: expected }) => {
     try {
       if (type === 'subscribe') return snapshot();
       if (type === 'pause') {
         stop();
-        return snapshot();
+        return snapshot({ checkpoint });
       }
       if (expected !== revision) throw Error('Stale revision');
-      if (type === 'create') {
-        const fresh = createWorld(seed);
+      if (type === 'create' || type === 'restore') {
+        const fresh = type === 'create' ? createWorld(seed) : restore(archive);
         stop();
         world = fresh;
         revision++;
-        return snapshot();
+        return snapshot({ restored: type === 'restore' });
       }
       if (!world || target !== null) throw Error('World unavailable or busy');
       if (type === 'step') return commit(() => step(world));
@@ -82,6 +83,6 @@ export function update(view, message) {
     trip,
     location,
     next,
-    history: [...view.history, ...events].slice(-100),
+    history: [...view.history, ...events].slice(-historyLimit),
   };
 }
