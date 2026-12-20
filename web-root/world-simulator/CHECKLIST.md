@@ -7,7 +7,7 @@
 
 **Current milestone** — M016, standalone simulator and test page. [First observable journey](../../docs/work-log/2026-12-20-12-29.md) verified in Node and Chromium.
 
-**In progress** — S06. Read the [prototype transition](ARCHITECTURE.md#foundation-refactor-before-adding-breadth-s06) before extending the current implementation. S01–S05 checkmarks establish narrow prototype evidence only, not final system completeness. [First morning plans](README.md#compare-the-first-morning-plans) are inspectable and saved. Next replace the [fixed itinerary replay assumptions](README.md#save-and-replay-a-journey) before scheduling a second traveler. Route the diner worker to their sibling or shift, update occupancy and personal state in worker deltas, and compare stepped, accelerated and restored journeys. Preserve the old walk fixture.
+**In progress** — S06. Read the [prototype transition](ARCHITECTURE.md#foundation-refactor-before-adding-breadth-s06) and [S06A evidence](../../docs/work-log/2026-12-20-17-18.md). The [first plans](README.md#compare-the-first-morning-plans) now compete with work and needs. Next introduce a request after founding while both relatives are busy. Let the recipient choose whether to participate, interrupt either party and verify release, renewed feasibility and replay. Keep S01–S05 as narrow prototype evidence and preserve the [original walk](README.md#try-the-first-journey).
 
 ## How to continue
 
@@ -28,11 +28,11 @@ Read the [vision](VISION.md) for creative intent, then the [plan](README.md) for
 
 ## One working community
 
-- [ ] **S06A (foundation gate, part of S06)** Replace singleton itinerary with general per-actor activities, graph navigation, changing needs, resource reservations, interruption and persistent state. Generalize archive and deltas. Preserve existing fixtures. Demonstrate several independently acting residents over multiple days with competing commitments and real consumable resources. Do not advance to breadth until this works.
+- [x] ✅ **S06A (foundation gate, part of S06)** Replace singleton itinerary with general per-actor activities, graph navigation, changing needs, resource reservations, interruption and persistent state. Generalize archive and deltas. Preserve existing fixtures. Demonstrate several independently acting residents over multiple days with competing commitments and real consumable resources. Do not advance to breadth until this works. [Four-day experiments, limitations and tests](../../docs/work-log/2026-12-20-17-18.md)
 
 - [x] ✅ **S05** [Evidence](../../docs/work-log/2026-12-20-13-02.md) · Generate towns, isolated households and interactive sites. Validate beds, entrances, room links and reachable services. Index every ruin, wreck, plot, building, container and object. Compare the searchable registry with map selections across layers and overlapping targets.
 - [ ] 🚧 **S06** Give residents families, body stats, feelings, traits, skills, memories, funds and possessions. Inspect a day of chores, paid work, meals, visits and sleep. Interrupt care or a shift, release reservations and resume only feasible work.
-  - [Progress](../../docs/work-log/2026-12-20-13-19.md) · Seeded profiles, sibling links and a remembered choice. Still to verify daily routines, changing needs, care, interruptions, reservations and safe resumption.
+  - [Progress](../../docs/work-log/2026-12-20-13-19.md) · Seeded profiles, sibling links and a remembered choice. The [working day](README.md#follow-a-working-day) exercises daily routines, changing needs, care, interruption and resumption. Remaining checks include fresh commitments, recipient agency and bilateral cancellation.
 - [ ] ⬜ **S07** Show the reasons behind each decision, candidates, weights, odds and draw. Tune named chances and save changes. Verify impossible, certain, seeded and forced outcomes. Panning or selecting must consume no draws.
 - [ ] ⬜ **S08** Implement the farmer, shopkeeper and cook chain. Chart labor, water, harvest, storage, spoilage, wages, stock, demand and prices. Compare a week of ordinary workdays with the same week interrupted by blocked access. Reconcile goods and funds after each.
 - [ ] ⬜ **S09** Drop a player into town, travel, speak, trade, barter, rent, store items and rest. Separate observer overrides from normal actions. Race for the last item and retry after reload. Verify one receipt, capacity, ownership and rejected out-of-reach trades.

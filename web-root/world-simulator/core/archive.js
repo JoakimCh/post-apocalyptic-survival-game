@@ -1,13 +1,22 @@
-import { createWorld, replayWindow, start } from './world.js';
+import { createWorld, replayWindow } from './walk.js';
+import { start } from './geography.js';
+import { validateState } from './validate.js';
 
 const format = 'mosaic-simulator';
-const version = 2;
-// Both versions carry one itinerary and the last 100 events. Bound untrusted input before parsing.
-export const maxBytes = 128 * 1024;
+
+// Allow growing communities while bounding file reads before JSON parsing.
+export const maxBytes = 4 * 1024 * 1024;
 
 export function checkpoint(world, revision) {
   const { plan, ...state } = world;
-  return structuredClone({ format, version, generation: plan.generation, seed: plan.seed, revision, state });
+  return structuredClone({
+    format,
+    version: 'cursor' in world ? 3 : 2,
+    generation: plan.generation,
+    seed: plan.seed,
+    revision,
+    state,
+  });
 }
 
 // Compare plain JSON without trusting key order or copying imported fields into the live world.
@@ -23,12 +32,18 @@ export function restore(archive) {
   if (archive?.format !== format) throw Error('Choose a Mosaic simulator save.');
   if (
     !(archive.version === 1 && [1, 2].includes(archive.generation)) &&
-    !(archive.version === version && archive.generation === 2)
+    !([2, 3].includes(archive.version) && archive.generation === 2)
   )
     throw Error('Unsupported save or generator version.');
   const { seed, revision, state } = archive;
-  if (!Number.isSafeInteger(revision) || revision < 1 || !Number.isSafeInteger(state?.time) || state.time < start)
+  if (
+    !Number.isSafeInteger(revision) ||
+    revision < 1 ||
+    !Number.isSafeInteger(state?.time) ||
+    state.time < start
+  )
     throw Error('Invalid revision or simulation time.');
+  if (archive.version === 3) return validateState(seed, structuredClone(state), matches);
   // A new world and its first departure have the same timestamp.
   const world = state.seq === 1 ? createWorld(seed) : replayWindow(seed, state.time);
   // Generation 2 adds static geography without changing any generation 1 journey.

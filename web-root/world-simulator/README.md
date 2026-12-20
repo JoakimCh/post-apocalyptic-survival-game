@@ -7,9 +7,23 @@
 
 **M016 · Standalone first.** Build the society and its 2D laboratory here. The page must let us inspect, influence, save and reproduce every simulated feature without loading either game. Keep the laboratory usable after integration. The [planning conversation](https://chatgpt.com/share/6b27c9d7-43dc-83eb-ba88-4c8a7b224d28) describes the longer-term goals.
 
+## Follow a working day
+
+Serve the repository with `python3 -m http.server 8123 --directory web-root` and open [Mosaic](http://localhost:8123/world-simulator/). New worlds run the whole settlement. **Residents now** shows everyone. Select a name and use **Follow** to track that person. Select a workplace or object to check who is present and who holds a reservation. Filter the event log by person and event type. Step commits one scheduled operation, so several steps can share a timestamp.
+
+- **A contested shift** — Run seed 42 to 08:00. Both siblings wanted the diner counter. The second sibling reached it first. Select the worker at the diner and interrupt the shift. Look for the other sibling taking the counter and compare their earnings just after 09:05 with an uninterrupted branch.
+- **Care before work** — Generate seed 7 and run to 08:00. Select `resident:1` and save. Leave care alone and check both profiles at 09:00. Reopen the save, interrupt the caregiver, then check again at 09:00 and 10:31. Compare health, visit times and shifts. Seed 2 has a shorter social visit.
+- **A delayed walk** — Run seed 42 to 07:03. Interrupt the farmer and save. The marker stays at that point for an hour. The route resumes from there, reaching the field at 08:07:27. The farmer chooses again on arrival. Interrupting work releases the slot immediately and forfeits the incomplete stint.
+
+The first [goal selector and task effects](core/activities.js) weigh needs, funds, opening times, chores and a family commitment. These are experiments. A two-hour shift pays four from a shared payroll. Each founder carries twelve rations and two units of water. Cooking needs a stove, refilling requires the shared tap and sleeping requires the assigned bed. The initial water and payroll are finite. Production, replenishment and purchasing are pending, so shortages eventually prevent work. This is a multi-day experiment, not a balanced economy.
+
+**Format 3** stores each person's current task, route and supplies with pending events, reservations, the shared water and payroll balances, interruption and visit records, and a rolling event trace. [Import checks](core/validate.js) rebuild the static blueprint, validate references and reconcile queue entries, route timing, slots, water and wages without replaying an itinerary. Use the save controls below for either format. Older saves reopen in the original walk mode. Generate a fresh world at the default URL for independent residents.
+
 ## Try the first journey
 
-Serve the repository with `python3 -m http.server 8123 --directory web-root` and open [the simulator](http://localhost:8123/world-simulator/). Seed 42 starts paused. Press **Step** to leave home, **Follow** to center Ada Reed and **Run** to watch the walk. Pause and step again to reach the field at 07:07:27. Later departures lead to the trading post and back home. Click a place or search by name. Drag or use arrow keys to pan. Pinch with two fingers to zoom around their midpoint. Both gestures stop following and keep the selection. Use + and − to zoom and 0 to reset. Run until uses the next occurrence of the chosen time with zero days added.
+The original walk remains available at [the walk fixture](http://localhost:8123/world-simulator/?walk). The following journey timing and single-walker save procedure apply to that fixture.
+
+Seed 42 starts paused. Press **Step** to leave home, **Follow** to center Ada Reed and **Run** to watch the walk. Pause and step again to reach the field at 07:07:27. Later departures lead to the trading post and back home. Click a place or search by name. Drag or use arrow keys to pan. Pinch with two fingers to zoom around their midpoint. Both gestures stop following and keep the selection. Use + and − to zoom and 0 to reset. Run until uses the next occurrence of the chosen time with zero days added.
 
 The schedule repeats daily. One simulation second is the smallest clock unit. Equal-time arrivals precede departures, then subject ID and insertion sequence break ties. Positions use metres along straight road segments. The farmer walks at 1.25 m/s to work and the shop. Each return home uses a seeded choice of 1.1, 1.25 or 1.4 m/s to exercise replay of future draws. The trees and river are decorative. The inspector shows the last 100 events. Changes to the walk, disruptions and trade remain planned.
 
@@ -17,26 +31,26 @@ The schedule repeats daily. One simulation second is the smallest clock unit. Eq
 
 Seed 42 puts **Copper Crossing** north of the crossroads. Select the town name for its Main Street directory. Use the type filter to list residents, buildings, services or objects. Search by name or exact ID. Select **Meal counter** to see the diner, then choose **Supply crate** on the ground floor. The floor diagram puts the street entrance at the bottom. The list below it also works by keyboard.
 
-Toggle **People** to see the difference between occupants and buildings. If a tap hits more than one target, choose one from the popup. At the homestead compare **Lives here** with **Here now** before and after the farmer sets out. The orange marker follows the farmer. The other residents still stay at home.
+Toggle **People** to see the difference between occupants and buildings. If a tap hits more than one target, choose one from the popup. At the homestead compare **Lives here** with **Here now** before and after the farmer sets out. The orange marker follows the farmer. Only in the walk fixture do the other residents stay at home.
 
-Each seed has one town of eight or ten lots, an outlying farm household, a plot and a roadside trading post. The [community generator](blueprint/community.js) links the street network to entrances, two rooms per building and individual objects. It checks graph connectivity and unique bed assignments. This tests logical access only. Service points are unstaffed and containers have no inventory yet.
+Each seed has one town of eight or ten lots, an outlying farm household, a plot and a roadside trading post. The [community generator](blueprint/community.js) links the street network to entrances, two rooms per building and individual objects. It checks graph connectivity and unique bed assignments. This tests logical access only. The live community uses service points as work or refill slots. Full business operations and container inventories are pending.
 
 ## Compare the first morning plans
 
 Search for `resident:1` and read **First morning plan**. Open **Personal details** to inspect needs, skills, funds and belongings. Tap the sibling to see their health or the workplace to find the diner. Try seed 42 for a routine request that can wait, 2 for a visit before work and 7 for urgent care.
 
-The [first decision](core/residents.js) is an experiment with two adult siblings living apart. For now health below 85 triggers an urgent request. Otherwise a caring worker with at least 10 in funds plans a visit before work. Those values are provisional. The worker remembers the request, choice and reason at world creation. Needs are initial readings. Travel, changes in needs, actual care and paid shifts are pending.
+The [first decision](core/residents.js) is an experiment with two adult siblings living apart. For now health below 85 triggers an urgent request. Otherwise a caring worker with at least 10 in funds plans a visit before work. Those values are provisional. The worker remembers the request, choice and reason at world creation. The first plan remains visible even after subsequent decisions. In the live community travel, competing claims and changing needs can change the outcome.
 
 ## Save and replay a journey
 
-1. Start seed 42. Set **Run until** to 07:03, then open **Saved worlds**. Opening the dialog pauses at a committed point, including during a long advance.
+1. Start seed 42 in the [walk fixture](http://localhost:8123/world-simulator/?walk). Set **Run until** to 07:03, then open **Saved worlds**. Opening the dialog pauses at a committed point, including during a long advance.
 2. Name the moment and choose **Save new**. Close the dialog and step to the field at 07:07:27. Refresh the page. It starts fresh, with saved moments available in **Saved worlds**.
 3. **Open** restores the selected moment paused. **Replay** starts it running at the selected speed. **Fork** creates a new local copy and opens it paused. Advance the fork and choose **Save new** to keep the result. Each save has its own number, even when names and seeds match.
 4. **Export current** downloads a simulator JSON file even when local storage is unavailable. On another browser, **Import file** adds a validated copy to the list. Open it to resume. An incompatible file or failed write leaves existing saves untouched.
 
 Saves are manual. Save before generating, opening another moment or leaving the page. Browser data can be cleared, so export important runs. These files are separate from WebGPU world archives. Camera, playback speed and pending fast-forward targets stay outside the archive.
 
-**Format 2.** Saves include resident profiles and the first decision. Format 1 saves from either generation gain these records from the seed on load. Generation 1 saves also gain the community. The original file stays intact. The archive carries the generator version, seed, source revision, time, location, trip, event queue, ordering counter, return-speed draw count and recent history. The worker keeps its own revision sequence across restores. Validation checks the saved state against a bounded replay of the current daily itinerary, including the distinction between 07:00 before and after departure. This shortcut relies on each day starting at home with three trips and one return-speed draw. Version the format and replace that assumption when residents can change plans. See the [archive tests](../../tests/world-simulator/archive.test.js) and [browser scenario](../../tests/world-simulator/saves-browser.mjs).
+**Legacy format 2.** Saves include resident profiles and the first decision. Format 1 saves from either generation gain these records from the seed on load. Generation 1 saves also gain the community. The original file stays intact. The archive carries the generator version, seed, source revision, time, location, trip, event queue, ordering counter, return-speed draw count and recent history. The worker keeps its own revision sequence across restores. Validation checks the saved state against a bounded replay of the current daily itinerary, including the distinction between 07:00 before and after departure. This shortcut relies on each day starting at home with three trips and one return-speed draw. Only the legacy reader uses that assumption. See the [archive tests](../../tests/world-simulator/archive.test.js) and [browser scenario](../../tests/world-simulator/saves-browser.mjs).
 
 ## The first experiment
 

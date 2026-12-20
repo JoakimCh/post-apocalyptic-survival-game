@@ -469,3 +469,62 @@ time {
 #inspect summary {
   cursor: pointer;
 }
+#task,
+.decision,
+#resources:not(:empty) {
+  background: #edf1e6;
+  padding: 12px;
+  border-radius: 9px;
+  margin: 12px 0;
+  font-size: 14px;
+}
+#task p,
+.decision p {
+  margin: 6px 0;
+  line-height: 1.4;
+}
+#task button,
+.profile button {
+  padding: 4px 7px;
+  font-size: 13px;
+}
+#interrupt {
+  color: #863c22;
+  width: 100%;
+}
+#interrupt:disabled {
+  opacity: 0.55;
+}
+#community {
+  margin-top: 14px;
+}
+#community summary {
+  font-weight: 650;
+  cursor: pointer;
+  margin-bottom: 6px;
+}
+#roster button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  font-size: 13px;
+  text-align: left;
+  width: 100%;
+  padding: 7px 8px;
+  background: transparent;
+  border: 0;
+}
+#roster span {
+  font-weight: 400;
+  color: #47645d;
+  text-align: right;
+}
+#roster button[aria-pressed='true'],
+#roster button:hover {
+  background: #dfece3;
+}
+#byPerson {
+  width: 100%;
+  margin-bottom: 8px;
+}

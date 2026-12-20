@@ -8,7 +8,7 @@ try {
   const page = await browser.newPage({ hasTouch: true });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto(process.argv[2] ?? 'http://127.0.0.1:8123/world-simulator/');
+  await page.goto((process.argv[2] ?? 'http://127.0.0.1:8123/world-simulator/') + '?walk');
   const waitForTime = time => page.waitForFunction(
     value => document.querySelector('#clock').textContent.endsWith(value), time);
   const read = () => Promise.all([page.innerText('#inspect dl'), page.innerText('#log')]);

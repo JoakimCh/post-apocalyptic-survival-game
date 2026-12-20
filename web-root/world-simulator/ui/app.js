@@ -1,3 +1,4 @@
+import { needs } from '../core/activities.js';
 import { day, position } from '../core/world.js';
 import { update } from '../runtime/session.js';
 import { library } from './library.js';
@@ -5,9 +6,12 @@ import { siteOf } from '../blueprint/community.js';
 import { placePanel, results } from './places.js';
 import { map } from './map.js';
 
+const fixture = new URLSearchParams(location.search).has('walk') ? 'walk' : undefined;
 const $ = (id) => document.getElementById(id);
 const clock = (t) =>
-  [Math.floor(t / 3600) % 24, Math.floor(t / 60) % 60, t % 60].map((n) => String(n).padStart(2, '0')).join(':');
+  [Math.floor(t / 3600) % 24, Math.floor(t / 60) % 60, t % 60]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':');
 const date = (t) => 'Day ' + (1 + Math.floor(t / day)) + ' · ' + clock(t);
 const worker = new Worker(new URL('../runtime/worker.js', import.meta.url), { type: 'module' });
 let view,
@@ -46,17 +50,19 @@ function select(id, center = false) {
     atlas.follow(false);
     const { records, resident } = view.plan;
     if (records[id].kind === 'resident') $('people').checked = true;
-    if (center) atlas.center(id === resident.id ? position(view) : siteOf(records, records[id]));
+    if (center) atlas.center(view.people[id] ? position(view, id) : siteOf(records, records[id]));
     atlas.focus(id);
     $('kind').value = '';
     $('search').value = '';
     $('results').replaceChildren();
   }
   inspect();
+  controls();
 }
 
 function profile(id) {
-  const p = view.people[id];
+  let p = view.people[id];
+  if (p?.version) p = { ...p, ...needs(p, view.time) };
   if (!p) return '';
   const link = (key) => `<button data-id="${key}">${view.plan.records[key].name}</button>`;
   const memory = p.memories[0];
@@ -64,6 +70,7 @@ function profile(id) {
     <dl>
     ${p.siblings.map((key) => `<dt>Sibling</dt><dd>${link(key)}</dd>`).join('')}
     ${p.workplace ? `<dt>Workplace</dt><dd>${link(p.workplace)}</dd>` : ''}
+    ${p.visitAt ? `<dt>Sibling visit</dt><dd>${date(p.visitAt)}</dd>` : ''}
     <dt>Health</dt><dd>${p.health}%</dd>
     <dt>Morale</dt><dd>${p.morale}%</dd>
     <dt>Hunger</dt><dd>${p.hunger}%</dd>
@@ -84,10 +91,84 @@ function profile(id) {
     }`;
 }
 
+function roster() {
+  $('community').hidden = !view.reservations;
+  $('byPerson').hidden = !view.reservations;
+  if (!view.reservations) return;
+  const html = Object.entries(view.people)
+    .map(([id, p]) => {
+      const at = p.location ?? p.trip.to;
+      const place = siteOf(view.plan.records, view.plan.records[at]).name;
+      const task = p.trip?.eta ? '→ ' + place : (p.activity?.kind ?? 'Ready') + ' · ' + place;
+      return `<button data-id="${id}" aria-pressed="${id === selected}"><b>${view.plan.records[id].name}</b><span>${task}</span></button>`;
+    })
+    .join('');
+  if ($('roster').innerHTML !== html) $('roster').innerHTML = html;
+}
+function livePanel(panel, p) {
+  const { plan, time } = view;
+  const r = plan.records[selected],
+    a = p.activity,
+    t = p.trip;
+  const link = (id) => `<button data-id="${id}">${plan.records[id].name}</button>`;
+  if (panel.dataset.id !== selected) {
+    panel.dataset.id = selected;
+    panel.innerHTML = `<small>${r.occupation ?? plan.records[p.workplace].name + ' worker'}</small>
+      <div class="line"><h2>${r.name}</h2><button id="follow"></button></div>
+      <progress></progress><section id="task"></section>
+      <button id="interrupt">Experiment · Interrupt for 1 hour</button>
+      <div id="details"></div>`;
+    $('follow').onclick = () => {
+      $('people').checked = true;
+      atlas.follow(!atlas.following);
+      inspect();
+    };
+    $('interrupt').onclick = () => {
+      if (!pending) send('interrupt', { subject: selected });
+    };
+  }
+  $('follow').textContent = atlas.following ? 'Following' : 'Follow';
+  $('follow').classList.toggle('active', atlas.following);
+  const bar = panel.querySelector('progress');
+  bar.hidden = !a;
+  if (a) bar.value = t?.eta ? (time - t.start) / (t.eta - t.start) : (time - a.start) / a.duration;
+  const place = t?.to ?? p.location;
+  const site = siteOf(plan.records, plan.records[place]);
+  const paused = t?.paused !== undefined;
+  const activity =
+    t && !paused
+      ? 'Walking · ' + (a.kind === 'Interrupted' ? 'replanning' : a.kind)
+      : (a?.kind ?? 'Choosing next task');
+  const until = t?.eta ?? (a && a.start + a.duration);
+  const stats = needs(p, time);
+  const taskHTML = `<h3>${activity}</h3>
+    <p>${a?.reason ?? 'Ready to decide'}</p>
+    ${a?.rejected.map((reason) => '<p>Skipped ' + reason + '</p>').join('') ?? ''}
+    <dl><dt>${t ? 'Destination' : 'Here now'}</dt><dd>${link(site.id)} ${site.id !== place ? link(place) : ''}</dd>
+    ${until ? `<dt>${t?.eta ? 'Arrival' : paused ? 'Resume' : 'Review'}</dt><dd>${date(until)}</dd>` : ''}
+    ${t ? `<dt>Remaining</dt><dd>${Math.max(0, Math.ceil(t.length - ((t.paused ?? time) - t.start) * t.speed))} m</dd>` : ''}
+    <dt>Home</dt><dd>${link(r.home)}</dd>
+    <dt>Hunger / thirst</dt><dd>${stats.hunger}% / ${stats.thirst}%</dd>
+    <dt>Carrying</dt><dd>${p.food} rations · ${p.water} water</dd>
+    ${p.visitAt ? `<dt>Sibling visit</dt><dd>${date(p.visitAt)}</dd>` : ''}
+    ${p.lastInterruption ? `<dt>Last interruption</dt><dd>${p.lastInterruption.kind} · ${date(p.lastInterruption.at)}</dd>` : ''}
+    <dt>Paid shifts</dt><dd>${p.shifts} · earned ${p.earned}</dd>
+    </dl>`;
+  if ($('task').innerHTML !== taskHTML) $('task').innerHTML = taskHTML;
+  const open = panel.querySelector('.profile')?.open;
+  const html = profile(selected);
+  if ($('details').dataset.content !== html) {
+    $('details').innerHTML = html;
+    $('details').dataset.content = html;
+    panel.querySelector('.profile').open = !!open;
+  }
+}
 function inspect() {
+  roster();
   const { plan, time, location, trip, next } = view;
   const { sites, resident } = plan;
   const panel = $('inspect');
+  if (view.people[selected]?.version) return livePanel(panel, view.people[selected]);
   if (selected !== resident.id) {
     if (panel.dataset.id !== selected) {
       panel.dataset.id = selected;
@@ -97,8 +178,28 @@ function inspect() {
     }
     const site = siteOf(plan.records, plan.records[selected]);
     const present = Object.values(plan.records).filter(
-      (person) => person.kind === 'resident' && (person.id === resident.id ? location : person.home) === site.id,
+      (person) =>
+        person.kind === 'resident' &&
+        (view.people[person.id].version
+          ? view.people[person.id].location?.split('/')[0]
+          : person.id === resident.id
+            ? location
+            : person.home) === site.id,
     );
+    if (view.reservations) {
+      const holder = Object.entries(view.reservations).find(
+        ([key]) => key === selected || (selected === site.id && key.split('/')[0] === site.id),
+      );
+      $('resources').textContent = [
+        holder ? 'Reserved by ' + plan.records[holder[1]].name : '',
+        view.tap.split('/')[0] === site.id ? 'Water remaining · ' + view.water : '',
+        Object.values(view.people).some((p) => p.workplace === site.id)
+          ? 'Town payroll · ' + view.payroll
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    }
     $('present').textContent = present.map((person) => person.name).join(', ') || 'Nobody';
     return;
   }
@@ -143,9 +244,13 @@ function log() {
     history
       .slice()
       .reverse()
+      .filter((e) => !$('byPerson').value || $('byPerson').value === e.subject)
       .filter((e) => !$('filter').value || $('filter').value === e.type)
-      .map(
-        (e) => `<button data-id="${e.to}"><time>${clock(e.at)}<br>Day ${1 + Math.floor(e.at / day)}</time>
+      .map((e) =>
+        e.cursor
+          ? `<button data-id="${e.subject}"><time>${clock(e.at)}<br>Day ${1 + Math.floor(e.at / day)}</time>
+    ${plan.records[e.subject].name} · ${e.type} · ${e.detail} · ${siteOf(plan.records, plan.records[e.to]).name}</button>`
+          : `<button data-id="${e.to}"><time>${clock(e.at)}<br>Day ${1 + Math.floor(e.at / day)}</time>
     ${plan.resident.name} ${e.type === 'depart' ? 'left ' + plan.sites[e.from].name + ' for' : 'arrived at'} ${plan.sites[e.to].name}</button>`,
       )
       .join('') || `<p>${history.length ? 'No matching events.' : 'Run or step to start the journey.'}</p>`;
@@ -154,6 +259,9 @@ function controls() {
   const busy = playing || view?.target != null;
   $('play').textContent = busy ? 'Ⅱ Pause' : '▶ Run';
   $('step').disabled = busy;
+  if ($('interrupt'))
+    $('interrupt').disabled =
+      busy || !view.people[selected]?.activity || view.people[selected].activity.kind === 'Interrupted';
   $('status').textContent = view?.target != null ? 'To ' + date(view.target) : playing ? 'Running' : 'Paused';
 }
 let lastProgress = -Infinity;
@@ -170,9 +278,14 @@ worker.onmessage = ({ data }) => {
   }
   const next = update(view, data);
   if (!next) return send('subscribe');
-  const changed = !view || view.plan.seed !== next.plan.seed;
+  const changed = !view || !!view.reservations !== !!next.reservations || view.plan.seed !== next.plan.seed;
   view = next;
   if (changed || data.restored) {
+    $('byPerson').innerHTML =
+      '<option value="">Everyone</option>' +
+      Object.keys(view.people)
+        .map((id) => `<option value="${id}">${view.plan.records[id].name} · ${id}</option>`)
+        .join('');
     $('kind').innerHTML =
       '<option value="">All types</option>' +
       [...new Set(Object.values(view.plan.records).map((p) => p.kind))]
@@ -213,11 +326,11 @@ worker.onmessage = ({ data }) => {
   }
 };
 worker.onerror = () => ($('status').textContent = 'Worker failed to load');
-$('filter').onchange = log;
+$('byPerson').onchange = $('filter').onchange = log;
 $('search').oninput = $('kind').onchange = () => {
   if (view) results(view.plan);
 };
-for (const id of ['results', 'log', 'inspect'])
+for (const id of ['results', 'log', 'inspect', 'roster'])
   $(id).onclick = (e) => {
     const key = e.target.closest('button[data-id],g[data-id]')?.dataset.id;
     if (key) select(key, true);
@@ -233,7 +346,7 @@ $('create').onsubmit = (e) => {
   $('results').replaceChildren();
   if (view) $('fit').click();
   saves.reset();
-  send('create', { seed: $('seed').valueAsNumber });
+  send('create', { fixture, seed: $('seed').valueAsNumber });
 };
 $('step').onclick = () => {
   if (!pending) send('step');
@@ -266,4 +379,4 @@ setInterval(() => {
   fraction -= seconds;
   if (seconds) send('advance', { until: view.time + seconds });
 }, 50);
-send('create', { seed: $('seed').valueAsNumber });
+send('create', { fixture, seed: $('seed').valueAsNumber });

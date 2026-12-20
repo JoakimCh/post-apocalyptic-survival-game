@@ -1,7 +1,7 @@
 import walk from './fixtures/v1-walk.json' with { type: 'json' };
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advance, createWorld, day, position, start, step } from '../../web-root/world-simulator/core/world.js';
+import { advance, createWalk as createWorld, day, position, start, step } from '../../web-root/world-simulator/core/world.js';
 import { checkpoint, restore } from '../../web-root/world-simulator/core/archive.js';
 import { session } from '../../web-root/world-simulator/runtime/session.js';
 
@@ -35,7 +35,7 @@ test('portable saves replay pending work, draw stream and future arrivals across
 test('invalid imports leave the worker and its next scheduled event untouched', () => {
   let response;
   const run = session((m) => (response = m));
-  run({ type: 'create', seed: 42, revision: 0 });
+  run({ type: 'create', fixture: 'walk', seed: 42, revision: 0 });
   run({ type: 'advance', until: start + 200, revision: 1 });
   run({ type: 'pause', checkpoint: true });
   const before = response.world;

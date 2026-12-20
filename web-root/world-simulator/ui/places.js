@@ -92,9 +92,9 @@ export function placePanel(plan, selected) {
     ${item.kind === 'resident' ? '<dt>Activity</dt><dd>At home</dd>' : ''}
     <dt>Here now</dt><dd id="present"></dd>
     <dt>Position</dt><dd>${item.x} m E · ${item.y} m S</dd>
-    ${site.kind === 'building' ? `<dt>Use</dt><dd>${site.use === 'home' ? 'Home' : site.use + ' · unstaffed'}</dd>` : ''}
+    ${site.kind === 'building' ? `<dt>Use</dt><dd>${site.use === 'home' ? 'Home' : site.use}</dd>` : ''}
     ${people.length ? `<dt>Lives here</dt><dd>${people.map((p) => p.name).join(', ')}</dd>` : ''}
-    </dl>
+    </dl><p id="resources"></p>
     ${site.kind === 'building' ? floor(site, items, selected) : ''}
     <details><summary>Record ID</summary><code>${item.id}</code></details>
     <div class="related">

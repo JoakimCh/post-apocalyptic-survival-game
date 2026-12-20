@@ -4,11 +4,11 @@ import {
   advance,
   blueprint,
   compare,
-  createWorld,
+  createWalk as createWorld,
   day,
   pace,
   position,
-  route,
+  walkRoute as route,
   start,
   step,
 } from '../../web-root/world-simulator/core/world.js';

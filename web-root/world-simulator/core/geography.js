@@ -1,0 +1,86 @@
+import { community } from '../blueprint/community.js';
+// Metres east and south of the local origin, seconds since day one midnight.
+export const day = 86400;
+export const start = 7 * 3600;
+export const pace = 1.25;
+
+export function blueprint(seed) {
+  if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295)
+    throw Error('Use a whole seed from 0 to 4294967295');
+  let state = seed;
+  function draw(n) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return Math.floor((state / 4294967296) * n);
+  }
+  const name =
+    ['Mara', 'Ada', 'Ira', 'Leo', 'Nora', 'Sol'][draw(6)] +
+    ' ' +
+    ['Reed', 'Vega', 'Pike', 'Vale', 'Moss', 'Bell'][draw(6)];
+  const site = (id, name, x, y) => ({ id, name, x, y });
+  const sites = {
+    home: site('home', 'Homestead', 104 + draw(48), 190 + draw(75)),
+    field: site('field', 'Crop field', 630 + draw(55), 125 + draw(56)),
+    shop: site('shop', 'Trading post', 450 + draw(92), 350 + draw(38)),
+    fork: site('fork', 'Crossroads', 325 + draw(75), 232 + draw(30)),
+  };
+  const resident = { id: 'resident:0', name, home: 'home', occupation: 'Farmer' };
+  const roads = ['home', 'field', 'shop'].map((id) => [id, 'fork']);
+  const plan = { seed, generation: 2, sites, roads, resident };
+  return { ...plan, ...community(plan) };
+}
+
+// At a shared instant complete journeys before starting new ones.
+const phase = { arrive: 0, finish: 1, depart: 2, plan: 2 };
+export function compare(a, b) {
+  return (
+    a.at - b.at ||
+    phase[a.type] - phase[b.type] ||
+    (a.subject < b.subject ? -1 : a.subject > b.subject ? 1 : a.seq - b.seq)
+  );
+}
+
+export const historyLimit = 100;
+
+// The current walking network is a tree. Search only traversable links, never containment.
+const graphs = new WeakMap();
+export function route(plan, from, to, closed = [], mode = 'walk') {
+  if (mode !== 'walk' || closed.includes(to)) return null;
+  let graph = graphs.get(plan);
+  if (!graph) {
+    graph = new Map();
+    for (const [a, b] of [...plan.streets, ...plan.links]) {
+      for (const [u, v] of [
+        [a, b],
+        [b, a],
+      ]) {
+        if (!graph.has(u)) graph.set(u, []);
+        graph.get(u).push(v);
+      }
+    }
+    graphs.set(plan, graph);
+  }
+  if (!graph.has(from) || !graph.has(to)) return null;
+  const parents = new Map([[from, null]]);
+  for (const id of parents.keys()) {
+    if (id === to) break;
+    for (const next of graph.get(id)) {
+      if (!parents.has(next) && !closed.includes(next)) parents.set(next, id);
+    }
+  }
+  if (!parents.has(to)) return null;
+  const nodes = [];
+  for (let id = to; id; id = parents.get(id)) nodes.unshift(id);
+  return path(plan, nodes);
+}
+
+export function path(plan, nodes) {
+  let length = 0;
+  const legs = nodes.slice(1).map((id, i) => {
+    const a = plan.records[nodes[i]],
+      b = plan.records[id];
+    const metres = Math.hypot(b.x - a.x, b.y - a.y);
+    length += metres;
+    return { a, b, metres };
+  });
+  return { nodes, legs, length };
+}

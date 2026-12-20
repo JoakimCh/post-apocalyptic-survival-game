@@ -81,6 +81,7 @@
         />
       </div>
       <div id="results"></div>
+      <details id="community" hidden open><summary>Residents now</summary><div id="roster"></div></details>
       <article id="inspect"></article>
       <div class="line">
         <h3>Event log</h3>
@@ -88,8 +89,13 @@
           <option value="">All events</option>
           <option value="depart">Departures</option>
           <option value="arrive">Arrivals</option>
+          <option value="begin">Started tasks</option>
+          <option value="finish">Outcomes</option>
+          <option value="interrupt">Interruptions</option>
+          <option value="failed">Failed attempts</option>
         </select>
       </div>
+      <select id="byPerson" aria-label="Filter by resident" hidden></select>
       <div id="log"></div>
     </aside>
   </main>

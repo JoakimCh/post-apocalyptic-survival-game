@@ -24,7 +24,7 @@ test('module worker and in-process client deliver identical committed traces', a
   const run = session((m) => trace.push(m));
   let view;
   for (const command of [
-    { type: 'create', seed: 42 },
+    { type: 'create', fixture: 'walk', seed: 42 },
     { type: 'step' },
     { type: 'advance', until: start + 200 },
     { type: 'step' },
@@ -51,7 +51,7 @@ test('long advances yield to pause, resubscribe and resume without skipping even
   const run = session((m) => {
     view = update(view, m);
   });
-  run({ type: 'create', seed: 42, revision: 0 });
+  run({ type: 'create', fixture: 'walk', seed: 42, revision: 0 });
   const until = start + day * 2;
   run({ type: 'advance', until, revision: 1 });
   assert.equal(view.target, until);

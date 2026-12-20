@@ -1,5 +1,5 @@
 import { restore } from '../core/archive.js';
-import { advance, createWorld, day, historyLimit, step } from '../core/world.js';
+import { advance, createWalk, interrupt, createWorld, day, historyLimit, step } from '../core/world.js';
 
 // A revision belongs to the session, even when a new seed replaces the world.
 export function session(send) {
@@ -14,7 +14,16 @@ export function session(send) {
   function snapshot(flags = {}) {
     send(structuredClone({ type: 'snapshot', revision, world, target, ...flags }));
   }
+  function resources() {
+    const { reservations, water, payroll, tap } = world;
+    return { reservations, water, payroll, tap };
+  }
   function commit(action) {
+    const cursor = world.cursor;
+    // A visit also changes the recipient without rescheduling their own activity.
+    const versions = new Map(
+      Object.entries(world.people).map(([id, p]) => [id, [p.version, p.visitAt]]),
+    );
     const seq = world.history.at(-1)?.seq ?? -1;
     action();
     const { time, trip, location, queue } = world;
@@ -26,19 +35,30 @@ export function session(send) {
         trip,
         location,
         next: queue[0],
-        events: world.history.filter((e) => e.seq > seq),
+        ...resources(),
+        changes: Object.fromEntries(
+          Object.entries(world.people).filter(([id, p]) => {
+            const [version, visitAt] = versions.get(id);
+            return version !== p.version || visitAt !== p.visitAt;
+          }),
+        ),
+        events: world.history.filter((e) => (cursor === undefined ? e.seq > seq : e.cursor > cursor)),
         target,
       }),
     );
   }
   function chunk() {
     commit(() => {
-      advance(world, Math.min(world.time + day, target));
+      const end = Math.min(world.time + day, target);
+      // Bound event work even on busy days. Never skip same-second events at the target.
+      for (let i = 0; i < 128 && world.queue[0]?.at <= end; i++) step(world);
+      if (world.queue[0]?.at <= end) return;
+      advance(world, end);
       if (world.time === target) target = null;
     });
     if (target !== null) timer = setTimeout(chunk, 0);
   }
-  return ({ type, seed, until, archive, checkpoint, revision: expected }) => {
+  return ({ type, seed, fixture, subject, until, archive, checkpoint, revision: expected }) => {
     try {
       if (type === 'subscribe') return snapshot();
       if (type === 'pause') {
@@ -47,13 +67,15 @@ export function session(send) {
       }
       if (expected !== revision) throw Error('Stale revision');
       if (type === 'create' || type === 'restore') {
-        const fresh = type === 'create' ? createWorld(seed) : restore(archive);
+        const fresh =
+          type === 'create' ? (fixture === 'walk' ? createWalk(seed) : createWorld(seed)) : restore(archive);
         stop();
         world = fresh;
         revision++;
         return snapshot({ restored: type === 'restore' });
       }
       if (!world || target !== null) throw Error('World unavailable or busy');
+      if (type === 'interrupt') return commit(() => interrupt(world, subject));
       if (type === 'step') return commit(() => step(world));
       if (type !== 'advance') throw Error('Unknown command');
       if (!Number.isSafeInteger(until) || until < world.time || until > Number.MAX_SAFE_INTEGER - 2 * day)
@@ -70,8 +92,23 @@ export function update(view, message) {
   if (message.revision < (view?.revision ?? 0)) return view;
   const { revision, target } = message;
   if (message.type === 'snapshot') {
-    const { plan, people, time, trip, location, queue, history } = message.world;
-    return { revision, target, plan, people, time, trip, location, next: queue[0], history };
+    const { plan, people, time, trip, location, queue, history, reservations, water, payroll, tap } =
+      message.world;
+    return {
+      revision,
+      target,
+      plan,
+      people,
+      reservations,
+      water,
+      payroll,
+      tap,
+      time,
+      trip,
+      location,
+      next: queue[0],
+      history,
+    };
   }
   if (message.type !== 'delta' || revision !== view?.revision + 1) return null;
   const { time, trip, location, next, events } = message;
@@ -79,7 +116,11 @@ export function update(view, message) {
     revision,
     target,
     plan: view.plan,
-    people: view.people,
+    people: { ...view.people, ...message.changes },
+    reservations: message.reservations,
+    water: message.water,
+    payroll: message.payroll,
+    tap: message.tap,
     time,
     trip,
     location,

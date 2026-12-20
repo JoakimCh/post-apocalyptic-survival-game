@@ -1,0 +1,193 @@
+import { day, pace, route } from './geography.js';
+
+const hour = 3600;
+const clamp = (n) => Math.max(0, Math.min(100, n));
+export const durations = {
+  Eat: 900,
+  Drink: 120,
+  Refill: 600,
+  Shift: 2 * hour,
+  Care: 5400,
+  Visit: 1800,
+  Sleep: 7 * hour,
+  Clean: 1200,
+  Rest: 1800,
+  Wait: 900,
+  Interrupted: hour,
+};
+
+// Integrate on fixed clock boundaries. Reading a profile or stopping between events costs no ticks.
+export function needs(p, time) {
+  const ticks = Math.floor(time / 900) - Math.floor(p.updated / 900);
+  return {
+    hunger: clamp(p.hunger + ticks),
+    thirst: clamp(p.thirst + 2 * ticks),
+    fatigue: clamp(p.fatigue + ticks * (p.activity?.kind === 'Sleep' ? -4 : 1)),
+  };
+}
+
+export function prepare(plan, people, time) {
+  const services = Object.values(plan.records).filter((r) => r.kind === 'service');
+  const tap = services.find((r) => r.name === 'Water tap').id;
+  const diner = services.find((r) => r.name === 'Meal counter').id;
+  const jobs = [diner, diner, services.find((r) => r.name === 'Care desk').id];
+  for (const [i, [id, p]] of Object.entries(people).entries()) {
+    const { home, bed } = plan.records[id];
+    const job = i === 0 ? 'field' : jobs[(i - 1) % jobs.length];
+    Object.assign(p, {
+      workplace: job.split('/')[0],
+      job,
+      location: i === 0 ? home : bed,
+      trip: null,
+      activity: null,
+      version: 0,
+      updated: time,
+      water: 2,
+      drinks: 0,
+      food: 12,
+      shifts: 0,
+      earned: 0,
+      worked: 0,
+      cleaned: -1,
+      helped: false,
+      visitAt: null,
+      interruptions: 0,
+      lastInterruption: null,
+    });
+  }
+  return { tap, water: 80, payroll: 300, reservations: {} };
+}
+
+export function slotFor(kind, to) {
+  return ['Shift', 'Sleep', 'Eat', 'Refill', 'Care', 'Visit'].includes(kind) ? to : null;
+}
+
+// Goals are reconsidered after each task. A founding request is a commitment until met.
+export function goals(w, id) {
+  const p = w.people[id],
+    { home, bed } = w.plan.records[id];
+  const now = w.time % day,
+    today = Math.floor(w.time / day);
+  const options = [];
+  const add = (kind, to, score, reason) => options.push({ kind, to, score, reason });
+  const request = p.memories[0];
+  const sibling = p.siblings[0];
+  const other = w.people[sibling];
+  // Once the visitor has arrived, stay together until the visit ends or is interrupted.
+  if (other && w.reservations[home + '/door/front'] === sibling) {
+    add('Wait', home + '/door/front', 200, 'With sibling');
+  }
+  const stove = home + '/door/front/stove';
+  const urgent = request?.request === 'urgent';
+  if (request && !p.helped && now < 21 * hour) {
+    const before = request.choice !== 'Go to work';
+    if (before || now >= 15 * hour || p.worked >= 3)
+      add(
+        urgent ? 'Care' : 'Visit',
+        w.plan.records[sibling].home + '/door/front',
+        urgent ? 150 : 90,
+        request.reason,
+      );
+  }
+  if (p.thirst >= 60 && p.water) add('Drink', p.location, p.thirst + 50, 'Thirsty · use carried water');
+  if ((p.thirst >= 50 && !p.water) || (p.water === 0 && now < 20 * hour))
+    add('Refill', w.tap, p.thirst + 40, 'Flask empty · collect water');
+  if (p.hunger >= 48) add('Eat', stove, p.hunger + 35, 'Hungry · cook a ration');
+  if (now >= 21 * hour || now < 5 * hour || p.fatigue >= 90) add('Sleep', bed, 130, 'Rest in assigned bed');
+  // A requested visit needs both people at home. The recipient can still eat and drink.
+  const expecting =
+    other?.memories[0] &&
+    !other.helped &&
+    now >= 7 * hour &&
+    (other.memories[0].choice === 'Go to work' ? now >= 15 * hour : now < 11 * hour);
+  if (expecting && now < 21 * hour) add('Wait', home + '/door/front', 85, 'Waiting for sibling');
+  if (now >= 7 * hour && now <= 16 * hour && p.worked < 3)
+    add('Shift', p.job, p.funds < 10 ? 80 : 70, 'Paid work · two hours for 4');
+  if (p.cleaned !== today && now >= 6 * hour && now < 21 * hour)
+    add('Clean', home + '/door/front', 40, 'Household chores');
+  add('Rest', home + '/door/front', 10, 'Free time at home');
+  add('Wait', p.location, 0, 'Wait for access');
+  return options.sort((a, b) => b.score - a.score);
+}
+
+export function unavailable(w, id, { kind, to }, at) {
+  const p = w.people[id];
+  const holder = w.reservations[slotFor(kind, to)];
+  if (holder && holder !== id) return 'In use by ' + w.plan.records[holder].name;
+  if (kind === 'Shift') {
+    if (at % day < 7 * hour || at % day > 16 * hour) return 'Outside shift hours';
+    const promised = Object.values(w.reservations).filter(
+      (worker) => worker !== id && w.people[worker].activity.kind === 'Shift',
+    ).length;
+    if (w.payroll < 4 * (promised + 1)) return 'Payroll committed';
+    if (p.thirst >= 95 || p.hunger >= 95) return 'Too hungry or thirsty to work';
+  }
+  if (kind === 'Eat' && !p.food) return 'Out of food';
+  if (kind === 'Drink' && !p.water) return 'Flask empty';
+  if (kind === 'Refill' && !w.water) return 'Water store empty';
+  if (kind === 'Visit' || kind === 'Care') {
+    const sibling = p.siblings[0];
+    if (w.people[sibling].location?.split('/')[0] !== w.plan.records[sibling].home) return 'Sibling away';
+  }
+}
+
+export function choose(w, id) {
+  const rejected = [];
+  for (const option of goals(w, id)) {
+    const walk = route(w.plan, w.people[id].location, option.to, w.closed);
+    const failure = walk ? unavailable(w, id, option, w.time + Math.ceil(walk.length / pace)) : 'No access';
+    if (!failure) return { option, walk, rejected };
+    rejected.push(option.kind + ' · ' + failure);
+  }
+  throw Error('No reachable waiting point');
+}
+
+// Recheck the transaction at completion, including the other participant's presence.
+export function settle(w, id) {
+  const p = w.people[id],
+    task = p.activity;
+  const failure = task.kind === 'Shift' ? null : unavailable(w, id, task, w.time - task.duration);
+  if (failure) return failure;
+  switch (task.kind) {
+    case 'Shift':
+      w.payroll -= 4;
+      p.funds += 4;
+      p.earned += 4;
+      p.worked++;
+      p.shifts++;
+      p.fatigue = clamp(p.fatigue + 6);
+      return 'Earned 4';
+    case 'Refill': {
+      const amount = Math.min(3 - p.water, w.water);
+      w.water -= amount;
+      p.water += amount;
+      return 'Collected ' + amount + ' water';
+    }
+    case 'Drink':
+      p.water--;
+      p.drinks++;
+      p.thirst = clamp(p.thirst - 55);
+      return 'Drank 1 water';
+    case 'Eat':
+      p.food--;
+      p.hunger = clamp(p.hunger - 45);
+      return 'Ate 1 ration';
+    case 'Visit':
+    case 'Care': {
+      const other = w.people[p.siblings[0]];
+      if (task.kind === 'Care') other.health = clamp(other.health + 10);
+      other.morale = clamp(other.morale + 8);
+      p.morale = clamp(p.morale + 5);
+      p.helped = true;
+      p.visitAt = other.visitAt = w.time;
+      return task.kind === 'Care' ? 'Gave care' : 'Visited sibling';
+    }
+    case 'Clean':
+      p.cleaned = Math.floor(w.time / day);
+      break;
+    case 'Rest':
+      p.fatigue = clamp(p.fatigue - 3);
+      break;
+  }
+  return 'Completed ' + task.kind;
+}

@@ -15,7 +15,7 @@ try {
     await click('#saves');
     await page.waitForSelector('#library[open]');
   };
-  await page.goto(process.argv[2] ?? 'http://127.0.0.1:8123/world-simulator/');
+  await page.goto((process.argv[2] ?? 'http://127.0.0.1:8123/world-simulator/') + '?walk');
   await wait('07:00:00');
   await page.fill('#target', '07:03');
   await click('#until button');

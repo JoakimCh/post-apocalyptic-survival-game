@@ -85,7 +85,13 @@ export function map(select) {
   function draw() {
     if (!view || svg.style.visibility === 'hidden') return;
     const p = position(view);
-    if (following) ({ x, y } = p);
+    const actor = view.people[selected]?.version ? selected : plan.resident.id;
+    const tracked = position(view, actor);
+    if (following) ({ x, y } = tracked);
+    for (const marker of $('neighbors').children) {
+      const q = position(view, marker.dataset.id);
+      marker.setAttribute('transform', 'translate(' + q.x + ' ' + q.y + ')');
+    }
     const { width: w, height: h } = svg.getBoundingClientRect();
     scale = Math.min(w / 810, h / 520) * zoom;
     if (!scale) return;
@@ -94,7 +100,12 @@ export function map(select) {
     $('person').setAttribute('transform', `translate(${p.x} ${p.y}) scale(${factor})`);
     const { sites, resident } = plan;
     const focus = plan.records[selected];
-    const anchor = focus && selected !== resident.id ? siteOf(plan.records, focus) : null;
+    const anchor =
+      focus && selected !== resident.id
+        ? focus.kind === 'resident'
+          ? tracked
+          : siteOf(plan.records, focus)
+        : null;
     $('focusSite').setAttribute('r', anchor ? 16 : 0);
     if (anchor) {
       $('focusSite').setAttribute('cx', anchor.x);
@@ -103,7 +114,7 @@ export function map(select) {
     const showPeople = $('people').checked;
     $('neighbors').style.display = $('person').style.display = showPeople ? '' : 'none';
     const labels = [...Object.values(sites), plan.records.town];
-    if (showPeople) labels.push({ ...resident, ...p });
+    if (showPeople) labels.push({ ...tracked, id: actor, name: plan.records[actor].name });
     if (scale >= 3.5 && $('labels').checked)
       labels.push(...outdoor(plan.records).filter((a) => a.parent === 'town' && a.kind !== 'junction'));
     $('names').innerHTML = !$('labels').checked
@@ -111,7 +122,7 @@ export function map(select) {
       : labels
           .map((a) => {
             const offset =
-              a.id === resident.id
+              a.id === actor
                 ? -32 * factor
                 : a.id === 'town'
                   ? -66
@@ -124,17 +135,15 @@ export function map(select) {
                         : 32;
             const width = a.name.length * 8 + 20;
             return `<g data-id="${a.id}" transform="translate(${a.x} ${a.y + offset}) scale(${factor})">
-        <rect x="${-width / 2}" y="-14" width="${width}" height="28" rx="6" fill="${a.id === resident.id ? '#ae4219' : '#223d35'}"/>
+        <rect x="${-width / 2}" y="-14" width="${width}" height="28" rx="6" fill="${a.id === actor ? '#ae4219' : '#223d35'}"/>
         <text y="5" text-anchor="middle" font-size="14" font-weight="600" fill="white">${a.name}</text></g>`;
           })
           .join('');
-    const from = sites[view.trip?.from],
-      to = sites[view.trip?.to];
+    const trip = view.people[actor].trip ?? view.trip;
+    const points = trip && (trip.nodes ?? [trip.from, 'fork', trip.to]).map((id) => plan.records[id]);
     $('route').setAttribute(
       'd',
-      view.trip && $('paths').checked
-        ? `M${from.x} ${from.y} L${sites.fork.x} ${sites.fork.y} L${to.x} ${to.y}`
-        : '',
+      points && $('paths').checked ? 'M' + points.map((r) => r.x + ' ' + r.y).join(' L') : '',
     );
     const metres = [500, 200, 100, 50, 20, 10, 5].find((n) => n * scale <= 110) ?? 5;
     $('scale').style.width = metres * scale + 'px';
