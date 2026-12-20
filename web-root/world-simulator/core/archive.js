@@ -21,13 +21,16 @@ function matches(expected, actual) {
 
 export function restore(archive) {
   if (archive?.format !== format) throw Error('Choose a Mosaic simulator save.');
-  if (archive.version !== version || archive.generation !== 1)
+  if (archive.version !== version || ![1, 2].includes(archive.generation))
     throw Error('Unsupported save or generator version.');
   const { seed, revision, state } = archive;
   if (!Number.isSafeInteger(revision) || revision < 1 || !Number.isSafeInteger(state?.time) || state.time < start)
     throw Error('Invalid revision or simulation time.');
   // A new world and its first departure have the same timestamp.
   const world = state.seq === 1 ? createWorld(seed) : replayWindow(seed, state.time);
-  if (!matches(checkpoint(world, revision), archive)) throw Error('Save does not match its seeded journey.');
+  // Generation 2 adds static geography without changing any generation 1 journey.
+  const expected = checkpoint(world, revision);
+  expected.generation = archive.generation;
+  if (!matches(expected, archive)) throw Error('Save does not match its seeded journey.');
   return world;
 }

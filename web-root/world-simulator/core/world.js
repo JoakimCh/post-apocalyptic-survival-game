@@ -1,3 +1,4 @@
+import { community } from '../blueprint/community.js';
 // Metres east and south of the local origin, seconds since day one midnight.
 export const day = 86400;
 export const start = 7 * 3600;
@@ -24,7 +25,8 @@ export function blueprint(seed) {
   };
   const resident = { id: 'resident:0', name, home: 'home', occupation: 'Farmer' };
   const roads = ['home', 'field', 'shop'].map((id) => [id, 'fork']);
-  return { seed, generation: 1, sites, roads, resident };
+  const plan = { seed, generation: 2, sites, roads, resident };
+  return { ...plan, ...community(plan) };
 }
 
 export function route({ sites, roads }, from, to) {

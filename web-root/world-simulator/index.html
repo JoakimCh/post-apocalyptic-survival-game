@@ -56,6 +56,8 @@
   <main>
     <section id="map">
       <svg id="atlas" tabindex="0" aria-label="World map. Arrow keys pan, plus and minus zoom, zero resets."></svg>
+      <label id="population"><input type="checkbox" id="people" checked /> People <b id="count"></b></label>
+      <div id="picker" hidden aria-label="Choose a map target"></div>
       <div id="tools">
         <button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button
         ><button id="fit" aria-label="Fit map">⌖</button>
@@ -67,7 +69,17 @@
       <span id="scale"></span>
     </section>
     <aside>
-      <input type="search" id="search" placeholder="Find a person or place" aria-label="Find a person or place" />
+      <div class="lookup">
+        <select id="kind" aria-label="Filter by type">
+          <option value="">All types</option>
+        </select>
+        <input
+          type="search"
+          id="search"
+          placeholder="Find a person or place"
+          aria-label="Find a person or place"
+        />
+      </div>
       <div id="results"></div>
       <article id="inspect"></article>
       <div class="line">

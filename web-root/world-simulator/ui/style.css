@@ -368,3 +368,104 @@ time {
 #slots {
   margin-top: 12px;
 }
+.lookup {
+  display: flex;
+  gap: 6px;
+}
+#search {
+  min-width: 0;
+}
+#kind {
+  width: 104px;
+  padding: 6px;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+#results {
+  max-height: 220px;
+  overflow: auto;
+}
+#results button,
+.related button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  font-size: 13px;
+  border: 0;
+  border-bottom: 1px solid #dedfd6;
+  background: transparent;
+  text-align: left;
+  padding: 9px 0;
+}
+#results button span,
+.related button span {
+  font-weight: 400;
+  font-size: 11px;
+  color: #536a60;
+  text-align: right;
+}
+.related button:hover,
+#results button:hover {
+  color: #166957;
+  background: #e5efe6;
+}
+.related h3 {
+  margin: 14px 0 5px;
+}
+.floor {
+  width: 100%;
+  background: #eeeade;
+  border-radius: 8px;
+  margin-top: 16px;
+  display: block;
+}
+.floor [data-id]:hover rect {
+  fill: #b04a1d;
+}
+#inspect h2 {
+  overflow-wrap: anywhere;
+}
+#inspect dd {
+  overflow-wrap: anywhere;
+}
+#picker {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  border-radius: 9px;
+  padding: 12px;
+  background: #fffef7;
+  box-shadow: 0 3px 14px #25382e42;
+}
+#picker button {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+#population {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #fffef7ed;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px #34392a22;
+  padding: 9px;
+  font-size: 13px;
+}
+#population b {
+  color: #166957;
+}
+#inspect details {
+  margin-top: 12px;
+  font-size: 12px;
+  color: #526760;
+  overflow-wrap: anywhere;
+}
+#inspect summary {
+  cursor: pointer;
+}

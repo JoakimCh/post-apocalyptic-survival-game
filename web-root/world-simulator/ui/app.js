@@ -1,6 +1,8 @@
 import { day, position } from '../core/world.js';
 import { update } from '../runtime/session.js';
 import { library } from './library.js';
+import { siteOf } from '../blueprint/community.js';
+import { placePanel, results } from './places.js';
 import { map } from './map.js';
 
 const $ = (id) => document.getElementById(id);
@@ -40,8 +42,13 @@ function send(type, data = {}) {
 function select(id, center = false) {
   if (id) {
     selected = id;
+    $('picker').hidden = true;
     atlas.follow(false);
-    if (center) atlas.center(view.plan.sites[id] ?? position(view));
+    const { records, resident } = view.plan;
+    if (records[id].kind === 'resident') $('people').checked = true;
+    if (center) atlas.center(id === resident.id ? position(view) : siteOf(records, records[id]));
+    atlas.focus(id);
+    $('kind').value = '';
     $('search').value = '';
     $('results').replaceChildren();
   }
@@ -51,47 +58,50 @@ function select(id, center = false) {
 function inspect() {
   const { plan, time, location, trip, next } = view;
   const { sites, resident } = plan;
-  const site = sites[selected];
-  const p = site ?? position(view);
-  const rows = site
-    ? {
-        Occupant: location === selected ? resident.name : 'None',
-        Connections: plan.roads
-          .filter((edge) => edge.includes(selected))
-          .map((edge) => sites[edge.find((id) => id !== selected)].name)
-          .join(', '),
-      }
-    : {
-        Activity: trip ? 'Walking' : 'At ' + sites[location].name,
-        Home: sites[resident.home].name,
-        ...(trip
-          ? {
-              Destination: sites[trip.to].name,
-              Arrival: clock(trip.eta),
-              'Walking speed': trip.speed + ' m/s',
-              Remaining: Math.ceil(trip.length - (time - trip.start) * trip.speed) + ' m',
-            }
-          : { 'Next departure': clock(next.at) }),
-      };
-  rows.Position = Math.round(p.x) + ' m E · ' + Math.round(p.y) + ' m S';
   const panel = $('inspect');
+  if (selected !== resident.id) {
+    if (panel.dataset.id !== selected) {
+      panel.dataset.id = selected;
+      panel.innerHTML = placePanel(plan, selected);
+      $('follow').onclick = () => select(resident.id, true);
+    }
+    const site = siteOf(plan.records, plan.records[selected]);
+    const present = Object.values(plan.records).filter(
+      (person) => person.kind === 'resident' && (person.id === resident.id ? location : person.home) === site.id,
+    );
+    $('present').textContent = present.map((person) => person.name).join(', ') || 'Nobody';
+    return;
+  }
+  const p = position(view);
+  const rows = {
+    Activity: trip ? 'Walking' : 'At ' + sites[location].name,
+    Home: sites[resident.home].name,
+    ...(trip
+      ? {
+          Destination: sites[trip.to].name,
+          Arrival: clock(trip.eta),
+          'Walking speed': trip.speed + ' m/s',
+          Remaining: Math.ceil(trip.length - (time - trip.start) * trip.speed) + ' m',
+        }
+      : { 'Next departure': clock(next.at) }),
+  };
+  rows.Position = Math.round(p.x) + ' m E · ' + Math.round(p.y) + ' m S';
+
   if (panel.dataset.id !== selected) {
     panel.dataset.id = selected;
-    panel.innerHTML = `<small>${site ? 'Place' : resident.occupation}</small>
-      <div class="line"><h2>${(site ?? resident).name}</h2><button id="follow"></button></div>
+    panel.innerHTML = `<small>${resident.occupation}</small>
+      <div class="line"><h2>${resident.name}</h2><button id="follow"></button></div>
       <progress></progress><dl></dl>`;
     $('follow').onclick = () => {
-      if (site) select(resident.id, true);
-      else {
-        atlas.follow(!atlas.following);
-        inspect();
-      }
+      $('people').checked = true;
+      atlas.follow(!atlas.following);
+      inspect();
     };
   }
-  $('follow').textContent = site ? 'Farmer' : atlas.following ? 'Following' : 'Follow';
+  $('follow').textContent = atlas.following ? 'Following' : 'Follow';
   $('follow').classList.toggle('active', atlas.following);
   const bar = panel.querySelector('progress');
-  bar.hidden = !!site || !trip;
+  bar.hidden = !trip;
   if (trip) bar.value = (time - trip.start) / (trip.eta - trip.start);
   panel.querySelector('dl').innerHTML = Object.entries(rows)
     .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
@@ -132,7 +142,15 @@ worker.onmessage = ({ data }) => {
   if (!next) return send('subscribe');
   const changed = !view || view.plan.seed !== next.plan.seed;
   view = next;
-  if (changed) {
+  if (changed || data.restored) {
+    $('kind').innerHTML =
+      '<option value="">All types</option>' +
+      [...new Set(Object.values(view.plan.records).map((p) => p.kind))]
+        .sort()
+        .map((k) => `<option value="${k}">${k}</option>`)
+        .join('');
+    $('results').replaceChildren();
+    $('search').value = '';
     selected = view.plan.resident.id;
     delete $('inspect').dataset.id;
   }
@@ -141,6 +159,7 @@ worker.onmessage = ({ data }) => {
   lastProgress = view.target === null ? -Infinity : performance.now();
   $('clock').textContent = date(view.time);
   atlas.render(view);
+  if (changed) atlas.focus(selected);
   inspect();
   controls();
   if (data.type === 'snapshot' || data.events.length) log();
@@ -165,18 +184,12 @@ worker.onmessage = ({ data }) => {
 };
 worker.onerror = () => ($('status').textContent = 'Worker failed to load');
 $('filter').onchange = log;
-$('search').oninput = () => {
-  const query = $('search').value.trim().toLowerCase();
-  $('results').innerHTML = query
-    ? [view.plan.resident, ...Object.values(view.plan.sites)]
-        .filter((a) => [a.name, a.id, a.occupation].join(' ').toLowerCase().includes(query))
-        .map((a) => `<button data-id="${a.id}">${a.name}</button>`)
-        .join('') || 'No matches'
-    : '';
+$('search').oninput = $('kind').onchange = () => {
+  if (view) results(view.plan);
 };
-for (const id of ['results', 'log'])
+for (const id of ['results', 'log', 'inspect'])
   $(id).onclick = (e) => {
-    const key = e.target.closest('button')?.dataset.id;
+    const key = e.target.closest('button[data-id],g[data-id]')?.dataset.id;
     if (key) select(key, true);
   };
 $('create').onsubmit = (e) => {
@@ -184,6 +197,8 @@ $('create').onsubmit = (e) => {
   if (pending && !playing) return;
   playing = false;
   selected = view?.plan.resident.id;
+  $('kind').value = '';
+  if (view) atlas.focus(selected);
   $('search').value = '';
   $('results').replaceChildren();
   if (view) $('fit').click();

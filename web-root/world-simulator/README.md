@@ -10,6 +10,14 @@ Serve the repository with `python3 -m http.server 8123 --directory web-root` and
 
 The schedule repeats daily. One simulation second is the smallest clock unit. Equal-time arrivals precede departures, then subject ID and insertion sequence break ties. Positions use metres along straight road segments. The farmer walks at 1.25 m/s to work and the shop. Each return home uses a seeded choice of 1.1, 1.25 or 1.4 m/s to exercise replay of future draws. The trees and river are decorative. The inspector shows the last 100 events. Decisions, disruptions and trade remain planned.
 
+## Explore the community
+
+Seed 42 puts **Copper Crossing** north of the crossroads. Select the town name for its Main Street directory. Use the type filter to list residents, buildings, services or objects. Search by name or exact ID. Select **Meal counter** to see the diner, then choose **Supply crate** on the ground floor. The floor diagram puts the street entrance at the bottom. The list below it also works by keyboard.
+
+Toggle **People** to see the difference between occupants and buildings. If a tap hits more than one target, choose one from the popup. At the homestead compare **Lives here** with **Here now** before and after the farmer sets out. The orange marker follows the farmer. The other residents stay at home until S06.
+
+Each seed has one town of eight or ten lots, an outlying farm household, a plot and a roadside trading post. The [community generator](blueprint/community.js) links the street network to entrances, two rooms per building and individual objects. It checks graph connectivity and unique bed assignments. This tests logical access only. Service points are unstaffed and containers have no inventory yet.
+
 ## Save and replay a journey
 
 1. Start seed 42. Set **Run until** to 07:03, then open **Saved worlds**. Opening the dialog pauses at a committed point, including during a long advance.
@@ -19,7 +27,7 @@ The schedule repeats daily. One simulation second is the smallest clock unit. Eq
 
 Saves are manual. Save before generating, opening another moment or leaving the page. Browser data can be cleared, so export important runs. These files are separate from WebGPU world archives. Camera, playback speed and pending fast-forward targets stay outside the archive.
 
-**Format 1.** The archive carries the generator version, seed, source revision, time, location, trip, event queue, ordering counter, return-speed draw count and recent history. The worker keeps its own revision sequence across restores. Validation checks the saved state against a bounded replay of the current daily itinerary, including the distinction between 07:00 before and after departure. This shortcut relies on each day starting at home with three trips and one return-speed draw. Version the format and replace that assumption when residents can change plans. See the [archive tests](../../tests/world-simulator/archive.test.js) and [browser scenario](../../tests/world-simulator/saves-browser.mjs).
+**Format 1.** Generation 2 adds the community to generation 1 saves on load. The original file stays intact. The archive carries the generator version, seed, source revision, time, location, trip, event queue, ordering counter, return-speed draw count and recent history. The worker keeps its own revision sequence across restores. Validation checks the saved state against a bounded replay of the current daily itinerary, including the distinction between 07:00 before and after departure. This shortcut relies on each day starting at home with three trips and one return-speed draw. Version the format and replace that assumption when residents can change plans. See the [archive tests](../../tests/world-simulator/archive.test.js) and [browser scenario](../../tests/world-simulator/saves-browser.mjs).
 
 ## The first experiment
 

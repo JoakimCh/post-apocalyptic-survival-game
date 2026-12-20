@@ -35,7 +35,7 @@ The latest explicit request comes first. On “Continue”, use the work item be
 
 ## Handoff
 
-**M016 takes priority.** Read the [simulator vision](../web-root/world-simulator/VISION.md) and [plan](../web-root/world-simulator/README.md), then open the [simulator checklist](../web-root/world-simulator/CHECKLIST.md) for done, active and next work. The [first journey](work-log/2026-12-20-12-29.md) runs in the standalone page. [Mid-trip saves and replay](work-log/2026-12-20-12-45.md) are verified for that journey. Next is S05 for generated communities and searchable sites. Counts above cover the WebGPU roadmap separately.
+**M016 takes priority.** Read the [simulator vision](../web-root/world-simulator/VISION.md) and [plan](../web-root/world-simulator/README.md), then open the [simulator checklist](../web-root/world-simulator/CHECKLIST.md) for done, active and next work. The [first journey](work-log/2026-12-20-12-29.md) runs in the standalone page. [Mid-trip saves and replay](work-log/2026-12-20-12-45.md) are verified for that journey. [Generated communities and searchable sites](work-log/2026-12-20-13-02.md) are verified for the first small town and outlying farm. Next is S06 for residents and interrupted routines. Counts above cover the WebGPU roadmap separately.
 
 M012 pauses at 1.3.8 after [library cards](work-log/2026-12-13-20-00.md). At integration compare the Classic five-state layout with the simulator blueprint before scaling railways, then check shared history at 1.3.9. Keep 1.1.3 for resident integration and M010 for device checks.
 

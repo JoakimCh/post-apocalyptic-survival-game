@@ -4,7 +4,7 @@
 
 **Current milestone** — M016, standalone simulator and test page. [First observable journey](../../docs/work-log/2026-12-20-12-29.md) verified in Node and Chromium.
 
-**In progress** — None at handoff. **Next** — S05. Generate a settlement and an isolated household. Connect their sites to a searchable registry and check reachable beds and services. Keep the [format 1 assumptions](README.md#save-and-replay-a-journey) in mind when changing the blueprint.
+**In progress** — None at handoff. **Next** — S06. Give the generated households persistent personal state. Start with one resident choosing between care and work. Revisit [archive validation](README.md#save-and-replay-a-journey) before changing schedules.
 
 ## How to continue
 
@@ -25,7 +25,7 @@ Read the [vision](VISION.md) for creative intent, then the [plan](README.md) for
 
 ## One working community
 
-- [ ] ⬜ **S05** Generate towns, isolated households and interactive sites. Validate beds, entrances, room links and reachable services. Index every ruin, wreck, plot, building, container and object. Compare the searchable registry with map selections across layers and overlapping targets.
+- [x] ✅ **S05** [Evidence](../../docs/work-log/2026-12-20-13-02.md) · Generate towns, isolated households and interactive sites. Validate beds, entrances, room links and reachable services. Index every ruin, wreck, plot, building, container and object. Compare the searchable registry with map selections across layers and overlapping targets.
 - [ ] ⬜ **S06** Give residents families, body stats, feelings, traits, skills, memories, funds and possessions. Inspect a day of chores, paid work, meals, visits and sleep. Interrupt care or a shift, release reservations and resume only feasible work.
 - [ ] ⬜ **S07** Show the reasons behind each decision, candidates, weights, odds and draw. Tune named chances and save changes. Verify impossible, certain, seeded and forced outcomes. Panning or selecting must consume no draws.
 - [ ] ⬜ **S08** Implement the farmer, shopkeeper and cook chain. Chart labor, water, harvest, storage, spoilage, wages, stock, demand and prices. Compare a week of ordinary workdays with the same week interrupted by blocked access. Reconcile goods and funds after each.

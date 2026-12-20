@@ -1,23 +1,20 @@
 import { position } from '../core/world.js';
 
+import { outdoor, symbol } from './places.js';
+import { siteOf } from '../blueprint/community.js';
+
 const $ = (id) => document.getElementById(id);
 const svg = $('atlas');
 const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('');
-const house = (x, y, color) => `<g transform="translate(${x} ${y})">
-  <rect x="-22" y="-15" width="53" height="38" fill="#635038" opacity=".25"/>
-  <path fill="${color}" stroke="#594e3a" stroke-width="2" d="M-26 -17h52v34h-52z"/>
-  <path d="M-26 0h52v17h-52z" fill="#382c22" opacity=".29"/>
-  <path d="M-26 0h52" stroke="#fff0bf" stroke-width="2"/>
-  <rect x="12" y="-10" width="6" height="7" fill="#544c3c"/></g>`;
-
 function terrain(plan) {
-  const { sites, roads } = plan;
+  const { records: sites, streets: roads } = plan;
   let state = plan.seed;
   const rand = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const anchors = outdoor(sites);
   const trees = repeat(85, () => {
     const x = rand() * 1500 - 350,
       y = rand() * 1100 - 300;
-    if (Object.values(sites).some((p) => Math.hypot(p.x - x, p.y - y) < 107)) return '';
+    if (anchors.some((p) => Math.hypot(p.x - x, p.y - y) < 107)) return '';
     return `<g transform="translate(${x} ${y})">${repeat(14, () => {
       const r = 5 + rand() * 9;
       return `<g transform="translate(${rand() * 80 - 40} ${rand() * 60 - 30})">
@@ -47,27 +44,29 @@ function terrain(plan) {
       ['#98c3bc', 34],
     ])}
     ${lines(road, [
-      ['#bdaa7f', 18],
-      ['#fcf0ce', 14],
+      ['#bdaa7f', 10],
+      ['#fcf0ce', 7],
     ])}
     <path id="route" fill="none" stroke="#126b59" stroke-width="4" stroke-dasharray="8 6"/>
+    ${anchors.map(symbol).join('')}
     ${Object.values(sites)
+      .filter((p) => p.parent === 'field')
       .map(
-        (p) => `<g data-id="${p.id}" transform="translate(${p.x} ${p.y})">
-    ${
-      {
-        home: house(-12, -25, '#bd6345') + house(28, -28, '#93765b').replace('translate', 'scale(.56) translate'),
-        field: `<g transform="rotate(-10)"><rect x="-58" y="-44" width="116" height="88" fill="#a57c47" stroke="#fff3ce" stroke-width="4"/>
-      ${repeat(10, (i) => `<path stroke="#dabc55" stroke-width="7" d="M${i * 11 - 50} -39v78"/>`)}</g>`,
-        shop:
-          house(0, -19, '#577f7d') +
-          '<path d="M-26 -8h52" stroke="#fff1ce" stroke-width="10"/><path d="M-26 -8h52" stroke="#c85e42" stroke-width="10" stroke-dasharray="6 6"/>',
-        fork: '<circle r="8" fill="#fcf0ce" stroke="#977f58" stroke-width="3"/>',
-      }[p.id]
-    }
-    </g>`,
+        (p) =>
+          `<rect data-id="${p.id}" x="${p.x - 5}" y="${p.y - 4}" width="10" height="8" rx="2" fill="${p.kind === 'object' ? '#387477' : '#945731'}" stroke="#f2e1b5"/>`,
       )
       .join('')}
+    <circle id="focusSite" fill="none" stroke="#cc4d16" stroke-width="2" pointer-events="none"/>
+    <g id="neighbors">${Object.values(sites)
+      .filter((p) => p.kind === 'resident' && p.id !== plan.resident.id)
+      .map(
+        (p) =>
+          `<g data-id="${p.id}" transform="translate(${p.x} ${p.y})">
+        <circle r="6" fill="#225e5e" stroke="#fff" stroke-width="1.4"/>
+        <circle cy="-1.8" r="1.6" fill="white"/><path d="M-3 3q0-5 3-3q3-2 3 3" fill="white"/>
+      </g>`,
+      )
+      .join('')}</g>
     <g id="names"></g><g id="person" data-id="${plan.resident.id}">
     <circle r="18" fill="#f18032" opacity=".32"/><circle r="11" fill="#d6531d" stroke="white" stroke-width="3"/>
     <circle cy="-3" r="3" fill="white"/><path d="M-5 5q0-8 5-5q5-3 5 5" fill="white"/>
@@ -75,7 +74,8 @@ function terrain(plan) {
 }
 
 export function map(select) {
-  let plan,
+  let selected,
+    plan,
     view,
     zoom = 1,
     x = 400,
@@ -94,12 +94,35 @@ export function map(select) {
     const factor = Math.min(1.45, 1 / scale);
     $('person').setAttribute('transform', `translate(${p.x} ${p.y}) scale(${factor})`);
     const { sites, resident } = plan;
-    const labels = [...Object.values(sites), { ...resident, ...p }];
+    const focus = plan.records[selected];
+    const anchor = focus && selected !== resident.id ? siteOf(plan.records, focus) : null;
+    $('focusSite').setAttribute('r', anchor ? 16 : 0);
+    if (anchor) {
+      $('focusSite').setAttribute('cx', anchor.x);
+      $('focusSite').setAttribute('cy', anchor.y + (anchor.direction ?? 0) * 9);
+    }
+    const showPeople = $('people').checked;
+    $('neighbors').style.display = $('person').style.display = showPeople ? '' : 'none';
+    const labels = [...Object.values(sites), plan.records.town];
+    if (showPeople) labels.push({ ...resident, ...p });
+    if (scale >= 3.5 && $('labels').checked)
+      labels.push(...outdoor(plan.records).filter((a) => a.parent === 'town' && a.kind !== 'junction'));
     $('names').innerHTML = !$('labels').checked
       ? ''
       : labels
           .map((a) => {
-            const offset = a.id === resident.id ? -32 * factor : a.id === 'field' ? 68 : 32;
+            const offset =
+              a.id === resident.id
+                ? -32 * factor
+                : a.id === 'town'
+                  ? -66
+                  : a.parent === 'town'
+                    ? Math.sign(a.y - plan.records.town.y) * 27
+                    : a.id === 'field'
+                      ? 68
+                      : a.id === 'shop'
+                        ? 40
+                        : 32;
             const width = a.name.length * 8 + 20;
             return `<g data-id="${a.id}" transform="translate(${a.x} ${a.y + offset}) scale(${factor})">
         <rect x="${-width / 2}" y="-14" width="${width}" height="28" rx="6" fill="${a.id === resident.id ? '#ae4219' : '#223d35'}"/>
@@ -139,7 +162,13 @@ export function map(select) {
     draw();
     select(null);
   };
-  $('labels').onchange = $('paths').onchange = draw;
+  $('labels').onchange =
+    $('paths').onchange =
+    $('people').onchange =
+      () => {
+        picker.hidden = true;
+        draw();
+      };
   $('hide').onclick = () => {
     svg.style.visibility = svg.style.visibility === 'hidden' ? 'visible' : 'hidden';
     $('hide').textContent = svg.style.visibility === 'hidden' ? 'Show map' : 'Hide map';
@@ -149,22 +178,41 @@ export function map(select) {
     e.preventDefault();
     magnify(Math.exp(-e.deltaY * 0.001));
   };
+  const picker = $('picker');
+  function pick(ids) {
+    if (!ids.length) return;
+    if (ids.length === 1) return select(ids[0]);
+    picker.innerHTML =
+      '<strong>Choose a target</strong>' +
+      ids.map((id) => `<button data-id="${id}">${plan.records[id].name}</button>`).join('');
+    picker.hidden = false;
+  }
+  picker.onclick = (e) => {
+    const id = e.target.closest('button')?.dataset.id;
+    if (id) select(id);
+  };
   let drag;
   svg.onpointerdown = (e) => {
     svg.setPointerCapture(e.pointerId);
-    drag = { x: e.clientX, y: e.clientY, id: e.target.closest('[data-id]')?.dataset.id };
+    picker.hidden = true;
+    const ids = new Set();
+    for (const el of document.elementsFromPoint(e.clientX, e.clientY)) {
+      const id = el.closest('#atlas [data-id]')?.dataset.id;
+      if (id) ids.add(id);
+    }
+    drag = { x: e.clientX, y: e.clientY, ids: [...ids] };
   };
   svg.onpointermove = (e) => {
     if (!drag) return;
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y;
-    if (drag.id && Math.hypot(dx, dy) < 5) return;
+    if (drag.ids && Math.hypot(dx, dy) < 5) return;
     drag = { x: e.clientX, y: e.clientY };
     pan(dx, dy);
   };
   svg.onpointercancel = () => (drag = null);
   svg.onpointerup = () => {
-    if (drag?.id) select(drag.id);
+    if (drag?.ids) pick(drag.ids);
     drag = null;
   };
   svg.onkeydown = (e) => {
@@ -182,8 +230,10 @@ export function map(select) {
     render(next) {
       view = next;
       if (plan !== view.plan) {
+        picker.hidden = true;
         plan = view.plan;
         svg.innerHTML = terrain(plan);
+        $('count').textContent = Object.values(plan.records).filter((p) => p.kind === 'resident').length;
       }
       draw();
     },
@@ -194,10 +244,14 @@ export function map(select) {
     get following() {
       return following;
     },
+    focus(id) {
+      selected = id;
+      draw();
+    },
     center(site) {
       x = site.x;
       y = site.y;
-      zoom = Math.max(zoom, 1.6);
+      zoom = site.kind === 'town' ? 2.05 : site.parent === 'town' ? 4 : 1.6;
       draw();
     },
   };
