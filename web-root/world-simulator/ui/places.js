@@ -14,7 +14,7 @@ export function outdoor(records) {
 }
 
 export function symbol(p) {
-  const roof = colors[p.use];
+  const roof = colors[p.use] ?? '#736b58';
   const sign = { 'Care desk': '+', 'Meal counter': 'D', 'Water tap': 'W', 'Trade counter': 'T' }[p.use];
   const shapes = {
     building: `<g transform="scale(1 ${-p.direction})">
@@ -33,11 +33,12 @@ export function symbol(p) {
     plot: `<rect x="-58" y="-44" width="116" height="88" fill="#a57c47" stroke="#fff3ce" stroke-width="4"/>
       ${Array.from({ length: 10 }, (_, i) => `<path stroke="#dabc55" stroke-width="7" d="M${i * 11 - 50} -39v78"/>`).join('')}`,
   };
-  return `<g data-id="${p.id}" transform="translate(${p.x} ${p.y})">${shapes[p.kind]}</g>`;
+  return `<g data-id="${p.id}" transform="translate(${p.x} ${p.y}) ${p.town && p.kind === 'plot' ? 'scale(.32)' : ''}">${shapes[p.kind]}</g>`;
 }
 
 function describe(plan, item) {
   const site = siteOf(plan.records, item);
+  if (item.town) return item.kind + ' · ' + plan.records[item.town].name;
   return item.kind + (site === item ? '' : ' · ' + site.name);
 }
 
@@ -55,7 +56,9 @@ export function results(plan) {
 
 // A cutaway of the same rooms used for access checks. Orient the entrance at the bottom.
 function floor(site, items, selected) {
-  const detail = items.filter((p) => ['door', 'room', 'object', 'container', 'service', 'bed'].includes(p.kind));
+  const detail = items.filter((p) =>
+    ['door', 'room', 'object', 'container', 'service', 'bed'].includes(p.kind),
+  );
   return `<svg class="floor" viewBox="-12 -20 24 24" aria-label="Ground floor of ${site.name}">
     <rect x="-9" y="-16" width="18" height="16" fill="#efe3c6" stroke="#5a5041" stroke-width=".45"/>
     <path d="M-9 -8h8m2 0h8M-1 0h2" stroke="#5a5041" stroke-width=".38"/>
@@ -87,7 +90,7 @@ export function placePanel(plan, selected) {
   const subtitle = ['resident', 'household'].includes(item.kind) ? 'Home' : 'Site';
 
   return `<small>${describe(plan, item)}</small>
-    <div class="line"><h2>${item.name}</h2><button id="follow">Farmer</button></div>
+    <div class="line"><h2>${item.name}</h2><button id="follow">${plan.area ? 'Settlement' : 'Farmer'}</button></div>
     <dl><dt>${subtitle}</dt><dd>${site.name}</dd>
     ${item.kind === 'resident' ? '<dt>Activity</dt><dd>At home</dd>' : ''}
     <dt>Here now</dt><dd id="present"></dd>

@@ -4,11 +4,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="icon" href="data:," /><title>Mosaic · World simulator</title>
   <link rel="stylesheet" href="ui/style.css" />
+  <link rel="stylesheet" href="ui/region.css" />
+  <dialog id="creator" aria-labelledby="buildTitle">
+    <form id="setup">
+      <section class="creationMap">
+        <div class="brand">MOSAIC · WORLD SIMULATOR</div>
+        <h1 id="buildTitle">Create a world</h1>
+        <div id="summary"></div>
+        <svg id="preview" aria-label="Generated regional map"></svg>
+        <div class="key"><b>● City</b><span>● Town</span><span>● Farm</span><span>× Abandoned</span><span>┄ Rail</span></div>
+        <strong id="span"></strong><p id="sample"></p>
+      </section>
+      <section class="creationOptions">
+        <h2>World settings</h2>
+        <label>World seed<div class="seedLine"><input name="seed" type="number" min="0" max="4294967295" required><button type="button" id="randomize">↻ Random</button></div></label>
+        <div id="options"></div>
+        <label class="rail"><input type="checkbox" name="rail" checked> Plan rail links between hubs</label>
+        <p>New geography starts a fresh simulation. Save your current world first to keep it.</p>
+        <div class="launchLine"><button id="back" type="button">Cancel</button><button id="openSlots" type="button">Saved worlds</button><button id="launch">Create world →</button></div>
+      </section>
+    </form>
+  </dialog>
   <header>
     <svg width="34" height="34" viewBox="0 0 32 32" fill="#f6c050">
       <path d="M1 9 15 2v12L1 21zm16-7 14 7v12l-14-7zM3 23l13-7 13 7-13 7z" />
     </svg>
     <strong>Mosaic</strong><span>World simulator</span>
+    <button id="newWorld">New world</button>
     <form id="create">
       <label>Seed <input id="seed" type="number" min="0" max="4294967295" value="42" required /></label
       ><button>Generate</button>
@@ -82,6 +104,7 @@
       </div>
       <div id="results"></div>
       <details id="community" hidden open><summary>Residents now</summary><div id="roster"></div></details>
+      <div id="crumbs"></div>
       <article id="inspect"></article>
       <div class="line">
         <h3>Event log</h3>
@@ -93,6 +116,7 @@
           <option value="finish">Outcomes</option>
           <option value="family">Family requests</option>
           <option value="interrupt">Interruptions</option>
+          <option value="access">Road access</option>
           <option value="failed">Failed attempts</option>
         </select>
       </div>

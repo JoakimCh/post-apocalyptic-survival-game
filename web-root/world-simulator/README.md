@@ -7,9 +7,45 @@
 
 **M016 · Standalone first.** Build the society and its 2D laboratory here. The page must let us inspect, influence, save and reproduce every simulated feature without loading either game. Keep the laboratory usable after integration. The [planning conversation](https://chatgpt.com/share/6b27c9d7-43dc-83eb-ba88-4c8a7b224d28) describes the longer-term goals.
 
+## Create a world
+
+Serve `web-root` with `python3 -m http.server 8123 --directory web-root` and open [the regional simulator](http://localhost:8123/world-simulator/). Each new world starts with a random seed. Enter a whole seed to reproduce a region. The map, counts, approximate span and sample walking time update before creation. **Saved worlds** opens existing checkpoints or imports a file. **New world** pauses the running world and copies its generation settings with a fresh seed. Cancel to return. Save first if you want to keep both worlds.
+
+| Control | What changes |
+| --- | --- |
+| Region and spacing | Compact has 3 states, Classic 5 and Expanded 8. Random chooses 3–8 from the seed. Custom currently supports 1–12. Spacing moves the state centers. |
+| Cities and settlement density | Keep the Classic city targets, generate one or two per state or let the seed vary them. Density controls smaller towns. Frontier farms add remote households and abandoned sites. |
+| Households and civilization | Change the number of occupied homes, one or two beds per household and the mix of rebuilding, struggling and abandoned settlements. Each state keeps an inhabited hub. |
+| Geography, roads and rail | Change relief, lakes, bridges and passes. Sparse roads can leave a single way into town. Denser networks offer alternate paths. Rail plans add stations and proposed links. Trains do not run yet. |
+| Industry and supplies | Farming, mining, water and salvage change job sites, occupations or initial reserves. Industry biases alternating states. Starting supplies scale personal food, water stores and payroll. These are finite founding balances. Production and trade remain S08 work. |
+
+**Navigate.** Pick a state, then a settlement, then a person or site. The directory also works on a small screen. Use the links above the inspector to go back up. Zoom in on a building to reveal rooms and objects. The floor diagram and list offer another way to select them. Select a resident to follow a walk. The regional view shows travelers using roads. At street level it also shows people at home or at work. Select a road to see its endpoints, distance, travelers and access. The travel time is an estimate at walking speed.
+
+**Compare two commutes.** Enter seed `20261201` with default settings. Classic has the same five state bounds and names as the game's unwarped sectors, spanning about 36.9 × 23.0 km. The lab generates its own seven cities, thirteen towns and five farm sites, including three abandoned places and 111 residents in all. The [game reference](../../docs/world-creation.md) includes additional settlements outside the states. Exact local placement and physical terrain remain separate.
+
+1. Save at 07:00 before stepping. Select Copper Basin → Wolf Valley → Leo Moss, or search for `state-1-city-0:resident:9`. He works in Dry Hill. Run to 08:00, inspect the route, then run to 17:00. He earns eight.
+2. Reopen the 07:00 save. Under Wolf Valley's connections choose Wolf Valley – Dry Hill, or search for `road:state-1-city-0:state-2-city-0`. Choose **Close to new trips**. Follow Leo again. The detour extends his walk from 13.1 to 34.7 km and leaves time to earn four. Reopen the road to allow direct departures again.
+3. A closure changes future route choices. Anyone already traveling keeps the route admitted at departure. Interrupting a walk is still a separate experiment. Mid-segment blockades, train operations and freight remain scheduled for S12.
+
+**Format 5** stores regional settings, local balances, closures and each active traveler's departure access alongside the community state. The reader regenerates the [blueprint](blueprint/region.js), checks the [settlements](blueprint/settlements.js) and reconciles pending trips, pay and water by location. Older worlds retain their original geography. The separate [small community](http://localhost:8123/world-simulator/?small) and [first walk](http://localhost:8123/world-simulator/?walk) remain available for the earlier experiments below.
+
+
+### Which sites are placed?
+
+These counts are from the default Classic configuration at seed `20261201`. Use search by name or type to inspect a site. Other seeds and settings vary. A generated workplace establishes a reachable location and a paid work slot. Full service, production and trading rules have separate [checkpoints](CHECKLIST.md).
+
+| System | On this map | Still open |
+| --- | --- | --- |
+| Rail | 5 rail stations with platforms and 4 planned links | S12 trains, transfers, freight and passengers |
+| Mining | 3 ore yards with mining jobs | S17 mine entrances, shafts, extraction, cave routes and expeditions |
+| Water and fuel | 7 water pump houses and 18 water stores | S13 oil wells, refineries, fuel pumps and power networks |
+| Raiders and wilderness | 31 burned houses, 25 wrecked pickups and outlying farms | S15 raider bases and factions, S16 roaming packs |
+| Underground communities | No vault sites | S18 vaults, inhabitants, levels and utilities |
+| Daily life | 73 homes, 8 crop fields, 18 diners, 18 clinics, 7 trading posts and 4 repair shops | S08 production and markets, S09 player interactions |
+
 ## Follow a working day
 
-Serve the repository with `python3 -m http.server 8123 --directory web-root` and open [Mosaic](http://localhost:8123/world-simulator/). New worlds run the whole settlement. **Residents now** shows everyone. Select a name and use **Follow** to track that person. Select a workplace or object to check who is present and who holds a reservation. Filter the event log by person and event type. Step commits one scheduled operation, so several steps can share a timestamp.
+Serve the repository with `python3 -m http.server 8123 --directory web-root` and open [the small community](http://localhost:8123/world-simulator/?small) for these original seed scenarios. The following working-day and family examples use this fixture. **Residents now** shows everyone. Select a name and use **Follow** to track that person. Select a workplace or object to check who is present and who holds a reservation. Filter the event log by person and event type. Step commits one scheduled operation, so several steps can share a timestamp.
 
 - **A contested shift** — Run seed 42 to 08:00. Both siblings wanted the diner counter. The second sibling reached it first. Select the worker at the diner and interrupt the shift. Look for the other sibling taking the counter and compare their earnings just after 09:05 with an uninterrupted branch.
 - **Care before work** — Generate seed 7 and run to 08:00. Select `resident:1` and save. Leave care alone and check both profiles at 09:00. Reopen the save, interrupt the caregiver, then check again at 09:00 and 10:31. Compare health, visit times and shifts. Seed 2 has a shorter social visit.
@@ -38,6 +74,8 @@ Seed 42 starts paused. Press **Step** to leave home, **Follow** to center Ada Re
 The schedule repeats daily. One simulation second is the smallest clock unit. Equal-time arrivals precede departures, then subject ID and insertion sequence break ties. Positions use metres along straight road segments. The farmer walks at 1.25 m/s to work and the shop. Each return home uses a seeded choice of 1.1, 1.25 or 1.4 m/s to exercise replay of future draws. The trees and river are decorative. The inspector shows the last 100 events. Changes to the walk, disruptions and trade remain planned.
 
 ## Explore the community
+
+These examples use [the small community](http://localhost:8123/world-simulator/?small).
 
 Seed 42 puts **Copper Crossing** north of the crossroads. Select the town name for its Main Street directory. Use the type filter to list residents, buildings, services or objects. Search by name or exact ID. Select **Meal counter** to see the diner, then choose **Supply crate** on the ground floor. The floor diagram puts the street entrance at the bottom. The list below it also works by keyboard.
 

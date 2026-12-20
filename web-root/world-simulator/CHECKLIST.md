@@ -7,7 +7,7 @@
 
 **Current milestone** — M016, standalone simulator and test page. [First observable journey](../../docs/work-log/2026-12-20-12-29.md) verified in Node and Chromium.
 
-**Next** — S07. Read the [prototype transition](ARCHITECTURE.md#foundation-refactor-before-adding-breadth-s06), [working day](README.md#follow-a-working-day) and [family experiments](README.md#follow-a-request-after-the-first-visit). Start with an inspectable choice between feasible alternatives. Preserve the reasons for rejection before any draw, use a stable subject and purpose stream and compare the same save with different map interactions. Keep the [original walk](README.md#try-the-first-journey) and earlier narrow evidence.
+**Next** — S07. Use the [regional world](README.md#create-a-world) as the normal starting point. Read the [prototype transition](ARCHITECTURE.md#foundation-refactor-before-adding-breadth-s06), [working day](README.md#follow-a-working-day) and [family experiments](README.md#follow-a-request-after-the-first-visit). Start with an inspectable choice between feasible alternatives. Preserve the reasons for rejection before any draw, use a stable subject and purpose stream and compare the same save with different map interactions. Keep the [original walk](README.md#try-the-first-journey) and earlier narrow evidence.
 
 ## How to continue
 
@@ -27,6 +27,8 @@ Read the [vision](VISION.md) for creative intent, then the [plan](README.md) for
 - [x] ✅ **S04** [Evidence](../../docs/work-log/2026-12-20-12-45.md) · Save locally, export, import, fork and replay mid-trip. Compare future state including draws and pending work. Test invalid archives, storage failure, version mismatch and recovery without overwriting a good slot.
 
 ## One working community
+
+- [x] ✅ **S06C** [M019 evidence and scope](../../docs/work-log/2026-12-20-18-04.md) · Configurable regional generation, live preview, inhabited settlements, routes and portable settings before S07.
 
 - [x] ✅ **S06A (foundation gate, part of S06)** Replace singleton itinerary with general per-actor activities, graph navigation, changing needs, resource reservations, interruption and persistent state. Generalize archive and deltas. Preserve existing fixtures. Demonstrate several independently acting residents over multiple days with competing commitments and real consumable resources. Do not advance to breadth until this works. [Four-day experiments, limitations and tests](../../docs/work-log/2026-12-20-17-18.md)
 

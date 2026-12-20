@@ -27,9 +27,23 @@ export function community({ seed, sites, roads, resident }) {
     site.use = use;
     const front = child(site.id, 'door', 'Entrance', 'door');
     // Doors and rooms have distinct IDs even when two points coincide on the overview.
-    const foyer = child(front.id, 'front', use === 'home' ? 'Kitchen' : 'Front room', 'room', 0, 4 * direction);
+    const foyer = child(
+      front.id,
+      'front',
+      use === 'home' ? 'Kitchen' : 'Front room',
+      'room',
+      0,
+      4 * direction,
+    );
     const passage = child(foyer.id, 'passage', 'Interior door', 'door', 0, 4 * direction);
-    const back = child(passage.id, 'back', use === 'home' ? 'Bedroom' : 'Storeroom', 'room', 0, 4 * direction);
+    const back = child(
+      passage.id,
+      'back',
+      use === 'home' ? 'Bedroom' : 'Storeroom',
+      'room',
+      0,
+      4 * direction,
+    );
     child(back.id, 'box', use === 'home' ? 'Footlocker' : 'Supply crate', 'container', 4, 0);
     if (use === 'home') {
       child(foyer.id, 'stove', 'Stove', 'object', -4, 0);
@@ -156,6 +170,8 @@ export function validate({ records, links, streets }) {
 }
 
 export function siteOf(records, item) {
+  if (item.town) return records[(item.home ?? item.id).split('/')[0]];
+  if (records.world) return item;
   while (item.parent && item.parent !== 'town') item = records[item.parent];
   return item;
 }

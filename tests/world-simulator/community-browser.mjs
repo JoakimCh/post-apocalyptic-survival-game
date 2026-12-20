@@ -9,7 +9,7 @@ try {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.setDefaultTimeout(6000);
-  await page.goto(process.argv[2] ?? 'http://127.0.0.1:8123/world-simulator/');
+  await page.goto((process.argv[2] ?? 'http://127.0.0.1:8123/world-simulator/') + '?small');
   await page.waitForSelector('#person');
   const { records } = blueprint(42);
   const selected = () => page.getAttribute('#inspect', 'data-id');

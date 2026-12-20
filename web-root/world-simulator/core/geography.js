@@ -41,7 +41,7 @@ export function compare(a, b) {
 
 export const historyLimit = 100;
 
-// The current walking network is a tree. Search only traversable links, never containment.
+// A* uses physical distance along traversable links. Containment never grants access.
 const graphs = new WeakMap();
 export function route(plan, from, to, closed = [], mode = 'walk') {
   if (mode !== 'walk' || closed.includes(to)) return null;
@@ -60,11 +60,28 @@ export function route(plan, from, to, closed = [], mode = 'walk') {
     graphs.set(plan, graph);
   }
   if (!graph.has(from) || !graph.has(to)) return null;
-  const parents = new Map([[from, null]]);
-  for (const id of parents.keys()) {
+  const parents = new Map([[from, null]]),
+    costs = new Map([[from, 0]]),
+    open = new Map([[from, 0]]);
+  const dist = (a, b) =>
+    Math.hypot(plan.records[a].x - plan.records[b].x, plan.records[a].y - plan.records[b].y);
+  while (open.size) {
+    let id,
+      best = Infinity;
+    for (const [key, score] of open)
+      if (score < best) {
+        id = key;
+        best = score;
+      }
+    open.delete(id);
     if (id === to) break;
     for (const next of graph.get(id)) {
-      if (!parents.has(next) && !closed.includes(next)) parents.set(next, id);
+      if (closed.includes(next)) continue;
+      const cost = costs.get(id) + dist(id, next);
+      if (cost >= (costs.get(next) ?? Infinity)) continue;
+      costs.set(next, cost);
+      parents.set(next, id);
+      open.set(next, cost + dist(next, to));
     }
   }
   if (!parents.has(to)) return null;

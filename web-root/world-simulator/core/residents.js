@@ -14,7 +14,8 @@ export function foundingResidents(plan, at) {
     // Stable per-person stream independent of construction order and journey draws.
     let state = plan.seed ^ 0x712538ac;
     for (const c of record.id) state = Math.imul(state ^ c.charCodeAt(0), 16777619);
-    const draw = (n) => Math.floor(((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296) * n);
+    const draw = (n) =>
+      Math.floor(((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296) * n);
     people[record.id] = {
       age: 20 + draw(46),
       health: 75 + draw(26),
@@ -31,20 +32,20 @@ export function foundingResidents(plan, at) {
     };
   }
   // Two adult siblings live in separate households in the founding town.
-  const worker = 'resident:1',
-    relative = 'resident:2';
-  const person = people[worker],
-    sibling = people[relative];
-  person.siblings.push(relative);
-  sibling.siblings.push(worker);
-  person.workplace = Object.values(plan.records).find((r) => r.use === 'Meal counter').id;
-  const request = sibling.health < 85 ? 'urgent' : 'routine';
-  person.memories.push({
-    at,
-    place: plan.records[worker].home,
-    from: relative,
-    request,
-    ...morningChoice(person, request),
-  });
+  for (const [worker, relative] of plan.pairs ?? [['resident:1', 'resident:2']]) {
+    const person = people[worker],
+      sibling = people[relative];
+    person.siblings.push(relative);
+    sibling.siblings.push(worker);
+    if (!plan.area) person.workplace = Object.values(plan.records).find((r) => r.use === 'Meal counter').id;
+    const request = sibling.health < 85 ? 'urgent' : 'routine';
+    person.memories.push({
+      at,
+      place: plan.records[worker].home,
+      from: relative,
+      request,
+      ...morningChoice(person, request),
+    });
+  }
   return people;
 }

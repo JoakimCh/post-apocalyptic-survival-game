@@ -17,6 +17,8 @@ Add requested interruptions here in priority order. The first actionable row tak
 
 ## Completed requests
 
+- [x] ✅ **M019** Create configurable standalone regions with living settlements before S07. [S06C results](../work-log/2026-12-20-18-04.md) · [World creation](../../web-root/world-simulator/README.md#create-a-world)
+
 - [x] ✅ **M018** Pinch to zoom on the simulator map. [Results](../work-log/2026-12-20-13-19.md) · [Touch checks](../../tests/world-simulator/pinch-browser.mjs)
 
 - [x] ✅ **M017** Capture the [simulator vision](../../web-root/world-simulator/VISION.md) and establish the [agent reading order](../../AGENTS.md#before-working-on-the-world-simulator). [Verification](../work-log/2026-12-20-12-37.md)

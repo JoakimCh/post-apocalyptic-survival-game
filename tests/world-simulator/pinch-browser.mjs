@@ -11,7 +11,7 @@ try {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.setDefaultTimeout(5000);
-    await page.goto(process.argv[2] ?? 'http://127.0.0.1:8123/world-simulator/');
+    await page.goto((process.argv[2] ?? 'http://127.0.0.1:8123/world-simulator/') + '?small');
     await page.waitForSelector('#person');
     await page.locator('#follow').evaluate((b) => b.click());
     const atlas = page.locator('#atlas');

@@ -38,11 +38,13 @@ export function prepare(plan, people, time) {
   const jobs = [diner, diner, services.find((r) => r.name === 'Care desk').id];
   for (const [i, [id, p]] of Object.entries(people).entries()) {
     const { home, bed } = plan.records[id];
-    const job = i === 0 ? 'field' : jobs[(i - 1) % jobs.length];
+    const town = plan.records[plan.records[id].town];
+    const job = plan.records[id].job ?? (i === 0 ? 'field' : jobs[(i - 1) % jobs.length]);
     Object.assign(p, {
       workplace: job.split('/')[0],
       job,
-      location: i === 0 ? home : bed,
+      location: !town && i === 0 ? home : bed,
+      ...(town ? { tap: town.tap } : {}),
       trip: null,
       activity: null,
       version: 0,
@@ -51,7 +53,7 @@ export function prepare(plan, people, time) {
       drinks: 0,
       // Household stores vary independently of the profile draws. Keep the
       // original twelve as a floor so format 3 balances remain valid.
-      food: 12 + (Math.imul(plan.seed ^ (i + 1), 0x9e3779b9) >>> 30),
+      food: town?.rations ?? 12 + (Math.imul(plan.seed ^ (i + 1), 0x9e3779b9) >>> 30),
       shifts: 0,
       earned: 0,
       worked: 0,
@@ -61,6 +63,18 @@ export function prepare(plan, people, time) {
       interruptions: 0,
       lastInterruption: null,
     });
+  }
+  if (plan.area) {
+    const stores = {};
+    let water = 0,
+      payroll = 0;
+    for (const t of plan.area.towns) {
+      stores[t.id] = { water: t.kind === 'farm' ? 0 : t.water, payroll: t.payroll };
+      if (t.kind === 'farm') stores[plan.records[t.parent].hub].water += t.water;
+      water += t.water;
+      payroll += t.payroll;
+    }
+    return { tap, water, payroll, stores, reservations: {} };
   }
   return { tap, water: 80, payroll: 300, reservations: {} };
 }
@@ -98,7 +112,7 @@ export function goals(w, id) {
   }
   if (p.thirst >= 60 && p.water) add('Drink', p.location, p.thirst + 50, 'Thirsty · use carried water');
   if ((p.thirst >= 50 && !p.water) || (p.water === 0 && now < 20 * hour))
-    add('Refill', w.tap, p.thirst + 40, 'Flask empty · collect water');
+    add('Refill', p.tap ?? w.tap, p.thirst + 40, 'Flask empty · collect water');
   if (p.hunger >= 48) add('Eat', stove, p.hunger + 35, 'Hungry · cook a ration');
   if (now >= 21 * hour || (now < 5 * hour && p.fatigue >= 25) || p.fatigue >= 90)
     add('Sleep', bed, 130, 'Rest in assigned bed');
@@ -120,19 +134,24 @@ export function goals(w, id) {
 
 export function unavailable(w, id, { kind, to }, at) {
   const p = w.people[id];
+  const town = w.plan.records[to].town;
+  const stock = w.stores?.[town] ?? w;
   const holder = w.reservations[slotFor(kind, to)];
   if (holder && holder !== id) return 'In use by ' + w.plan.records[holder].name;
   if (kind === 'Shift') {
     if (at % day < 7 * hour || at % day > 16 * hour) return 'Outside shift hours';
     const promised = Object.values(w.reservations).filter(
-      (worker) => worker !== id && w.people[worker].activity.kind === 'Shift',
+      (worker) =>
+        worker !== id &&
+        w.people[worker].activity.kind === 'Shift' &&
+        w.plan.records[w.people[worker].job].town === town,
     ).length;
-    if (w.payroll < 4 * (promised + 1)) return 'Payroll committed';
+    if (stock.payroll < 4 * (promised + 1)) return 'Payroll committed';
     if (p.thirst >= 95 || p.hunger >= 95) return 'Too hungry or thirsty to work';
   }
   if (kind === 'Eat' && !p.food) return 'Out of food';
   if (kind === 'Drink' && !p.water) return 'Flask empty';
-  if (kind === 'Refill' && !w.water) return 'Water store empty';
+  if (kind === 'Refill' && !stock.water) return 'Water store empty';
   if (kind === 'Visit' || kind === 'Care') {
     const sibling = p.siblings[0];
     if (w.people[sibling].activity?.kind === 'Interrupted') return 'Sibling unavailable';
@@ -160,6 +179,7 @@ export function settle(w, id) {
   switch (task.kind) {
     case 'Shift':
       w.payroll -= 4;
+      if (w.stores) w.stores[w.plan.records[p.job].town].payroll -= 4;
       p.funds += 4;
       p.earned += 4;
       p.worked++;
@@ -167,7 +187,9 @@ export function settle(w, id) {
       p.fatigue = clamp(p.fatigue + 6);
       return 'Earned 4';
     case 'Refill': {
-      const amount = Math.min(3 - p.water, w.water);
+      const stock = w.stores?.[w.plan.records[task.to].town];
+      const amount = Math.min(3 - p.water, stock?.water ?? w.water);
+      if (stock) stock.water -= amount;
       w.water -= amount;
       p.water += amount;
       return 'Collected ' + amount + ' water';

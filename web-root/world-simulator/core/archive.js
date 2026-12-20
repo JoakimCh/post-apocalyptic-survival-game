@@ -11,7 +11,8 @@ export function checkpoint(world, revision) {
   const { plan, ...state } = world;
   return structuredClone({
     format,
-    version: 'cursor' in world ? 4 : 2,
+    ...(plan.area ? { config: plan.area.config } : {}),
+    version: plan.area ? 5 : 'cursor' in world ? 4 : 2,
     generation: plan.generation,
     seed: plan.seed,
     revision,
@@ -32,7 +33,13 @@ export function restore(archive) {
   if (archive?.format !== format) throw Error('Choose a Mosaic simulator save.');
   if (
     !(archive.version === 1 && [1, 2].includes(archive.generation)) &&
-    !([2, 3, 4].includes(archive.version) && archive.generation === 2)
+    !([2, 3, 4].includes(archive.version) && archive.generation === 2) &&
+    !(
+      archive.version === 5 &&
+      archive.generation === 3 &&
+      archive.config &&
+      typeof archive.config === 'object'
+    )
   )
     throw Error('Unsupported save or generator version.');
   const { seed, revision, state } = archive;
@@ -56,7 +63,7 @@ export function restore(archive) {
         throw Error('Unexpected activity or supplies in an older save.');
       copy.requests = [];
     }
-    return validateState(seed, copy, matches);
+    return validateState(seed, copy, matches, archive.version === 5 ? archive.config : undefined);
   }
   // A new world and its first departure have the same timestamp.
   const world = state.seq === 1 ? createWorld(seed) : replayWindow(seed, state.time);

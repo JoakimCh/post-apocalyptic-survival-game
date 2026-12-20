@@ -1,5 +1,15 @@
 import { restore } from '../core/archive.js';
-import { advance, ask, createWalk, interrupt, createWorld, day, historyLimit, step } from '../core/world.js';
+import {
+  advance,
+  ask,
+  toggleRoad,
+  createWalk,
+  interrupt,
+  createWorld,
+  day,
+  historyLimit,
+  step,
+} from '../core/world.js';
 
 // A revision belongs to the session, even when a new seed replaces the world.
 export function session(send) {
@@ -15,8 +25,8 @@ export function session(send) {
     send(structuredClone({ type: 'snapshot', revision, world, target, ...flags }));
   }
   function resources() {
-    const { requests, reservations, water, payroll, tap } = world;
-    return { requests, reservations, water, payroll, tap };
+    const { closed, stores, requests, reservations, water, payroll, tap } = world;
+    return { closed, stores, requests, reservations, water, payroll, tap };
   }
   function commit(action) {
     const cursor = world.cursor;
@@ -58,7 +68,7 @@ export function session(send) {
     });
     if (target !== null) timer = setTimeout(chunk, 0);
   }
-  return ({ type, seed, fixture, subject, until, archive, checkpoint, revision: expected }) => {
+  return ({ type, seed, config, fixture, subject, until, archive, checkpoint, revision: expected }) => {
     try {
       if (type === 'subscribe') return snapshot();
       if (type === 'pause') {
@@ -68,13 +78,18 @@ export function session(send) {
       if (expected !== revision) throw Error('Stale revision');
       if (type === 'create' || type === 'restore') {
         const fresh =
-          type === 'create' ? (fixture === 'walk' ? createWalk(seed) : createWorld(seed)) : restore(archive);
+          type === 'create'
+            ? fixture === 'walk'
+              ? createWalk(seed)
+              : createWorld(seed, config)
+            : restore(archive);
         stop();
         world = fresh;
         revision++;
-        return snapshot({ restored: type === 'restore' });
+        return snapshot({ created: type === 'create', restored: type === 'restore' });
       }
       if (!world || target !== null) throw Error('World unavailable or busy');
+      if (type === 'road') return commit(() => toggleRoad(world, subject));
       if (type === 'ask') return commit(() => ask(world, subject));
       if (type === 'interrupt') return commit(() => interrupt(world, subject));
       if (type === 'step') return commit(() => step(world));
@@ -101,6 +116,8 @@ export function update(view, message) {
       location,
       queue,
       history,
+      closed,
+      stores,
       requests,
       reservations,
       water,
@@ -112,6 +129,8 @@ export function update(view, message) {
       target,
       plan,
       people,
+      closed,
+      stores,
       requests,
       reservations,
       water,
@@ -131,6 +150,8 @@ export function update(view, message) {
     target,
     plan: view.plan,
     people: { ...view.people, ...message.changes },
+    closed: message.closed,
+    stores: message.stores,
     requests: message.requests,
     reservations: message.reservations,
     water: message.water,

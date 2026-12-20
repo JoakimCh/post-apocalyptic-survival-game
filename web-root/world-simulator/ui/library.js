@@ -88,9 +88,12 @@ export function library(date, load) {
   };
   return {
     open(world, revision) {
-      current = checkpoint(world, revision);
-      $('current').textContent = 'Paused · ' + describe(current) + (source ? ' · From #' + source : '');
-      $('name').value = world.plan.resident.name + ' · ' + date(world.time);
+      $('save').hidden = $('export').hidden = !world;
+      current = world ? checkpoint(world, revision) : null;
+      $('current').textContent = !world
+        ? 'Select a save or import a file.'
+        : 'Paused · ' + describe(current) + (source ? ' · From #' + source : '');
+      $('name').value = !world ? '' : world.plan.resident.name + ' · ' + date(world.time);
       $('slots').replaceChildren();
       notice('');
       dialog.showModal();

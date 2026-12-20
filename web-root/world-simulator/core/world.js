@@ -1,3 +1,4 @@
+import { regionalPlan } from '../blueprint/settlements.js';
 import {
   active,
   latest,
@@ -17,8 +18,8 @@ import * as walk from './walk.js';
 export * from './geography.js';
 export { createWorld as createWalk, route as walkRoute } from './walk.js';
 
-export function createWorld(seed) {
-  const plan = blueprint(seed);
+export function createWorld(seed, config) {
+  const plan = config === undefined ? blueprint(seed) : regionalPlan(seed, config);
   const people = foundingResidents(plan, start);
   const w = {
     plan,
@@ -38,8 +39,15 @@ export function createWorld(seed) {
 
 function schedule(w, subject, at, type) {
   const version = ++w.people[subject].version;
-  w.queue.push({ at, type, subject, version, seq: w.seq++ });
-  w.queue.sort(compare);
+  const event = { at, type, subject, version, seq: w.seq++ };
+  let lo = 0,
+    hi = w.queue.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (compare(w.queue[mid], event) < 0) lo = mid + 1;
+    else hi = mid;
+  }
+  w.queue.splice(lo, 0, event);
 }
 
 function record(w, subject, type, to, detail) {
@@ -133,6 +141,7 @@ function meet(w, id) {
     return;
   }
   if (!reconsider(w, r, other)) return;
+  if (w.reservations[r.place]) return endMeeting(w, r, 'Cancelled', 'Meeting place in use');
   // Both parties are now in the same room. Replace the first arrival's wait, then
   // commit or cancel the two matching completions as one operation.
   w.queue = w.queue.filter((e) => e.subject !== other);
@@ -153,6 +162,15 @@ function meet(w, id) {
     schedule(w, member, w.time + durations[r.kind], 'finish');
     record(w, member, 'begin', r.place, r.kind);
   }
+}
+
+// A closure denies new departures. Already admitted travelers can clear the road.
+export function toggleRoad(w, id) {
+  const road = w.plan.area?.roads.find((r) => r.id === id);
+  if (!road) throw Error('Unknown road');
+  if (w.closed.includes(id)) w.closed = w.closed.filter((key) => key !== id);
+  else w.closed.push(id);
+  record(w, id, 'access', id, w.closed.includes(id) ? 'Closed to new departures' : 'Reopened');
 }
 
 export function interrupt(w, id) {
@@ -221,6 +239,7 @@ export function step(w) {
       start: at,
       eta,
     };
+    if (w.plan.area) p.trip.closed = [...w.closed];
     p.location = null;
     schedule(w, id, eta, 'arrive');
     record(w, id, 'depart', to, kind);

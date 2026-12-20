@@ -29,8 +29,17 @@ function label(s) {
 }
 
 // Reconstruct immutable profiles and check one pending operation per actor, without replaying days.
-export function validateState(seed, s, matches) {
-  const { plan, ...initial } = createWorld(seed);
+export function validateState(seed, s, matches, config) {
+  const { plan, ...initial } = createWorld(seed, config);
+  const permitted = new Set(plan.area?.roads.map((r) => r.id));
+  function checkClosures(list) {
+    check(Array.isArray(list) && new Set(list).size === list.length && list.every((id) => permitted.has(id)));
+  }
+  if (plan.area) {
+    check(matches(plan.area.config, config));
+    checkClosures(s.closed);
+    initial.closed = s.closed;
+  }
   const ids = Object.keys(initial.people);
   const { time, queue, history, cursor, seq } = s;
   count(time, Number.MAX_SAFE_INTEGER - 2 * day);
@@ -44,8 +53,14 @@ export function validateState(seed, s, matches) {
   for (const [i, e] of history.entries()) {
     fields(e, ['at', 'subject', 'type', 'to', 'detail', 'cursor']);
     count(e.at, time);
-    check(e.at >= prev && e.cursor === cursor - history.length + i + 1 && ids.includes(e.subject));
-    check(['depart', 'arrive', 'begin', 'finish', 'failed', 'interrupt', 'family'].includes(e.type));
+    check(
+      e.at >= prev &&
+        e.cursor === cursor - history.length + i + 1 &&
+        (e.type === 'access' ? permitted.has(e.subject) && e.to === e.subject : ids.includes(e.subject)),
+    );
+    check(
+      ['depart', 'arrive', 'begin', 'finish', 'failed', 'interrupt', 'family', 'access'].includes(e.type),
+    );
     check(typeof e.to === 'string' && Object.hasOwn(plan.records, e.to));
     label(e.detail);
     prev = e.at;
@@ -98,6 +113,10 @@ export function validateState(seed, s, matches) {
     check(p.earned === 4 * p.shifts && p.funds === base.funds + p.earned && p.worked <= p.shifts);
     payroll -= p.earned;
     water += base.water - p.water - p.drinks;
+    if (plan.area) {
+      initial.stores[plan.records[base.job].town].payroll -= p.earned;
+      initial.stores[plan.records[base.tap].town].water += base.water - p.water - p.drinks;
+    }
     versions += p.version;
     for (const key of [
       'health',
@@ -152,7 +171,7 @@ export function validateState(seed, s, matches) {
     const r = plan.records[id];
     const destination = {
       Shift: p.job,
-      Refill: s.tap,
+      Refill: p.tap ?? s.tap,
       Sleep: r.bed,
       Eat: r.home + '/door/front/stove',
       Clean: r.home + '/door/front',
@@ -167,6 +186,7 @@ export function validateState(seed, s, matches) {
         'from',
         'to',
         'nodes',
+        ...(plan.area ? ['closed'] : []),
         'length',
         'speed',
         'start',
@@ -174,7 +194,8 @@ export function validateState(seed, s, matches) {
         ...(t.paused === undefined ? [] : ['paused']),
       ]);
       check(p.location === null && t.to === a.to && t.to !== t.from);
-      const journey = route(plan, t.from, t.to);
+      if (plan.area) checkClosures(t.closed);
+      const journey = route(plan, t.from, t.to, t.closed);
       check(
         typeof t.length === 'number' &&
           journey &&
@@ -207,6 +228,13 @@ export function validateState(seed, s, matches) {
     }
     check(event.type === 'finish' && event.at === a.start + a.duration);
   }
+  if (plan.area)
+    for (const [id, store] of Object.entries(initial.stores)) {
+      const jobs = Object.values(reservations).filter(
+        (k) => s.people[k].activity.kind === 'Shift' && plan.records[s.people[k].job].town === id,
+      );
+      check(store.payroll >= 4 * jobs.length && store.water >= 0);
+    }
   const promised = Object.values(reservations).filter((id) => s.people[id].activity.kind === 'Shift').length;
   check(payroll >= promised * 4);
   check(versions === seq && payroll >= 0 && water >= 0);

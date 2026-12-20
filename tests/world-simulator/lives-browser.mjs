@@ -10,7 +10,7 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.setDefaultTimeout(8000);
-  await page.goto(process.argv[2] ?? 'http://127.0.0.1:8123/world-simulator/');
+  await page.goto((process.argv[2] ?? 'http://127.0.0.1:8123/world-simulator/') + '?small');
   const click = (s) => page.click(s);
   const worker = '#roster [data-id="resident:1"]';
   await page.waitForSelector(worker);

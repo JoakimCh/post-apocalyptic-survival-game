@@ -7,7 +7,7 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.setDefaultTimeout(10000);
-  await page.goto(process.argv[2] ?? 'http://127.0.0.1:8123/world-simulator/');
+  await page.goto((process.argv[2] ?? 'http://127.0.0.1:8123/world-simulator/') + '?small');
   const click = (s) => page.click(s);
   const select = (n) => click('#roster [data-id="resident:' + n + '"]');
   const until = async (days, time) => {

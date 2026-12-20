@@ -1,3 +1,4 @@
+import { regionLayer, drawRegion } from './region.js';
 import { position } from '../core/world.js';
 
 import { outdoor, symbol } from './places.js';
@@ -88,14 +89,17 @@ export function map(select) {
     const actor = view.people[selected]?.version ? selected : plan.resident.id;
     const tracked = position(view, actor);
     if (following) ({ x, y } = tracked);
-    for (const marker of $('neighbors').children) {
-      const q = position(view, marker.dataset.id);
-      marker.setAttribute('transform', 'translate(' + q.x + ' ' + q.y + ')');
-    }
+    if (!plan.area)
+      for (const marker of $('neighbors').children) {
+        const q = position(view, marker.dataset.id);
+        marker.setAttribute('transform', 'translate(' + q.x + ' ' + q.y + ')');
+      }
     const { width: w, height: h } = svg.getBoundingClientRect();
-    scale = Math.min(w / 810, h / 520) * zoom;
+    const bounds = plan.area?.bounds;
+    scale = Math.min(w / (bounds?.width ?? 810), h / (bounds?.height ?? 520)) * zoom;
     if (!scale) return;
     svg.setAttribute('viewBox', [x - w / scale / 2, y - h / scale / 2, w / scale, h / scale].join(' '));
+    if (plan.area) return drawRegion(view, selected, x, y, scale, w, h);
     const factor = Math.min(1.45, 1 / scale);
     $('person').setAttribute('transform', `translate(${p.x} ${p.y}) scale(${factor})`);
     const { sites, resident } = plan;
@@ -156,16 +160,22 @@ export function map(select) {
     draw();
     select(null);
   }
-  const limitZoom = (value) => Math.max(0.5, Math.min(10, value));
-  function magnify(by) {
-    zoom = limitZoom(zoom * by);
+  const limitZoom = (value) => Math.max(0.5, Math.min(plan?.area ? 3000 : 10, value));
+  function magnify(by, event) {
+    const next = limitZoom(zoom * by);
+    if (event && plan?.area && scale && !following) {
+      const rect = svg.getBoundingClientRect();
+      x += ((event.clientX - rect.left - rect.width / 2) * (1 - zoom / next)) / scale;
+      y += ((event.clientY - rect.top - rect.height / 2) * (1 - zoom / next)) / scale;
+    }
+    zoom = next;
     draw();
   }
   $('plus').onclick = () => magnify(1.35);
   $('minus').onclick = () => magnify(1 / 1.35);
   $('fit').onclick = () => {
-    x = 400;
-    y = 248;
+    x = plan?.area?.bounds.x ?? 400;
+    y = plan?.area?.bounds.y ?? 248;
     zoom = 1;
     following = false;
     draw();
@@ -185,12 +195,18 @@ export function map(select) {
   };
   svg.onwheel = (e) => {
     e.preventDefault();
-    magnify(Math.exp(-e.deltaY * 0.001));
+    magnify(Math.exp(-e.deltaY * 0.001), e);
   };
   const picker = $('picker');
   function pick(ids) {
     if (!ids.length) return;
-    if (ids.length === 1) return select(ids[0]);
+    if (plan.area && ids.length > 1) {
+      const above = ids.filter((id) => plan.records[id].kind !== 'state');
+      if (above.length) ids = above;
+      const towns = ids.filter((id) => plan.records[id].families);
+      if (towns.length) ids = towns;
+    }
+    if (ids.length === 1) return select(ids[0], !!plan.area);
     picker.innerHTML =
       '<strong>Choose a target</strong>' +
       ids.map((id) => `<button data-id="${id}">${plan.records[id].name}</button>`).join('');
@@ -198,7 +214,7 @@ export function map(select) {
   }
   picker.onclick = (e) => {
     const id = e.target.closest('button')?.dataset.id;
-    if (id) select(id);
+    if (id) select(id, !!plan.area);
   };
   const pointers = new Map();
   let tap, pinch;
@@ -278,7 +294,7 @@ export function map(select) {
       if (plan !== view.plan) {
         picker.hidden = true;
         plan = view.plan;
-        svg.innerHTML = terrain(plan);
+        svg.innerHTML = plan.area ? regionLayer(plan) : terrain(plan);
         $('count').textContent = Object.values(plan.records).filter((p) => p.kind === 'resident').length;
       }
       draw();
@@ -297,7 +313,23 @@ export function map(select) {
     center(site) {
       x = site.x;
       y = site.y;
-      zoom = site.kind === 'town' ? 2.05 : site.parent === 'town' ? 4 : 1.6;
+      if (plan.area) {
+        const b = plan.area.bounds;
+        const rect = svg.getBoundingClientRect();
+        const base = Math.min(rect.width / b.width, rect.height / b.height);
+        const span =
+          site.kind === 'building'
+            ? 56
+            : site.kind === 'state'
+              ? Math.max(site.width, site.height) * 1.25
+              : site.families
+                ? 520
+                : site.ends
+                  ? site.metres * 1.3
+                  : 170;
+        if (site.families) y += 125;
+        zoom = site.kind === 'world' ? 1 : limitZoom(Math.min(rect.width, rect.height) / (span * base));
+      } else zoom = site.kind === 'town' ? 2.05 : site.parent === 'town' ? 4 : 1.6;
       draw();
     },
   };

@@ -1,3 +1,4 @@
+import { creator, directory } from './region.js';
 import { available, latest, members, windowSeconds } from '../core/family.js';
 import { needs } from '../core/activities.js';
 import { day, position } from '../core/world.js';
@@ -7,7 +8,8 @@ import { siteOf } from '../blueprint/community.js';
 import { placePanel, results } from './places.js';
 import { map } from './map.js';
 
-const fixture = new URLSearchParams(location.search).has('walk') ? 'walk' : undefined;
+const params = new URLSearchParams(location.search);
+const fixture = params.has('walk') ? 'walk' : params.has('small') ? 'small' : undefined;
 const $ = (id) => document.getElementById(id);
 const clock = (t) =>
   [Math.floor(t / 3600) % 24, Math.floor(t / 60) % 60, t % 60]
@@ -51,7 +53,8 @@ function select(id, center = false) {
     atlas.follow(false);
     const { records, resident } = view.plan;
     if (records[id].kind === 'resident') $('people').checked = true;
-    if (center) atlas.center(view.people[id] ? position(view, id) : siteOf(records, records[id]));
+    if (center || (view.plan.area && !view.people[id]))
+      atlas.center(view.people[id] ? position(view, id) : siteOf(records, records[id]));
     atlas.focus(id);
     $('kind').value = '';
     $('search').value = '';
@@ -96,7 +99,9 @@ function roster() {
   $('community').hidden = !view.reservations;
   $('byPerson').hidden = !view.reservations;
   if (!view.reservations) return;
+  const town = view.plan.records[selected]?.town ?? selected;
   const html = Object.entries(view.people)
+    .filter(([id]) => !view.plan.area || view.plan.records[id].town === town)
     .map(([id, p]) => {
       const at = p.location ?? p.trip.to;
       const place = siteOf(view.plan.records, view.plan.records[at]).name;
@@ -104,6 +109,7 @@ function roster() {
       return `<button data-id="${id}" aria-pressed="${id === selected}"><b>${view.plan.records[id].name}</b><span>${task}</span></button>`;
     })
     .join('');
+  $('community').hidden = !html;
   if ($('roster').innerHTML !== html) $('roster').innerHTML = html;
 }
 function familyPanel(p, link) {
@@ -181,6 +187,7 @@ function livePanel(panel, p) {
     ${until ? `<dt>${t?.eta ? 'Arrival' : paused ? 'Resume' : 'Review'}</dt><dd>${date(until)}</dd>` : ''}
     ${t ? `<dt>Remaining</dt><dd>${Math.max(0, Math.ceil(t.length - ((t.paused ?? time) - t.start) * t.speed))} m</dd>` : ''}
     <dt>Home</dt><dd>${link(r.home)}</dd>
+    ${r.town ? `<dt>Works in</dt><dd>${link(plan.records[p.job].town)}</dd>` : ''}
     <dt>Hunger / thirst</dt><dd>${stats.hunger}% / ${stats.thirst}%</dd>
     <dt>Carrying</dt><dd>${p.food} rations · ${p.water} water</dd>
     ${p.visitAt ? `<dt>First visit</dt><dd>${date(p.visitAt)}</dd>` : ''}
@@ -201,13 +208,37 @@ function inspect() {
   const { plan, time, location, trip, next } = view;
   const { sites, resident } = plan;
   const panel = $('inspect');
+  if (plan.area) {
+    const item = plan.records[selected];
+    const chain = [];
+    for (let p = item; p; p = plan.records[p.parent]) chain.unshift(p);
+    const crumbs = chain
+      .filter(
+        (p) =>
+          p.id !== selected &&
+          (p.kind === 'world' || p.kind === 'state' || p.families || p.kind === 'building'),
+      )
+      .map((p) => `<button data-id="${p.id}">${p.name}</button>`)
+      .join('');
+    if ($('crumbs').innerHTML !== crumbs) $('crumbs').innerHTML = crumbs;
+    if (!item.town) {
+      panel.dataset.id = selected;
+      const html = directory(view, selected);
+      if (panel.innerHTML !== html) panel.innerHTML = html;
+      if ($('roadAction'))
+        $('roadAction').onclick = () => {
+          if (!pending) send('road', { subject: selected });
+        };
+      return;
+    }
+  } else $('crumbs').replaceChildren();
   if (view.people[selected]?.version) return livePanel(panel, view.people[selected]);
   if (selected !== resident.id) {
     if (panel.dataset.id !== selected) {
       panel.dataset.id = selected;
       panel.innerHTML = placePanel(plan, selected);
       panel.querySelector('dl').insertAdjacentHTML('afterend', profile(selected));
-      $('follow').onclick = () => select(resident.id, true);
+      $('follow').onclick = () => select(plan.area ? plan.records[selected].town : resident.id, true);
     }
     const site = siteOf(plan.records, plan.records[selected]);
     const present = Object.values(plan.records).filter(
@@ -220,20 +251,34 @@ function inspect() {
             : person.home) === site.id,
     );
     if (view.reservations) {
+      const stock = view.stores?.[site.town] ?? view;
       const holder = Object.entries(view.reservations).find(
         ([key]) => key === selected || (selected === site.id && key.split('/')[0] === site.id),
       );
       $('resources').textContent = [
         holder ? 'Reserved by ' + plan.records[holder[1]].name : '',
-        view.tap.split('/')[0] === site.id ? 'Water remaining · ' + view.water : '',
+        stock && (plan.records[site.town]?.tap ?? view.tap).split('/')[0] === site.id
+          ? 'Water remaining · ' + stock.water
+          : '',
         Object.values(view.people).some((p) => p.workplace === site.id)
-          ? 'Town payroll · ' + view.payroll
+          ? 'Town payroll · ' + stock.payroll
           : '',
       ]
         .filter(Boolean)
         .join(' · ');
     }
-    $('present').textContent = present.map((person) => person.name).join(', ') || 'Nobody';
+    if (plan.area) {
+      const room = plan.records[selected].kind === 'room' ? selected : null;
+      const inside = present.filter(
+        (person) =>
+          !room ||
+          view.people[person.id].location === room ||
+          plan.records[view.people[person.id].location].parent === room,
+      );
+      $('present').innerHTML =
+        inside.map((person) => `<button data-id="${person.id}">${person.name}</button>`).join(' ') ||
+        'Nobody';
+    } else $('present').textContent = present.map((person) => person.name).join(', ') || 'Nobody';
     return;
   }
   const p = position(view);
@@ -292,6 +337,7 @@ function controls() {
   const busy = playing || view?.target != null;
   $('play').textContent = busy ? 'Ⅱ Pause' : '▶ Run';
   $('step').disabled = busy;
+  if ($('roadAction')) $('roadAction').disabled = busy;
   if ($('ask')) $('ask').disabled = busy;
   if ($('interrupt'))
     $('interrupt').disabled =
@@ -304,6 +350,7 @@ worker.onmessage = ({ data }) => {
   if (data.type === 'error') {
     playing = false;
     replaying = false;
+    $('launch').disabled = false;
     saves.error(data.reason);
     controls();
     $('status').textContent = data.reason;
@@ -312,9 +359,14 @@ worker.onmessage = ({ data }) => {
   }
   const next = update(view, data);
   if (!next) return send('subscribe');
-  const changed = !view || !!view.reservations !== !!next.reservations || view.plan.seed !== next.plan.seed;
+  const changed =
+    data.created ||
+    data.restored ||
+    !view ||
+    !!view.reservations !== !!next.reservations ||
+    view.plan.seed !== next.plan.seed;
   view = next;
-  if (changed || data.restored) {
+  if (changed) {
     $('byPerson').innerHTML =
       '<option value="">Everyone</option>' +
       Object.keys(view.people)
@@ -328,7 +380,12 @@ worker.onmessage = ({ data }) => {
         .join('');
     $('results').replaceChildren();
     $('search').value = '';
-    selected = view.plan.resident.id;
+    selected = view.plan.area ? 'world' : view.plan.resident.id;
+    $('community').open = !view.plan.area;
+    $('kind').value = '';
+    $('seed').value = view.plan.seed;
+    $('creator').close();
+    $('launch').disabled = false;
     delete $('inspect').dataset.id;
   }
   // Consume every delta, but leave time for input during multi-day advances.
@@ -336,7 +393,10 @@ worker.onmessage = ({ data }) => {
   lastProgress = view.target === null ? -Infinity : performance.now();
   $('clock').textContent = date(view.time);
   atlas.render(view);
-  if (changed) atlas.focus(selected);
+  if (changed) {
+    atlas.focus(selected);
+    $('fit').click();
+  }
   inspect();
   controls();
   if (data.type === 'snapshot' || data.events.length) log();
@@ -346,9 +406,7 @@ worker.onmessage = ({ data }) => {
   }
   $('saves').disabled = saving;
   if (data.restored) {
-    $('seed').value = view.plan.seed;
-    $('fit').click();
-    select(view.plan.resident.id);
+    select(selected);
     saves.close();
     if (replaying) $('play').click();
     replaying = false;
@@ -364,7 +422,7 @@ $('byPerson').onchange = $('filter').onchange = log;
 $('search').oninput = $('kind').onchange = () => {
   if (view) results(view.plan);
 };
-for (const id of ['results', 'log', 'inspect', 'roster'])
+for (const id of ['results', 'log', 'inspect', 'roster', 'crumbs'])
   $(id).onclick = (e) => {
     const key = e.target.closest('button[data-id],g[data-id]')?.dataset.id;
     if (key) select(key, true);
@@ -413,4 +471,20 @@ setInterval(() => {
   fraction -= seconds;
   if (seconds) send('advance', { until: view.time + seconds });
 }, 50);
-send('create', { fixture, seed: $('seed').valueAsNumber });
+const openCreator = creator(
+  (seed, config) => {
+    saves.reset();
+    send('create', { seed, config });
+  },
+  () => saves.open(null, 0),
+);
+$('create').hidden = !fixture;
+$('newWorld').hidden = !!fixture;
+$('newWorld').onclick = () => {
+  playing = false;
+  deferred = null;
+  if (view) send('pause');
+  openCreator(view?.plan);
+};
+if (fixture) send('create', { fixture, seed: $('seed').valueAsNumber });
+else openCreator();
