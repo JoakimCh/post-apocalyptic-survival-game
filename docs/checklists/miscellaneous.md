@@ -6,7 +6,10 @@ Add requested interruptions here in priority order. The first actionable row tak
 
 ## Queue
 
-- [ ] 🚧 **M012** Continue with [configurable settled regions](../world-creation.md) and shared world history.
+- [ ] 🚧 **M016** Finish the standalone 2D world simulator before game integration. Follow the [simulator checklist](../../web-root/world-simulator/CHECKLIST.md).
+  - [Plan](../../web-root/world-simulator/README.md). Use the first actionable S item. Keep this priority open through standalone acceptance. Preserve the WebGPU resume points below.
+
+- [ ] ⏸️ **M012** Continue with [configurable settled regions](../world-creation.md) and shared world history.
   - [Named slots](../work-log/2026-12-13-19-52.md) and [archive transfer](../work-log/2026-12-13-19-58.md) are playable. [Library cards](../work-log/2026-12-13-20-00.md) complete 1.3.7. For 1.3.8 separate sector layout from placement and test Classic parity before scaling railways. Then continue 1.3.9 before returning to residents.
 
 - [ ] 🧪 **M010** Verify the shared multiplayer meeting point and reconnection on two devices in both modes. [Browser results](../work-log/2026-12-13-16-39.md)

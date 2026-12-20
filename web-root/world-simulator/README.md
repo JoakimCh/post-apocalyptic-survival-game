@@ -1,0 +1,95 @@
+# Mosaic world simulator
+
+[Implementation checklist](CHECKLIST.md) · [Game design and system guides](../../docs/living-wasteland.md#system-guides) · [Project dashboard](../../docs/progress.md)
+
+**M016 · Standalone first.** Build the society and its 2D laboratory here. The page must let us inspect, influence, save and reproduce every simulated feature without loading either game. Keep the laboratory usable after integration. This is a design and work plan. See the checklist for what runs today.
+
+## The first experiment
+
+Generate a community and find a farmer on the map. Pause on the walk to work. Inspect their household, current need, destination and expected arrival. Save here. In one run, watch them reach the field. In another, block access. See why they wait or replan, how much work was lost and when the market feels it. Remove the block and watch recovery. Reload and run the same choices at maximum speed.
+
+Build this in increments. First prove the clock, map and one journey. Then add interruptions, production and trade. The same approach applies to a delayed fuel train, a rumor or a vault losing power. Every result should be traceable to a particular decision, resource or event.
+
+## What the page should let us do
+
+Use a full-page top-down vector map with a time bar, layer controls, a selection inspector and a filterable event timeline. Preserve selection by ID across zoom, time changes and transitions underground. Support mouse, touch, keyboard navigation and a searchable list for crowded or tiny targets. Show units, scale, simulated date and actual progress toward a requested time. Make pause and single-event stepping available while following a subject.
+
+| View | What to draw and inspect |
+| --- | --- |
+| Region | Coarse relief, water, passes, roads, rail, stations, crossings, settlements, isolated homes, camps, faction bases, territories, packs and moving freight. Select a route for travelers, cargo, departure, remaining distance and ETA. |
+| Settlement | Streets, yards, plots, damaged and vacant lots, service entrances, building footprints, residents and visitors. Show owner, occupants, capacity, utilities, condition, business hours and change history. |
+| Site and floor | Switch levels in a house, base, mine, cave or vault. Show rooms, doors, stairs, lifts, shafts, obstacles and usable objects. Follow a worker from bed to workstation across floors and back to the surface. |
+| Individual | Show current position or route progress with uncertainty, activity, alternatives considered, next decision, personal inventory, finances, needs, injury, feelings, relationships, family tree, allegiances and memories. Jump to related people or places. |
+| Statistics | Select world, region, town, business, faction, household, pack or facility. Plot trends and drill down from totals into records, trades and incidents. Show stock, prices, shortages, wages, crops, food, water, oil, fuel, power, employment, migration, casualties and recovery. |
+
+At wide zoom, cluster symbols and simplify paths. At close zoom every interactive entity, including each ruin, wreck, container and usable furnishing, must be discoverable. Give overlapping targets a picker. Distinguish planned journeys from actual movement and estimates from confirmed points. An unloaded drawing must never remove a resident or pause a town.
+
+**Observer mode** exposes global truth, diagnostic overlays and causal history. **Player mode** places a test traveler and limits visible information and actions to their knowledge, reach, possessions and permissions. **Experiment controls** can relocate the traveler, break a vehicle, damage a building, force an event or alter a probability. Mark these overrides in the history and allow branching from a checkpoint. Normal player commands pass the same checks as equivalent resident actions. No UI writes directly into state.
+
+## One logical world
+
+The simulator defines the blueprint that future 3D placement must honor. Use existing [world generation](../../docs/world-generation.md), [region choices](../../docs/world-creation.md) and [city plans](../../docs/city-plan.md) as references. Work from a lightweight seeded description. During M016 avoid game imports and changes to runtime placement. Validate a range of generated worlds including sparse, mountainous and poorly supplied ones. Small authored fixtures belong in tests.
+
+- **Blueprint** stores the seed, generation revision, stable IDs, coordinate frames, approximate distances, terrain constraints, service capacity, room connections and interaction points. Connect regional transport to streets, entrances, floors and object approaches. A crossing needs a real junction to permit transfer. Keep bridges and tunnels distinct. Validate routes, accommodation and essential services before accepting a start.
+- **History** records changes such as a destroyed bridge, occupied bed, repaired pump or new dwelling. Keep removals so regeneration cannot restore them. An identity survives moving house, replacing a worker or departing a faction. Distinguish legal ownership from physical custody.
+- **Position** can be a named place and slot, a route segment with distance and time, or a local coordinate with floor and precision. Derive intermediate progress on demand. Invalidate a predicted arrival when speed, access or plans change. Reserve limited seats, beds and work areas with explicit release on interruption.
+- **Drawing** projects these records. Screen coordinates, label offsets, zoom and visibility never determine distance, detection or access. Prototype SVG or Canvas 2D and measure picking, redraw and label costs before choosing the dense-map renderer.
+
+## Engine and worker boundary
+
+Proposed modules under this directory use browser-native JavaScript, relative imports and no build step. Keep Node checks in `tests/world-simulator/`. Start small and split modules as responsibilities emerge.
+
+| Module | Responsibility |
+| --- | --- |
+| `blueprint/` | Generate and validate places, connections, distances and spatial indexes. |
+| `core/` | Own world records, time, scheduler, seeded draws, reservations, atomic changes and history. Run directly in Node without a DOM, storage, graphics or worker global. |
+| `systems/` | Decide and execute activities through core operations. Include a headless way to resolve every journey and incident. |
+| `runtime/` | Wrap one simulation in a module worker. Offer the same commands and queries in process for tests. Isolate persistence and transport adapters. |
+| `ui/` and `index.html` | Render read-only views, send commands, inspect explanations, run experiments and compare saves. |
+
+**Interface sketch.** Create or restore a world, submit a timestamped command with a unique request ID, advance to a target, step one event, subscribe to a map area or subject, and checkpoint a committed revision. Return the applied time, revision, accepted or rejected outcome, reason and relevant changes. Send an initial snapshot then bounded deltas. On a gap or stale subscription get a fresh snapshot. Repeated purchases or deliveries return their original receipt. Commit money, goods and obligations together.
+
+**Time.** Use monotonic integer simulation units. Order equal-time events by documented phase, stable subject ID and sequence. Define boundary cases such as a closure at departure and an injury at arrival. Cancel obsolete work by activity version. Schedule needs at meaningful thresholds and use periodic reviews for markets and politics. Batch uneventful work only up to the next dependency or interruption. Fast-forward runs the same decisions in bounded chunks, yields for pause and reports committed progress. Guard against endless same-time retries. Closing a session pauses it by default.
+
+**Choice and explanation.** Filter impossible actions first, weigh safety, needs, commitments, personality, beliefs and opportunity, then draw where uncertainty matters. Give decisions stable random streams so drawing a map or adding a cosmetic event cannot change a harvest. Expose named chances, modifiers, final probability, roll, outcome and cause IDs. Record effective-time changes to rules. Support 0%, 100%, seeded and explicitly forced cases. Keep unusual events configurable separately from aid.
+
+**Saves.** Store a versioned blueprint or reproducible descriptor plus changes, clock, revision, rules, random state, pending events and ordering, active tasks, reservations, transfers, receipts, beliefs and history needed for replay. Keep periodic checkpoints and a bounded diagnostic trace with a way to export a failing run. Preserve significant memories and commitments through compaction. Validate imports in isolation, migrate supported versions and leave the previous world intact on failure. Use independent slots, local persistence and portable exports. Inspect the past read-only or fork a new history. Keep camera and UI settings outside simulation results. See [persistence](../../docs/world-persistence.md).
+
+## Experiments that define the systems
+
+### Who knows what happened?
+
+Start at a market. Buy the last meal, then compare branches with an attack in the square, behind a wall and in an empty alley. Record the actual incident once. Query nearby witnesses by distance and level. Evaluate sight through obstacles and doors separately from sound propagation, ambient noise and hearing. A listener can know there was trouble without identifying the attacker. Show both overlays and the reason each witness did or did not detect it.
+
+Witnesses choose to help, flee, investigate, warn friends, report to authorities or stay out based on risk, loyalty, fear and a recorded roll. Keep personal memories, reported claims and official findings distinct. Track source, certainty, time and subject for each retelling. Prevent circular gossip from becoming independent corroboration. A report may eventually lead to a wanted poster. Track who saw it and how corrections, expiry or restitution spread. Compare a relative, a stranger and an uninformed neighboring town. See [law](../../docs/reputation-and-law.md) and [radio](../../docs/events-and-radio.md).
+
+### When does a delay become a crisis?
+
+Trace a crop from field labor and water to a sale, a cook's batch and a household meal. Track each change of custody. Repeat with crude oil, processing, a rail shipment and a clinic generator. Block a road, interrupt a driver, simulate a shooting or break down a vehicle. Inspect waiting, rerouting, treatment, repair, abandonment or cancellation. Freight stays somewhere identifiable. An overdue shipment can trigger rationing, price changes, a paid job and a political dispute. It cannot be sold at its destination before arrival. Follow another resident taking a job the player declined. Trace relief or failure back to the same shortage.
+
+### Who lives beyond town?
+
+Inspect a family on an isolated farm, a hunting party and rival raiders at their bases. Track pack membership, territory, food, movement and encounters. Approach and retreat from feral animals. Follow injuries, care, retreat and changes of plan. Send a party into a mine or cave where monsters have interrupted extraction. Track an inhabited vault's shifts, air or power dependencies, supplies and communications between levels. Inspect which residents move when a home fails, which buildings stay empty and how reconstruction consumes labor and parts. Keep new construction an explicit experiment until its rules are settled.
+
+### Can society recover?
+
+Run identical starting worlds with aid off, minimal, balanced or frequent. Treat balanced as a proposed default. Watch reserves in days, remaining workers, reachable suppliers, transport, displacement and functioning services over time. Let trade, repair, diplomacy and migration act first. Distinguish a town's decline from region-wide loss of recovery options.
+
+When enabled, the director can introduce outsiders, equipment, investment, a convoy or resettlement. Record external inputs separately, then subject them to ordinary travel, trade, loss and political consequences. Limit repeated intervention and withdraw aid after recovery. Preserve local failures and deaths. Test a failed convoy and continued isolation. Decide whether a protected mode needs a last-resort founding group if every recovery path disappears. Report aid dependency and failures even when the assisted run looks healthy.
+
+## Decisions to revisit during implementation
+
+Record the options, experiment, decision and remaining risk under the relevant checklist ID. Split work when an assumption fails. No inherited performance threshold is a requirement without current evidence.
+
+| Before | Decide using evidence |
+| --- | --- |
+| Scaling the map | How much elevation, water, grade and occlusion data prevents impossible routes or sightings? Compare a coarse graph with sampled problem locations. |
+| Tuning NPCs | Which needs require continuous rates, which changes wake a planner, and how often can witnesses reconsider? Review a busy market and a quiet homestead. |
+| Long histories | What population, event volume, trace retention and update size fit desktop and tablet? Compare identical runs with UI detached, zoomed out and following one resident. |
+| Balancing | Which rarity, legal evidence, recovery thresholds and aid limits produce varied histories? Compare multiple seeds and inspect outliers before fixing defaults. |
+
+## After standalone acceptance
+
+Only then map the blueprint into WebGPU. Inventory existing 3D capabilities and gaps against the lab. Let placement propose measured entrances, paths and object transforms keyed by ID and blueprint revision. Validate connectivity, distances, occupied slots and active trips. Reject conflicting proposals visibly or replan explicitly. Save accepted refinements so reopening in the lab preserves them. Change the 3D planner where it cannot realize the agreed topology.
+
+For a nearby actor, hand one activity to a physical executor at a committed time with an execution token. Suspend its abstract completion, accept progress or interruption once and resume logically from the returned position when unloaded. Test stale replies, overlaps and saving mid-handoff. Keep the simulation authoritative for lasting effects. Use one host timeline across the union of players' areas and consent for shared skips as in [multiplayer](../../docs/multiplayer-plan.md). Prove a lab → game → lab round trip before replacing existing saves.

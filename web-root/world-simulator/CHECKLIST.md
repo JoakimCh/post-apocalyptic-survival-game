@@ -1,0 +1,59 @@
+# World simulator checklist
+
+[Plan](README.md) · [M016 priority](../../docs/checklists/miscellaneous.md) · [Dashboard](../../docs/progress.md) · [Agent guide](../../AGENTS.md)
+
+**Current milestone** — M016, standalone simulator and test page. Planning complete. No executable feature claimed.
+
+**In progress** — None at handoff. **Next** — S01. Make a seeded journey run under Node, then show that same journey in the browser through S02–S03. Do not start 3D integration.
+
+## How to continue
+
+1. Check the latest request and priority queue. Within M016 take the active S item or first ready open one. Mark it 🚧 and update the handoff above. Keep one active S item. Preserve stable IDs when splitting work, for example S05A.
+2. Use ⬜ pending, 🚧 active, 🧪 awaiting named verification, ⚠️ partial, ⛔ blocked, ⏸️ deferred and ✅ verified. Leave a precise resume action and outstanding checks for unfinished work. If blocked, take independent work in this track.
+3. For each behavior add a reproducible test, a way to observe it and a way to exercise it in the page. Include failure and interruption cases. For foundational items connect the UI at the stated follow-up. Record seed, commands, expected and observed results, evidence links and untested devices in a work log. Verify inherited limits before treating them as requirements.
+4. Update this handoff, checks and any changed design decisions together. Run the relevant Node tests and browser scenarios, then `npm run progress` and `npm run progress:check` from the root. S rows are tracked here separately from WebGPU phase counts. Keep M016 first until S24 passes. Preserve M012 and the game checks for later.
+
+## First observable journey
+
+- [x] ✅ **S00** Establish [scope, boundaries and experiments](README.md), priority and handoff. [Planning record](../../docs/work-log/2026-12-20-12-10.md)
+- [ ] ⬜ **S01** Create a tiny seeded blueprint with a home, field, shop, resident and connected paths. Implement stable IDs, ordered events, clock and a journey in plain modules. Compare one advance with many steps, including halfway position, equal-time ordering and exactly one arrival.
+- [ ] ⬜ **S02** Add a module worker and in-process client with commands, snapshots, revisions and deltas. Compare traces across runtimes. Pause a long advance, reject stale data and resubscribe without losing a change.
+- [ ] ⬜ **S03** Serve `/world-simulator/` from web-root. Create by seed, pan, zoom, pick, search and follow. Show time, step, run, pause, speed, run-until, route, ETA, inspector and linked events. Watch S01 arrive. Verify touch, keyboard, resize and identical results with the tab's map hidden.
+- [ ] ⬜ **S04** Save locally, export, import, fork and replay mid-trip. Compare future state including draws and pending work. Test invalid archives, storage failure, version mismatch and recovery without overwriting a good slot.
+
+## One working community
+
+- [ ] ⬜ **S05** Generate towns, isolated households and interactive sites. Validate beds, entrances, room links and reachable services. Index every ruin, wreck, plot, building, container and object. Compare the searchable registry with map selections across layers and overlapping targets.
+- [ ] ⬜ **S06** Give residents families, body stats, feelings, traits, skills, memories, funds and possessions. Inspect a day of chores, paid work, meals, visits and sleep. Interrupt care or a shift, release reservations and resume only feasible work.
+- [ ] ⬜ **S07** Show the reasons behind each decision, candidates, weights, odds and draw. Tune named chances and save changes. Verify impossible, certain, seeded and forced outcomes. Panning or selecting must consume no draws.
+- [ ] ⬜ **S08** Implement the farmer, shopkeeper and cook chain. Chart labor, water, harvest, storage, spoilage, wages, stock, demand and prices. Compare blocked and ordinary workdays. Reconcile goods and funds after each.
+- [ ] ⬜ **S09** Drop a player into town, travel, speak, trade, barter, rent, store items and rest. Separate observer overrides from normal actions. Race for the last item and retry after reload. Verify one receipt, capacity, ownership and rejected out-of-reach trades.
+
+## Consequences and travel
+
+- [ ] ⬜ **S10** Run the [market incident](README.md#who-knows-what-happened). Toggle walls, noise and distance. Compare visible, audible-only and unaware witnesses, reactions, injury, care, interrupted schedules and personal trust.
+- [ ] ⬜ **S11** Trace reports through conversation, radio and wanted posters. Show belief versus fact, source chains and changing local standing. Test mistaken identity, rumor loops, corrections and a town that never heard.
+- [ ] ⬜ **S12** Generate regional roads, railways, stations and transfers. Inspect passengers, vehicle condition, fuel, cargo and ETA. Test crossings, a blockade, a shot, breakdown, reroute, cancellation and mid-trip reload. No stale arrival or duplicated load.
+- [ ] ⬜ **S13** Trace oil extraction through processing and delivery to pumps, power and water. Delay a train, ration fuel, partially deliver and restore services. Check price histories, clinic priority, shop hours and freight conservation.
+- [ ] ⬜ **S14** Generate work from unmet needs. Compare acceptance, refusal, expiry and another resident taking the job. Track risky expeditions, conditions, offers, callbacks, pay and return. Resolve competing claims once.
+
+## Society and the frontier
+
+- [ ] ⬜ **S15** Inspect rival factions, raider bases, leaders, members, resources, territory, disputes and agreements. Trace a political decision into changed trade, a raid or a peaceful outcome. Verify loss, rescue and recovery affect actual people and goods.
+- [ ] ⬜ **S16** Track animal and monster packs, territories, needs, encounters and hunting. Compare approaching, withdrawing and passing safely. Follow injuries and changes of plan for pack and traveler.
+- [ ] ⬜ **S17** Navigate connected underground blueprints. Inspect rooms, doors, objects, shafts and resources. Follow a mine shift, a cave expedition, monster disruption and a return carrying salvage. Reload underground and revisit depleted sites.
+- [ ] ⬜ **S18** Follow vault families across floors and shifts. Interrupt a utility, inspect stores and isolation, then test contact with surface traders and a lasting agreement.
+- [ ] ⬜ **S19** Track vacant, occupied, damaged and repaired buildings over time. Follow a move, closure, displaced household and reoccupation. Experiment with construction enabled and disabled. Verify capacity, costs, identity and history.
+- [ ] ⬜ **S20** Add configurable strange events with eligibility, rarity and cooldown. Force one, trace consequences and replay it. Verify a quiet run with the category disabled.
+- [ ] ⬜ **S21** Compare [resilience modes](README.md#can-society-recover) on the same seeds. Test natural recovery, blocked aid, failed towns and regional collapse. Account for external resources and assess whether protected mode needs a fallback. Document the chosen guarantee.
+
+## Standalone acceptance
+
+- [ ] ⬜ **S22** Audit every implemented command, entity type and system against the page. Link a UI control, map or statistic, explanation, scenario and test for each. Verify world totals drill down to actual records. Close gaps before sign-off.
+- [ ] ⬜ **S23** Run sparse, dense and mountainous seeds over days, weeks and years. Compare watched, headless, accelerated and restored histories with identical commands. Track population, aid dependency, runaway prices, idle loops, memory, save size, event throughput, worker backlog, input latency and map redraw on desktop and tablet. Record actual limits and unresolved checks.
+- [ ] ⬜ **S24** Demonstrate the interrupted workday, market witnesses, failed shipment, underground expedition and recovery end to end from portable saves. Publish reproduction steps and measured results. Confirm zero game-runtime dependency and resolve outstanding acceptance gaps. Close M016 only with evidence and record the next integration checkpoint.
+
+## Deferred until S24
+
+- [ ] ⏸️ **G01** Reconcile M012 and game phase IDs with the verified blueprint. Inventory missing 3D features and plan placement feedback, archive compatibility and migration before changing runtime code.
+- [ ] ⏸️ **G02** Prove one physical handoff and return, stale-token rejection, blocked placement, lab → game → lab and shared-host continuity. Then port remaining representations and run their separate WebGPU checks. Retain the lab.

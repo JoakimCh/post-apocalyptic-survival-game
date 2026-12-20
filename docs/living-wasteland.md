@@ -68,6 +68,8 @@ Each guide owns the rules in its row. Follow its links for dependencies. Keep de
 
 ## Development sequence
 
+**Simulator first.** The [standalone lab](../web-root/world-simulator/README.md) and its [checklist](../web-root/world-simulator/CHECKLIST.md) now set implementation order. Prove these systems on the logical map first. The phases below remain end-to-end game acceptance checks. Reconcile placement and missing 3D features after standalone verification.
+
 Each stage ends with a playable check in procedurally generated places. A development seed is a reproducible test case. Ship no handcrafted settlements or placeholder businesses.
 
 | Phase | Deliverable | Exit check |
@@ -91,4 +93,4 @@ Each stage ends with a playable check in procedurally generated places. A develo
 - Trace a representative week in a busy hub and a quiet state. Record shortages, unmet demand, job completion, migration and recovery. Investigate runaway growth, permanent unintended collapse and repeated calls.
 - Use [capture and benchmark guidance](capture-and-benchmark.md) to compare frame times, simulation work, memory, save size, network traffic and loading stalls on desktop and tablet. Measure before setting budgets.
 
-Start development with [resident identities](survivor-simulation.md) and [persistent world time](world-persistence.md). See [technical direction](technical-direction.md), [world generation](world-generation.md), [furniture](webgpu-furniture.md) and [next work runs](next-work-runs.md) for implementation context.
+The first workday draws on [resident identities](survivor-simulation.md) and [persistent world time](world-persistence.md). See [technical direction](technical-direction.md), [world generation](world-generation.md), [furniture](webgpu-furniture.md) and [next work runs](next-work-runs.md) for implementation context.

@@ -44,6 +44,8 @@ npm test
 
 [**Development progress**](docs/progress.md) lists the next task, miscellaneous priorities, known issues and phase checklists. Refresh counts with `npm run progress`.
 
+**Current priority** — [Standalone world simulator plan](web-root/world-simulator/README.md) · [Implementation checklist](web-root/world-simulator/CHECKLIST.md). Build and verify the simulation in 2D before integrating it into WebGPU.
+
 Start with **[The Living Wasteland](docs/living-wasteland.md)** for the WebGPU game design, linked system guides and development milestones. For playable features see the [WebGPU build notes](web-root/webgpu-version/README.md). Older technical notes also cover the original game.
 
 - [Vision and atmosphere](docs/vision.md) and [technical direction](docs/technical-direction.md)

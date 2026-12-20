@@ -6,13 +6,13 @@ The latest explicit request comes first. On “Continue”, use the work item be
 
 <!-- progress:start -->
 
-**Work next** — 🚧 [**M012**](checklists/miscellaneous.md) Continue with configurable settled regions and shared world history.
+**Work next** — 🚧 [**M016**](checklists/miscellaneous.md) Finish the standalone 2D world simulator before game integration. Follow the simulator checklist.
 
 **Main phase** — [1 · Persistent inhabitants](checklists/01-persistent-inhabitants.md)
 
 **Main resume point** — ⬜ [**1.1.3**](checklists/01-persistent-inhabitants.md) Give founding farmers stable personal IDs and generated names independent of their current job or home.
 
-**Queues** — [Miscellaneous priorities](checklists/miscellaneous.md) (2 open) · [Known issues and verification](checklists/known-issues.md) (4 open) · [Ideas for later](checklists/backlog.md) (6 open)
+**Queues** — [Miscellaneous priorities](checklists/miscellaneous.md) (3 open) · [Known issues and verification](checklists/known-issues.md) (4 open) · [Ideas for later](checklists/backlog.md) (6 open)
 
 ## Roadmap
 
@@ -35,9 +35,9 @@ The latest explicit request comes first. On “Continue”, use the work item be
 
 ## Handoff
 
-The [WebGPU world library](work-log/2026-12-13-19-52.md) now saves named slots and creation choices. [Backups and transfer](work-log/2026-12-13-19-58.md) now cover all five progress sections. [Library cards](work-log/2026-12-13-20-00.md) are complete. Next verify the five-state layout before adding configurable regions. [M010](checklists/miscellaneous.md) awaits physical-device testing. See the [browser results](work-log/2026-12-13-16-39.md) for the simulated checks and remaining gaps. The main checkpoint above is preserved for when roadmap work resumes.
+**M016 takes priority.** Open the [simulator checklist](../web-root/world-simulator/CHECKLIST.md) for done, active and next work. The [plan](../web-root/world-simulator/README.md) defines the standalone acceptance tests. Counts above cover the WebGPU roadmap separately.
 
-The next playable milestone is one interrupted workday that survives leaving town, saving and returning. [Farmers today](work-log/2026-12-13-14-51.md) reconstruct their routines from time. Their plot keys identify homes, so residents still need separate identities.
+M012 pauses at 1.3.8 after [library cards](work-log/2026-12-13-20-00.md). At integration compare the Classic five-state layout with the simulator blueprint before scaling railways, then check shared history at 1.3.9. Keep 1.1.3 for resident integration and M010 for device checks.
 
 ## Updating the tracker
 

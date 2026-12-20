@@ -7,6 +7,7 @@
 - [x] ✅ **1.1.1** Vary build, skin, hair and headwear while accepting older profiles. [Preview tests](../../tests/webgpu/farm-workers.test.js)
 - [x] ✅ **1.1.2** Render tending and sleeping poses from a farmer's activity. [Models](../../web-root/webgpu-version/figures.js) · [Verification](../work-log/2026-12-13-14-51.md)
 - [ ] ⬜ **1.1.3** Give founding farmers stable personal IDs and generated names independent of their current job or home.
+  - Paused for [M016](../../web-root/world-simulator/CHECKLIST.md). At integration reuse simulator identities and verify the following in WebGPU.
   - Start with the [farm plan](../../web-root/webgpu-version/farm-plan.js). Its home coordinate key identifies a plot. Test the same resident across tile reload, relocation and replacement by a different worker.
 - [ ] ⬜ **1.1.4** Generate adult ages, traits, preferences, household ties and personal belongings.
 - [ ] ⬜ **1.1.5** Keep memories of significant encounters when a resident changes address or occupation.
