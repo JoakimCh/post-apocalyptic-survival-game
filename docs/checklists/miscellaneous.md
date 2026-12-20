@@ -7,7 +7,7 @@ Add requested interruptions here in priority order. The first actionable row tak
 ## Queue
 
 - [ ] 🚧 **M016** Finish the standalone 2D world simulator before game integration. Follow the [simulator checklist](../../web-root/world-simulator/CHECKLIST.md).
-  - [Plan](../../web-root/world-simulator/README.md). Use the first actionable S item. Keep this priority open through standalone acceptance. Preserve the WebGPU resume points below.
+  - [Vision](../../web-root/world-simulator/VISION.md) · [Plan](../../web-root/world-simulator/README.md). Use the first actionable S item. Keep this priority open through standalone acceptance. Preserve the WebGPU resume points below.
 
 - [ ] ⏸️ **M012** Continue with [configurable settled regions](../world-creation.md) and shared world history.
   - [Named slots](../work-log/2026-12-13-19-52.md) and [archive transfer](../work-log/2026-12-13-19-58.md) are playable. [Library cards](../work-log/2026-12-13-20-00.md) complete 1.3.7. For 1.3.8 separate sector layout from placement and test Classic parity before scaling railways. Then continue 1.3.9 before returning to residents.
@@ -16,6 +16,8 @@ Add requested interruptions here in priority order. The first actionable row tak
   - Host marking, clearing, turning and reload passed with simulated channels. Complete I001 with real WebRTC and check the HUD after driving apart. Main resume point remains 1.1.3.
 
 ## Completed requests
+
+- [x] ✅ **M017** Capture the [simulator vision](../../web-root/world-simulator/VISION.md) and establish the [agent reading order](../../AGENTS.md#before-working-on-the-world-simulator). [Verification](../work-log/2026-12-20-12-37.md)
 
 - [x] ✅ **M015** Tune fast steering reversals, corner braking, reverse acceleration, clutch take-up and first-entry car audio. [Measurements and checks](../work-log/2026-12-13-20-06.md)
 

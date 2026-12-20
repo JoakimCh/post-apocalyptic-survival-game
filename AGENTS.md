@@ -12,6 +12,16 @@ Investigate regressions. If a threshold is obsolete, update the test or guidance
 
 Start every fresh chat with the [progress dashboard](docs/progress.md). Read README.md if needed. Check the current branch, worktree, latest work log and any local instructions. Use [engineering notes](docs/next-work-runs.md) for technical context.
 
+### Before working on the world simulator
+
+Read these three documents in order before starting or continuing simulator work, including later integration.
+
+1. [Vision](web-root/world-simulator/VISION.md) explains the intended experience and how to judge an open design choice.
+2. [Plan](web-root/world-simulator/README.md) describes the architecture, experiments and boundaries.
+3. [Checklist](web-root/world-simulator/CHECKLIST.md) identifies verified behavior, the resume point and acceptance checks.
+
+Then read the [system guides](docs/living-wasteland.md#system-guides) relevant to the checkpoint. Treat illustrative stories as possible outcomes. Keep progress in the checklist.
+
 ### Tracking work
 
 1. Follow Joakim’s latest explicit request first. On “Continue”, check [miscellaneous priorities](docs/checklists/miscellaneous.md) before the main roadmap. During M016 follow the [simulator checklist](web-root/world-simulator/CHECKLIST.md) and keep implementation in `web-root/world-simulator/` with Node tests under `tests/`. Defer coupling to WebGPU until standalone acceptance. WebGPU remains the eventual gameplay target. Read the relevant system guide, code, tests and previous evidence.

@@ -68,7 +68,7 @@ Each guide owns the rules in its row. Follow its links for dependencies. Keep de
 
 ## Development sequence
 
-**Simulator first.** The [standalone lab](../web-root/world-simulator/README.md) and its [checklist](../web-root/world-simulator/CHECKLIST.md) now set implementation order. Prove these systems on the logical map first. The phases below remain end-to-end game acceptance checks. Reconcile placement and missing 3D features after standalone verification.
+**Simulator first.** Read the [simulator vision](../web-root/world-simulator/VISION.md) for the intended experience. The [standalone lab](../web-root/world-simulator/README.md) and its [checklist](../web-root/world-simulator/CHECKLIST.md) now set implementation order. Prove these systems on the logical map first. The phases below remain end-to-end game acceptance checks. Reconcile placement and missing 3D features after standalone verification.
 
 Each stage ends with a playable check in procedurally generated places. A development seed is a reproducible test case. Ship no handcrafted settlements or placeholder businesses.
 

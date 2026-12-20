@@ -1,12 +1,14 @@
 # World simulator checklist
 
-[Plan](README.md) · [M016 priority](../../docs/checklists/miscellaneous.md) · [Dashboard](../../docs/progress.md) · [Agent guide](../../AGENTS.md)
+[Vision](VISION.md) · [Plan](README.md) · [M016 priority](../../docs/checklists/miscellaneous.md) · [Dashboard](../../docs/progress.md) · [Agent guide](../../AGENTS.md)
 
 **Current milestone** — M016, standalone simulator and test page. [First observable journey](../../docs/work-log/2026-12-20-12-29.md) verified in Node and Chromium.
 
 **In progress** — None at handoff. **Next** — S04. Save during the walk, restore in isolation and compare pending events and future arrivals.
 
 ## How to continue
+
+Read the [vision](VISION.md) for creative intent, then the [plan](README.md) for the architecture and experiments. Return here for the next checkpoint.
 
 1. Check the latest request and priority queue. Within M016 take the active S item or first ready open one. Mark it 🚧 and update the handoff above. Keep one active S item. Preserve stable IDs when splitting work, for example S05A.
 2. Use ⬜ pending, 🚧 active, 🧪 awaiting named verification, ⚠️ partial, ⛔ blocked, ⏸️ deferred and ✅ verified. Leave a precise resume action and outstanding checks for unfinished work. If blocked, take independent work in this track.
