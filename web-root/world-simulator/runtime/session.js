@@ -1,5 +1,5 @@
 import { restore } from '../core/archive.js';
-import { advance, createWalk, interrupt, createWorld, day, historyLimit, step } from '../core/world.js';
+import { advance, ask, createWalk, interrupt, createWorld, day, historyLimit, step } from '../core/world.js';
 
 // A revision belongs to the session, even when a new seed replaces the world.
 export function session(send) {
@@ -15,14 +15,14 @@ export function session(send) {
     send(structuredClone({ type: 'snapshot', revision, world, target, ...flags }));
   }
   function resources() {
-    const { reservations, water, payroll, tap } = world;
-    return { reservations, water, payroll, tap };
+    const { requests, reservations, water, payroll, tap } = world;
+    return { requests, reservations, water, payroll, tap };
   }
   function commit(action) {
     const cursor = world.cursor;
     // A visit also changes the recipient without rescheduling their own activity.
     const versions = new Map(
-      Object.entries(world.people).map(([id, p]) => [id, [p.version, p.visitAt]]),
+      Object.entries(world.people).map(([id, p]) => [id, [p.version, p.visitAt, p.activity?.kind]]),
     );
     const seq = world.history.at(-1)?.seq ?? -1;
     action();
@@ -38,8 +38,8 @@ export function session(send) {
         ...resources(),
         changes: Object.fromEntries(
           Object.entries(world.people).filter(([id, p]) => {
-            const [version, visitAt] = versions.get(id);
-            return version !== p.version || visitAt !== p.visitAt;
+            const [version, visitAt, kind] = versions.get(id);
+            return version !== p.version || visitAt !== p.visitAt || kind !== p.activity?.kind;
           }),
         ),
         events: world.history.filter((e) => (cursor === undefined ? e.seq > seq : e.cursor > cursor)),
@@ -75,6 +75,7 @@ export function session(send) {
         return snapshot({ restored: type === 'restore' });
       }
       if (!world || target !== null) throw Error('World unavailable or busy');
+      if (type === 'ask') return commit(() => ask(world, subject));
       if (type === 'interrupt') return commit(() => interrupt(world, subject));
       if (type === 'step') return commit(() => step(world));
       if (type !== 'advance') throw Error('Unknown command');
@@ -92,13 +93,26 @@ export function update(view, message) {
   if (message.revision < (view?.revision ?? 0)) return view;
   const { revision, target } = message;
   if (message.type === 'snapshot') {
-    const { plan, people, time, trip, location, queue, history, reservations, water, payroll, tap } =
-      message.world;
+    const {
+      plan,
+      people,
+      time,
+      trip,
+      location,
+      queue,
+      history,
+      requests,
+      reservations,
+      water,
+      payroll,
+      tap,
+    } = message.world;
     return {
       revision,
       target,
       plan,
       people,
+      requests,
       reservations,
       water,
       payroll,
@@ -117,6 +131,7 @@ export function update(view, message) {
     target,
     plan: view.plan,
     people: { ...view.people, ...message.changes },
+    requests: message.requests,
     reservations: message.reservations,
     water: message.water,
     payroll: message.payroll,

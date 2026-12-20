@@ -1,3 +1,15 @@
+import {
+  active,
+  latest,
+  members,
+  participating,
+  propose,
+  reasonToAsk,
+  refusal,
+  result,
+  sharedTasks,
+  windowSeconds,
+} from './family.js';
 import { blueprint, day, start, pace, compare, historyLimit, path } from './geography.js';
 import { foundingResidents } from './residents.js';
 import { prepare, choose, durations, needs, settle, slotFor, unavailable } from './activities.js';
@@ -17,6 +29,7 @@ export function createWorld(seed) {
     seq: 0,
     cursor: 0,
     closed: [],
+    requests: [],
     ...prepare(plan, people, start),
   };
   for (const id of Object.keys(people)) schedule(w, id, start, 'plan');
@@ -42,6 +55,7 @@ function sync(w, p) {
 function begin(w, id) {
   const p = w.people[id],
     a = p.activity;
+  if (a.kind === 'Meet') return meet(w, id);
   const failure = unavailable(w, id, a, w.time);
   if (failure) {
     record(w, id, 'failed', a.to, failure);
@@ -54,6 +68,7 @@ function begin(w, id) {
   a.start = w.time;
   schedule(w, id, w.time + a.duration, 'finish');
   record(w, id, 'begin', a.to, a.kind);
+  if (a.kind === 'Shift' && reasonToAsk(w, id, true)) ask(w, id, false);
 }
 
 function release(w, id) {
@@ -63,11 +78,97 @@ function release(w, id) {
   p.activity = null;
 }
 
+export function ask(w, id, experiment = true) {
+  const r = propose(w, id, experiment);
+  for (const [i, member] of members(r).entries()) {
+    record(
+      w,
+      member,
+      'family',
+      r.place,
+      (experiment ? 'Experiment · ' : '') + r.kind + ' · ' + r.decisions[i],
+    );
+  }
+}
+
+function replan(w, id) {
+  const p = w.people[id];
+  // A cancelled invitation does not teleport a traveler back to their starting point.
+  if (p.trip) {
+    Object.assign(p.activity, { kind: 'Walk', duration: 0, reason: 'Visit cancelled · finish the walk' });
+    return;
+  }
+  sync(w, p);
+  w.queue = w.queue.filter((e) => e.subject !== id);
+  release(w, id);
+  schedule(w, id, w.time, 'plan');
+}
+
+function endMeeting(w, r, status, outcome, except) {
+  Object.assign(r, { status, ended: w.time, outcome });
+  for (const id of members(r)) {
+    record(w, id, 'family', r.place, outcome);
+    if (id !== except && participating(w.people[id].activity?.kind)) replan(w, id);
+  }
+}
+
+function reconsider(w, r, id) {
+  const reason = w.time >= r.at + windowSeconds ? 'Meeting window expired' : refusal(w, id, r);
+  if (!reason) return true;
+  endMeeting(w, r, 'Cancelled', w.plan.records[id].name + ' · ' + reason);
+  return false;
+}
+
+function meet(w, id) {
+  const r = latest(w, id);
+  if (!reconsider(w, r, id)) return;
+  const other = id === r.host ? r.guest : r.host;
+  const partner = w.people[other];
+  if (partner.location !== r.place || partner.activity?.kind !== 'Meet') {
+    const a = w.people[id].activity;
+    a.start = w.time;
+    a.duration = Math.min(durations.Meet, r.at + windowSeconds - w.time);
+    schedule(w, id, w.time + a.duration, 'finish');
+    record(w, id, 'begin', r.place, 'Waiting for ' + w.plan.records[other].name);
+    return;
+  }
+  if (!reconsider(w, r, other)) return;
+  // Both parties are now in the same room. Replace the first arrival's wait, then
+  // commit or cancel the two matching completions as one operation.
+  w.queue = w.queue.filter((e) => e.subject !== other);
+  r.started = w.time;
+  r.status = 'Together';
+  w.reservations[r.place] = r.host;
+  for (const member of members(r)) {
+    const p = w.people[member];
+    sync(w, p);
+    p.activity = {
+      kind: r.kind,
+      to: r.place,
+      start: w.time,
+      duration: durations[r.kind],
+      reason: r.reason,
+      rejected: [],
+    };
+    schedule(w, member, w.time + durations[r.kind], 'finish');
+    record(w, member, 'begin', r.place, r.kind);
+  }
+}
+
 export function interrupt(w, id) {
   const p = w.people[id];
   if (!p?.activity || p.activity.kind === 'Interrupted') throw Error('No active task');
   sync(w, p);
   const { kind, to } = p.activity;
+  const r = latest(w, id);
+  if (active(r)) endMeeting(w, r, 'Cancelled', w.plan.records[id].name + ' was interrupted', id);
+  // The original founding visit can also be stopped by its recipient.
+  const sibling = p.siblings[0];
+  const visit = w.people[sibling]?.activity;
+  if (visit && ['Visit', 'Care'].includes(visit.kind)) {
+    record(w, sibling, 'failed', visit.to, 'Sibling interrupted');
+    replan(w, sibling);
+  }
   record(w, id, 'interrupt', to, 'Experiment · stopped ' + kind);
   w.queue = w.queue.filter((e) => e.subject !== id);
   release(w, id);
@@ -100,7 +201,13 @@ export function step(w) {
   w.time = at;
   sync(w, p);
   if (type === 'plan') {
-    const { option, walk: journey, rejected } = choose(w, id);
+    if (reasonToAsk(w, id, false)) ask(w, id, false);
+    const r = latest(w, id);
+    const commitment =
+      active(r) && reconsider(w, r, id)
+        ? { kind: 'Meet', to: r.place, reason: 'Meeting for ' + r.kind }
+        : null;
+    const { option, walk: journey, rejected } = choose(w, id, commitment);
     const { kind, to, reason } = option;
     p.activity = { kind, to, reason, rejected, start: at, duration: durations[kind] };
     if (p.location === to) return begin(w, id);
@@ -121,7 +228,7 @@ export function step(w) {
     p.location = p.trip.to;
     p.trip = null;
     record(w, id, 'arrive', p.location, p.activity.kind);
-    if (p.activity.kind !== 'Interrupted') return begin(w, id);
+    if (!['Interrupted', 'Walk'].includes(p.activity.kind)) return begin(w, id);
     release(w, id);
     schedule(w, id, at, 'plan');
   } else if (p.trip) {
@@ -133,9 +240,18 @@ export function step(w) {
     schedule(w, id, trip.eta, 'arrive');
     record(w, id, 'depart', trip.to, 'Resumed walk');
   } else {
+    const { kind } = p.activity;
+    if (sharedTasks.includes(kind)) {
+      const r = latest(w, id);
+      for (const member of members(r)) sync(w, w.people[member]);
+      endMeeting(w, r, 'Completed', result(w, r));
+      return;
+    }
+    if (kind === 'Meet') return meet(w, id);
     const outcome = settle(w, id);
     record(w, id, 'finish', p.location, outcome);
     release(w, id);
+    if (kind === 'Shift' && reasonToAsk(w, id, true)) ask(w, id, false);
     schedule(w, id, at, 'plan');
   }
 }

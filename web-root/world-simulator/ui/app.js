@@ -1,3 +1,4 @@
+import { available, latest, members, windowSeconds } from '../core/family.js';
 import { needs } from '../core/activities.js';
 import { day, position } from '../core/world.js';
 import { update } from '../runtime/session.js';
@@ -70,7 +71,7 @@ function profile(id) {
     <dl>
     ${p.siblings.map((key) => `<dt>Sibling</dt><dd>${link(key)}</dd>`).join('')}
     ${p.workplace ? `<dt>Workplace</dt><dd>${link(p.workplace)}</dd>` : ''}
-    ${p.visitAt ? `<dt>Sibling visit</dt><dd>${date(p.visitAt)}</dd>` : ''}
+    ${p.visitAt ? `<dt>First visit</dt><dd>${date(p.visitAt)}</dd>` : ''}
     <dt>Health</dt><dd>${p.health}%</dd>
     <dt>Morale</dt><dd>${p.morale}%</dd>
     <dt>Hunger</dt><dd>${p.hunger}%</dd>
@@ -105,6 +106,32 @@ function roster() {
     .join('');
   if ($('roster').innerHTML !== html) $('roster').innerHTML = html;
 }
+function familyPanel(p, link) {
+  const box = $('family');
+  if (!p.siblings.length) return;
+  const r = latest(view, selected);
+  const content = r
+    ? `
+    <h3>${r.kind} · ${r.status}</h3>
+    <p>${r.experiment ? 'Experiment · ' : ''}${date(r.at)}</p>
+    <p>${view.plan.records[r.host].name} asked for help · ${r.reason}</p>
+    <dl>${members(r)
+      .map((id, i) => `<dt>${link(id)}</dt><dd>${r.decisions[i]}</dd>`)
+      .join('')}
+    <dt>Meet at</dt><dd>${link(r.place)}</dd>
+    ${r.started !== null ? `<dt>Started</dt><dd>${date(r.started)}</dd>` : ''}
+    ${r.ended !== null ? `<dt>Ended</dt><dd>${date(r.ended)}</dd>` : ''}
+    ${r.status === 'Agreed' ? `<dt>Meet by</dt><dd>${date(r.at + windowSeconds)}</dd>` : ''}
+    </dl><p>${r.outcome}</p>`
+    : `<h3>Family requests</h3><p>${p.visitAt ? 'Ask a sibling to meet at home. Both can decline.' : 'The first visit is still pending.'}</p>`;
+  if (box.dataset.content !== content) {
+    box.innerHTML = content;
+    box.dataset.content = content;
+  }
+  box.hidden = false;
+  $('ask').hidden = !available(view, selected);
+}
+
 function livePanel(panel, p) {
   const { plan, time } = view;
   const r = plan.records[selected],
@@ -117,11 +144,16 @@ function livePanel(panel, p) {
       <div class="line"><h2>${r.name}</h2><button id="follow"></button></div>
       <progress></progress><section id="task"></section>
       <button id="interrupt">Experiment · Interrupt for 1 hour</button>
+      <section id="family" hidden></section>
+      <button id="ask" hidden>Experiment · Ask sibling for help</button>
       <div id="details"></div>`;
     $('follow').onclick = () => {
       $('people').checked = true;
       atlas.follow(!atlas.following);
       inspect();
+    };
+    $('ask').onclick = () => {
+      if (!pending) send('ask', { subject: selected });
     };
     $('interrupt').onclick = () => {
       if (!pending) send('interrupt', { subject: selected });
@@ -129,6 +161,7 @@ function livePanel(panel, p) {
   }
   $('follow').textContent = atlas.following ? 'Following' : 'Follow';
   $('follow').classList.toggle('active', atlas.following);
+  familyPanel(p, link);
   const bar = panel.querySelector('progress');
   bar.hidden = !a;
   if (a) bar.value = t?.eta ? (time - t.start) / (t.eta - t.start) : (time - a.start) / a.duration;
@@ -150,7 +183,7 @@ function livePanel(panel, p) {
     <dt>Home</dt><dd>${link(r.home)}</dd>
     <dt>Hunger / thirst</dt><dd>${stats.hunger}% / ${stats.thirst}%</dd>
     <dt>Carrying</dt><dd>${p.food} rations · ${p.water} water</dd>
-    ${p.visitAt ? `<dt>Sibling visit</dt><dd>${date(p.visitAt)}</dd>` : ''}
+    ${p.visitAt ? `<dt>First visit</dt><dd>${date(p.visitAt)}</dd>` : ''}
     ${p.lastInterruption ? `<dt>Last interruption</dt><dd>${p.lastInterruption.kind} · ${date(p.lastInterruption.at)}</dd>` : ''}
     <dt>Paid shifts</dt><dd>${p.shifts} · earned ${p.earned}</dd>
     </dl>`;
@@ -259,6 +292,7 @@ function controls() {
   const busy = playing || view?.target != null;
   $('play').textContent = busy ? 'Ⅱ Pause' : '▶ Run';
   $('step').disabled = busy;
+  if ($('ask')) $('ask').disabled = busy;
   if ($('interrupt'))
     $('interrupt').disabled =
       busy || !view.people[selected]?.activity || view.people[selected].activity.kind === 'Interrupted';

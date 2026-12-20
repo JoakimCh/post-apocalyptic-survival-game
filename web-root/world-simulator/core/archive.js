@@ -11,7 +11,7 @@ export function checkpoint(world, revision) {
   const { plan, ...state } = world;
   return structuredClone({
     format,
-    version: 'cursor' in world ? 3 : 2,
+    version: 'cursor' in world ? 4 : 2,
     generation: plan.generation,
     seed: plan.seed,
     revision,
@@ -32,7 +32,7 @@ export function restore(archive) {
   if (archive?.format !== format) throw Error('Choose a Mosaic simulator save.');
   if (
     !(archive.version === 1 && [1, 2].includes(archive.generation)) &&
-    !([2, 3].includes(archive.version) && archive.generation === 2)
+    !([2, 3, 4].includes(archive.version) && archive.generation === 2)
   )
     throw Error('Unsupported save or generator version.');
   const { seed, revision, state } = archive;
@@ -43,7 +43,21 @@ export function restore(archive) {
     state.time < start
   )
     throw Error('Invalid revision or simulation time.');
-  if (archive.version === 3) return validateState(seed, structuredClone(state), matches);
+  if (archive.version >= 3) {
+    const copy = structuredClone(state);
+    if (archive.version === 3) {
+      if (Object.hasOwn(copy, 'requests')) throw Error('Unexpected family data in an older save.');
+      if (
+        Object.values(copy.people).some(
+          (p) =>
+            p.food > 12 || ['Meet', 'Walk', 'Share meal', 'Nurse', 'Check in'].includes(p.activity?.kind),
+        )
+      )
+        throw Error('Unexpected activity or supplies in an older save.');
+      copy.requests = [];
+    }
+    return validateState(seed, copy, matches);
+  }
   // A new world and its first departure have the same timestamp.
   const world = state.seq === 1 ? createWorld(seed) : replayWindow(seed, state.time);
   // Generation 2 adds static geography without changing any generation 1 journey.

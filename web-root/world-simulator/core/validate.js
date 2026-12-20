@@ -1,3 +1,12 @@
+import {
+  active,
+  latest,
+  meetingPlace,
+  members,
+  participating,
+  sharedTasks,
+  windowSeconds,
+} from './family.js';
 import { createWorld, compare, historyLimit, route, pace, day, start } from './world.js';
 import { durations, slotFor } from './activities.js';
 
@@ -36,12 +45,13 @@ export function validateState(seed, s, matches) {
     fields(e, ['at', 'subject', 'type', 'to', 'detail', 'cursor']);
     count(e.at, time);
     check(e.at >= prev && e.cursor === cursor - history.length + i + 1 && ids.includes(e.subject));
-    check(['depart', 'arrive', 'begin', 'finish', 'failed', 'interrupt'].includes(e.type));
+    check(['depart', 'arrive', 'begin', 'finish', 'failed', 'interrupt', 'family'].includes(e.type));
     check(typeof e.to === 'string' && Object.hasOwn(plan.records, e.to));
     label(e.detail);
     prev = e.at;
   }
   const reservations = {};
+  validateRequests(s, plan, reservations);
   let payroll = initial.payroll,
     water = initial.water,
     versions = 0;
@@ -122,11 +132,16 @@ export function validateState(seed, s, matches) {
       check(a === null && !t && event.type === 'plan' && event.at === time);
       continue;
     }
+    if (a.kind === 'Walk') check(t);
+    const duration =
+      a.kind === 'Meet' && !t
+        ? Math.min(durations.Meet, latest(s, id).at + windowSeconds - a.start)
+        : durations[a.kind];
     check(
       typeof a.kind === 'string' &&
         typeof a.to === 'string' &&
         Object.hasOwn(durations, a.kind) &&
-        a.duration === durations[a.kind] &&
+        a.duration === duration &&
         a.start === p.updated,
     );
     fields(a, ['kind', 'to', 'duration', 'start', 'reason', 'rejected']);
@@ -195,6 +210,84 @@ export function validateState(seed, s, matches) {
   const promised = Object.values(reservations).filter((id) => s.people[id].activity.kind === 'Shift').length;
   check(payroll >= promised * 4);
   check(versions === seq && payroll >= 0 && water >= 0);
-  check(matches({ ...initial, time, queue, history, cursor, seq, reservations, payroll, water }, s));
+  check(
+    matches(
+      { ...initial, requests: s.requests, time, queue, history, cursor, seq, reservations, payroll, water },
+      s,
+    ),
+  );
   return { plan, ...s };
+}
+
+function validateRequests(s, plan, reservations) {
+  const seen = new Set();
+  check(Array.isArray(s.requests) && s.requests.length <= Object.keys(s.people).length / 2);
+  for (const r of s.requests) {
+    fields(r, [
+      'host',
+      'guest',
+      'at',
+      'place',
+      'kind',
+      'reason',
+      'experiment',
+      'status',
+      'decisions',
+      'started',
+      'ended',
+      'outcome',
+    ]);
+    check(
+      typeof r.host === 'string' &&
+        Object.hasOwn(s.people, r.host) &&
+        s.people[r.host].siblings.includes(r.guest),
+    );
+    check(r.place === meetingPlace(plan, r.host, r.kind) && sharedTasks.includes(r.kind));
+    check(typeof r.experiment === 'boolean' && Array.isArray(r.decisions) && r.decisions.length === 2);
+    r.decisions.forEach(label);
+    label(r.reason);
+    label(r.outcome);
+    const refused = r.decisions.filter((d) => d.startsWith('Declined · '));
+    check(
+      r.decisions.every(
+        (d) => d.startsWith('Declined · ') || d === 'Agreed now' || d.startsWith('Agreed after '),
+      ),
+    );
+    check(refused.length > 0 === (r.status === 'Declined'));
+    if (refused.length) check(r.ended === r.at && refused.at(-1) === 'Declined · ' + r.outcome);
+    if (r.kind === 'Share meal') check(r.reason === 'No rations left');
+    if (r.kind === 'Nurse') check(r.reason === 'Poor health');
+    check(['Declined', 'Cancelled', 'Completed', 'Agreed', 'Together'].includes(r.status));
+    count(r.at, s.time);
+    check(s.people[r.host].visitAt !== null && r.at >= s.people[r.host].visitAt);
+    if (active(r)) check(r.ended === null && !r.outcome);
+    else {
+      count(r.ended, s.time);
+      check(r.ended >= r.at && r.outcome);
+    }
+    if (r.started !== null) {
+      count(r.started, r.ended ?? s.time);
+      check(r.started >= r.at && r.started < r.at + windowSeconds);
+      check(['Cancelled', 'Together', 'Completed'].includes(r.status));
+      if (r.status === 'Completed') check(r.ended === r.started + durations[r.kind]);
+    } else check(!['Together', 'Completed'].includes(r.status));
+    for (const id of members(r)) {
+      check(!seen.has(id));
+      seen.add(id);
+      const p = s.people[id],
+        a = p.activity;
+      if (active(r)) check(a?.kind !== 'Interrupted' && !['Care', 'Visit', 'Sleep'].includes(a?.kind));
+      if (r.status === 'Together') {
+        check(a?.kind === r.kind && !p.trip && a.start === r.started && p.location === r.place);
+      } else if (a?.kind === 'Meet') {
+        check(r.status === 'Agreed' && a.to === r.place && a.start >= r.at && a.start < r.at + windowSeconds);
+      } else check(!sharedTasks.includes(a?.kind));
+    }
+    if (r.status === 'Together') {
+      check(!reservations[r.place]);
+      reservations[r.place] = r.host;
+      if (r.kind === 'Share meal') check(s.people[r.guest].food > 0);
+    }
+  }
+  for (const [id, p] of Object.entries(s.people)) if (participating(p.activity?.kind)) check(seen.has(id));
 }

@@ -44,7 +44,7 @@ try {
     const download = page.waitForEvent('download');
     await click('#export');
     const archive = JSON.parse(await readFile(await (await download).path(), 'utf8'));
-    assert.equal(archive.version, 3);
+    assert.equal(archive.version, 4);
     const expected = createWorld(7);
     advance(expected, 8 * 3600);
     if (interrupted) interrupt(expected, 'resident:1');

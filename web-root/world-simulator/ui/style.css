@@ -528,3 +528,28 @@ time {
   width: 100%;
   margin-bottom: 8px;
 }
+#family {
+  margin: 14px 0;
+  padding: 12px;
+  background: #f7eedb;
+  border-radius: 9px;
+}
+#family p:not(:empty) {
+  margin-top: 6px;
+  line-height: 1.45;
+}
+#family dl {
+  font-size: 13px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  align-items: center;
+}
+#family button {
+  max-width: 100%;
+  padding: 4px 6px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#ask {
+  width: 100%;
+  color: #72461c;
+}

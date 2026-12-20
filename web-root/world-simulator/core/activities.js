@@ -3,6 +3,11 @@ import { day, pace, route } from './geography.js';
 const hour = 3600;
 const clamp = (n) => Math.max(0, Math.min(100, n));
 export const durations = {
+  Meet: 600,
+  'Check in': 1800,
+  'Share meal': 900,
+  Nurse: 5400,
+  Walk: 0,
   Eat: 900,
   Drink: 120,
   Refill: 600,
@@ -44,7 +49,9 @@ export function prepare(plan, people, time) {
       updated: time,
       water: 2,
       drinks: 0,
-      food: 12,
+      // Household stores vary independently of the profile draws. Keep the
+      // original twelve as a floor so format 3 balances remain valid.
+      food: 12 + (Math.imul(plan.seed ^ (i + 1), 0x9e3779b9) >>> 30),
       shifts: 0,
       earned: 0,
       worked: 0,
@@ -93,7 +100,8 @@ export function goals(w, id) {
   if ((p.thirst >= 50 && !p.water) || (p.water === 0 && now < 20 * hour))
     add('Refill', w.tap, p.thirst + 40, 'Flask empty · collect water');
   if (p.hunger >= 48) add('Eat', stove, p.hunger + 35, 'Hungry · cook a ration');
-  if (now >= 21 * hour || now < 5 * hour || p.fatigue >= 90) add('Sleep', bed, 130, 'Rest in assigned bed');
+  if (now >= 21 * hour || (now < 5 * hour && p.fatigue >= 25) || p.fatigue >= 90)
+    add('Sleep', bed, 130, 'Rest in assigned bed');
   // A requested visit needs both people at home. The recipient can still eat and drink.
   const expecting =
     other?.memories[0] &&
@@ -127,13 +135,14 @@ export function unavailable(w, id, { kind, to }, at) {
   if (kind === 'Refill' && !w.water) return 'Water store empty';
   if (kind === 'Visit' || kind === 'Care') {
     const sibling = p.siblings[0];
+    if (w.people[sibling].activity?.kind === 'Interrupted') return 'Sibling unavailable';
     if (w.people[sibling].location?.split('/')[0] !== w.plan.records[sibling].home) return 'Sibling away';
   }
 }
 
-export function choose(w, id) {
+export function choose(w, id, commitment) {
   const rejected = [];
-  for (const option of goals(w, id)) {
+  for (const option of commitment ? [commitment] : goals(w, id)) {
     const walk = route(w.plan, w.people[id].location, option.to, w.closed);
     const failure = walk ? unavailable(w, id, option, w.time + Math.ceil(walk.length / pace)) : 'No access';
     if (!failure) return { option, walk, rejected };
