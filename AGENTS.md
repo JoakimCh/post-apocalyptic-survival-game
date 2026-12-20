@@ -20,6 +20,8 @@ Read these three documents in order before starting or continuing simulator work
 2. [Plan](web-root/world-simulator/README.md) describes the architecture, experiments and boundaries.
 3. [Checklist](web-root/world-simulator/CHECKLIST.md) identifies verified behavior, the resume point and acceptance checks.
 
+Read the detailed [society design](web-root/world-simulator/DESIGN.md), [architecture and prototype audit](web-root/world-simulator/ARCHITECTURE.md), [laboratory](web-root/world-simulator/SIMULATOR-UI.md), [blueprint](web-root/world-simulator/WORLD-BLUEPRINT.md) and [open questions](web-root/world-simulator/OPEN-QUESTIONS.md). Preserve design knowledge: never compress away meaningful requirements, examples, reasoning or unresolved alternatives when editing docs. Distinguish user-agreed requirements, proposed mechanisms, open questions, prototype limitations and verified behavior. A checklist is not the design. Passing a narrow fixture does not prove the full system; do not narrow the design to match code or inherited tests. Keep the original discussion link and extend the design as new decisions are made.
+
 Then read the [system guides](docs/living-wasteland.md#system-guides) relevant to the checkpoint. Treat illustrative stories as possible outcomes. Keep progress in the checklist.
 
 ### Tracking work

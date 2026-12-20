@@ -1,5 +1,8 @@
 # Mosaic · A world that lives without us
 
+
+**Detailed target design:** [Society and systems](DESIGN.md) · [Architecture and prototype audit](ARCHITECTURE.md) · [Laboratory specification](SIMULATOR-UI.md) · [World blueprint](WORLD-BLUEPRINT.md) · [Open questions](OPEN-QUESTIONS.md).
+
 [Simulator plan](README.md) · [Implementation checklist](CHECKLIST.md) · [Game design and system guides](../../docs/living-wasteland.md#system-guides)
 
 Imagine starting Mosaic without a player, letting ten years pass, then stepping off a train in a town you remember from day one. The garage has become a clinic. The mechanic lives two valleys away. Someone still keeps a place for her at the dinner table.

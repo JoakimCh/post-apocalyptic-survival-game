@@ -1,5 +1,8 @@
 # Mosaic world simulator
 
+
+**Detailed target design:** [Society and systems](DESIGN.md) · [Architecture and prototype audit](ARCHITECTURE.md) · [Laboratory specification](SIMULATOR-UI.md) · [World blueprint](WORLD-BLUEPRINT.md) · [Open questions](OPEN-QUESTIONS.md).
+
 [Simulator vision](VISION.md) · [Implementation checklist](CHECKLIST.md) · [Game design and system guides](../../docs/living-wasteland.md#system-guides) · [Project dashboard](../../docs/progress.md)
 
 **M016 · Standalone first.** Build the society and its 2D laboratory here. The page must let us inspect, influence, save and reproduce every simulated feature without loading either game. Keep the laboratory usable after integration. The [planning conversation](https://chatgpt.com/share/6b27c9d7-43dc-83eb-ba88-4c8a7b224d28) describes the longer-term goals.

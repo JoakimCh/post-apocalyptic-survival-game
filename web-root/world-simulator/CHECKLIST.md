@@ -1,10 +1,13 @@
 # World simulator checklist
 
+
+**Detailed target design:** [Society and systems](DESIGN.md) · [Architecture and prototype audit](ARCHITECTURE.md) · [Laboratory specification](SIMULATOR-UI.md) · [World blueprint](WORLD-BLUEPRINT.md) · [Open questions](OPEN-QUESTIONS.md).
+
 [Vision](VISION.md) · [Plan](README.md) · [M016 priority](../../docs/checklists/miscellaneous.md) · [Dashboard](../../docs/progress.md) · [Agent guide](../../AGENTS.md)
 
 **Current milestone** — M016, standalone simulator and test page. [First observable journey](../../docs/work-log/2026-12-20-12-29.md) verified in Node and Chromium.
 
-**In progress** — S06. [First morning plans](README.md#compare-the-first-morning-plans) are inspectable and saved. Next replace the [fixed itinerary replay assumptions](README.md#save-and-replay-a-journey) before scheduling a second traveler. Route the diner worker to their sibling or shift, update occupancy and personal state in worker deltas, and compare stepped, accelerated and restored journeys. Preserve the old walk fixture.
+**In progress** — S06. Read the [prototype transition](ARCHITECTURE.md#foundation-refactor-before-adding-breadth-s06) before extending the current implementation. S01–S05 checkmarks establish narrow prototype evidence only, not final system completeness. [First morning plans](README.md#compare-the-first-morning-plans) are inspectable and saved. Next replace the [fixed itinerary replay assumptions](README.md#save-and-replay-a-journey) before scheduling a second traveler. Route the diner worker to their sibling or shift, update occupancy and personal state in worker deltas, and compare stepped, accelerated and restored journeys. Preserve the old walk fixture.
 
 ## How to continue
 
@@ -24,6 +27,8 @@ Read the [vision](VISION.md) for creative intent, then the [plan](README.md) for
 - [x] ✅ **S04** [Evidence](../../docs/work-log/2026-12-20-12-45.md) · Save locally, export, import, fork and replay mid-trip. Compare future state including draws and pending work. Test invalid archives, storage failure, version mismatch and recovery without overwriting a good slot.
 
 ## One working community
+
+- [ ] **S06A (foundation gate, part of S06)** Replace singleton itinerary with general per-actor activities, graph navigation, changing needs, resource reservations, interruption and persistent state. Generalize archive and deltas. Preserve existing fixtures. Demonstrate several independently acting residents over multiple days with competing commitments and real consumable resources. Do not advance to breadth until this works.
 
 - [x] ✅ **S05** [Evidence](../../docs/work-log/2026-12-20-13-02.md) · Generate towns, isolated households and interactive sites. Validate beds, entrances, room links and reachable services. Index every ruin, wreck, plot, building, container and object. Compare the searchable registry with map selections across layers and overlapping targets.
 - [ ] 🚧 **S06** Give residents families, body stats, feelings, traits, skills, memories, funds and possessions. Inspect a day of chores, paid work, meals, visits and sleep. Interrupt care or a shift, release reservations and resume only feasible work.
@@ -51,6 +56,8 @@ Read the [vision](VISION.md) for creative intent, then the [plan](README.md) for
 - [ ] ⬜ **S21** Compare [resilience modes](README.md#can-society-recover) on the same seeds. Test natural recovery, blocked aid, failed towns and regional collapse. Account for external resources and assess whether protected mode needs a fallback. Document the chosen guarantee.
 
 ## Standalone acceptance
+
+Audit against the full [design](DESIGN.md), [laboratory](SIMULATOR-UI.md) and [blueprint](WORLD-BLUEPRINT.md), not just the abbreviated rows. Reopen or split any prototype checkpoint whose final behavior remains missing. Record evidence per capability.
 
 - [ ] ⬜ **S22** Audit every implemented command, entity type and system against the page. Link a UI control, map or statistic, explanation, scenario and test for each. Verify world totals drill down to actual records. Close gaps before sign-off.
 - [ ] ⬜ **S23** Run sparse, dense and mountainous seeds over days, weeks and years. Compare watched, headless, accelerated and restored histories with identical commands. Track population, aid dependency, runaway prices, idle loops, memory, save size, event throughput, worker backlog, input latency and map redraw on desktop and tablet. Record actual limits and unresolved checks.
