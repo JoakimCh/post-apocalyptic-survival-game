@@ -18,8 +18,8 @@ import * as walk from './walk.js';
 export * from './geography.js';
 export { createWorld as createWalk, route as walkRoute } from './walk.js';
 
-export function createWorld(seed, config) {
-  const plan = config === undefined ? blueprint(seed) : regionalPlan(seed, config);
+export function createWorld(seed, config, generation) {
+  const plan = config === undefined ? blueprint(seed) : regionalPlan(seed, config, generation);
   const people = foundingResidents(plan, start);
   const w = {
     plan,

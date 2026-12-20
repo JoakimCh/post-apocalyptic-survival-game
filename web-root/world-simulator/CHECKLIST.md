@@ -28,6 +28,8 @@ Read the [vision](VISION.md) for creative intent, then the [plan](README.md) for
 
 ## One working community
 
+- [x] ✅ **S06D** [M020 evidence and scope](../../docs/work-log/2026-12-20-18-36.md) · Place frontier sites, underground routes and resource chains in configurable regions.
+
 - [x] ✅ **S06C** [M019 evidence and scope](../../docs/work-log/2026-12-20-18-04.md) · Configurable regional generation, live preview, inhabited settlements, routes and portable settings before S07.
 
 - [x] ✅ **S06A (foundation gate, part of S06)** Replace singleton itinerary with general per-actor activities, graph navigation, changing needs, resource reservations, interruption and persistent state. Generalize archive and deltas. Preserve existing fixtures. Demonstrate several independently acting residents over multiple days with competing commitments and real consumable resources. Do not advance to breadth until this works. [Four-day experiments, limitations and tests](../../docs/work-log/2026-12-20-17-18.md)

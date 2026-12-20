@@ -1,3 +1,4 @@
+import { expandFrontier } from './frontier.js';
 import { region } from './region.js';
 
 const first =
@@ -15,8 +16,8 @@ const trades = {
   Salvage: ['Repair shop', 'Mechanic'],
 };
 
-export function regionalPlan(seed, config) {
-  const area = region(seed, config);
+export function regionalPlan(seed, config, generation = 4) {
+  const area = region(seed, config, generation);
   const records = {},
     streets = [],
     links = [],
@@ -167,7 +168,8 @@ export function regionalPlan(seed, config) {
     worker.job = slot.id;
     worker.occupation = employer.industry + ' dispatcher';
   }
-  const plan = { generation: 3, seed, area, records, streets, links, pairs, resident, sites: {} };
+  const plan = { generation, seed, area, records, streets, links, pairs, resident, sites: {} };
+  expandFrontier(plan);
   validateRegion(plan);
   return plan;
 }
@@ -202,5 +204,14 @@ export function validateRegion({ area, records, streets, links }) {
   }
   for (const state of area.states) if (!records[state.hub]?.population) throw Error('Missing inhabited hub');
   for (const t of area.towns) if (t.population && !connected.has(t.tap)) throw Error('Missing water access');
+  for (const site of area.features ?? []) {
+    if (!graph.get(site.id)?.includes(site.anchor) || records[site.anchor].parent !== site.parent)
+      throw Error('Invalid frontier approach');
+    if (site.destination && !connected.has(site.destination)) throw Error('Missing transport connection');
+    if (site.kind === 'refinery' && records[site.source]?.kind !== 'oilfield')
+      throw Error('Missing oil field');
+    if (site.kind === 'fuel' && site.source && records[site.source]?.kind !== 'refinery')
+      throw Error('Invalid refinery');
+  }
   if (beds.size !== area.population) throw Error('Incorrect regional population');
 }

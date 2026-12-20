@@ -1,3 +1,4 @@
+import { approach } from './frontier.js';
 import { regionLayer, drawRegion } from './region.js';
 import { position } from '../core/world.js';
 
@@ -310,6 +311,25 @@ export function map(select) {
       selected = id;
       draw();
     },
+    trace() {
+      const { trip } = approach(view, plan.records[selected]);
+      if (!trip) return;
+      const points = trip.nodes.map((id) => plan.records[id]);
+      const xs = points.map((p) => p.x),
+        ys = points.map((p) => p.y);
+      const left = Math.min(...xs),
+        right = Math.max(...xs),
+        top = Math.min(...ys),
+        bottom = Math.max(...ys);
+      x = (left + right) / 2;
+      y = (top + bottom) / 2;
+      const { width, height } = svg.getBoundingClientRect();
+      const b = plan.area.bounds;
+      const base = Math.min(width / b.width, height / b.height);
+      zoom = limitZoom((0.78 * Math.min(width / (right - left || 1), height / (bottom - top || 1))) / base);
+      $('paths').checked = true;
+      draw();
+    },
     center(site) {
       x = site.x;
       y = site.y;
@@ -318,15 +338,17 @@ export function map(select) {
         const rect = svg.getBoundingClientRect();
         const base = Math.min(rect.width / b.width, rect.height / b.height);
         const span =
-          site.kind === 'building'
-            ? 56
-            : site.kind === 'state'
-              ? Math.max(site.width, site.height) * 1.25
-              : site.families
-                ? 520
-                : site.ends
-                  ? site.metres * 1.3
-                  : 170;
+          site.anchor || site.site
+            ? 112
+            : site.kind === 'building'
+              ? 56
+              : site.kind === 'state'
+                ? Math.max(site.width, site.height) * 1.25
+                : site.families
+                  ? 520
+                  : site.ends
+                    ? site.metres * 1.3
+                    : 170;
         if (site.families) y += 125;
         zoom = site.kind === 'world' ? 1 : limitZoom(Math.min(rect.width, rect.height) / (span * base));
       } else zoom = site.kind === 'town' ? 2.05 : site.parent === 'town' ? 4 : 1.6;

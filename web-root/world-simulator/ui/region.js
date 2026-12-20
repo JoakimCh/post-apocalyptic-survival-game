@@ -1,3 +1,4 @@
+import { plots, markers, frontierPanel } from './frontier.js';
 import { region, choices, defaults } from '../blueprint/region.js';
 import { symbol } from './places.js';
 import { position } from '../core/world.js';
@@ -59,7 +60,7 @@ export function geography(area) {
     )
     .join('');
   return `<rect x="${x - width}" y="${y - height}" width="${width * 2}" height="${height * 2}" fill="#ece5cd"/>
- ${states}<g pointer-events="none">${land}</g>${roads}${rail}
+ ${states}<g pointer-events="none">${land}</g>${roads}${rail}${plots(area, unit)}
  <g class="overview">${dots}<g class="stateNames">${labels}</g></g>`;
 }
 
@@ -77,6 +78,10 @@ const labels = {
   resources: 'Starting supplies',
   frontier: 'Frontier farms',
   industry: 'Regional industry',
+  underground: 'Mines, caves & vaults',
+  fuel: 'Oil & fuel',
+  raiders: 'Raider camps',
+  wildlife: 'Wildlife ranges',
 };
 export function creator(start, library) {
   const form = $('setup'),
@@ -119,7 +124,15 @@ export function creator(start, library) {
     ]
       .map(([n, label]) => `<div><strong>${n}</strong>${label}</div>`)
       .join('');
-    $('span').textContent = km(width - 1800) + ' × ' + km(height - 1800) + ' · ' + vacant + ' abandoned';
+    $('span').textContent =
+      km(width - 1800) +
+      ' × ' +
+      km(height - 1800) +
+      ' · ' +
+      vacant +
+      ' abandoned · ◆ ' +
+      draft.features.length +
+      ' frontier sites';
     $('sample').textContent = roads[0].name + ' · ' + km(roads[0].metres) + ' · ' + hours(roads[0].metres);
     $('launch').disabled = false;
   }
@@ -146,7 +159,8 @@ export function creator(start, library) {
     $('back').hidden = !world;
     $('openSlots').hidden = !!world;
     if (world?.area) {
-      for (const [key, val] of Object.entries(world.area.config)) if (key !== 'rail') f[key].value = val;
+      for (const [key, val] of Object.entries({ ...defaults, ...world.area.config }))
+        if (key !== 'rail') f[key].value = val;
       f.rail.checked = world.area.config.rail;
     }
     random();
@@ -262,6 +276,8 @@ export function drawRegion(view, focus, x, y, scale, w, h) {
       `<g data-id="${p.id}" transform="translate(${p.x} ${p.y}) scale(${1 / scale}) translate(0 ${dy})"><rect x="${-width / 2}" y="-11" width="${width}" height="22" fill="${fill}" rx="5"/><text text-anchor="middle" y="4" font-size="12" font-weight="600" fill="white">${text}</text></g>`,
     );
   }
+  svg.classList.toggle('plotDetail', scale >= 0.04);
+  captions.push(markers(view, target, visible, scale, label, $('labels').checked, $('paths').checked));
   if (!overview)
     for (const t of towns) {
       if ($('labels').checked) label(t, t.name, -16, t.population ? '#204f47' : '#8a5338');
@@ -299,7 +315,9 @@ export function directory(view, id) {
   const route = (e) => link(e, (closed.includes(e.id) ? 'Closed · ' : '') + e.kind + ' · ' + km(e.metres));
   const header = `<small>${r.kind}</small><h2>${r.name}</h2>`;
   let html = '';
-  if (id === 'world') {
+  const frontier = area.features ?? [];
+  if (r.anchor || r.site) html = frontierPanel(view, r, link, metrics);
+  else if (id === 'world') {
     html = metrics({
       Seed: plan.seed,
       Region: area.config.size,
@@ -381,5 +399,12 @@ export function directory(view, id) {
         .map((p) => link(p, p.kind))
         .join('');
   }
+  const sites = frontier.filter((s) => id === 'world' || s.parent === id || s.anchor === id);
+  if (sites.length)
+    html +=
+      '<h3>Frontier sites · ' +
+      sites.length +
+      '</h3>' +
+      sites.map((s) => link(s, records[s.anchor].name)).join('');
   return header + '<div class="related">' + html + '</div>';
 }

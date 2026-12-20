@@ -1,6 +1,8 @@
+import { frontier, layers } from './frontier.js';
 // Unwarped Mosaic cell coordinates. Keep the lab independent of game imports.
 const cell = 1152;
 export const defaults = {
+  ...layers,
   size: 'Classic',
   states: 5,
   cities: 'Classic',
@@ -17,6 +19,7 @@ export const defaults = {
   industry: 'Mixed',
 };
 export const choices = {
+  ...Object.fromEntries(Object.keys(layers).map((k) => [k, ['Off', 'Standard', 'Many']])),
   size: ['Compact', 'Classic', 'Expanded', 'Custom', 'Random'],
   cities: ['Classic', 'One per state', 'Varied', 'Two per state'],
   spacing: ['Close', 'Standard', 'Wide'],
@@ -115,7 +118,7 @@ const suffixes =
     ' ',
   );
 
-export function region(seed, input) {
+export function region(seed, input, generation = 4) {
   if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295)
     throw Error('Use a whole seed from 0 to 4294967295');
   const config = settings(input),
@@ -271,7 +274,7 @@ export function region(seed, input) {
       )
         land.push(p);
     }
-  return {
+  const area = {
     seed,
     config,
     states,
@@ -282,4 +285,7 @@ export function region(seed, input) {
     bounds,
     population: towns.reduce((n, t) => n + t.population, 0),
   };
+  if (generation === 3) for (const key of Object.keys(layers)) delete config[key];
+  else area.features = frontier(area, segments);
+  return area;
 }

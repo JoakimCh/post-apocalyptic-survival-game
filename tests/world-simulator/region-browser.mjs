@@ -45,11 +45,36 @@ try {
           document.querySelector('#creator').scrollWidth <= document.querySelector('#creator').clientWidth,
       ),
     );
+    await page.selectOption('[name=underground]', 'Off');
+    assert.equal(await page.locator('#preview [data-id$=":vault"]').count(), 0);
+    await page.selectOption('[name=underground]', 'Standard');
+    assert.equal(await page.locator('#preview .overviewPlot').count(), expected.features.length);
     await click('#launch');
     await wait('world');
     assert.equal(await page.innerText('#count'), String(expected.population));
     const state = expected.states[0],
       city = expected.towns[0];
+    const vault = expected.features.find((s) => s.kind === 'vault');
+    await pick(vault.id);
+    await wait(vault.id);
+    await pick(vault.id + '/water');
+    await wait(vault.id + '/water');
+    assert.match(await page.innerText('#inspect'), /Generator room/);
+    await page.waitForSelector('#captions circle[data-id$="/water"]');
+    const pump = expected.features.find((s) => s.kind === 'fuel');
+    await find(pump.id);
+    const before = await page.getAttribute('#atlas', 'viewBox');
+    await click('#traceRoute');
+    assert.notEqual(await page.getAttribute('#atlas', 'viewBox'), before);
+    await page.waitForSelector('#atlas .trace');
+    await pick(pump.source);
+    await wait(pump.source);
+    const field = expected.features.find((s) => s.id === pump.source).source;
+    await pick(field);
+    await wait(field);
+    assert.match(await page.innerText('#inspect'), /Oil pumpjack/);
+    await click('#crumbs [data-id="world"]');
+    await wait('world');
     await pick(state.id);
     await wait(state.id);
     await pick(city.id);

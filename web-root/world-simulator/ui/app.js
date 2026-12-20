@@ -216,7 +216,7 @@ function inspect() {
       .filter(
         (p) =>
           p.id !== selected &&
-          (p.kind === 'world' || p.kind === 'state' || p.families || p.kind === 'building'),
+          (p.kind === 'world' || p.kind === 'state' || p.families || p.anchor || p.kind === 'building'),
       )
       .map((p) => `<button data-id="${p.id}">${p.name}</button>`)
       .join('');
@@ -225,6 +225,7 @@ function inspect() {
       panel.dataset.id = selected;
       const html = directory(view, selected);
       if (panel.innerHTML !== html) panel.innerHTML = html;
+      if ($('traceRoute')) $('traceRoute').onclick = atlas.trace;
       if ($('roadAction'))
         $('roadAction').onclick = () => {
           if (!pending) send('road', { subject: selected });

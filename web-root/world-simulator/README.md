@@ -19,6 +19,8 @@ Serve `web-root` with `python3 -m http.server 8123 --directory web-root` and ope
 | Geography, roads and rail | Change relief, lakes, bridges and passes. Sparse roads can leave a single way into town. Denser networks offer alternate paths. Rail plans add stations and proposed links. Trains do not run yet. |
 | Industry and supplies | Farming, mining, water and salvage change job sites, occupations or initial reserves. Industry biases alternating states. Starting supplies scale personal food, water stores and payroll. These are finite founding balances. Production and trade remain S08 work. |
 
+**Frontier settings.** Choose Off, Standard or Many separately for mines/caves/vaults, oil/fuel, raider camps and wildlife ranges. Standard favors mining communities, a rare vault, regional oil producers, scattered camps and wolf ranges. Many spreads vaults, old workings, oil production and camps more widely and adds feral dogs. Each option changes the preview without rerolling other layers. Placement depends on available ground. The underground switch leaves surface ore yards and their existing jobs intact.
+
 **Navigate.** Pick a state, then a settlement, then a person or site. The directory also works on a small screen. Use the links above the inspector to go back up. Zoom in on a building to reveal rooms and objects. The floor diagram and list offer another way to select them. Select a resident to follow a walk. The regional view shows travelers using roads. At street level it also shows people at home or at work. Select a road to see its endpoints, distance, travelers and access. The travel time is an estimate at walking speed.
 
 **Compare two commutes.** Enter seed `20261201` with default settings. Classic has the same five state bounds and names as the game's unwarped sectors, spanning about 36.9 × 23.0 km. The lab generates its own seven cities, thirteen towns and five farm sites, including three abandoned places and 111 residents in all. The [game reference](../../docs/world-creation.md) includes additional settlements outside the states. Exact local placement and physical terrain remain separate.
@@ -27,7 +29,7 @@ Serve `web-root` with `python3 -m http.server 8123 --directory web-root` and ope
 2. Reopen the 07:00 save. Under Wolf Valley's connections choose Wolf Valley – Dry Hill, or search for `road:state-1-city-0:state-2-city-0`. Choose **Close to new trips**. Follow Leo again. The detour extends his walk from 13.1 to 34.7 km and leaves time to earn four. Reopen the road to allow direct departures again.
 3. A closure changes future route choices. Anyone already traveling keeps the route admitted at departure. Interrupting a walk is still a separate experiment. Mid-segment blockades, train operations and freight remain scheduled for S12.
 
-**Format 5** stores regional settings, local balances, closures and each active traveler's departure access alongside the community state. The reader regenerates the [blueprint](blueprint/region.js), checks the [settlements](blueprint/settlements.js) and reconciles pending trips, pay and water by location. Older worlds retain their original geography. The separate [small community](http://localhost:8123/world-simulator/?small) and [first walk](http://localhost:8123/world-simulator/?walk) remain available for the earlier experiments below.
+**Format 6** adds the four site settings and regenerates frontier geography from the seed. Format 5 keeps its original region without frontier sites. Both store regional settings, local balances, closures and each active traveler's departure access alongside the community state. The reader regenerates the [blueprint](blueprint/region.js), checks the [settlements](blueprint/settlements.js) and reconciles pending trips, pay and water by location. Older worlds retain their original geography. The separate [small community](http://localhost:8123/world-simulator/?small) and [first walk](http://localhost:8123/world-simulator/?walk) remain available for the earlier experiments below.
 
 
 ### Which sites are placed?
@@ -37,11 +39,19 @@ These counts are from the default Classic configuration at seed `20261201`. Use 
 | System | On this map | Still open |
 | --- | --- | --- |
 | Rail | 5 rail stations with platforms and 4 planned links | S12 trains, transfers, freight and passengers |
-| Mining | 3 ore yards with mining jobs | S17 mine entrances, shafts, extraction, cave routes and expeditions |
-| Water and fuel | 7 water pump houses and 18 water stores | S13 oil wells, refineries, fuel pumps and power networks |
-| Raiders and wilderness | 31 burned houses, 25 wrecked pickups and outlying farms | S15 raider bases and factions, S16 roaming packs |
-| Underground communities | No vault sites | S18 vaults, inhabitants, levels and utilities |
+| Mining | 3 staffed ore yards, 3 mines with headframes, shafts and workings, 5 caves with streams and dens | S17 extraction, exploration and expeditions |
+| Water and fuel | 7 water pump houses, 18 water stores, 2 oil fields with pumpjacks, 2 refineries and 5 fuel stations | S13 processing, delivery, sales and power networks |
+| Raiders and wilderness | 3 named raider camps with ranges, 5 wolf habitats, 31 burned houses and 25 wrecked pickups | S15 faction members and raids, S16 roaming packs |
+| Underground communities | Vault 501 with a hatch, stairs, living quarters, infirmary, generator and purifier | S18 inhabitants and working utilities |
 | Daily life | 73 homes, 8 crop fields, 18 diners, 18 clinics, 7 trading posts and 4 repair shops | S08 production and markets, S09 player interactions |
+
+### Inspect a frontier site
+
+On the same seed, look for diamonds or open **Frontier sites** in the world, state or settlement directory. Zoom in to distinguish landmarks and range boundaries. These are [planned locations](blueprint/frontier.js) in the lab. Inspectors reveal the whole layout, including buried levels.
+
+- Search for **Vault 501** and select **Water purifier**. The purifier sits 27 m below the surface. The 74 m route runs through the service hatch, stair landing and generator room. Direct connections let you step back through each branch. Underground points share a top-down projection with the surface.
+- Search for **Dry Hill fuel station** and choose **Show full route on map**. The planned supply route starts at Wolf Valley refinery, 14.1 km away by road. Select the refinery to trace its 4.9 km approach from Copper Basin oil field. Close the Wolf Valley – Stone Bluff road and inspect the refinery again. It has no open supply route. Reopening the road restores the connection. The experiment measures access only. No fuel changes hands.
+- Search for **Raider camp** to inspect a lookout, bunkhouse, kitchen, workshop and supply cache. Zoom out to see the shaded territory. These ranges describe possible future encounters. No groups move or attack yet.
 
 ## Follow a working day
 

@@ -12,7 +12,7 @@ export function checkpoint(world, revision) {
   return structuredClone({
     format,
     ...(plan.area ? { config: plan.area.config } : {}),
-    version: plan.area ? 5 : 'cursor' in world ? 4 : 2,
+    version: plan.area ? plan.generation + 2 : 'cursor' in world ? 4 : 2,
     generation: plan.generation,
     seed: plan.seed,
     revision,
@@ -35,8 +35,8 @@ export function restore(archive) {
     !(archive.version === 1 && [1, 2].includes(archive.generation)) &&
     !([2, 3, 4].includes(archive.version) && archive.generation === 2) &&
     !(
-      archive.version === 5 &&
-      archive.generation === 3 &&
+      ((archive.version === 5 && archive.generation === 3) ||
+        (archive.version === 6 && archive.generation === 4)) &&
       archive.config &&
       typeof archive.config === 'object'
     )
@@ -63,7 +63,13 @@ export function restore(archive) {
         throw Error('Unexpected activity or supplies in an older save.');
       copy.requests = [];
     }
-    return validateState(seed, copy, matches, archive.version === 5 ? archive.config : undefined);
+    return validateState(
+      seed,
+      copy,
+      matches,
+      archive.version >= 5 ? archive.config : undefined,
+      archive.generation,
+    );
   }
   // A new world and its first departure have the same timestamp.
   const world = state.seq === 1 ? createWorld(seed) : replayWindow(seed, state.time);

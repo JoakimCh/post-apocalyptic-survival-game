@@ -223,3 +223,10 @@
     padding-block: 10px;
   }
 }
+#atlas.plotDetail .overviewPlot {
+  display: none;
+}
+#inspect #traceRoute {
+  color: #99411f;
+  font-weight: 700;
+}

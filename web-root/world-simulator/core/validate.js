@@ -29,8 +29,8 @@ function label(s) {
 }
 
 // Reconstruct immutable profiles and check one pending operation per actor, without replaying days.
-export function validateState(seed, s, matches, config) {
-  const { plan, ...initial } = createWorld(seed, config);
+export function validateState(seed, s, matches, config, generation) {
+  const { plan, ...initial } = createWorld(seed, config, generation);
   const permitted = new Set(plan.area?.roads.map((r) => r.id));
   function checkClosures(list) {
     check(Array.isArray(list) && new Set(list).size === list.length && list.every((id) => permitted.has(id)));

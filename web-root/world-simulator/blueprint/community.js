@@ -171,7 +171,7 @@ export function validate({ records, links, streets }) {
 
 export function siteOf(records, item) {
   if (item.town) return records[(item.home ?? item.id).split('/')[0]];
-  if (records.world) return item;
+  if (records.world) return records[item.site] ?? item;
   while (item.parent && item.parent !== 'town') item = records[item.parent];
   return item;
 }

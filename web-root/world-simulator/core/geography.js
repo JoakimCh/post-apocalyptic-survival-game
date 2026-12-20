@@ -42,6 +42,9 @@ export function compare(a, b) {
 export const historyLimit = 100;
 
 // A* uses physical distance along traversable links. Containment never grants access.
+function metresBetween(a, b) {
+  return Math.hypot(b.x - a.x, b.y - a.y, (b.z ?? 0) - (a.z ?? 0));
+}
 const graphs = new WeakMap();
 export function route(plan, from, to, closed = [], mode = 'walk') {
   if (mode !== 'walk' || closed.includes(to)) return null;
@@ -63,8 +66,7 @@ export function route(plan, from, to, closed = [], mode = 'walk') {
   const parents = new Map([[from, null]]),
     costs = new Map([[from, 0]]),
     open = new Map([[from, 0]]);
-  const dist = (a, b) =>
-    Math.hypot(plan.records[a].x - plan.records[b].x, plan.records[a].y - plan.records[b].y);
+  const dist = (a, b) => metresBetween(plan.records[a], plan.records[b]);
   while (open.size) {
     let id,
       best = Infinity;
@@ -95,7 +97,7 @@ export function path(plan, nodes) {
   const legs = nodes.slice(1).map((id, i) => {
     const a = plan.records[nodes[i]],
       b = plan.records[id];
-    const metres = Math.hypot(b.x - a.x, b.y - a.y);
+    const metres = metresBetween(a, b);
     length += metres;
     return { a, b, metres };
   });
