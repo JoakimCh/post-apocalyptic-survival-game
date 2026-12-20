@@ -24,6 +24,8 @@ Experiment mode explicitly changes conditions: relocate an actor, block a road, 
 
 ## Time, saves and comparative experiments
 
+Use [research worlds](RESEARCH-WORLDS.md) for on-demand demos, comparisons and reproducible failures. A named question can require a specific starting situation beyond what a seed alone describes. Keep the setup, intervention and measured result separate.
+
 Create worlds by seed and configuration. Pause, step one event, run, choose speed, run until a time or condition, and fast-forward days or years without rendering every event. Show committed time, target and progress. Save locally, export/import portable state, restore paused, replay, fork and compare histories. Inspect past checkpoints read-only. Keep important failing scenarios reproducible. Compare the same starting state with a blocked journey, an attack behind a wall, a delayed shipment, a vault outage, a pack encounter or aid disabled. Follow the differences through people, goods, politics and history. Selection and map rendering must not alter outcomes.
 
 ## Acceptance

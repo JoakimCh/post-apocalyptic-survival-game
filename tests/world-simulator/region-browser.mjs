@@ -29,7 +29,13 @@ try {
     const wait = (id) => page.waitForSelector('#inspect[data-id="' + id + '"]');
     await page.waitForSelector('#creator[open]');
     const seed = 20261201;
+    await page.selectOption('#study', 'frontier');
+    assert.equal(await page.inputValue('[name=states]'), '12');
+    assert.match(await page.innerText('#question'), /Iron Springs/);
+    await page.selectOption('#study', 'commute');
+    assert.equal(await page.inputValue('[name=underground]'), 'Standard');
     await click('#randomize');
+    assert.equal(await page.inputValue('#study'), '');
     await page.fill('[name=seed]', String(seed));
     await page.selectOption('[name=size]', 'Custom');
     await page.fill('[name=states]', '0');
@@ -125,6 +131,12 @@ try {
     advance(w, 8 * 3600);
     assert.deepEqual(restore(archive), w);
     await click('#close');
+    await click('#newWorld');
+    await page.selectOption('#study', 'contact');
+    await click('#launch');
+    await wait('world');
+    await find(vault.id);
+    assert.match(await page.innerText('#inspect'), /Traders/);
     await click('#newWorld');
     await page.selectOption('[name=size]', 'Compact');
     await click('#launch');

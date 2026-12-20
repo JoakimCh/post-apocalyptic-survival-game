@@ -17,6 +17,8 @@ Add requested interruptions here in priority order. The first actionable row tak
 
 ## Completed requests
 
+- [x] ✅ **M022** Document and offer on-demand research worlds. [S06F results](../work-log/2026-12-20-18-49.md)
+
 - [x] ✅ **M021** Vary vault communities, mine ecology and raider groups. [S06E results](../work-log/2026-12-20-18-45.md)
 
 - [x] ✅ **M020** Generate and inspect frontier sites, underground access and fuel routes before S07. [S06D results](../work-log/2026-12-20-18-36.md) · [Site inventory](../../web-root/world-simulator/README.md#which-sites-are-placed)

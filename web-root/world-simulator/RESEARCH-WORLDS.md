@@ -1,0 +1,37 @@
+# Research worlds
+
+[Simulator guide](README.md) · [Lab design](SIMULATOR-UI.md) · [Scenario catalog](blueprint/research.js) · [Regression checks](../../tests/world-simulator/research.test.js)
+
+A research world starts with a question. Give it a name, a reproducible starting state, a way to change one condition and a result we can inspect. A demo can also provide a short guided tour. Keep both available on demand alongside ordinary random creation.
+
+## Run a study
+
+1. Save any current work. Open **New world** and choose a **Research world**. The selection replaces the draft seed and settings. Review the question and preview, then choose **Create world**. No time advances automatically.
+2. For a live comparison, save the paused world before intervening. Run the baseline, record the observation and reopen or fork the starting save. Make one change and run to the same time. For a generation comparison, select the same recipe again and change one setting before creation. Editing or randomizing the draft returns the selector to **Custom settings** while keeping your edited values.
+3. Record the recipe ID, revision, simulator commit, changes, subjects, time and observations. Name saves with the study and branch. Export the starting save and unexpected results when they matter. The archive preserves the generator, effective settings and state. The recipe name and research notes stay outside the save.
+
+## Catalog
+
+All five studies start at 07:00 on day one. The first four examine generated conditions and access. The last measures live behavior.
+
+| World and ID | Procedure | Expected observation in revision 1 |
+| --- | --- | --- |
+| Frontier survey · `frontier` | Search Vault 103, Vault 107 and Vault 112. Compare power, outside teams and contact. Inspect Iron Springs mine. | Two closed societies have different reasons to stay below. The third trades. The mine has four levels with two empty galleries. |
+| Vault contact · `contact` | Find Vault 501, trace the contact route, close Dry Hill – Moss Gap and inspect again. Reopen the road. | Three planned teams lose and regain a route to Dry Hill. This measures connectivity. No trade is executed. |
+| Mine ecology · `depth` | Inspect Dry Hill mine. Recreate with **Mine inhabitants** set to **Empty**. | Four flooded sumps have 3, 6, 6 and 3 amphibians. The second layout has the same depths of 25, 36, 47 and 61 m and no monsters. |
+| Raider territory · `territory` | Search Salt Mesa Scorpions. Recreate with **Raider group** set to **Nomads**. | The motor band has two vehicles and a larger range. Compare camp structures at the same site. |
+| A missed shift · `commute` | Use the [two-commute procedure](README.md#create-a-world) with Leo Moss. Close Wolf Valley – Dry Hill only in the second run. | The detour raises the walk from 13.1 to 34.7 km. Earnings by 17:00 fall from eight to four. |
+
+## Request a new world
+
+Describe the question and the contrast you want. A seed is optional. For example, “Create a research world where two mines share a town. Give one a flooded lower level. Compare which workings remain accessible after the lower shaft closes.”
+
+For a one-off study, use the smallest world that exhibits the case and keep a portable starting save with the procedure. For a reusable study, add a named entry in the [catalog](blueprint/research.js), a row above and a [test](../../tests/world-simulator/research.test.js). Record the following.
+
+- **Question and scope.** Identify the decision, failure, relationship or route. Distinguish generated facts from simulated outcomes and future work.
+- **Initial conditions.** Define the actors, places, resources, relationships, geography and starting time needed. Choose a seed and full settings or a validated save. Verify the required relationships, including entrances and access. If the generator cannot express the case, document the missing capability. Add an explicit scenario setup when needed and keep it separate from normal generation.
+- **Intervention and controls.** Specify the action, timing and what must stay unchanged. Use the normal simulation commands. Preserve randomness and initial conditions across branches where the comparison requires it.
+- **Measurements.** Identify inspector fields, events, units, sample times and expected differences. Test unexpected outcomes as well. Never script the desired result.
+- **Reproduction.** Give the study a stable ID and revision. Test its prerequisites and compare the outcomes headlessly and in the page. Recheck after generator or default changes. Bump the revision when starting conditions or the question change. Keep old evidence with the generator version.
+
+Future candidates include a mine rescue after a collapse, a vault water shortage and a gang facing a fuel embargo. Each needs the relevant live systems before it can answer a behavioral question.

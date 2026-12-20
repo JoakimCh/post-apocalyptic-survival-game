@@ -1,3 +1,4 @@
+import { studies } from '../blueprint/research.js';
 import { plots, markers, frontierPanel, describeSite } from './frontier.js';
 import { region, choices, defaults } from '../blueprint/region.js';
 import { symbol } from './places.js';
@@ -101,6 +102,16 @@ export function creator(start, library) {
     )
     .join('');
   const f = form.elements;
+  const study = $('study');
+  for (const item of studies) study.add(new Option(item.title, item.id));
+  function loadSettings(config) {
+    for (const [key, val] of Object.entries(config)) if (key !== 'rail') f[key].value = val;
+    f.rail.checked = config.rail;
+  }
+  function custom() {
+    study.value = '';
+    $('question').hidden = true;
+  }
   let draft;
   function preview() {
     f.states.disabled = f.size.value !== 'Custom';
@@ -148,12 +159,22 @@ export function creator(start, library) {
     $('launch').disabled = false;
   }
   function random() {
+    custom();
     f.seed.value = crypto.getRandomValues(new Uint32Array(1))[0];
     preview();
   }
   $('randomize').onclick = random;
   $('openSlots').onclick = library;
-  form.oninput = preview;
+  form.oninput = (event) => {
+    const item = event.target === study && studies.find((s) => s.id === study.value);
+    if (item) {
+      loadSettings(item.config);
+      f.seed.value = item.seed;
+      $('question').textContent = item.question;
+      $('question').hidden = false;
+    } else custom();
+    preview();
+  };
   form.onsubmit = (e) => {
     e.preventDefault();
     preview();
@@ -169,11 +190,7 @@ export function creator(start, library) {
   return (world) => {
     $('back').hidden = !world;
     $('openSlots').hidden = !!world;
-    if (world?.area) {
-      for (const [key, val] of Object.entries({ ...defaults, ...world.area.config }))
-        if (key !== 'rail') f[key].value = val;
-      f.rail.checked = world.area.config.rail;
-    }
+    if (world?.area) loadSettings({ ...defaults, ...world.area.config });
     random();
     dialog.showModal();
   };

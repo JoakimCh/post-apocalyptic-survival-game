@@ -9,6 +9,8 @@
 
 ## Create a world
 
+**Research worlds.** Choose a named experiment at the top of World settings, or use custom generation. The [research guide](RESEARCH-WORLDS.md) lists available worlds, expected observations and how to request or build another study.
+
 Serve `web-root` with `python3 -m http.server 8123 --directory web-root` and open [the regional simulator](http://localhost:8123/world-simulator/). Each new world starts with a random seed. Enter a whole seed to reproduce a region. The map, counts, approximate span and sample walking time update before creation. **Saved worlds** opens existing checkpoints or imports a file. **New world** pauses the running world and copies its generation settings with a fresh seed. Cancel to return. Save first if you want to keep both worlds.
 
 | Control | What changes |
