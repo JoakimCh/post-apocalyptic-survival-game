@@ -2,6 +2,7 @@ import { restore } from '../core/archive.js';
 import {
   advance,
   ask,
+  tune,
   toggleRoad,
   createWalk,
   interrupt,
@@ -28,7 +29,7 @@ export function session(send) {
     const { closed, stores, requests, reservations, water, payroll, tap } = world;
     return { closed, stores, requests, reservations, water, payroll, tap };
   }
-  function commit(action) {
+  function commit(action, edited) {
     const cursor = world.cursor;
     // A visit also changes the recipient without rescheduling their own activity.
     const versions = new Map(
@@ -49,7 +50,9 @@ export function session(send) {
         changes: Object.fromEntries(
           Object.entries(world.people).filter(([id, p]) => {
             const [version, visitAt, kind] = versions.get(id);
-            return version !== p.version || visitAt !== p.visitAt || kind !== p.activity?.kind;
+            return (
+              id === edited || version !== p.version || visitAt !== p.visitAt || kind !== p.activity?.kind
+            );
           }),
         ),
         events: world.history.filter((e) => (cursor === undefined ? e.seq > seq : e.cursor > cursor)),
@@ -68,7 +71,20 @@ export function session(send) {
     });
     if (target !== null) timer = setTimeout(chunk, 0);
   }
-  return ({ type, seed, config, fixture, subject, until, archive, checkpoint, revision: expected }) => {
+  return ({
+    type,
+    seed,
+    config,
+    fixture,
+    subject,
+    key,
+    chance,
+    force,
+    until,
+    archive,
+    checkpoint,
+    revision: expected,
+  }) => {
     try {
       if (type === 'subscribe') return snapshot();
       if (type === 'pause') {
@@ -89,6 +105,7 @@ export function session(send) {
         return snapshot({ created: type === 'create', restored: type === 'restore' });
       }
       if (!world || target !== null) throw Error('World unavailable or busy');
+      if (type === 'tune') return commit(() => tune(world, subject, key, chance, force), subject);
       if (type === 'road') return commit(() => toggleRoad(world, subject));
       if (type === 'ask') return commit(() => ask(world, subject));
       if (type === 'interrupt') return commit(() => interrupt(world, subject));

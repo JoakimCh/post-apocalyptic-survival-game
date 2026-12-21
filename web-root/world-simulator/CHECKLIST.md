@@ -7,7 +7,7 @@
 
 **Current milestone** — M016, standalone simulator and test page. [First observable journey](../../docs/work-log/2026-12-20-12-29.md) verified in Node and Chromium.
 
-**Next** — S07. Use the [regional world](README.md#create-a-world) as the normal starting point. Read the [prototype transition](ARCHITECTURE.md#foundation-refactor-before-adding-breadth-s06), [working day](README.md#follow-a-working-day) and [family experiments](README.md#follow-a-request-after-the-first-visit). Start with an inspectable choice between feasible alternatives. Preserve the reasons for rejection before any draw, use a stable subject and purpose stream and compare the same save with different map interactions. Keep the [original walk](README.md#try-the-first-journey) and earlier narrow evidence.
+**Next** — S08. Start with the farmer, shopkeeper and cook in the [regional world](README.md#create-a-world). Trace one unit through harvest, storage, sale, cooking and consumption. Reconcile stock and payments across save, restore and interruption. Compare an ordinary week with a blocked route. Preserve the [S07 choice comparison](README.md#inspect-a-decision), [working day](README.md#follow-a-working-day), [family experiments](README.md#follow-a-request-after-the-first-visit) and [original walk](README.md#try-the-first-journey).
 
 ## How to continue
 
@@ -42,7 +42,7 @@ Read the [vision](VISION.md) for creative intent, then the [plan](README.md) for
 - [x] ✅ **S06** Give residents families, body stats, feelings, traits, skills, memories, funds and possessions. Inspect a day of chores, paid work, meals, visits and sleep. Interrupt care or a shift, release reservations and resume only feasible work.
   - ✅ [S06B evidence](../../docs/work-log/2026-12-20-17-38.md) · New requests during commitments, independent replies, meeting, cancellation from either side and replay.
   - [Progress](../../docs/work-log/2026-12-20-13-19.md) · Seeded profiles, sibling links and a remembered choice. The [working day](README.md#follow-a-working-day) exercises daily routines, changing needs, care, interruption and resumption. The first sibling pair now also makes and revisits commitments after founding. Broader kinship, knowledge and communication models remain open.
-- [ ] ⬜ **S07** Show the reasons behind each decision, candidates, weights, odds and draw. Tune named chances and save changes. Verify impossible, certain, seeded and forced outcomes. Panning or selecting must consume no draws.
+- [x] ✅ **S07** [Activity planner evidence and scope](../../docs/work-log/2026-12-21-16-40.md) · Show the reasons behind each decision, candidates, weights, odds and draw. Tune named chances and save changes. Verify impossible, certain, seeded and forced outcomes. Panning or selecting must consume no draws.
 - [ ] ⬜ **S08** Implement the farmer, shopkeeper and cook chain. Chart labor, water, harvest, storage, spoilage, wages, stock, demand and prices. Compare a week of ordinary workdays with the same week interrupted by blocked access. Reconcile goods and funds after each.
 - [ ] ⬜ **S09** Drop a player into town, travel, speak, trade, barter, rent, store items and rest. Separate observer overrides from normal actions. Race for the last item and retry after reload. Verify one receipt, capacity, ownership and rejected out-of-reach trades.
 

@@ -1,3 +1,4 @@
+import { decide, preferences } from './decisions.js';
 import { day, pace, route } from './geography.js';
 
 const hour = 3600;
@@ -48,6 +49,8 @@ export function prepare(plan, people, time) {
       trip: null,
       activity: null,
       version: 0,
+      preferences: preferences(plan.generation === 5),
+      decision: null,
       updated: time,
       water: 2,
       drinks: 0,
@@ -124,7 +127,12 @@ export function goals(w, id) {
     (other.memories[0].choice === 'Go to work' ? now >= 15 * hour : now < 11 * hour);
   if (expecting && now < 21 * hour) add('Wait', home + '/door/front', 85, 'Waiting for sibling');
   if (now >= 7 * hour && now <= 16 * hour && p.worked < 3)
-    add('Shift', p.job, p.funds < 10 ? 80 : 70, 'Paid work · two hours for 4');
+    add(
+      'Shift',
+      p.job,
+      p.funds < 10 ? 80 : 70,
+      p.funds < 10 ? 'Low funds · two hours for 4' : 'Paid work · two hours for 4',
+    );
   if (p.cleaned !== today && now >= 6 * hour && now < 21 * hour)
     add('Clean', home + '/door/front', 40, 'Household chores');
   add('Rest', home + '/door/front', 10, 'Free time at home');
@@ -160,14 +168,20 @@ export function unavailable(w, id, { kind, to }, at) {
 }
 
 export function choose(w, id, commitment) {
-  const rejected = [];
-  for (const option of commitment ? [commitment] : goals(w, id)) {
-    const walk = route(w.plan, w.people[id].location, option.to, w.closed);
-    const failure = walk ? unavailable(w, id, option, w.time + Math.ceil(walk.length / pace)) : 'No access';
-    if (!failure) return { option, walk, rejected };
-    rejected.push(option.kind + ' · ' + failure);
-  }
-  throw Error('No reachable waiting point');
+  const options = commitment ? [commitment] : goals(w, id);
+  const walks = new Map();
+  const rows = options.map((option) => {
+    const { kind, to, score = 200, reason } = option;
+    if (!walks.has(to)) walks.set(to, route(w.plan, w.people[id].location, to, w.closed));
+    const walk = walks.get(to);
+    const blocked = walk
+      ? (unavailable(w, id, option, w.time + Math.ceil(walk.length / pace)) ?? null)
+      : 'No access';
+    return { kind, score, reason, blocked };
+  });
+  const option = options[decide(w, id, rows)];
+  const rejected = rows.filter((r) => r.blocked).map((r) => r.kind + ' · ' + r.blocked);
+  return { option, walk: walks.get(option.to), rejected };
 }
 
 // Recheck the transaction at completion, including the other participant's presence.

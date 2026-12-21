@@ -1,3 +1,4 @@
+import { preferences } from './decisions.js';
 import { createWorld, replayWindow } from './walk.js';
 import { start } from './geography.js';
 import { validateState } from './validate.js';
@@ -12,7 +13,7 @@ export function checkpoint(world, revision) {
   return structuredClone({
     format,
     ...(plan.area ? { config: plan.area.config } : {}),
-    version: plan.area ? plan.generation + 2 : 'cursor' in world ? 4 : 2,
+    version: plan.generation === 5 ? 8 : plan.area ? plan.generation + 2 : 'cursor' in world ? 4 : 2,
     generation: plan.generation,
     seed: plan.seed,
     revision,
@@ -37,7 +38,7 @@ export function restore(archive) {
     !(
       ((archive.version === 5 && archive.generation === 3) ||
         (archive.version === 6 && archive.generation === 4) ||
-        (archive.version === 7 && archive.generation === 5)) &&
+        ([7, 8].includes(archive.version) && archive.generation === 5)) &&
       archive.config &&
       typeof archive.config === 'object'
     )
@@ -63,6 +64,14 @@ export function restore(archive) {
       )
         throw Error('Unexpected activity or supplies in an older save.');
       copy.requests = [];
+    }
+    if (archive.version < 8) {
+      for (const p of Object.values(copy.people)) {
+        if (!Object.hasOwn(p, 'preferences') && !Object.hasOwn(p, 'decision')) {
+          p.preferences = preferences(false);
+          p.decision = null;
+        }
+      }
     }
     return validateState(
       seed,

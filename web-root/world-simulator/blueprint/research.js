@@ -9,6 +9,12 @@ function recipe(id, title, question, seed, options = {}) {
 
 export const studies = [
   recipe(
+    'decisions',
+    'Chores or work?',
+    'Save at 07:00. Inspect Bea Vega at 07:01. Replay with Chores before work set to 0% and compare her plan.',
+    classic,
+  ),
+  recipe(
     'frontier',
     'Frontier survey',
     'Which societies and habitats coexist? Compare Vault 103, Vault 107 and Iron Springs mine.',

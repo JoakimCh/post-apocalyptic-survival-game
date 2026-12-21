@@ -1,3 +1,4 @@
+import { explain, experiments } from './decisions.js';
 import { creator, directory } from './region.js';
 import { available, latest, members, windowSeconds } from '../core/family.js';
 import { needs } from '../core/activities.js';
@@ -152,6 +153,10 @@ function livePanel(panel, p) {
       <button id="interrupt">Experiment · Interrupt for 1 hour</button>
       <section id="family" hidden></section>
       <button id="ask" hidden>Experiment · Ask sibling for help</button>
+      <details id="decisionPanel" open><summary>Why this plan?</summary><div id="decision"></div>
+      <details><summary>Experiment · Change odds</summary>
+      <p>Only this resident changes. Both options must be feasible. A forced choice applies once. Save the world to keep changes.</p>
+      <div id="odds"></div></details></details>
       <div id="details"></div>`;
     $('follow').onclick = () => {
       $('people').checked = true;
@@ -168,6 +173,14 @@ function livePanel(panel, p) {
   $('follow').textContent = atlas.following ? 'Following' : 'Follow';
   $('follow').classList.toggle('active', atlas.following);
   familyPanel(p, link);
+  const explanation = explain(p.decision, date);
+  if ($('decision').dataset.content !== explanation) {
+    $('decision').innerHTML = explanation;
+    $('decision').dataset.content = explanation;
+  }
+  experiments(p, (settings) => {
+    if (!pending) send('tune', { subject: selected, ...settings });
+  });
   const bar = panel.querySelector('progress');
   bar.hidden = !a;
   if (a) bar.value = t?.eta ? (time - t.start) / (t.eta - t.start) : (time - a.start) / a.duration;
@@ -339,6 +352,8 @@ function controls() {
   $('play').textContent = busy ? 'Ⅱ Pause' : '▶ Run';
   $('step').disabled = busy;
   if ($('roadAction')) $('roadAction').disabled = busy;
+  for (const el of document.querySelectorAll('#odds input,#odds select,#odds button'))
+    el.disabled = busy || pending;
   if ($('ask')) $('ask').disabled = busy;
   if ($('interrupt'))
     $('interrupt').disabled =

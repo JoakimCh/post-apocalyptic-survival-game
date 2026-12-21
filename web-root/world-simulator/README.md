@@ -31,7 +31,7 @@ Serve `web-root` with `python3 -m http.server 8123 --directory web-root` and ope
 2. Reopen the 07:00 save. Under Wolf Valley's connections choose Wolf Valley – Dry Hill, or search for `road:state-1-city-0:state-2-city-0`. Choose **Close to new trips**. Follow Leo again. The detour extends his walk from 13.1 to 34.7 km and leaves time to earn four. Reopen the road to allow direct departures again.
 3. A closure changes future route choices. Anyone already traveling keeps the route admitted at departure. Interrupting a walk is still a separate experiment. Mid-segment blockades, train operations and freight remain scheduled for S12.
 
-**Format 7** adds four variation settings and regenerates the population profiles and level graphs. Format 6 retains the earlier uniform site layouts. It adds the four site settings and regenerates frontier geography from the seed. Format 5 keeps its original region without frontier sites. All three store regional settings, local balances, closures and each active traveler's departure access alongside the community state. The reader regenerates the [blueprint](blueprint/region.js), checks the [settlements](blueprint/settlements.js) and reconciles pending trips, pay and water by location. Older worlds retain their original geography. The separate [small community](http://localhost:8123/world-simulator/?small) and [first walk](http://localhost:8123/world-simulator/?walk) remain available for the earlier experiments below.
+**Format 8** records the latest activity plan, individual chance settings, pending overrides and draw counters for new regions. Earlier saves without chance settings keep their deterministic priorities. Format 7 adds four variation settings and regenerates the population profiles and level graphs. Format 6 retains the earlier uniform site layouts. It adds the four site settings and regenerates frontier geography from the seed. Format 5 keeps its original region without frontier sites. All three store regional settings, local balances, closures and each active traveler's departure access alongside the community state. The reader regenerates the [blueprint](blueprint/region.js), checks the [settlements](blueprint/settlements.js) and reconciles pending trips, pay and water by location. Older worlds retain their original geography. The separate [small community](http://localhost:8123/world-simulator/?small) and [first walk](http://localhost:8123/world-simulator/?walk) remain available for the earlier experiments below.
 
 
 ### Which sites are placed?
@@ -71,6 +71,20 @@ Try seed **1**, **Custom** with **12** states, **Mines, caves & vaults** and **R
 To compare the same sites across worlds, hold the seed and placement settings fixed. Override **Vault society**, **Mine size**, **Mine inhabitants** or **Raider group**. Each override applies to all relevant sites. Mine inhabitants apply separately to each level. Use **Empty** to clear every gallery at creation. The setting for wildlife ranges affects surface habitats only.
 
 The [variation generator](blueprint/variants.js) produces starting populations for the blueprint. Counts for vaults, raiders and monsters are separate from the active settlement residents. Surface contact describes intended activity. Sealed vaults have no outside teams or partners, but the lab still lets you inspect their physical entrances and rooms. Travel by those teams, active trade, toll collection and creature behavior remain future work.
+
+## Inspect a decision
+
+Select the **Chores or work?** research world. Save the paused starting state at 07:00 before stepping. Search for **Bea Vega** in Wolf Valley (`state-1-city-0:resident:3`). Advance to 07:01. Open **Why this plan?** in the resident inspector.
+
+The plan records what was considered at 07:00. Priority ranks the candidates. The application checks routes, arrival times, available stock and reservations before assigning odds. A blocked candidate has zero probability. A valid lower priority can also have zero probability. The inspector shows the last activity plan, even if an interruption or a failed arrival has since changed what the person is doing. Family negotiations have a separate explanation.
+
+Bea could work, clean, rest or wait. Her shift has priority 70 and chores 40. **Chores before work** gives cleaning a 20% chance when work ranks first and cleaning is feasible. Her first draw is 4.64%, so she cleans. Other outcomes are easy to reproduce.
+
+1. Reopen the starting save. Select Bea and expand **Experiment · Change odds**. Set **Chores before work** to 0% and choose **Apply**. Advance to 07:01. Bea heads to work. At 100% she cleans. Neither endpoint consumes a draw.
+2. Reopen the starting save and set **Next eligible choice** to **Force Shift**. Apply and save this branch before advancing. The override survives a reload, acts once, then clears. An impossible shift cannot be forced. Choose **Use chance** and apply to clear a pending override.
+3. Compare the last plan and the current settings. Applying a change affects future plans for this resident only. The **Chance settings** log records changes. The **Choices** log gives recent outcomes for named rules. The shared log retains 100 events, so a busy region can roll through it quickly.
+
+The other [rule](core/decisions.js), **Rest before chores**, gives rest a 15% chance when cleaning ranks first and rest is feasible. Only one rule can apply per plan. Other priority winners, including urgent care, keep their place. Each uncertain decision uses the world seed, resident ID, rule name and that resident’s draw number for that rule. The two defaults are provisional. The small community and older regions start with both settings at zero. The original scripted walk uses its own rules.
 
 ## Follow a working day
 

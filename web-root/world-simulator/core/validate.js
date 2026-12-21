@@ -1,3 +1,4 @@
+import { resolve, rules, validSetting } from './decisions.js';
 import {
   active,
   latest,
@@ -59,7 +60,18 @@ export function validateState(seed, s, matches, config, generation) {
         (e.type === 'access' ? permitted.has(e.subject) && e.to === e.subject : ids.includes(e.subject)),
     );
     check(
-      ['depart', 'arrive', 'begin', 'finish', 'failed', 'interrupt', 'family', 'access'].includes(e.type),
+      [
+        'depart',
+        'arrive',
+        'begin',
+        'finish',
+        'failed',
+        'interrupt',
+        'family',
+        'access',
+        'experiment',
+        'choice',
+      ].includes(e.type),
     );
     check(typeof e.to === 'string' && Object.hasOwn(plan.records, e.to));
     label(e.detail);
@@ -89,6 +101,9 @@ export function validateState(seed, s, matches, config, generation) {
     count(p.shifts);
     count(p.interruptions);
     count(p.version);
+    validateDecision(plan, id, p, time, matches);
+    base.preferences = p.preferences;
+    base.decision = p.decision;
     if (p.interruptions) {
       const last = p.lastInterruption;
       fields(last, ['at', 'kind', 'to']);
@@ -318,4 +333,42 @@ function validateRequests(s, plan, reservations) {
     }
   }
   for (const [id, p] of Object.entries(s.people)) if (participating(p.activity?.kind)) check(seen.has(id));
+}
+
+function validateDecision(plan, id, p, time, matches) {
+  fields(p.preferences, Object.keys(rules));
+  for (const [key, setting] of Object.entries(p.preferences)) {
+    fields(setting, ['chance', 'force', 'draws']);
+    check(validSetting(key, setting.chance, setting.force));
+    count(setting.draws, p.version);
+  }
+  const d = p.decision;
+  if (d === null) {
+    check(Object.values(p.preferences).every((s) => s.draws === 0));
+    return;
+  }
+  count(d.at, time);
+  check(
+    d.at >= start && d.at <= p.updated && Array.isArray(d.rows) && d.rows.length > 0 && d.rows.length <= 12,
+  );
+  let last = Infinity;
+  for (const row of d.rows) {
+    fields(row, ['kind', 'score', 'reason', 'blocked']);
+    label(row.kind);
+    check(Object.hasOwn(durations, row.kind));
+    label(row.reason);
+    if (row.blocked !== null) label(row.blocked);
+    count(row.score, 200);
+    check(row.score <= last);
+    last = row.score;
+  }
+  const settings = { ...p.preferences };
+  if (d.rule !== null) {
+    const { key, chance, force, index, draw } = d.rule;
+    check(validSetting(key, chance, force));
+    count(index, p.version);
+    check(index + (draw === null ? 0 : 1) === settings[key].draws);
+    settings[key] = { chance, force, draws: index };
+  }
+  check(matches(resolve(plan.seed, id, d.at, d.rows, settings), d));
 }

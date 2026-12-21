@@ -1,3 +1,4 @@
+import { rules, validSetting } from './decisions.js';
 import { regionalPlan } from '../blueprint/settlements.js';
 import {
   active,
@@ -164,6 +165,34 @@ function meet(w, id) {
   }
 }
 
+export function tune(w, id, key, chance, force) {
+  if (
+    !w?.people ||
+    typeof id !== 'string' ||
+    !Object.hasOwn(w.people, id) ||
+    !w.people[id].preferences ||
+    !validSetting(key, chance, force)
+  )
+    throw Error('Invalid resident or decision setting');
+  const setting = w.people[id].preferences[key];
+  const before = setting.chance + '%' + (setting.force ? ' · ' + setting.force : '');
+  Object.assign(setting, { chance, force });
+  record(
+    w,
+    id,
+    'experiment',
+    id,
+    'Experiment · ' +
+      rules[key].title +
+      ' · ' +
+      before +
+      ' → ' +
+      chance +
+      '%' +
+      (force ? ' · force next ' + force : ''),
+  );
+}
+
 // A closure denies new departures. Already admitted travelers can clear the road.
 export function toggleRoad(w, id) {
   const road = w.plan.area?.roads.find((r) => r.id === id);
@@ -227,6 +256,15 @@ export function step(w) {
         : null;
     const { option, walk: journey, rejected } = choose(w, id, commitment);
     const { kind, to, reason } = option;
+    const { rule } = p.decision;
+    if (rule && (w.plan.generation === 5 || rule.chance || rule.force)) {
+      const note = rule.force
+        ? 'Forced ' + rule.force
+        : rule.draw === null
+          ? 'Certain'
+          : 'Draw ' + (rule.draw / 100).toFixed(2) + '%';
+      record(w, id, 'choice', to, rules[rule.key].title + ' · ' + rule.chance + '% · ' + note + ' → ' + kind);
+    }
     p.activity = { kind, to, reason, rejected, start: at, duration: durations[kind] };
     if (p.location === to) return begin(w, id);
     const eta = at + Math.max(1, Math.ceil(journey.length / pace));

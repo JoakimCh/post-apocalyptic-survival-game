@@ -553,3 +553,49 @@ time {
   width: 100%;
   color: #72461c;
 }
+
+#decisionPanel {
+  margin-top: 12px;
+  padding: 10px;
+  background: #f3f1e5;
+  border-radius: 8px;
+  font-size: 13px;
+}
+#decision table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 12px;
+}
+#decision th,
+#decision td {
+  padding: 4px;
+  text-align: right;
+}
+#decision th:first-child,
+#decision td[colspan] {
+  text-align: left;
+}
+#decision td[colspan] {
+  color: #526459;
+  font-size: 12px;
+  border-bottom: 1px solid #d5d7c9;
+}
+#decision .winner {
+  background: #1f594a;
+  color: white;
+}
+#odds form {
+  display: block;
+  border-top: 1px solid #c2ccbe;
+  margin-top: 10px;
+  padding-top: 10px;
+}
+#odds label {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+#odds input {
+  width: 80px;
+}
