@@ -1,3 +1,5 @@
+import { position, interrupt } from './world.js';
+import { canStrike, evaluate, snapshot, trust, verifyResponse } from './incident.js';
 import { day, pace, route, start } from './geography.js';
 import { buyMeal } from './market.js';
 
@@ -96,11 +98,25 @@ function apply(plan, p, entry, world) {
       'Walking to ' + r[r[target].town].name + ' · ' + r[target].name + ' · ' + Math.ceil(path.length) + ' m'
     );
   }
+  if (kind === 'attack') {
+    if (world) {
+      requireThat(canStrike(world, target), 'Target unavailable or out of reach');
+      entry.scene = evaluate(plan, world.people, p, target, snapshot(world, target, position));
+      const scene = entry.scene;
+      interrupt(world, target, 'Injured by traveler');
+      world.people[target].health = scene.after;
+      for (const row of scene.rows) {
+        if (row.response !== 'Continue') interrupt(world, row.id, row.perception + ' · ' + row.response);
+      }
+    }
+    return 'Struck ' + r[target].name;
+  }
   if (kind === 'talk') {
     requireThat(
       r[target]?.kind === 'resident' && (!world || nearby(world, p.location).includes(target)),
       'Nobody here by that name',
     );
+    if (trust(p, target) < 0) return r[target].name + ' · “I remember what you did. Leave me alone.”';
     return (
       r[target].name +
       ' · “I work as a ' +
@@ -223,6 +239,10 @@ export function verifyTraveler(plan, s, checkClosures, matches) {
       entry.closed = e.closed;
     }
     if (e.kind === 'meal') entry.price = e.price;
+    if (e.kind === 'attack') {
+      entry.scene = evaluate(plan, s.people, p, e.target, e.scene);
+      verifyResponse(s, entry);
+    }
     entry.note = apply(plan, p, entry);
     p.journal.push(entry);
   }

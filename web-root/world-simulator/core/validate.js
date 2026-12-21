@@ -1,3 +1,4 @@
+import { validConditions } from './incident.js';
 import { verifyTraveler } from './traveler.js';
 import { totals } from './market.js';
 import { resolve, rules, validSetting } from './decisions.js';
@@ -59,7 +60,10 @@ export function validateState(seed, s, matches, config, generation) {
     check(
       e.at >= prev &&
         e.cursor === cursor - history.length + i + 1 &&
-        (e.type === 'access' ? permitted.has(e.subject) && e.to === e.subject : ids.includes(e.subject)),
+        (e.type === 'access'
+          ? permitted.has(e.subject) && e.to === e.subject
+          : ids.includes(e.subject) ||
+            (s.conditions && e.type === 'experiment' && e.subject === e.to && !!plan.records[e.to]?.town)),
     );
     check(
       [
@@ -265,6 +269,10 @@ export function validateState(seed, s, matches, config, generation) {
     }
   if (initial.markets) {
     if (s.traveler) {
+      if (s.conditions) {
+        check(validConditions(s.conditions));
+        initial.conditions = s.conditions;
+      }
       verifyTraveler(plan, s, checkClosures, matches);
       initial.traveler = s.traveler;
     }

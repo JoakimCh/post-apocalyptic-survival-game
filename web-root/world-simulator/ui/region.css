@@ -327,3 +327,73 @@
   width: 100%;
   margin-bottom: 10px;
 }
+#casebook {
+  border: 0;
+  border-radius: 14px;
+  padding: 0 18px 18px;
+  width: min(94vw, 530px);
+  max-height: 92dvh;
+  color: #203735;
+  background: #fbfaf5;
+}
+#casebook::backdrop {
+  background: #102b2bc9;
+}
+#casebook .line {
+  position: sticky;
+  top: 0;
+  justify-content: space-between;
+  background: #fbfaf5;
+}
+#casebook summary,
+#journey summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 10px 0;
+}
+#journey details {
+  margin: 8px 0;
+  color: #8a381e;
+}
+#conditions {
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+#evidence {
+  margin-top: 14px;
+}
+#evidence select {
+  max-width: 100%;
+}
+#casebook .injury,
+.memory {
+  background: #f5e8d5;
+  border-radius: 8px;
+  padding: 12px;
+  line-height: 1.6;
+}
+.senses {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 14px 0;
+}
+.senses figure {
+  margin: 0;
+  text-align: center;
+  font-weight: bold;
+}
+.senses svg {
+  width: 100%;
+  display: block;
+}
+#evidence article {
+  line-height: 1.6;
+  border-top: 1px solid #ddd6c3;
+  padding: 12px 0;
+  margin-top: 10px;
+}
+#evidence button {
+  font-weight: bold;
+  color: #126056;
+}

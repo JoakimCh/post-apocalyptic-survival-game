@@ -29,7 +29,7 @@ export function validSetting(key, chance, force) {
   );
 }
 
-function sample(seed, id, key, index) {
+export function sample(seed, id, key, index) {
   let h = seed;
   for (const c of id + '/' + key + '/' + (index + 1)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   h = Math.imul(h ^ (h >>> 16), 0x7feb352d);

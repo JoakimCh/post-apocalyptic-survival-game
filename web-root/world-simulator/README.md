@@ -31,6 +31,8 @@ Serve `web-root` with `python3 -m http.server 8123 --directory web-root` and ope
 2. Reopen the 07:00 save. Under Wolf Valley's connections choose Wolf Valley – Dry Hill, or search for `road:state-1-city-0:state-2-city-0`. Choose **Close to new trips**. Follow Leo again. The detour extends his walk from 13.1 to 34.7 km and leaves time to earn four. Reopen the road to allow direct departures again.
 3. A closure changes future route choices. Anyone already traveling keeps the route admitted at departure. Interrupting a walk is still a separate experiment. Mid-segment blockades, train operations and rail freight remain scheduled for S12.
 
+**Format 11** stores market incidents or observer conditions. Each incident keeps its own snapshot and numbered traveler action. Reload checks the snapshot against the room layout, recomputes sight, sound, recognition, reaction and helper selection, and checks outstanding interruptions. It does not reconstruct every past position from the beginning of the world.
+
 **Format 10** adds the optional traveler to a format 9 region. Opening a regional market save adds guest rooms to the existing trading posts. The save stays at format 9 until you enter as a traveler. A numbered journal reconstructs trades, cash, rentals, walk times, locker custody and receipts on restore. Traveler meal payments also reconcile with the diner’s accounts. The journal records the route closures at each departure. It does not replay the entire resident population to prove historical encounters.
 
 **Format 9** stores current food markets, crops in transit, customer spending and seven closing balances. The generator recreates the selected road network. Format 8 records the latest activity plan, individual chance settings, pending overrides and draw counters for new regions. Earlier saves without chance settings keep their deterministic priorities. Format 7 adds four variation settings and regenerates the population profiles and level graphs. Format 6 retains the earlier uniform site layouts. It adds the four site settings and regenerates frontier geography from the seed. Format 5 keeps its original region without frontier sites. Regional formats store settings, local balances, closures and each active traveler's departure access alongside the community state. The reader regenerates the [blueprint](blueprint/region.js), checks the [settlements](blueprint/settlements.js) and reconciles pending trips, pay and water by location. Older worlds retain their original geography. The separate [small community](http://localhost:8123/world-simulator/?small) and [first walk](http://localhost:8123/world-simulator/?walk) remain available for the earlier experiments below.
@@ -238,6 +240,25 @@ Proposed modules under this directory use browser-native JavaScript, relative im
 ## Experiments that define the systems
 
 ### Who knows what happened?
+
+**Try the counter experiment.** This first S10 comparison uses a daytime meal when both a cook and a diner are present. The last meal on day two remains a separate S09 exercise.
+
+1. Create **The food run**. Choose **Traveler → Dry Hill**, walk to **Meal counter** and finish the walk. Return to **Observer**, then run to **11:10** on day one.
+2. In **Traveler**, buy a meal. Return to Observer and save. Amos Finch is working. Drew North is eating eight metres away. Keep one branch untouched to see how the shift would have ended.
+3. Under **Witnesses → Experiment**, set the conditions and apply. In **Traveler → Conflict** choose **Strike Amos Finch**. Return to **Observer → Witnesses**. Read the two diagrams and select Drew for a personal account. Run to 12:10 to check care. Reopen the original save for each comparison.
+
+| Conditions at a 64 m limit | What Drew perceived | Response | Trust change toward traveler | Amos at 12:10 |
+| --- | --- | --- | ---: | ---: |
+| Open, quiet, 8 m | Saw and heard, recognized traveler | First aid | −20 | 80 |
+| Partition, quiet, 8 m | Heard trouble | Stopped to listen | 0 | 68 |
+| Partition, loud, 8 m | Unaware | Continued eating | 0 | 68 |
+| Open, quiet, 11 m | Saw and heard, no identification | First aid | 0 | 80 |
+
+**What changes.** The incident interrupts the worker through the regular scheduler, releases the counter and drops health from 92 to 68. A helper gives up their activity for an hour and restores 12 health on completion. Only an identified attacker affects the witness’s personal trust. The victim loses 40 trust. Try talking to Drew afterward. At 18:00 Amos earned 12 coins without the incident and zero in the incident runs. This measures one schedule and seed.
+
+**Lab assumptions.** The [perception model](core/incident.js) samples people within 96 m. Walkers use their current route position. Seat distance samples another spot along the dining table for this experiment and leaves the walking destination unchanged. Same-room sight reaches 24 m, with recognition through 10 m. A partition blocks sight across the room. Sound carries 80 m in quiet or 6 m in noise before the range cap. Barriers halve this distance and sleeping quarters it. An independent seeded roll uses personality and kinship to choose aid or taking cover. Listeners may stop to listen. Cover and listening pause the existing activity in place. These are adjustable design assumptions. The diagrams show the recorded moment, so applying new conditions only affects future incidents.
+
+**Longer-term target.** The market test currently covers occupied meal and trading counters. The full scenario below also requires outdoor locations, door and floor geometry, more responses, reporting and social consequences.
 
 Start at a market. Buy the last meal, then compare branches with an attack in the square, behind a wall and in an empty alley. Record the actual incident once. Query nearby witnesses by distance and level. Evaluate sight through obstacles and doors separately from sound propagation, ambient noise and hearing. A listener can know there was trouble without identifying the attacker. Show both overlays and the reason each witness did or did not detect it.
 

@@ -26,6 +26,8 @@ All seven studies start at 07:00 on day one. The first four below examine genera
 
 Reuse **The food run** for [the last meal](README.md#race-for-the-last-meal). Fork at Dry Hill on day two at 04:21 and compare which customer pays.
 
+For [market witnesses](README.md#who-knows-what-happened), use the same world on day one at 11:10. Buy a meal and save with Amos Finch and Drew North present. Compare a partition, background noise and a seat farther from the counter.
+
 ## Request a new world
 
 Describe the question and the contrast you want. A seed is optional. For example, “Create a research world where two mines share a town. Give one a flooded lower level. Compare which workings remain accessible after the lower shaft closes.”

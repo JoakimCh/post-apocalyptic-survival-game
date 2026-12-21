@@ -1,3 +1,4 @@
+import { casebook, personalMemory } from './incident.js';
 import { traveler } from './traveler.js';
 import { explain, experiments } from './decisions.js';
 import { creator, directory } from './region.js';
@@ -26,6 +27,7 @@ let view,
   last,
   fraction = 0;
 const atlas = map(select);
+const cases = casebook(send, date, select);
 const journey = traveler(send, date, () => {
   const p = view.traveler;
   if (!p) return;
@@ -202,7 +204,7 @@ function livePanel(panel, p) {
       : (a?.kind ?? 'Choosing next task');
   const until = t?.eta ?? (a && a.start + a.duration);
   const stats = needs(p, time);
-  const taskHTML = `<h3>${activity}</h3>
+  const taskHTML = `${personalMemory(view.traveler, selected, date)}<h3>${activity}</h3>
     <p>${a?.reason ?? 'Ready to decide'}</p>
     ${a?.rejected.map((reason) => '<p>Skipped ' + reason + '</p>').join('') ?? ''}
     <dl><dt>${t ? 'Destination' : 'Here now'}</dt><dd>${link(site.id)} ${site.id !== place ? link(place) : ''}</dd>
@@ -362,7 +364,10 @@ function controls() {
   const busy = playing || view?.target != null;
   $('play').textContent = busy ? 'Ⅱ Pause' : '▶ Run';
   $('step').disabled = busy;
-  if (view) journey.render(view, busy || pending);
+  if (view) {
+    journey.render(view, busy || pending);
+    cases(view, busy || pending);
+  }
   if ($('roadAction')) $('roadAction').disabled = busy;
   for (const el of document.querySelectorAll('#odds input,#odds select,#odds button'))
     el.disabled = busy || pending;

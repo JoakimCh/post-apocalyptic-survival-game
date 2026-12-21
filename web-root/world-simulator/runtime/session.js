@@ -2,6 +2,7 @@ import { act } from '../core/traveler.js';
 import { restore } from '../core/archive.js';
 import {
   advance,
+  configure,
   ask,
   tune,
   toggleRoad,
@@ -30,6 +31,7 @@ export function session(send) {
     const { closed, stores, requests, reservations, water, payroll, tap } = world;
     return {
       traveler: world.traveler,
+      conditions: world.conditions,
       markets: world.markets,
       closed,
       stores,
@@ -117,6 +119,7 @@ export function session(send) {
         return snapshot({ created: type === 'create', restored: type === 'restore' });
       }
       if (!world || target !== null) throw Error('World unavailable or busy');
+      if (type === 'conditions') return commit(() => configure(world, action));
       if (type === 'travel') return commit(() => act(world, action));
       if (type === 'tune') return commit(() => tune(world, subject, key, chance, force), subject);
       if (type === 'road') return commit(() => toggleRoad(world, subject));
@@ -142,6 +145,7 @@ export function update(view, message) {
       plan,
       markets,
       traveler,
+      conditions,
       people,
       time,
       trip,
@@ -162,6 +166,7 @@ export function update(view, message) {
       plan,
       markets,
       traveler,
+      conditions,
       people,
       closed,
       stores,
@@ -188,6 +193,7 @@ export function update(view, message) {
     stores: message.stores,
     markets: message.markets,
     traveler: message.traveler,
+    conditions: message.conditions,
     requests: message.requests,
     reservations: message.reservations,
     water: message.water,

@@ -57,8 +57,24 @@
       ><input aria-label="Target time" id="target" type="time" value="08:00" required /><button>Run until</button>
     </form>
     <button id="saves" disabled>Saved worlds</button>
+    <button id="witnesses" hidden>Witnesses</button>
     <output id="status"></output>
   </nav>
+  <dialog id="casebook" aria-labelledby="caseTitle">
+    <div class="line"><h2 id="caseTitle">Market witnesses</h2><button id="leaveCase">Close</button></div>
+    <details id="experiment">
+      <summary>Experiment · Conditions for the next incident</summary>
+      <form id="conditions">
+        <label><input type="checkbox" name="wall"> Partition across room</label>
+        <label><input type="checkbox" name="noise"> Loud background</label>
+        <label>Diner seat from counter <select name="seat"><option value="6">6 m</option><option value="8">8 m</option><option value="11">11 m</option></select></label>
+        <label>Maximum range <select name="range"><option value="4">4 m</option><option value="16">16 m</option><option value="64">64 m</option><option value="96">96 m</option></select></label>
+        <button>Apply</button>
+      </form><output id="applied"></output>
+      <p>Save before the incident. In Traveler, open Conflict at a staffed counter and choose a person there. Reopen the save to compare conditions.</p>
+    </details>
+    <section id="evidence"></section>
+  </dialog>
   <dialog id="journey" aria-label="Traveler"><div class="line"><b>TRAVELER</b><button>Observer</button></div><output role="status"></output><section></section></dialog>
   <dialog id="library" aria-labelledby="library-title">
     <div class="line">

@@ -7,7 +7,7 @@
 
 **Current milestone** — M016, standalone simulator and test page. [First observable journey](../../docs/work-log/2026-12-20-12-29.md) verified in Node and Chromium.
 
-**Next** — S10. Use the [market incident](README.md#who-knows-what-happened) to compare witnesses across barriers and distance. Keep [the last meal](README.md#race-for-the-last-meal), the food run, decision replay and earlier fixtures working.
+**Next** — S11. Trace a [market incident](README.md#who-knows-what-happened) from personal knowledge to reports. Test source chains, mistaken identity, loops, corrections, a wanted poster and a town that never heard. Keep the S10 no-identification branches, the last meal and earlier fixtures working.
 
 ## How to continue
 
@@ -50,7 +50,7 @@ Read the [vision](VISION.md) for creative intent, then the [plan](README.md) for
 
 ## Consequences and travel
 
-- [ ] ⬜ **S10** Run the [market incident](README.md#who-knows-what-happened). Toggle walls, noise and distance. Compare visible, audible-only and unaware witnesses, reactions, injury, care, interrupted schedules and personal trust.
+- [x] ✅ **S10** [Counter comparison and limitations](../../docs/work-log/2026-12-21-19-31.md) · Run the [market incident](README.md#who-knows-what-happened). Toggle walls, noise and distance. Compare visible, audible-only and unaware witnesses, reactions, injury, care, interrupted schedules and personal trust.
 - [ ] ⬜ **S11** Trace reports through conversation, radio and wanted posters. Show belief versus fact, source chains and changing local standing. Test mistaken identity, rumor loops, corrections and a town that never heard.
 - [ ] ⬜ **S12** Generate regional roads, railways, stations and transfers. Inspect passengers, vehicle condition, fuel, cargo and ETA. Test crossings, a blockade, a shot, breakdown, reroute, cancellation and mid-trip reload. No stale arrival or duplicated load.
 - [ ] ⬜ **S13** Trace oil extraction through processing and delivery to pumps, power and water. Delay a train, ration fuel, partially deliver and restore services. Check price histories, clinic priority, shop hours and freight conservation.

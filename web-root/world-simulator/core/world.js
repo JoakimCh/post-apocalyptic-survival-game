@@ -1,3 +1,4 @@
+import { validConditions, finishCare } from './incident.js';
 import { settleTraveler } from './traveler.js';
 import { openingMarkets, settleMarkets } from './market.js';
 import { rules, validSetting } from './decisions.js';
@@ -205,7 +206,27 @@ export function toggleRoad(w, id) {
   record(w, id, 'access', id, w.closed.includes(id) ? 'Closed to new departures' : 'Reopened');
 }
 
-export function interrupt(w, id) {
+export function configure(w, c) {
+  if (!w.traveler || !validConditions(c)) throw Error('Invalid experiment');
+  w.conditions = { ...c };
+  const site = w.traveler.location ?? w.traveler.trip.to;
+  record(
+    w,
+    site,
+    'experiment',
+    site,
+    'Experiment · ' +
+      (c.wall ? 'Partition' : 'Open room') +
+      ' · ' +
+      (c.noise ? 'Loud' : 'Quiet') +
+      ' · range ' +
+      c.range +
+      ' m · seat ' +
+      c.seat +
+      ' m',
+  );
+}
+export function interrupt(w, id, cause) {
   const p = w.people[id];
   if (!p?.activity || p.activity.kind === 'Interrupted') throw Error('No active task');
   sync(w, p);
@@ -219,7 +240,7 @@ export function interrupt(w, id) {
     record(w, sibling, 'failed', visit.to, 'Sibling interrupted');
     replan(w, sibling);
   }
-  record(w, id, 'interrupt', to, 'Experiment · stopped ' + kind);
+  record(w, id, 'interrupt', to, (cause ?? 'Experiment') + ' · stopped ' + kind);
   w.queue = w.queue.filter((e) => e.subject !== id);
   release(w, id);
   p.interruptions++;
@@ -235,7 +256,7 @@ export function interrupt(w, id) {
     to,
     start: w.time,
     duration: durations.Interrupted,
-    reason: 'Experiment · one hour delay',
+    reason: cause ?? 'Experiment · one hour delay',
     rejected: [],
   };
   schedule(w, id, w.time + durations.Interrupted, 'finish');
@@ -310,7 +331,7 @@ export function step(w) {
       return;
     }
     if (kind === 'Meet') return meet(w, id);
-    const outcome = settle(w, id);
+    const outcome = (kind === 'Interrupted' && finishCare(w, id)) || settle(w, id);
     record(w, id, 'finish', p.location, outcome);
     release(w, id);
     if (kind === 'Shift' && reasonToAsk(w, id, true)) ask(w, id, false);

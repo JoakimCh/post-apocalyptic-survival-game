@@ -8,22 +8,30 @@ const format = 'mosaic-simulator';
 // Allow growing communities while bounding file reads before JSON parsing.
 export const maxBytes = 4 * 1024 * 1024;
 
+function hasScene(w) {
+  return (
+    !!w?.conditions ||
+    !!(Array.isArray(w?.traveler?.journal) && w.traveler.journal.some((e) => e?.kind === 'attack'))
+  );
+}
 export function checkpoint(world, revision) {
   const { plan, ...state } = world;
   return structuredClone({
     format,
     ...(plan.area ? { config: plan.area.config } : {}),
-    version: world.traveler
-      ? 10
-      : plan.generation === 6
-        ? 9
-        : plan.generation === 5
-          ? 8
-          : plan.area
-            ? plan.generation + 2
-            : 'cursor' in world
-              ? 4
-              : 2,
+    version: hasScene(world)
+      ? 11
+      : world.traveler
+        ? 10
+        : plan.generation === 6
+          ? 9
+          : plan.generation === 5
+            ? 8
+            : plan.area
+              ? plan.generation + 2
+              : 'cursor' in world
+                ? 4
+                : 2,
     generation: plan.generation,
     seed: plan.seed,
     revision,
@@ -49,14 +57,15 @@ export function restore(archive) {
       ((archive.version === 5 && archive.generation === 3) ||
         (archive.version === 6 && archive.generation === 4) ||
         ([7, 8].includes(archive.version) && archive.generation === 5) ||
-        ([9, 10].includes(archive.version) && archive.generation === 6)) &&
+        ([9, 10, 11].includes(archive.version) && archive.generation === 6)) &&
       archive.config &&
       typeof archive.config === 'object'
     )
   )
     throw Error('Unsupported save or generator version.');
   const { seed, revision, state } = archive;
-  if ((archive.version === 10) !== !!state?.traveler) throw Error('Invalid traveler version');
+  if ((archive.version === 11) !== hasScene(state) || archive.version >= 10 !== !!state?.traveler)
+    throw Error('Invalid traveler version');
   if (
     !Number.isSafeInteger(revision) ||
     revision < 1 ||

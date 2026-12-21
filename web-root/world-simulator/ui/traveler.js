@@ -1,3 +1,4 @@
+import { canStrike } from '../core/incident.js';
 import { day, route, pace } from '../core/geography.js';
 import { nearby, destinations } from '../core/traveler.js';
 
@@ -97,6 +98,12 @@ export function traveler(send, date, locate) {
             .map((id) => button('talk', id, 'Talk to ' + r[id].name))
             .join('') +
           '</div>';
+        const targets = nearby(w, at).filter((id) => canStrike(w, id));
+        if (targets.length)
+          html +=
+            '<details><summary>Conflict</summary><p>Striking someone injures them and can turn witnesses against you.</p>' +
+            targets.map((id) => button('attack', id, 'Strike ' + r[id].name)).join('') +
+            '</details>';
         html +=
           '<h3>Walk to</h3><div>' +
           destinations(w.plan, p, w.time)
