@@ -63,6 +63,9 @@ export function route(plan, from, to, closed = [], mode = 'walk') {
     graphs.set(plan, graph);
   }
   if (!graph.has(from) || !graph.has(to)) return null;
+  const townOf = (id) => plan.records[id].town ?? id;
+  const startTown = townOf(from),
+    endTown = townOf(to);
   const parents = new Map([[from, null]]),
     costs = new Map([[from, 0]]),
     open = new Map([[from, 0]]);
@@ -79,6 +82,17 @@ export function route(plan, from, to, closed = [], mode = 'walk') {
     if (id === to) break;
     for (const next of graph.get(id)) {
       if (closed.includes(next)) continue;
+      // Settlement branches have a single grid gate. Enter only at a destination.
+      if (
+        plan.area?.crossings &&
+        plan.records[next].gate &&
+        next !== startTown &&
+        next !== endTown &&
+        plan.records[id].kind === 'crossing' &&
+        !plan.records[to].anchor &&
+        !plan.records[to].site
+      )
+        continue;
       const cost = costs.get(id) + dist(id, next);
       if (cost >= (costs.get(next) ?? Infinity)) continue;
       costs.set(next, cost);

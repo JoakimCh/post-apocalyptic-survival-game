@@ -1,3 +1,4 @@
+import { openingMarkets, settleMarkets } from './market.js';
 import { rules, validSetting } from './decisions.js';
 import { regionalPlan } from '../blueprint/settlements.js';
 import {
@@ -33,6 +34,7 @@ export function createWorld(seed, config, generation) {
     closed: [],
     requests: [],
     ...prepare(plan, people, start),
+    ...(plan.generation >= 6 ? { markets: openingMarkets(plan) } : {}),
   };
   for (const id of Object.keys(people)) schedule(w, id, start, 'plan');
   return w;
@@ -245,6 +247,7 @@ export function step(w) {
   const { subject: id, type, at, version } = event;
   const p = w.people[id];
   if (p.version !== version) return;
+  settleMarkets(w, at);
   w.time = at;
   sync(w, p);
   if (type === 'plan') {
@@ -257,7 +260,7 @@ export function step(w) {
     const { option, walk: journey, rejected } = choose(w, id, commitment);
     const { kind, to, reason } = option;
     const { rule } = p.decision;
-    if (rule && (w.plan.generation === 5 || rule.chance || rule.force)) {
+    if (rule && (w.plan.generation >= 5 || rule.chance || rule.force)) {
       const note = rule.force
         ? 'Forced ' + rule.force
         : rule.draw === null
@@ -317,6 +320,7 @@ export function advance(w, target) {
   if (!Number.isSafeInteger(target) || target < w.time || target > Number.MAX_SAFE_INTEGER - 2 * day)
     throw Error('Invalid target time');
   while (w.queue[0]?.at <= target) step(w);
+  settleMarkets(w, target);
   w.time = target;
 }
 

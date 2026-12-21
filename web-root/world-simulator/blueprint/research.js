@@ -4,10 +4,17 @@ import { defaults } from './region.js';
 // revision when a research question or starting condition changes.
 const classic = 20261201;
 function recipe(id, title, question, seed, options = {}) {
-  return { id, revision: 1, title, question, seed, config: { ...defaults, ...options } };
+  return { id, revision: 1, title, question, seed, config: { ...defaults, roads: 'Connected', ...options } };
 }
 
 export const studies = [
+  recipe(
+    'supply',
+    'The food run',
+    'Inspect Dry Hill. Follow the Moss Gap shipment at 10:00. Compare seven days with East from 10, 0 closed before departure.',
+    classic,
+    { size: 'Custom', states: 2, roads: 'Mosaic', resources: 'Abundant' },
+  ),
   recipe(
     'decisions',
     'Chores or work?',

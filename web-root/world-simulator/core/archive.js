@@ -13,7 +13,16 @@ export function checkpoint(world, revision) {
   return structuredClone({
     format,
     ...(plan.area ? { config: plan.area.config } : {}),
-    version: plan.generation === 5 ? 8 : plan.area ? plan.generation + 2 : 'cursor' in world ? 4 : 2,
+    version:
+      plan.generation === 6
+        ? 9
+        : plan.generation === 5
+          ? 8
+          : plan.area
+            ? plan.generation + 2
+            : 'cursor' in world
+              ? 4
+              : 2,
     generation: plan.generation,
     seed: plan.seed,
     revision,
@@ -38,7 +47,8 @@ export function restore(archive) {
     !(
       ((archive.version === 5 && archive.generation === 3) ||
         (archive.version === 6 && archive.generation === 4) ||
-        ([7, 8].includes(archive.version) && archive.generation === 5)) &&
+        ([7, 8].includes(archive.version) && archive.generation === 5) ||
+        (archive.version === 9 && archive.generation === 6)) &&
       archive.config &&
       typeof archive.config === 'object'
     )

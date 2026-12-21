@@ -311,8 +311,7 @@ export function map(select) {
       selected = id;
       draw();
     },
-    trace() {
-      const { trip } = approach(view, plan.records[selected]);
+    trace(trip = approach(view, plan.records[selected]).trip) {
       if (!trip) return;
       const points = trip.nodes.map((id) => plan.records[id]);
       const xs = points.map((p) => p.x),
@@ -338,19 +337,21 @@ export function map(select) {
         const rect = svg.getBoundingClientRect();
         const base = Math.min(rect.width / b.width, rect.height / b.height);
         const span =
-          site.anchor || site.site
-            ? site.profile?.levels
-              ? 136
-              : 112
-            : site.kind === 'building'
-              ? 56
-              : site.kind === 'state'
-                ? Math.max(site.width, site.height) * 1.25
-                : site.families
-                  ? 520
-                  : site.ends
-                    ? site.metres * 1.3
-                    : 170;
+          site.kind === 'crossing' || (site.ends && plan.area.crossings)
+            ? 3100
+            : site.anchor || site.site
+              ? site.profile?.levels
+                ? 136
+                : 112
+              : site.kind === 'building'
+                ? 56
+                : site.kind === 'state'
+                  ? Math.max(site.width, site.height) * 1.25
+                  : site.families
+                    ? 520
+                    : site.ends
+                      ? site.metres * 1.3
+                      : 170;
         if (site.profile?.levels) y += (site.profile.levels.length - 1) * 9 - 8;
         if (site.families) y += 125;
         zoom = site.kind === 'world' ? 1 : limitZoom(Math.min(rect.width, rect.height) / (span * base));

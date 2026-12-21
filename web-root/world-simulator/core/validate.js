@@ -1,3 +1,4 @@
+import { totals } from './market.js';
 import { resolve, rules, validSetting } from './decisions.js';
 import {
   active,
@@ -125,7 +126,16 @@ export function validateState(seed, s, matches, config, generation) {
       const sibling = s.people[p.siblings[0]];
       check(p.visitAt >= start && sibling?.visitAt === p.visitAt && (p.helped || sibling.helped));
     } else check(!p.helped);
-    check(p.earned === 4 * p.shifts && p.funds === base.funds + p.earned && p.worked <= p.shifts);
+    if (initial.markets) {
+      count(p.spent, base.funds + p.earned);
+      check(!p.spent || !!initial.markets[plan.records[id].town]);
+      base.spent = p.spent;
+    }
+    check(
+      p.earned === 4 * p.shifts &&
+        p.funds === base.funds + p.earned - (base.spent ?? 0) &&
+        p.worked <= p.shifts,
+    );
     payroll -= p.earned;
     water += base.water - p.water - p.drinks;
     if (plan.area) {
@@ -188,12 +198,14 @@ export function validateState(seed, s, matches, config, generation) {
       Shift: p.job,
       Refill: p.tap ?? s.tap,
       Sleep: r.bed,
+      Dine: plan.records[r.town]?.table,
       Eat: r.home + '/door/front/stove',
       Clean: r.home + '/door/front',
       Rest: r.home + '/door/front',
       Care: plan.records[p.siblings[0]]?.home + '/door/front',
       Visit: plan.records[p.siblings[0]]?.home + '/door/front',
     }[a.kind];
+    if (a.kind === 'Dine') check(!!destination);
     if (destination) check(a.to === destination);
     if (a.kind === 'Care' || a.kind === 'Visit') check(base.memories.length && !p.helped);
     if (t) {
@@ -250,6 +262,10 @@ export function validateState(seed, s, matches, config, generation) {
       );
       check(store.payroll >= 4 * jobs.length && store.water >= 0);
     }
+  if (initial.markets) {
+    validateMarkets(plan, s, initial.markets, checkClosures, matches);
+    initial.markets = s.markets;
+  }
   const promised = Object.values(reservations).filter((id) => s.people[id].activity.kind === 'Shift').length;
   check(payroll >= promised * 4);
   check(versions === seq && payroll >= 0 && water >= 0);
@@ -371,4 +387,62 @@ function validateDecision(plan, id, p, time, matches) {
     settings[key] = { chance, force, draws: index };
   }
   check(matches(resolve(plan.seed, id, d.at, d.rows, settings), d));
+}
+
+// Each stage has an independent balance. Do not infer goods on hand from a
+// promised shipment or accept a cash transfer without its opposite entry.
+function validateMarkets(plan, s, opening, checkClosures, matches) {
+  fields(s.markets, Object.keys(opening));
+  for (const [id, base] of Object.entries(opening)) {
+    const m = s.markets[id],
+      hub = plan.records[id];
+    fields(m, Object.keys(base));
+    for (const k of Object.keys(base)) if (typeof base[k] === 'number') count(m[k]);
+    fields(m.farms, Object.keys(base.farms));
+    let sold = 0,
+      spent = 0,
+      wages = 0;
+    for (const [person, p] of Object.entries(s.people)) {
+      if (plan.records[person].town === id) spent += p.spent;
+      if (plan.records[plan.records[p.job].town].parent === hub.parent) wages += p.earned;
+    }
+    for (const [key, f] of Object.entries(m.farms)) {
+      fields(f, Object.keys(base.farms[key]));
+      Object.values(f).forEach((n) => count(n));
+      check(f.harvest === (base.farms[key].seed - f.seed) * 4 && f.water === f.seed * 2);
+      check(f.harvest === f.stored + f.sold + f.lost);
+      sold += f.sold;
+    }
+    check(Array.isArray(m.cargo) && m.cargo.length <= sold);
+    for (const c of m.cargo) {
+      fields(c, ['farm', 'units', 'start', 'eta', 'nodes', 'closed']);
+      check(typeof c.farm === 'string' && Object.hasOwn(m.farms, c.farm));
+      count(c.units, 8);
+      count(c.start, s.time);
+      check(c.units > 0 && c.start >= start && c.eta > s.time);
+      checkClosures(c.closed);
+      const trip = route(plan, plan.records[c.farm].jobs[0], hub.jobs[3], c.closed);
+      check(trip && matches(trip.nodes, c.nodes) && c.eta === c.start + Math.ceil(trip.length / pace));
+    }
+    const t = totals(m);
+    check(sold === m.delivered + t.transit && m.delivered === m.stock + m.bought + m.stockLoss);
+    check(m.bought === m.ingredients + m.cooked + m.ingredientsLoss && m.fuel + m.cooked === base.fuel);
+    check(m.cooked === m.meals + m.served + m.mealsLoss && m.served <= m.demand);
+    check(m.spoiled === m.stockLoss + m.ingredientsLoss + m.mealsLoss);
+    check(spent === m.revenue && m.revenue >= 2 * m.served && m.revenue <= 4 * m.served);
+    check(wages === m.wages && wages === m.shifts * 4);
+    check(
+      m.shopCash === base.shopCash - sold + 2 * m.bought &&
+        m.dinerCash === base.dinerCash + spent - 2 * m.bought,
+    );
+    check(Array.isArray(m.days) && m.days.length === Math.min(7, Math.floor(s.time / day)));
+    for (const d of m.days) {
+      fields(d, Object.keys(t));
+      Object.values(d).forEach((n) => count(n));
+      check(d.harvest === d.storage + d.transit + d.stock + d.ingredients + d.meals + d.served + d.spoiled);
+      check(d.wages === d.shifts * 4 && d.served <= d.demand && [2, 3, 4].includes(d.price));
+    }
+    const remaining = m.days.at(-1)?.meals ?? 0;
+    check(m.price === (remaining >= 6 ? 2 : remaining ? 3 : 4));
+  }
 }

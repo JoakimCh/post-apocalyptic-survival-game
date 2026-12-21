@@ -89,7 +89,10 @@ export function varySites(area) {
       const vehicles =
         type === 'Motor band' ? 2 + draw('fleet', 3) : type === 'Nomads' ? draw('wagon', 2) : 0;
       s.profile = { type, members, vehicles, room };
-      if (type === 'Toll gang') s.profile.road = area.roads.find((r) => r.ends.includes(s.anchor)).id;
+      if (type === 'Toll gang')
+        s.profile.road = area.roads.find((r) =>
+          r.ends.includes(area.towns.find((t) => t.id === s.anchor).gate ?? s.anchor),
+        ).id;
       s.radius = Math.round(s.radius * reach);
       s.reason = goal;
     } else {

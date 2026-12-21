@@ -28,7 +28,11 @@ test('vault conditions determine population, annex and whether surface teams hav
       assert.equal(trip.nodes[0], p.partner);
       const road = trip.nodes.find((id) => plan.records[id].ends);
       assert.ok(road);
-      assert.equal(approach({ plan, closed: [road] }, vault).trip, null);
+      const detour = approach({ plan, closed: [road] }, vault).trip;
+      assert.ok(detour && !detour.nodes.includes(road));
+      const gate = plan.records[vault.anchor].gate;
+      const cut = plan.area.roads.filter((r) => r.ends.includes(gate)).map((r) => r.id);
+      assert.equal(approach({ plan, closed: cut }, vault).trip, null);
     }
   }
 });
@@ -65,7 +69,7 @@ test('raider groups change territories, fleet, objectives and camp structures', 
     assert.ok(p.members > p.vehicles);
     assert.equal(p.vehicles >= 2, raiderStyle === 'Motor band');
     assert.equal(!!p.road, raiderStyle === 'Toll gang');
-    if (p.road) assert.ok(plan.records[p.road].ends.includes(camp.anchor));
+    if (p.road) assert.ok(plan.records[p.road].ends.includes(plan.records[camp.anchor].gate ?? camp.anchor));
     assert.ok(Object.values(plan.records).some((r) => r.site === camp.id && r.name === p.room));
     sizes.add(camp.radius);
   }
@@ -87,7 +91,13 @@ test('format 7 regenerates overrides, rejects invalid variants and preserves unv
 });
 
 test('the documented mixed world includes all site types and habitat choices', () => {
-  const plan = regionalPlan(1, { size: 'Custom', states: 12, underground: 'Many', raiders: 'Many' });
+  const plan = regionalPlan(1, {
+    roads: 'Connected',
+    size: 'Custom',
+    states: 12,
+    underground: 'Many',
+    raiders: 'Many',
+  });
   const mines = sites(plan, 'mine').map((s) => s.profile);
   for (const [key, values] of Object.entries({
     vaultLife: sites(plan, 'vault').map((s) => s.profile.type),

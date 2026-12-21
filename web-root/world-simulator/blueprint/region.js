@@ -1,7 +1,7 @@
 import { variants, varySites } from './variants.js';
 import { frontier, layers } from './frontier.js';
 // Unwarped Mosaic cell coordinates. Keep the lab independent of game imports.
-const cell = 1152;
+import { cell, mosaic } from './mosaic.js';
 export const defaults = {
   ...Object.fromEntries(Object.keys(variants).map((k) => [k, 'Mixed'])),
   ...layers,
@@ -14,7 +14,7 @@ export const defaults = {
   household: 'Mixed',
   recovery: 'Mixed',
   terrain: 'Mixed',
-  roads: 'Connected',
+  roads: 'Mosaic',
   rail: true,
   resources: 'Standard',
   frontier: 'Scattered',
@@ -31,7 +31,7 @@ export const choices = {
   household: ['Single', 'Mixed', 'Shared'],
   recovery: ['Mostly abandoned', 'Struggling', 'Mixed', 'Rebuilding'],
   terrain: ['Plains', 'Mixed', 'Highlands', 'Lake country'],
-  roads: ['Sparse', 'Connected', 'Dense'],
+  roads: ['Mosaic', 'Sparse', 'Connected', 'Dense'],
   resources: ['Scarce', 'Standard', 'Abundant'],
   frontier: ['Empty', 'Scattered', 'Settled'],
   industry: ['Mixed', 'Farming', 'Mining', 'Water', 'Salvage'],
@@ -121,15 +121,16 @@ const suffixes =
     ' ',
   );
 
-export function region(seed, input, generation = 5) {
+export function region(seed, input, generation = 6) {
   if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295)
     throw Error('Use a whole seed from 0 to 4294967295');
-  const config = settings(input),
+  const config = settings(generation < 6 ? { roads: 'Connected', ...input } : input),
     states = sectors(seed, config),
     towns = [],
     roads = [],
     land = [],
     rails = [];
+  if (generation < 6 && config.roads === 'Mosaic') throw Error('Unsupported grid generation');
   config.states = states.length;
   const draw = stream(seed ^ 0x391fe122);
   const names = new Set();
@@ -233,7 +234,8 @@ export function region(seed, input, generation = 5) {
   const hubs = states.map((s) => towns.find((t) => t.id === s.hub));
   for (const [i, t] of hubs.entries()) {
     const near = hubs.slice(0, i).sort((a, b) => distance(a, t) - distance(b, t));
-    for (const other of near.slice(0, { Sparse: 1, Connected: 2, Dense: 3 }[config.roads])) connect(other, t);
+    for (const other of near.slice(0, { Sparse: 1, Connected: 2, Mosaic: 2, Dense: 3 }[config.roads]))
+      connect(other, t);
     if (config.rail && i) rails.push([near[0].id, t.id]);
   }
   for (const hub of hubs) {
@@ -257,6 +259,13 @@ export function region(seed, input, generation = 5) {
   }
   // Keep terrain patches clear of traveled corridors. Bridges mark the actual crossings.
   const segments = roads.flatMap((r) => r.ends.map((id) => [r, towns.find((t) => t.id === id)]));
+  const grid = config.roads === 'Mosaic' ? mosaic(seed, bounds, towns) : null;
+  if (grid) {
+    const byId = Object.fromEntries(grid.crossings.map((p) => [p.id, p]));
+    segments.length = 0;
+    for (const r of grid.roads) segments.push(r.ends.map((id) => byId[id]));
+    for (const t of towns) segments.push([t, byId[t.gate]]);
+  }
   for (const [a, b] of rails) segments.push([towns.find((t) => t.id === a), towns.find((t) => t.id === b)]);
   for (let x = left; x < right; x += cell)
     for (let y = top; y < bottom; y += cell) {
@@ -269,6 +278,14 @@ export function region(seed, input, generation = 5) {
       };
       if (
         segments.every(([a, b]) => {
+          if (
+            grid &&
+            (p.x < Math.min(a.x, b.x) - 700 ||
+              p.x > Math.max(a.x, b.x) + 700 ||
+              p.y < Math.min(a.y, b.y) - 700 ||
+              p.y > Math.max(a.y, b.y) + 700)
+          )
+            return true;
           const u = b.x - a.x,
             v = b.y - a.y,
             t = Math.max(0, Math.min(1, ((p.x - a.x) * u + (p.y - a.y) * v) / (u * u + v * v)));
@@ -286,6 +303,7 @@ export function region(seed, input, generation = 5) {
     rails,
     land,
     bounds,
+    ...grid,
     population: towns.reduce((n, t) => n + t.population, 0),
   };
   if (generation < 5) for (const k of Object.keys(variants)) delete config[k];

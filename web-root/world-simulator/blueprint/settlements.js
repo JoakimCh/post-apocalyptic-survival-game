@@ -16,7 +16,7 @@ const trades = {
   Salvage: ['Repair shop', 'Mechanic'],
 };
 
-export function regionalPlan(seed, config, generation = 5) {
+export function regionalPlan(seed, config, generation = 6) {
   const area = region(seed, config, generation);
   const records = {},
     streets = [],
@@ -29,8 +29,10 @@ export function regionalPlan(seed, config, generation = 5) {
     return item;
   }
   add('world', 'Settled region', 'world', area.bounds.x, area.bounds.y, null);
-  for (const s of [...area.states, ...area.towns, ...area.roads]) records[s.id] = s;
+  for (const s of [...area.states, ...area.towns, ...(area.crossings ?? []), ...area.roads])
+    records[s.id] = s;
   for (const road of area.roads) for (const end of road.ends) streets.push([end, road.id]);
+  for (const t of area.towns) if (t.gate) streets.push([t.id, t.gate]);
   let resident;
   for (const [index, t] of area.towns.entries()) {
     const locals = [];
@@ -128,6 +130,8 @@ export function regionalPlan(seed, config, generation = 5) {
         jobs.push([building('Clinic', 'Care desk').id, 'Medic']);
         t.tap = building('Water store', 'Water tap').id;
         if (t.kind === 'city') {
+          if (generation >= 6 && state.hub === t.id)
+            t.table = child(records[records[jobs[1][0]].parent], 'table', 'Dining table', 'object', 4, 0).id;
           jobs.push([building('Trading post', 'Trade counter').id, 'Trader']);
           if (area.config.rail && state.hub === t.id) t.station = building('Rail station', 'Platform').id;
         }

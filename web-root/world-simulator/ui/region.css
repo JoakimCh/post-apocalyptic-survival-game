@@ -242,3 +242,26 @@
   border-left: 3px solid #d6b576;
   padding-left: 12px;
 }
+.ledger {
+  width: 100%;
+  font-size: 12px;
+  border-collapse: collapse;
+  text-align: right;
+}
+.ledger th:first-child {
+  text-align: left;
+  white-space: nowrap;
+}
+.ledger td,
+.ledger th {
+  padding: 4px;
+  border-bottom: 1px solid #d5d7c9;
+}
+.ledger svg {
+  display: block;
+  margin-left: auto;
+}
+.books {
+  max-width: 100%;
+  overflow: auto;
+}

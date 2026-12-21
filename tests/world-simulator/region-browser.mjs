@@ -43,7 +43,7 @@ try {
     await page.fill('[name=states]', '2');
     assert.equal(await page.locator('#preview .stateNames g').count(), 2);
     await page.selectOption('[name=size]', 'Classic');
-    const expected = region(seed, {});
+    const expected = region(seed, { roads: 'Connected' });
     assert.equal(await page.locator('#summary strong').last().innerText(), String(expected.population));
     assert.ok(
       await page.evaluate(
@@ -126,7 +126,7 @@ try {
     const download = page.waitForEvent('download');
     await click('#export');
     const archive = JSON.parse(await readFile(await (await download).path(), 'utf8'));
-    const w = createWorld(seed, {});
+    const w = createWorld(seed, { roads: 'Connected' });
     toggleRoad(w, road.id);
     advance(w, 8 * 3600);
     assert.deepEqual(restore(archive), w);

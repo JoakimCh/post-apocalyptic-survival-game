@@ -1,3 +1,4 @@
+import { completeShift, purchase, localMarket } from './market.js';
 import { decide, preferences } from './decisions.js';
 import { day, pace, route } from './geography.js';
 
@@ -9,6 +10,7 @@ export const durations = {
   'Share meal': 900,
   Nurse: 5400,
   Walk: 0,
+  Dine: 900,
   Eat: 900,
   Drink: 120,
   Refill: 600,
@@ -48,8 +50,9 @@ export function prepare(plan, people, time) {
       ...(town ? { tap: town.tap } : {}),
       trip: null,
       activity: null,
+      ...(plan.generation >= 6 ? { spent: 0 } : {}),
       version: 0,
-      preferences: preferences(plan.generation === 5),
+      preferences: preferences(plan.generation >= 5),
       decision: null,
       updated: time,
       water: 2,
@@ -83,7 +86,7 @@ export function prepare(plan, people, time) {
 }
 
 export function slotFor(kind, to) {
-  return ['Shift', 'Sleep', 'Eat', 'Refill', 'Care', 'Visit'].includes(kind) ? to : null;
+  return ['Shift', 'Sleep', 'Dine', 'Eat', 'Refill', 'Care', 'Visit'].includes(kind) ? to : null;
 }
 
 // Goals are reconsidered after each task. A founding request is a commitment until met.
@@ -116,6 +119,10 @@ export function goals(w, id) {
   if (p.thirst >= 60 && p.water) add('Drink', p.location, p.thirst + 50, 'Thirsty · use carried water');
   if ((p.thirst >= 50 && !p.water) || (p.water === 0 && now < 20 * hour))
     add('Refill', p.tap ?? w.tap, p.thirst + 40, 'Flask empty · collect water');
+  if (p.hunger >= 48 && localMarket(w, id)) {
+    const town = w.plan.records[w.plan.records[id].town];
+    add('Dine', town.table, p.hunger + 36, 'Buy a cooked meal');
+  }
   if (p.hunger >= 48) add('Eat', stove, p.hunger + 35, 'Hungry · cook a ration');
   if (now >= 21 * hour || (now < 5 * hour && p.fatigue >= 25) || p.fatigue >= 90)
     add('Sleep', bed, 130, 'Rest in assigned bed');
@@ -156,6 +163,11 @@ export function unavailable(w, id, { kind, to }, at) {
     ).length;
     if (stock.payroll < 4 * (promised + 1)) return 'Payroll committed';
     if (p.thirst >= 95 || p.hunger >= 95) return 'Too hungry or thirsty to work';
+  }
+  if (kind === 'Dine') {
+    const m = localMarket(w, id);
+    if (!m?.meals) return 'Diner sold out';
+    if (p.funds < m.price) return 'Cannot afford meal';
   }
   if (kind === 'Eat' && !p.food) return 'Out of food';
   if (kind === 'Drink' && !p.water) return 'Flask empty';
@@ -199,7 +211,9 @@ export function settle(w, id) {
       p.worked++;
       p.shifts++;
       p.fatigue = clamp(p.fatigue + 6);
-      return 'Earned 4';
+      return ['Earned 4', completeShift(w, p)].filter(Boolean).join(' · ');
+    case 'Dine':
+      return purchase(w, id);
     case 'Refill': {
       const stock = w.stores?.[w.plan.records[task.to].town];
       const amount = Math.min(3 - p.water, stock?.water ?? w.water);
@@ -214,6 +228,7 @@ export function settle(w, id) {
       p.thirst = clamp(p.thirst - 55);
       return 'Drank 1 water';
     case 'Eat':
+      if (localMarket(w, id)) localMarket(w, id).demand++;
       p.food--;
       p.hunger = clamp(p.hunger - 45);
       return 'Ate 1 ration';

@@ -12,7 +12,7 @@ A research world starts with a question. Give it a name, a reproducible starting
 
 ## Catalog
 
-All six studies start at 07:00 on day one. The first four below examine generated conditions and access. The last two measure live behavior.
+All seven studies start at 07:00 on day one. The first four below examine generated conditions and access. The last three measure live behavior.
 
 | World and ID | Procedure | Expected observation in revision 1 |
 | --- | --- | --- |
@@ -22,6 +22,7 @@ All six studies start at 07:00 on day one. The first four below examine generate
 | Raider territory · `territory` | Search Salt Mesa Scorpions. Recreate with **Raider group** set to **Nomads**. | The motor band has two vehicles and a larger range. Compare camp structures at the same site. |
 | A missed shift · `commute` | Use the [two-commute procedure](README.md#create-a-world) with Leo Moss. Close Wolf Valley – Dry Hill only in the second run. | The detour raises the walk from 13.1 to 34.7 km. Earnings by 17:00 fall from eight to four. |
 | Chores or work? · `decisions` | [Inspect Bea Vega](README.md#inspect-a-decision) at 07:01, then compare branches from 07:00 with chores at 0%, 100% and a forced shift. | A 4.64% draw selects cleaning at the default 20%. A forced shift uses no draw. |
+| The food run · `supply` | [Compare seven days](README.md#compare-a-week-of-deliveries) at Dry Hill with one grid closure, all exits closed and open roads. | The first delivery takes a 30 minute 43 second detour. Full isolation leaves crops at the farm. |
 
 ## Request a new world
 

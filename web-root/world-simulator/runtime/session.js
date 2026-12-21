@@ -27,7 +27,7 @@ export function session(send) {
   }
   function resources() {
     const { closed, stores, requests, reservations, water, payroll, tap } = world;
-    return { closed, stores, requests, reservations, water, payroll, tap };
+    return { markets: world.markets, closed, stores, requests, reservations, water, payroll, tap };
   }
   function commit(action, edited) {
     const cursor = world.cursor;
@@ -127,6 +127,7 @@ export function update(view, message) {
   if (message.type === 'snapshot') {
     const {
       plan,
+      markets,
       people,
       time,
       trip,
@@ -145,6 +146,7 @@ export function update(view, message) {
       revision,
       target,
       plan,
+      markets,
       people,
       closed,
       stores,
@@ -169,6 +171,7 @@ export function update(view, message) {
     people: { ...view.people, ...message.changes },
     closed: message.closed,
     stores: message.stores,
+    markets: message.markets,
     requests: message.requests,
     reservations: message.reservations,
     water: message.water,

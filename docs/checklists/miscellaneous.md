@@ -17,6 +17,8 @@ Add requested interruptions here in priority order. The first actionable row tak
 
 ## Completed requests
 
+- [x] ✅ **M023** Mirror base Mosaic highways and detours in the standalone lab. [S08A evidence](../work-log/2026-12-21-18-06.md)
+
 - [x] ✅ **M022** Document and offer on-demand research worlds. [S06F results](../work-log/2026-12-20-18-49.md)
 
 - [x] ✅ **M021** Vary vault communities, mine ecology and raider groups. [S06E results](../work-log/2026-12-20-18-45.md)

@@ -31,8 +31,8 @@ test('Classic matches the five reference WebGPU sectors at nominal Mosaic scale'
       ['Gila Reach', -17, -5],
     ],
   );
-  assert.equal(a.bounds.width - 1800, 32 * 1152);
-  assert.equal(a.bounds.height - 1800, 20 * 1152);
+  assert.equal(region(seed, { roads: 'Connected' }).bounds.width - 1800, 32 * 1152);
+  assert.equal(region(seed, { roads: 'Connected' }).bounds.height - 1800, 20 * 1152);
   assert.equal(a.towns.filter((t) => t.kind === 'city').length, 7);
   assert.deepEqual(a, region(seed, settings()));
   assert.notDeepEqual(a, region(seed + 1, {}));
@@ -103,7 +103,7 @@ test('towns stay connected across random, sparse, wet, mountainous and custom wo
 });
 
 test('closing a highway before departure turns a cross-state shift into a longer walk and reduces wages', () => {
-  const normal = createWorld(seed, {}),
+  const normal = createWorld(seed, { roads: 'Connected' }),
     blocked = save(normal);
   toggleRoad(blocked, direct);
   for (const w of [normal, blocked]) advance(w, start + 10);
@@ -158,7 +158,7 @@ test('invalid regional descriptors, routes, balances and closures cannot replace
   run({ type: 'pause' });
   const w = message.world;
   const a = checkpoint(w, 2);
-  assert.equal(a.version, 8);
+  assert.equal(a.version, 9);
   for (const damage of [
     (a) => (a.config.states = 10000),
     (a) => (a.config.rail = 'yes'),
@@ -185,7 +185,7 @@ test('worker deltas match headless local supplies, closures, people and queue ac
     view = update(view, m);
     if (view.target === null) resolve?.();
   });
-  const config = { size: 'Compact' };
+  const config = { size: 'Compact', roads: 'Connected' };
   run({ type: 'create', config, seed, revision: 0 });
   run({ type: 'road', subject: direct, revision: view.revision });
   const until = day + start;

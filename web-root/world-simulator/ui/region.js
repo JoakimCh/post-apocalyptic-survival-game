@@ -1,3 +1,5 @@
+import { marketPanel, shipments } from './market.js';
+import { gridBase, drawGrid, bypass } from './grid.js';
 import { studies } from '../blueprint/research.js';
 import { plots, markers, frontierPanel, describeSite } from './frontier.js';
 import { region, choices, defaults } from '../blueprint/region.js';
@@ -30,17 +32,19 @@ export function geography(area) {
         }</g>`,
     )
     .join('');
-  const roads = area.roads
-    .map((r) => {
-      const [a, b] = r.ends.map((id) => byId[id]);
-      const d = line(a, r) + ' L' + b.x + ' ' + b.y;
-      return `<g data-id="${r.id}" data-road="${r.id}">
+  const roads = area.crossings
+    ? gridBase(area)
+    : area.roads
+        .map((r) => {
+          const [a, b] = r.ends.map((id) => byId[id]);
+          const d = line(a, r) + ' L' + b.x + ' ' + b.y;
+          return `<g data-id="${r.id}" data-road="${r.id}">
     ${r.kind === 'bridge' ? `<ellipse cx="${r.x}" cy="${r.y}" rx="175" ry="110" fill="#74aaa8"/>` : ''}
     <path d="${d}" fill="none" stroke="#fff9dc" stroke-width="5" vector-effect="non-scaling-stroke"/>
     <path class="highway" d="${d}" fill="none" stroke="${r.kind === 'pass' ? '#ab6e41' : '#8b744b'}" stroke-width="2" vector-effect="non-scaling-stroke"/>
     <path d="${d}" stroke="transparent" fill="none" stroke-width="12" vector-effect="non-scaling-stroke"/></g>`;
-    })
-    .join('');
+        })
+        .join('');
   const rail = area.rails
     .map(
       ([a, b]) =>
@@ -142,9 +146,9 @@ export function creator(start, library) {
       .map(([n, label]) => `<div><strong>${n}</strong>${label}</div>`)
       .join('');
     $('span').textContent =
-      km(width - 1800) +
+      km(width - (draft.crossings ? 0 : 1800)) +
       ' × ' +
-      km(height - 1800) +
+      km(height - (draft.crossings ? 0 : 1800)) +
       ' · ' +
       vacant +
       ' abandoned · ◆ ' +
@@ -213,8 +217,10 @@ export function drawRegion(view, focus, x, y, scale, w, h) {
   const svg = $('atlas');
   svg.querySelector('.overview').style.display = overview ? '' : 'none';
   svg.querySelector('.stateNames').style.display = $('labels').checked ? '' : 'none';
-  for (const g of svg.querySelectorAll('[data-road]'))
-    g.classList.toggle('closed', view.closed.includes(g.dataset.road));
+  if (area.crossings) drawGrid(view, x, y, w, h, scale, focus, $('paths').checked);
+  else
+    for (const g of svg.querySelectorAll('[data-road]'))
+      g.classList.toggle('closed', view.closed.includes(g.dataset.road));
   const local = $('local');
   const key = detail ? towns.map((t) => t.id).join('|') : '';
   if (local.dataset.key !== key) {
@@ -284,7 +290,7 @@ export function drawRegion(view, focus, x, y, scale, w, h) {
       if (visible(a))
         travelers += `<circle data-id="${id}" cx="${a.x}" cy="${a.y}" r="${(id === focus ? 8 : detail ? 5 : 3) / scale}" fill="${id === focus ? '#ce501e' : '#126061'}" stroke="white" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
     }
-  $('travelers').innerHTML = travelers;
+  $('travelers').innerHTML = travelers + shipments(view, focus, scale, $('paths').checked);
   const captions = [];
   const occupied = [];
   function label(p, text, dy, fill = '#244b42') {
@@ -349,11 +355,16 @@ export function directory(view, id) {
     html = metrics({
       Seed: plan.seed,
       Region: area.config.size,
+      ...(area.crossings ? { 'Mosaic roads': area.roads.length, Junctions: area.crossings.length } : {}),
       Residents: area.population,
       Settlements: area.towns.length,
       Water: view.water,
       Payroll: view.payroll,
     });
+    if (area.crossings)
+      html +=
+        '<p>Zoom into a state to select a road segment. Closed roads are dashed red. Select one to see the detour in green.</p>' +
+        closed.map((id) => route(records[id])).join('');
     html +=
       '<h3>States</h3>' +
       area.states
@@ -371,15 +382,32 @@ export function directory(view, id) {
       }) +
       '<h3>Settlements</h3>' +
       places.map(town).join('');
+  } else if (r.kind === 'crossing') {
+    html =
+      '<h3>Connecting roads</h3>' +
+      roads.map(route).join('') +
+      area.towns
+        .filter((t) => t.gate === id)
+        .map(town)
+        .join('');
   } else if (r.ends) {
+    const alternate = area.crossings ? bypass(view, r) : null;
     html =
       metrics({
         Length: km(r.metres),
+        ...(area.crossings ? { 'Without segment': alternate ? km(alternate.length) : 'Isolated' } : {}),
         Travel: hours(r.metres),
         Access: closed.includes(id) ? 'Closed' : 'Open',
       }) +
       `<button id="roadAction">Experiment · ${closed.includes(id) ? 'Reopen road' : 'Close to new trips'}</button><p>Travelers already on a journey can finish it.</p>` +
-      r.ends.map((key) => town(records[key])).join('') +
+      r.ends.map((key) => (area.crossings ? link(records[key]) : town(records[key]))).join('') +
+      (alternate
+        ? '<h3>Alternate route</h3>' +
+          alternate.nodes
+            .filter((k) => records[k].ends)
+            .map((k) => route(records[k]))
+            .join('')
+        : '') +
       '<h3>Travelers</h3>' +
       Object.keys(people)
         .filter((key) => people[key].trip?.nodes.includes(id))
@@ -411,7 +439,15 @@ export function directory(view, id) {
       html +=
         '<h3>Incoming workers</h3>' +
         incoming.map((key) => link(records[key], records[records[key].town].name)).join('');
-    html += '<h3>Connections</h3>' + roads.map(route).join('');
+    html +=
+      '<h3>Connections</h3>' +
+      (r.gate
+        ? link(records[r.gate], 'Mosaic grid') +
+          area.roads
+            .filter((e) => e.ends.includes(r.gate))
+            .map(route)
+            .join('')
+        : roads.map(route).join(''));
     if (r.station) {
       html +=
         '<h3>Planned rail · no trains yet</h3>' +
@@ -427,6 +463,7 @@ export function directory(view, id) {
         .map((p) => link(p, p.kind))
         .join('');
   }
+  html += marketPanel(view, id, link, metrics);
   const sites = frontier.filter(
     (s) => id === 'world' || s.parent === id || s.anchor === id || s.profile?.partner === id,
   );

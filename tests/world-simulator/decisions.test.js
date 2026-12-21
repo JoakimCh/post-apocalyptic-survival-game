@@ -95,6 +95,9 @@ test('tuning sends a delta for just the edited subject and rejects stale or inva
 test('reject tampered odds, draws, settings and unsafe trace text, migrate prior schedules', () => {
   const old = structuredClone(baseline);
   old.version = 7;
+  old.generation = 5;
+  delete old.state.markets;
+  for (const p of Object.values(old.state.people)) delete p.spent;
   for (const p of Object.values(old.state.people)) {
     delete p.preferences;
     delete p.decision;

@@ -238,7 +238,9 @@ function inspect() {
       panel.dataset.id = selected;
       const html = directory(view, selected);
       if (panel.innerHTML !== html) panel.innerHTML = html;
-      if ($('traceRoute')) $('traceRoute').onclick = atlas.trace;
+      if ($('traceRoute')) $('traceRoute').onclick = () => atlas.trace();
+      for (const button of panel.querySelectorAll('[data-cargo]'))
+        button.onclick = () => atlas.trace(view.markets[selected].cargo[Number(button.dataset.cargo)]);
       if ($('roadAction'))
         $('roadAction').onclick = () => {
           if (!pending) send('road', { subject: selected });
