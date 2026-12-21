@@ -7,6 +7,8 @@
 
 **Current milestone** — M016, standalone simulator and test page. [First observable journey](../../docs/work-log/2026-12-20-12-29.md) verified in Node and Chromium.
 
+**Verified before S11** — [Living wilderness and transport](../../docs/work-log/2026-12-21-22-35.md). Keep the five new [studies](RESEARCH-WORLDS.md) and legacy recipe results reproducible.
+
 **Next** — S11. Trace a [market incident](README.md#who-knows-what-happened) from personal knowledge to reports. Test source chains, mistaken identity, loops, corrections, a wanted poster and a town that never heard. Keep the S10 no-identification branches, the last meal and earlier fixtures working.
 
 ## How to continue
@@ -51,18 +53,24 @@ Read the [vision](VISION.md) for creative intent, then the [plan](README.md) for
 ## Consequences and travel
 
 - [x] ✅ **S10** [Counter comparison and limitations](../../docs/work-log/2026-12-21-19-31.md) · Run the [market incident](README.md#who-knows-what-happened). Toggle walls, noise and distance. Compare visible, audible-only and unaware witnesses, reactions, injury, care, interrupted schedules and personal trust.
+- [x] ✅ **S10A** Project Mosaic terrain and mode-specific traversal.
+- [x] ✅ **S10B** Generate wilderness independent of political borders and place farms on open ground.
+- [x] ✅ **S10C** Give households vehicles, realistic commutes, breakdowns and finite fuel.
+- [x] ✅ **S10D** Grow useful vegetation and persist salvage and ruins.
+- [x] ✅ **S10E** Simulate moving wildlife, predators, monsters, vultures and migration.
+- [x] ✅ **S10F** Expose the ecosystem through layers, inspectors and five controlled studies.
 - [ ] ⬜ **S11** Trace reports through conversation, radio and wanted posters. Show belief versus fact, source chains and changing local standing. Test mistaken identity, rumor loops, corrections and a town that never heard.
-- [ ] ⬜ **S12** Generate regional roads, railways, stations and transfers. Inspect passengers, vehicle condition, fuel, cargo and ETA. Test crossings, a blockade, a shot, breakdown, reroute, cancellation and mid-trip reload. No stale arrival or duplicated load.
+- [ ] ⬜ **S12** Generate regional roads, railways, stations and transfers. Inspect passengers, vehicle condition, fuel, cargo and ETA. Test crossings, a blockade, a shot, breakdown, reroute, cancellation and mid-trip reload. No stale arrival or duplicated load. Extend S10C with passenger pooling, transport alternatives for long journeys, driver recovery and road-to-terrain transfers.
 - [ ] ⬜ **S13** Trace oil extraction through processing and delivery to pumps, power and water. Delay a train, ration fuel, partially deliver and restore services. Check price histories, clinic priority, shop hours and freight conservation.
 - [ ] ⬜ **S14** Generate work from unmet needs. Compare acceptance, refusal, expiry and another resident taking the job. Track risky expeditions, conditions, offers, callbacks, pay and return. Resolve competing claims once.
 
 ## Society and the frontier
 
 - [ ] ⬜ **S15** Inspect rival factions, raider bases, leaders, members, resources, territory, disputes and agreements. Trace a political decision into changed trade, a raid or a peaceful outcome. Verify loss, rescue and recovery affect actual people and goods.
-- [ ] ⬜ **S16** Track animal and monster packs, territories, needs, encounters and hunting. Compare approaching, withdrawing and passing safely. Follow injuries and changes of plan for pack and traveler.
+- [ ] ⬜ **S16** Track animal and monster packs, territories, needs, encounters and hunting. Compare approaching, withdrawing and passing safely. Follow injuries and changes of plan for pack and traveler. Extend S10E with seasonal changes, displacement, range competition and underground emergence.
 - [ ] ⬜ **S17** Navigate connected underground blueprints. Inspect rooms, doors, objects, shafts and resources. Follow a mine shift, a cave expedition, monster disruption and a return carrying salvage. Reload underground and revisit depleted sites.
 - [ ] ⬜ **S18** Follow vault families across floors and shifts. Interrupt a utility, inspect stores and isolation, then test contact with surface traders and a lasting agreement.
-- [ ] ⬜ **S19** Track vacant, occupied, damaged and repaired buildings over time. Follow a move, closure, displaced household and reoccupation. Experiment with construction enabled and disabled. Verify capacity, costs, identity and history.
+- [ ] ⬜ **S19** Track vacant, occupied, damaged and repaired buildings over time. Follow a move, closure, displaced household and reoccupation. Experiment with construction enabled and disabled. Verify capacity, costs, identity and history. Include a household moving closer to work, staffed independent farms, restoring wilderness shelters and reuse of scavenged parts.
 - [ ] ⬜ **S20** Add configurable strange events with eligibility, rarity and cooldown. Force one, trace consequences and replay it. Verify a quiet run with the category disabled.
 - [ ] ⬜ **S21** Compare [resilience modes](README.md#can-society-recover) on the same seeds. Test natural recovery, blocked aid, failed towns and regional collapse. Account for external resources and assess whether protected mode needs a fallback. Document the chosen guarantee.
 

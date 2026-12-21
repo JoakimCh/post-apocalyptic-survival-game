@@ -1,3 +1,4 @@
+import { terrain, wildLayer, wildPanel } from './wilderness.js';
 import { marketPanel, shipments } from './market.js';
 import { gridBase, drawGrid, bypass } from './grid.js';
 import { studies } from '../blueprint/research.js';
@@ -65,8 +66,8 @@ export function geography(area) {
     )
     .join('');
   return `<rect x="${x - width}" y="${y - height}" width="${width * 2}" height="${height * 2}" fill="#ece5cd"/>
- ${states}<g pointer-events="none">${land}</g>${roads}${rail}${plots(area, unit)}
- <g class="overview">${dots}<g class="stateNames">${labels}</g></g>`;
+ ${terrain(area)}<g class="borders">${states}</g><g pointer-events="none">${area.tiles ? '' : land}</g><g class="roads">${roads}</g><g class="rail">${rail}</g>${plots(area, unit)}
+ <g class="overview"><g class="towns">${dots}</g><g class="stateNames">${labels}</g></g>`;
 }
 
 const labels = {
@@ -80,6 +81,10 @@ const labels = {
   recovery: 'Civilization',
   terrain: 'Geography',
   roads: 'Road network',
+  wilderness: 'Mosaic wilderness',
+  walking: 'Walking tolerance',
+  motoring: 'Household vehicles',
+  pressure: 'Ecology',
   resources: 'Starting supplies',
   frontier: 'Frontier farms',
   industry: 'Regional industry',
@@ -129,6 +134,9 @@ export function creator(start, library) {
     config.rail = f.rail.checked;
     for (const key of ['vaultLife', 'mineSize', 'mineLife']) f[key].disabled = config.underground === 'Off';
     f.raiderStyle.disabled = config.raiders === 'Off';
+    f.wilderness.disabled = config.roads !== 'Mosaic';
+    for (const k of ['walking', 'motoring', 'pressure'])
+      f[k].disabled = f.wilderness.disabled || config.wilderness === 'Legacy';
     draft = region(f.seed.valueAsNumber, config);
     const { states, towns, population, bounds, roads } = draft;
     if (f.states.disabled) f.states.value = states.length;
@@ -184,7 +192,7 @@ export function creator(start, library) {
     preview();
     if (draft) {
       $('launch').disabled = true;
-      start(draft.seed, draft.config);
+      start(draft.seed, draft.tiles ? draft.config : { ...draft.config, wilderness: 'Legacy' });
     }
   };
   $('back').onclick = () => dialog.close();
@@ -194,7 +202,8 @@ export function creator(start, library) {
   return (world) => {
     $('back').hidden = !world;
     $('openSlots').hidden = !!world;
-    if (world?.area) loadSettings({ ...defaults, ...world.area.config });
+    if (world?.area)
+      loadSettings({ ...defaults, wilderness: world.area.tiles ? 'Living' : 'Legacy', ...world.area.config });
     random();
     dialog.showModal();
   };
@@ -202,7 +211,8 @@ export function creator(start, library) {
 
 export function regionLayer(plan) {
   return (
-    geography(plan.area) + '<g id="local"></g><g id="rooms"></g><g id="travelers"></g><g id="captions"></g>'
+    geography(plan.area) +
+    '<g id="local"></g><g id="rooms"></g><g id="travelers"></g><g id="fieldLife"></g><g id="captions"></g>'
   );
 }
 
@@ -319,18 +329,20 @@ export function drawRegion(view, focus, x, y, scale, w, h) {
   }
   svg.classList.toggle('plotDetail', scale >= 0.04);
   captions.push(markers(view, target, visible, scale, label, $('labels').checked, $('paths').checked));
-  if (!overview)
+  const settlements = !svg.classList.contains('omit-towns');
+  if (settlements && !overview)
     for (const t of towns) {
       if ($('labels').checked) label(t, t.name, -16, t.population ? '#204f47' : '#8a5338');
       captions.push(
         `<circle data-id="${t.id}" cx="${t.x}" cy="${t.y}" r="${7 / scale}" fill="#286257" stroke="white" vector-effect="non-scaling-stroke" stroke-width="2"/>`,
       );
     }
-  if (detail && $('labels').checked && scale > 1.9)
+  if (settlements && detail && $('labels').checked && scale > 1.9)
     for (const p of Object.values(records))
       if (p.kind === 'building' && visible(p)) label(p, p.name, p.direction * (20 * scale + 10));
   if (actor && $('people').checked && $('labels').checked)
     label({ ...position(view, focus), id: focus }, records[focus].name, -24, '#aa481c');
+  wildLayer(view, focus, visible, scale, $('labels').checked ? label : null);
   $('captions').innerHTML = captions.join('');
   const m =
     [20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 2].find((n) => n * scale < 108) ?? 1;
@@ -357,6 +369,8 @@ export function directory(view, id) {
   const header = `<small>${r.kind}</small><h2>${r.name}</h2>`;
   let html = '';
   const frontier = area.features ?? [];
+  if ((r.cell && !r.anchor) || r.kind === 'cell')
+    return header + '<div class="related">' + wildPanel(view, r, link, metrics) + '</div>';
   if (r.anchor || r.site) html = frontierPanel(view, r, link, metrics);
   else if (id === 'world') {
     html = metrics({
@@ -447,6 +461,7 @@ export function directory(view, id) {
         '<h3>Incoming workers</h3>' +
         incoming.map((key) => link(records[key], records[records[key].town].name)).join('');
     html +=
+      (r.field ? link(records[r.field], 'Farm terrain') : '') +
       '<h3>Connections</h3>' +
       (r.gate
         ? link(records[r.gate], 'Mosaic grid') +
@@ -471,6 +486,7 @@ export function directory(view, id) {
         .join('');
   }
   html += marketPanel(view, id, link, metrics);
+  if (id === 'world') html += wildPanel(view, r, link, metrics);
   const sites = frontier.filter(
     (s) => id === 'world' || s.parent === id || s.anchor === id || s.profile?.partner === id,
   );

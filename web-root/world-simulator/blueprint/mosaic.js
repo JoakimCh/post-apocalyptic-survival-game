@@ -49,7 +49,7 @@ function district(dx, dy, seed) {
   const main = horizontal ? available(2, 1) : available(1, 2);
   fill(
     pick(main.length ? main : horizontal ? available(1, 2) : available(2, 1), 0x7561a),
-    roll(0x5a32b) < 0.3 ? 'pass' : 'ridge',
+    roll(0x5a32b) < 0.3 ? 'pass' : salted(dx, dy, seed, 0xb6408) < 0.14 ? 'switchback' : 'ridge',
   );
   const squares = available(2, 2);
   if (squares.length && salted(dx, dy, seed, 0xd6371) < 0.3) fill(pick(squares, 0x67109), 'massif');
@@ -62,7 +62,10 @@ function district(dx, dy, seed) {
     if (options.length && roll(salt) < chance) fill(pick(options, salt ^ 0x5f), 'ridge');
   }
   const flats = pairs();
-  if (flats.length && roll(0x4c8d1) < 0.5) fill(pick(flats, 0x6a0e3), 'plain');
+  if (flats.length && roll(0x4c8d1) < 0.5) fill(pick(flats, 0x6a0e3), 'nature');
+  const free = available(1, 1);
+  if (free.length) fill(free.splice(Math.floor(roll(0x17bc2) * free.length), 1)[0], 'plain');
+  if (free.length && roll(0x5a70d) < 0.4) fill(pick(free, 0x921a2), 'plain');
   return grid;
 }
 
@@ -121,6 +124,22 @@ export function mosaic(seed, bounds, towns) {
       if (u < right) edge(u, v, true);
       if (v < bottom) edge(u, v, false);
     }
+  const tiles = [];
+  for (let v = top; v < bottom; v++)
+    for (let u = left; u < right; u++) {
+      const terrain = footprint(u, v)?.kind ?? 'hills';
+      tiles.push({
+        id: 'cell:' + u + ',' + v,
+        u,
+        v,
+        x: (u + 0.5) * cell,
+        y: (v + 0.5) * cell,
+        terrain,
+        kind: 'cell',
+        name: terrain + ' · ' + u + ', ' + v,
+        parent: 'world',
+      });
+    }
   const crossings = [...junctions.values()];
   for (const town of towns) {
     const distance = (p) => (town.x - p.x) ** 2 + (town.y - p.y) ** 2;
@@ -128,6 +147,7 @@ export function mosaic(seed, bounds, towns) {
     town.gate = gate.id;
   }
   return {
+    tiles,
     crossings,
     roads,
     bounds: {

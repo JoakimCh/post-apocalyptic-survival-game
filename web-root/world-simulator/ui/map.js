@@ -1,3 +1,5 @@
+import { layersMenu } from './wilderness.js';
+import { packPosition } from '../core/ecology.js';
 import { approach } from './frontier.js';
 import { regionLayer, drawRegion } from './region.js';
 import { position } from '../core/world.js';
@@ -88,7 +90,7 @@ export function map(select) {
     if (!view || svg.style.visibility === 'hidden') return;
     const p = position(view);
     const actor = view.people[selected]?.version ? selected : plan.resident.id;
-    const tracked = position(view, actor);
+    const tracked = view.wild?.packs[selected] ? packPosition(view, selected) : position(view, actor);
     if (following) ({ x, y } = tracked);
     if (!plan.area)
       for (const marker of $('neighbors').children) {
@@ -202,6 +204,12 @@ export function map(select) {
   function pick(ids) {
     if (!ids.length) return;
     if (plan.area && ids.length > 1) {
+      if (
+        ids.some(
+          (id) => plan.records[id].kind !== 'cell' && (scale < 0.03 || plan.records[id].kind !== 'state'),
+        )
+      )
+        ids = ids.filter((id) => plan.records[id].kind !== 'cell');
       const above = ids.filter((id) => plan.records[id].kind !== 'state');
       if (above.length) ids = above;
       const towns = ids.filter((id) => plan.records[id].families);
@@ -288,13 +296,21 @@ export function map(select) {
     if (e.key === '-') $('minus').click();
     if (e.key === '0') $('fit').click();
   };
+  layersMenu(draw);
   new ResizeObserver(draw).observe(svg);
   return {
     render(next) {
       view = next;
+      $('landLayers').hidden = !view.wild;
+      if (!view.wild && plan !== view.plan) {
+        for (const el of $('landMenu').querySelectorAll('input')) svg.classList.remove('omit-' + el.name);
+      }
       if (plan !== view.plan) {
         picker.hidden = true;
         plan = view.plan;
+        if (view.wild)
+          for (const el of $('landMenu').querySelectorAll('input'))
+            svg.classList.toggle('omit-' + el.name, !el.checked);
         svg.innerHTML = plan.area ? regionLayer(plan) : terrain(plan);
         $('count').textContent = Object.values(plan.records).filter((p) => p.kind === 'resident').length;
       }
@@ -330,6 +346,7 @@ export function map(select) {
       draw();
     },
     center(site) {
+      if (view.wild?.packs[site.id]) site = { ...site, ...packPosition(view, site.id) };
       x = site.x;
       y = site.y;
       if (plan.area) {
@@ -337,7 +354,7 @@ export function map(select) {
         const rect = svg.getBoundingClientRect();
         const base = Math.min(rect.width / b.width, rect.height / b.height);
         const span =
-          site.kind === 'crossing' || (site.ends && plan.area.crossings)
+          site.kind === 'cell' || site.cell || site.kind === 'crossing' || (site.ends && plan.area.crossings)
             ? 3100
             : site.anchor || site.site
               ? site.profile?.levels

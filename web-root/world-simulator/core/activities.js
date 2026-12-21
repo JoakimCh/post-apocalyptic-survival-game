@@ -1,3 +1,5 @@
+import { mobility } from './mobility.js';
+import { forage, collect } from './ecology.js';
 import { completeShift, mealRefusal, purchase, localMarket } from './market.js';
 import { decide, preferences } from './decisions.js';
 import { day, pace, route } from './geography.js';
@@ -22,6 +24,7 @@ export const durations = {
   Rest: 1800,
   Wait: 900,
   Interrupted: hour,
+  Gather: 900,
 };
 
 // Integrate on fixed clock boundaries. Reading a profile or stopping between events costs no ticks.
@@ -140,6 +143,10 @@ export function goals(w, id) {
       p.funds < 10 ? 80 : 70,
       p.funds < 10 ? 'Low funds · two hours for 4' : 'Paid work · two hours for 4',
     );
+  if (w.wild && now >= 16 * hour && now < 20 * hour && w.wild.collected[id] !== today) {
+    const site = forage(w, id);
+    if (site) add('Gather', site.id, 55, 'Collect ' + w.wild.stock[site.id].item + ' · ' + site.name);
+  }
   if (p.cleaned !== today && now >= 6 * hour && now < 21 * hour)
     add('Clean', home + '/door/front', 40, 'Household chores');
   add('Rest', home + '/door/front', 10, 'Free time at home');
@@ -185,11 +192,17 @@ export function choose(w, id, commitment) {
     const { kind, to, score = 200, reason } = option;
     if (!walks.has(to)) walks.set(to, route(w.plan, w.people[id].location, to, w.closed));
     const walk = walks.get(to);
+    const mode = mobility(w, id, walk);
     const blocked = walk
-      ? (unavailable(w, id, option, w.time + Math.ceil(walk.length / pace)) ?? null)
+      ? (mode.blocked ?? unavailable(w, id, option, w.time + Math.ceil(walk.length / mode.speed)) ?? null)
       : 'No access';
     return { kind, score, reason, blocked };
   });
+  if (commitment && rows[0].blocked && w.wild) {
+    const to = w.people[id].location;
+    options.push({ kind: 'Wait', to, reason: 'Waiting for transport' });
+    rows.push({ kind: 'Wait', score: 0, reason: 'Waiting for transport', blocked: null });
+  }
   const option = options[decide(w, id, rows)];
   const rejected = rows.filter((r) => r.blocked).map((r) => r.kind + ' · ' + r.blocked);
   return { option, walk: walks.get(option.to), rejected };
@@ -202,6 +215,8 @@ export function settle(w, id) {
   const failure = task.kind === 'Shift' ? null : unavailable(w, id, task, w.time - task.duration);
   if (failure) return failure;
   switch (task.kind) {
+    case 'Gather':
+      return collect(w, id);
     case 'Shift':
       w.payroll -= 4;
       if (w.stores) w.stores[w.plan.records[p.job].town].payroll -= 4;

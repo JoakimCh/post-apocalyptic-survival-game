@@ -196,6 +196,10 @@ export function expandFrontier({ area, records, streets, links }) {
     records[s.id] = s;
     streets.push([s.anchor, s.id]);
     const town = records[s.anchor];
+    if (s.kind === 'mine' && town.kind === 'crossing') {
+      const mines = area.towns.filter((t) => t.industry === 'Mining' && t.population);
+      s.destination = mines.sort((a, b) => distance(a, s) - distance(b, s))[0]?.jobs[0];
+    }
     if (s.kind === 'mine' && town.industry === 'Mining') s.destination = town.jobs[0];
     if (s.kind === 'refinery') s.destination = town.station ?? town.jobs[3];
     const depth = 12 + (hash(area.seed, s.id) % 23);

@@ -12,10 +12,15 @@ A research world starts with a question. Give it a name, a reproducible starting
 
 ## Catalog
 
-All seven studies start at 07:00 on day one. The first four below examine generated conditions and access. The last three measure live behavior.
+All twelve studies start at 07:00 on day one. The first five use [Living wilderness](README.md#living-wilderness). The earlier seven preserve the generator and movement rules of their reference runs. For a week ending at midnight, enter **+7 d** and **00:00** from the opening save. Recreate the same recipe and change only the indicated setting to run a control.
 
 | World and ID | Procedure | Expected observation in revision 1 |
 | --- | --- | --- |
+| On the move · `migration` | Follow Vultures 7 with **Migration trails** on. Repeat with Ecology set to Balanced. | By day two at midnight, 27 changes of territory across groups versus 5 in the control. |
+| Keys to the city · `drivers` | Inspect Leo Moss at 07:01. Recreate with Household vehicles set to No fuel or No vehicles. | A 15.36 km drive when equipped. Without transport the shift is rejected. |
+| Isolated farms · `farms` | Inspect the regional farms and search Freehold farm. Let households gather for seven days. | The world totals record three vehicle repairs and four refuels. |
+| Predator pressure · `predators` | Compare day eight at midnight against Balanced. Select a herd and inspect losses. | 131 animals survive versus 136 in the control. |
+| Last fruit · `drought` | Keep scarce starting supplies and change only Ecology from Drought to Balanced. | The seven-day totals show 26 units of regrowth versus 93. |
 | Frontier survey · `frontier` | Search Vault 103, Vault 107 and Vault 112. Compare power, outside teams and contact. Inspect Iron Springs mine. | Two closed societies have different reasons to stay below. The third trades. The mine has four levels with two empty galleries. |
 | Vault contact · `contact` | Find Vault 501, trace the contact route, close Dry Hill – Moss Gap and inspect again. Reopen the road. | Three planned teams lose and regain a route to Dry Hill. This measures connectivity. No trade is executed. |
 | Mine ecology · `depth` | Inspect Dry Hill mine. Recreate with **Mine inhabitants** set to **Empty**. | Four flooded sumps have 3, 6, 6 and 3 amphibians. The second layout has the same depths of 25, 36, 47 and 61 m and no monsters. |

@@ -57,10 +57,11 @@
       ><input aria-label="Target time" id="target" type="time" value="08:00" required /><button>Run until</button>
     </form>
     <button id="saves" disabled>Saved worlds</button>
-    <button id="witnesses" hidden>Witnesses</button>
+    <button hidden id="landLayers">Layers</button><button id="witnesses" hidden>Witnesses</button>
     <output id="status"></output>
   </nav>
-  <dialog id="casebook" aria-labelledby="caseTitle">
+  <dialog id="landMenu" aria-label="Map layers"><div class="line"><h2>Map layers</h2><button>Done</button></div><section></section><h3>Mosaic cells</h3><footer></footer><p>Red shading shows danger or cells closed to off-road cars. Select a cell to compare travel times.</p></dialog>
+  <dialog id="casebook"  aria-labelledby="caseTitle">
     <div class="line"><h2 id="caseTitle">Market witnesses</h2><button id="leaveCase">Close</button></div>
     <details id="experiment">
       <summary>Experiment · Conditions for the next incident</summary>

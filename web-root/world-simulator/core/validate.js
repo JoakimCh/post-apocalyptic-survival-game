@@ -101,7 +101,7 @@ export function validateState(seed, s, matches, config, generation) {
     check(p.updated >= start);
     for (const k of ['health', 'hunger', 'thirst', 'fatigue', 'morale']) count(p[k], 100);
     count(p.water, 3);
-    count(p.food, base.food);
+    count(p.food, initial.wild ? Math.max(10, base.food) : base.food);
     count(p.worked, 3);
     count(p.drinks);
     count(p.shifts);
@@ -210,6 +210,7 @@ export function validateState(seed, s, matches, config, generation) {
       Care: plan.records[p.siblings[0]]?.home + '/door/front',
       Visit: plan.records[p.siblings[0]]?.home + '/door/front',
     }[a.kind];
+    if (a.kind === 'Gather') check(initial.wild && Object.hasOwn(initial.wild.stock, a.to));
     if (a.kind === 'Dine') check(!!destination);
     if (destination) check(a.to === destination);
     if (a.kind === 'Care' || a.kind === 'Visit') check(base.memories.length && !p.helped);
@@ -221,6 +222,7 @@ export function validateState(seed, s, matches, config, generation) {
         ...(plan.area ? ['closed'] : []),
         'length',
         'speed',
+        ...(initial.wild && t.vehicle ? ['vehicle'] : []),
         'start',
         'eta',
         ...(t.paused === undefined ? [] : ['paused']),
@@ -233,11 +235,11 @@ export function validateState(seed, s, matches, config, generation) {
           journey &&
           matches(journey.nodes, t.nodes) &&
           Math.abs(journey.length - t.length) < 1e-8 &&
-          t.speed === pace,
+          (initial.wild ? validSpeed(plan, s, id, t, journey) : t.speed === pace),
       );
       count(t.start, time);
       check(t.start >= start && (a.kind === 'Interrupted' || t.start === a.start));
-      const eta = t.start + Math.max(1, Math.ceil(t.length / pace));
+      const eta = t.start + Math.max(1, Math.ceil(t.length / t.speed));
       if (t.paused !== undefined) {
         check(
           a.kind === 'Interrupted' &&
@@ -267,6 +269,10 @@ export function validateState(seed, s, matches, config, generation) {
       );
       check(store.payroll >= 4 * jobs.length && store.water >= 0);
     }
+  if (initial.wild) {
+    validateWild(plan, s, initial.wild);
+    initial.wild = s.wild;
+  }
   if (initial.markets) {
     if (s.traveler) {
       if (s.conditions) {
@@ -457,5 +463,123 @@ function validateMarkets(plan, s, opening, checkClosures, matches) {
     }
     const remaining = m.days.at(-1)?.meals ?? 0;
     check(m.price === (remaining >= 6 ? 2 : remaining ? 3 : 4));
+  }
+}
+
+import { mobility } from './mobility.js';
+function validSpeed(plan, s, id, t, path) {
+  const person = plan.records[id],
+    owner = person.parent;
+  const car = s.wild.cars[owner];
+  const probe = { plan, people: { [id]: { location: t.from } }, wild: { cars: {} } };
+  if (t.vehicle) {
+    if (t.vehicle !== owner || car?.driver !== id) return false;
+    probe.wild.cars[owner] = {
+      ...car,
+      driver: null,
+      location: plan.records[t.from].town ?? t.from,
+      fuel: 1000,
+      condition: 100,
+    };
+  }
+  const mode = mobility(probe, id, path);
+  return !mode.blocked && mode.owner === t.vehicle && mode.speed === t.speed;
+}
+function validateWild(plan, s, base) {
+  const w = s.wild,
+    r = plan.records;
+  fields(w, Object.keys(base));
+  check(w.hour === Math.floor(s.time / 3600));
+  for (const k of ['cars', 'packs', 'stock']) fields(w[k], Object.keys(base[k]));
+  for (const [id, c] of Object.entries(w.cars)) {
+    const a = base.cars[id];
+    fields(c, Object.keys(a));
+    for (const k of ['owner', 'type', 'seats', 'capacity']) check(c[k] === a[k]);
+    for (const k of ['trips', 'metres', 'spent', 'refills', 'repairs', 'fuel']) count(c[k]);
+    count(c.condition, 100);
+    count(c.cargo, c.capacity);
+    check(c.fuel === a.fuel + 6 * c.refills - c.spent && c.trips <= c.spent);
+    check(
+      c.driver
+        ? c.location === null && s.people[c.driver]?.trip?.vehicle === id
+        : c.driver === null && !!r[c.location],
+    );
+  }
+  for (const [id, b] of Object.entries(w.stock)) {
+    const a = base.stock[id];
+    fields(b, Object.keys(a));
+    check(
+      b.item === a.item &&
+        b.capacity === a.capacity &&
+        ['Ripe', 'Growing', 'Flowering', 'Depleted'].includes(b.stage),
+    );
+    for (const k of ['picked', 'eaten', 'grown']) count(b[k]);
+    count(b.amount, b.capacity);
+    check(
+      b.amount + b.picked + b.eaten === a.amount + b.grown &&
+        (!b.occupant || r[b.occupant]?.kind === 'raider'),
+    );
+  }
+  for (const [item, key] of [
+    ['Parts', 'repairs'],
+    ['Fuel', 'refills'],
+    ['Batteries', 'cargo'],
+  ]) {
+    const taken = Object.values(w.stock)
+      .filter((b) => b.item === item)
+      .reduce((n, b) => n + b.picked, 0);
+    check(
+      taken ===
+        Object.values(w.carry).filter((i) => i === item).length +
+          Object.values(w.cars).reduce((n, c) => n + c[key], 0),
+    );
+  }
+  const tile = (id) => typeof id === 'string' && r[id]?.kind === 'cell';
+  for (const [id, p] of Object.entries(w.packs)) {
+    fields(p, Object.keys(base.packs[id]));
+    count(p.births, Math.floor(w.hour / 24));
+    count(p.deaths, p.births + p.capacity);
+    count(p.kills, w.hour);
+    check(p.capacity === base.packs[id].population && p.population + p.deaths === p.capacity + p.births);
+    count(p.population, base.packs[id].population);
+    count(p.health, 100);
+    count(p.hunger, 100);
+    count(p.moves, w.hour);
+    count(p.migrations, w.hour);
+    count(p.lastMove, w.hour);
+    count(p.since, s.time);
+    count(p.until, s.time + 21600);
+    check(
+      tile(p.cell) &&
+        tile(p.from) &&
+        tile(p.home) &&
+        (p.goal === null || tile(p.goal)) &&
+        Array.isArray(p.trail) &&
+        p.trail.length <= 10 &&
+        p.trail.every(tile),
+    );
+    label(p.behavior);
+  }
+  for (const [id, t] of Object.entries(w.patches)) {
+    check(tile(id));
+    count(t, w.hour + 216);
+  }
+  for (const [id, c] of Object.entries(w.carcasses)) {
+    check(tile(id));
+    fields(c, ['expires', 'amount']);
+    count(c.amount, 12);
+    count(c.expires, w.hour + 72);
+  }
+  for (const [id, item] of Object.entries(w.carry))
+    check(Object.hasOwn(s.people, id) && ['Parts', 'Fuel', 'Batteries'].includes(item));
+  for (const [id, n] of Object.entries(w.collected)) {
+    check(Object.hasOwn(s.people, id));
+    count(n, Math.floor(s.time / day));
+  }
+  check(Array.isArray(w.events) && w.events.length <= 25);
+  for (const e of w.events) {
+    fields(e, ['hour', 'text']);
+    label(e.text);
+    count(e.hour, w.hour);
   }
 }

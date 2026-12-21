@@ -397,3 +397,55 @@
   font-weight: bold;
   color: #126056;
 }
+#landMenu {
+  width: min(430px, 94vw);
+  max-height: 90dvh;
+  border: 0;
+  border-radius: 14px;
+  background: #fbfaf5;
+  color: #203735;
+  padding: 20px;
+}
+#landMenu::backdrop {
+  background: #123433aa;
+}
+#landMenu .line {
+  justify-content: space-between;
+}
+#landMenu section,
+#landMenu footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+#landMenu label,
+#landMenu span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#landMenu label {
+  background: #eeeada;
+  padding: 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+#landMenu i {
+  width: 20px;
+  height: 16px;
+  border-radius: 3px;
+}
+#landMenu input {
+  accent-color: #186359;
+}
+#atlas.omit-terrain .terrain,
+#atlas.omit-borders :is(.borders, .stateNames),
+#atlas.omit-roads .roads,
+#atlas.omit-rail .rail,
+#atlas.omit-towns :is(.towns, #local, #rooms),
+#atlas.omit-animals .animals,
+#atlas.omit-industry .industry,
+#atlas.omit-camps .camps,
+#atlas.omit-portals .portals {
+  display: none !important;
+}

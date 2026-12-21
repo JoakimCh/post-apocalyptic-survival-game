@@ -1,0 +1,116 @@
+import { distance, roll, costs } from '../blueprint/wilderness.js';
+import { pace } from './geography.js';
+
+export function vehicles(plan) {
+  const cars = {};
+  if (plan.area.config.motoring === 'No vehicles') return cars;
+  for (const person of Object.values(plan.records)) {
+    if (person.kind !== 'resident') continue;
+    const owner = person.parent;
+    const worker = person.town !== plan.records[person.job].town;
+    const n = roll(plan.seed, owner);
+    if (!worker && n % 4 !== 0) continue;
+    const buggy = n % 2 === 0;
+    const fuel = plan.area.config.motoring === 'No fuel' ? 0 : buggy ? 24 : 40;
+    cars[owner] = {
+      owner,
+      type: buggy ? 'Buggy' : 'Car',
+      seats: buggy ? 2 : 4,
+      capacity: buggy ? 4 : 8,
+      cargo: 0,
+      fuel,
+      condition: 100,
+      location: person.town,
+      driver: null,
+      spent: 0,
+      trips: 0,
+      metres: 0,
+      refills: 0,
+      repairs: 0,
+    };
+  }
+  return cars;
+}
+export const garage = (w, id) => w.wild?.cars[w.plan.records[id].parent];
+export function mobility(w, id, path) {
+  const foot = { speed: pace };
+  if (!w.wild || !path) return foot;
+  const p = w.people[id],
+    r = w.plan.records;
+  const a = r[p.location],
+    b = r[path.nodes.at(-1)];
+  const settings = w.plan.area.config;
+  const walkLimit = { Local: 2000, Standard: 5000, Long: 8000 }[settings.walking];
+  const car = garage(w, id);
+  const distanceM = path.length;
+  const offroad = b.cell ? b : a.cell ? a : null;
+  const terrain = offroad ? costs[r[offroad.cell].terrain] : [1, 1, 1];
+  const effort = distanceM + (offroad ? distance(offroad, r[offroad.gate]) * (terrain[0] - 1) : 0);
+  foot.speed = distanceM ? (pace * distanceM) / effort : pace;
+  if (!distanceM || (effort < 2000 && !(a.cell && car?.location === a.id))) return foot;
+  const fuel = Math.ceil(distanceM / (car?.type === 'Buggy' ? 8500 : 11000));
+  const town = a.town ?? a.id;
+  const reason = !car
+    ? 'No household vehicle'
+    : car.driver
+      ? 'Vehicle in use'
+      : car.location !== town
+        ? 'Vehicle parked elsewhere'
+        : !car.condition
+          ? 'Vehicle needs repairs'
+          : car.fuel < fuel
+            ? 'Insufficient fuel'
+            : !terrain[car.type === 'Buggy' ? 1 : 2]
+              ? 'Terrain blocks vehicle'
+              : null;
+  if (!reason) {
+    const rough = offroad ? terrain[car.type === 'Buggy' ? 1 : 2] : 1;
+    const trail = offroad ? distance(offroad, r[offroad.gate]) : 0;
+    const speed =
+      distanceM / (90 + (distanceM - trail) / (car.type === 'Buggy' ? 12 : 16) + (trail * rough) / 6);
+    return { speed, fuel, owner: car.owner };
+  }
+  if (effort > walkLimit) return { speed: foot.speed, blocked: reason + ' · too far to walk' };
+  return foot;
+}
+export function drive(w, id, mode, length) {
+  if (!mode.owner) return;
+  const car = garage(w, id);
+  car.driver = id;
+  car.location = null;
+  car.fuel -= mode.fuel;
+  car.spent += mode.fuel;
+  car.trips++;
+  car.metres += Math.ceil(length);
+  car.condition = Math.max(0, car.condition - 2);
+}
+export function park(w, id) {
+  const car = garage(w, id);
+  if (!car) return;
+  const place = w.plan.records[w.people[id].location];
+  if (car.driver === id) {
+    car.location = place.town ?? place.id;
+    car.driver = null;
+  }
+  unload(w, id);
+}
+
+export function unload(w, id) {
+  const item = w.wild.carry[id],
+    car = garage(w, id),
+    place = w.plan.records[w.people[id].location];
+  if (!item || !car || car.location !== (place.town ?? place.id)) return;
+  if (item === 'Fuel') {
+    car.fuel += 6;
+    car.refills++;
+  }
+  if (item === 'Parts') {
+    car.condition = Math.min(100, car.condition + 20);
+    car.repairs++;
+  }
+  if (item === 'Batteries') {
+    if (car.cargo >= car.capacity) return;
+    car.cargo++;
+  }
+  delete w.wild.carry[id];
+}

@@ -1,3 +1,4 @@
+import { category } from './wilderness.js';
 import { route } from '../core/geography.js';
 
 const styles = {
@@ -15,13 +16,13 @@ const segment = (a, b) => 'M' + a.x + ' ' + a.y + 'L' + b.x + ' ' + b.y;
 export function plots(area, unit) {
   return (area.features ?? [])
     .map((s) => {
-      const gate = area.towns.find((t) => t.id === s.anchor);
+      const gate = area.towns.find((t) => t.id === s.anchor) ?? area.crossings.find((t) => t.id === s.anchor);
       const color = styles[s.kind][0];
-      return `<g pointer-events="none">
+      return `<g class="${category(s)}"><g pointer-events="none">
    ${s.radius ? `<circle cx="${s.x}" cy="${s.y}" r="${s.radius}" fill="${color}" fill-opacity=".12" stroke="${color}" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/>` : ''}
    ${s.terrain === 'Rock outcrop' ? `<path transform="translate(${s.x} ${s.y})" d="M-76 12L-37 -58L-22 -31L14 -85L71 13Z" fill="#988667"/>` : ''}
    <path d="${segment(gate, s)}" stroke="${color}" stroke-opacity=".65" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
-   </g><g class="overviewPlot" data-id="${s.id}" transform="translate(${s.x} ${s.y}) scale(${unit})"><path d="M0 -5L5 0L0 5L-5 0Z" fill="${color}" stroke="#fff9e2"/></g>`;
+   </g><g class="overviewPlot" data-id="${s.id}" transform="translate(${s.x} ${s.y}) scale(${unit})"><path d="M0 -5L5 0L0 5L-5 0Z" fill="${color}" stroke="#fff9e2"/></g></g>`;
     })
     .join('');
 }
@@ -48,6 +49,7 @@ export function markers(view, target, visible, scale, label, labels, paths) {
     html += `<path class="trace" pointer-events="none" d="${focus.trip.legs.map((l) => segment(l.a, l.b)).join(' ')}" stroke="#c14d1a" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
   if (scale >= 0.04)
     for (const s of area.features.filter(visible)) {
+      if (document.getElementById('atlas').classList.contains('omit-' + category(s))) continue;
       const [color, path] = styles[s.kind];
       const size = Math.min(1, scale * 12);
       html += `<g data-id="${s.id}" transform="translate(${s.x} ${s.y}) scale(${size / scale})"><title>${s.name}</title><circle r="11" fill="${color}" stroke="#fff5d6" stroke-width="2"/><path d="${path}" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>`;
@@ -124,7 +126,7 @@ export function frontierPanel(view, target, link, metrics) {
       .filter((id) => records[id].ends)
       .map((id) => link(records[id], records[id].kind))
       .join('');
-  if (site.anchor !== from) html += link(records[site.anchor], 'Access town');
+  if (site.anchor !== from) html += link(records[site.anchor], 'Surface access');
   if (site.destination) html += link(records[site.destination], 'Transport connection');
   if (next.length) html += '<h3>Supplies</h3>' + next.map((s) => link(s)).join('');
   if (inside) {

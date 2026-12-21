@@ -4,10 +4,46 @@ import { defaults } from './region.js';
 // revision when a research question or starting condition changes.
 const classic = 20261201;
 function recipe(id, title, question, seed, options = {}) {
-  return { id, revision: 1, title, question, seed, config: { ...defaults, roads: 'Connected', ...options } };
+  return {
+    id,
+    revision: 1,
+    title,
+    question,
+    seed,
+    config: { ...defaults, roads: 'Connected', wilderness: 'Legacy', ...options },
+  };
 }
 
 export const studies = [
+  ...[
+    [
+      'migration',
+      'On the move',
+      'Follow the vulture flock and compare territories at dawn tomorrow.',
+      { pressure: 'Migration' },
+    ],
+    ['drivers', 'Keys to the city', 'Follow Leo Moss. Compare fuel use with No fuel at 07:01.', {}],
+    [
+      'farms',
+      'Isolated farms',
+      'Find a field farm and inspect its nearest market and water trip.',
+      { frontier: 'Settled', spacing: 'Wide' },
+    ],
+    [
+      'predators',
+      'Predator pressure',
+      'Check grazing herds, carcasses and circling vultures over three days.',
+      { pressure: 'Predators', wildlife: 'Many' },
+    ],
+    [
+      'drought',
+      'Last fruit',
+      'Watch foragers compete for slow-growing fruit over seven days.',
+      { pressure: 'Drought', resources: 'Scarce' },
+    ],
+  ].map(([id, title, question, options]) =>
+    recipe(id, title, question, classic, { wilderness: 'Living', roads: 'Mosaic', ...options }),
+  ),
   recipe(
     'supply',
     'The food run',

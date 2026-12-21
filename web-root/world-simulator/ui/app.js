@@ -1,3 +1,5 @@
+import { bindSurvey } from './survey.js';
+import { vehicleInfo } from './wilderness.js';
 import { casebook, personalMemory } from './incident.js';
 import { traveler } from './traveler.js';
 import { explain, experiments } from './decisions.js';
@@ -200,11 +202,11 @@ function livePanel(panel, p) {
   const paused = t?.paused !== undefined;
   const activity =
     t && !paused
-      ? 'Walking · ' + (a.kind === 'Interrupted' ? 'replanning' : a.kind)
+      ? (t.vehicle ? 'Driving · ' : 'Walking · ') + (a.kind === 'Interrupted' ? 'replanning' : a.kind)
       : (a?.kind ?? 'Choosing next task');
   const until = t?.eta ?? (a && a.start + a.duration);
   const stats = needs(p, time);
-  const taskHTML = `${personalMemory(view.traveler, selected, date)}<h3>${activity}</h3>
+  const taskHTML = `${personalMemory(view.traveler, selected, date)}<h3>${activity}</h3>${vehicleInfo(view, selected)}
     <p>${a?.reason ?? 'Ready to decide'}</p>
     ${a?.rejected.map((reason) => '<p>Skipped ' + reason + '</p>').join('') ?? ''}
     <dl><dt>${t ? 'Destination' : 'Here now'}</dt><dd>${link(site.id)} ${site.id !== place ? link(place) : ''}</dd>
@@ -249,6 +251,14 @@ function inspect() {
       panel.dataset.id = selected;
       const html = directory(view, selected);
       if (panel.innerHTML !== html) panel.innerHTML = html;
+      if (item.kind === 'cell') bindSurvey(plan, selected, atlas, inspect);
+      if ($('trackPack')) {
+        $('trackPack').textContent = atlas.following ? 'Stop following' : 'Follow group';
+        $('trackPack').onclick = () => {
+          atlas.follow(!atlas.following);
+          inspect();
+        };
+      }
       if ($('traceRoute')) $('traceRoute').onclick = () => atlas.trace();
       for (const button of panel.querySelectorAll('[data-cargo]'))
         button.onclick = () => atlas.trace(view.markets[selected].cargo[Number(button.dataset.cargo)]);

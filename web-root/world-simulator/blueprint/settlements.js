@@ -1,5 +1,5 @@
 import { expandFrontier } from './frontier.js';
-import { region } from './region.js';
+import { region, generationFor } from './region.js';
 
 const first =
   'Mara Ada Ira Leo Nora Sol Ash Tess Mina Cole Ari Otis Jo Finn Gail Mo Vera Jack Bea Eve Emil Ray June Max Sam Lee Mina Freya Ivo Kira Ned Amos Drew Lina Ivy'.split(
@@ -16,7 +16,7 @@ const trades = {
   Salvage: ['Repair shop', 'Mechanic'],
 };
 
-export function regionalPlan(seed, config, generation = 6) {
+export function regionalPlan(seed, config, generation = generationFor(config)) {
   const area = region(seed, config, generation);
   const records = {},
     streets = [],
@@ -181,6 +181,8 @@ export function regionalPlan(seed, config, generation = 6) {
   const plan = { generation, seed, area, records, streets, links, pairs, resident, sites: {} };
   expandFrontier(plan);
   validateRegion(plan);
+  for (const obj of [...(area.tiles ?? []), ...(area.wild ?? [])]) records[obj.id] = obj;
+  for (const o of area.wild ?? []) if (o.kind !== 'pack') streets.push([o.gate, o.id]);
   return plan;
 }
 

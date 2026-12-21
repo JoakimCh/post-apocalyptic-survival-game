@@ -1,3 +1,5 @@
+import { openingWild, settleWild } from './ecology.js';
+import { drive, mobility, park } from './mobility.js';
 import { validConditions, finishCare } from './incident.js';
 import { settleTraveler } from './traveler.js';
 import { openingMarkets, settleMarkets } from './market.js';
@@ -36,6 +38,7 @@ export function createWorld(seed, config, generation) {
     closed: [],
     requests: [],
     ...prepare(plan, people, start),
+    ...(plan.area?.wild ? { wild: openingWild(plan) } : {}),
     ...(plan.generation >= 6 ? { markets: openingMarkets(plan) } : {}),
   };
   for (const id of Object.keys(people)) schedule(w, id, start, 'plan');
@@ -269,6 +272,7 @@ export function step(w) {
   const { subject: id, type, at, version } = event;
   const p = w.people[id];
   if (p.version !== version) return;
+  settleWild(w, at);
   settleMarkets(w, at);
   settleTraveler(w.traveler, at);
   w.time = at;
@@ -293,22 +297,26 @@ export function step(w) {
     }
     p.activity = { kind, to, reason, rejected, start: at, duration: durations[kind] };
     if (p.location === to) return begin(w, id);
-    const eta = at + Math.max(1, Math.ceil(journey.length / pace));
+    const mode = mobility(w, id, journey);
+    drive(w, id, mode, journey.length);
+    const eta = at + Math.max(1, Math.ceil(journey.length / mode.speed));
     p.trip = {
       from: p.location,
       to,
       nodes: journey.nodes,
       length: journey.length,
-      speed: pace,
+      speed: mode.speed,
+      ...(mode.owner ? { vehicle: mode.owner } : {}),
       start: at,
       eta,
     };
     if (w.plan.area) p.trip.closed = [...w.closed];
     p.location = null;
     schedule(w, id, eta, 'arrive');
-    record(w, id, 'depart', to, kind);
+    record(w, id, 'depart', to, mode.owner ? 'Drive · ' + kind : kind);
   } else if (type === 'arrive') {
     p.location = p.trip.to;
+    park(w, id);
     p.trip = null;
     record(w, id, 'arrive', p.location, p.activity.kind);
     if (!['Interrupted', 'Walk'].includes(p.activity.kind)) return begin(w, id);
@@ -319,7 +327,7 @@ export function step(w) {
     p.activity.start = at;
     trip.start += at - trip.paused;
     delete trip.paused;
-    trip.eta = trip.start + Math.max(1, Math.ceil(trip.length / pace));
+    trip.eta = trip.start + Math.max(1, Math.ceil(trip.length / trip.speed));
     schedule(w, id, trip.eta, 'arrive');
     record(w, id, 'depart', trip.to, 'Resumed walk');
   } else {
@@ -343,6 +351,7 @@ export function advance(w, target) {
   if (!Number.isSafeInteger(target) || target < w.time || target > Number.MAX_SAFE_INTEGER - 2 * day)
     throw Error('Invalid target time');
   while (w.queue[0]?.at <= target) step(w);
+  settleWild(w, target);
   settleMarkets(w, target);
   settleTraveler(w.traveler, target);
   w.time = target;

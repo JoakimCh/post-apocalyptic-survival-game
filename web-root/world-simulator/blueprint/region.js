@@ -1,8 +1,15 @@
+import { landscape, backcountry } from './wilderness.js';
 import { variants, varySites } from './variants.js';
 import { frontier, layers } from './frontier.js';
 // Unwarped Mosaic cell coordinates. Keep the lab independent of game imports.
 import { cell, mosaic } from './mosaic.js';
+export const generationFor = (c) =>
+  c?.wilderness === 'Legacy' || (c?.roads && c.roads !== 'Mosaic') ? 6 : 7;
 export const defaults = {
+  wilderness: 'Living',
+  motoring: 'Normal',
+  walking: 'Standard',
+  pressure: 'Balanced',
   ...Object.fromEntries(Object.keys(variants).map((k) => [k, 'Mixed'])),
   ...layers,
   size: 'Classic',
@@ -21,6 +28,10 @@ export const defaults = {
   industry: 'Mixed',
 };
 export const choices = {
+  wilderness: ['Living', 'Legacy'],
+  motoring: ['Normal', 'No fuel', 'No vehicles'],
+  walking: ['Local', 'Standard', 'Long'],
+  pressure: ['Balanced', 'Drought', 'Predators', 'Migration'],
   ...variants,
   ...Object.fromEntries(Object.keys(layers).map((k) => [k, ['Off', 'Standard', 'Many']])),
   size: ['Compact', 'Classic', 'Expanded', 'Custom', 'Random'],
@@ -121,7 +132,7 @@ const suffixes =
     ' ',
   );
 
-export function region(seed, input, generation = 6) {
+export function region(seed, input, generation = generationFor(input)) {
   if (!Number.isInteger(seed) || seed < 0 || seed > 4294967295)
     throw Error('Use a whole seed from 0 to 4294967295');
   const config = settings(generation < 6 ? { roads: 'Connected', ...input } : input),
@@ -260,6 +271,13 @@ export function region(seed, input, generation = 6) {
   // Keep terrain patches clear of traveled corridors. Bridges mark the actual crossings.
   const segments = roads.flatMap((r) => r.ends.map((id) => [r, towns.find((t) => t.id === id)]));
   const grid = config.roads === 'Mosaic' ? mosaic(seed, bounds, towns) : null;
+  if (generation < 7) {
+    for (const key of ['wilderness', 'motoring', 'walking', 'pressure']) delete config[key];
+    if (grid) delete grid.tiles;
+  } else {
+    if (!grid || config.wilderness !== 'Living') throw Error('Living regions require Mosaic roads');
+    landscape(grid, states, towns, config);
+  }
   if (grid) {
     const byId = Object.fromEntries(grid.crossings.map((p) => [p.id, p]));
     segments.length = 0;
@@ -309,6 +327,7 @@ export function region(seed, input, generation = 6) {
   if (generation < 5) for (const k of Object.keys(variants)) delete config[k];
   if (generation === 3) for (const key of Object.keys(layers)) delete config[key];
   else area.features = frontier(area, segments);
+  if (generation >= 7) backcountry(area);
   if (generation >= 5) varySites(area);
   return area;
 }

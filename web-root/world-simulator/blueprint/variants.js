@@ -80,7 +80,13 @@ export function varySites(area) {
       const residents = type === 'Abandoned' ? 0 : 18 + draw('population', 83);
       const teams = contact === 'Expeditions' || contact === 'Trade' ? 1 + draw('teams', 3) : 0;
       s.profile = { type, contact, power, room, residents, teams };
-      if (teams) s.profile.partner = state.hub;
+      if (teams)
+        s.profile.partner = (
+          state ??
+          area.states.reduce((a, b) =>
+            Math.hypot(a.x - s.x, a.y - s.y) < Math.hypot(b.x - s.x, b.y - s.y) ? a : b,
+          )
+        ).hub;
       s.reason = reason;
     } else if (s.kind === 'raider') {
       const type = choose('raiderStyle', [25, 30, 30, 15]);
@@ -91,7 +97,7 @@ export function varySites(area) {
       s.profile = { type, members, vehicles, room };
       if (type === 'Toll gang')
         s.profile.road = area.roads.find((r) =>
-          r.ends.includes(area.towns.find((t) => t.id === s.anchor).gate ?? s.anchor),
+          r.ends.includes(area.towns.find((t) => t.id === s.anchor)?.gate ?? s.anchor),
         ).id;
       s.radius = Math.round(s.radius * reach);
       s.reason = goal;
