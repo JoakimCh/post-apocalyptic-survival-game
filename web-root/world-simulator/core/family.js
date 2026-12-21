@@ -1,3 +1,4 @@
+import { confined } from './society.js';
 import { day, route } from './geography.js';
 import { needs } from './activities.js';
 
@@ -14,7 +15,7 @@ export function latest(w, id) {
 // The first exchange belongs to the founding scenario. Subsequent requests can go either way.
 export function available(w, id) {
   const p = w.people[id];
-  return !!p?.visitAt && !active(latest(w, id));
+  return !confined(w, id) && !!p?.visitAt && !active(latest(w, id));
 }
 
 function need(p, at) {
@@ -36,6 +37,7 @@ export function reasonToAsk(w, id, shiftBoundary) {
 
 // Decisions use each participant's own needs and commitments. No task is displaced on agreement.
 export function refusal(w, id, r) {
+  if (confined(w, id)) return 'Unavailable';
   const p = w.people[id],
     stats = needs(p, w.time);
   const guest = id === r.guest;

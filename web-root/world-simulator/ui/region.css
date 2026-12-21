@@ -449,3 +449,11 @@
 #atlas.omit-portals .portals {
   display: none !important;
 }
+#society {width:min(38rem,90vw); max-height:85dvh; overflow:auto; color:#233f39; background:#fffaf0; border:1px solid #857f64; border-radius:12px}
+#society .line,.figures {display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap}
+#society details,.protection {padding:.55rem 0;border-top:1px solid #c9c3ab}
+#society article,.figures {padding:.7rem;background:#eee9d8;margin:.5rem 0;border-radius:6px}
+#society button[data-person] {color:#14594c;background:none;text-decoration:underline;border:none;padding:4px}
+#eventsLab {display:flex;gap:6px;flex-wrap:wrap}
+#society summary,.protection summary {cursor:pointer;font-weight:600}
+#lawNotice {color:#9b3721}

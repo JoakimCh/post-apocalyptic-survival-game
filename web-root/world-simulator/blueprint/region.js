@@ -4,8 +4,16 @@ import { frontier, layers } from './frontier.js';
 // Unwarped Mosaic cell coordinates. Keep the lab independent of game imports.
 import { cell, mosaic } from './mosaic.js';
 export const generationFor = (c) =>
-  c?.wilderness === 'Legacy' || (c?.roads && c.roads !== 'Mosaic') ? 6 : 7;
+  c?.wilderness === 'Legacy' || (c?.roads && c.roads !== 'Mosaic') ? 6 : c?.government === 'Legacy' ? 7 : 8;
 export const defaults = {
+  government: 'Mixed',
+  arms: 'Standard',
+  ownership: 'Mixed',
+  enforcement: 'Standard',
+  corruption: 'Low',
+  severity: 'Standard',
+  crime: 'Occasional',
+
   wilderness: 'Living',
   motoring: 'Normal',
   walking: 'Standard',
@@ -28,6 +36,14 @@ export const defaults = {
   industry: 'Mixed',
 };
 export const choices = {
+  government: ['Mixed', 'Sheriff', 'Council', 'Neighbors', 'Legacy'],
+  arms: ['Standard', 'Last revolver', 'Plentiful', 'None'],
+  ownership: ['Mixed', 'None', 'High'],
+  enforcement: ['Standard', 'Strong', 'Absent'],
+  corruption: ['Low', 'High', 'None'],
+  severity: ['Standard', 'Merciful', 'Harsh'],
+  crime: ['Occasional', 'Frequent', 'Off'],
+
   wilderness: ['Living', 'Legacy'],
   motoring: ['Normal', 'No fuel', 'No vehicles'],
   walking: ['Local', 'Standard', 'Long'],
@@ -271,6 +287,9 @@ export function region(seed, input, generation = generationFor(input)) {
   // Keep terrain patches clear of traveled corridors. Bridges mark the actual crossings.
   const segments = roads.flatMap((r) => r.ends.map((id) => [r, towns.find((t) => t.id === id)]));
   const grid = config.roads === 'Mosaic' ? mosaic(seed, bounds, towns) : null;
+  if (generation < 8)
+    for (const k of ['government', 'arms', 'ownership', 'enforcement', 'corruption', 'severity', 'crime'])
+      delete config[k];
   if (generation < 7) {
     for (const key of ['wilderness', 'motoring', 'walking', 'pressure']) delete config[key];
     if (grid) delete grid.tiles;

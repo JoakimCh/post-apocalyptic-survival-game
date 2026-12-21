@@ -71,6 +71,14 @@ export function geography(area) {
 }
 
 const labels = {
+  government: 'Local government',
+  arms: 'Weapon supply',
+  ownership: 'Civilian ownership',
+  enforcement: 'Enforcement',
+  corruption: 'Corruption',
+  severity: 'Sentencing',
+  crime: 'Local crime',
+
   size: 'Region',
   states: 'States',
   cities: 'Cities',
@@ -137,6 +145,8 @@ export function creator(start, library) {
     f.wilderness.disabled = config.roads !== 'Mosaic';
     for (const k of ['walking', 'motoring', 'pressure'])
       f[k].disabled = f.wilderness.disabled || config.wilderness === 'Legacy';
+    for (const k of ['government', 'arms', 'ownership', 'enforcement', 'corruption', 'severity', 'crime'])
+      f[k].disabled = f.walking.disabled || (k !== 'government' && config.government === 'Legacy');
     draft = region(f.seed.valueAsNumber, config);
     const { states, towns, population, bounds, roads } = draft;
     if (f.states.disabled) f.states.value = states.length;
@@ -192,7 +202,10 @@ export function creator(start, library) {
     preview();
     if (draft) {
       $('launch').disabled = true;
-      start(draft.seed, draft.tiles ? draft.config : { ...draft.config, wilderness: 'Legacy' });
+      start(
+        draft.seed,
+        draft.tiles ? { government: 'Legacy', ...draft.config } : { ...draft.config, wilderness: 'Legacy' },
+      );
     }
   };
   $('back').onclick = () => dialog.close();
@@ -203,7 +216,12 @@ export function creator(start, library) {
     $('back').hidden = !world;
     $('openSlots').hidden = !!world;
     if (world?.area)
-      loadSettings({ ...defaults, wilderness: world.area.tiles ? 'Living' : 'Legacy', ...world.area.config });
+      loadSettings({
+        ...defaults,
+        government: 'Legacy',
+        wilderness: world.area.tiles ? 'Living' : 'Legacy',
+        ...world.area.config,
+      });
     random();
     dialog.showModal();
   };

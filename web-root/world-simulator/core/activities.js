@@ -1,3 +1,4 @@
+import { safetyGoals, settleSafety, confined, boycotted } from './society.js';
 import { mobility } from './mobility.js';
 import { forage, collect } from './ecology.js';
 import { completeShift, mealRefusal, purchase, localMarket } from './market.js';
@@ -7,6 +8,16 @@ import { day, pace, route } from './geography.js';
 const hour = 3600;
 const clamp = (n) => Math.max(0, Math.min(100, n));
 export const durations = {
+  'Buy weapon': 600,
+  'Service weapon': 600,
+  'Fetch weapon': 120,
+  Hide: 900,
+  Flee: 900,
+  'Seek protection': 900,
+  Guard: 900,
+  Custody: 1800,
+  Deceased: 86400,
+
   Meet: 600,
   'Check in': 1800,
   'Share meal': 900,
@@ -100,6 +111,8 @@ export function goals(w, id) {
     today = Math.floor(w.time / day);
   const options = [];
   const add = (kind, to, score, reason) => options.push({ kind, to, score, reason });
+  const saving = safetyGoals(w, id, add);
+  if (confined(w, id)) return options;
   const request = p.memories[0];
   const sibling = p.siblings[0];
   const other = w.people[sibling];
@@ -122,7 +135,7 @@ export function goals(w, id) {
   if (p.thirst >= 60 && p.water) add('Drink', p.location, p.thirst + 50, 'Thirsty · use carried water');
   if ((p.thirst >= 50 && !p.water) || (p.water === 0 && now < 20 * hour))
     add('Refill', p.tap ?? w.tap, p.thirst + 40, 'Flask empty · collect water');
-  if (p.hunger >= 48 && localMarket(w, id)) {
+  if (p.hunger >= 48 && (!saving || !p.food) && localMarket(w, id)) {
     const town = w.plan.records[w.plan.records[id].town];
     add('Dine', town.table, p.hunger + 36, 'Buy a cooked meal');
   }
@@ -140,8 +153,12 @@ export function goals(w, id) {
     add(
       'Shift',
       p.job,
-      p.funds < 10 ? 80 : 70,
-      p.funds < 10 ? 'Low funds · two hours for 4' : 'Paid work · two hours for 4',
+      saving ? 89 : p.funds < 10 ? 80 : 70,
+      saving
+        ? 'Saving for protection · two hours for 4'
+        : p.funds < 10
+          ? 'Low funds · two hours for 4'
+          : 'Paid work · two hours for 4',
     );
   if (w.wild && now >= 16 * hour && now < 20 * hour && w.wild.collected[id] !== today) {
     const site = forage(w, id);
@@ -172,6 +189,7 @@ export function unavailable(w, id, { kind, to }, at) {
     if (p.thirst >= 95 || p.hunger >= 95) return 'Too hungry or thirsty to work';
   }
   if (kind === 'Dine') {
+    if (boycotted(w, id)) return 'Community boycott';
     const m = localMarket(w, id);
     return mealRefusal(m, p);
   }
@@ -180,12 +198,14 @@ export function unavailable(w, id, { kind, to }, at) {
   if (kind === 'Refill' && !stock.water) return 'Water store empty';
   if (kind === 'Visit' || kind === 'Care') {
     const sibling = p.siblings[0];
-    if (w.people[sibling].activity?.kind === 'Interrupted') return 'Sibling unavailable';
+    if (confined(w, sibling) || w.people[sibling].activity?.kind === 'Interrupted')
+      return 'Sibling unavailable';
     if (w.people[sibling].location?.split('/')[0] !== w.plan.records[sibling].home) return 'Sibling away';
   }
 }
 
 export function choose(w, id, commitment) {
+  if (confined(w, id)) commitment = null;
   const options = commitment ? [commitment] : goals(w, id);
   const walks = new Map();
   const rows = options.map((option) => {
@@ -214,6 +234,8 @@ export function settle(w, id) {
     task = p.activity;
   const failure = task.kind === 'Shift' ? null : unavailable(w, id, task, w.time - task.duration);
   if (failure) return failure;
+  const result = settleSafety(w, id, task);
+  if (result) return result;
   switch (task.kind) {
     case 'Gather':
       return collect(w, id);

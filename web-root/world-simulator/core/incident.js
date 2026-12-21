@@ -31,6 +31,7 @@ export function canStrike(w, id) {
     !p?.location ||
     p.rest ||
     !v?.activity ||
+    w.civic?.people[id]?.until > w.time ||
     v.location !== p.location ||
     v.activity.kind === 'Interrupted' ||
     v.health <= 24
@@ -45,7 +46,7 @@ export function snapshot(w, target, position) {
   const center = w.plan.records[w.traveler.location];
   const inputs = [];
   for (const [id, p] of Object.entries(w.people)) {
-    if (id === target) continue;
+    if (id === target || w.civic?.people[id]?.dead) continue;
     const point = position(w, id);
     // Sample a seat at the long table without relocating the route endpoint.
     const table = w.plan.records[center.town].table;
@@ -190,7 +191,7 @@ export function verifyResponse(s, entry) {
 export function finishCare(w, id) {
   if (!w.traveler) return;
   const e = incidents(w.traveler).find((e) => e.target === id && e.at + durations.Interrupted === w.time);
-  if (!e?.scene.helper) return;
+  if (!e?.scene.helper || w.civic?.people[id]?.dead) return;
   const patient = w.people[id];
   patient.health = Math.min(100, patient.health + 12);
   return 'First aid from ' + w.plan.records[e.scene.helper].name + ' · health +12';

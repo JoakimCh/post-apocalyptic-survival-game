@@ -7,6 +7,7 @@ import {
   tune,
   toggleRoad,
   createWalk,
+  stage,
   interrupt,
   createWorld,
   day,
@@ -34,6 +35,7 @@ export function session(send) {
       conditions: world.conditions,
       markets: world.markets,
       wild: world.wild,
+      civic: world.civic,
       closed,
       stores,
       requests,
@@ -47,7 +49,10 @@ export function session(send) {
     const cursor = world.cursor;
     // A visit also changes the recipient without rescheduling their own activity.
     const versions = new Map(
-      Object.entries(world.people).map(([id, p]) => [id, [p.version, p.visitAt, p.activity?.kind]]),
+      Object.entries(world.people).map(([id, p]) => [
+        id,
+        [p.version, p.visitAt, p.activity?.kind, p.funds, p.health, p.morale],
+      ]),
     );
     const seq = world.history.at(-1)?.seq ?? -1;
     action();
@@ -63,9 +68,15 @@ export function session(send) {
         ...resources(),
         changes: Object.fromEntries(
           Object.entries(world.people).filter(([id, p]) => {
-            const [version, visitAt, kind] = versions.get(id);
+            const [version, visitAt, kind, funds, health, morale] = versions.get(id);
             return (
-              id === edited || version !== p.version || visitAt !== p.visitAt || kind !== p.activity?.kind
+              funds !== p.funds ||
+              health !== p.health ||
+              morale !== p.morale ||
+              id === edited ||
+              version !== p.version ||
+              visitAt !== p.visitAt ||
+              kind !== p.activity?.kind
             );
           }),
         ),
@@ -120,6 +131,7 @@ export function session(send) {
         return snapshot({ created: type === 'create', restored: type === 'restore' });
       }
       if (!world || target !== null) throw Error('World unavailable or busy');
+      if (type === 'incident') return commit(() => stage(world, action));
       if (type === 'conditions') return commit(() => configure(world, action));
       if (type === 'travel') return commit(() => act(world, action));
       if (type === 'tune') return commit(() => tune(world, subject, key, chance, force), subject);
@@ -146,6 +158,7 @@ export function update(view, message) {
       plan,
       markets,
       wild,
+      civic,
       traveler,
       conditions,
       people,
@@ -168,6 +181,7 @@ export function update(view, message) {
       plan,
       markets,
       wild,
+      civic,
       traveler,
       conditions,
       people,
@@ -196,6 +210,7 @@ export function update(view, message) {
     stores: message.stores,
     markets: message.markets,
     wild: message.wild,
+    civic: message.civic,
     traveler: message.traveler,
     conditions: message.conditions,
     requests: message.requests,

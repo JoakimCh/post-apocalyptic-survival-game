@@ -1,3 +1,4 @@
+import { society, safetyPanel } from './society.js';
 import { bindSurvey } from './survey.js';
 import { vehicleInfo } from './wilderness.js';
 import { casebook, personalMemory } from './incident.js';
@@ -30,6 +31,7 @@ let view,
   fraction = 0;
 const atlas = map(select);
 const cases = casebook(send, date, select);
+const safety = society(send, date, select);
 const journey = traveler(send, date, () => {
   const p = view.traveler;
   if (!p) return;
@@ -206,7 +208,7 @@ function livePanel(panel, p) {
       : (a?.kind ?? 'Choosing next task');
   const until = t?.eta ?? (a && a.start + a.duration);
   const stats = needs(p, time);
-  const taskHTML = `${personalMemory(view.traveler, selected, date)}<h3>${activity}</h3>${vehicleInfo(view, selected)}
+  const taskHTML = `${safetyPanel(view, selected, date)}${personalMemory(view.traveler, selected, date)}<h3>${activity}</h3>${vehicleInfo(view, selected)}
     <p>${a?.reason ?? 'Ready to decide'}</p>
     ${a?.rejected.map((reason) => '<p>Skipped ' + reason + '</p>').join('') ?? ''}
     <dl><dt>${t ? 'Destination' : 'Here now'}</dt><dd>${link(site.id)} ${site.id !== place ? link(place) : ''}</dd>
@@ -376,6 +378,7 @@ function controls() {
   $('step').disabled = busy;
   if (view) {
     journey.render(view, busy || pending);
+    safety(view, busy || pending);
     cases(view, busy || pending);
   }
   if ($('roadAction')) $('roadAction').disabled = busy;
@@ -395,6 +398,7 @@ worker.onmessage = ({ data }) => {
     replaying = false;
     $('launch').disabled = false;
     saves.error(data.reason);
+    if ($('society').open) $('lawNotice').textContent = data.reason;
     journey.error(data.reason);
     controls();
     $('status').textContent = data.reason;

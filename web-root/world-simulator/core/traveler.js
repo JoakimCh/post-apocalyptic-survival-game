@@ -1,3 +1,4 @@
+import { confined, travelerReport } from './society.js';
 import { position, interrupt } from './world.js';
 import { canStrike, evaluate, snapshot, trust, verifyResponse } from './incident.js';
 import { day, pace, route, start } from './geography.js';
@@ -12,7 +13,9 @@ export function nearby(w, location) {
   return Object.keys(w.people).filter((id) => {
     const at = w.people[id].location;
     return (
-      at && (at === location || (r[at].parent === r[location].parent && r[r[at].parent].kind === 'room'))
+      !confined(w, id) &&
+      at &&
+      (at === location || (r[at].parent === r[location].parent && r[r[at].parent].kind === 'room'))
     );
   });
 }
@@ -103,6 +106,7 @@ function apply(plan, p, entry, world) {
       requireThat(canStrike(world, target), 'Target unavailable or out of reach');
       entry.scene = evaluate(plan, world.people, p, target, snapshot(world, target, position));
       const scene = entry.scene;
+      if (world.civic) travelerReport(world, target, scene);
       interrupt(world, target, 'Injured by traveler');
       world.people[target].health = scene.after;
       for (const row of scene.rows) {
@@ -213,6 +217,9 @@ export function act(w, { number, kind, target, price }) {
   );
   const p = w.traveler ?? opening(w.plan, target);
   const entry = { number, kind, target, at: w.time };
+  const authority = w.civic?.towns[w.plan.records[p.location]?.town];
+  if (authority?.standing.traveler < 0 && ['meal', 'buy', 'sell', 'rent'].includes(kind))
+    throw Error('Wanted here · local merchants refuse service');
   if (kind === 'walk') entry.closed = [...w.closed];
   if (kind === 'meal') entry.price = price;
   else requireThat(price === undefined);

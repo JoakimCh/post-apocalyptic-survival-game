@@ -10,11 +10,79 @@ function recipe(id, title, question, seed, options = {}) {
     title,
     question,
     seed,
-    config: { ...defaults, roads: 'Connected', wilderness: 'Legacy', ...options },
+    config: { ...defaults, government: 'Legacy', roads: 'Connected', wilderness: 'Legacy', ...options },
   };
 }
 
 export const studies = [
+  ...[
+    [
+      'revolver',
+      'The last revolver',
+      'Stage a shooting. Who reaches the counter first? Compare with Plentiful.',
+      { arms: 'Last revolver', ownership: 'None' },
+    ],
+    [
+      'midnight',
+      'Shots at midnight',
+      'Advance to midnight and stage a shooting. Compare sleeping listeners with daytime witnesses.',
+      { ownership: 'High' },
+    ],
+    [
+      'sheriff',
+      'The missing sheriff',
+      'Stage theft with enforcement absent. Compare with Strong.',
+      { enforcement: 'Absent' },
+    ],
+    [
+      'thief',
+      'A thief among friends',
+      'Stage theft and follow restitution and family reactions.',
+      { government: 'Council' },
+    ],
+    [
+      'stranger',
+      'The innocent stranger',
+      'Stage mistaken identity. Check the accusation at three hours and correction after six.',
+      {},
+    ],
+    [
+      'hanging',
+      'The hanging',
+      'Stage murder in a crowd. Inspect corroboration and the public sentence.',
+      { severity: 'Harsh', enforcement: 'Strong' },
+    ],
+    [
+      'race',
+      'The arms race',
+      'Run a week. Compare fear, injuries and purchases with no supply.',
+      { crime: 'Frequent', arms: 'Plentiful' },
+    ],
+    [
+      'valley',
+      'The peaceful valley',
+      'Compare a week of the same seed without local crime.',
+      { arms: 'Plentiful' },
+    ],
+  ].map(([id, title, q, options]) =>
+    recipe(
+      id,
+      title,
+      (id === 'midnight' || id === 'valley' || id === 'race' ? '' : 'First city at 08:00. ') + q,
+      classic,
+      {
+        roads: 'Mosaic',
+        wilderness: 'Living',
+        size: 'Custom',
+        states: 3,
+        government: 'Sheriff',
+        corruption: 'None',
+        crime: 'Off',
+        ...options,
+      },
+    ),
+  ),
+
   ...[
     [
       'migration',

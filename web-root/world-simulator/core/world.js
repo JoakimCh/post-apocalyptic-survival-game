@@ -19,6 +19,7 @@ import {
 } from './family.js';
 import { blueprint, day, start, pace, compare, historyLimit, path } from './geography.js';
 import { foundingResidents } from './residents.js';
+import { openingSociety, stow, tick, incident, confined } from './society.js';
 import { prepare, choose, durations, needs, settle, slotFor, unavailable } from './activities.js';
 import * as walk from './walk.js';
 export * from './geography.js';
@@ -41,6 +42,7 @@ export function createWorld(seed, config, generation) {
     ...(plan.area?.wild ? { wild: openingWild(plan) } : {}),
     ...(plan.generation >= 6 ? { markets: openingMarkets(plan) } : {}),
   };
+  if (plan.generation >= 8) w.civic = openingSociety(w);
   for (const id of Object.keys(people)) schedule(w, id, start, 'plan');
   return w;
 }
@@ -265,8 +267,20 @@ export function interrupt(w, id, cause) {
   schedule(w, id, w.time + durations.Interrupted, 'finish');
 }
 
+export function stage(w, action) {
+  return incident(w, action, position, interrupt);
+}
+function civicHour(w) {
+  const at = w.civic.next;
+  settleWild(w, at);
+  settleMarkets(w, at);
+  settleTraveler(w.traveler, at);
+  w.time = at;
+  tick(w, position, interrupt);
+}
 export function step(w) {
   if (!('cursor' in w)) return walk.step(w);
+  if (w.civic?.next <= w.queue[0]?.at) return civicHour(w);
   const event = w.queue.shift();
   if (!event) return;
   const { subject: id, type, at, version } = event;
@@ -278,7 +292,8 @@ export function step(w) {
   w.time = at;
   sync(w, p);
   if (type === 'plan') {
-    if (reasonToAsk(w, id, false)) ask(w, id, false);
+    stow(w, id);
+    if (!confined(w, id) && reasonToAsk(w, id, false)) ask(w, id, false);
     const r = latest(w, id);
     const commitment =
       active(r) && reconsider(w, r, id)
@@ -350,7 +365,7 @@ export function step(w) {
 export function advance(w, target) {
   if (!Number.isSafeInteger(target) || target < w.time || target > Number.MAX_SAFE_INTEGER - 2 * day)
     throw Error('Invalid target time');
-  while (w.queue[0]?.at <= target) step(w);
+  while (w.queue[0]?.at <= target || w.civic?.next <= target) step(w);
   settleWild(w, target);
   settleMarkets(w, target);
   settleTraveler(w.traveler, target);

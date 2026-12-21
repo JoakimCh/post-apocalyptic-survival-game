@@ -9,7 +9,9 @@
 
 **Verified before S11** — [Living wilderness and transport](../../docs/work-log/2026-12-21-22-35.md). Keep the five new [studies](RESEARCH-WORLDS.md) and legacy recipe results reproducible.
 
-**Next** — S11. Trace a [market incident](README.md#who-knows-what-happened) from personal knowledge to reports. Test source chains, mistaken identity, loops, corrections, a wanted poster and a town that never heard. Keep the S10 no-identification branches, the last meal and earlier fixtures working.
+**[First S11 results](../../docs/work-log/2026-12-21-23-12.md)**
+
+**Next** — S11A and S11F. Replace instant corrections with deliveries along the original chain and compare interrupted radio service with a working receiver. Trace a [market incident](README.md#who-knows-what-happened) from personal knowledge to reports. Test source chains, mistaken identity, loops, corrections, a wanted poster and a town that never heard. Keep the S10 no-identification branches, the last meal and earlier fixtures working.
 
 ## How to continue
 
@@ -59,7 +61,18 @@ Read the [vision](VISION.md) for creative intent, then the [plan](README.md) for
 - [x] ✅ **S10D** Grow useful vegetation and persist salvage and ruins.
 - [x] ✅ **S10E** Simulate moving wildlife, predators, monsters, vultures and migration.
 - [x] ✅ **S10F** Expose the ecosystem through layers, inspectors and five controlled studies.
-- [ ] ⬜ **S11** Trace reports through conversation, radio and wanted posters. Show belief versus fact, source chains and changing local standing. Test mistaken identity, rumor loops, corrections and a town that never heard.
+- [ ] 🚧 **S11** Trace reports through conversation, radio and wanted posters. Show belief versus fact, source chains and changing local standing. Test mistaken identity, rumor loops, corrections and a town that never heard.
+  - [ ] ⚠️ **S11A** Source-linked reports, conversations, posters, radio and alibi corrections work. Add delivery failures, individual confidence and competing claims.
+  - [x] ✅ **S11B** Personal fear, trait differences, recovery and saving priorities in [resident decisions](core/activities.js).
+  - [x] ✅ **S11C** Serialized weapons with ammunition, condition, equipment, household vehicle, backpack and footlocker storage.
+  - [ ] ⚠️ **S11D** Finite counter sales and paid service work. Add staffed trade, resale, separate ammunition stock and replenishment.
+  - [x] ✅ **S11E** Guard, flee, hide or seek armed kin. Test access away from home and midnight listeners.
+  - [ ] ⚠️ **S11F** Direct evidence and delayed review work. Extend investigation beyond the scripted alibi and reconcile outdoor and indoor perception.
+  - [ ] ⚠️ **S11G** Configurable authorities, community reactions and corruption work. Add active patrols, rosters and succession.
+  - [ ] ⚠️ **S11H** Custody, release, sanctions and public sentences work as events. Add escorts, staffed cells, hearings with participants and bystanders.
+  - [ ] ⚠️ **S11I** Restitution and sibling grudges affect residents. Validate repeated retaliation, mediation across families and forgiveness over time.
+  - [ ] 🧪 **S11J** Eight [studies](RESEARCH-WORLDS.md#public-safety-studies), daily readings and a one-week comparison. Measure longer runs, archive growth and stability across seeds.
+
 - [ ] ⬜ **S12** Generate regional roads, railways, stations and transfers. Inspect passengers, vehicle condition, fuel, cargo and ETA. Test crossings, a blockade, a shot, breakdown, reroute, cancellation and mid-trip reload. No stale arrival or duplicated load. Extend S10C with passenger pooling, transport alternatives for long journeys, driver recovery and road-to-terrain transfers.
 - [ ] ⬜ **S13** Trace oil extraction through processing and delivery to pumps, power and water. Delay a train, ration fuel, partially deliver and restore services. Check price histories, clinic priority, shop hours and freight conservation.
 - [ ] ⬜ **S14** Generate work from unmet needs. Compare acceptance, refusal, expiry and another resident taking the job. Track risky expeditions, conditions, offers, callbacks, pay and return. Resolve competing claims once.

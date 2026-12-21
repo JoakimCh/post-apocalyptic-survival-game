@@ -20,21 +20,23 @@ export function checkpoint(world, revision) {
     format,
     ...(plan.area ? { config: plan.area.config } : {}),
     version:
-      plan.generation === 7
-        ? 12
-        : hasScene(world)
-          ? 11
-          : world.traveler
-            ? 10
-            : plan.generation === 6
-              ? 9
-              : plan.generation === 5
-                ? 8
-                : plan.area
-                  ? plan.generation + 2
-                  : 'cursor' in world
-                    ? 4
-                    : 2,
+      plan.generation === 8
+        ? 13
+        : plan.generation === 7
+          ? 12
+          : hasScene(world)
+            ? 11
+            : world.traveler
+              ? 10
+              : plan.generation === 6
+                ? 9
+                : plan.generation === 5
+                  ? 8
+                  : plan.area
+                    ? plan.generation + 2
+                    : 'cursor' in world
+                      ? 4
+                      : 2,
     generation: plan.generation,
     seed: plan.seed,
     revision,
@@ -57,7 +59,8 @@ export function restore(archive) {
     !(archive.version === 1 && [1, 2].includes(archive.generation)) &&
     !([2, 3, 4].includes(archive.version) && archive.generation === 2) &&
     !(
-      ((archive.version === 12 && archive.generation === 7) ||
+      ((archive.version === 13 && archive.generation === 8) ||
+        (archive.version === 12 && archive.generation === 7) ||
         (archive.version === 5 && archive.generation === 3) ||
         (archive.version === 6 && archive.generation === 4) ||
         ([7, 8].includes(archive.version) && archive.generation === 5) ||
@@ -69,7 +72,7 @@ export function restore(archive) {
     throw Error('Unsupported save or generator version.');
   const { seed, revision, state } = archive;
   if (
-    archive.version !== 12 &&
+    archive.version < 12 &&
     ((archive.version === 11) !== hasScene(state) || archive.version >= 10 !== !!state?.traveler)
   )
     throw Error('Invalid traveler version');

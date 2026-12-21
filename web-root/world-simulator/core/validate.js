@@ -12,6 +12,7 @@ import {
   windowSeconds,
 } from './family.js';
 import { createWorld, compare, historyLimit, route, pace, day, start } from './world.js';
+import { validateSociety } from './validate-society.js';
 import { durations, slotFor } from './activities.js';
 
 function check(ok) {
@@ -132,13 +133,13 @@ export function validateState(seed, s, matches, config, generation) {
       check(p.visitAt >= start && sibling?.visitAt === p.visitAt && (p.helped || sibling.helped));
     } else check(!p.helped);
     if (initial.markets) {
-      count(p.spent, base.funds + p.earned);
+      count(p.spent, base.funds + p.earned + Math.max(0, s.civic?.people[id].net ?? 0));
       check(!p.spent || !!initial.markets[plan.records[id].town]);
       base.spent = p.spent;
     }
     check(
       p.earned === 4 * p.shifts &&
-        p.funds === base.funds + p.earned - (base.spent ?? 0) &&
+        p.funds === base.funds + p.earned - (base.spent ?? 0) + (s.civic?.people[id].net ?? 0) &&
         p.worked <= p.shifts,
     );
     payroll -= p.earned;
@@ -199,7 +200,28 @@ export function validateState(seed, s, matches, config, generation) {
     check(Array.isArray(a.rejected) && a.rejected.length <= 12);
     a.rejected.forEach(label);
     const r = plan.records[id];
+    const town = initial.civic?.towns[r.town];
+    if (
+      [
+        'Buy weapon',
+        'Fetch weapon',
+        'Service weapon',
+        'Hide',
+        'Flee',
+        'Guard',
+        'Seek protection',
+        'Custody',
+        'Deceased',
+      ].includes(a.kind)
+    )
+      check(!!town);
+    if (a.kind === 'Deceased') check(s.civic.people[id].dead);
     const destination = {
+      'Buy weapon': town?.counter,
+      'Service weapon': town?.counter,
+      'Fetch weapon': r.home + '/door/front/passage/back/box',
+      Flee: r.bed,
+      Custody: town?.desk,
       Shift: p.job,
       Refill: p.tap ?? s.tap,
       Sleep: r.bed,
@@ -269,6 +291,10 @@ export function validateState(seed, s, matches, config, generation) {
       );
       check(store.payroll >= 4 * jobs.length && store.water >= 0);
     }
+  if (initial.civic) {
+    validateSociety(plan, s, initial.civic, check, matches);
+    initial.civic = s.civic;
+  }
   if (initial.wild) {
     validateWild(plan, s, initial.wild);
     initial.wild = s.wild;

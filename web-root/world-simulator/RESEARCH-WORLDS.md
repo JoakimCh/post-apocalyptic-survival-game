@@ -12,7 +12,7 @@ A research world starts with a question. Give it a name, a reproducible starting
 
 ## Catalog
 
-All twelve studies start at 07:00 on day one. The first five use [Living wilderness](README.md#living-wilderness). The earlier seven preserve the generator and movement rules of their reference runs. For a week ending at midnight, enter **+7 d** and **00:00** from the opening save. Recreate the same recipe and change only the indicated setting to run a control.
+All twenty studies start at 07:00 on day one. Eight [public safety studies](#public-safety-studies) use generation 8. Of the twelve earlier studies, the first five use [Living wilderness](README.md#living-wilderness). The earlier seven preserve the generator and movement rules of their reference runs. For a week ending at midnight, enter **+7 d** and **00:00** from the opening save. Recreate the same recipe and change only the indicated setting to run a control.
 
 | World and ID | Procedure | Expected observation in revision 1 |
 | --- | --- | --- |
@@ -32,6 +32,21 @@ All twelve studies start at 07:00 on day one. The first five use [Living wildern
 Reuse **The food run** for [the last meal](README.md#race-for-the-last-meal). Fork at Dry Hill on day two at 04:21 and compare which customer pays.
 
 For [market witnesses](README.md#who-knows-what-happened), use the same world on day one at 11:10. Buy a meal and save with Amos Finch and Drew North present. Compare a partition, background noise and a seat farther from the counter.
+
+## Public safety studies
+
+Use **Public safety → Stage an incident** in Wolf Valley at 08:00 on day one unless the procedure specifies another time. Save beforehand. Close the panel to run the clock. Compare the reports at 11:00 with the review at 15:00. Each study uses seed 20261201. The following observations are specific to revision 1.
+
+| World and ID | Procedure | Observation or control |
+| --- | --- | --- |
+| The last revolver · `revolver` | Stage a shooting and inspect the counter at 16:00. | One sale for 28. Compare Plentiful. |
+| Shots at midnight · `midnight` | Stage a shooting at day two 00:00. Repeat at 08:00 on day one. | The night reports name no suspect. Daytime responses include guarding, hiding, fleeing and seeking protection. |
+| The missing sheriff · `sheriff` | Stage theft. Compare Absent with Strong enforcement. | Neighbors mediate. Try Harsh sentencing without the sheriff to see a mob assault. |
+| A thief among friends · `thief` | Stage theft. Inspect the council outcome. | Five coins change hands and return to the victim. |
+| The innocent stranger · `stranger` | Stage mistaken identity. Inspect the radio source and standing before and after review. | One direct claim. Standing falls to −20 and recovers to zero after the alibi. |
+| The hanging · `hanging` | Stage murder. Compare Harsh with Merciful sentencing. | Two direct identifications. The sheriff imposes a public hanging or imprisonment. |
+| The arms race · `race` | Run to +7 d 00:00 with no intervention. | 38 cases, 27 sales, 43 owners, mean fear 33%. |
+| The peaceful valley · `valley` | Repeat the same run with crime Off. | Zero cases and sales, 16 owners, mean fear 0%. This comparison changes crime frequency. To test supply instead, hold crime fixed and vary weapon supply. |
 
 ## Request a new world
 
