@@ -1,3 +1,4 @@
+import { traveler } from './traveler.js';
 import { explain, experiments } from './decisions.js';
 import { creator, directory } from './region.js';
 import { available, latest, members, windowSeconds } from '../core/family.js';
@@ -25,6 +26,14 @@ let view,
   last,
   fraction = 0;
 const atlas = map(select);
+const journey = traveler(send, date, () => {
+  const p = view.traveler;
+  if (!p) return;
+  atlas.follow(false);
+  $('people').checked = true;
+  if (p.trip) atlas.trace(p.trip);
+  else atlas.center(view.plan.records[p.location]);
+});
 let deferred,
   saving = false,
   replaying = false;
@@ -353,6 +362,7 @@ function controls() {
   const busy = playing || view?.target != null;
   $('play').textContent = busy ? 'Ⅱ Pause' : '▶ Run';
   $('step').disabled = busy;
+  if (view) journey.render(view, busy || pending);
   if ($('roadAction')) $('roadAction').disabled = busy;
   for (const el of document.querySelectorAll('#odds input,#odds select,#odds button'))
     el.disabled = busy || pending;
@@ -370,6 +380,7 @@ worker.onmessage = ({ data }) => {
     replaying = false;
     $('launch').disabled = false;
     saves.error(data.reason);
+    journey.error(data.reason);
     controls();
     $('status').textContent = data.reason;
     send('subscribe');

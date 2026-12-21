@@ -24,6 +24,8 @@ All seven studies start at 07:00 on day one. The first four below examine genera
 | Chores or work? · `decisions` | [Inspect Bea Vega](README.md#inspect-a-decision) at 07:01, then compare branches from 07:00 with chores at 0%, 100% and a forced shift. | A 4.64% draw selects cleaning at the default 20%. A forced shift uses no draw. |
 | The food run · `supply` | [Compare seven days](README.md#compare-a-week-of-deliveries) at Dry Hill with one grid closure, all exits closed and open roads. | The first delivery takes a 30 minute 43 second detour. Full isolation leaves crops at the farm. |
 
+Reuse **The food run** for [the last meal](README.md#race-for-the-last-meal). Fork at Dry Hill on day two at 04:21 and compare which customer pays.
+
 ## Request a new world
 
 Describe the question and the contrast you want. A seed is optional. For example, “Create a research world where two mines share a town. Give one a flooded lower level. Compare which workings remain accessible after the lower shaft closes.”

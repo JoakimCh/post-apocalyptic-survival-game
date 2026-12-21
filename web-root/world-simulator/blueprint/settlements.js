@@ -133,6 +133,12 @@ export function regionalPlan(seed, config, generation = 6) {
           if (generation >= 6 && state.hub === t.id)
             t.table = child(records[records[jobs[1][0]].parent], 'table', 'Dining table', 'object', 4, 0).id;
           jobs.push([building('Trading post', 'Trade counter').id, 'Trader']);
+          if (t.table) {
+            const front = records[records[jobs[3][0]].parent];
+            const room = child(front, 'guest', 'Guest room', 'room', 9, 0);
+            t.bed = child(room, 'bed', 'Guest bed', 'bed', 4, 0).id;
+            t.locker = child(room, 'locker', 'Guest locker', 'container', 0, 4).id;
+          }
           if (area.config.rail && state.hub === t.id) t.station = building('Rail station', 'Platform').id;
         }
       } else t.tap = records[state.hub].tap;

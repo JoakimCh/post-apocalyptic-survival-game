@@ -31,6 +31,8 @@ Serve `web-root` with `python3 -m http.server 8123 --directory web-root` and ope
 2. Reopen the 07:00 save. Under Wolf Valley's connections choose Wolf Valley – Dry Hill, or search for `road:state-1-city-0:state-2-city-0`. Choose **Close to new trips**. Follow Leo again. The detour extends his walk from 13.1 to 34.7 km and leaves time to earn four. Reopen the road to allow direct departures again.
 3. A closure changes future route choices. Anyone already traveling keeps the route admitted at departure. Interrupting a walk is still a separate experiment. Mid-segment blockades, train operations and rail freight remain scheduled for S12.
 
+**Format 10** adds the optional traveler to a format 9 region. Opening a regional market save adds guest rooms to the existing trading posts. The save stays at format 9 until you enter as a traveler. A numbered journal reconstructs trades, cash, rentals, walk times, locker custody and receipts on restore. Traveler meal payments also reconcile with the diner’s accounts. The journal records the route closures at each departure. It does not replay the entire resident population to prove historical encounters.
+
 **Format 9** stores current food markets, crops in transit, customer spending and seven closing balances. The generator recreates the selected road network. Format 8 records the latest activity plan, individual chance settings, pending overrides and draw counters for new regions. Earlier saves without chance settings keep their deterministic priorities. Format 7 adds four variation settings and regenerates the population profiles and level graphs. Format 6 retains the earlier uniform site layouts. It adds the four site settings and regenerates frontier geography from the seed. Format 5 keeps its original region without frontier sites. Regional formats store settings, local balances, closures and each active traveler's departure access alongside the community state. The reader regenerates the [blueprint](blueprint/region.js), checks the [settlements](blueprint/settlements.js) and reconciles pending trips, pay and water by location. Older worlds retain their original geography. The separate [small community](http://localhost:8123/world-simulator/?small) and [first walk](http://localhost:8123/world-simulator/?walk) remain available for the earlier experiments below.
 
 
@@ -55,6 +57,24 @@ A hub trader’s shift sells up to six delivered units to the diner for two each
 
 These are experimental starting quantities. Opening supplies, staff and geographic access constrain production. States can have no inhabited fields or no available trader. Payroll, irrigation, tools, fuel replenishment, vehicle logistics, inter-state trade and individual batch provenance need more work.
 
+### Enter as a traveler
+
+Pause a regional world with markets. Select **Traveler** and pick a hub. You arrive at its trading post with 20 coins, a ration and scrap. The pack holds three items. Select **Wait 10 min** at Dry Hill in **The food run** and speak to the trader. The conversation identifies the resident’s occupation and workplace. Only people in the same room are available.
+
+- Buy a ration for three, sell one for two or exchange one scrap for one ration. Each post starts with four packed rations and twelve coins, separate from the farm’s crop supply. The diner uses the same cooked meals, prices and cash account as resident diners.
+- Rent a bed and private locker for 24 hours for five coins. Renew at the counter. Walk to the locker to store or retrieve rations. The bed allows an hour of rest if the rental lasts through wake-up. At checkout belongings move to free collection at the same post.
+- Walk from one trade counter to another using open roads. **Finish walk** advances everyone to arrival. **Observer** shows the traveler’s purple marker and route. Save there to preserve a walk or nap in progress. Changing roads or forcing behavior is an observer experiment.
+- The journal shows the last six actions. A successful action has a sequence number. Retrying the same command number returns its original receipt even after reload. Selecting the same button again starts a new transaction.
+
+### Race for the last meal
+
+1. Create **The food run**. Enter **Dry Hill** as a traveler. Walk to **Meal counter** and finish the walk. Return to **Observer**.
+2. Run until **+1 d** at **04:21**. Save on day two. Drew Knox is at the table. One meal remains at the counter for three coins.
+3. Enter **Traveler** and eat the meal. Return to Observer and run to 04:22 with days reset to zero. Drew’s purchase fails. The traveler has 17 coins.
+4. Open the 04:21 save and run to 04:22 without buying. Drew pays at 04:21:24. The traveler sees a sold-out counter and still has 20 coins. [Tests](../../tests/world-simulator/traveler.test.js) also retry the transaction from a save one second before Drew finishes.
+
+This first experiment uses one guest, instantaneous counter service and finite supplies. Room competition, staff opening hours, richer conversations and multi-item bargaining remain open. Walking increases hunger and fatigue. Waiting alone does not simulate the full set of resident needs.
+
 ### Which sites are placed?
 
 These counts are from the default Classic configuration at seed `20261201`. Use search by name or type to inspect a site. Other seeds and settings vary. A generated workplace establishes a reachable location and a paid work slot. Full service, production and trading rules have separate [checkpoints](CHECKLIST.md).
@@ -66,7 +86,7 @@ These counts are from the default Classic configuration at seed `20261201`. Use 
 | Water and fuel | 7 water pump houses, 18 water stores, 2 oil fields with pumpjacks, 2 refineries and 5 fuel stations | S13 processing, delivery, sales and power networks |
 | Raiders and wilderness | 3 named raider camps with ranges, 5 wolf habitats, 31 burned houses and 25 wrecked pickups | S15 faction members and raids, S16 roaming packs |
 | Underground communities | Vault 501 with a hatch, stairs, living quarters, infirmary, generator and purifier | S18 inhabitants and working utilities |
-| Daily life | 73 homes, 8 crop fields, 18 diners, 18 clinics, 7 trading posts and 4 repair shops | Broader markets and S09 player interactions |
+| Daily life | 73 homes, 8 crop fields, 18 diners, 18 clinics, 7 trading posts and 4 repair shops | Broader markets, staffed counters and competing guests |
 
 ### Inspect a frontier site
 

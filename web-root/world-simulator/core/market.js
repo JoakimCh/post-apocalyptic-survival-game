@@ -96,6 +96,17 @@ export function completeShift(w, p) {
 export function purchase(w, id) {
   const p = w.people[id],
     m = localMarket(w, id);
+  return buyMeal(m, p);
+}
+
+export function mealRefusal(m, p) {
+  if (!m?.meals) return 'Diner sold out';
+  if (p.funds < m.price) return 'Cannot afford meal';
+}
+
+export function buyMeal(m, p) {
+  const reason = mealRefusal(m, p);
+  if (reason) throw Error(reason);
   m.meals--;
   m.served++;
   m.revenue += m.price;

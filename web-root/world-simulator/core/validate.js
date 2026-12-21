@@ -1,3 +1,4 @@
+import { verifyTraveler } from './traveler.js';
 import { totals } from './market.js';
 import { resolve, rules, validSetting } from './decisions.js';
 import {
@@ -263,6 +264,10 @@ export function validateState(seed, s, matches, config, generation) {
       check(store.payroll >= 4 * jobs.length && store.water >= 0);
     }
   if (initial.markets) {
+    if (s.traveler) {
+      verifyTraveler(plan, s, checkClosures, matches);
+      initial.traveler = s.traveler;
+    }
     validateMarkets(plan, s, initial.markets, checkClosures, matches);
     initial.markets = s.markets;
   }
@@ -400,7 +405,7 @@ function validateMarkets(plan, s, opening, checkClosures, matches) {
     for (const k of Object.keys(base)) if (typeof base[k] === 'number') count(m[k]);
     fields(m.farms, Object.keys(base.farms));
     let sold = 0,
-      spent = 0,
+      spent = s.traveler?.posts[id].paid ?? 0,
       wages = 0;
     for (const [person, p] of Object.entries(s.people)) {
       if (plan.records[person].town === id) spent += p.spent;

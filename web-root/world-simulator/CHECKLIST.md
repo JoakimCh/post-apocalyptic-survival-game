@@ -7,7 +7,7 @@
 
 **Current milestone** — M016, standalone simulator and test page. [First observable journey](../../docs/work-log/2026-12-20-12-29.md) verified in Node and Chromium.
 
-**Next** — S09. Add a player to the [regional market](README.md#how-the-market-works). Use the same physical route, inventory and transaction checks as residents. Race for a final item, retry after reload and verify ownership, capacity and receipts. Keep [The food run](README.md#compare-a-week-of-deliveries), [decision replay](README.md#inspect-a-decision) and earlier fixtures working.
+**Next** — S10. Use the [market incident](README.md#who-knows-what-happened) to compare witnesses across barriers and distance. Keep [the last meal](README.md#race-for-the-last-meal), the food run, decision replay and earlier fixtures working.
 
 ## How to continue
 
@@ -46,7 +46,7 @@ Read the [vision](VISION.md) for creative intent, then the [plan](README.md) for
 - [x] ✅ **S08A** [M023 parity tests](../../tests/world-simulator/mosaic.test.js) · Mirror game Mosaic road cells for alternate routes as part of S08.
 
 - [x] ✅ **S08** [Food run results and limits](../../docs/work-log/2026-12-21-18-06.md) · Implement the farmer, shopkeeper and cook chain. Chart labor, water, harvest, storage, spoilage, wages, stock, demand and prices. Compare a week of ordinary workdays with the same week interrupted by blocked access. Reconcile goods and funds after each.
-- [ ] ⬜ **S09** Drop a player into town, travel, speak, trade, barter, rent, store items and rest. Separate observer overrides from normal actions. Race for the last item and retry after reload. Verify one receipt, capacity, ownership and rejected out-of-reach trades.
+- [x] ✅ **S09** [Traveler tests and scope](../../docs/work-log/2026-12-21-18-23.md) · Drop a player into town, travel, speak, trade, barter, rent, store items and rest. Separate observer overrides from normal actions. Race for the last item and retry after reload. Verify one receipt, capacity, ownership and rejected out-of-reach trades.
 
 ## Consequences and travel
 

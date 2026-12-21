@@ -33,6 +33,7 @@
       <path d="M1 9 15 2v12L1 21zm16-7 14 7v12l-14-7zM3 23l13-7 13 7-13 7z" />
     </svg>
     <strong>Mosaic</strong><span>World simulator</span>
+    <button hidden id="travel">Traveler</button>
     <button id="newWorld">New world</button>
     <form id="create">
       <label>Seed <input id="seed" type="number" min="0" max="4294967295" value="42" required /></label
@@ -58,6 +59,7 @@
     <button id="saves" disabled>Saved worlds</button>
     <output id="status"></output>
   </nav>
+  <dialog id="journey" aria-label="Traveler"><div class="line"><b>TRAVELER</b><button>Observer</button></div><output role="status"></output><section></section></dialog>
   <dialog id="library" aria-labelledby="library-title">
     <div class="line">
       <h2 id="library-title">Saved worlds</h2>

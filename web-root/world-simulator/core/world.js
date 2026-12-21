@@ -1,3 +1,4 @@
+import { settleTraveler } from './traveler.js';
 import { openingMarkets, settleMarkets } from './market.js';
 import { rules, validSetting } from './decisions.js';
 import { regionalPlan } from '../blueprint/settlements.js';
@@ -248,6 +249,7 @@ export function step(w) {
   const p = w.people[id];
   if (p.version !== version) return;
   settleMarkets(w, at);
+  settleTraveler(w.traveler, at);
   w.time = at;
   sync(w, p);
   if (type === 'plan') {
@@ -321,15 +323,20 @@ export function advance(w, target) {
     throw Error('Invalid target time');
   while (w.queue[0]?.at <= target) step(w);
   settleMarkets(w, target);
+  settleTraveler(w.traveler, target);
   w.time = target;
 }
 
 export function position(w, id = w.plan.resident.id) {
   const p = w.people[id];
   if (!p.version) return id === w.plan.resident.id ? walk.position(w) : w.plan.records[id];
+  return travelerPosition(w, p);
+}
+
+export function travelerPosition(w, p = w.traveler) {
   if (!p.trip) return w.plan.records[p.location];
   const t = p.trip;
-  let distance = ((t.paused ?? w.time) - t.start) * t.speed;
+  let distance = ((t.paused ?? w.time) - t.start) * (t.speed ?? pace);
   for (const { a, b, metres } of path(w.plan, t.nodes).legs) {
     if (metres && distance <= metres)
       return { x: a.x + ((b.x - a.x) * distance) / metres, y: a.y + ((b.y - a.y) * distance) / metres };

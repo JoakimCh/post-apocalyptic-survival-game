@@ -265,3 +265,65 @@
   max-width: 100%;
   overflow: auto;
 }
+
+#journey {
+  width: min(94vw, 480px);
+  max-height: 92dvh;
+  color: #203735;
+  border: 0;
+  border-radius: 14px;
+  background: #fbfaf5;
+  padding: 0 20px 18px;
+}
+#journey::backdrop {
+  background: #0a2322;
+}
+#journey .line {
+  position: sticky;
+  top: 0;
+  justify-content: space-between;
+  background: #fbfaf5;
+  padding: 12px 0;
+  color: #186259;
+  letter-spacing: 1px;
+}
+#journey output:not(:empty) {
+  display: block;
+  padding: 10px;
+  background: #ffe0bc;
+  color: #752818;
+}
+#journey section div {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+#journey .pack {
+  background: #e5ebdb;
+  padding: 12px;
+  border-radius: 8px;
+  justify-content: space-between;
+}
+#journey h2 {
+  margin: 5px 0 12px;
+}
+#journey h3 {
+  font-size: 15px;
+  margin: 16px 0 6px;
+}
+#journey p {
+  line-height: 1.45;
+  margin: 8px 0;
+}
+#journey button {
+  min-height: 40px;
+}
+#journey small {
+  color: #506858;
+}
+#journey progress {
+  display: block;
+  width: 100%;
+  margin-bottom: 10px;
+}

@@ -13,8 +13,9 @@ export function checkpoint(world, revision) {
   return structuredClone({
     format,
     ...(plan.area ? { config: plan.area.config } : {}),
-    version:
-      plan.generation === 6
+    version: world.traveler
+      ? 10
+      : plan.generation === 6
         ? 9
         : plan.generation === 5
           ? 8
@@ -48,13 +49,14 @@ export function restore(archive) {
       ((archive.version === 5 && archive.generation === 3) ||
         (archive.version === 6 && archive.generation === 4) ||
         ([7, 8].includes(archive.version) && archive.generation === 5) ||
-        (archive.version === 9 && archive.generation === 6)) &&
+        ([9, 10].includes(archive.version) && archive.generation === 6)) &&
       archive.config &&
       typeof archive.config === 'object'
     )
   )
     throw Error('Unsupported save or generator version.');
   const { seed, revision, state } = archive;
+  if ((archive.version === 10) !== !!state?.traveler) throw Error('Invalid traveler version');
   if (
     !Number.isSafeInteger(revision) ||
     revision < 1 ||

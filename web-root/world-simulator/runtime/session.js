@@ -1,3 +1,4 @@
+import { act } from '../core/traveler.js';
 import { restore } from '../core/archive.js';
 import {
   advance,
@@ -27,7 +28,17 @@ export function session(send) {
   }
   function resources() {
     const { closed, stores, requests, reservations, water, payroll, tap } = world;
-    return { markets: world.markets, closed, stores, requests, reservations, water, payroll, tap };
+    return {
+      traveler: world.traveler,
+      markets: world.markets,
+      closed,
+      stores,
+      requests,
+      reservations,
+      water,
+      payroll,
+      tap,
+    };
   }
   function commit(action, edited) {
     const cursor = world.cursor;
@@ -76,6 +87,7 @@ export function session(send) {
     seed,
     config,
     fixture,
+    action,
     subject,
     key,
     chance,
@@ -105,6 +117,7 @@ export function session(send) {
         return snapshot({ created: type === 'create', restored: type === 'restore' });
       }
       if (!world || target !== null) throw Error('World unavailable or busy');
+      if (type === 'travel') return commit(() => act(world, action));
       if (type === 'tune') return commit(() => tune(world, subject, key, chance, force), subject);
       if (type === 'road') return commit(() => toggleRoad(world, subject));
       if (type === 'ask') return commit(() => ask(world, subject));
@@ -128,6 +141,7 @@ export function update(view, message) {
     const {
       plan,
       markets,
+      traveler,
       people,
       time,
       trip,
@@ -147,6 +161,7 @@ export function update(view, message) {
       target,
       plan,
       markets,
+      traveler,
       people,
       closed,
       stores,
@@ -172,6 +187,7 @@ export function update(view, message) {
     closed: message.closed,
     stores: message.stores,
     markets: message.markets,
+    traveler: message.traveler,
     requests: message.requests,
     reservations: message.reservations,
     water: message.water,

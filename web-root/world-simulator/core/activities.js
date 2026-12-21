@@ -1,4 +1,4 @@
-import { completeShift, purchase, localMarket } from './market.js';
+import { completeShift, mealRefusal, purchase, localMarket } from './market.js';
 import { decide, preferences } from './decisions.js';
 import { day, pace, route } from './geography.js';
 
@@ -166,8 +166,7 @@ export function unavailable(w, id, { kind, to }, at) {
   }
   if (kind === 'Dine') {
     const m = localMarket(w, id);
-    if (!m?.meals) return 'Diner sold out';
-    if (p.funds < m.price) return 'Cannot afford meal';
+    return mealRefusal(m, p);
   }
   if (kind === 'Eat' && !p.food) return 'Out of food';
   if (kind === 'Drink' && !p.water) return 'Flask empty';

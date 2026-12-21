@@ -4,7 +4,7 @@ import { studies } from '../blueprint/research.js';
 import { plots, markers, frontierPanel, describeSite } from './frontier.js';
 import { region, choices, defaults } from '../blueprint/region.js';
 import { symbol } from './places.js';
-import { position } from '../core/world.js';
+import { position, travelerPosition } from '../core/world.js';
 
 const $ = (id) => document.getElementById(id);
 const km = (n) => (n / 1000).toFixed(1) + ' km';
@@ -290,6 +290,13 @@ export function drawRegion(view, focus, x, y, scale, w, h) {
       if (visible(a))
         travelers += `<circle data-id="${id}" cx="${a.x}" cy="${a.y}" r="${(id === focus ? 8 : detail ? 5 : 3) / scale}" fill="${id === focus ? '#ce501e' : '#126061'}" stroke="white" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
     }
+  if (view.traveler && $('people').checked) {
+    const { trip } = view.traveler;
+    if (trip && $('paths').checked)
+      travelers += `<polyline fill="none" points="${trip.nodes.map((id) => records[id].x + ',' + records[id].y).join(' ')}" stroke="#703673" stroke-width="3" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
+    const point = travelerPosition(view);
+    travelers += `<g id="travelerPin" transform="translate(${point.x} ${point.y}) scale(${1 / scale})" pointer-events="none"><path d="M0 0L-10 -13A12 12 0 1 1 10 -13Z" fill="#703673" stroke="white" stroke-width="2"/><text y="-15" fill="white" font-size="13" font-weight="bold" text-anchor="middle">T</text></g>`;
+  }
   $('travelers').innerHTML = travelers + shipments(view, focus, scale, $('paths').checked);
   const captions = [];
   const occupied = [];

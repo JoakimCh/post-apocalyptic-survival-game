@@ -1,0 +1,140 @@
+import { day, route, pace } from '../core/geography.js';
+import { nearby, destinations } from '../core/traveler.js';
+
+export function traveler(send, date, locate) {
+  const dialog = document.querySelector('#journey');
+  const panel = dialog.querySelector('section');
+  const launch = document.querySelector('#travel');
+  const notice = dialog.querySelector('output');
+  let w;
+  launch.onclick = () => {
+    notice.textContent = '';
+    dialog.showModal();
+    render(w, false);
+    dialog.scrollTop = 0;
+  };
+  dialog.querySelector('button').onclick = () => {
+    dialog.close();
+    locate();
+  };
+  panel.onclick = (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    const { kind, target, price, until } = b.dataset;
+    notice.textContent = '';
+    if (until) send('advance', { until: Number(until) });
+    else
+      send('travel', {
+        action: {
+          kind,
+          target,
+          number: (w.traveler?.journal.length ?? 0) + 1,
+          price: price ? Number(price) : undefined,
+        },
+      });
+    for (const button of panel.querySelectorAll('button')) button.disabled = true;
+  };
+  function render(view, busy) {
+    w = view;
+    launch.hidden = !w.markets;
+    launch.disabled = busy;
+    if (!w.markets) return;
+    const p = w.traveler,
+      r = w.plan.records;
+    const button = (kind, target, title, price) =>
+      `<button data-kind="${kind}" data-target="${target}" ${price ? 'data-price="' + price + '"' : ''}>${title}</button>`;
+    const wait = (until, label) => `<button data-until="${until}">${label}</button>`;
+    function body() {
+      if (!p)
+        return (
+          '<h2>Where will you arrive?</h2><p>Start at a trading post with 20 coins, one ration and one piece of scrap. The town keeps running while you travel and sleep.</p><div>' +
+          Object.keys(w.markets)
+            .map((id) => button('enter', id, r[id].name))
+            .join('') +
+          '</div>'
+        );
+      const at = p.location;
+      const town = r[r[at ?? p.trip.to].town],
+        post = p.posts[town.id];
+      const action = (kind, label, price) => button(kind, at, label, price);
+      let html = `<small>${date(w.time)}</small><h2>${town.name} · ${p.trip ? 'On foot' : r[at].name}</h2>
+    <div class="pack"><b>${p.funds} coins</b><span>Pack ${p.scrap + p.rations}/3</span><span>${p.rations} rations · ${p.scrap} scrap</span></div>
+    <p>Hunger ${p.hunger}/100 · Fatigue ${p.fatigue}/100</p>`;
+      if (p.trip || p.rest) {
+        const end = p.rest || p.trip.eta;
+        html += '<p>' + (p.rest ? 'Wake' : 'Arrive at ' + r[p.trip.to].name) + ' · ' + date(end) + '</p>';
+        if (p.trip)
+          html += `<progress max="${end - p.trip.start}" value="${w.time - p.trip.start}"></progress>`;
+        html += wait(end, p.rest ? 'Sleep until wake-up' : 'Finish walk');
+      } else {
+        if (post.held) html += '<p>Reception holds ' + post.held + ' ration(s) for you after checkout.</p>';
+        if (post.until) html += '<p>Room and locker until ' + date(post.until) + '</p>';
+        if (at === town.jobs[3]) {
+          html += `<h3>Post · ${post.stock} rations left</h3><div>${action('buy', 'Buy ration · 3')}${action('sell', 'Sell ration · 2')}${action('swap', 'Swap scrap for ration')}</div>
+     <h3>Guest room</h3><p>One bed and a private locker until ${date((post.until || w.time) + day)}. Collect leftovers here free after checkout.</p><div>${action('rent', post.until ? 'Renew · 5' : 'Rent · 5')}${post.held ? action('collect', 'Collect ration · ' + post.held + ' held') : ''}</div>`;
+        }
+        if (at === town.jobs[1]) {
+          const m = w.markets[town.id];
+          html +=
+            '<h3>' +
+            m.meals +
+            (m.meals === 1 ? ' meal left</h3>' : ' meals left</h3>') +
+            (m.meals ? action('meal', 'Eat a meal · ' + m.price, m.price) : '<p>Sold out</p>');
+        }
+        if (at === town.bed && post.until)
+          html += action('rest', 'Rest one hour · wake ' + date(w.time + 3600));
+        if (at === town.locker && post.until)
+          html +=
+            '<h3>Private locker · ' +
+            post.locker +
+            '/3</h3><div>' +
+            action('store', 'Store ration') +
+            action('take', 'Take ration') +
+            '</div>';
+        html +=
+          '<div>' +
+          nearby(w, at)
+            .map((id) => button('talk', id, 'Talk to ' + r[id].name))
+            .join('') +
+          '</div>';
+        html +=
+          '<h3>Walk to</h3><div>' +
+          destinations(w.plan, p, w.time)
+            .map((id) => {
+              const path = route(w.plan, at, id, w.closed);
+              const name = (r[id].town === town.id ? '' : r[r[id].town].name + ' · ') + r[id].name;
+              return path
+                ? button('walk', id, name + ' · ' + Math.ceil(path.length / pace / 60) + ' min')
+                : '<span>' + name + ' · blocked</span>';
+            })
+            .join('') +
+          '</div><div>' +
+          (p.rations ? action('eat', 'Eat packed ration') : '') +
+          wait(w.time + 600, 'Wait 10 min') +
+          wait(w.time + 3600, 'Wait 1 h') +
+          '</div>';
+      }
+      return (
+        html +
+        '<h3>Journal · latest receipts</h3>' +
+        p.journal
+          .slice(-6)
+          .reverse()
+          .map((e) => `<p><small>#${e.number} · ${date(e.at)}</small><br>${e.note}</p>`)
+          .join('')
+      );
+    }
+    if (dialog.open) {
+      const scroll = dialog.scrollTop;
+      panel.innerHTML = body();
+      dialog.scrollTop = notice.textContent ? 0 : scroll;
+      for (const b of panel.querySelectorAll('button')) b.disabled = busy;
+    }
+  }
+  return {
+    render,
+    error(reason) {
+      notice.textContent = reason;
+    },
+  };
+}
