@@ -1,4 +1,5 @@
 import { safetyGoals, settleSafety, confined, boycotted } from './society.js';
+import { journeyFor } from './rail.js';
 import { mobility } from './mobility.js';
 import { forage, collect } from './ecology.js';
 import { completeShift, mealRefusal, purchase, localMarket } from './market.js';
@@ -210,13 +211,23 @@ export function choose(w, id, commitment) {
   const walks = new Map();
   const rows = options.map((option) => {
     const { kind, to, score = 200, reason } = option;
-    if (!walks.has(to)) walks.set(to, route(w.plan, w.people[id].location, to, w.closed));
+    if (!walks.has(to)) {
+      const road = route(w.plan, w.people[id].location, to, w.closed);
+      walks.set(to, journeyFor(w, id, to, road));
+    }
     const walk = walks.get(to);
-    const mode = mobility(w, id, walk);
+    const mode = walk?.rail ? walk : mobility(w, id, walk);
     const blocked = walk
-      ? (mode.blocked ?? unavailable(w, id, option, w.time + Math.ceil(walk.length / mode.speed)) ?? null)
+      ? (mode.blocked ??
+        unavailable(w, id, option, walk.eta ?? w.time + Math.ceil(walk.length / mode.speed)) ??
+        null)
       : 'No access';
-    return { kind, score, reason, blocked };
+    return {
+      kind,
+      score,
+      reason: walk?.rail ? reason + ' · ' + walk.rail.legs.map((l) => l.line).join(' → ') : reason,
+      blocked,
+    };
   });
   if (commitment && rows[0].blocked && w.wild) {
     const to = w.people[id].location;

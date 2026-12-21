@@ -457,3 +457,13 @@
 #eventsLab {display:flex;gap:6px;flex-wrap:wrap}
 #society summary,.protection summary {cursor:pointer;font-weight:600}
 #lawNotice {color:#9b3721}
+.ticket {
+  background: #e7eff2;
+  color: #193453;
+  border-left: 4px solid #356788;
+  border-radius: 4px;
+  margin: 8px 0;
+  padding: 10px;
+  font-size: 13px;
+}
+.ticket p { margin: 5px 0; }

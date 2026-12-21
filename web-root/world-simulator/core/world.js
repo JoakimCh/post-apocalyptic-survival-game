@@ -1,3 +1,4 @@
+import { railDistance } from './rail.js';
 import { openingWild, settleWild } from './ecology.js';
 import { drive, mobility, park } from './mobility.js';
 import { validConditions, finishCare } from './incident.js';
@@ -252,7 +253,7 @@ export function interrupt(w, id, cause) {
   p.lastInterruption = { at: w.time, kind, to };
   p.morale = Math.max(0, p.morale - 3);
   // Stop on the actual segment. Finish walking to the intended place, then reconsider the goal.
-  if (p.trip) {
+  if (p.trip && !p.trip.rail) {
     p.trip.paused = w.time;
     p.trip.eta = null;
   }
@@ -261,10 +262,12 @@ export function interrupt(w, id, cause) {
     to,
     start: w.time,
     duration: durations.Interrupted,
-    reason: cause ?? 'Experiment · one hour delay',
+    reason: cause ?? (p.trip?.rail ? 'Replan after train journey' : 'Experiment · one hour delay'),
     rejected: [],
   };
-  schedule(w, id, w.time + durations.Interrupted, 'finish');
+  // A missed commitment cannot stop a shared train or move every other rider.
+  if (p.trip?.rail) schedule(w, id, p.trip.eta, 'arrive');
+  else schedule(w, id, w.time + durations.Interrupted, 'finish');
 }
 
 export function stage(w, action) {
@@ -312,15 +315,16 @@ export function step(w) {
     }
     p.activity = { kind, to, reason, rejected, start: at, duration: durations[kind] };
     if (p.location === to) return begin(w, id);
-    const mode = mobility(w, id, journey);
+    const mode = journey.rail ? journey : mobility(w, id, journey);
     drive(w, id, mode, journey.length);
-    const eta = at + Math.max(1, Math.ceil(journey.length / mode.speed));
+    const eta = journey.eta ?? at + Math.max(1, Math.ceil(journey.length / mode.speed));
     p.trip = {
       from: p.location,
       to,
       nodes: journey.nodes,
       length: journey.length,
       speed: mode.speed,
+      ...(journey.rail ? { rail: journey.rail } : {}),
       ...(mode.owner ? { vehicle: mode.owner } : {}),
       start: at,
       eta,
@@ -328,7 +332,7 @@ export function step(w) {
     if (w.plan.area) p.trip.closed = [...w.closed];
     p.location = null;
     schedule(w, id, eta, 'arrive');
-    record(w, id, 'depart', to, mode.owner ? 'Drive · ' + kind : kind);
+    record(w, id, 'depart', to, journey.rail ? 'Rail · ' + kind : mode.owner ? 'Drive · ' + kind : kind);
   } else if (type === 'arrive') {
     p.location = p.trip.to;
     park(w, id);
@@ -381,7 +385,9 @@ export function position(w, id = w.plan.resident.id) {
 export function travelerPosition(w, p = w.traveler) {
   if (!p.trip) return w.plan.records[p.location];
   const t = p.trip;
-  let distance = ((t.paused ?? w.time) - t.start) * (t.speed ?? pace);
+  let distance = t.rail
+    ? railDistance(w.plan, t, w.time)
+    : ((t.paused ?? w.time) - t.start) * (t.speed ?? pace);
   for (const { a, b, metres } of path(w.plan, t.nodes).legs) {
     if (metres && distance <= metres)
       return { x: a.x + ((b.x - a.x) * distance) / metres, y: a.y + ((b.y - a.y) * distance) / metres };

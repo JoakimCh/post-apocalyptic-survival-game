@@ -9,6 +9,16 @@
 
 **[Public safety](#public-safety)** adds local law, weapon ownership, fear and reports to new Living worlds. Start with [The last revolver](RESEARCH-WORLDS.md#public-safety-studies).
 
+## Passenger trains
+
+Try **New world → The morning train**. Run until 07:05 and search for Leo Moss. His ticket shows his walk, wait, line and scheduled arrival. At 07:15 select Wolf Valley or its rail station to check R1’s direction, manifest, fuel and condition. Select Leo from the manifest to follow him to his shift. **Layers → Rail** controls the tracks and train markers. [Two changes before work](RESEARCH-WORLDS.md#passenger-studies) tests connections.
+
+**Passenger service** applies to connected hubs in Living Mosaic regions with a non-legacy government. **Fallback** uses a train when a road journey is impossible or beyond the resident’s walking limit without an available vehicle. **Prefer rail** tries the timetable first between hubs. **Off** keeps stations and links without running trains. Clearing **Connect hubs by rail** removes both. Earlier studies retain their original travel rules. New regions with active service use generation 9 and save format 14. The [archive checks](core/validate.js) reconstruct the itinerary and arrival from the departure clock and reject overbooking.
+
+The [first timetable](core/rail.js) gives each link one six-seat shuttle. It starts at 07:10 and alternates directions at least 30 minutes apart. Travel uses the straight distance between platforms at 22 m/s with at least five minutes for turnaround and one minute for connections. A missed departure rolls forward to the next run in the same direction. Each rider reserves the entire itinerary together. A full service falls back to the road planner. Selecting **Cancel task after ride** keeps the passenger on the booked route and reconsiders the goal on arrival. Transfers use a common platform.
+
+These are initial lab assumptions. The shuttle runs around the clock even when empty, until it runs out of fuel or reaches its wear limit. A run costs one fuel unit per started eight kilometres and twelve runs cost one condition point. The large starting tank, fixed schedule and automatic operation let us isolate passenger behavior. Real depot supply, crews, freight, disruptions and physical track crossings remain on S12–13. The observer’s traveler still uses the existing travel controls.
+
 ## Living wilderness
 
 New Mosaic regions default to **Living**. Choose **Layers** above the map to show terrain, borders, road and rail networks, towns, cars, animals, migration trails, dangers, raiders, industrial sites, underground sites, useful plants, wrecks and ruins. Zoom in to see individual resources and terrain captions. Select a cell to compare crossing costs. Select a group from the world directory and choose **Follow group** to watch it move. The world totals show births, losses, consumption, vehicle journeys, repairs and fuel use. The [research catalog](RESEARCH-WORLDS.md) includes five experiments.
@@ -38,7 +48,7 @@ Serve `web-root` with `python3 -m http.server 8123 --directory web-root` and ope
 | Region and spacing | Compact has 3 states, Classic 5 and Expanded 8. Random chooses 3–8 from the seed. Custom currently supports 1–12. Spacing moves the state centers. |
 | Cities and settlement density | Keep the Classic city targets, generate one or two per state or let the seed vary them. Density controls smaller towns. Frontier farms add remote households and abandoned sites. |
 | Households and civilization | Change the number of occupied homes, one or two beds per household and the mix of rebuilding, struggling and abandoned settlements. Each state keeps an inhabited hub. |
-| Geography, roads and rail | Mosaic is the default. Its grid follows the game’s base highway rules. Sparse, Connected and Dense retain the earlier direct links for controlled comparisons. Geography varies schematic relief and lakes. Rail plans add stations and proposed links. Trains do not run yet. |
+| Geography, roads and rail | Mosaic is the default. Its grid follows the game’s base highway rules. Sparse, Connected and Dense retain the earlier direct links for controlled comparisons. Geography varies schematic relief and lakes. Connected hubs have stations. [Passenger service](#passenger-trains) can run scheduled trains between them. |
 | Industry and supplies | Farming, mining, water and salvage change job sites, occupations or initial reserves. Industry biases alternating states. Starting supplies scale personal food, water stores and payroll. These are finite founding balances. Regional food markets use their own finite seed, irrigation and kitchen supplies. |
 
 **Frontier settings.** Choose Off, Standard or Many separately for mines/caves/vaults, oil/fuel, raider camps and wildlife ranges. Standard favors mining communities, a rare vault, regional oil producers, scattered camps and wolf ranges. Many spreads vaults, old workings, oil production and camps more widely and adds feral dogs. Each option changes the preview without rerolling other layers. Placement depends on available ground. The underground switch leaves surface ore yards and their existing jobs intact.
@@ -103,7 +113,7 @@ These counts are from the default Classic configuration at seed `20261201`. Use 
 
 | System | On this map | Still open |
 | --- | --- | --- |
-| Rail | 5 rail stations with platforms and 4 planned links | S12 trains, transfers, freight and passengers |
+| Rail | 5 rail stations with platforms and 4 links | S12 passenger trains and transfers available in new Living regions. Freight remains planned |
 | Mining | 3 staffed ore yards, 3 mines with headframes, shafts and workings, 5 caves with streams and dens | S17 extraction, exploration and expeditions |
 | Water and fuel | 7 water pump houses, 18 water stores, 2 oil fields with pumpjacks, 2 refineries and 5 fuel stations | S13 processing, delivery, sales and power networks |
 | Raiders and wilderness | 3 named raider camps with ranges, 5 wolf habitats, 31 burned houses and 25 wrecked pickups | S15 faction members and raids, S16 roaming packs |
@@ -319,7 +329,7 @@ For a nearby actor, hand one activity to a physical executor at a committed time
 
 Choose **New world → The last revolver**, run to 08:00 and save. Open **Public safety → Stage an incident** in Wolf Valley and choose **Shooting**. Select a witness to see their fear, equipment and sources. Compare the activity choices of a resident who can afford the last weapon with one saving for it. Close the dialog to advance. At 11:00 inspect the local accusation, the original witnesses and the people who only heard a retelling. At 16:00 check the sentence and transaction ledger. Open **Regional trends** after midnight. See the [eight studies](RESEARCH-WORLDS.md#public-safety-studies) for controls.
 
-New Living Mosaic regions use generation 8 and format 13. Change local government, weapon supply, civilian ownership, enforcement, corruption, sentencing and local crime independently. Mixed government cycles through sheriffs, councils and neighbors. Absent enforcement leaves residents to settle cases. Crime Off leaves controlled incidents and traveler actions available. Local government set to Legacy preserves generation 7 and format 12. Older research worlds retain their original generators. Recreate **The food run** with Living wilderness and Sheriff selected to study a traveler incident with the new rules.
+Living Mosaic regions with public safety and passenger service Off use generation 8 and format 13. Change local government, weapon supply, civilian ownership, enforcement, corruption, sentencing and local crime independently. Mixed government cycles through sheriffs, councils and neighbors. Absent enforcement leaves residents to settle cases. Crime Off leaves controlled incidents and traveler actions available. Local government set to Legacy preserves generation 7 and format 12. Older research worlds retain their original generators. Recreate **The food run** with Living wilderness and Sheriff selected to study a traveler incident with the new rules.
 
 ### What to look for
 

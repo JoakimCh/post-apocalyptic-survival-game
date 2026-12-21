@@ -1,3 +1,5 @@
+import { railPhase, railDistance, waitingAt } from '../core/rail.js';
+import { ticket, board } from './rail.js';
 import { society, safetyPanel } from './society.js';
 import { bindSurvey } from './survey.js';
 import { vehicleInfo } from './wilderness.js';
@@ -185,6 +187,9 @@ function livePanel(panel, p) {
       if (!pending) send('interrupt', { subject: selected });
     };
   }
+  $('interrupt').textContent = t?.rail
+    ? 'Experiment · Cancel task after ride'
+    : 'Experiment · Interrupt for 1 hour';
   $('follow').textContent = atlas.following ? 'Following' : 'Follow';
   $('follow').classList.toggle('active', atlas.following);
   familyPanel(p, link);
@@ -204,16 +209,17 @@ function livePanel(panel, p) {
   const paused = t?.paused !== undefined;
   const activity =
     t && !paused
-      ? (t.vehicle ? 'Driving · ' : 'Walking · ') + (a.kind === 'Interrupted' ? 'replanning' : a.kind)
+      ? (t.rail ? railPhase(t, time) + ' · ' : t.vehicle ? 'Driving · ' : 'Walking · ') +
+        (a.kind === 'Interrupted' ? 'replanning' : a.kind)
       : (a?.kind ?? 'Choosing next task');
   const until = t?.eta ?? (a && a.start + a.duration);
   const stats = needs(p, time);
-  const taskHTML = `${safetyPanel(view, selected, date)}${personalMemory(view.traveler, selected, date)}<h3>${activity}</h3>${vehicleInfo(view, selected)}
+  const taskHTML = `${safetyPanel(view, selected, date)}${personalMemory(view.traveler, selected, date)}<h3>${activity}</h3>${ticket(view, t)}${vehicleInfo(view, selected)}
     <p>${a?.reason ?? 'Ready to decide'}</p>
     ${a?.rejected.map((reason) => '<p>Skipped ' + reason + '</p>').join('') ?? ''}
     <dl><dt>${t ? 'Destination' : 'Here now'}</dt><dd>${link(site.id)} ${site.id !== place ? link(place) : ''}</dd>
     ${until ? `<dt>${t?.eta ? 'Arrival' : paused ? 'Resume' : 'Review'}</dt><dd>${date(until)}</dd>` : ''}
-    ${t ? `<dt>Remaining</dt><dd>${Math.max(0, Math.ceil(t.length - ((t.paused ?? time) - t.start) * t.speed))} m</dd>` : ''}
+    ${t ? `<dt>Remaining</dt><dd>${Math.max(0, Math.ceil(t.length - (t.rail ? railDistance(plan, t, time) : ((t.paused ?? time) - t.start) * t.speed)))} m</dd>` : ''}
     <dt>Home</dt><dd>${link(r.home)}</dd>
     ${r.town ? `<dt>Works in</dt><dd>${link(plan.records[p.job].town)}</dd>` : ''}
     <dt>Hunger / thirst</dt><dd>${stats.hunger}% / ${stats.thirst}%</dd>
@@ -280,11 +286,18 @@ function inspect() {
       $('follow').onclick = () => select(plan.area ? plan.records[selected].town : resident.id, true);
     }
     const site = siteOf(plan.records, plan.records[selected]);
+    const station = plan.records[site.town]?.station;
+    if (station?.split('/')[0] === site.id) {
+      if (!$('departures')) panel.insertAdjacentHTML('beforeend', '<section id="departures"></section>');
+      $('departures').innerHTML = board(view, station);
+    }
+    const atSite = (person) =>
+      view.people[person.id].location ?? waitingAt(view.people[person.id].trip, time);
     const present = Object.values(plan.records).filter(
       (person) =>
         person.kind === 'resident' &&
         (view.people[person.id].version
-          ? view.people[person.id].location?.split('/')[0]
+          ? atSite(person)?.split('/')[0]
           : person.id === resident.id
             ? location
             : person.home) === site.id,
@@ -309,10 +322,7 @@ function inspect() {
     if (plan.area) {
       const room = plan.records[selected].kind === 'room' ? selected : null;
       const inside = present.filter(
-        (person) =>
-          !room ||
-          view.people[person.id].location === room ||
-          plan.records[view.people[person.id].location].parent === room,
+        (person) => !room || atSite(person) === room || plan.records[atSite(person)].parent === room,
       );
       $('present').innerHTML =
         inside.map((person) => `<button data-id="${person.id}">${person.name}</button>`).join(' ') ||

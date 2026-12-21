@@ -1,3 +1,4 @@
+import { board, trains } from './rail.js';
 import { terrain, wildLayer, wildPanel } from './wilderness.js';
 import { marketPanel, shipments } from './market.js';
 import { gridBase, drawGrid, bypass } from './grid.js';
@@ -12,7 +13,7 @@ const km = (n) => (n / 1000).toFixed(1) + ' km';
 const hours = (n) => (n / 4500).toFixed(1) + ' h on foot';
 const colors = ['#d6b576', '#80aa95', '#c8906d', '#98a8bc', '#b4b875', '#c69ea2'];
 const line = (a, b) => 'M' + a.x + ' ' + a.y + ' L' + b.x + ' ' + b.y;
-export function geography(area) {
+export function geography(area, records) {
   const byId = Object.fromEntries(area.towns.map((t) => [t.id, t]));
   const { x, y, width, height } = area.bounds;
   const span = Math.max(width, height * 1.4);
@@ -46,10 +47,11 @@ export function geography(area) {
     <path d="${d}" stroke="transparent" fill="none" stroke-width="12" vector-effect="non-scaling-stroke"/></g>`;
         })
         .join('');
+  const stop = (id) => records?.[byId[id].station] ?? byId[id];
   const rail = area.rails
     .map(
       ([a, b]) =>
-        `<path d="${line(byId[a], byId[b])}" fill="none" stroke="#294543" stroke-dasharray="6 4" stroke-width="2" vector-effect="non-scaling-stroke" pointer-events="none"/>`,
+        `<path d="${line(stop(a), stop(b))}" fill="none" stroke="#294543" stroke-dasharray="6 4" stroke-width="2" vector-effect="non-scaling-stroke" pointer-events="none"/>`,
     )
     .join('');
   const labels = area.states
@@ -90,6 +92,7 @@ const labels = {
   terrain: 'Geography',
   roads: 'Road network',
   wilderness: 'Mosaic wilderness',
+  service: 'Passenger service',
   walking: 'Walking tolerance',
   motoring: 'Household vehicles',
   pressure: 'Ecology',
@@ -147,6 +150,7 @@ export function creator(start, library) {
       f[k].disabled = f.wilderness.disabled || config.wilderness === 'Legacy';
     for (const k of ['government', 'arms', 'ownership', 'enforcement', 'corruption', 'severity', 'crime'])
       f[k].disabled = f.walking.disabled || (k !== 'government' && config.government === 'Legacy');
+    f.service.disabled = !config.rail || f.walking.disabled || config.government === 'Legacy';
     draft = region(f.seed.valueAsNumber, config);
     const { states, towns, population, bounds, roads } = draft;
     if (f.states.disabled) f.states.value = states.length;
@@ -204,7 +208,9 @@ export function creator(start, library) {
       $('launch').disabled = true;
       start(
         draft.seed,
-        draft.tiles ? { government: 'Legacy', ...draft.config } : { ...draft.config, wilderness: 'Legacy' },
+        draft.tiles
+          ? { service: 'Off', government: 'Legacy', ...draft.config }
+          : { ...draft.config, wilderness: 'Legacy' },
       );
     }
   };
@@ -219,6 +225,7 @@ export function creator(start, library) {
       loadSettings({
         ...defaults,
         government: 'Legacy',
+        service: 'Off',
         wilderness: world.area.tiles ? 'Living' : 'Legacy',
         ...world.area.config,
       });
@@ -229,7 +236,7 @@ export function creator(start, library) {
 
 export function regionLayer(plan) {
   return (
-    geography(plan.area) +
+    geography(plan.area, plan.records) +
     '<g id="local"></g><g id="rooms"></g><g id="travelers"></g><g id="fieldLife"></g><g id="captions"></g>'
   );
 }
@@ -325,7 +332,8 @@ export function drawRegion(view, focus, x, y, scale, w, h) {
     const point = travelerPosition(view);
     travelers += `<g id="travelerPin" transform="translate(${point.x} ${point.y}) scale(${1 / scale})" pointer-events="none"><path d="M0 0L-10 -13A12 12 0 1 1 10 -13Z" fill="#703673" stroke="white" stroke-width="2"/><text y="-15" fill="white" font-size="13" font-weight="bold" text-anchor="middle">T</text></g>`;
   }
-  $('travelers').innerHTML = travelers + shipments(view, focus, scale, $('paths').checked);
+  $('travelers').innerHTML =
+    trains(view, scale) + travelers + shipments(view, focus, scale, $('paths').checked);
   const captions = [];
   const occupied = [];
   function label(p, text, dy, fill = '#244b42') {
@@ -490,7 +498,7 @@ export function directory(view, id) {
         : roads.map(route).join(''));
     if (r.station) {
       html +=
-        '<h3>Planned rail · no trains yet</h3>' +
+        (board(view, r.station) || '<h3>Rail links · no passenger service</h3>') +
         area.rails
           .filter((edge) => edge.includes(id))
           .map((edge) => town(records[edge.find((key) => key !== id)]))
@@ -504,7 +512,7 @@ export function directory(view, id) {
         .join('');
   }
   html += marketPanel(view, id, link, metrics);
-  if (id === 'world') html += wildPanel(view, r, link, metrics);
+  if (id === 'world') html += board(view) + wildPanel(view, r, link, metrics);
   const sites = frontier.filter(
     (s) => id === 'world' || s.parent === id || s.anchor === id || s.profile?.partner === id,
   );

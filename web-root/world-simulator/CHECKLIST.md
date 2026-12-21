@@ -11,7 +11,9 @@
 
 **[First S11 results](../../docs/work-log/2026-12-21-23-12.md)**
 
-**Next** — S11A and S11F. Replace instant corrections with deliveries along the original chain and compare interrupted radio service with a working receiver. Trace a [market incident](README.md#who-knows-what-happened) from personal knowledge to reports. Test source chains, mistaken identity, loops, corrections, a wanted poster and a town that never heard. Keep the S10 no-identification branches, the last meal and earlier fixtures working.
+**Next** — S12B. Extend [scheduled passenger trains](README.md#passenger-trains) with freight custody and a blocked departure. Save while loaded, delay the train and verify that only one arrival delivers the goods. [First S12 results](../../docs/work-log/2026-12-21-23-31.md)
+
+**Deferred by request** — All remaining S11 work. Resume with S11A and S11F. Replace instant corrections with deliveries along the original chain and compare interrupted radio service with a working receiver. Trace a [market incident](README.md#who-knows-what-happened) from personal knowledge to reports. Test source chains, mistaken identity, loops, corrections, a wanted poster and a town that never heard. Keep the S10 no-identification branches, the last meal and earlier fixtures working.
 
 ## How to continue
 
@@ -61,7 +63,7 @@ Read the [vision](VISION.md) for creative intent, then the [plan](README.md) for
 - [x] ✅ **S10D** Grow useful vegetation and persist salvage and ruins.
 - [x] ✅ **S10E** Simulate moving wildlife, predators, monsters, vultures and migration.
 - [x] ✅ **S10F** Expose the ecosystem through layers, inspectors and five controlled studies.
-- [ ] 🚧 **S11** Trace reports through conversation, radio and wanted posters. Show belief versus fact, source chains and changing local standing. Test mistaken identity, rumor loops, corrections and a town that never heard.
+- [ ] ⏸️ **S11** Trace reports through conversation, radio and wanted posters. Show belief versus fact, source chains and changing local standing. Test mistaken identity, rumor loops, corrections and a town that never heard.
   - [ ] ⚠️ **S11A** Source-linked reports, conversations, posters, radio and alibi corrections work. Add delivery failures, individual confidence and competing claims.
   - [x] ✅ **S11B** Personal fear, trait differences, recovery and saving priorities in [resident decisions](core/activities.js).
   - [x] ✅ **S11C** Serialized weapons with ammunition, condition, equipment, household vehicle, backpack and footlocker storage.
@@ -73,7 +75,11 @@ Read the [vision](VISION.md) for creative intent, then the [plan](README.md) for
   - [ ] ⚠️ **S11I** Restitution and sibling grudges affect residents. Validate repeated retaliation, mediation across families and forgiveness over time.
   - [ ] 🧪 **S11J** Eight [studies](RESEARCH-WORLDS.md#public-safety-studies), daily readings and a one-week comparison. Measure longer runs, archive growth and stability across seeds.
 
-- [ ] ⬜ **S12** Generate regional roads, railways, stations and transfers. Inspect passengers, vehicle condition, fuel, cargo and ETA. Test crossings, a blockade, a shot, breakdown, reroute, cancellation and mid-trip reload. No stale arrival or duplicated load. Extend S10C with passenger pooling, transport alternatives for long journeys, driver recovery and road-to-terrain transfers.
+- [ ] 🚧 **S12** Generate regional roads, railways, stations and transfers. Inspect passengers, vehicle condition, fuel, cargo and ETA. Test crossings, a blockade, a shot, breakdown, reroute, cancellation and mid-trip reload. No stale arrival or duplicated load. Extend S10C with passenger pooling, transport alternatives for long journeys, driver recovery and road-to-terrain transfers.
+  - [x] ✅ **S12A** Scheduled shuttles, seat limits, station walks, transfers, line and passenger inspection. Reopen during a ride and a transfer. Test the [passenger studies](RESEARCH-WORLDS.md#passenger-studies).
+  - [ ] ⬜ **S12B** Freight loading, unloading, track blockades and train cancellation. Preserve cargo, reservations and alternate travel choices when a service fails.
+  - [ ] ⬜ **S12C** Crossings, damage, fuel supply, breakdowns, recovery and disruptions across road and rail. Include a shot and verify rerouting after reload.
+  - [ ] ⬜ **S12D** Household ride sharing, driver availability, last-mile connections and road-to-terrain transfers.
 - [ ] ⬜ **S13** Trace oil extraction through processing and delivery to pumps, power and water. Delay a train, ration fuel, partially deliver and restore services. Check price histories, clinic priority, shop hours and freight conservation.
 - [ ] ⬜ **S14** Generate work from unmet needs. Compare acceptance, refusal, expiry and another resident taking the job. Track risky expeditions, conditions, offers, callbacks, pay and return. Resolve competing claims once.
 

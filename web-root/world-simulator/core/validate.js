@@ -1,3 +1,4 @@
+import { itinerary, reserve } from './rail.js';
 import { validConditions } from './incident.js';
 import { verifyTraveler } from './traveler.js';
 import { totals } from './market.js';
@@ -45,6 +46,7 @@ export function validateState(seed, s, matches, config, generation) {
     checkClosures(s.closed);
     initial.closed = s.closed;
   }
+  const counts = new Map();
   const ids = Object.keys(initial.people);
   const { time, queue, history, cursor, seq } = s;
   count(time, Number.MAX_SAFE_INTEGER - 2 * day);
@@ -245,12 +247,23 @@ export function validateState(seed, s, matches, config, generation) {
         'length',
         'speed',
         ...(initial.wild && t.vehicle ? ['vehicle'] : []),
+        ...(plan.generation === 9 && t.rail ? ['rail'] : []),
         'start',
         'eta',
         ...(t.paused === undefined ? [] : ['paused']),
       ]);
       check(p.location === null && t.to === a.to && t.to !== t.from);
       if (plan.area) checkClosures(t.closed);
+      if (t.rail) {
+        count(t.start, time);
+        check(t.start >= start && (a.kind === 'Interrupted' ? t.start <= a.start : t.start === a.start));
+        const journey = itinerary(plan, t.from, t.to, t.start, t.closed);
+        check(
+          journey && matches({ ...journey, from: t.from, to: t.to, start: t.start, closed: t.closed }, t),
+        );
+        check(reserve(counts, t.rail) && event.type === 'arrive' && event.at === t.eta);
+        continue;
+      }
       const journey = route(plan, t.from, t.to, t.closed);
       check(
         typeof t.length === 'number' &&

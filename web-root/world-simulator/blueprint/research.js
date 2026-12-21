@@ -10,11 +10,49 @@ function recipe(id, title, question, seed, options = {}) {
     title,
     question,
     seed,
-    config: { ...defaults, government: 'Legacy', roads: 'Connected', wilderness: 'Legacy', ...options },
+    config: {
+      ...defaults,
+      service: 'Off',
+      government: 'Legacy',
+      roads: 'Connected',
+      wilderness: 'Legacy',
+      ...options,
+    },
   };
 }
 
 export const studies = [
+  recipe(
+    'transfer',
+    'Two changes before work',
+    'Follow Tess Hart. Inspect her three trains and save at 08:00 between the first and second rides.',
+    classic,
+    {
+      size: 'Custom',
+      states: 9,
+      roads: 'Mosaic',
+      wilderness: 'Living',
+      government: 'Mixed',
+      crime: 'Off',
+      service: 'Fallback',
+      motoring: 'No vehicles',
+    },
+  ),
+  recipe(
+    'railway',
+    'The morning train',
+    'Follow Leo Moss from home at 07:01. Watch the platform at 07:10, then check his arrival at work. Compare with passenger service Off.',
+    classic,
+    {
+      roads: 'Mosaic',
+      wilderness: 'Living',
+      government: 'Mixed',
+      crime: 'Off',
+      service: 'Fallback',
+      motoring: 'No vehicles',
+    },
+  ),
+
   ...[
     [
       'revolver',

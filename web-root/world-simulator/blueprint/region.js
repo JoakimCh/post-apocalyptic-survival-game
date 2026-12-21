@@ -4,8 +4,15 @@ import { frontier, layers } from './frontier.js';
 // Unwarped Mosaic cell coordinates. Keep the lab independent of game imports.
 import { cell, mosaic } from './mosaic.js';
 export const generationFor = (c) =>
-  c?.wilderness === 'Legacy' || (c?.roads && c.roads !== 'Mosaic') ? 6 : c?.government === 'Legacy' ? 7 : 8;
+  c?.wilderness === 'Legacy' || (c?.roads && c.roads !== 'Mosaic')
+    ? 6
+    : c?.government === 'Legacy'
+      ? 7
+      : c?.service === 'Off' || c?.rail === false
+        ? 8
+        : 9;
 export const defaults = {
+  service: 'Fallback',
   government: 'Mixed',
   arms: 'Standard',
   ownership: 'Mixed',
@@ -36,6 +43,7 @@ export const defaults = {
   industry: 'Mixed',
 };
 export const choices = {
+  service: ['Fallback', 'Prefer rail', 'Off'],
   government: ['Mixed', 'Sheriff', 'Council', 'Neighbors', 'Legacy'],
   arms: ['Standard', 'Last revolver', 'Plentiful', 'None'],
   ownership: ['Mixed', 'None', 'High'],
@@ -287,6 +295,9 @@ export function region(seed, input, generation = generationFor(input)) {
   // Keep terrain patches clear of traveled corridors. Bridges mark the actual crossings.
   const segments = roads.flatMap((r) => r.ends.map((id) => [r, towns.find((t) => t.id === id)]));
   const grid = config.roads === 'Mosaic' ? mosaic(seed, bounds, towns) : null;
+  if (generation === 9 && (!config.rail || config.service === 'Off' || config.government === 'Legacy'))
+    throw Error('Invalid rail service configuration');
+  if (generation < 9) delete config.service;
   if (generation < 8)
     for (const k of ['government', 'arms', 'ownership', 'enforcement', 'corruption', 'severity', 'crime'])
       delete config[k];

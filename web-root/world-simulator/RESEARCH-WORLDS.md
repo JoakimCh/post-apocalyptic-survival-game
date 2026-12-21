@@ -12,7 +12,7 @@ A research world starts with a question. Give it a name, a reproducible starting
 
 ## Catalog
 
-All twenty studies start at 07:00 on day one. Eight [public safety studies](#public-safety-studies) use generation 8. Of the twelve earlier studies, the first five use [Living wilderness](README.md#living-wilderness). The earlier seven preserve the generator and movement rules of their reference runs. For a week ending at midnight, enter **+7 d** and **00:00** from the opening save. Recreate the same recipe and change only the indicated setting to run a control.
+All 22 studies start at 07:00 on day one. Two [passenger studies](#passenger-studies) use generation 9. Eight [public safety studies](#public-safety-studies) use generation 8. Of the twelve earlier studies, the first five use [Living wilderness](README.md#living-wilderness). The earlier seven preserve the generator and movement rules of their reference runs. For a week ending at midnight, enter **+7 d** and **00:00** from the opening save. Recreate the same recipe and change only the indicated setting to run a control.
 
 | World and ID | Procedure | Expected observation in revision 1 |
 | --- | --- | --- |
@@ -32,6 +32,15 @@ All twenty studies start at 07:00 on day one. Eight [public safety studies](#pub
 Reuse **The food run** for [the last meal](README.md#race-for-the-last-meal). Fork at Dry Hill on day two at 04:21 and compare which customer pays.
 
 For [market witnesses](README.md#who-knows-what-happened), use the same world on day one at 11:10. Buy a meal and save with Amos Finch and Drew North present. Compare a partition, background noise and a seat farther from the counter.
+
+## Passenger studies
+
+Both [rail scenarios](README.md#passenger-trains) use seed 20261201, household vehicles disabled and local crime Off. Keep the rail layer visible.
+
+| World and ID | Procedure | Expected observation in revision 1 |
+| --- | --- | --- |
+| The morning train · `railway` | Find Leo Moss at 07:01. Check Wolf Valley at 07:05, R1 at 07:15 and his job at 07:21. Recreate with passenger service Off. | Leo boards at 07:10, leaves R1 at 07:19:44 and reaches work at 07:20:36. With service Off the distant shift is beyond his walking limit. |
+| Two changes before work · `transfer` | Find Tess Hart in this nine-state world. Save at 08:00. Compare normal arrival with cancelling her task between rides. | R8 leaves at 07:40, R4 at 08:40 and R6 at 09:10. She reaches the destination once at 09:20:30. Cancellation triggers a fresh decision there. |
 
 ## Public safety studies
 
