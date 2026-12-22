@@ -1,3 +1,4 @@
+import { rescue } from './factions.js';
 import { repairTime, reportTime } from './expedition.js';
 import { supplyGoals, powerBlock, finishSupply } from './supply.js';
 import { safetyGoals, settleSafety, confined, boycotted } from './society.js';
@@ -24,6 +25,7 @@ export const durations = {
   'Retrieve car': 120,
   'Drive home': 60,
   'Decline delivery': 60,
+  'First aid': 600,
   'Repair pump': repairTime,
   'Return report': reportTime,
   'Collect fuel': 180,
@@ -187,6 +189,11 @@ export function goals(w, id) {
   const add = (kind, to, score, reason) => options.push({ kind, to, score, reason });
   const saving = safetyGoals(w, id, add);
   if (confined(w, id)) return options;
+  if (w.supply?.camps && p.food) {
+    const event = rescue(w, id)?.log.at(-1);
+    if (event && w.time + 600 < event.contact + hour)
+      add('First aid', event.place, 188, 'Help ' + w.plan.records[event.person].name + ' after a raid');
+  }
   supplyGoals(w, id, add);
   const parked = w.supply && garage(w, id)?.location;
   const here = w.plan.records[p.location];

@@ -42,7 +42,7 @@ export function compare(a, b) {
 export const historyLimit = 100;
 
 // A* uses physical distance along traversable links. Containment never grants access.
-function metresBetween(a, b) {
+export function metresBetween(a, b) {
   return Math.hypot(b.x - a.x, b.y - a.y, (b.z ?? 0) - (a.z ?? 0));
 }
 const graphs = new WeakMap();

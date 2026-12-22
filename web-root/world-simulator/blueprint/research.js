@@ -25,6 +25,21 @@ function recipe(id, title, question, seed, options = {}) {
 
 export const studies = [
   recipe(
+    'pact',
+    'The price of passage',
+    'At 07:00 compare Trade pact and Embargo in Supply → Camps. Inspect Copper Basin at 08:30, 09:00, 09:20 and 10:00.',
+    classic,
+    {
+      ...defaults,
+      size: 'Custom',
+      states: 2,
+      crime: 'Off',
+      raiders: 'Many',
+      raiderStyle: 'Motor band',
+      relations: 'Trade pact',
+    },
+  ),
+  recipe(
     'fieldwork',
     'The silent pump',
     'At 07:00 open Supply → Production and trigger Pump failure. Follow Ivy Cross to the field and back. Repeat on seed 17 for a predator encounter.',

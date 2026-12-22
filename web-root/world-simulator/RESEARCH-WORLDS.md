@@ -12,7 +12,7 @@ A research world starts with a question. Give it a name, a reproducible starting
 
 ## Catalog
 
-All 33 studies start at 07:00 on day one. The [transport and energy studies](#transport-and-energy-studies) include five generation 11 depot experiments and six generation 10 controls. Two [passenger studies](#passenger-studies) use generation 9. Eight [public safety studies](#public-safety-studies) use generation 8. Of the twelve earlier studies, the first five use [Living wilderness](README.md#living-wilderness). The earlier seven preserve the generator and movement rules of their reference runs. For a week ending at midnight, enter **+7 d** and **00:00** from the opening save. Recreate the same recipe and change only the indicated setting to run a control.
+All 34 studies start at 07:00 on day one. One [faction study](#faction-studies) compares trade and raiding. The [transport and energy studies](#transport-and-energy-studies) include five generation 11 depot experiments and six generation 10 controls. Two [passenger studies](#passenger-studies) use generation 9. Eight [public safety studies](#public-safety-studies) use generation 8. Of the twelve earlier studies, the first five use [Living wilderness](README.md#living-wilderness). The earlier seven preserve the generator and movement rules of their reference runs. For a week ending at midnight, enter **+7 d** and **00:00** from the opening save. Recreate the same recipe and change only the indicated setting to run a control.
 
 | World and ID | Procedure | Expected observation in revision 1 |
 | --- | --- | --- |
@@ -32,6 +32,14 @@ All 33 studies start at 07:00 on day one. The [transport and energy studies](#tr
 Reuse **The food run** for [the last meal](README.md#race-for-the-last-meal). Fork at Dry Hill on day two at 04:21 and compare which customer pays.
 
 For [market witnesses](README.md#who-knows-what-happened), use the same world on day one at 11:10. Buy a meal and save with Amos Finch and Drew North present. Compare a partition, background noise and a seat farther from the counter.
+
+## Faction studies
+
+| World and ID | Procedure | Expected observation in revision 1 |
+| --- | --- | --- |
+| The price of passage · `pact` | Open **Supply → Camps** before 08:00. Keep the Copper Basin Vultures on Trade pact, then repeat from creation with Embargo for that camp. | At 08:30 follow the party. At 09:00 Lina Pike either sells two rations for four coins or loses the food and suffers an injury. Under embargo Mina Shaw can provide aid by 09:20. Cargo reaches camp at 10:00. |
+
+[Additional controls](README.md#camp-councils-and-raids) include a missed rescue, local voting and leadership change when road access fails.
 
 ## Transport and energy studies
 

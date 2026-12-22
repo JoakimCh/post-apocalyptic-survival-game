@@ -1,3 +1,4 @@
+import { campCard } from './factions.js';
 import { category } from './wilderness.js';
 import { route } from '../core/geography.js';
 
@@ -106,12 +107,18 @@ export function frontierPanel(view, target, link, metrics) {
     [inside ? 'From entrance' : site.source ? 'Supply route' : p?.partner ? 'Contact route' : 'Approach']:
       trip ? metres(trip.length) : 'No open route',
   });
+  const camp = view.supply?.camps?.[site.id];
+  if (camp) html += campCard(camp, (id) => link(records[id]));
   const works = Object.values(view.supply?.works ?? {}).find((w) => [w.id, w.field].includes(site.id));
   const tank = view.supply?.hubs[site.anchor];
   html +=
     '<p>' +
     site.reason +
-    (works || tank?.pump === site.id ? '. See Supply for live rates and deliveries.' : '. Blueprint only.') +
+    (camp
+      ? '. Set terms in Supply → Camps.'
+      : works || tank?.pump === site.id
+        ? '. See Supply for live rates and deliveries.'
+        : '. Blueprint only.') +
     '</p>';
   if (works)
     html += metrics({

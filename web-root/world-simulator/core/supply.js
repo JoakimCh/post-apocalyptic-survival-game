@@ -1,3 +1,4 @@
+import { openingCamps, policies, campEvent, campHour, rescue } from './factions.js';
 import { fieldEvent, fieldGoals, employer, activeJob, closeExpired, fee, predators } from './expedition.js';
 import { nextDraw, scheduleDraw, draw, relief, retry, canDraw } from './traction.js';
 import { dispatchRepair } from './repair.js';
@@ -72,6 +73,7 @@ export function openingSupply(plan) {
       Object.assign(t, { rail: 0, relief: 0, truck: null, automatic: true });
     for (const f of Object.values(works)) Object.assign(f, { transport: 0, ready: 0 });
   }
+  if (plan.area.config.relations) supply.camps = openingCamps(plan, hubs);
   advanceSupply(plan, supply, start);
   return supply;
 }
@@ -199,7 +201,9 @@ function requireThat(value) {
 }
 function apply(plan, s, e) {
   const { at, kind, id } = e;
-  if (
+  if (policies.includes(kind) || ['Council', 'Contact', 'Camp home', 'First aid'].includes(kind))
+    campEvent(plan, s, e);
+  else if (
     ['Pump failure', 'Take repair', 'Restore pump', 'Retreat', 'Report back', 'Worker lost'].includes(kind)
   ) {
     fieldEvent(plan, s, e);
@@ -419,7 +423,8 @@ export function validateSupply(plan, state, base, check, matches) {
       Object.keys(e).length ===
         (e.kind === 'Decline' || e.kind === 'Dispatch' || (['Breakdown', 'Shot'].includes(e.kind) && e.closed)
           ? 5
-          : e.kind === 'Retreat' ||
+          : ['Council', 'Contact'].includes(e.kind) ||
+              e.kind === 'Retreat' ||
               e.kind === 'Tanker' ||
               (e.kind === 'Draw' && e.delay) ||
               e.id === 'traveler' ||
@@ -453,6 +458,14 @@ export function validateSupply(plan, state, base, check, matches) {
     const last = holds.at(-1);
     if (last?.repair?.waiting) check(last.until > state.time);
   }
+  for(const c of Object.values(base.camps??{})){
+    // All parties can complete the round trip before the next daily vote.
+    check(c.log.length===Math.floor((state.time+16*hour)/day));
+    if(c.party){
+      check(c.party.home>state.time);
+      check((c.party.arrival<=state.time)===!!c.log.at(-1).contact);
+    }
+  }
   const pending = nextDraw(base);
   check(!pending || pending.at >= state.time);
   check(matches(base, s));
@@ -471,6 +484,7 @@ export function changeSupply(w, { kind, id }, automatic = false) {
           'Reopen',
           'Dispatch',
           'Recall',
+          ...policies,
           'Pump failure',
           'Shut down',
           'Restart',
@@ -555,6 +569,9 @@ export function declineDelivery(w, id) {
   apply(w.plan, w.supply, { kind: 'Decline', id, at: w.time, ...risk });
 }
 
+export function factions(w, interrupt, replan, record) {
+  campHour(w, (e) => apply(w.plan, w.supply, e), interrupt, replan, record);
+}
 export function callbacks(w, notify) {
   if (!w.supply?.traction) return;
   for (const t of Object.values(w.supply.hubs)) {
@@ -693,6 +710,17 @@ export function finishSupply(w, id, task) {
     t = w.supply.hubs[w.plan.records[id].town];
   if (!t) return;
   const o = offer(w.supply, t);
+  if (task.kind === 'First aid') {
+    const c = rescue(w, id),
+      e = c?.log.at(-1);
+    if (!e || p.location !== e.place || !p.food) return 'Rescue missed';
+    apply(w.plan, w.supply, { kind: 'First aid', at: w.time, id: c.id });
+    p.food--;
+    const patient = w.people[e.person];
+    patient.health = Math.min(100, patient.health + 10);
+    patient.hunger = Math.max(0, patient.hunger - 12);
+    return 'Gave a ration and first aid to ' + w.plan.records[e.person].name;
+  }
   if (task.kind === 'Repair pump' || task.kind === 'Return report') {
     const f = employer(w.plan, w.supply, id),
       j = f.job;

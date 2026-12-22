@@ -2,6 +2,7 @@ import { nextDraw, requestRelief } from './traction.js';
 import {
   openingSupply,
   callbacks,
+  factions,
   takeRepair,
   advanceSupply,
   changeSupply,
@@ -379,6 +380,7 @@ function civicHour(w) {
       if (list.at(-1)?.repair?.waiting) disrupt(w, { kind: 'Dispatch', id });
     }
   tick(w, position, interrupt);
+  factions(w, interrupt, replan, record);
   callbacks(w, (id, number) => {
     record(w, id, 'finish', w.people[id].location, 'Station callback · load ' + number);
     replan(w, id);

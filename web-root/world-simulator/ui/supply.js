@@ -1,3 +1,4 @@
+import { campCard } from './factions.js';
 import { employer, activeJob, fee, fieldStatus } from '../core/expedition.js';
 import { phase, workshop } from '../core/repair.js';
 import { reserveStock } from '../core/traction.js';
@@ -13,10 +14,30 @@ export function workNote(w, id) {
   const t = w.supply.hubs[w.plan.records[id].town];
   const o = w.supply.orders[t?.order];
   const balance = w.supply.accounts[id];
+  const encounters = Object.values(w.supply.camps ?? {})
+    .map((c) => {
+      const e = c.log.at(-1);
+      if (!e || (e.person !== id && e.helper !== id)) return '';
+      return (
+        '<p>' +
+        w.plan.records[c.id].name +
+        ' · ' +
+        (e.helper === id
+          ? e.aided
+            ? 'Gave first aid'
+            : 'Called to help'
+          : e.intent === 'Trade'
+            ? 'Sold ' + e.units + ' rations for ' + e.units * 2
+            : 'Lost ' + e.units + ' rations · ' + (e.aided ? 'Received first aid' : 'Injured')) +
+        '</p>'
+      );
+    })
+    .join('');
   const refusal = o?.refusals?.[id];
   const works = employer(w.plan, w.supply, id);
   const mission = activeJob(works) && works.job.worker === id ? works.job : null;
   return (
+    encounters +
     (mission
       ? `<p>Oil field · ${mission.failed ?? (mission.fixed ? 'Return to the station for ' + fee : 'Repair before ' + clock(mission.deadline) + ' · ' + fee + ' on return')}</p>`
       : '') +
@@ -30,7 +51,7 @@ export function workNote(w, id) {
     (o?.worker === id
       ? `<p>Load #${o.number} · ${o.units} fuel · ${stateOf(o, w.time)} · 4 on delivery</p>`
       : '') +
-    (balance ? `<p>Fuel purchases and contracts · net ${balance}</p>` : '')
+    (balance ? `<p>Trade and contracts · net ${balance}</p>` : '')
   );
 }
 export function supplyPanel(send, date, select) {
@@ -79,7 +100,11 @@ export function supplyPanel(send, date, select) {
     $('dispatchClock').textContent = date(w.time);
     const { cuts, held } = alerts(w);
     const stopped = Object.values(s.works).filter((f) => !f.online).length;
+    const camps = Object.values(s.camps ?? {});
     const summary = [
+      ...(camps.length
+        ? [['campControls', 'Camps', camps.filter((c) => c.party?.intent === 'Raid').length, 'raids']]
+        : []),
       ['trainControls', 'Trains', held, 'held'],
       ['stationControls', 'Stations', cuts, 'limited'],
       ['fieldControls', 'Fields', stopped, 'off'],
@@ -216,7 +241,11 @@ export function supplyPanel(send, date, select) {
  ${job}${responses(o)}${last}${responses(recent)}<small>Hourly price from ${clock(t.prices[0].at)}</small><div class="priceBars">${chart}</div></article>`;
       })
       .join('');
+    const politics = camps.length
+      ? `<h3 id="campControls" tabindex="-1">Camp councils</h3><p>Set terms before 08:00. Parties already on the road keep their orders.</p>${camps.map((c) => `<article data-camp="${c.id}">${link(c.id)}${campCard(c, link, button)}</article>`).join('')}`
+      : '';
     $('dispatchArea').innerHTML =
+      politics +
       `<h3 id="trainControls" tabindex="-1">Train controls</h3>${routes || '<p>No rail links. Local tankers serve their own towns.</p>'}<h3 id="stationControls" tabindex="-1">Fuel stations and delivery work</h3><p>Power is allocated hourly. The clinic comes first, then water and businesses. Pumps sell from 06:00 to 20:00 and reserve two units.</p>${s.traction ? '<p>Trains leave three units for town services and retry every 30 minutes. After four consecutive misses, automatic relief requests a road tanker. It brings up to eight units from the refinery, using fuel for the drive.</p>' : ''}${hubs}<h3 id="fieldControls" tabindex="-1">Production</h3>${works}${stats ? '<p>Last midnight · ' + stats.delivered + ' delivered to date · ' + stats.pumped + ' water pumped to date · ' + stats.outageHours + ' town-hours without power in the preceding day</p>' : ''}`;
     for (const b of dialog.querySelectorAll('[data-action],[data-delay]')) b.disabled = busy;
   }

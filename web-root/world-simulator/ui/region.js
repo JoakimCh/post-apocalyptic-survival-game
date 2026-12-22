@@ -1,3 +1,4 @@
+import { campMarkers } from './factions.js';
 import { crossings, gateWindow } from '../core/rail.js';
 import { board, trains } from './rail.js';
 import { terrain, wildLayer, wildPanel } from './wilderness.js';
@@ -111,6 +112,7 @@ const labels = {
   mineSize: 'Mine size',
   mineLife: 'Mine inhabitants',
   raiderStyle: 'Raider group',
+  relations: 'Camp relations',
 };
 export function creator(start, library) {
   const form = $('setup'),
@@ -121,7 +123,7 @@ export function creator(start, library) {
     ['Travel and energy', 'roads wilderness walking motoring service fuel energy traction crews'],
     [
       'Wildlife and frontier',
-      'wildlife pressure underground vaultLife mineSize mineLife raiders raiderStyle',
+      'wildlife pressure underground vaultLife mineSize mineLife raiders raiderStyle relations',
     ],
     ['Public safety', 'government arms ownership enforcement corruption severity crime'],
   ];
@@ -139,6 +141,7 @@ export function creator(start, library) {
     .join('');
   form.elements.service.closest('fieldset').querySelector('legend').after(form.querySelector('.rail'));
   const f = form.elements;
+  f.relations.value = 'Local vote';
   const study = $('study');
   for (const item of studies) study.add(new Option(item.title, item.id));
   function loadSettings(config) {
@@ -171,6 +174,7 @@ export function creator(start, library) {
     f.energy.disabled = f.service.disabled || config.service === 'Off' || config.fuel === 'Off';
     f.crews.disabled = f.energy.disabled || config.energy === 'Off';
     f.traction.disabled = f.crews.disabled;
+    f.relations.disabled = f.raiderStyle.disabled || f.traction.disabled || config.traction !== 'Depot';
     draft = region(f.seed.valueAsNumber, config);
     const { states, towns, population, bounds, roads } = draft;
     if (f.states.disabled) f.states.value = states.length;
@@ -355,7 +359,10 @@ export function drawRegion(view, focus, x, y, scale, w, h) {
     travelers += `<g id="travelerPin" transform="translate(${point.x} ${point.y}) scale(${1 / scale})" pointer-events="none"><path d="M0 0L-10 -13A12 12 0 1 1 10 -13Z" fill="#703673" stroke="white" stroke-width="2"/><text y="-15" fill="white" font-size="13" font-weight="bold" text-anchor="middle">T</text></g>`;
   }
   $('travelers').innerHTML =
-    trains(view, scale) + travelers + shipments(view, focus, scale, $('paths').checked);
+    trains(view, scale) +
+    travelers +
+    campMarkers(view, scale, focus, $('paths').checked) +
+    shipments(view, focus, scale, $('paths').checked);
   const captions = [];
   const occupied = [];
   function label(p, text, dy, fill = '#244b42') {

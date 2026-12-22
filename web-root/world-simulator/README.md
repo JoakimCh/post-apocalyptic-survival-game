@@ -25,6 +25,17 @@ These numbers are provisional lab settings.
 
 Field transport and local tankers use simplified transfers. Rail diversion between stations and pickups along a moving route remain open. The power model covers selected services and leaves established food market production rules in place.
 
+## Camp councils and raids
+
+Try **The price of passage**. At 07:00 open **Supply → Camps**. Inspect the Copper Basin Vultures and their rival in Wolf Valley. Compare **Trade pact** with **Embargo** on the same seed. Change terms before 08:00. An order already underway keeps its original terms.
+
+- At 08:00 the camp feeds the hungriest members first. Each named member votes based on their stance, hunger, cash, camp type and the rival's previous raid. **Local vote** uses the majority with a leader tie-break. A pact limits the party to purchases. An embargo sends a hungry party to raid. These are observer controls for the experiment. They do not simulate negotiation.
+- Two members take the open road to the nearest connected supply hub. The selected road and fuel for the round trip are committed at departure. Without fuel they can walk up to eight kilometres each way. Travel time rounds up to whole hours. Select the moving green **T** or red **R** to inspect the party. Camp range circles show territory. Parties can range beyond the circle.
+- At 09:00 in the reference run Lina Pike sells two rations for four coins. Under embargo she loses the rations, takes 15 damage and stops work for an hour. Mina Shaw leaves her task to help. At 09:20 check whether she arrived and spent a ration to restore 10 health. Interrupt Mina at 09:00 to prevent treatment. Each resident can participate in one contact per hour.
+- Cargo stays with the party until it gets home at 10:00. Successful crews gain influence. After two consecutive supply failures under one leader the most influential challenger takes over. Closing all roads at Wolf Valley's gate before the first council demonstrates succession on day three.
+
+The new-world form starts with **Local vote** in eligible Depot regions. Choose **Dormant** to keep the static camps. Older saves and earlier research recipes retain their original behavior. The first [faction model](core/factions.js) gives camp members individual votes, hunger, influence and party duties. They do not yet have full household schedules, water needs or combat decisions. Contacts sample available workers and resting residents within 250 metres of the station. Camp cash and fuel are finite. This experiment does not yet model replenishment, law enforcement against raiders or changing borders.
+
 ## Delivery refusals
 
 Open **Who takes the job?** At 08:00 in **Public safety**, stage a shooting in Wolf Valley. At 11:20 open **Supply** and find load #3. Select a resident to inspect the refusal. By 11:45 the receipt names a different worker. Repeat with seed 1 in Eagle Junction. At 12:30 a worker who initially refused has returned for the job.
@@ -183,7 +194,7 @@ These counts are from the default Classic configuration at seed `20261201`. Use 
 | Rail | 5 rail stations with platforms and 4 links | S12 passenger trains and transfers available in new Living regions. Generation 10 adds fuel consignments |
 | Mining | 3 staffed ore yards, 3 mines with headframes, shafts and workings, 5 caves with streams and dens | S17 extraction, exploration and expeditions |
 | Water and fuel | 7 water pump houses, 18 water stores, 2 oil fields with pumpjacks, 2 refineries and 5 fuel stations | S13 processing, delivery, sales and power networks |
-| Raiders and wilderness | 3 named raider camps with ranges, 5 wolf habitats, 31 burned houses and 25 wrecked pickups | S15 faction members and raids, S16 roaming packs |
+| Raiders and wilderness | 3 named raider camps with ranges, 5 wolf habitats, 31 burned houses and 25 wrecked pickups | [Camp councils](#camp-councils-and-raids), S16 roaming packs |
 | Underground communities | Vault 501 with a hatch, stairs, living quarters, infirmary, generator and purifier | S18 inhabitants and working utilities |
 | Daily life | 73 homes, 8 crop fields, 18 diners, 18 clinics, 7 trading posts and 4 repair shops | Broader markets, staffed counters and competing guests |
 
@@ -210,7 +221,7 @@ Choose **Frontier survey**, or try seed **1**, **Custom** with **12** states, **
 
 To compare the same sites across worlds, hold the seed and placement settings fixed. Override **Vault society**, **Mine size**, **Mine inhabitants** or **Raider group**. Each override applies to all relevant sites. Mine inhabitants apply separately to each level. Use **Empty** to clear every gallery at creation. The setting for wildlife ranges affects surface habitats only.
 
-The [variation generator](blueprint/variants.js) produces starting populations for the blueprint. Counts for vaults, raiders and monsters are separate from the active settlement residents. Surface contact describes intended activity. Sealed vaults have no outside teams or partners, but the lab still lets you inspect their physical entrances and rooms. Travel by those teams, active trade, toll collection and creature behavior remain future work.
+The [variation generator](blueprint/variants.js) produces starting populations for the blueprint. Counts for vaults, raiders and monsters are separate from the active settlement residents. Surface contact describes intended activity. Sealed vaults have no outside teams or partners, but the lab still lets you inspect their physical entrances and rooms. Travel by vault teams, vault trade, toll collection and underground creature behavior remain future work. [Camp councils](#camp-councils-and-raids) can send raider parties to settlements in Depot worlds.
 
 ## Inspect a decision
 

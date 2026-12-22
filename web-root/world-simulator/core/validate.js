@@ -83,6 +83,7 @@ export function validateState(seed, s, matches, config, generation) {
     );
     check(
       [
+        'trade',
         'depart',
         'arrive',
         'begin',
@@ -312,6 +313,19 @@ export function validateState(seed, s, matches, config, generation) {
       if (a.kind === 'Repair pump') check(!f.job.fixed && a.to === f.field);
       else check((f.job.fixed || f.job.failed) && a.to === plan.records[f.town].station);
     }
+    if (a.kind === 'First aid')
+      check(
+        Object.values(s.supply.camps).some((c) =>
+          c.log.some(
+            (e) =>
+              e.helper === id &&
+              e.place === a.to &&
+              !e.aided &&
+              a.start >= e.contact &&
+              a.start < e.contact + 3600,
+          ),
+        ),
+      );
     if (a.kind === 'Fill tank')
       check(s.supply?.cans[id] && [r.home + '/door/front', s.supply.hubs[r.town]?.pump].includes(a.to));
     if (['Collect fuel', 'Deliver fuel', 'Refuel'].includes(a.kind)) {

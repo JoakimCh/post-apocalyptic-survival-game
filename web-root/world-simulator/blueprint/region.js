@@ -18,6 +18,7 @@ export const generationFor = (c) =>
 export const defaults = {
   traction: 'Depot',
   energy: 'Regional',
+  relations: 'Dormant',
   crews: 'Solo',
   service: 'Fallback',
   government: 'Mixed',
@@ -52,6 +53,7 @@ export const defaults = {
 export const choices = {
   traction: ['Depot', 'Independent'],
   energy: ['Regional', 'Low reserves', 'Off'],
+  relations: ['Dormant', 'Local vote', 'Trade pact', 'Embargo'],
   crews: ['Solo', 'Paired', 'Staggered'],
   service: ['Fallback', 'Prefer rail', 'Off'],
   government: ['Mixed', 'Sheriff', 'Council', 'Neighbors', 'Legacy'],
@@ -305,6 +307,7 @@ export function region(seed, input, generation = generationFor(input)) {
   // Keep terrain patches clear of traveled corridors. Bridges mark the actual crossings.
   const segments = roads.flatMap((r) => r.ends.map((id) => [r, towns.find((t) => t.id === id)]));
   const grid = config.roads === 'Mosaic' ? mosaic(seed, bounds, towns) : null;
+  if (generation < 11 || config.relations === 'Dormant' || config.raiders === 'Off') delete config.relations;
   if (generation < 11) delete config.traction;
   else if (config.traction !== 'Depot') throw Error('Depot fuel required');
   if (generation < 10) {
