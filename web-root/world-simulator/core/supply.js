@@ -230,13 +230,20 @@ function apply(plan, s, e) {
       const service = train({ plan, supply: s, time: at, people: {} }, line);
       requireThat(!service.exhausted && !(kind === 'Cancel' && service.moving));
       // Older format-15 journals contain timed breakdowns without an access snapshot.
-      if (retry || (kind === 'Breakdown' && e.closed)) {
+      if (retry || (['Breakdown', 'Shot'].includes(kind) && e.closed)) {
         requireThat(
           Array.isArray(e.closed) &&
             new Set(e.closed).size === e.closed.length &&
             e.closed.every((key) => plan.area.roads.some((r) => r.id === key)),
         );
-        const repair = dispatchRepair(plan, line, list, service, at, e.closed);
+        const component = retry
+          ? last.repair.component
+          : kind === 'Shot'
+            ? service.moving
+              ? 'Cooling system'
+              : 'Brake line'
+            : undefined;
+        const repair = dispatchRepair(plan, line, list, service, at, e.closed, component);
         // A blocked line publishes a provisional delay, renewed before it can expire.
         const until = repair.done ?? at + day;
         if (retry) Object.assign(last, { repair, until });
@@ -375,7 +382,7 @@ export function validateSupply(plan, state, base, check, matches) {
   for (const e of s.journal) {
     check(
       Object.keys(e).length ===
-        (e.kind === 'Dispatch' || (e.kind === 'Breakdown' && e.closed)
+        (e.kind === 'Dispatch' || (['Breakdown', 'Shot'].includes(e.kind) && e.closed)
           ? 5
           : e.kind === 'Tanker' ||
               (e.kind === 'Draw' && e.delay) ||
@@ -449,7 +456,9 @@ export function changeSupply(w, { kind, id }, automatic = false) {
     at: w.time,
     kind,
     id,
-    ...(kind === 'Tanker' || kind === 'Breakdown' || kind === 'Dispatch' ? { closed: [...w.closed] } : {}),
+    ...(kind === 'Tanker' || kind === 'Breakdown' || (kind === 'Shot' && s.traction) || kind === 'Dispatch'
+      ? { closed: [...w.closed] }
+      : {}),
   });
   const counts = new Map(),
     updates = [];

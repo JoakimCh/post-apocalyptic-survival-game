@@ -1,8 +1,8 @@
 import { nextDraw, requestRelief } from './traction.js';
 import { openingSupply, advanceSupply, changeSupply, claim, withdraw } from './supply.js';
-import { railDistance, roadDistance } from './rail.js';
+import { platformReview, waitingAt, roadDelay, railDistance, roadDistance } from './rail.js';
 import { openingWild, settleWild } from './ecology.js';
-import { drive, mobility, park, pooled } from './mobility.js';
+import { drive, mobility, park, pooled, sharedRide } from './mobility.js';
 import { validConditions, finishCare } from './incident.js';
 import { settleTraveler } from './traveler.js';
 import { openingMarkets, settleMarkets } from './market.js';
@@ -20,7 +20,7 @@ import {
   sharedTasks,
   windowSeconds,
 } from './family.js';
-import { blueprint, day, start, pace, compare, historyLimit, path } from './geography.js';
+import { blueprint, day, start, pace, compare, historyLimit, path, route } from './geography.js';
 import { foundingResidents } from './residents.js';
 import { openingSociety, stow, tick, incident, confined } from './society.js';
 import { prepare, choose, durations, needs, settle, slotFor, unavailable } from './activities.js';
@@ -282,14 +282,63 @@ export function stage(w, action) {
 export function disrupt(w, action) {
   reviseTrains(w, action, changeSupply(w, action));
 }
+function scheduleArrival(w, id) {
+  const p = w.people[id];
+  const review = p.activity.kind === 'Interrupted' ? undefined : platformReview(w.supply, p.trip, w.time);
+  schedule(w, id, review ?? p.trip.eta, review ? 'platform' : 'arrive');
+}
+function leavePlatform(w, id) {
+  const p = w.people[id],
+    t = p.trip;
+  if (!w.supply?.traction || p.activity.kind === 'Interrupted' || confined(w, id)) return;
+  const from = waitingAt(t, w.time);
+  if (!from) return;
+  const leg = t.rail.legs.find((l) => l.depart > w.time);
+  const hold = w.supply.holds[leg.line].at(-1);
+  if (!hold || hold.until <= w.time) return;
+  const road = route(w.plan, from, t.to, w.closed);
+  if (!road?.length) return;
+  const lift = sharedRide(w, id, from, t.to);
+  const mode = lift ?? mobility(w, id, road, from);
+  if (mode.blocked) return;
+  const gates = mode.owner
+    ? {
+        ...roadDelay(w.plan, road, mode.speed, w.time, w.supply.holds),
+        at: w.time,
+        cursor: w.supply.journal.length,
+      }
+    : undefined;
+  const eta = lift?.eta ?? w.time + Math.ceil(road.length / mode.speed) + (gates?.delay ?? 0);
+  if (eta >= t.eta) return;
+  sync(w, p);
+  drive(w, id, mode, road.length);
+  p.trip = {
+    from,
+    to: t.to,
+    start: w.time,
+    eta,
+    length: road.length,
+    nodes: road.nodes,
+    closed: [...w.closed],
+    speed: lift ? road.length / (eta - w.time) : mode.speed,
+    ...(lift ? { ride: lift.ride } : {}),
+    ...(mode.owner ? { vehicle: mode.owner, gates } : {}),
+  };
+  p.activity.start = w.time;
+  p.activity.reason =
+    leg.line + ' · ' + hold.kind + ' · left platform · saves ' + Math.ceil((t.eta - eta) / 60) + ' min';
+  record(w, id, 'depart', t.to, p.activity.reason);
+  return true;
+}
 function reviseTrains(w, action, updates) {
   for (const { person, trip } of updates) {
     const p = w.people[person];
     if (JSON.stringify(p.trip.rail) === JSON.stringify(trip.rail)) continue;
     Object.assign(p.trip, trip);
     w.queue = w.queue.filter((e) => e.subject !== person);
-    schedule(w, person, trip.eta, 'arrive');
-    record(w, person, 'depart', p.trip.to, action.kind + ' · revised rail arrival');
+    if (!leavePlatform(w, person))
+      record(w, person, 'depart', p.trip.to, action.kind + ' · revised rail arrival');
+    scheduleArrival(w, person);
   }
 }
 function civicHour(w) {
@@ -337,6 +386,11 @@ export function step(w) {
   settleTraveler(w.traveler, at);
   w.time = at;
   if (w.supply?.traction) advanceSupply(w.plan, w.supply, at);
+  if (type === 'platform') {
+    leavePlatform(w, id);
+    scheduleArrival(w, id);
+    return;
+  }
   sync(w, p);
   if (type === 'plan') {
     stow(w, id);
@@ -379,7 +433,7 @@ export function step(w) {
     };
     if (w.plan.area) p.trip.closed = [...w.closed];
     p.location = null;
-    schedule(w, id, eta, 'arrive');
+    scheduleArrival(w, id);
     record(
       w,
       id,

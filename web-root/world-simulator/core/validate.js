@@ -1,5 +1,5 @@
 import { validateSupply, calendarAt } from './supply.js';
-import { itinerary, reserve, roadDelay } from './rail.js';
+import { itinerary, reserve, roadDelay, platformReview } from './rail.js';
 import { validConditions } from './incident.js';
 import { verifyTraveler } from './traveler.js';
 import { totals } from './market.js';
@@ -269,6 +269,17 @@ export function validateState(seed, s, matches, config, generation) {
       Care: plan.records[p.siblings[0]]?.home + '/door/front',
       Visit: plan.records[p.siblings[0]]?.home + '/door/front',
     }[a.kind];
+    if (a.kind === 'Retrieve car') {
+      const town = plan.records[a.to].town;
+      check(
+        s.supply?.traction &&
+          town !== r.town &&
+          plan.records[town]?.station === a.to &&
+          s.wild.cars[r.parent],
+      );
+    }
+    if (a.kind === 'Drive home')
+      check(s.supply?.traction && a.to === r.home + '/door/front' && (!t || t.vehicle === r.parent));
     if (a.kind === 'Fill tank')
       check(s.supply?.cans[id] && [r.home + '/door/front', s.supply.hubs[r.town]?.pump].includes(a.to));
     if (['Collect fuel', 'Deliver fuel', 'Refuel'].includes(a.kind)) {
@@ -304,7 +315,11 @@ export function validateState(seed, s, matches, config, generation) {
         check(
           journey && matches({ ...journey, from: t.from, to: t.to, start: t.start, closed: t.closed }, t),
         );
-        check(reserve(counts, t.rail) && event.type === 'arrive' && event.at === t.eta);
+        check(reserve(counts, t.rail));
+        if (event.type === 'platform')
+          check(a.kind !== 'Interrupted' && event.at === platformReview(s.supply, t, time - 1));
+        // Older format-16 tickets go directly to arrival even during a hold.
+        else check(event.type === 'arrive' && event.at === t.eta);
         continue;
       }
       const journey = route(plan, t.from, t.to, t.closed);

@@ -81,11 +81,20 @@ export function supplyPanel(send, date, select) {
       .map((l) => {
         const t = train(w, l);
         const holds = s.holds[l.id];
+        const transfers = Object.keys(w.people).filter((id) => {
+          const p = w.people[id];
+          return (
+            p.trip &&
+            p.activity.reason.startsWith(l.id + ' · ') &&
+            p.activity.reason.includes('left platform')
+          );
+        });
         const last = holds.findLast((h) => h.repair)?.repair;
         const depot = workshop(holds, w.time);
         const parts = depot.kits.filter((at) => at <= w.time).length;
         const crew = last
           ? `<div class="workOrder"><strong>Mechanic ${l.id} · ${phase(last, w.time)}</strong>
+        ${last.component ? '<p>' + last.component + ' · ' + (!last.waiting && last.done <= w.time ? 'repaired' : 'damaged') + '</p>' : ''}
         <p>${r[r[last.base].town].name} workshop · ${parts}/2 kits ready<br>Access · ${link(last.access)}</p>
         ${
           last.waiting
@@ -117,7 +126,7 @@ export function supplyPanel(send, date, select) {
                 ? button('Reopen', l.id, 'Clear now')
                 : button('Block', l.id, 'Block 4h') +
                   button('Breakdown', l.id, 'Breakdown') +
-                  button('Shot', l.id, 'Shot 1h') +
+                  button('Shot', l.id, tank ? 'Shot damage' : 'Shot 1h') +
                   (t.moving ? '' : button('Cancel', l.id, 'Cancel cycle'));
         const cargo = s.orders.filter(
           (o) =>
@@ -129,6 +138,7 @@ export function supplyPanel(send, date, select) {
  <p>${t.exhausted ? 'Out of service' : t.hold?.repair?.waiting ? 'Awaiting repair' : t.hold?.kind === 'No fuel' ? 'Fuel shortage · retry ' + date(t.hold.until) : t.hold ? t.hold.kind + ' until ' + date(t.hold.until) : t.moving ? 'Arrives ' + date(t.arrive) : 'Departs ' + date(t.depart)}<br>${t.passengers.length} passengers · ${cargo.reduce((n, o) => n + o.units, 0)}/48 fuel cargo · ${t.condition}% condition</p>
  ${tank ? `<p>Fuel per run · ${l.cost} units · ${tank.paid * l.cost} allocated to date<br>${tank.missed} missed departures · ${allocation}</p>` : ''}
  ${cargo.length ? '<p>' + cargo.map((o) => '#' + o.number + ' → ' + r[o.town].name + ' · ' + o.units + ' units').join('<br>') + '</p>' : ''}
+ ${transfers.length ? `<p>Left the platform · ${transfers.map(link).join(', ')}</p>` : ''}
  ${crew}<div class="actions">${t.exhausted ? '' : controls}</div></article>`;
       })
       .join('');

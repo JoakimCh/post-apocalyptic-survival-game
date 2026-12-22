@@ -166,6 +166,18 @@ export function awaitingRepair(w, legs) {
   return legs?.some((leg) => leg.arrive > w.time && w.supply?.holds[leg.line].at(-1)?.repair?.waiting);
 }
 
+// Review a disruption only at an actual boarding platform. Never move
+// a passenger off a train between stations or skip the approach walk.
+export function platformReview(supply, trip, after) {
+  if (!supply?.traction || !trip?.rail) return;
+  let at = trip.rail.platform;
+  for (const leg of trip.rail.legs) {
+    const hold = supply.holds[leg.line].at(-1);
+    if (at > after && at < leg.depart && hold?.at <= at && hold.until > at) return at;
+    at = leg.arrive;
+  }
+}
+
 export function waitingAt(t, at) {
   if (!t?.rail || at < t.rail.platform) return null;
   for (const leg of t.rail.legs) {

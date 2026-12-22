@@ -33,6 +33,7 @@ export function board(w, station) {
     entries
       .map((l) => {
         const t = train(w, l);
+        const damage = t.hold?.repair?.component;
         const freight = w.supply?.orders
           .filter(
             (o) =>
@@ -45,7 +46,7 @@ export function board(w, station) {
           .map((id) => `<button data-id="${id}">${records[id].name}</button>`)
           .join(' ');
         return `<section class="ticket"><b>${l.id} · ${stop(w, t.from)} → ${stop(w, t.to)}</b>
- <p>${t.exhausted ? 'Out of service' : t.hold?.repair?.waiting ? 'Awaiting repair' : t.hold?.kind === 'No fuel' ? 'Waiting for fuel' : t.moving ? 'Arrives ' + stamp(t.arrive) : 'Departs ' + stamp(t.depart)}<br>${t.passengers.length}/${l.seats} ${t.moving ? 'aboard' : 'reserved'} · ${w.supply?.traction ? 'fuel per run ' + l.cost : 'fuel ' + t.fuel} · condition ${t.condition}%${freight ? ' · ' + freight + ' fuel cargo' : ''}${t.hold?.repair?.waiting ? '<br>' + t.hold.repair.waiting + ' · see Supply' : t.hold ? '<br>' + t.hold.kind + ' until ' + stamp(t.hold.until) : ''}</p>${riders}</section>`;
+ <p>${t.exhausted ? 'Out of service' : t.hold?.repair?.waiting ? 'Awaiting repair' : t.hold?.kind === 'No fuel' ? 'Waiting for fuel' : t.moving ? 'Arrives ' + stamp(t.arrive) : 'Departs ' + stamp(t.depart)}<br>${t.passengers.length}/${l.seats} ${t.moving ? 'aboard' : 'reserved'} · ${w.supply?.traction ? 'fuel per run ' + l.cost : 'fuel ' + t.fuel} · condition ${t.condition}%${freight ? ' · ' + freight + ' fuel cargo' : ''}${damage ? '<br>' + damage + ' damaged' : ''}${t.hold?.repair?.waiting ? '<br>' + t.hold.repair.waiting + ' · see Supply' : t.hold ? '<br>' + t.hold.kind + ' until ' + stamp(t.hold.until) : ''}</p>${riders}</section>`;
       })
       .join('')
   );

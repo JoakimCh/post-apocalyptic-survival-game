@@ -10,6 +10,8 @@ import { day, pace, route } from './geography.js';
 const hour = 3600;
 const clamp = (n) => Math.max(0, Math.min(100, n));
 export const durations = {
+  'Retrieve car': 120,
+  'Drive home': 60,
   'Collect fuel': 180,
   'Deliver fuel': 180,
   Refuel: 120,
@@ -111,6 +113,31 @@ export function slotFor(kind, to) {
   return ['Shift', 'Sleep', 'Dine', 'Eat', 'Refill', 'Care', 'Visit'].includes(kind) ? to : null;
 }
 
+function recoveryGoals(w, id, parked, now, add) {
+  const records = w.plan.records,
+    resident = records[id],
+    station = records[parked].station;
+  if (!station || parked === resident.town) return;
+  const collecting = w.people[id].location === station;
+  if (!collecting) {
+    if (now < 16 * hour || now >= 20 * hour) return;
+    // A member already traveling or still away may need the car. This also
+    // stops another member from leaving on a duplicate collection trip.
+    for (const other of Object.keys(w.people)) {
+      if (
+        records[other].parent === resident.parent &&
+        records[w.people[other].location]?.town !== resident.town
+      )
+        return;
+    }
+  }
+  const door = resident.home + '/door/front';
+  const back = route(w.plan, station, door, w.closed);
+  if (!back || !mobility(w, id, back, station).owner) return;
+  if (collecting) add('Drive home', door, 115, 'Bring the household vehicle home');
+  else add('Retrieve car', station, 72, 'Collect the household vehicle in ' + records[parked].name);
+}
+
 // Goals are reconsidered after each task. A founding request is a commitment until met.
 export function goals(w, id) {
   const p = w.people[id],
@@ -126,6 +153,7 @@ export function goals(w, id) {
   const here = w.plan.records[p.location];
   if (here.cell && parked && here.gate === parked)
     add('Return to car', parked, 155, 'Walk back to the parked vehicle');
+  if (w.supply?.traction && parked) recoveryGoals(w, id, parked, now, add);
   const request = p.memories[0];
   const sibling = p.siblings[0];
   const other = w.people[sibling];
@@ -237,15 +265,21 @@ export function choose(w, id, commitment) {
   const walks = new Map();
   const rows = options.map((option) => {
     const { kind, to, score = 200, reason } = option;
-    if (!walks.has(to)) {
+    // Retrieval must use the vehicle even when rail is preferred for other goals.
+    const key = kind === 'Drive home' ? option : to;
+    if (!walks.has(key)) {
       const road = route(w.plan, w.people[id].location, to, w.closed);
       const lift = road && sharedRide(w, id, w.people[id].location, to);
       walks.set(
-        to,
-        lift ? { ...road, ...lift, speed: road.length / (lift.eta - w.time) } : journeyFor(w, id, to, road),
+        key,
+        kind === 'Drive home'
+          ? road
+          : lift
+            ? { ...road, ...lift, speed: road.length / (lift.eta - w.time) }
+            : journeyFor(w, id, to, road),
       );
     }
-    const walk = walks.get(to);
+    const walk = walks.get(key);
     const mode = walk?.rail || walk?.ride ? walk : mobility(w, id, walk);
     if (w.supply && mode.owner && !walk.gates) {
       const delay = roadDelay(w.plan, walk, mode.speed, w.time, w.supply.holds);
@@ -275,7 +309,7 @@ export function choose(w, id, commitment) {
   }
   const option = options[decide(w, id, rows)];
   const rejected = rows.filter((r) => r.blocked).map((r) => r.kind + ' · ' + r.blocked);
-  return { option, walk: walks.get(option.to), rejected };
+  return { option, walk: walks.get(option) ?? walks.get(option.to), rejected };
 }
 
 // Recheck the transaction at completion, including the other participant's presence.

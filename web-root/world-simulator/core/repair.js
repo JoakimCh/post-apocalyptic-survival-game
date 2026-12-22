@@ -14,13 +14,13 @@ export function workshop(holds, time) {
   return { available, kits };
 }
 
-export function dispatchRepair(plan, line, holds, point, time, closed) {
+export function dispatchRepair(plan, line, holds, point, time, closed, component) {
   const distance = (r) => Math.hypot(point.x - r.x, point.y - r.y);
   const access = plan.area.roads.reduce((a, b) => (distance(a) <= distance(b) ? a : b));
   const base = line.ends[0];
   const { available, kits } = workshop(holds, time);
   const kit = kits.findIndex((at) => at <= time);
-  const job = { base, access: access.id, x: point.x, y: point.y };
+  const job = { base, access: access.id, x: point.x, y: point.y, ...(component ? { component } : {}) };
   if (available > time) return { ...job, waiting: 'Mechanic returning' };
   if (kit < 0) return { ...job, waiting: 'Kits in workshop' };
   // The designated track access is fixed. Other road closures allow detours.
@@ -29,7 +29,8 @@ export function dispatchRepair(plan, line, holds, point, time, closed) {
   const drive = Math.ceil(path.length / 12);
   const walk = Math.ceil(distance(access) / pace);
   const arrive = time + drive + walk;
-  const done = arrive + 1200;
+  // A damaged cooling system also needs a pressure test before departure.
+  const done = arrive + (component === 'Cooling system' ? 2100 : component === 'Brake line' ? 1500 : 1200);
   return {
     ...job,
     kit,

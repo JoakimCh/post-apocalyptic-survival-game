@@ -48,12 +48,11 @@ export function sharedRide(w, id, from, to) {
 export const pooled = (w, id) =>
   !!w.people[id].trip?.ride ||
   (!!w.people[id].trip?.vehicle && Object.values(w.people).some((p) => p.trip?.ride === id));
-export function mobility(w, id, path) {
+export function mobility(w, id, path, from = w.people[id].location) {
   const foot = { speed: pace };
   if (!w.wild || !path) return foot;
-  const p = w.people[id],
-    r = w.plan.records;
-  const a = r[p.location],
+  const r = w.plan.records;
+  const a = r[from],
     b = r[path.nodes.at(-1)];
   const settings = w.plan.area.config;
   const walkLimit = { Local: 2000, Standard: 5000, Long: 8000 }[settings.walking];

@@ -25,6 +25,13 @@ function recipe(id, title, question, seed, options = {}) {
 
 export const studies = [
   recipe(
+    'diversion',
+    'Leave the platform',
+    'At 07:05 apply Shot damage to R1 in Supply. Follow Leo Moss and Jack Hall. Compare a hit at 07:15 when Leo is aboard.',
+    classic,
+    { ...defaults, size: 'Custom', states: 2, service: 'Prefer rail', crime: 'Off' },
+  ),
+  recipe(
     'depot',
     'The last departure',
     'Return Dry Hill’s load at 07:00. Save at 08:00. Compare 10:00 with and without sending a road tanker to Dry Hill from Supply.',

@@ -30,7 +30,7 @@ export function blueprint(seed) {
 }
 
 // At a shared instant complete journeys before starting new ones.
-const phase = { arrive: 0, finish: 1, depart: 2, plan: 2 };
+const phase = { platform: 0, arrive: 0, finish: 1, depart: 2, plan: 2 };
 export function compare(a, b) {
   return (
     a.at - b.at ||
