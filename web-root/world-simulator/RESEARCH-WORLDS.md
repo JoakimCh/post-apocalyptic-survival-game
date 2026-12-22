@@ -12,7 +12,7 @@ A research world starts with a question. Give it a name, a reproducible starting
 
 ## Catalog
 
-All 30 studies start at 07:00 on day one. The [transport and energy studies](#transport-and-energy-studies) include two generation 11 depot experiments and six generation 10 controls. Two [passenger studies](#passenger-studies) use generation 9. Eight [public safety studies](#public-safety-studies) use generation 8. Of the twelve earlier studies, the first five use [Living wilderness](README.md#living-wilderness). The earlier seven preserve the generator and movement rules of their reference runs. For a week ending at midnight, enter **+7 d** and **00:00** from the opening save. Recreate the same recipe and change only the indicated setting to run a control.
+All 31 studies start at 07:00 on day one. The [transport and energy studies](#transport-and-energy-studies) include three generation 11 depot experiments and six generation 10 controls. Two [passenger studies](#passenger-studies) use generation 9. Eight [public safety studies](#public-safety-studies) use generation 8. Of the twelve earlier studies, the first five use [Living wilderness](README.md#living-wilderness). The earlier seven preserve the generator and movement rules of their reference runs. For a week ending at midnight, enter **+7 d** and **00:00** from the opening save. Recreate the same recipe and change only the indicated setting to run a control.
 
 | World and ID | Procedure | Expected observation in revision 1 |
 | --- | --- | --- |
@@ -39,6 +39,7 @@ Use [Supply](README.md#fuel-and-freight) for line controls, service levels and r
 
 | World and ID | Procedure | Expected observation in revision 1 |
 | --- | --- | --- |
+| Five minutes at the door · `pickup` | Inspect Cole Ford at 07:02 and Leo Moss at 07:04:30. Repeat with either interrupted at 07:02. | Both walk to the door and share one car at 07:05. The interrupted worker misses the pickup and waits for R1 at 08:06. |
 | Leave the platform · `diversion` | At 07:05 choose **Supply → R1 → Shot damage**. Repeat at 07:15 or with **No vehicles**. | At 07:05 Leo Moss and Jack Hall drive instead. Follow Leo at 16:15 on the train to collect his car and 17:00 driving home. At 07:15 the cooling system fails with Leo aboard. Only Jack can leave. Without cars both wait. |
 | The last departure · `depot` | At 07:00 return load #2 at Dry Hill. Save at 08:00. Compare **Send road tanker**, no intervention and **Pause relief**. | The first train leaves Wolf Valley at 08:10 after two failed checks. The early tanker brings eight units, enabling the 08:40 return and full power at 10:00. Without intervention Dry Hill blacks out at 10:00, then automatic relief restores full power by 11:30. With relief paused the return passenger is still waiting then. |
 | One car, two shifts · `carpool` | Select Leo Moss and Cole Ford in Wolf Valley at 07:05. Interrupt the driver and reopen mid-trip. Compare with Solo staffing. | The pair share one car. Both reach work with one fuel charge. |

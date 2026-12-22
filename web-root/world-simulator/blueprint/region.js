@@ -52,7 +52,7 @@ export const defaults = {
 export const choices = {
   traction: ['Depot', 'Independent'],
   energy: ['Regional', 'Low reserves', 'Off'],
-  crews: ['Solo', 'Paired'],
+  crews: ['Solo', 'Paired', 'Staggered'],
   service: ['Fallback', 'Prefer rail', 'Off'],
   government: ['Mixed', 'Sheriff', 'Council', 'Neighbors', 'Legacy'],
   arms: ['Standard', 'Last revolver', 'Plentiful', 'None'],

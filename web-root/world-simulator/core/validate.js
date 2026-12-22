@@ -15,7 +15,7 @@ import {
 } from './family.js';
 import { createWorld, compare, historyLimit, route, pace, day, start } from './world.js';
 import { validateSociety } from './validate-society.js';
-import { durations, slotFor } from './activities.js';
+import { durations, slotFor, pickupTimes, taskDuration } from './activities.js';
 
 function check(ok) {
   if (!ok) throw Error('Save does not match the community state.');
@@ -204,14 +204,23 @@ export function validateState(seed, s, matches, config, generation) {
       t = p.trip;
     if (!t) check(t === null && route(plan, p.location, p.location));
     if (!a) {
-      check(a === null && !t && event.type === 'plan' && event.at === time);
+      check(
+        a === null &&
+          !t &&
+          (event.type === 'plan' ||
+            (event.type === 'board' &&
+              plan.records[id].pickupDriver &&
+              time % day === pickupTimes['Meet driver'] &&
+              p.location === plan.records[id].home + '/door/front')) &&
+          event.at === time,
+      );
       continue;
     }
     if (a.kind === 'Walk') check(t);
     const duration =
       a.kind === 'Meet' && !t
         ? Math.min(durations.Meet, latest(s, id).at + windowSeconds - a.start)
-        : durations[a.kind];
+        : taskDuration(a.kind, a.start);
     check(
       typeof a.kind === 'string' &&
         typeof a.to === 'string' &&
@@ -230,6 +239,20 @@ export function validateState(seed, s, matches, config, generation) {
     ]);
     if (a.kind === 'Park for hike')
       check(s.supply && t?.vehicle && s.wild.stock[a.trail] && plan.records[a.trail].gate === a.to);
+    if (Object.hasOwn(pickupTimes, a.kind)) {
+      const resident = plan.records[id];
+      check(
+        duration > 0 &&
+          a.start % day >= start &&
+          (a.kind === 'Hold seat' ? resident.pickupPassenger : resident.pickupDriver),
+      );
+      if (a.kind === 'Get ready') check(!t && a.to.split('/')[0] === resident.home);
+      else
+        check(
+          a.to === resident.home + '/door/front' &&
+            (!t || (t.from.split('/')[0] === resident.home && t.eta < a.start + duration)),
+        );
+    }
     if (a.kind === 'Return to car')
       check(s.supply && plan.records[a.to].kind === 'crossing' && (!t || plan.records[t.from].gate === a.to));
     if (a.kind === 'Interrupted') check(p.lastInterruption?.to === a.to);

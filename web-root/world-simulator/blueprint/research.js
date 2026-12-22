@@ -25,6 +25,13 @@ function recipe(id, title, question, seed, options = {}) {
 
 export const studies = [
   recipe(
+    'pickup',
+    'Five minutes at the door',
+    'Follow Cole Ford and Leo Moss at 07:02. Compare 07:06 with and without interrupting Leo. Check his next connection at 08:06.',
+    classic,
+    { ...defaults, size: 'Custom', states: 2, crews: 'Staggered', crime: 'Off' },
+  ),
+  recipe(
     'diversion',
     'Leave the platform',
     'At 07:05 apply Shot damage to R1 in Supply. Follow Leo Moss and Jack Hall. Compare a hit at 07:15 when Leo is aboard.',

@@ -171,12 +171,30 @@ export function vehicleInfo(w, id) {
   if (!w.wild) return '';
   if (!c) return '<p>No household vehicle</p>';
   const r = w.plan.records;
+  const driver = r[id].pickupDriver ?? id;
+  const passenger = r[driver].pickupPassenger;
+  const hold = w.people[driver].activity;
+  let pickup = '';
+  if (passenger && hold?.kind === 'Hold seat') {
+    const rider = w.people[passenger],
+      partner = id === driver ? passenger : driver;
+    const status =
+      rider.activity?.kind === 'Interrupted'
+        ? 'Passenger delayed'
+        : rider.location === hold.to
+          ? 'Passenger at door'
+          : rider.trip?.to === hold.to
+            ? 'Walking to door'
+            : 'Waiting for passenger';
+    pickup = `<p>Seat held until 07:05 · ${status}<br>${id === driver ? 'Passenger' : 'Driver'} <button data-id="${partner}">${r[partner].name}</button></p>`;
+  }
   const riders = c.driver
     ? Object.entries(w.people)
         .filter(([, p]) => p.trip?.ride === c.driver)
         .map(([k]) => r[k].name)
     : [];
   return (
+    pickup +
     (riders.length ? '<p>Passengers · ' + riders.join(', ') + '</p>' : '') +
     (w.wild.carry[id] ? '<p>Carrying ' + w.wild.carry[id] + ' to vehicle</p>' : '') +
     `<p><b>Shared ${c.type} · ${c.fuel} L · ${c.condition}%</b><br>${c.seats} seats · ${c.cargo}/${c.capacity} cargo · ${(c.metres / 1000).toFixed(1)} km<br>${c.driver ? 'Driven by ' + r[c.driver].name : 'Parked at ' + r[c.location].name}</p>`

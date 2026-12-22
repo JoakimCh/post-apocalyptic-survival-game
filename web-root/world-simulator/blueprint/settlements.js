@@ -177,7 +177,7 @@ export function regionalPlan(seed, config, generation = generationFor(config)) {
     links.push([desk.id, slot.id]);
     worker.job = slot.id;
     worker.occupation = employer.industry + ' dispatcher';
-    if (area.config.crews === 'Paired') {
+    if (['Paired', 'Staggered'].includes(area.config.crews)) {
       const other = records[hub.id + ':resident:' + (hub.population - 2)];
       if (other?.parent === worker.parent) {
         const assistant = add(
@@ -192,6 +192,10 @@ export function regionalPlan(seed, config, generation = generationFor(config)) {
         links.push([desk.id, assistant.id]);
         other.job = assistant.id;
         other.occupation = 'Dispatch assistant';
+        if (area.config.crews === 'Staggered') {
+          other.pickupPassenger = worker.id;
+          worker.pickupDriver = other.id;
+        }
       }
     }
   }

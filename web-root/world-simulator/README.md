@@ -11,7 +11,7 @@
 
 ## Fuel and freight
 
-Start with **New world → The late fuel train**. Pause at 07:05, open **Supply** and block R1. Compare the fuel station in Dry Hill at 09:00 and 10:00. Clear the line and advance to 11:00. Follow the paid worker from the station receipt. [Eight transport studies](RESEARCH-WORLDS.md#transport-and-energy-studies) include a second branch where you take the job yourself.
+Start with **New world → The late fuel train**. Pause at 07:05, open **Supply** and block R1. Compare the fuel station in Dry Hill at 09:00 and 10:00. Clear the line and advance to 11:00. Follow the paid worker from the station receipt. [Nine transport studies](RESEARCH-WORLDS.md#transport-and-energy-studies) include a second branch where you take the job yourself.
 
 Under **Travel and energy**, use Living wilderness, Mosaic roads, non-legacy government, connected hubs, passenger service and oil sites. **Regional** starts each supplied hub with 12 units and **Low reserves** starts with four. With **Train fuel → Depot** (default), both use generation 11 and save format 16. **Independent** preserves generation 10 and format 15 for earlier experiments. **Energy supply → Off** keeps the passenger-only rules. The [supply ledger](core/supply.js) replays commands and hourly production on restore and checks cargo, payment, price history, driver purchases and matching traveler receipts.
 
@@ -23,7 +23,15 @@ These numbers are provisional lab settings.
 - The depot posts one job per load. A local resident can claim after arrival. **Traveler** can reserve ahead at the destination trade counter. Pickup expires on the first whole hour at least an hour after the claim. Release before pickup allows another worker to take over. After collection the carrier keeps custody through interruptions. The fuel station pays four coins once at handoff. The load is separate from the traveler's personal pack.
 - **Paired** staffing puts two dispatchers in one household. Same-second departures from the same building to the same destination building can share seats and a fuel charge. Road plans account for rail crossings from 45 seconds before a train to 20 seconds after. Inspect a crossing road or a waiting driver. Later interventions preserve already admitted road itineraries.
 
-Field transport and local tankers use simplified transfers. Rail diversion between stations and staggered pickups remain open. The power model covers selected services and leaves established food market production rules in place.
+Field transport and local tankers use simplified transfers. Rail diversion between stations and pickups along a moving route remain open. The power model covers selected services and leaves established food market production rules in place.
+
+## Staggered household pickups
+
+In **Five minutes at the door**, select Cole Ford at 07:02 and follow the passenger link to Leo Moss. Use seconds in **Run until** to inspect 07:04:30. Both workers should be at the door, with the full tank still parked. At 07:05 they choose travel again using current road access, rail service, fuel and personal priorities. The passenger checks the driver's actual departure before boarding. Fuel and wear apply once.
+
+Replay from 07:02 and interrupt Leo. Cole leaves alone when the hold expires and Leo catches R1 after the interruption. Interrupt Cole instead and Leo can take the car. Close every road from the town gate while both wait and they can both take the train.
+
+**Dispatch staffing → Staggered** gives eligible pairs a daily morning pickup at their home building. The assistant can hold a seat until 07:05. The other dispatcher gets ready until 07:04, then walks to the door. These times are provisional. The pair also coordinates one fuel buyer at a time. **Paired** keeps the simultaneous departure experiment.
 
 ## Damage and stranded passengers
 

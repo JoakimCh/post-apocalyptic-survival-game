@@ -23,7 +23,16 @@ import {
 import { blueprint, day, start, pace, compare, historyLimit, path, route } from './geography.js';
 import { foundingResidents } from './residents.js';
 import { openingSociety, stow, tick, incident, confined } from './society.js';
-import { prepare, choose, durations, needs, settle, slotFor, unavailable } from './activities.js';
+import {
+  prepare,
+  choose,
+  durations,
+  taskDuration,
+  needs,
+  settle,
+  slotFor,
+  unavailable,
+} from './activities.js';
 import * as walk from './walk.js';
 export * from './geography.js';
 export { createWorld as createWalk, route as walkRoute } from './walk.js';
@@ -88,6 +97,7 @@ function begin(w, id) {
   const slot = slotFor(a.kind, a.to);
   if (slot) w.reservations[slot] = id;
   a.start = w.time;
+  a.duration = taskDuration(a.kind, w.time);
   schedule(w, id, w.time + a.duration, 'finish');
   record(w, id, 'begin', a.to, a.kind);
   if (a.kind === 'Shift' && reasonToAsk(w, id, true)) ask(w, id, false);
@@ -392,7 +402,7 @@ export function step(w) {
     return;
   }
   sync(w, p);
-  if (type === 'plan') {
+  if (type === 'plan' || type === 'board') {
     stow(w, id);
     if (!confined(w, id) && reasonToAsk(w, id, false)) ask(w, id, false);
     const r = latest(w, id);
@@ -411,7 +421,7 @@ export function step(w) {
           : 'Draw ' + (rule.draw / 100).toFixed(2) + '%';
       record(w, id, 'choice', to, rules[rule.key].title + ' · ' + rule.chance + '% · ' + note + ' → ' + kind);
     }
-    p.activity = { kind, to, reason, rejected, start: at, duration: durations[kind] };
+    p.activity = { kind, to, reason, rejected, start: at, duration: taskDuration(kind, at) };
     if (kind === 'Park for hike') p.activity.trail = option.trail;
     if (kind === 'Collect fuel') claim(w, id);
     if (p.location === to) return begin(w, id);
@@ -506,7 +516,8 @@ export function step(w) {
     record(w, id, 'finish', p.location, outcome);
     release(w, id);
     if (kind === 'Shift' && reasonToAsk(w, id, true)) ask(w, id, false);
-    schedule(w, id, at, 'plan');
+    // Recheck the driver's choice before the passenger commits to a seat.
+    schedule(w, id, at, kind === 'Meet driver' ? 'board' : 'plan');
   }
 }
 

@@ -498,6 +498,10 @@ export function supplyGoals(w, id, add) {
   const site = w.plan.records[w.people[id].location];
   const local = (site?.town ?? site?.anchor) === t.town;
   const can = w.supply.cans[id];
+  // Staggered dispatchers share one tank. Reconsider if the first buyer
+  // stops before purchase, but don't send a second buyer while fuel is en route.
+  const partner = r.pickupDriver ?? r.pickupPassenger;
+  const fetching = partner && (w.supply.cans[partner] || w.people[partner].activity?.kind === 'Refuel');
   if (can && car && car.fuel < (car.type === 'Buggy' ? 24 : 40) && [t.town, t.pump].includes(car.location))
     add(
       'Fill tank',
@@ -521,6 +525,7 @@ export function supplyGoals(w, id, add) {
   if (
     local &&
     !can &&
+    !fetching &&
     car?.location === r.town &&
     car.fuel < 6 &&
     open(t, w.time) &&

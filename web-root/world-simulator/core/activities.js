@@ -8,8 +8,18 @@ import { decide, preferences } from './decisions.js';
 import { day, pace, route } from './geography.js';
 
 const hour = 3600;
+// The passenger needs four minutes at home, then both must reach the door by 07:05.
+export const pickupTimes = {
+  'Get ready': 7 * hour + 240,
+  'Hold seat': 7 * hour + 300,
+  'Meet driver': 7 * hour + 300,
+};
+export function taskDuration(kind, at) {
+  return Object.hasOwn(pickupTimes, kind) ? pickupTimes[kind] - (at % day) : durations[kind];
+}
 const clamp = (n) => Math.max(0, Math.min(100, n));
 export const durations = {
+  ...Object.fromEntries(Object.keys(pickupTimes).map((kind) => [kind, 0])),
   'Retrieve car': 120,
   'Drive home': 60,
   'Collect fuel': 180,
@@ -138,6 +148,31 @@ function recoveryGoals(w, id, parked, now, add) {
   else add('Retrieve car', station, 72, 'Collect the household vehicle in ' + records[parked].name);
 }
 
+function pickupGoal(w, id, now, add) {
+  if (now < 7 * hour || now >= pickupTimes['Hold seat']) return;
+  const records = w.plan.records,
+    r = records[id],
+    p = w.people[id];
+  const other = r.pickupDriver ?? r.pickupPassenger;
+  if (!other || p.location.split('/')[0] !== r.home || p.worked) return;
+  const door = r.home + '/door/front';
+  const name = records[other].name;
+  if (r.pickupDriver && now < pickupTimes['Get ready']) {
+    add('Get ready', p.location, 90, 'Prepare for the morning shift');
+    return;
+  }
+  if (w.people[other].location?.split('/')[0] !== r.home && w.people[other].trip?.to !== door) return;
+  if (w.people[other].activity?.kind === 'Interrupted' || confined(w, other)) return;
+  const road = route(w.plan, door, p.job, w.closed);
+  if (!road || !mobility(w, id, road, door).owner || journeyFor(w, id, p.job, road)?.rail) return;
+  const approach = route(w.plan, p.location, door, w.closed);
+  if (!approach || now + Math.ceil(approach.length / pace) >= pickupTimes['Hold seat']) return;
+  if (r.pickupDriver) {
+    if (w.people[other].activity?.kind === 'Hold seat')
+      add('Meet driver', door, 90, 'Meet ' + name + ' at the front door');
+  } else add('Hold seat', door, 90, 'Wait for ' + name + ' at the front door');
+}
+
 // Goals are reconsidered after each task. A founding request is a commitment until met.
 export function goals(w, id) {
   const p = w.people[id],
@@ -190,6 +225,7 @@ export function goals(w, id) {
     now >= 7 * hour &&
     (other.memories[0].choice === 'Go to work' ? now >= 15 * hour : now < 11 * hour);
   if (expecting && now < 21 * hour) add('Wait', home + '/door/front', 85, 'Waiting for sibling');
+  if (w.plan.area?.config.crews === 'Staggered') pickupGoal(w, id, now, add);
   if (now >= 7 * hour && now <= 16 * hour && p.worked < 3)
     add(
       'Shift',
@@ -321,6 +357,13 @@ export function settle(w, id) {
   const result = finishSupply(w, id, task) ?? settleSafety(w, id, task);
   if (result) return result;
   switch (task.kind) {
+    case 'Hold seat': {
+      const other = w.plan.records[id].pickupPassenger;
+      const rider = w.people[other];
+      return rider.location === task.to && (!rider.activity || rider.activity.kind === 'Meet driver')
+        ? 'Passenger ready at door'
+        : 'Missed pickup · seat released';
+    }
     case 'Gather':
       return collect(w, id);
     case 'Shift':
