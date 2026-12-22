@@ -22,6 +22,7 @@ export const durations = {
   ...Object.fromEntries(Object.keys(pickupTimes).map((kind) => [kind, 0])),
   'Retrieve car': 120,
   'Drive home': 60,
+  'Decline delivery': 60,
   'Collect fuel': 180,
   'Deliver fuel': 180,
   Refuel: 120,

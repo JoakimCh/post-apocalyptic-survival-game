@@ -12,7 +12,11 @@ export function workNote(w, id) {
   const t = w.supply.hubs[w.plan.records[id].town];
   const o = w.supply.orders[t?.order];
   const balance = w.supply.accounts[id];
+  const refusal = o?.refusals?.[id];
   return (
+    (refusal && !o.worker
+      ? `<p>Declined load #${o.number} · case #${refusal.number} · ${refusal.until > w.time ? 'reconsider after ' + clock(refusal.until) : 'available again'}</p>`
+      : '') +
     (w.supply.cans[id] ? '<p>Fuel can · ' + w.supply.cans[id] + ' units</p>' : '') +
     (o?.worker === id
       ? `<p>Load #${o.number} · ${o.units} fuel · ${stateOf(o, w.time)} · 4 on delivery</p>`
@@ -149,6 +153,20 @@ export function supplyPanel(send, date, select) {
           `<article>${link(f.field)} → ${link(f.id)}<p>${f.extracted} of 3,600 extracted · ${f.crude} unprocessed · ${f.refined} refined · ${f.tank} in storage${s.traction ? ' · ' + f.transport + ' used by tankers' : ''}</p>${f.ready > w.time ? '<p>Tanker returns ' + date(f.ready) + '</p>' : ''}${button(f.online ? 'Shut down' : 'Restart', f.id, f.online ? 'Stop extraction' : 'Restart extraction')}</article>`,
       )
       .join('');
+    const responses = (order) => {
+      if (!order?.refusals) return '';
+      const rows = Object.entries(order.refusals).map(([id, entry]) => {
+        const incident = w.civic.cases[entry.number - 1];
+        const result =
+          order.worker === id
+            ? 'accepted on return'
+            : !order.worker && entry.until > w.time
+              ? 'reconsider after ' + date(entry.until)
+              : 'declined';
+        return `${link(id)} · ${incident.kind} #${entry.number} · ${incident.reports[id].channel} · ${result}`;
+      });
+      return `<p><b>Load #${order.number} · ${rows.length} declined</b><br>${rows.join('<br>')}</p>`;
+    };
     const hubs = Object.values(s.hubs)
       .map((t) => {
         const o = s.orders[t.order];
@@ -168,7 +186,7 @@ export function supplyPanel(send, date, select) {
         return `<article data-hub="${t.town}">${link(t.pump)} · <b class="power${t.level}">${service[t.level]}</b>
  <p>${t.stock} in tank · ${t.pumped} water pumped · ${t.received} received · ${t.used} burned · ${t.sold} sold<br>${open(t, w.time) ? (t.stock > 2 ? 'Open' : 'Rationed') : 'Closed'} · ${price(t)} coins per unit · till ${t.cash}</p>
  ${s.traction ? `<p>${t.rail} issued to trains · ${t.relief} by road</p>${button(t.automatic ? 'Pause relief' : 'Resume relief', t.town)} ${t.truck ? `<p>Road tanker · ${t.truck.units} fuel · arrives ${date(t.truck.eta)} · ${t.truck.cost} burned</p>` : button('Tanker', t.town, 'Send road tanker')}` : ''}
- ${job}${last}<small>Hourly price from ${clock(t.prices[0].at)}</small><div class="priceBars">${chart}</div></article>`;
+ ${job}${responses(o)}${last}${responses(recent)}<small>Hourly price from ${clock(t.prices[0].at)}</small><div class="priceBars">${chart}</div></article>`;
       })
       .join('');
     $('dispatchArea').innerHTML =

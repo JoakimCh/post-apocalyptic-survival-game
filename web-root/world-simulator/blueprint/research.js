@@ -25,6 +25,13 @@ function recipe(id, title, question, seed, options = {}) {
 
 export const studies = [
   recipe(
+    'hazard',
+    'Who takes the job?',
+    'At 08:00 stage a shooting in Wolf Valley. Inspect load #3 in Supply at 11:20 and 11:45. Repeat with seed 1 in Eagle Junction and check at 12:30.',
+    classic,
+    { ...defaults, size: 'Custom', states: 2, service: 'Prefer rail', crime: 'Off' },
+  ),
+  recipe(
     'pickup',
     'Five minutes at the door',
     'Follow Cole Ford and Leo Moss at 07:02. Compare 07:06 with and without interrupting Leo. Check his next connection at 08:06.',

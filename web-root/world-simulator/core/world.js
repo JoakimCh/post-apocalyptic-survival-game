@@ -1,5 +1,5 @@
 import { nextDraw, requestRelief } from './traction.js';
-import { openingSupply, advanceSupply, changeSupply, claim, withdraw } from './supply.js';
+import { openingSupply, advanceSupply, changeSupply, claim, declineDelivery, withdraw } from './supply.js';
 import { platformReview, waitingAt, roadDelay, railDistance, roadDistance } from './rail.js';
 import { openingWild, settleWild } from './ecology.js';
 import { drive, mobility, park, pooled, sharedRide } from './mobility.js';
@@ -423,6 +423,7 @@ export function step(w) {
     }
     p.activity = { kind, to, reason, rejected, start: at, duration: taskDuration(kind, at) };
     if (kind === 'Park for hike') p.activity.trail = option.trail;
+    if (kind === 'Decline delivery') declineDelivery(w, id);
     if (kind === 'Collect fuel') claim(w, id);
     if (p.location === to) return begin(w, id);
     const mode = journey.rail || journey.ride ? journey : mobility(w, id, journey);

@@ -11,7 +11,7 @@
 
 ## Fuel and freight
 
-Start with **New world → The late fuel train**. Pause at 07:05, open **Supply** and block R1. Compare the fuel station in Dry Hill at 09:00 and 10:00. Clear the line and advance to 11:00. Follow the paid worker from the station receipt. [Nine transport studies](RESEARCH-WORLDS.md#transport-and-energy-studies) include a second branch where you take the job yourself.
+Start with **New world → The late fuel train**. Pause at 07:05, open **Supply** and block R1. Compare the fuel station in Dry Hill at 09:00 and 10:00. Clear the line and advance to 11:00. Follow the paid worker from the station receipt. [Ten transport studies](RESEARCH-WORLDS.md#transport-and-energy-studies) include a second branch where you take the job yourself.
 
 Under **Travel and energy**, use Living wilderness, Mosaic roads, non-legacy government, connected hubs, passenger service and oil sites. **Regional** starts each supplied hub with 12 units and **Low reserves** starts with four. With **Train fuel → Depot** (default), both use generation 11 and save format 16. **Independent** preserves generation 10 and format 15 for earlier experiments. **Energy supply → Off** keeps the passenger-only rules. The [supply ledger](core/supply.js) replays commands and hourly production on restore and checks cargo, payment, price history, driver purchases and matching traveler receipts.
 
@@ -24,6 +24,14 @@ These numbers are provisional lab settings.
 - **Paired** staffing puts two dispatchers in one household. Same-second departures from the same building to the same destination building can share seats and a fuel charge. Road plans account for rail crossings from 45 seconds before a train to 20 seconds after. Inspect a crossing road or a waiting driver. Later interventions preserve already admitted road itineraries.
 
 Field transport and local tankers use simplified transfers. Rail diversion between stations and pickups along a moving route remain open. The power model covers selected services and leaves established food market production rules in place.
+
+## Delivery refusals
+
+Open **Who takes the job?** At 08:00 in **Public safety**, stage a shooting in Wolf Valley. At 11:20 open **Supply** and find load #3. Select a resident to inspect the refusal. By 11:45 the receipt names a different worker. Repeat with seed 1 in Eagle Junction. At 12:30 a worker who initially refused has returned for the job.
+
+In Depot mode residents weigh local reports of shootings and murders when considering unclaimed fuel loads. Only reports already received by the candidate count. A victim or direct witness, including someone who heard the shot, avoids the work for four hours from the incident. Relayed warnings last three hours from the incident. These provisional windows keep old reports from renewing a warning indefinitely.
+
+A refusal takes a minute and leaves the job open. It moves no cargo, reserves no wage and does not count as a claim. The offer can come up again at a later decision if it is still open. The station shows refusals for the current and last completed order. This first experiment covers residents considering local deliveries. It leaves traveler choices, jobs already in progress, employer callbacks and wilderness expeditions separate.
 
 ## Staggered household pickups
 

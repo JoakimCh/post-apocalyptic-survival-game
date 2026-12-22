@@ -302,7 +302,20 @@ function apply(plan, s, e) {
       s.fuel[r.parent] = (s.fuel[r.parent] ?? 0) + e.units;
       s.cans[id] -= e.units;
       if (!s.cans[id]) delete s.cans[id];
+    } else if (kind === 'Decline') {
+      requireThat(
+        s.traction &&
+          o &&
+          o.eta <= at &&
+          !o.worker &&
+          o.declined !== id &&
+          !(o.refusals?.[id]?.until > at) &&
+          e.until > at,
+      );
+      o.refusals ??= {};
+      o.refusals[id] = { at, number: e.number, until: e.until };
     } else if (kind === 'Claim') {
+      requireThat(!(o?.refusals?.[id]?.until > at));
       requireThat(o && (player || o.eta <= at) && !o.worker && o.declined !== id);
       if (player)
         requireThat(o.eta < expires(at) && !Object.values(s.hubs).some((h) => offer(s, h)?.worker === id));
@@ -382,7 +395,7 @@ export function validateSupply(plan, state, base, check, matches) {
   for (const e of s.journal) {
     check(
       Object.keys(e).length ===
-        (e.kind === 'Dispatch' || (['Breakdown', 'Shot'].includes(e.kind) && e.closed)
+        (e.kind === 'Decline' || e.kind === 'Dispatch' || (['Breakdown', 'Shot'].includes(e.kind) && e.closed)
           ? 5
           : e.kind === 'Tanker' ||
               (e.kind === 'Draw' && e.delay) ||
@@ -399,6 +412,10 @@ export function validateSupply(plan, state, base, check, matches) {
         typeof e.kind === 'string',
     );
     at = e.at;
+    if (e.kind === 'Decline') {
+      const risk = deliveryRisk(state.civic, plan.records[e.id].town, e.id, at, e.number);
+      check(risk && risk.number === e.number && risk.until === e.until);
+    }
     advanceSupply(plan, base, at);
     const input = { ...e };
     if (e.kind === 'Draw') delete input.delay;
@@ -487,6 +504,31 @@ export function powerBlock(w, { kind, to }) {
     if ([hub.jobs[1], hub.jobs[3]].includes(to) && t.level < 3) return 'Business power cut';
   }
 }
+// Use only reports the candidate had received by the decision time.
+// Relayed warnings age out sooner. Old news never restarts the clock.
+function deliveryRisk(civic, town, id, at, cited) {
+  let risk;
+  for (let i = civic.cases.length - 1; i >= 0; i--) {
+    const c = civic.cases[i];
+    if (c.at + 4 * hour <= at) break;
+    const report = c.reports[id];
+    if (c.town !== town || !['Shooting', 'Murder'].includes(c.kind) || !report || report.at > at) continue;
+    // An observer can stage another incident after the decision without
+    // advancing the clock. Only the cited same-second report is certain.
+    if (cited !== undefined && report.at === at && c.number !== cited) continue;
+    const direct = ['Victim', 'Heard', 'Saw'].includes(report.channel);
+    const until = c.at + (direct ? 4 : 3) * hour;
+    if (until > at && (!risk || until > risk.until)) risk = { number: c.number, until };
+  }
+  return risk;
+}
+
+export function declineDelivery(w, id) {
+  const risk = deliveryRisk(w.civic, w.plan.records[id].town, id, w.time);
+  requireThat(risk);
+  apply(w.plan, w.supply, { kind: 'Decline', id, at: w.time, ...risk });
+}
+
 export function supplyGoals(w, id, add) {
   if (!w.supply) return;
   const r = w.plan.records[id],
@@ -520,8 +562,34 @@ export function supplyGoals(w, id, add) {
     o.declined !== id &&
     w.time % day >= 6 * hour &&
     w.time % day < 21 * hour
-  )
-    add('Collect fuel', hub.station, 103, 'Claim load ' + o.number + ' · ' + wage + ' on delivery');
+  ) {
+    const previous = o.refusals?.[id];
+    if (!previous || previous.until <= w.time) {
+      const risk = w.supply.traction && deliveryRisk(w.civic, t.town, id, w.time);
+      if (risk) {
+        const incident = w.civic.cases[risk.number - 1];
+        add(
+          'Decline delivery',
+          site.id,
+          103,
+          'Decline load ' +
+            o.number +
+            ' · ' +
+            incident.kind +
+            ' #' +
+            risk.number +
+            ' · ' +
+            incident.reports[id].channel,
+        );
+      } else
+        add(
+          'Collect fuel',
+          hub.station,
+          103,
+          (previous ? 'Reconsider load ' : 'Claim load ') + o.number + ' · ' + wage + ' on delivery',
+        );
+    }
+  }
   if (
     local &&
     !can &&
