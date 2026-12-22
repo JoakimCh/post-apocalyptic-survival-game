@@ -1,3 +1,4 @@
+import { strategies, encounter } from './encounters.js';
 import { travelerJob, contractActions, wage } from './supply.js';
 import { confined, travelerReport } from './society.js';
 import { position, interrupt } from './world.js';
@@ -44,6 +45,7 @@ function opening(plan, hub) {
     posts[state.hub] = { stock: 4, scrap: 0, cash: 12, locker: 0, held: 0, until: 0, paid: 0 };
   requireThat(Object.hasOwn(posts, hub), 'Choose a market town');
   return {
+    ...(plan.area.config.pressure === 'Seasonal' ? { strategy: 'Withdraw', health: 100 } : {}),
     location: plan.records[hub].jobs[3],
     funds: 20,
     spent: 0,
@@ -108,6 +110,17 @@ function apply(plan, p, entry, world, supply = world?.supply) {
     if (kind === 'Deliver') p.funds += wage;
     return kind + ' load #' + target + (kind === 'Deliver' ? ' · earned ' + wage : '');
   }
+  if (kind === 'strategy') {
+    requireThat(p.strategy && strategies.includes(target), 'Unknown wildlife response');
+    p.strategy = target;
+    return 'Wildlife response · ' + target;
+  }
+  if (kind === 'treat') {
+    requireThat(counter && p.health < 100 && target === p.location, 'Visit the trade counter for care');
+    pay(4);
+    p.health = Math.min(100, p.health + 20);
+    return 'Wound treated · paid 4';
+  }
   if (kind === 'walk') {
     requireThat(destinations(plan, p, at).includes(target), 'No access to destination');
     requireThat(!carried || townOf(plan, target).id === town.id, 'Deliver your load before leaving town');
@@ -116,7 +129,10 @@ function apply(plan, p, entry, world, supply = world?.supply) {
     const eta = at + Math.max(1, Math.ceil(path.length / pace));
     if (target === town.bed || target === town.locker)
       requireThat(eta < post.until, 'Checkout before arrival');
+    const exposed = p.strategy && townOf(plan, target).id !== town.id;
+    if (exposed) requireThat(p.health >= 40, 'Seek care before leaving town');
     p.trip = { from: p.location, to: target, start: at, eta, length: path.length, nodes: path.nodes };
+    if (exposed) p.trip.exposed = true;
     p.location = null;
     return (
       'Walking to ' +
@@ -278,7 +294,10 @@ export function verifyTraveler(plan, s, checkClosures, matches) {
       entry.scene = evaluate(plan, s.people, p, e.target, e.scene);
       verifyResponse(s, entry);
     }
-    entry.note = apply(plan, p, entry, undefined, s.supply);
+    if (e.kind === 'wildlife') {
+      entry.track = e.track;
+      entry.note = encounter(plan, p, entry);
+    } else entry.note = apply(plan, p, entry, undefined, s.supply);
     p.journal.push(entry);
   }
   settleTraveler(p, s.time);

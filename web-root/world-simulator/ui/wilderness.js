@@ -1,6 +1,6 @@
 import { surveyPanel, drawSurvey } from './survey.js';
 import { costs } from '../blueprint/wilderness.js';
-import { packPosition } from '../core/ecology.js';
+import { season, packPosition } from '../core/ecology.js';
 import { garage } from '../core/mobility.js';
 import { position } from '../core/world.js';
 const palette = {
@@ -112,7 +112,7 @@ export function wildLayer(w, focus, visible, scale, label) {
       p = state.packs[id];
     if (!on(p ? 'animals' : kind === 'plant' ? 'plants' : kind === 'homestead' ? 'towns' : 'salvage'))
       continue;
-    if (p && !p.population) continue;
+    if (p && (!p.population || p.below)) continue;
     if (!p && scale < 0.034 && focus !== id && kind !== 'homestead') continue;
     const at = p ? packPosition(w, id) : site;
     if (p && (on('tracks') || focus === id)) {
@@ -210,6 +210,13 @@ export function wildPanel(w, o, link, metrics) {
     const all = w.plan.area.wild;
     const sum = (set, key) => Object.values(set).reduce((n, b) => n + b[key], 0);
     const activity = metrics({
+      ...(w.plan.area.config.pressure === 'Seasonal'
+        ? {
+            Season: season(s.hour),
+            Contacts: sum(s.packs, 'contacts'),
+            Displacements: sum(s.packs, 'displacements'),
+          }
+        : {}),
       Animals: sum(s.packs, 'population'),
       Births: sum(s.packs, 'births'),
       Losses: sum(s.packs, 'deaths'),
@@ -264,6 +271,16 @@ export function wildPanel(w, o, link, metrics) {
     return (
       metrics({
         Group: o.type,
+        ...(p.contacts !== undefined
+          ? {
+              Season: season(s.hour),
+              Contacts: p.contacts,
+              Displacements: p.displacements,
+              ...(o.type === 'Burrowers'
+                ? { Emergences: p.emergences, Position: p.below ? 'Underground' : 'Surface' }
+                : {}),
+            }
+          : {}),
         Population: p.population,
         Births: p.births,
         Losses: p.deaths,
@@ -273,6 +290,7 @@ export function wildPanel(w, o, link, metrics) {
         Hunger: p.hunger,
         Migrations: p.migrations,
       }) +
+      (p.den && o.type === 'Burrowers' ? link(r[p.den], 'Den') : '') +
       link(r[p.home], 'Territory') +
       link(r[p.cell], 'Current leg') +
       (p.goal ? link(r[p.goal], 'Goal') : '') +

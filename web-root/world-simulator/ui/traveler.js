@@ -1,3 +1,4 @@
+import { strategies } from '../core/encounters.js';
 import { canStrike } from '../core/incident.js';
 import { day, route, pace } from '../core/geography.js';
 import { expires, wage } from '../core/supply.js';
@@ -62,12 +63,32 @@ export function traveler(send, date, locate) {
       let html = `<small>${date(w.time)}</small><h2>${town.name} · ${p.trip ? 'On foot' : r[at].name}</h2>
     <div class="pack"><b>${p.funds} coins</b><span>Pack ${p.scrap + p.rations}/3</span><span>${p.rations} rations · ${p.scrap} scrap</span></div>
     <p>Hunger ${p.hunger}/100 · Fatigue ${p.fatigue}/100</p>`;
+      if (p.strategy) {
+        html += '<p><b>Health ' + p.health + '/100</b> · Wildlife response · ' + p.strategy + '</p>';
+        const event = p.journal.findLast((e) => e.kind === 'wildlife');
+        if (event) html += '<p>Last encounter · ' + date(event.at) + '<br>' + event.note + '</p>';
+        if (!p.trip && !p.rest) {
+          html +=
+            '<p>Between towns, withdraw to return safely, approach and get hurt, or distract with one ration. Without food you’ll withdraw.</p><div>' +
+            strategies
+              .filter((mode) => mode !== p.strategy)
+              .map((mode) => button('strategy', mode, mode))
+              .join('') +
+            '</div>';
+          if (p.health < 100)
+            html +=
+              at === town.jobs[3]
+                ? action('treat', 'Treat wound · 4 coins')
+                : '<p>Seek care at the trade counter.</p>';
+        }
+      }
       if (p.trip || p.rest) {
         const end = p.rest || p.trip.eta;
         html += '<p>' + (p.rest ? 'Wake' : 'Arrive at ' + r[p.trip.to].name) + ' · ' + date(end) + '</p>';
         if (p.trip)
           html += `<progress max="${end - p.trip.start}" value="${w.time - p.trip.start}"></progress>`;
-        html += wait(end, p.rest ? 'Sleep until wake-up' : 'Finish walk');
+        if (p.trip?.exposed && end > w.time + 600) html += wait(w.time + 600, 'Walk 10 min');
+        html += wait(end, p.rest ? 'Sleep until wake-up' : p.trip.turn ? 'Finish return' : 'Finish walk');
       } else {
         const hub = w.supply?.hubs[town.id];
         const load = hub && w.supply.orders[hub.order];

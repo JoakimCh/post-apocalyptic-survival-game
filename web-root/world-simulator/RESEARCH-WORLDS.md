@@ -12,7 +12,7 @@ A research world starts with a question. Give it a name, a reproducible starting
 
 ## Catalog
 
-All 34 studies start at 07:00 on day one. One [faction study](#faction-studies) compares trade and raiding. The [transport and energy studies](#transport-and-energy-studies) include five generation 11 depot experiments and six generation 10 controls. Two [passenger studies](#passenger-studies) use generation 9. Eight [public safety studies](#public-safety-studies) use generation 8. Of the twelve earlier studies, the first five use [Living wilderness](README.md#living-wilderness). The earlier seven preserve the generator and movement rules of their reference runs. For a week ending at midnight, enter **+7 d** and **00:00** from the opening save. Recreate the same recipe and change only the indicated setting to run a control.
+All 35 studies start at 07:00 on day one. One [encounter study](#encounter-study) compares three responses to predators. One [faction study](#faction-studies) compares trade and raiding. The [transport and energy studies](#transport-and-energy-studies) include five generation 11 depot experiments and six generation 10 controls. Two [passenger studies](#passenger-studies) use generation 9. Eight [public safety studies](#public-safety-studies) use generation 8. Of the twelve earlier studies, the first five use [Living wilderness](README.md#living-wilderness). The earlier seven preserve the generator and movement rules of their reference runs. For a week ending at midnight, enter **+7 d** and **00:00** from the opening save. Recreate the same recipe and change only the indicated setting to run a control.
 
 | World and ID | Procedure | Expected observation in revision 1 |
 | --- | --- | --- |
@@ -32,6 +32,10 @@ All 34 studies start at 07:00 on day one. One [faction study](#faction-studies) 
 Reuse **The food run** for [the last meal](README.md#race-for-the-last-meal). Fork at Dry Hill on day two at 04:21 and compare which customer pays.
 
 For [market witnesses](README.md#who-knows-what-happened), use the same world on day one at 11:10. Buy a meal and save with Amos Finch and Drew North present. Compare a partition, background noise and a seat farther from the counter.
+
+## Encounter study
+
+**Stalkers on the road** (`encounter`, seed 2) uses Seasonal ecology and Many wildlife groups. Enter Eagle Bend at 07:00 and wait an hour. Save before walking to Iron Ford. Compare [the three responses](README.md#stalkers-on-the-road) at 09:50, noon and 13:00. Eat the ration before choosing Distract as a control. Check the journal, route, health, food and the next move of Mutant stalkers 4. For a separate observation, follow Burrowers 5 through 18:00 without entering as a traveler.
 
 ## Faction studies
 

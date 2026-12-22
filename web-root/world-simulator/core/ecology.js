@@ -1,3 +1,4 @@
+import { meetWildlife, groupPoint } from './encounters.js';
 import { costs, nearest, distance, roll } from '../blueprint/wilderness.js';
 import { vehicles, garage, unload } from './mobility.js';
 
@@ -19,6 +20,17 @@ export function openingWild(plan) {
     if (site.kind === 'pack') {
       const population = site.type === 'Vultures' ? 5 + (n % 6) : 3 + (n % 7);
       packs[site.id] = {
+        ...(plan.area.config.pressure === 'Seasonal'
+          ? {
+              contacts: 0,
+              response: null,
+              lastContact: null,
+              displacements: 0,
+              below: site.type === 'Burrowers',
+              den: site.cell,
+              emergences: 0,
+            }
+          : {}),
         cell: site.cell,
         home: site.cell,
         capacity: population,
@@ -30,7 +42,8 @@ export function openingWild(plan) {
         since: 7 * hour,
         until: 7 * hour,
         lastMove: 7,
-        behavior: 'Resting',
+        behavior:
+          plan.area.config.pressure === 'Seasonal' && site.type === 'Burrowers' ? 'Underground' : 'Resting',
         moves: 0,
         migrations: 0,
         births: 0,
@@ -79,10 +92,14 @@ function log(state, text) {
   state.events.unshift({ hour: state.hour, text });
   state.events.length = Math.min(25, state.events.length);
 }
+export const season = (hours) => (Math.floor(hours / 72) % 2 ? 'Dry' : 'Wet');
+const droughtAt = (w) =>
+  w.plan.area.config.pressure === 'Drought' ||
+  (w.plan.area.config.pressure === 'Seasonal' && season(w.wild.hour) === 'Dry');
 function grow(w) {
   const s = w.wild,
     r = w.plan.records;
-  const drought = w.plan.area.config.pressure === 'Drought';
+  const drought = droughtAt(w);
   // Natural mortality in small-game patches gives scavengers a food source between large kills.
   const pasture = w.plan.area.tiles.filter((t) => costs[t.terrain][2] > 0);
   const days = s.hour / 24;
@@ -132,6 +149,7 @@ function tick(w) {
     r = plan.records,
     now = s.hour * hour;
   if (s.hour % 24 === 0) grow(w);
+  if (plan.area.config.pressure === 'Seasonal' && s.hour % 72 === 0) log(s, season(s.hour) + ' season began');
   for (const [id, c] of Object.entries(s.carcasses))
     if (c.expires <= s.hour || !c.amount) delete s.carcasses[id];
   const sites = plan.area.wild;
@@ -149,7 +167,25 @@ function tick(w) {
       hunter = hunt.includes(g.type);
     const n = roll(plan.seed, g.id + '/' + s.hour);
     const pressure = plan.area.config.pressure;
-    p.hunger = Math.min(100, p.hunger + (bird ? 2 : 4));
+    const seasonal = pressure === 'Seasonal',
+      dry = seasonal && droughtAt(w);
+    const burrow = seasonal && g.type === 'Burrowers';
+    const daylight = s.hour % 24 >= 6 && s.hour % 24 < 18;
+    if (burrow && daylight && p.cell === p.den) {
+      p.below = true;
+      p.behavior = 'Underground';
+      p.goal = null;
+      p.from = p.cell;
+      p.since = now;
+      p.until = now + hour;
+      continue;
+    }
+    if (p.below) {
+      p.below = false;
+      p.emergences++;
+      log(s, g.name + ' surfaced at ' + here.name);
+    }
+    p.hunger = Math.min(100, p.hunger + (bird ? 2 : dry ? 6 : 4));
     if (p.hunger === 100) p.health = Math.max(0, p.health - 1);
     if (!p.health) {
       s.carcasses[here.id] = { amount: 3, expires: s.hour + 72 };
@@ -164,11 +200,43 @@ function tick(w) {
       reason = 'Patrol';
     const occupiedCell = (q) => r[q.until > now ? q.from : q.cell];
     const threats = groups
-      .filter((q) => hunt.includes(q.type) && s.packs[q.id].population)
+      .filter((q) => hunt.includes(q.type) && s.packs[q.id].population && !s.packs[q.id].below)
       .map((q) => occupiedCell(s.packs[q.id]));
-    const threat = nearest(threats, here);
+    let threat = nearest(threats, here);
+    const response = p.response;
+    if (response) p.response = null;
+    const rival =
+      seasonal &&
+      hunter &&
+      groups.find((q) => {
+        const other = s.packs[q.id];
+        return (
+          q.id !== g.id &&
+          hunt.includes(q.type) &&
+          !other.below &&
+          other.population > p.population &&
+          distance(occupiedCell(other), here) < 1500
+        );
+      });
     let flee = false;
-    if (hunter) {
+    if (response === 'Displaced') {
+      reason = 'Retreat from traveler';
+      flee = true;
+      threat = here;
+      p.displacements++;
+    } else if (response === 'Feeding') {
+      reason = 'Feeding on ration';
+      target = here;
+    } else if (burrow && daylight) {
+      reason = 'Returning to den';
+      target = r[p.den];
+    } else if (rival) {
+      threat = occupiedCell(s.packs[rival.id]);
+      flee = true;
+      p.displacements++;
+      reason = 'Yielding territory';
+      log(s, g.name + ' yielded ground to ' + rival.name);
+    } else if (hunter) {
       const prey = groups.filter((q) => grazers.includes(q.type) && s.packs[q.id].population);
       const victim = nearest(
         prey.map((q) => occupiedCell(s.packs[q.id])),
@@ -242,8 +310,13 @@ function tick(w) {
         }
       }
     }
-    if (p.hunger >= 80 && !bird && here.terrain !== 'massif') {
-      const scarce = pressure === 'Drought' ? 3 : 1;
+    if (
+      (!seasonal || (!flee && !response && !burrow)) &&
+      p.hunger >= 80 &&
+      !bird &&
+      here.terrain !== 'massif'
+    ) {
+      const scarce = droughtAt(w) ? 3 : 1;
       if (
         grazers.includes(g.type) &&
         (costs[here.terrain][2] || here.terrain === 'hills') &&
@@ -258,7 +331,7 @@ function tick(w) {
     }
     if (p.hunger < 55) p.health = Math.min(100, p.health + 4);
     const migrate =
-      s.hour - p.lastMove >= (pressure === 'Migration' || flee ? 8 : p.hunger > 70 ? 20 : 48) ||
+      s.hour - p.lastMove >= (pressure === 'Migration' || dry || flee ? 8 : p.hunger > 70 ? 20 : 48) ||
       distance(here, r[p.home]) > 4200;
     if (migrate && here.id !== p.home) {
       p.home = here.id;
@@ -293,16 +366,14 @@ function tick(w) {
 export function settleWild(w, until) {
   if (!w.wild) return;
   while (w.wild.hour < Math.floor(until / hour)) {
+    meetWildlife(w, (w.wild.hour + 1) * hour - 1);
     w.wild.hour++;
     tick(w);
   }
+  meetWildlife(w, until);
 }
 export function packPosition(w, id) {
-  const p = w.wild.packs[id],
-    a = w.plan.records[p.from],
-    b = w.plan.records[p.cell];
-  const t = Math.max(0, Math.min(1, (w.time - p.since) / (p.until - p.since || 1)));
-  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+  return groupPoint(w.plan.records, w.wild.packs[id], w.time);
 }
 export function forage(w, id) {
   const p = w.people[id],

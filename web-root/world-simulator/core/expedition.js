@@ -1,3 +1,4 @@
+import { predators as predatorTypes } from './encounters.js';
 import { route, day } from './geography.js';
 import { garage, mobility } from './mobility.js';
 import { packPosition } from './ecology.js';
@@ -6,7 +7,6 @@ export const fee = 12,
   repairTime = 1200,
   reportTime = 120;
 const hour = 3600;
-const predatorTypes = ['Wolves', 'Feral dogs', 'Mutant stalkers', 'Burrowers'];
 export function employer(plan, s, id) {
   const town = plan.records[id]?.town;
   const works = s.works[s.hubs[town]?.source];
@@ -77,7 +77,7 @@ export function fieldEvent(plan, s, { id, kind, at, pack }) {
 export function predators(w, f) {
   const site = w.plan.records[f.field];
   return Object.entries(w.wild.packs).find(([id, pack]) => {
-    if (!pack.population || !predatorTypes.includes(w.plan.records[id].type)) return false;
+    if (!pack.population || pack.below || !predatorTypes.includes(w.plan.records[id].type)) return false;
     const at = packPosition(w, id);
     return Math.hypot(site.x - at.x, site.y - at.y) <= 350;
   })?.[0];

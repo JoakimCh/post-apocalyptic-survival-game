@@ -113,6 +113,20 @@ New Mosaic regions default to **Living**. Choose **Layers** above the map to sho
 
 **Wildlife.** Wolves, feral dogs, wild boars, mutant stalkers, burrowers, pronghorn and vultures move as groups. The [hourly simulation](core/ecology.js) updates hunger, health, territory and destinations. Grazers flee approaching predators. Hunting pressure depends on herd size. Carrion attracts scavengers and circling vultures. Ground groups move between adjacent cells and take longer on difficult terrain. Vultures can cross water. Each group remembers its ten latest positions. Local browse and small game have cooldowns. Groups with sufficient food and health can regain lost members up to their founding capacity. These are experimental rates. A group can disappear. The older den and habitat symbols are fixed places.
 
+### Stalkers on the road
+
+Choose **Stalkers on the road** and enter **Eagle Bend** through **Traveler**. Wait one hour. Save at 08:00 and try each response before walking to **Iron Ford**. Advance eleven times with **Walk 10 min** or use the clock to reach 09:50. Check the traveler journal and find **Mutant stalkers 4** in the wilderness directory. They come within 60 metres at 09:49:57. Follow the pack again at noon when it picks its next move.
+
+| Response | Traveler | Pack |
+| --- | --- | --- |
+| Withdraw (default) | Retraces the route to Eagle Bend by 11:39:54, unhurt | Watches the traveler |
+| Approach | Loses 20 health and limps home at 60% speed by 12:53:12. Four coins at the trade counter restore 20 health. | Loses 12 group health and retreats on its next move |
+| Distract | Spends a ration and reaches Iron Ford at 11:38:11. With no ration, withdraws instead. | Hunger falls by up to 45 and the pack stops to feed |
+
+**Ecology → Seasonal** enables this experiment on living Mosaic maps. Wet and dry periods alternate every three days from day one at midnight. Dry weather slows regrowth, increases hunger for ground animals and encourages earlier migration. Smaller hunting packs yield ground to larger rivals nearby. Burrowers emerge at dusk and seek their den in daylight. While underground they stay in the directory and leave the surface map and threat checks.
+
+The [encounter calculation](core/encounters.js) follows both moving paths at whole-second resolution. Only the first encounter on an intercity traveler walk triggers a response. The choice is made before leaving. **Finish walk** advances to the displayed estimate, so check the revised arrival if you turn back. Below 40 health the traveler needs care before leaving town. These distances, rates and guaranteed clash outcomes are experimental. Pack health is collective. Individual combat, routine resident encounters and navigable dens remain open.
+
 **Format 12** stores generation 7, household vehicles, in-flight journeys, salvaged cargo, the wildlife clock, groups, trails, local food stocks, carcasses and recent ecology events alongside the rest of the simulation. Older saves and the original seven research worlds retain their historical rules. Use **Legacy** to isolate the old Mosaic walk experiments. The other road layouts use the legacy generator.
 
 ## Create a world
@@ -194,7 +208,7 @@ These counts are from the default Classic configuration at seed `20261201`. Use 
 | Rail | 5 rail stations with platforms and 4 links | S12 passenger trains and transfers available in new Living regions. Generation 10 adds fuel consignments |
 | Mining | 3 staffed ore yards, 3 mines with headframes, shafts and workings, 5 caves with streams and dens | S17 extraction, exploration and expeditions |
 | Water and fuel | 7 water pump houses, 18 water stores, 2 oil fields with pumpjacks, 2 refineries and 5 fuel stations | S13 processing, delivery, sales and power networks |
-| Raiders and wilderness | 3 named raider camps with ranges, 5 wolf habitats, 31 burned houses and 25 wrecked pickups | [Camp councils](#camp-councils-and-raids), S16 roaming packs |
+| Raiders and wilderness | 3 named raider camps with ranges, 5 wolf habitats, 31 burned houses and 25 wrecked pickups | [Camp councils](#camp-councils-and-raids), [roaming packs](#stalkers-on-the-road) |
 | Underground communities | Vault 501 with a hatch, stairs, living quarters, infirmary, generator and purifier | S18 inhabitants and working utilities |
 | Daily life | 73 homes, 8 crop fields, 18 diners, 18 clinics, 7 trading posts and 4 repair shops | Broader markets, staffed counters and competing guests |
 

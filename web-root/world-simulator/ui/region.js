@@ -1,3 +1,5 @@
+import { returnDistance } from '../core/encounters.js';
+import { path } from '../core/geography.js';
 import { campMarkers } from './factions.js';
 import { crossings, gateWindow } from '../core/rail.js';
 import { board, trains } from './rail.js';
@@ -353,9 +355,22 @@ export function drawRegion(view, focus, x, y, scale, w, h) {
     }
   if (view.traveler && $('people').checked) {
     const { trip } = view.traveler;
-    if (trip && $('paths').checked)
-      travelers += `<polyline fill="none" points="${trip.nodes.map((id) => records[id].x + ',' + records[id].y).join(' ')}" stroke="#703673" stroke-width="3" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
     const point = travelerPosition(view);
+    if (trip && $('paths').checked) {
+      const points = trip.nodes.map((id) => records[id]);
+      if (trip.turn) {
+        // The stored path is still the outward itinerary. Stop the line at the returning traveler.
+        let remaining = returnDistance(trip, view.time);
+        points.length = 1;
+        for (const { b, metres } of path(view.plan, trip.nodes).legs) {
+          if (remaining <= metres) break;
+          points.push(b);
+          remaining -= metres;
+        }
+        points.push(point);
+      }
+      travelers += `<polyline fill="none" points="${points.map((p) => p.x + ',' + p.y).join(' ')}" stroke="#703673" stroke-width="3" vector-effect="non-scaling-stroke" pointer-events="none"/>`;
+    }
     travelers += `<g id="travelerPin" transform="translate(${point.x} ${point.y}) scale(${1 / scale})" pointer-events="none"><path d="M0 0L-10 -13A12 12 0 1 1 10 -13Z" fill="#703673" stroke="white" stroke-width="2"/><text y="-15" fill="white" font-size="13" font-weight="bold" text-anchor="middle">T</text></g>`;
   }
   $('travelers').innerHTML =

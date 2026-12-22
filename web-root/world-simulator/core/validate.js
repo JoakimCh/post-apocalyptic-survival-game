@@ -735,6 +735,16 @@ function validateWild(plan, s, base) {
   const tile = (id) => typeof id === 'string' && r[id]?.kind === 'cell';
   for (const [id, p] of Object.entries(w.packs)) {
     fields(p, Object.keys(base.packs[id]));
+    if (base.packs[id].contacts !== undefined) {
+      const contacts = s.traveler?.journal.filter((e) => e.kind === 'wildlife' && e.target === id) ?? [];
+      check(p.contacts === contacts.length && p.lastContact === (contacts.at(-1)?.at ?? null));
+      count(p.displacements, w.hour);
+      count(p.emergences, w.hour);
+      check(p.den === base.packs[id].den && typeof p.below === 'boolean');
+      check(r[id].type === 'Burrowers' || (!p.below && !p.emergences));
+      if (p.below) check(p.cell === p.den && p.from === p.den && w.hour % 24 >= 6 && w.hour % 24 < 18);
+      check(p.response === null || (p.contacts && ['Feeding', 'Watching', 'Displaced'].includes(p.response)));
+    }
     count(p.births, Math.floor(w.hour / 24));
     count(p.deaths, p.births + p.capacity);
     count(p.kills, w.hour);

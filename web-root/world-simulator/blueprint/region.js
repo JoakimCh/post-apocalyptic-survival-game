@@ -67,7 +67,7 @@ export const choices = {
   wilderness: ['Living', 'Legacy'],
   motoring: ['Normal', 'No fuel', 'No vehicles'],
   walking: ['Local', 'Standard', 'Long'],
-  pressure: ['Balanced', 'Drought', 'Predators', 'Migration'],
+  pressure: ['Balanced', 'Drought', 'Predators', 'Migration', 'Seasonal'],
   ...variants,
   ...Object.fromEntries(Object.keys(layers).map((k) => [k, ['Off', 'Standard', 'Many']])),
   size: ['Compact', 'Classic', 'Expanded', 'Custom', 'Random'],

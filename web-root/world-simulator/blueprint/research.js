@@ -25,6 +25,21 @@ function recipe(id, title, question, seed, options = {}) {
 
 export const studies = [
   recipe(
+    'encounter',
+    'Stalkers on the road',
+    'Enter Eagle Bend as a traveler. Wait one hour. At 08:00 walk to Iron Ford. Compare Withdraw, Approach and Distract at 09:50 and follow both sides home.',
+    2,
+    {
+      ...defaults,
+      size: 'Custom',
+      states: 2,
+      service: 'Prefer rail',
+      crime: 'Off',
+      pressure: 'Seasonal',
+      wildlife: 'Many',
+    },
+  ),
+  recipe(
     'pact',
     'The price of passage',
     'At 07:00 compare Trade pact and Embargo in Supply → Camps. Inspect Copper Basin at 08:30, 09:00, 09:20 and 10:00.',

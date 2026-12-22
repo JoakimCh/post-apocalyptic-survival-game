@@ -1,3 +1,4 @@
+import { returnDistance } from './encounters.js';
 import { nextDraw, requestRelief } from './traction.js';
 import {
   openingSupply,
@@ -560,6 +561,7 @@ export function travelerPosition(w, p = w.traveler) {
   const t = p.trip;
   if (t.ride && w.people[t.ride].trip?.vehicle) return travelerPosition(w, w.people[t.ride]);
   let distance = t.rail ? railDistance(w.plan, t, w.time) : roadDistance(t, w.time);
+  if (t.turn) distance = returnDistance(t, w.time);
   for (const { a, b, metres } of path(w.plan, t.nodes).legs) {
     if (metres && distance <= metres)
       return { x: a.x + ((b.x - a.x) * distance) / metres, y: a.y + ((b.y - a.y) * distance) / metres };
