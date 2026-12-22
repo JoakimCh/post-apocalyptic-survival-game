@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { loadPlaywright } from '../../tools/load-playwright.mjs';
+const { chromium } = await loadPlaywright();
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
+try {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on('pageerror', (e) => {
+    errors.push(e.message);
+    console.error(e.message);
+  });
+  await page.goto(process.argv[2] ?? 'http://127.0.0.1:8123/world-simulator/');
+  const click = (s) => page.click(s);
+  await page.selectOption('#study', 'blackout');
+  await click('#launch');
+  await click('#supply');
+  const line = page.locator('[data-line="R1"]');
+  const hub = page.locator('[data-hub="state-2-city-0"]');
+  await line.getByRole('button', { name: 'Block 4h' }).click();
+  await line.getByText(/Block until/).waitFor();
+  assert.match(await line.textContent(), /#2 → Dry Hill/);
+  assert.match(await page.textContent('#dispatchSummary'), /1 held/);
+  const hour = async (time) => {
+    await click('[data-delay="3600"]');
+    await page.locator('#dispatchClock').getByText(new RegExp(time)).waitFor();
+  };
+  await hour('08:00');
+  await hour('09:00');
+  await hub.getByText('Clinic only').waitFor();
+  await hour('10:00');
+  await hub.getByText('Blackout').waitFor();
+  assert.match(await page.textContent('#dispatchSummary'), /limited/);
+  await line.getByRole('button', { name: 'Clear now' }).click();
+  await line.getByText(/Departs/).waitFor();
+  await hour('11:00');
+  await hub.getByText('Full power').waitFor();
+  assert.doesNotMatch(await page.textContent('#dispatchSummary'), /limited|held/);
+  assert.match(await hub.textContent(), /paid 4/);
+  assert.equal(await page.locator('#dispatch').evaluate((el) => el.scrollWidth > el.clientWidth), false);
+  await hub.getByRole('button', { name: /fuel station/ }).click();
+  await page.locator('#inspect').getByText('Delivered', { exact: true }).waitFor();
+  await click('#newWorld');
+  await page.selectOption('#study', 'courier');
+  await click('#launch');
+  await click('#travel');
+  const job = (kind) => click('#journey [data-kind="' + kind + '"]');
+  const journey = page.locator('#journey');
+  const press = (name) => journey.getByRole('button', { name }).first().click();
+  await click('#journey [data-target="state-2-city-0"]');
+  await job('Claim');
+  await press(/rail station/i);
+  await press('Finish walk');
+  await press('Wait at depot');
+  await job('Collect');
+  await press(/fuel station/i);
+  await press('Finish walk');
+  await job('Deliver');
+  await journey.getByText('24 coins').waitFor();
+  await press('Observer');
+  await click('#supply');
+  await hub.getByText(/paid 4 to Traveler/).waitFor();
+  assert.deepEqual(errors, []);
+  console.log('Supply controls, power loss, delivery, restoration and station on phone passed');
+} finally {
+  await browser.close();
+}

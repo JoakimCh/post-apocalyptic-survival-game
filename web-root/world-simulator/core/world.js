@@ -1,6 +1,7 @@
-import { railDistance } from './rail.js';
+import { openingSupply, advanceSupply, changeSupply, claim, withdraw } from './supply.js';
+import { railDistance, roadDistance } from './rail.js';
 import { openingWild, settleWild } from './ecology.js';
-import { drive, mobility, park } from './mobility.js';
+import { drive, mobility, park, pooled } from './mobility.js';
 import { validConditions, finishCare } from './incident.js';
 import { settleTraveler } from './traveler.js';
 import { openingMarkets, settleMarkets } from './market.js';
@@ -43,6 +44,7 @@ export function createWorld(seed, config, generation) {
     ...(plan.area?.wild ? { wild: openingWild(plan) } : {}),
     ...(plan.generation >= 6 ? { markets: openingMarkets(plan) } : {}),
   };
+  if (plan.generation >= 10) w.supply = openingSupply(plan);
   if (plan.generation >= 8) w.civic = openingSociety(w);
   for (const id of Object.keys(people)) schedule(w, id, start, 'plan');
   return w;
@@ -237,6 +239,7 @@ export function interrupt(w, id, cause) {
   if (!p?.activity || p.activity.kind === 'Interrupted') throw Error('No active task');
   sync(w, p);
   const { kind, to } = p.activity;
+  if (kind === 'Collect fuel') withdraw(w, id);
   const r = latest(w, id);
   if (active(r)) endMeeting(w, r, 'Cancelled', w.plan.records[id].name + ' was interrupted', id);
   // The original founding visit can also be stopped by its recipient.
@@ -253,7 +256,7 @@ export function interrupt(w, id, cause) {
   p.lastInterruption = { at: w.time, kind, to };
   p.morale = Math.max(0, p.morale - 3);
   // Stop on the actual segment. Finish walking to the intended place, then reconsider the goal.
-  if (p.trip && !p.trip.rail) {
+  if (p.trip && !p.trip.rail && !pooled(w, id)) {
     p.trip.paused = w.time;
     p.trip.eta = null;
   }
@@ -262,19 +265,40 @@ export function interrupt(w, id, cause) {
     to,
     start: w.time,
     duration: durations.Interrupted,
-    reason: cause ?? (p.trip?.rail ? 'Replan after train journey' : 'Experiment · one hour delay'),
+    reason:
+      cause ??
+      (p.trip?.rail || pooled(w, id) ? 'Replan after shared journey' : 'Experiment · one hour delay'),
     rejected: [],
   };
   // A missed commitment cannot stop a shared train or move every other rider.
-  if (p.trip?.rail) schedule(w, id, p.trip.eta, 'arrive');
+  if (p.trip?.rail || pooled(w, id)) schedule(w, id, p.trip.eta, 'arrive');
   else schedule(w, id, w.time + durations.Interrupted, 'finish');
 }
 
 export function stage(w, action) {
   return incident(w, action, position, interrupt);
 }
+export function disrupt(w, action) {
+  const updates = changeSupply(w, action);
+  for (const { person, trip } of updates) {
+    const p = w.people[person];
+    if (JSON.stringify(p.trip.rail) === JSON.stringify(trip.rail)) continue;
+    Object.assign(p.trip, trip);
+    w.queue = w.queue.filter((e) => e.subject !== person);
+    schedule(w, person, trip.eta, 'arrive');
+    record(w, person, 'depart', p.trip.to, action.kind + ' · revised rail arrival');
+  }
+}
 function civicHour(w) {
   const at = w.civic.next;
+  if (w.supply) {
+    advanceSupply(w.plan, w.supply, at);
+    for (const t of Object.values(w.supply.hubs))
+      if (t.level >= 2) {
+        w.stores[t.town].water += 2;
+        w.water += 2;
+      }
+  }
   settleWild(w, at);
   settleMarkets(w, at);
   settleTraveler(w.traveler, at);
@@ -314,8 +338,9 @@ export function step(w) {
       record(w, id, 'choice', to, rules[rule.key].title + ' · ' + rule.chance + '% · ' + note + ' → ' + kind);
     }
     p.activity = { kind, to, reason, rejected, start: at, duration: durations[kind] };
+    if (kind === 'Collect fuel') claim(w, id);
     if (p.location === to) return begin(w, id);
-    const mode = journey.rail ? journey : mobility(w, id, journey);
+    const mode = journey.rail || journey.ride ? journey : mobility(w, id, journey);
     drive(w, id, mode, journey.length);
     const eta = journey.eta ?? at + Math.max(1, Math.ceil(journey.length / mode.speed));
     p.trip = {
@@ -325,6 +350,8 @@ export function step(w) {
       length: journey.length,
       speed: mode.speed,
       ...(journey.rail ? { rail: journey.rail } : {}),
+      ...(journey.ride ? { ride: journey.ride } : {}),
+      ...(journey.gates ? { gates: journey.gates } : {}),
       ...(mode.owner ? { vehicle: mode.owner } : {}),
       start: at,
       eta,
@@ -332,7 +359,19 @@ export function step(w) {
     if (w.plan.area) p.trip.closed = [...w.closed];
     p.location = null;
     schedule(w, id, eta, 'arrive');
-    record(w, id, 'depart', to, journey.rail ? 'Rail · ' + kind : mode.owner ? 'Drive · ' + kind : kind);
+    record(
+      w,
+      id,
+      'depart',
+      to,
+      journey.ride
+        ? 'Passenger · ' + kind
+        : journey.rail
+          ? 'Rail · ' + kind
+          : mode.owner
+            ? 'Drive · ' + kind
+            : kind,
+    );
   } else if (type === 'arrive') {
     p.location = p.trip.to;
     park(w, id);
@@ -346,7 +385,7 @@ export function step(w) {
     p.activity.start = at;
     trip.start += at - trip.paused;
     delete trip.paused;
-    trip.eta = trip.start + Math.max(1, Math.ceil(trip.length / trip.speed));
+    trip.eta = trip.start + Math.max(1, Math.ceil(trip.length / trip.speed)) + (trip.gates?.delay ?? 0);
     schedule(w, id, trip.eta, 'arrive');
     record(w, id, 'depart', trip.to, 'Resumed walk');
   } else {
@@ -385,9 +424,8 @@ export function position(w, id = w.plan.resident.id) {
 export function travelerPosition(w, p = w.traveler) {
   if (!p.trip) return w.plan.records[p.location];
   const t = p.trip;
-  let distance = t.rail
-    ? railDistance(w.plan, t, w.time)
-    : ((t.paused ?? w.time) - t.start) * (t.speed ?? pace);
+  if (t.ride && w.people[t.ride].trip?.vehicle) return travelerPosition(w, w.people[t.ride]);
+  let distance = t.rail ? railDistance(w.plan, t, w.time) : roadDistance(t, w.time);
   for (const { a, b, metres } of path(w.plan, t.nodes).legs) {
     if (metres && distance <= metres)
       return { x: a.x + ((b.x - a.x) * distance) / metres, y: a.y + ((b.y - a.y) * distance) / metres };

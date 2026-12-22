@@ -9,15 +9,31 @@
 
 **[Public safety](#public-safety)** adds local law, weapon ownership, fear and reports to new Living worlds. Start with [The last revolver](RESEARCH-WORLDS.md#public-safety-studies).
 
+## Fuel and freight
+
+Start with **New world → The late fuel train**. Pause at 07:05, open **Supply** and block R1. Compare the fuel station in Dry Hill at 09:00 and 10:00. Clear the line and advance to 11:00. Follow the paid worker from the station receipt. [Five transport studies](RESEARCH-WORLDS.md#transport-and-energy-studies) include a second branch where you take the job yourself.
+
+Under **Travel and energy**, use Living wilderness, Mosaic roads, non-legacy government, connected hubs, passenger service and oil sites. **Regional** starts each supplied hub with 12 units and **Low reserves** starts with four. Both use generation 10 and save format 15. **Off** keeps the passenger-only rules. The [supply ledger](core/supply.js) replays commands and hourly production on restore and checks cargo, payment, price history, driver purchases and matching traveler receipts.
+
+These numbers are provisional lab settings.
+
+- Each field has 3,600 units. The refinery receives crude immediately, converts three into two fuel and checks orders every four hours, lowest stock first. Under 18 units, order up to 16 toward a target of 28. Stock and space on every leg limit the amount. Each departure can carry 48 units. A local tanker takes ten minutes. A load leaves refinery stock once, even if a transfer or interruption delays it.
+- **Return load** releases an unclaimed consignment before departure. **Cancel cycle** holds a stationary shuttle for a round trip. A blockade, breakdown or shot stops its clock for four, two or one hour respectively. **Clear now** shortens that hold. Passengers and consignments retain custody and get revised arrivals together. New travelers can use feasible roads. A change that would overbook a departure is rejected.
+- Each powered hour costs one unit per service in order of clinic, water and businesses. A working pump produces two water. Service loss affects access to shifts, refills and meals. Stations sell to low-fuel households from 06:00 until 20:00 with full power, reserve two units and charge 2–4 coins per unit. Residents can carry a can home. **Supply** shows 24 hourly price readings, station balances and the last daily close.
+- The depot posts one job per load. A local resident can claim after arrival. **Traveler** can reserve ahead at the destination trade counter. Pickup expires on the first whole hour at least an hour after the claim. Release before pickup allows another worker to take over. After collection the carrier keeps custody through interruptions. The fuel station pays four coins once at handoff. The load is separate from the traveler's personal pack.
+- **Paired** staffing puts two dispatchers in one household. Same-second departures from the same building to the same destination building can share seats and a fuel charge. Road plans account for rail crossings from 45 seconds before a train to 20 seconds after. Inspect a crossing road or a waiting driver. Later interventions preserve already admitted road itineraries.
+
+Field transport and local tankers use simplified transfers. Train traction still draws from a separate starting tank. Timed disruptions stand in for mechanical damage and repair crews. Rail diversion in motion, vehicle recovery and road-to-terrain handoffs remain open. The power model covers selected services and leaves established food market production rules in place.
+
 ## Passenger trains
 
 Try **New world → The morning train**. Run until 07:05 and search for Leo Moss. His ticket shows his walk, wait, line and scheduled arrival. At 07:15 select Wolf Valley or its rail station to check R1’s direction, manifest, fuel and condition. Select Leo from the manifest to follow him to his shift. **Layers → Rail** controls the tracks and train markers. [Two changes before work](RESEARCH-WORLDS.md#passenger-studies) tests connections.
 
-**Passenger service** applies to connected hubs in Living Mosaic regions with a non-legacy government. **Fallback** uses a train when a road journey is impossible or beyond the resident’s walking limit without an available vehicle. **Prefer rail** tries the timetable first between hubs. **Off** keeps stations and links without running trains. Clearing **Connect hubs by rail** removes both. Earlier studies retain their original travel rules. New regions with active service use generation 9 and save format 14. The [archive checks](core/validate.js) reconstruct the itinerary and arrival from the departure clock and reject overbooking.
+**Passenger service** applies to connected hubs in Living Mosaic regions with a non-legacy government. **Fallback** uses a train when a road journey is impossible or beyond the resident’s walking limit without an available vehicle. **Prefer rail** tries the timetable first between hubs. **Off** keeps stations and links without running trains. Clearing **Connect hubs by rail** removes both. Earlier studies retain their original travel rules. Regions with active passenger service and energy disabled use generation 9 and save format 14. The [archive checks](core/validate.js) reconstruct the itinerary and arrival from the departure clock and reject overbooking.
 
 The [first timetable](core/rail.js) gives each link one six-seat shuttle. It starts at 07:10 and alternates directions at least 30 minutes apart. Travel uses the straight distance between platforms at 22 m/s with at least five minutes for turnaround and one minute for connections. A missed departure rolls forward to the next run in the same direction. Each rider reserves the entire itinerary together. A full service falls back to the road planner. Selecting **Cancel task after ride** keeps the passenger on the booked route and reconsiders the goal on arrival. Transfers use a common platform.
 
-These are initial lab assumptions. The shuttle runs around the clock even when empty, until it runs out of fuel or reaches its wear limit. A run costs one fuel unit per started eight kilometres and twelve runs cost one condition point. The large starting tank, fixed schedule and automatic operation let us isolate passenger behavior. Real depot supply, crews, freight, disruptions and physical track crossings remain on S12–13. The observer’s traveler still uses the existing travel controls.
+These are initial lab assumptions. The shuttle runs around the clock even when empty, until it runs out of fuel or reaches its wear limit. A run costs one fuel unit per started eight kilometres and twelve runs cost one condition point. The large starting tank, fixed schedule and automatic operation let us isolate passenger behavior. See [Fuel and freight](#fuel-and-freight) for generation 10 crossings and disruptions. Locomotive refueling and crews remain open. The observer’s traveler still uses the existing travel controls.
 
 ## Living wilderness
 
@@ -59,7 +75,7 @@ Serve `web-root` with `python3 -m http.server 8123 --directory web-root` and ope
 
 1. Save at 07:00 before stepping. Select Copper Basin → Wolf Valley → Leo Moss, or search for `state-1-city-0:resident:9`. He works in Dry Hill. Run to 08:00, inspect the route, then run to 17:00. He earns eight.
 2. Reopen the 07:00 save. Under Wolf Valley's connections choose Wolf Valley – Dry Hill, or search for `road:state-1-city-0:state-2-city-0`. Choose **Close to new trips**. Follow Leo again. The detour extends his walk from 13.1 to 34.7 km and leaves time to earn four. Reopen the road to allow direct departures again.
-3. A closure changes future route choices. Anyone already traveling keeps the route admitted at departure. Interrupting a walk is still a separate experiment. Mid-segment blockades, train operations and rail freight remain scheduled for S12.
+3. A closure changes future route choices. Anyone already traveling keeps the route admitted at departure. Interrupting a walk is still a separate experiment. Mid-segment road blockades remain open. See [Fuel and freight](#fuel-and-freight) for rail disruptions in Living worlds.
 
 **Format 11** stores market incidents or observer conditions. Each incident keeps its own snapshot and numbered traveler action. Reload checks the snapshot against the room layout, recomputes sight, sound, recognition, reaction and helper selection, and checks outstanding interruptions. It does not reconstruct every past position from the beginning of the world.
 
@@ -113,7 +129,7 @@ These counts are from the default Classic configuration at seed `20261201`. Use 
 
 | System | On this map | Still open |
 | --- | --- | --- |
-| Rail | 5 rail stations with platforms and 4 links | S12 passenger trains and transfers available in new Living regions. Freight remains planned |
+| Rail | 5 rail stations with platforms and 4 links | S12 passenger trains and transfers available in new Living regions. Generation 10 adds fuel consignments |
 | Mining | 3 staffed ore yards, 3 mines with headframes, shafts and workings, 5 caves with streams and dens | S17 extraction, exploration and expeditions |
 | Water and fuel | 7 water pump houses, 18 water stores, 2 oil fields with pumpjacks, 2 refineries and 5 fuel stations | S13 processing, delivery, sales and power networks |
 | Raiders and wilderness | 3 named raider camps with ranges, 5 wolf habitats, 31 burned houses and 25 wrecked pickups | S15 faction members and raids, S16 roaming packs |

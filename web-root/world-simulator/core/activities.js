@@ -1,6 +1,7 @@
+import { supplyGoals, powerBlock, finishSupply } from './supply.js';
 import { safetyGoals, settleSafety, confined, boycotted } from './society.js';
-import { journeyFor } from './rail.js';
-import { mobility } from './mobility.js';
+import { journeyFor, roadDelay } from './rail.js';
+import { sharedRide, mobility } from './mobility.js';
 import { forage, collect } from './ecology.js';
 import { completeShift, mealRefusal, purchase, localMarket } from './market.js';
 import { decide, preferences } from './decisions.js';
@@ -9,6 +10,10 @@ import { day, pace, route } from './geography.js';
 const hour = 3600;
 const clamp = (n) => Math.max(0, Math.min(100, n));
 export const durations = {
+  'Collect fuel': 180,
+  'Deliver fuel': 180,
+  Refuel: 120,
+  'Fill tank': 90,
   'Buy weapon': 600,
   'Service weapon': 600,
   'Fetch weapon': 120,
@@ -114,6 +119,7 @@ export function goals(w, id) {
   const add = (kind, to, score, reason) => options.push({ kind, to, score, reason });
   const saving = safetyGoals(w, id, add);
   if (confined(w, id)) return options;
+  supplyGoals(w, id, add);
   const request = p.memories[0];
   const sibling = p.siblings[0];
   const other = w.people[sibling];
@@ -176,6 +182,8 @@ export function unavailable(w, id, { kind, to }, at) {
   const p = w.people[id];
   const town = w.plan.records[to].town;
   const stock = w.stores?.[town] ?? w;
+  const power = powerBlock(w, { kind, to });
+  if (power) return power;
   const holder = w.reservations[slotFor(kind, to)];
   if (holder && holder !== id) return 'In use by ' + w.plan.records[holder].name;
   if (kind === 'Shift') {
@@ -213,10 +221,19 @@ export function choose(w, id, commitment) {
     const { kind, to, score = 200, reason } = option;
     if (!walks.has(to)) {
       const road = route(w.plan, w.people[id].location, to, w.closed);
-      walks.set(to, journeyFor(w, id, to, road));
+      const lift = road && sharedRide(w, id, w.people[id].location, to);
+      walks.set(
+        to,
+        lift ? { ...road, ...lift, speed: road.length / (lift.eta - w.time) } : journeyFor(w, id, to, road),
+      );
     }
     const walk = walks.get(to);
-    const mode = walk?.rail ? walk : mobility(w, id, walk);
+    const mode = walk?.rail || walk?.ride ? walk : mobility(w, id, walk);
+    if (w.supply && mode.owner && !walk.gates) {
+      const delay = roadDelay(w.plan, walk, mode.speed, w.time, w.supply.holds);
+      walk.gates = { ...delay, at: w.time, cursor: w.supply.journal.length };
+      walk.eta = w.time + Math.ceil(walk.length / mode.speed) + delay.delay;
+    }
     const blocked = walk
       ? (mode.blocked ??
         unavailable(w, id, option, walk.eta ?? w.time + Math.ceil(walk.length / mode.speed)) ??
@@ -225,7 +242,11 @@ export function choose(w, id, commitment) {
     return {
       kind,
       score,
-      reason: walk?.rail ? reason + ' · ' + walk.rail.legs.map((l) => l.line).join(' → ') : reason,
+      reason: walk?.ride
+        ? reason + ' · riding with ' + w.plan.records[walk.ride].name
+        : walk?.rail
+          ? reason + ' · ' + walk.rail.legs.map((l) => l.line).join(' → ')
+          : reason,
       blocked,
     };
   });
@@ -245,12 +266,13 @@ export function settle(w, id) {
     task = p.activity;
   const failure = task.kind === 'Shift' ? null : unavailable(w, id, task, w.time - task.duration);
   if (failure) return failure;
-  const result = settleSafety(w, id, task);
+  const result = finishSupply(w, id, task) ?? settleSafety(w, id, task);
   if (result) return result;
   switch (task.kind) {
     case 'Gather':
       return collect(w, id);
     case 'Shift':
+      if (powerBlock(w, task)) return 'Power lost · shift stopped';
       w.payroll -= 4;
       if (w.stores) w.stores[w.plan.records[p.job].town].payroll -= 4;
       p.funds += 4;

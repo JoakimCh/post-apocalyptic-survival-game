@@ -10,8 +10,12 @@ export const generationFor = (c) =>
       ? 7
       : c?.service === 'Off' || c?.rail === false
         ? 8
-        : 9;
+        : c?.energy === 'Off' || c?.fuel === 'Off'
+          ? 9
+          : 10;
 export const defaults = {
+  energy: 'Regional',
+  crews: 'Solo',
   service: 'Fallback',
   government: 'Mixed',
   arms: 'Standard',
@@ -43,6 +47,8 @@ export const defaults = {
   industry: 'Mixed',
 };
 export const choices = {
+  energy: ['Regional', 'Low reserves', 'Off'],
+  crews: ['Solo', 'Paired'],
   service: ['Fallback', 'Prefer rail', 'Off'],
   government: ['Mixed', 'Sheriff', 'Council', 'Neighbors', 'Legacy'],
   arms: ['Standard', 'Last revolver', 'Plentiful', 'None'],
@@ -295,7 +301,11 @@ export function region(seed, input, generation = generationFor(input)) {
   // Keep terrain patches clear of traveled corridors. Bridges mark the actual crossings.
   const segments = roads.flatMap((r) => r.ends.map((id) => [r, towns.find((t) => t.id === id)]));
   const grid = config.roads === 'Mosaic' ? mosaic(seed, bounds, towns) : null;
-  if (generation === 9 && (!config.rail || config.service === 'Off' || config.government === 'Legacy'))
+  if (generation < 10) {
+    delete config.energy;
+    delete config.crews;
+  } else if (config.energy === 'Off' || config.fuel === 'Off') throw Error('Fuel sites required');
+  if (generation >= 9 && (!config.rail || config.service === 'Off' || config.government === 'Legacy'))
     throw Error('Invalid rail service configuration');
   if (generation < 9) delete config.service;
   if (generation < 8)

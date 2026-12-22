@@ -58,9 +58,16 @@
     </form>
     <button id="saves" disabled>Saved worlds</button>
     <button hidden id="landLayers">Layers</button><button id="witnesses" hidden>Witnesses</button>
-    <button hidden id="law">Public safety</button><output id="status"></output>
+    <button hidden id="supply">Supply</button><button hidden id="law">Public safety</button><output id="status"></output>
   </nav>
   <dialog id="landMenu" aria-label="Map layers"><div class="line"><h2>Map layers</h2><button>Done</button></div><section></section><h3>Mosaic cells</h3><footer></footer><p>Red shading shows danger or cells closed to off-road cars. Select a cell to compare travel times.</p></dialog>
+  <dialog id="dispatch" aria-labelledby="supplyTitle">
+    <div class="dispatchHead"><div class="line"><h2 id="supplyTitle">Fuel and freight</h2><button id="leaveSupply">Close</button></div>
+    <div class="line"><strong id="dispatchClock"></strong><button data-delay="900">+15 min</button><button data-delay="3600">+1 hour</button></div>
+    <p id="dispatchError" role="status"></p>
+    <div id="dispatchSummary"></div></div>
+    <div id="dispatchArea"></div>
+  </dialog>
   <dialog id="society" aria-label="Public safety"><div class="line"><h2>Public safety</h2><button id="leaveLaw">Close</button></div><select id="district" aria-label="Settlement"></select><section id="ledger"></section><details><summary>Stage an incident</summary><p>Pause first. The experiment selects nearby residents in this settlement and changes their lives. Save before comparing outcomes.</p><div id="eventsLab"></div><p role="status" id="lawNotice"></p></details><section id="inquiries"></section></dialog>
   <dialog id="casebook"  aria-labelledby="caseTitle">
     <div class="line"><h2 id="caseTitle">Market witnesses</h2><button id="leaveCase">Close</button></div>

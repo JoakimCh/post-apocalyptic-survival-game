@@ -32,6 +32,22 @@ export function vehicles(plan) {
   return cars;
 }
 export const garage = (w, id) => w.wild?.cars[w.plan.records[id].parent];
+// One car, one charge. A household can leave together from the same
+// building when both plans lead to the same destination building.
+export function sharedRide(w, id, from, to) {
+  if (!w.supply) return;
+  const car = garage(w, id),
+    driver = car?.driver;
+  if (!driver || driver === id) return;
+  const trip = w.people[driver].trip;
+  if (!trip || trip.paused !== undefined || trip.start !== w.time || trip.vehicle !== car.owner) return;
+  if (from.split('/')[0] !== trip.from.split('/')[0] || to.split('/')[0] !== trip.to.split('/')[0]) return;
+  if (Object.values(w.people).filter((p) => p.trip?.ride === driver).length >= car.seats - 1) return;
+  return { ride: driver, eta: trip.eta };
+}
+export const pooled = (w, id) =>
+  !!w.people[id].trip?.ride ||
+  (!!w.people[id].trip?.vehicle && Object.values(w.people).some((p) => p.trip?.ride === id));
 export function mobility(w, id, path) {
   const foot = { speed: pace };
   if (!w.wild || !path) return foot;

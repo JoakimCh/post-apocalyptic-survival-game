@@ -106,7 +106,22 @@ export function frontierPanel(view, target, link, metrics) {
     [inside ? 'From entrance' : site.source ? 'Supply route' : p?.partner ? 'Contact route' : 'Approach']:
       trip ? metres(trip.length) : 'No open route',
   });
-  html += '<p>' + site.reason + '. Blueprint only.</p>';
+  const works = Object.values(view.supply?.works ?? {}).find((w) => [w.id, w.field].includes(site.id));
+  const tank = view.supply?.hubs[site.anchor];
+  html +=
+    '<p>' +
+    site.reason +
+    (works || tank?.pump === site.id ? '. See Supply for live rates and deliveries.' : '. Blueprint only.') +
+    '</p>';
+  if (works)
+    html += metrics({
+      Extracted: works.extracted,
+      Crude: works.crude,
+      Refined: works.refined,
+      Stored: works.tank,
+    });
+  if (tank?.pump === site.id)
+    html += metrics({ Fuel: tank.stock, Delivered: tank.received, Sold: tank.sold, Consumed: tank.used });
   if (p?.road) html += link(records[p.road], 'Toll road');
   if (p?.levels)
     html +=

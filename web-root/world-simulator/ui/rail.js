@@ -32,11 +32,19 @@ export function board(w, station) {
     entries
       .map((l) => {
         const t = train(w, l);
+        const freight = w.supply?.orders
+          .filter(
+            (o) =>
+              !o.cancelled &&
+              o.eta > w.time &&
+              o.legs.some((leg) => leg.line === l.id && leg.depart === t.depart),
+          )
+          .reduce((n, o) => n + o.units, 0);
         const riders = t.passengers
           .map((id) => `<button data-id="${id}">${records[id].name}</button>`)
           .join(' ');
         return `<section class="ticket"><b>${l.id} · ${stop(w, t.from)} → ${stop(w, t.to)}</b>
- <p>${t.exhausted ? 'Out of service' : t.moving ? 'Arrives ' + stamp(t.arrive) : 'Departs ' + stamp(t.depart)}<br>${t.passengers.length}/${l.seats} ${t.moving ? 'aboard' : 'reserved'} · fuel ${t.fuel} · condition ${t.condition}%</p>${riders}</section>`;
+ <p>${t.exhausted ? 'Out of service' : t.moving ? 'Arrives ' + stamp(t.arrive) : 'Departs ' + stamp(t.depart)}<br>${t.passengers.length}/${l.seats} ${t.moving ? 'aboard' : 'reserved'} · fuel ${t.fuel} · condition ${t.condition}%${freight ? ' · ' + freight + ' fuel cargo' : ''}${t.hold ? '<br>' + t.hold.kind + ' until ' + stamp(t.hold.until) : ''}</p>${riders}</section>`;
       })
       .join('')
   );
@@ -47,7 +55,7 @@ export function trains(w, scale) {
       const t = train(w, l);
       if (!t.moving && scale < 0.12) return '';
       return `<g class="rail" data-id="${t.from}" transform="translate(${t.x} ${t.y}) scale(${1 / scale})"><title>${l.id} · ${stop(w, t.from)} → ${stop(w, t.to)}</title>
- <rect x="-15" y="-10" width="30" height="18" rx="4" fill="${t.exhausted ? '#733331' : '#193453'}" stroke="white" stroke-width="1.5"/>
+ <rect x="-15" y="-10" width="30" height="18" rx="4" fill="${t.exhausted || t.hold ? '#733331' : '#193453'}" stroke="white" stroke-width="1.5"/>
  <path d="M-10 9h5m10 0h5" stroke="#193453" stroke-width="4" />
  <text text-anchor="middle" y="3" fill="white" font-weight="bold" font-size="11">${l.id}</text></g>`;
     })

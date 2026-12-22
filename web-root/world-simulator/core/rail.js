@@ -9,7 +9,7 @@ const tank = 1200;
 const fleet = new WeakMap();
 
 export function lines(plan) {
-  if (plan.generation !== 9) return [];
+  if (!(plan.generation >= 9)) return [];
   if (!fleet.has(plan)) {
     const list = plan.area.rails.map(([a, b], index) => {
       const ends = [a, b].map((id) => plan.records[id].station);
@@ -34,26 +34,43 @@ export function lines(plan) {
   return fleet.get(plan);
 }
 
-function run(line, n) {
-  const depart = first + n * line.interval;
+// A hold freezes a single line clock. Movements already completed at the
+// command second stay completed. Both freight and people use these times.
+function clock(holds, time) {
+  let result = time;
+  for (const h of holds) if (time > h.at) result -= Math.min(h.until, time) - h.at;
+  return result;
+}
+function wall(holds, time) {
+  for (const h of holds) if (time > h.at) time += h.until - h.at;
+  return time;
+}
+function run(line, n, holds = []) {
+  const startTime = first + n * line.interval;
+  const depart = wall(holds, startTime),
+    arrive = wall(holds, startTime + line.duration);
+  const pauses = holds.filter((h) => h.at >= depart && h.at < arrive);
   return {
     line: line.id,
     from: line.ends[n % 2],
     to: line.ends[1 - (n % 2)],
     depart,
-    arrive: depart + line.duration,
+    arrive,
+    ...(pauses.length ? { pauses } : {}),
   };
 }
 function interpolate(a, b, f) {
   return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
 }
 export function train(w, line) {
-  const n = Math.min(line.limit - 1, Math.floor((w.time - first) / line.interval));
-  const moving = n >= 0 && w.time < run(line, n).arrive;
+  const holds = w.supply?.holds[line.id] ?? [],
+    now = clock(holds, w.time);
+  const n = Math.min(line.limit - 1, Math.floor((now - first) / line.interval));
+  const moving = n >= 0 && now < run(line, n).arrive;
   const index = moving ? n : n + 1;
   const exhausted = index === line.limit;
-  const leg = run(line, index);
-  const fraction = moving ? (w.time - leg.depart) / line.duration : 0;
+  const leg = run(line, index, holds);
+  const fraction = moving ? (now - first - index * line.interval) / line.duration : 0;
   const point = interpolate(w.plan.records[leg.from], w.plan.records[leg.to], fraction);
   const passengers = Object.keys(w.people).filter((id) =>
     w.people[id].trip?.rail?.legs.some((r) => r.line === line.id && r.depart === leg.depart),
@@ -63,6 +80,7 @@ export function train(w, line) {
     ...point,
     passengers,
     moving,
+    hold: holds.find((h) => h.at <= w.time && h.until > w.time),
     exhausted,
     fuel: tank - (n + 1) * line.cost,
     condition: 100 - Math.floor((n + 1) / 12),
@@ -80,8 +98,8 @@ function chain(plan, origin, target) {
     }
   }
 }
-export function itinerary(plan, from, to, time, closed) {
-  if (plan.generation !== 9) return;
+export function itinerary(plan, from, to, time, closed, supply) {
+  if (!(plan.generation >= 9)) return;
   const r = plan.records;
   const origin = r[r[from]?.town]?.station,
     target = r[r[to]?.town]?.station;
@@ -95,10 +113,12 @@ export function itinerary(plan, from, to, time, closed) {
   const legs = [];
   let ready = platform;
   for (const { line, i } of links) {
-    let n = Math.max(0, Math.ceil((ready - first) / line.interval));
+    const holds = supply?.holds[line.id] ?? [];
+    let n = Math.max(0, Math.ceil((clock(holds, ready) - first) / line.interval));
     if (n % 2 !== i) n++;
+    if (run(line, n, holds).depart < ready) n += 2;
     if (n >= line.limit) return;
-    const leg = run(line, n);
+    const leg = run(line, n, holds);
     legs.push(leg);
     ready = leg.arrive + 60;
   }
@@ -121,13 +141,19 @@ export function reserve(counts, rail) {
   return true;
 }
 export function journeyFor(w, id, to, walk) {
-  if (w.plan.generation !== 9) return walk;
+  if (!(w.plan.generation >= 9)) return walk;
   const records = w.plan.records,
     from = w.people[id].location;
   if (records[from].town === records[to].town) return walk;
   if (walk && w.plan.area.config.service !== 'Prefer rail' && !mobility(w, id, walk).blocked) return walk;
-  const trip = itinerary(w.plan, w.people[id].location, to, w.time, w.closed);
+  const trip = itinerary(w.plan, w.people[id].location, to, w.time, w.closed, w.supply);
   if (!trip) return walk;
+  if (
+    walk &&
+    !mobility(w, id, walk).blocked &&
+    trip.rail.legs.some((l) => w.supply?.holds[l.line].some((h) => h.until > w.time))
+  )
+    return walk;
   const counts = new Map();
   for (const p of Object.values(w.people)) if (p.trip?.rail) reserve(counts, p.trip.rail);
   return reserve(counts, trip.rail) ? trip : walk;
@@ -146,7 +172,8 @@ export function railPhase(t, at) {
   if (at < t.rail.platform) return 'Walk to station';
   for (const leg of t.rail.legs) {
     if (at < leg.depart) return 'Wait for ' + leg.line;
-    if (at < leg.arrive) return 'Aboard ' + leg.line;
+    if (at < leg.arrive)
+      return (leg.pauses?.some((h) => h.at <= at && h.until > at) ? 'Stopped on ' : 'Aboard ') + leg.line;
   }
   return 'Walk from station';
 }
@@ -159,8 +186,90 @@ export function railDistance(plan, t, at) {
     const a = plan.records[leg.from],
       b = plan.records[leg.to];
     const length = Math.hypot(a.x - b.x, a.y - b.y);
-    if (at < leg.arrive) return distance + (length * (at - leg.depart)) / (leg.arrive - leg.depart);
+    if (at < leg.arrive) {
+      const pauses = leg.pauses ?? [];
+      return (
+        distance + (length * (clock(pauses, at) - leg.depart)) / (clock(pauses, leg.arrive) - leg.depart)
+      );
+    }
     distance += length;
   }
   return Math.min(t.length, distance + (at - legs.at(-1).arrive) * pace);
+}
+
+// Each road in the Mosaic grid has two halves, with the road ID at its
+// midpoint. Intersect those halves with platform-to-platform track segments.
+const gates = new WeakMap();
+export function crossings(plan) {
+  if (gates.has(plan)) return gates.get(plan);
+  const index = new Map();
+  if (plan.generation >= 10)
+    for (const road of plan.area.roads) {
+      const a = plan.records[road.ends[0]],
+        b = plan.records[road.ends[1]];
+      const dx = b.x - a.x,
+        dy = b.y - a.y;
+      for (const line of lines(plan)) {
+        const [u, v] = line.ends.map((id) => plan.records[id]);
+        const sx = v.x - u.x,
+          sy = v.y - u.y,
+          det = dx * sy - dy * sx;
+        if (!det) continue;
+        const along = ((u.x - a.x) * sy - (u.y - a.y) * sx) / det;
+        const fraction = ((u.x - a.x) * dy - (u.y - a.y) * dx) / det;
+        if (along <= 0 || along >= 1 || fraction <= 0 || fraction >= 1) continue;
+        if (!index.has(road.id)) index.set(road.id, []);
+        index.get(road.id).push({ ...interpolate(a, b, along), along, fraction, line, road: road.id });
+      }
+    }
+  gates.set(plan, index);
+  return index;
+}
+export function gateWindow(gate, time, holds = []) {
+  const { line, fraction } = gate;
+  const railTime = clock(holds, time);
+  const index = Math.max(0, Math.floor((railTime - first) / line.interval));
+  for (let n = index; n < Math.min(index + 2, line.limit); n++) {
+    const at = first + n * line.interval + Math.round(line.duration * (n % 2 ? 1 - fraction : fraction));
+    const clear = wall(holds, at + 20);
+    if (clear > time) return { close: wall(holds, at - 45), clear };
+  }
+}
+// Admission freezes a road itinerary. Later changes to the railway do not
+// rewrite an admitted driver's route, just as later road closures do not.
+export function roadDelay(plan, journey, speed, time, holds) {
+  const index = crossings(plan),
+    waits = [];
+  let metres = 0,
+    delay = 0;
+  for (const { a, b, metres: length } of journey.legs) {
+    const road = a.ends ? a : b.ends ? b : null;
+    if (road && index.has(road.id)) {
+      const start = a.id === road.id ? 0.5 : a.id === road.ends[0] ? 0 : 1;
+      const end = b.id === road.id ? 0.5 : b.id === road.ends[0] ? 0 : 1;
+      const stops = index
+        .get(road.id)
+        .map((g) => ({ g, f: (g.along - start) / (end - start) }))
+        .filter(({ f }) => f > 0 && f <= 1)
+        .sort((a, b) => a.f - b.f);
+      for (const { g, f } of stops) {
+        const offset = Math.ceil((metres + length * f) / speed) + delay;
+        const window = gateWindow(g, time + offset, holds[g.line.id]);
+        if (window && window.close <= time + offset) {
+          const seconds = window.clear - time - offset;
+          waits.push({ line: g.line.id, road: road.id, offset, seconds });
+          delay += seconds;
+        }
+      }
+    }
+    metres += length;
+  }
+  return { waits, delay };
+}
+export function roadDistance(t, time) {
+  const elapsed = (t.paused ?? time) - t.start;
+  let moving = elapsed;
+  for (const wait of t.gates?.waits ?? [])
+    moving -= Math.max(0, Math.min(wait.seconds, elapsed - wait.offset));
+  return moving * (t.speed ?? pace);
 }

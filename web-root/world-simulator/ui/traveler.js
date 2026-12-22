@@ -1,6 +1,7 @@
 import { canStrike } from '../core/incident.js';
 import { day, route, pace } from '../core/geography.js';
-import { nearby, destinations } from '../core/traveler.js';
+import { expires, wage } from '../core/supply.js';
+import { nearby, destinations, townOf } from '../core/traveler.js';
 
 export function traveler(send, date, locate) {
   const dialog = document.querySelector('#journey');
@@ -55,7 +56,7 @@ export function traveler(send, date, locate) {
           '</div>'
         );
       const at = p.location;
-      const town = r[r[at ?? p.trip.to].town],
+      const town = townOf(w.plan, at ?? p.trip.to),
         post = p.posts[town.id];
       const action = (kind, label, price) => button(kind, at, label, price);
       let html = `<small>${date(w.time)}</small><h2>${town.name} · ${p.trip ? 'On foot' : r[at].name}</h2>
@@ -68,6 +69,55 @@ export function traveler(send, date, locate) {
           html += `<progress max="${end - p.trip.start}" value="${w.time - p.trip.start}"></progress>`;
         html += wait(end, p.rest ? 'Sleep until wake-up' : 'Finish walk');
       } else {
+        const hub = w.supply?.hubs[town.id];
+        const load = hub && w.supply.orders[hub.order];
+        const active = w.supply?.orders.find((o) => o.worker === 'traveler' && !o.paid);
+        if (active && active !== load)
+          html +=
+            '<p>Return to ' +
+            r[active.town].name +
+            ' to collect load #' +
+            active.number +
+            ' before ' +
+            date(expires(active.claimed)) +
+            '</p>';
+        if (
+          load &&
+          (active === load ||
+            (!active && !load.worker && load.declined !== 'traveler' && at === town.jobs[3]))
+        ) {
+          const job = (kind, label) => button(kind, load.number, label);
+          const deadline = expires(load.claimed ?? w.time);
+          html += `<article class="ticket"><b>Load #${load.number} · ${load.units} fuel · ${wage} coins on delivery</b>`;
+          if (load.picked) {
+            html += '<p>In your care · take the load to ' + r[hub.pump].name + '</p>';
+            if (at === hub.pump) html += job('Deliver', 'Deliver fuel');
+          } else {
+            html += `<p>${r[town.station].name} → ${r[hub.pump].name}<br>${load.eta > w.time ? 'Due ' + date(load.eta) : 'Ready at depot'} · collect before ${date(deadline)}</p>`;
+            if (!active)
+              html +=
+                load.eta < deadline ? job('Claim', 'Claim delivery') : 'Train delayed beyond pickup window';
+            else {
+              if (at === town.station)
+                html +=
+                  load.eta <= w.time
+                    ? job('Collect', 'Collect fuel')
+                    : wait(Math.min(deadline, load.eta), 'Wait at depot');
+              html += job('Withdraw', 'Release job');
+            }
+          }
+          if (active) {
+            const next = load.picked ? hub.pump : town.station;
+            if (at !== next) {
+              const path = route(w.plan, at, next, w.closed);
+              const label = load.picked ? 'Walk to fuel station' : 'Walk to rail station';
+              html += path
+                ? button('walk', next, label + ' · ' + Math.ceil(path.length / pace / 60) + ' min')
+                : '<p>Road blocked</p>';
+            }
+          }
+          html += '</article>';
+        }
         if (post.held) html += '<p>Reception holds ' + post.held + ' ration(s) for you after checkout.</p>';
         if (post.until) html += '<p>Room and locker until ' + date(post.until) + '</p>';
         if (at === town.jobs[3]) {
@@ -109,7 +159,8 @@ export function traveler(send, date, locate) {
           destinations(w.plan, p, w.time)
             .map((id) => {
               const path = route(w.plan, at, id, w.closed);
-              const name = (r[id].town === town.id ? '' : r[r[id].town].name + ' · ') + r[id].name;
+              const name =
+                (townOf(w.plan, id).id === town.id ? '' : townOf(w.plan, id).name + ' · ') + r[id].name;
               return path
                 ? button('walk', id, name + ' · ' + Math.ceil(path.length / pace / 60) + ' min')
                 : '<span>' + name + ' · blocked</span>';

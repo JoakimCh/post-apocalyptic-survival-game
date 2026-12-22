@@ -1,0 +1,446 @@
+import { start, day } from './geography.js';
+import { itinerary, lines, reserve, train } from './rail.js';
+import { garage } from './mobility.js';
+
+const hour = 3600;
+const disruptions = { Block: 4 * hour, Breakdown: 2 * hour, Shot: hour, Cancel: hour };
+export const price = (t) => (t.stock < 7 ? 4 : t.stock < 14 ? 3 : 2);
+const available = (t) => Math.max(0, t.stock - 2);
+export const wage = 4;
+export const contractActions = ['Claim', 'Collect', 'Deliver', 'Withdraw'];
+export const expires = (at) => Math.ceil((at + hour) / hour) * hour;
+export function travelerJob(w, kind, load) {
+  apply(w.plan, w.supply, { at: w.time, kind, id: 'traveler', load });
+}
+export function openingSupply(plan) {
+  const holds = Object.fromEntries(lines(plan).map((l) => [l.id, []]));
+  const hubs = {},
+    works = {};
+  for (const f of plan.area.features) {
+    if (f.kind === 'refinery')
+      works[f.id] = {
+        id: f.id,
+        field: f.source,
+        online: true,
+        town: f.anchor,
+        extracted: 0,
+        crude: 0,
+        refined: 0,
+        tank: 0,
+      };
+    if (f.kind === 'fuel' && f.source) {
+      const stock = plan.area.config.energy === 'Low reserves' ? 4 : 12;
+      hubs[f.anchor] = {
+        town: f.anchor,
+        pump: f.id,
+        source: f.source,
+        stock,
+        pumped: 0,
+        opening: stock,
+        used: 0,
+        received: 0,
+        sold: 0,
+        cash: 160,
+        level: 3,
+        prices: [],
+        order: null,
+      };
+    }
+  }
+  const supply = {
+    next: start,
+    holds,
+    hubs,
+    works,
+    orders: [],
+    daily: [],
+    accounts: {},
+    fuel: {},
+    cans: {},
+    journal: [],
+  };
+  advanceSupply(plan, supply, start);
+  return supply;
+}
+function pathFor(plan, supply, order) {
+  const a = plan.records[supply.works[order.source].town].station;
+  const b = plan.records[order.town].station;
+  if (a === b) return { eta: order.at + 600, legs: [] };
+  const t = itinerary(plan, a, b, order.at + 60, [], supply);
+  return t && { eta: t.eta, legs: t.rail.legs };
+}
+
+function dispatch(plan, s, t, at) {
+  const works = s.works[t.source];
+  const units = Math.min(16, works.tank, 28 - t.stock);
+  if (!units || t.order !== null || t.stock >= 18 || t.cash < wage) return;
+  const order = {
+    number: s.orders.length + 1,
+    town: t.town,
+    source: t.source,
+    at,
+    units,
+    worker: null,
+    claimed: null,
+    picked: null,
+    paid: null,
+    cancelled: null,
+    attempts: 0,
+  };
+  const path = pathFor(plan, s, order);
+  if (!path) return;
+  // One tank wagon holds up to 48 units on each departure.
+  for (const leg of path.legs) {
+    const booked = s.orders
+      .filter(
+        (o) =>
+          !o.cancelled && o.eta > at && o.legs.some((l) => l.line === leg.line && l.depart === leg.depart),
+      )
+      .reduce((n, o) => n + o.units, 0);
+    order.units = Math.min(order.units, 48 - booked);
+  }
+  if (order.units <= 0) return;
+  works.tank -= order.units;
+  t.order = s.orders.length;
+  s.orders.push({ ...order, ...path });
+}
+function offer(s, t) {
+  return s.orders[t.order];
+}
+export function advanceSupply(plan, s, time) {
+  while (s.next <= time) {
+    const at = s.next;
+    s.next += hour;
+    for (const w of Object.values(s.works)) {
+      const buyers = Object.values(s.hubs).filter((t) => t.source === w.id).length;
+      const draw = !w.online
+        ? 0
+        : Math.min(at === start ? 24 * buyers : 6 * buyers, 3600 - w.extracted, 120 - w.crude);
+      w.extracted += draw;
+      w.crude += draw;
+      const batches = Math.max(0, Math.min(Math.floor(w.crude / 3), Math.floor((160 - w.tank) / 2)));
+      w.crude -= 3 * batches;
+      w.tank += 2 * batches;
+      w.refined += 2 * batches;
+    }
+    for (const t of Object.values(s.hubs)) {
+      const o = offer(s, t);
+      if (o?.claimed && !o.picked && at >= expires(o.claimed)) {
+        o.declined = o.worker;
+        o.worker = null;
+        o.claimed = null;
+      }
+      if (at > start) {
+        t.level = Math.min(3, t.stock);
+        if (t.level >= 2) t.pumped += 2;
+        t.used += t.level;
+        t.stock -= t.level;
+      }
+      t.prices.push({ at, stock: t.stock, level: t.level, price: price(t) });
+      if (t.prices.length > 24) t.prices.shift();
+    }
+    if (at % day === 0) {
+      const hubs = Object.values(s.hubs);
+      s.daily.push({
+        at,
+        delivered: hubs.reduce((n, t) => n + t.received, 0),
+        pumped: hubs.reduce((n, t) => n + t.pumped, 0),
+        outageHours: hubs.reduce((n, t) => n + t.prices.filter((p) => !p.level).length, 0),
+      });
+    }
+    if ((at - start) % (4 * hour) === 0)
+      for (const t of Object.values(s.hubs).sort((a, b) => a.stock - b.stock)) dispatch(plan, s, t, at);
+  }
+}
+export function stateOf(o, time) {
+  if (o.cancelled) return 'Returned to refinery';
+  if (o.paid) return 'Delivered';
+  if (o.picked) return 'Out for delivery';
+  if (o.worker) return 'Claimed';
+  if (time >= o.eta) return 'Open contract';
+  if (!o.legs.length) return 'Local tanker';
+  for (const leg of o.legs) {
+    if (time < leg.depart) return 'Loaded for ' + leg.line;
+    if (time < leg.arrive) return 'Aboard ' + leg.line;
+  }
+}
+function requireThat(value) {
+  if (!value) throw Error('Supply action unavailable');
+}
+function apply(plan, s, e) {
+  const { at, kind, id } = e;
+  if (Object.hasOwn(disruptions, kind) || kind === 'Reopen') {
+    const list = s.holds[id];
+    requireThat(Array.isArray(list));
+    const last = list.at(-1);
+    if (kind === 'Reopen') {
+      requireThat(last?.until > at);
+      last.until = at;
+    } else {
+      requireThat(!last || last.until <= at);
+      const line = lines(plan).find((l) => l.id === id);
+      const service = train({ plan, supply: s, time: at, people: {} }, line);
+      requireThat(!service.exhausted && !(kind === 'Cancel' && service.moving));
+      list.push({ at, until: at + (kind === 'Cancel' ? 2 * line.interval : disruptions[kind]), kind });
+    }
+    const manifests = new Map();
+    for (const o of s.orders) {
+      if (o.cancelled || o.eta <= at) continue;
+      if (o.legs.some((l) => l.line === id)) {
+        const trip = pathFor(plan, s, o);
+        requireThat(trip);
+        Object.assign(o, trip);
+      }
+      for (const leg of o.legs) {
+        const key = leg.line + '@' + leg.depart;
+        const total = (manifests.get(key) ?? 0) + o.units;
+        requireThat(total <= 48);
+        manifests.set(key, total);
+      }
+    }
+  } else if (kind === 'Shut down' || kind === 'Restart') {
+    const works = s.works[id];
+    requireThat(works?.id === id && works.online === (kind === 'Shut down'));
+    works.online = !works.online;
+  } else if (kind === 'Recall') {
+    const t = s.hubs[id],
+      o = t && offer(s, t);
+    requireThat(o && !o.worker && at < (o.legs[0]?.depart ?? o.at + 60));
+    s.works[o.source].tank += o.units;
+    o.cancelled = at;
+    t.order = null;
+  } else {
+    const player = id === 'traveler';
+    const r = plan.records[id];
+    const t = s.hubs[player ? s.orders[e.load - 1]?.town : r?.town];
+    requireThat(t && (player ? contractActions.includes(kind) : r?.kind === 'resident'));
+    const o = offer(s, t);
+    if (player) requireThat(o && e.load === o.number);
+    if (kind === 'Fill tank') {
+      requireThat(s.cans[id] >= e.units && e.units > 0 && Number.isInteger(e.units));
+      s.fuel[r.parent] = (s.fuel[r.parent] ?? 0) + e.units;
+      s.cans[id] -= e.units;
+      if (!s.cans[id]) delete s.cans[id];
+    } else if (kind === 'Claim') {
+      requireThat(o && (player || o.eta <= at) && !o.worker && o.declined !== id);
+      if (player)
+        requireThat(o.eta < expires(at) && !Object.values(s.hubs).some((h) => offer(s, h)?.worker === id));
+      o.worker = id;
+      o.claimed = at;
+      o.attempts++;
+    } else if (kind === 'Withdraw') {
+      requireThat(o?.worker === id && !o.picked);
+      o.worker = null;
+      o.claimed = null;
+      o.declined = id;
+    } else if (kind === 'Collect') {
+      requireThat(o?.worker === id && !o.picked && o.eta <= at);
+      o.picked = at;
+    } else if (kind === 'Deliver') {
+      requireThat(o?.worker === id && o.picked && t.cash >= wage);
+      o.paid = at;
+      t.order = null;
+      t.stock += o.units;
+      t.received += o.units;
+      t.cash -= wage;
+      s.accounts[id] = (s.accounts[id] ?? 0) + wage;
+    } else {
+      requireThat(
+        kind === 'Refuel' &&
+          Number.isInteger(e.units) &&
+          e.units > 0 &&
+          e.units <= Math.min(6, available(t)) &&
+          open(t, at),
+      );
+      const cost = price(t) * e.units;
+      t.stock -= e.units;
+      t.sold += e.units;
+      t.cash += cost;
+      requireThat(!s.cans[id]);
+      s.cans[id] = e.units;
+      s.accounts[id] = (s.accounts[id] ?? 0) - cost;
+    }
+  }
+  s.journal.push(e);
+}
+
+// Replay only the external inputs. Production, allocation, prices, deposits
+// and compensation must match independently of the resident event history.
+export function calendarAt(plan, s, cursor) {
+  const holds = Object.fromEntries(Object.keys(s.holds).map((id) => [id, []]));
+  for (const e of s.journal.slice(0, cursor)) {
+    if (Object.hasOwn(disruptions, e.kind))
+      holds[e.id].push({
+        at: e.at,
+        until:
+          e.at +
+          (e.kind === 'Cancel' ? 2 * lines(plan).find((l) => l.id === e.id).interval : disruptions[e.kind]),
+        kind: e.kind,
+      });
+    if (e.kind === 'Reopen') holds[e.id].at(-1).until = e.at;
+  }
+  return holds;
+}
+export function validateSupply(plan, state, base, check, matches) {
+  const s = state.supply;
+  check(Array.isArray(s.daily) && s.daily.length === Math.floor(state.time / day));
+  check(Array.isArray(s.journal) && s.next === (Math.floor(state.time / hour) + 1) * hour);
+  const receipts = (state.traveler?.journal ?? [])
+    .filter((e) => contractActions.includes(e.kind))
+    .map(({ kind, at, target }) => ({ at, kind, id: 'traveler', load: Number(target) }));
+  check(
+    matches(
+      receipts,
+      s.journal.filter((e) => e.id === 'traveler'),
+    ),
+  );
+  let at = start;
+  for (const e of s.journal) {
+    check(
+      Object.keys(e).length === (e.id === 'traveler' || ['Refuel', 'Fill tank'].includes(e.kind) ? 4 : 3),
+    );
+    check(
+      Number.isSafeInteger(e.at) &&
+        e.at >= at &&
+        e.at <= state.time &&
+        typeof e.id === 'string' &&
+        typeof e.kind === 'string',
+    );
+    at = e.at;
+    advanceSupply(plan, base, at);
+    apply(plan, base, e);
+  }
+  advanceSupply(plan, base, state.time);
+  check(matches(base, s));
+}
+export function changeSupply(w, { kind, id }) {
+  requireThat(
+    w.supply &&
+      typeof id === 'string' &&
+      typeof kind === 'string' &&
+      (Object.hasOwn(disruptions, kind) || ['Reopen', 'Recall', 'Shut down', 'Restart'].includes(kind)),
+  );
+  const s = structuredClone(w.supply);
+  apply(w.plan, s, { at: w.time, kind, id });
+  const counts = new Map(),
+    updates = [];
+  for (const [person, p] of Object.entries(w.people)) {
+    const t = p.trip;
+    if (!t?.rail) continue;
+    const trip = itinerary(w.plan, t.from, t.to, t.start, t.closed, s);
+    requireThat(trip && reserve(counts, trip.rail));
+    updates.push({ person, trip });
+  }
+  w.supply = s;
+  return updates;
+}
+
+export const open = (t, at) => at % day >= 6 * hour && at % day < 20 * hour && t.level === 3;
+export function powerBlock(w, { kind, to }) {
+  if (!w.supply) return;
+  const r = w.plan.records[to];
+  const t = w.supply.hubs[r.town];
+  if (!t) return;
+  const hub = w.plan.records[r.town];
+  if (kind === 'Refill' && t.level < 2) return 'Water pump offline';
+  if (kind === 'Dine' && t.level < 3) return 'Diner power cut';
+  if (kind === 'Shift') {
+    if (to === hub.jobs[2] && t.level < 1) return 'Clinic power cut';
+    if ([hub.jobs[1], hub.jobs[3]].includes(to) && t.level < 3) return 'Business power cut';
+  }
+}
+export function supplyGoals(w, id, add) {
+  if (!w.supply) return;
+  const r = w.plan.records[id],
+    t = w.supply.hubs[r.town];
+  if (!t) return;
+  const o = offer(w.supply, t),
+    hub = w.plan.records[t.town],
+    car = garage(w, id);
+  const site = w.plan.records[w.people[id].location];
+  const local = (site?.town ?? site?.anchor) === t.town;
+  const can = w.supply.cans[id];
+  if (can && car && car.fuel < (car.type === 'Buggy' ? 24 : 40) && [t.town, t.pump].includes(car.location))
+    add(
+      'Fill tank',
+      car.location === t.pump ? t.pump : r.home + '/door/front',
+      175,
+      'Take ' + can + ' fuel to household vehicle',
+    );
+  if (o?.worker === id && o.picked)
+    add('Deliver fuel', t.pump, 180, 'Deliver load ' + o.number + ' for ' + wage);
+  else if (
+    local &&
+    !can &&
+    o &&
+    w.time >= o.eta &&
+    !o.worker &&
+    o.declined !== id &&
+    w.time % day >= 6 * hour &&
+    w.time % day < 21 * hour
+  )
+    add('Collect fuel', hub.station, 103, 'Claim load ' + o.number + ' · ' + wage + ' on delivery');
+  if (
+    local &&
+    !can &&
+    car?.location === r.town &&
+    car.fuel < 6 &&
+    open(t, w.time) &&
+    available(t) &&
+    w.people[id].funds >= price(t)
+  )
+    add('Refuel', t.pump, 92, 'Buy up to six units at ' + price(t) + ' each');
+}
+export function withdraw(w, id) {
+  const t = w.supply?.hubs[w.plan.records[id].town];
+  if (!t) return;
+  const o = offer(w.supply, t);
+  if (o?.worker === id && !o.picked) apply(w.plan, w.supply, { at: w.time, kind: 'Withdraw', id });
+}
+export function claim(w, id) {
+  apply(w.plan, w.supply, { at: w.time, kind: 'Claim', id });
+}
+export function finishSupply(w, id, task) {
+  if (!w.supply) return;
+  const p = w.people[id],
+    t = w.supply.hubs[w.plan.records[id].town];
+  if (!t) return;
+  const o = offer(w.supply, t);
+  if (task.kind === 'Collect fuel') {
+    if (o?.worker !== id || o.picked) return 'Contract expired';
+    apply(w.plan, w.supply, { at: w.time, kind: 'Collect', id });
+    return 'Collected load ' + o.number;
+  }
+  if (task.kind === 'Deliver fuel') {
+    if (o?.worker !== id || !o.picked) return 'No cargo';
+    apply(w.plan, w.supply, { at: w.time, kind: 'Deliver', id });
+    p.funds += wage;
+    return 'Delivered ' + o.units + ' fuel · earned ' + wage;
+  }
+  if (task.kind === 'Fill tank') {
+    const car = garage(w, id);
+    if (!car || car.location !== (w.plan.records[p.location].town ?? p.location))
+      return 'Vehicle moved · kept can';
+    const units = Math.min(w.supply.cans[id] ?? 0, (car.type === 'Buggy' ? 24 : 40) - car.fuel);
+    if (units <= 0) return 'Tank full · kept can';
+    apply(w.plan, w.supply, { at: w.time, kind: 'Fill tank', id, units });
+    car.fuel += units;
+    return 'Added ' + units + ' fuel to vehicle';
+  }
+  if (task.kind === 'Refuel') {
+    const car = garage(w, id),
+      cost = price(t);
+    if (!open(t, w.time) || !car || ![t.town, t.pump].includes(car.location))
+      return 'Pump or vehicle unavailable';
+    const units = Math.min(
+      6,
+      available(t),
+      Math.floor(p.funds / cost),
+      (car.type === 'Buggy' ? 24 : 40) - car.fuel,
+    );
+    if (units <= 0) return 'No fuel available at this price';
+    apply(w.plan, w.supply, { at: w.time, kind: 'Refuel', id, units });
+    p.funds -= cost * units;
+    return 'Bought ' + units + ' fuel for ' + cost * units;
+  }
+}

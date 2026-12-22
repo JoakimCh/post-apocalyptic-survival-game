@@ -1,3 +1,4 @@
+import { travelerJob, contractActions, wage } from './supply.js';
 import { confined, travelerReport } from './society.js';
 import { position, interrupt } from './world.js';
 import { canStrike, evaluate, snapshot, trust, verifyResponse } from './incident.js';
@@ -20,9 +21,17 @@ export function nearby(w, location) {
   });
 }
 
+export function townOf(plan, id) {
+  const site = plan.records[id];
+  return plan.records[site.town ?? site.anchor];
+}
 export function destinations(plan, p, time) {
-  const town = plan.records[plan.records[p.location].town];
+  const town = townOf(plan, p.location);
   const list = [town.jobs[1], town.jobs[3]];
+  if (plan.generation >= 10) {
+    const pump = plan.area.features.find((f) => f.kind === 'fuel' && f.anchor === town.id && f.source);
+    if (pump) list.push(town.station, pump.id);
+  }
   if (p.posts[town.id].until > time) list.push(town.bed, town.locker);
   if (p.location === town.jobs[3])
     for (const id of Object.keys(p.posts)) if (id !== town.id) list.push(plan.records[id].jobs[3]);
@@ -70,11 +79,11 @@ export function settleTraveler(p, time) {
 
 // The same rules rebuild the traveler's balances and custody from saved receipts.
 // Only live execution reads resident positions or debits actual diner stock.
-function apply(plan, p, entry, world) {
+function apply(plan, p, entry, world, supply = world?.supply) {
   const { kind, target, at, price } = entry;
   const r = plan.records;
   requireThat(!p.trip && !p.rest, 'Finish walking or resting first');
-  const town = r[r[p.location].town],
+  const town = townOf(plan, p.location),
     post = p.posts[town.id];
   const counter = p.location === town.jobs[3];
   const room = post.until > at;
@@ -88,8 +97,20 @@ function apply(plan, p, entry, world) {
     requireThat(!p.journal.length && town.id === target);
     return 'Arrived in ' + town.name;
   }
+  const carried = p.journal.findLast((e) => contractActions.includes(e.kind))?.kind === 'Collect';
+  if (contractActions.includes(kind)) {
+    const load = supply?.orders[Number(target) - 1];
+    requireThat(load && String(load.number) === target && town.id === load.town, 'Unknown local load');
+    if (kind === 'Claim') requireThat(counter, 'Visit the trade counter');
+    if (kind === 'Collect') requireThat(p.location === town.station, 'Visit the depot');
+    if (kind === 'Deliver') requireThat(p.location === supply.hubs[town.id].pump, 'Visit the fuel station');
+    if (world) travelerJob(world, kind, load.number);
+    if (kind === 'Deliver') p.funds += wage;
+    return kind + ' load #' + target + (kind === 'Deliver' ? ' · earned ' + wage : '');
+  }
   if (kind === 'walk') {
     requireThat(destinations(plan, p, at).includes(target), 'No access to destination');
+    requireThat(!carried || townOf(plan, target).id === town.id, 'Deliver your load before leaving town');
     const path = route(plan, p.location, target, entry.closed);
     requireThat(path, 'Road blocked');
     const eta = at + Math.max(1, Math.ceil(path.length / pace));
@@ -98,7 +119,13 @@ function apply(plan, p, entry, world) {
     p.trip = { from: p.location, to: target, start: at, eta, length: path.length, nodes: path.nodes };
     p.location = null;
     return (
-      'Walking to ' + r[r[target].town].name + ' · ' + r[target].name + ' · ' + Math.ceil(path.length) + ' m'
+      'Walking to ' +
+      townOf(plan, target).name +
+      ' · ' +
+      r[target].name +
+      ' · ' +
+      Math.ceil(path.length) +
+      ' m'
     );
   }
   if (kind === 'attack') {
@@ -132,6 +159,7 @@ function apply(plan, p, entry, world) {
   }
   requireThat(target === p.location, 'Out of reach');
   if (kind === 'meal') {
+    requireThat(!(world?.supply?.hubs[town.id]?.level < 3), 'Diner power cut');
     requireThat(p.location === town.jobs[1], 'Visit the meal counter');
     const m = world
       ? world.markets[town.id]
@@ -250,7 +278,7 @@ export function verifyTraveler(plan, s, checkClosures, matches) {
       entry.scene = evaluate(plan, s.people, p, e.target, e.scene);
       verifyResponse(s, entry);
     }
-    entry.note = apply(plan, p, entry);
+    entry.note = apply(plan, p, entry, undefined, s.supply);
     p.journal.push(entry);
   }
   settleTraveler(p, s.time);

@@ -177,6 +177,23 @@ export function regionalPlan(seed, config, generation = generationFor(config)) {
     links.push([desk.id, slot.id]);
     worker.job = slot.id;
     worker.occupation = employer.industry + ' dispatcher';
+    if (area.config.crews === 'Paired') {
+      const other = records[hub.id + ':resident:' + (hub.population - 2)];
+      if (other?.parent === worker.parent) {
+        const assistant = add(
+          slot.id + '-assistant',
+          hub.name + ' dispatch assistant',
+          'service',
+          desk.x - 3,
+          desk.y,
+          desk.id,
+          { town: employer.id },
+        );
+        links.push([desk.id, assistant.id]);
+        other.job = assistant.id;
+        other.occupation = 'Dispatch assistant';
+      }
+    }
   }
   const plan = { generation, seed, area, records, streets, links, pairs, resident, sites: {} };
   expandFrontier(plan);

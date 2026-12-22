@@ -12,6 +12,7 @@ function recipe(id, title, question, seed, options = {}) {
     seed,
     config: {
       ...defaults,
+      energy: 'Off',
       service: 'Off',
       government: 'Legacy',
       roads: 'Connected',
@@ -22,6 +23,70 @@ function recipe(id, title, question, seed, options = {}) {
 }
 
 export const studies = [
+  recipe(
+    'carpool',
+    'One car, two shifts',
+    'Check the two dispatchers in Wolf Valley’s last household at 07:05. Compare the seat and tank records with Solo staffing.',
+    classic,
+    {
+      roads: 'Mosaic',
+      wilderness: 'Living',
+      government: 'Mixed',
+      crime: 'Off',
+      service: 'Fallback',
+      energy: 'Regional',
+      crews: 'Paired',
+    },
+  ),
+
+  recipe(
+    'crossing',
+    'Wait at the crossing',
+    'Follow Sam Cole at 07:10:20. Inspect R2 at the East from -2, 0 crossing. Compare with R2 blocked before departure.',
+    3,
+    {
+      roads: 'Mosaic',
+      wilderness: 'Living',
+      government: 'Mixed',
+      crime: 'Off',
+      service: 'Fallback',
+      energy: 'Regional',
+    },
+  ),
+
+  ...[
+    [
+      'blackout',
+      'The late fuel train',
+      'At 07:05 block R1 in Supply. Check Dry Hill at 10:00, then reopen and watch the delivery.',
+      { energy: 'Low reserves' },
+    ],
+    [
+      'repair',
+      'Stranded on R1',
+      'At 07:15 damage R1. Follow Leo Moss and the tanker together through recovery.',
+      { motoring: 'No vehicles' },
+    ],
+    [
+      'courier',
+      'The last mile',
+      'At 07:20 inspect Dry Hill’s depot. Follow the worker who collects the fuel and compare with cancelling the load before departure.',
+      {},
+    ],
+  ].map(([id, title, question, options]) =>
+    recipe(id, title, question, classic, {
+      roads: 'Mosaic',
+      wilderness: 'Living',
+      government: 'Mixed',
+      crime: 'Off',
+      service: 'Fallback',
+      energy: 'Regional',
+      size: 'Custom',
+      states: 2,
+      ...options,
+    }),
+  ),
+
   recipe(
     'transfer',
     'Two changes before work',

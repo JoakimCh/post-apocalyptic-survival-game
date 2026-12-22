@@ -1,4 +1,5 @@
-import { itinerary, reserve } from './rail.js';
+import { validateSupply, calendarAt } from './supply.js';
+import { itinerary, reserve, roadDelay } from './rail.js';
 import { validConditions } from './incident.js';
 import { verifyTraveler } from './traveler.js';
 import { totals } from './market.js';
@@ -52,6 +53,14 @@ export function validateState(seed, s, matches, config, generation) {
   count(time, Number.MAX_SAFE_INTEGER - 2 * day);
   count(seq);
   count(cursor);
+  if (initial.supply) {
+    validateSupply(plan, s, initial.supply, check, matches);
+    initial.supply = s.supply;
+    for (const t of Object.values(s.supply.hubs)) {
+      initial.stores[t.town].water += t.pumped;
+      initial.water += t.pumped;
+    }
+  }
   check(seq < Number.MAX_SAFE_INTEGER / 2 && cursor < Number.MAX_SAFE_INTEGER / 2);
   check(Array.isArray(queue) && queue.length === ids.length && matches([...queue].sort(compare), queue));
   check(new Set(queue.map((e) => e.seq)).size === ids.length);
@@ -66,7 +75,10 @@ export function validateState(seed, s, matches, config, generation) {
         (e.type === 'access'
           ? permitted.has(e.subject) && e.to === e.subject
           : ids.includes(e.subject) ||
-            (s.conditions && e.type === 'experiment' && e.subject === e.to && !!plan.records[e.to]?.town)),
+            (s.conditions &&
+              e.type === 'experiment' &&
+              e.subject === e.to &&
+              (!!plan.records[e.to]?.town || s.supply?.hubs[plan.records[e.to]?.anchor]?.pump === e.to))),
     );
     check(
       [
@@ -135,13 +147,24 @@ export function validateState(seed, s, matches, config, generation) {
       check(p.visitAt >= start && sibling?.visitAt === p.visitAt && (p.helped || sibling.helped));
     } else check(!p.helped);
     if (initial.markets) {
-      count(p.spent, base.funds + p.earned + Math.max(0, s.civic?.people[id].net ?? 0));
+      count(
+        p.spent,
+        base.funds +
+          p.earned +
+          Math.max(0, s.civic?.people[id].net ?? 0) +
+          Math.max(0, s.supply?.accounts[id] ?? 0),
+      );
       check(!p.spent || !!initial.markets[plan.records[id].town]);
       base.spent = p.spent;
     }
     check(
       p.earned === 4 * p.shifts &&
-        p.funds === base.funds + p.earned - (base.spent ?? 0) + (s.civic?.people[id].net ?? 0) &&
+        p.funds ===
+          base.funds +
+            p.earned -
+            (base.spent ?? 0) +
+            (s.civic?.people[id].net ?? 0) +
+            (s.supply?.accounts[id] ?? 0) &&
         p.worked <= p.shifts,
     );
     payroll -= p.earned;
@@ -199,7 +222,7 @@ export function validateState(seed, s, matches, config, generation) {
     fields(a, ['kind', 'to', 'duration', 'start', 'reason', 'rejected']);
     if (a.kind === 'Interrupted') check(p.lastInterruption?.to === a.to);
     label(a.reason);
-    check(Array.isArray(a.rejected) && a.rejected.length <= 12);
+    check(Array.isArray(a.rejected) && a.rejected.length <= (initial.supply ? 15 : 12));
     a.rejected.forEach(label);
     const r = plan.records[id];
     const town = initial.civic?.towns[r.town];
@@ -234,6 +257,12 @@ export function validateState(seed, s, matches, config, generation) {
       Care: plan.records[p.siblings[0]]?.home + '/door/front',
       Visit: plan.records[p.siblings[0]]?.home + '/door/front',
     }[a.kind];
+    if (a.kind === 'Fill tank')
+      check(s.supply?.cans[id] && [r.home + '/door/front', s.supply.hubs[r.town]?.pump].includes(a.to));
+    if (['Collect fuel', 'Deliver fuel', 'Refuel'].includes(a.kind)) {
+      const hub = s.supply?.hubs[r.town];
+      check(hub && a.to === (a.kind === 'Collect fuel' ? plan.records[r.town].station : hub.pump));
+    }
     if (a.kind === 'Gather') check(initial.wild && Object.hasOwn(initial.wild.stock, a.to));
     if (a.kind === 'Dine') check(!!destination);
     if (destination) check(a.to === destination);
@@ -247,7 +276,9 @@ export function validateState(seed, s, matches, config, generation) {
         'length',
         'speed',
         ...(initial.wild && t.vehicle ? ['vehicle'] : []),
-        ...(plan.generation === 9 && t.rail ? ['rail'] : []),
+        ...(s.supply && t.vehicle ? ['gates'] : []),
+        ...(s.supply && t.ride ? ['ride'] : []),
+        ...(plan.generation >= 9 && t.rail ? ['rail'] : []),
         'start',
         'eta',
         ...(t.paused === undefined ? [] : ['paused']),
@@ -257,7 +288,7 @@ export function validateState(seed, s, matches, config, generation) {
       if (t.rail) {
         count(t.start, time);
         check(t.start >= start && (a.kind === 'Interrupted' ? t.start <= a.start : t.start === a.start));
-        const journey = itinerary(plan, t.from, t.to, t.start, t.closed);
+        const journey = itinerary(plan, t.from, t.to, t.start, t.closed, s.supply);
         check(
           journey && matches({ ...journey, from: t.from, to: t.to, start: t.start, closed: t.closed }, t),
         );
@@ -265,6 +296,41 @@ export function validateState(seed, s, matches, config, generation) {
         continue;
       }
       const journey = route(plan, t.from, t.to, t.closed);
+      if (t.ride) {
+        const driver = s.people[t.ride],
+          car = s.wild.cars[r.parent];
+        check(
+          driver &&
+            r.parent === plan.records[t.ride].parent &&
+            t.ride !== id &&
+            car &&
+            !t.vehicle &&
+            t.paused === undefined,
+        );
+        check(Object.values(s.people).filter((q) => q.trip?.ride === t.ride).length < car.seats);
+        check(
+          matches(journey.nodes, t.nodes) &&
+            journey.length === t.length &&
+            t.speed === t.length / (t.eta - t.start),
+        );
+        count(t.start, time);
+        check(
+          t.start >= start &&
+            t.eta > t.start &&
+            event.at === t.eta &&
+            event.type === 'arrive' &&
+            (a.kind === 'Interrupted' || t.start === a.start),
+        );
+        if (driver.trip)
+          check(
+            driver.trip.vehicle === r.parent &&
+              driver.trip.start === t.start &&
+              driver.trip.eta === t.eta &&
+              ['from', 'to'].every((k) => driver.trip[k].split('/')[0] === t[k].split('/')[0]),
+          );
+        else check(t.eta === time && driver.location?.split('/')[0] === t.to.split('/')[0]);
+        continue;
+      }
       check(
         typeof t.length === 'number' &&
           journey &&
@@ -274,7 +340,23 @@ export function validateState(seed, s, matches, config, generation) {
       );
       count(t.start, time);
       check(t.start >= start && (a.kind === 'Interrupted' || t.start === a.start));
-      const eta = t.start + Math.max(1, Math.ceil(t.length / t.speed));
+      if (s.supply && t.vehicle) {
+        const { at, cursor } = t.gates;
+        count(at, t.start);
+        count(cursor, s.supply.journal.length);
+        check(
+          at >= start &&
+            (!cursor || s.supply.journal[cursor - 1].at <= at) &&
+            (!s.supply.journal[cursor] || s.supply.journal[cursor].at >= at),
+        );
+        check(
+          matches(
+            { at, cursor, ...roadDelay(plan, journey, t.speed, at, calendarAt(plan, s.supply, cursor)) },
+            t.gates,
+          ),
+        );
+      }
+      const eta = t.start + Math.max(1, Math.ceil(t.length / t.speed)) + (t.gates?.delay ?? 0);
       if (t.paused !== undefined) {
         check(
           a.kind === 'Interrupted' &&
@@ -423,7 +505,11 @@ function validateDecision(plan, id, p, time, matches) {
   }
   count(d.at, time);
   check(
-    d.at >= start && d.at <= p.updated && Array.isArray(d.rows) && d.rows.length > 0 && d.rows.length <= 12,
+    d.at >= start &&
+      d.at <= p.updated &&
+      Array.isArray(d.rows) &&
+      d.rows.length > 0 &&
+      d.rows.length <= (plan.generation >= 10 ? 15 : 12),
   );
   let last = Infinity;
   for (const row of d.rows) {
@@ -537,7 +623,7 @@ function validateWild(plan, s, base) {
     for (const k of ['trips', 'metres', 'spent', 'refills', 'repairs', 'fuel']) count(c[k]);
     count(c.condition, 100);
     count(c.cargo, c.capacity);
-    check(c.fuel === a.fuel + 6 * c.refills - c.spent && c.trips <= c.spent);
+    check(c.fuel === a.fuel + 6 * c.refills - c.spent + (s.supply?.fuel[id] ?? 0) && c.trips <= c.spent);
     check(
       c.driver
         ? c.location === null && s.people[c.driver]?.trip?.vehicle === id

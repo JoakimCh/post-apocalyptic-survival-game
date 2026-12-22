@@ -1,4 +1,6 @@
-import { railPhase, railDistance, waitingAt } from '../core/rail.js';
+import { supplyPanel, workNote } from './supply.js';
+import { pooled } from '../core/mobility.js';
+import { roadDistance, railPhase, railDistance, waitingAt } from '../core/rail.js';
 import { ticket, board } from './rail.js';
 import { society, safetyPanel } from './society.js';
 import { bindSurvey } from './survey.js';
@@ -33,6 +35,7 @@ let view,
   fraction = 0;
 const atlas = map(select);
 const cases = casebook(send, date, select);
+const dispatch = supplyPanel(send, date, select);
 const safety = society(send, date, select);
 const journey = traveler(send, date, () => {
   const p = view.traveler;
@@ -187,9 +190,10 @@ function livePanel(panel, p) {
       if (!pending) send('interrupt', { subject: selected });
     };
   }
-  $('interrupt').textContent = t?.rail
-    ? 'Experiment · Cancel task after ride'
-    : 'Experiment · Interrupt for 1 hour';
+  $('interrupt').textContent =
+    t?.rail || pooled(view, selected)
+      ? 'Experiment · Cancel task after ride'
+      : 'Experiment · Interrupt for 1 hour';
   $('follow').textContent = atlas.following ? 'Following' : 'Follow';
   $('follow').classList.toggle('active', atlas.following);
   familyPanel(p, link);
@@ -209,17 +213,22 @@ function livePanel(panel, p) {
   const paused = t?.paused !== undefined;
   const activity =
     t && !paused
-      ? (t.rail ? railPhase(t, time) + ' · ' : t.vehicle ? 'Driving · ' : 'Walking · ') +
-        (a.kind === 'Interrupted' ? 'replanning' : a.kind)
+      ? (t.rail
+          ? railPhase(t, time) + ' · '
+          : t.ride
+            ? 'Riding with ' + plan.records[t.ride].name + ' · '
+            : t.vehicle
+              ? 'Driving · '
+              : 'Walking · ') + (a.kind === 'Interrupted' ? 'replanning' : a.kind)
       : (a?.kind ?? 'Choosing next task');
   const until = t?.eta ?? (a && a.start + a.duration);
   const stats = needs(p, time);
-  const taskHTML = `${safetyPanel(view, selected, date)}${personalMemory(view.traveler, selected, date)}<h3>${activity}</h3>${ticket(view, t)}${vehicleInfo(view, selected)}
+  const taskHTML = `${safetyPanel(view, selected, date)}${personalMemory(view.traveler, selected, date)}<h3>${activity}</h3>${workNote(view, selected)}${t?.gates?.waits.map((g) => '<p>Level crossing · ' + g.line + ' · ' + g.seconds + ' s wait</p>').join('') ?? ''}${ticket(view, t)}${vehicleInfo(view, selected)}
     <p>${a?.reason ?? 'Ready to decide'}</p>
     ${a?.rejected.map((reason) => '<p>Skipped ' + reason + '</p>').join('') ?? ''}
     <dl><dt>${t ? 'Destination' : 'Here now'}</dt><dd>${link(site.id)} ${site.id !== place ? link(place) : ''}</dd>
     ${until ? `<dt>${t?.eta ? 'Arrival' : paused ? 'Resume' : 'Review'}</dt><dd>${date(until)}</dd>` : ''}
-    ${t ? `<dt>Remaining</dt><dd>${Math.max(0, Math.ceil(t.length - (t.rail ? railDistance(plan, t, time) : ((t.paused ?? time) - t.start) * t.speed)))} m</dd>` : ''}
+    ${t ? `<dt>Remaining</dt><dd>${Math.max(0, Math.ceil(t.length - (t.rail ? railDistance(plan, t, time) : roadDistance(t, time))))} m</dd>` : ''}
     <dt>Home</dt><dd>${link(r.home)}</dd>
     ${r.town ? `<dt>Works in</dt><dd>${link(plan.records[p.job].town)}</dd>` : ''}
     <dt>Hunger / thirst</dt><dd>${stats.hunger}% / ${stats.thirst}%</dd>
@@ -388,6 +397,7 @@ function controls() {
   $('step').disabled = busy;
   if (view) {
     journey.render(view, busy || pending);
+    dispatch(view, busy || pending);
     safety(view, busy || pending);
     cases(view, busy || pending);
   }
@@ -408,6 +418,7 @@ worker.onmessage = ({ data }) => {
     replaying = false;
     $('launch').disabled = false;
     saves.error(data.reason);
+    if ($('dispatch').open) $('dispatchError').textContent = data.reason;
     if ($('society').open) $('lawNotice').textContent = data.reason;
     journey.error(data.reason);
     controls();

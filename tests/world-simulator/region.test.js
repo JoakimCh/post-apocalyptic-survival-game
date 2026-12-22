@@ -158,7 +158,7 @@ test('invalid regional descriptors, routes, balances and closures cannot replace
   run({ type: 'pause' });
   const w = message.world;
   const a = checkpoint(w, 2);
-  assert.equal(a.version, 14);
+  assert.equal(a.version, 15);
   for (const damage of [
     (a) => (a.config.states = 10000),
     (a) => (a.config.rail = 'yes'),

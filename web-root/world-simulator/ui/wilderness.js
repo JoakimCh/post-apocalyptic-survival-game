@@ -171,7 +171,13 @@ export function vehicleInfo(w, id) {
   if (!w.wild) return '';
   if (!c) return '<p>No household vehicle</p>';
   const r = w.plan.records;
+  const riders = c.driver
+    ? Object.entries(w.people)
+        .filter(([, p]) => p.trip?.ride === c.driver)
+        .map(([k]) => r[k].name)
+    : [];
   return (
+    (riders.length ? '<p>Passengers · ' + riders.join(', ') + '</p>' : '') +
     (w.wild.carry[id] ? '<p>Carrying ' + w.wild.carry[id] + ' to vehicle</p>' : '') +
     `<p><b>Shared ${c.type} · ${c.fuel} L · ${c.condition}%</b><br>${c.seats} seats · ${c.cargo}/${c.capacity} cargo · ${(c.metres / 1000).toFixed(1)} km<br>${c.driver ? 'Driven by ' + r[c.driver].name : 'Parked at ' + r[c.location].name}</p>`
   );

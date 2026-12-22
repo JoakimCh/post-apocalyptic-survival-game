@@ -38,7 +38,7 @@ export function canStrike(w, id) {
   )
     return false;
   const town = w.plan.records[w.plan.records[p.location].town];
-  return p.location === town.jobs[1] || p.location === town.jobs[3];
+  return p.location === town?.jobs[1] || p.location === town?.jobs[3];
 }
 
 // Snapshot once before releasing any slots. Moving listeners use their position on the route.

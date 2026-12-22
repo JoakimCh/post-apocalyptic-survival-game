@@ -8,6 +8,7 @@ import {
   toggleRoad,
   createWalk,
   stage,
+  disrupt,
   interrupt,
   createWorld,
   day,
@@ -36,6 +37,7 @@ export function session(send) {
       markets: world.markets,
       wild: world.wild,
       civic: world.civic,
+      supply: world.supply,
       closed,
       stores,
       requests,
@@ -131,6 +133,7 @@ export function session(send) {
         return snapshot({ created: type === 'create', restored: type === 'restore' });
       }
       if (!world || target !== null) throw Error('World unavailable or busy');
+      if (type === 'supply') return commit(() => disrupt(world, action));
       if (type === 'incident') return commit(() => stage(world, action));
       if (type === 'conditions') return commit(() => configure(world, action));
       if (type === 'travel') return commit(() => act(world, action));
@@ -159,6 +162,7 @@ export function update(view, message) {
       markets,
       wild,
       civic,
+      supply,
       traveler,
       conditions,
       people,
@@ -182,6 +186,7 @@ export function update(view, message) {
       markets,
       wild,
       civic,
+      supply,
       traveler,
       conditions,
       people,
@@ -211,6 +216,7 @@ export function update(view, message) {
     markets: message.markets,
     wild: message.wild,
     civic: message.civic,
+    supply: message.supply,
     traveler: message.traveler,
     conditions: message.conditions,
     requests: message.requests,

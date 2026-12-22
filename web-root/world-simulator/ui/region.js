@@ -1,3 +1,4 @@
+import { crossings, gateWindow } from '../core/rail.js';
 import { board, trains } from './rail.js';
 import { terrain, wildLayer, wildPanel } from './wilderness.js';
 import { marketPanel, shipments } from './market.js';
@@ -93,6 +94,8 @@ const labels = {
   roads: 'Road network',
   wilderness: 'Mosaic wilderness',
   service: 'Passenger service',
+  energy: 'Energy supply',
+  crews: 'Dispatch staffing',
   walking: 'Walking tolerance',
   motoring: 'Household vehicles',
   pressure: 'Ecology',
@@ -111,16 +114,29 @@ const labels = {
 export function creator(start, library) {
   const form = $('setup'),
     dialog = $('creator');
-  $('options').innerHTML = Object.entries(labels)
-    .map(
-      ([key, title]) => `<label>${title}
+  const sections = [
+    ['Geography', 'size states cities spacing density terrain'],
+    ['Settlements', 'population household recovery resources frontier industry'],
+    ['Travel and energy', 'roads wilderness walking motoring service fuel energy crews'],
+    [
+      'Wildlife and frontier',
+      'wildlife pressure underground vaultLife mineSize mineLife raiders raiderStyle',
+    ],
+    ['Public safety', 'government arms ownership enforcement corruption severity crime'],
+  ];
+  const control = (key) => `<label>${labels[key]}
  ${
    key === 'states'
      ? '<input name="states" type="number" min="1" max="12" value="5" required>'
      : `<select name="${key}">${choices[key].map((option) => `<option ${option === defaults[key] ? 'selected' : ''}>${option}</option>`).join('')}</select>`
- }</label>`,
+ }</label>`;
+  $('options').innerHTML = sections
+    .map(
+      ([title, keys]) =>
+        `<fieldset><legend>${title}</legend>${keys.split(' ').map(control).join('')}</fieldset>`,
     )
     .join('');
+  form.elements.service.closest('fieldset').querySelector('legend').after(form.querySelector('.rail'));
   const f = form.elements;
   const study = $('study');
   for (const item of studies) study.add(new Option(item.title, item.id));
@@ -151,6 +167,8 @@ export function creator(start, library) {
     for (const k of ['government', 'arms', 'ownership', 'enforcement', 'corruption', 'severity', 'crime'])
       f[k].disabled = f.walking.disabled || (k !== 'government' && config.government === 'Legacy');
     f.service.disabled = !config.rail || f.walking.disabled || config.government === 'Legacy';
+    f.energy.disabled = f.service.disabled || config.service === 'Off' || config.fuel === 'Off';
+    f.crews.disabled = f.energy.disabled || config.energy === 'Off';
     draft = region(f.seed.valueAsNumber, config);
     const { states, towns, population, bounds, roads } = draft;
     if (f.states.disabled) f.states.value = states.length;
@@ -209,7 +227,7 @@ export function creator(start, library) {
       start(
         draft.seed,
         draft.tiles
-          ? { service: 'Off', government: 'Legacy', ...draft.config }
+          ? { energy: 'Off', service: 'Off', government: 'Legacy', ...draft.config }
           : { ...draft.config, wilderness: 'Legacy' },
       );
     }
@@ -226,6 +244,7 @@ export function creator(start, library) {
         ...defaults,
         government: 'Legacy',
         service: 'Off',
+        energy: 'Off',
         wilderness: world.area.tiles ? 'Living' : 'Legacy',
         ...world.area.config,
       });
@@ -439,6 +458,22 @@ export function directory(view, id) {
         .join('');
   } else if (r.ends) {
     const alternate = area.crossings ? bypass(view, r) : null;
+    const gates = (crossings(plan).get(id) ?? [])
+      .map((g) => {
+        const window = gateWindow(g, view.time, view.supply.holds[g.line.id]);
+        return (
+          '<p>Level crossing · ' +
+          g.line.id +
+          ' · ' +
+          (!window
+            ? 'Service ended'
+            : window.close <= view.time
+              ? 'Closed for ' + (window.clear - view.time) + ' s'
+              : 'Next closure in ' + Math.ceil((window.close - view.time) / 60) + ' min') +
+          '</p>'
+        );
+      })
+      .join('');
     html =
       metrics({
         Length: km(r.metres),
@@ -446,6 +481,7 @@ export function directory(view, id) {
         Travel: hours(r.metres),
         Access: closed.includes(id) ? 'Closed' : 'Open',
       }) +
+      gates +
       `<button id="roadAction">Experiment · ${closed.includes(id) ? 'Reopen road' : 'Close to new trips'}</button><p>Travelers already on a journey can finish it.</p>` +
       r.ends.map((key) => (area.crossings ? link(records[key]) : town(records[key]))).join('') +
       (alternate
