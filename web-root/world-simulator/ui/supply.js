@@ -1,4 +1,5 @@
 import { phase, workshop } from '../core/repair.js';
+import { reserveStock } from '../core/traction.js';
 import { awaitingRepair, lines, train } from '../core/rail.js';
 import { stateOf, price, open, expires } from '../core/supply.js';
 
@@ -94,16 +95,30 @@ export function supplyPanel(send, date, select) {
             : `<p>Kit ${last.kit + 1} · ${(last.metres / 1000).toFixed(1)} km by truck · ${last.trail} m on foot<br>On site ${date(last.arrive)}<br>${w.time < last.done ? 'Service resumes' : 'Repaired'} ${date(last.done)}<br>Return ${date(last.home)}</p>`
         }</div>`
           : '';
-        const controls = t.hold?.repair
-          ? last.waiting
-            ? button('Dispatch', l.id, 'Retry dispatch')
-            : ''
-          : t.hold
-            ? button('Reopen', l.id, 'Clear now')
-            : button('Block', l.id, 'Block 4h') +
-              button('Breakdown', l.id, 'Breakdown') +
-              button('Shot', l.id, 'Shot 1h') +
-              (t.moving ? '' : button('Cancel', l.id, 'Cancel cycle'));
+        const tank = s.traction?.[l.id];
+        const departure = s.hubs[r[t.from].town];
+        const allocation = t.exhausted
+          ? 'Service ended'
+          : t.moving
+            ? 'This run is funded'
+            : t.fuel
+              ? 'Fuel loaded'
+              : departure
+                ? `${departure.stock} at depot · ${l.cost + reserveStock} needed including reserve`
+                : 'No depot';
+        const controls =
+          t.hold?.kind === 'No fuel'
+            ? ''
+            : t.hold?.repair
+              ? last.waiting
+                ? button('Dispatch', l.id, 'Retry dispatch')
+                : ''
+              : t.hold
+                ? button('Reopen', l.id, 'Clear now')
+                : button('Block', l.id, 'Block 4h') +
+                  button('Breakdown', l.id, 'Breakdown') +
+                  button('Shot', l.id, 'Shot 1h') +
+                  (t.moving ? '' : button('Cancel', l.id, 'Cancel cycle'));
         const cargo = s.orders.filter(
           (o) =>
             !o.cancelled &&
@@ -111,7 +126,8 @@ export function supplyPanel(send, date, select) {
             o.legs.some((leg) => leg.line === l.id && leg.depart === t.depart),
         );
         return `<article data-line="${l.id}" ${t.hold ? 'data-held' : ''}><b>${l.id} · ${r[r[t.from].town].name} → ${r[r[t.to].town].name}</b>
- <p>${t.exhausted ? 'Out of service' : t.hold?.repair?.waiting ? 'Awaiting repair' : t.hold ? t.hold.kind + ' until ' + date(t.hold.until) : t.moving ? 'Arrives ' + date(t.arrive) : 'Departs ' + date(t.depart)}<br>${t.passengers.length} passengers · ${cargo.reduce((n, o) => n + o.units, 0)}/48 fuel cargo · ${t.condition}% condition</p>
+ <p>${t.exhausted ? 'Out of service' : t.hold?.repair?.waiting ? 'Awaiting repair' : t.hold?.kind === 'No fuel' ? 'Fuel shortage · retry ' + date(t.hold.until) : t.hold ? t.hold.kind + ' until ' + date(t.hold.until) : t.moving ? 'Arrives ' + date(t.arrive) : 'Departs ' + date(t.depart)}<br>${t.passengers.length} passengers · ${cargo.reduce((n, o) => n + o.units, 0)}/48 fuel cargo · ${t.condition}% condition</p>
+ ${tank ? `<p>Fuel per run · ${l.cost} units · ${tank.paid * l.cost} allocated to date<br>${tank.missed} missed departures · ${allocation}</p>` : ''}
  ${cargo.length ? '<p>' + cargo.map((o) => '#' + o.number + ' → ' + r[o.town].name + ' · ' + o.units + ' units').join('<br>') + '</p>' : ''}
  ${crew}<div class="actions">${t.exhausted ? '' : controls}</div></article>`;
       })
@@ -120,7 +136,7 @@ export function supplyPanel(send, date, select) {
     const works = Object.values(s.works)
       .map(
         (f) =>
-          `<article>${link(f.field)} → ${link(f.id)}<p>${f.extracted} of 3,600 extracted · ${f.crude} unprocessed · ${f.refined} refined · ${f.tank} in storage</p>${button(f.online ? 'Shut down' : 'Restart', f.id, f.online ? 'Stop extraction' : 'Restart extraction')}</article>`,
+          `<article>${link(f.field)} → ${link(f.id)}<p>${f.extracted} of 3,600 extracted · ${f.crude} unprocessed · ${f.refined} refined · ${f.tank} in storage${s.traction ? ' · ' + f.transport + ' used by tankers' : ''}</p>${f.ready > w.time ? '<p>Tanker returns ' + date(f.ready) + '</p>' : ''}${button(f.online ? 'Shut down' : 'Restart', f.id, f.online ? 'Stop extraction' : 'Restart extraction')}</article>`,
       )
       .join('');
     const hubs = Object.values(s.hubs)
@@ -141,11 +157,12 @@ export function supplyPanel(send, date, select) {
           .join('');
         return `<article data-hub="${t.town}">${link(t.pump)} · <b class="power${t.level}">${service[t.level]}</b>
  <p>${t.stock} in tank · ${t.pumped} water pumped · ${t.received} received · ${t.used} burned · ${t.sold} sold<br>${open(t, w.time) ? (t.stock > 2 ? 'Open' : 'Rationed') : 'Closed'} · ${price(t)} coins per unit · till ${t.cash}</p>
+ ${s.traction ? `<p>${t.rail} issued to trains · ${t.relief} by road</p>${button(t.automatic ? 'Pause relief' : 'Resume relief', t.town)} ${t.truck ? `<p>Road tanker · ${t.truck.units} fuel · arrives ${date(t.truck.eta)} · ${t.truck.cost} burned</p>` : button('Tanker', t.town, 'Send road tanker')}` : ''}
  ${job}${last}<small>Hourly price from ${clock(t.prices[0].at)}</small><div class="priceBars">${chart}</div></article>`;
       })
       .join('');
     $('dispatchArea').innerHTML =
-      `<h3 id="trainControls" tabindex="-1">Train controls</h3>${routes || '<p>No rail links. Local tankers serve their own towns.</p>'}<h3 id="stationControls" tabindex="-1">Fuel stations and delivery work</h3><p>Power is allocated hourly. The clinic comes first, then water and businesses. Pumps sell from 06:00 to 20:00 and reserve two units.</p>${hubs}<h3 id="fieldControls" tabindex="-1">Production</h3>${works}${stats ? '<p>Last midnight · ' + stats.delivered + ' delivered to date · ' + stats.pumped + ' water pumped to date · ' + stats.outageHours + ' town-hours without power in the preceding day</p>' : ''}`;
+      `<h3 id="trainControls" tabindex="-1">Train controls</h3>${routes || '<p>No rail links. Local tankers serve their own towns.</p>'}<h3 id="stationControls" tabindex="-1">Fuel stations and delivery work</h3><p>Power is allocated hourly. The clinic comes first, then water and businesses. Pumps sell from 06:00 to 20:00 and reserve two units.</p>${s.traction ? '<p>Trains leave three units for town services and retry every 30 minutes. After four consecutive misses, automatic relief requests a road tanker. It brings up to eight units from the refinery, using fuel for the drive.</p>' : ''}${hubs}<h3 id="fieldControls" tabindex="-1">Production</h3>${works}${stats ? '<p>Last midnight · ' + stats.delivered + ' delivered to date · ' + stats.pumped + ' water pumped to date · ' + stats.outageHours + ' town-hours without power in the preceding day</p>' : ''}`;
     for (const b of dialog.querySelectorAll('[data-action],[data-delay]')) b.disabled = busy;
   }
   return (w, locked) => {

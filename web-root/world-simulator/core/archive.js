@@ -20,27 +20,29 @@ export function checkpoint(world, revision) {
     format,
     ...(plan.area ? { config: plan.area.config } : {}),
     version:
-      plan.generation === 10
-        ? 15
-        : plan.generation === 9
-          ? 14
-          : plan.generation === 8
-            ? 13
-            : plan.generation === 7
-              ? 12
-              : hasScene(world)
-                ? 11
-                : world.traveler
-                  ? 10
-                  : plan.generation === 6
-                    ? 9
-                    : plan.generation === 5
-                      ? 8
-                      : plan.area
-                        ? plan.generation + 2
-                        : 'cursor' in world
-                          ? 4
-                          : 2,
+      plan.generation === 11
+        ? 16
+        : plan.generation === 10
+          ? 15
+          : plan.generation === 9
+            ? 14
+            : plan.generation === 8
+              ? 13
+              : plan.generation === 7
+                ? 12
+                : hasScene(world)
+                  ? 11
+                  : world.traveler
+                    ? 10
+                    : plan.generation === 6
+                      ? 9
+                      : plan.generation === 5
+                        ? 8
+                        : plan.area
+                          ? plan.generation + 2
+                          : 'cursor' in world
+                            ? 4
+                            : 2,
     generation: plan.generation,
     seed: plan.seed,
     revision,
@@ -63,7 +65,8 @@ export function restore(archive) {
     !(archive.version === 1 && [1, 2].includes(archive.generation)) &&
     !([2, 3, 4].includes(archive.version) && archive.generation === 2) &&
     !(
-      ((archive.version === 15 && archive.generation === 10) ||
+      ((archive.version === 16 && archive.generation === 11) ||
+        (archive.version === 15 && archive.generation === 10) ||
         (archive.version === 14 && archive.generation === 9) ||
         (archive.version === 13 && archive.generation === 8) ||
         (archive.version === 12 && archive.generation === 7) ||

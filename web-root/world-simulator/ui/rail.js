@@ -45,7 +45,7 @@ export function board(w, station) {
           .map((id) => `<button data-id="${id}">${records[id].name}</button>`)
           .join(' ');
         return `<section class="ticket"><b>${l.id} · ${stop(w, t.from)} → ${stop(w, t.to)}</b>
- <p>${t.exhausted ? 'Out of service' : t.hold?.repair?.waiting ? 'Awaiting repair' : t.moving ? 'Arrives ' + stamp(t.arrive) : 'Departs ' + stamp(t.depart)}<br>${t.passengers.length}/${l.seats} ${t.moving ? 'aboard' : 'reserved'} · fuel ${t.fuel} · condition ${t.condition}%${freight ? ' · ' + freight + ' fuel cargo' : ''}${t.hold?.repair?.waiting ? '<br>' + t.hold.repair.waiting + ' · see Supply' : t.hold ? '<br>' + t.hold.kind + ' until ' + stamp(t.hold.until) : ''}</p>${riders}</section>`;
+ <p>${t.exhausted ? 'Out of service' : t.hold?.repair?.waiting ? 'Awaiting repair' : t.hold?.kind === 'No fuel' ? 'Waiting for fuel' : t.moving ? 'Arrives ' + stamp(t.arrive) : 'Departs ' + stamp(t.depart)}<br>${t.passengers.length}/${l.seats} ${t.moving ? 'aboard' : 'reserved'} · ${w.supply?.traction ? 'fuel per run ' + l.cost : 'fuel ' + t.fuel} · condition ${t.condition}%${freight ? ' · ' + freight + ' fuel cargo' : ''}${t.hold?.repair?.waiting ? '<br>' + t.hold.repair.waiting + ' · see Supply' : t.hold ? '<br>' + t.hold.kind + ' until ' + stamp(t.hold.until) : ''}</p>${riders}</section>`;
       })
       .join('')
   );
@@ -63,7 +63,7 @@ export function trains(w, scale) {
       <path d="M-4 -15L2 -21 M-1 -24L-1 -21L2 -18L5 -18" fill="none" stroke="#51371c" stroke-width="2.5" stroke-linecap="round"/>
       </g>`
         : '';
-      if (!t.moving && scale < 0.12) return crew;
+      if (!t.moving && !t.hold && scale < 0.12) return crew;
       return `<g class="rail" data-id="${t.from}" transform="translate(${t.x} ${t.y}) scale(${1 / scale})"><title>${l.id} · ${stop(w, t.from)} → ${stop(w, t.to)}</title>
  <rect x="-15" y="-10" width="30" height="18" rx="4" fill="${t.exhausted || t.hold ? '#733331' : '#193453'}" stroke="white" stroke-width="1.5"/>
  <path d="M-10 9h5m10 0h5" stroke="#193453" stroke-width="4" />

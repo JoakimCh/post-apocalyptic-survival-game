@@ -1,3 +1,4 @@
+import { nextDraw, requestRelief } from './traction.js';
 import { openingSupply, advanceSupply, changeSupply, claim, withdraw } from './supply.js';
 import { railDistance, roadDistance } from './rail.js';
 import { openingWild, settleWild } from './ecology.js';
@@ -279,7 +280,9 @@ export function stage(w, action) {
   return incident(w, action, position, interrupt);
 }
 export function disrupt(w, action) {
-  const updates = changeSupply(w, action);
+  reviseTrains(w, action, changeSupply(w, action));
+}
+function reviseTrains(w, action, updates) {
   for (const { person, trip } of updates) {
     const p = w.people[person];
     if (JSON.stringify(p.trip.rail) === JSON.stringify(trip.rail)) continue;
@@ -311,7 +314,19 @@ function civicHour(w) {
 }
 export function step(w) {
   if (!('cursor' in w)) return walk.step(w);
-  if (w.civic?.next <= w.queue[0]?.at) return civicHour(w);
+  const check = nextDraw(w.supply);
+  if (w.civic?.next <= Math.min(w.queue[0]?.at, check?.at ?? Infinity)) return civicHour(w);
+  if (check && check.at <= w.queue[0].at) {
+    settleWild(w, check.at);
+    settleMarkets(w, check.at);
+    settleTraveler(w.traveler, check.at);
+    w.time = check.at;
+    advanceSupply(w.plan, w.supply, w.time);
+    const action = { kind: 'Draw', id: check.id };
+    reviseTrains(w, action, changeSupply(w, action, true));
+    requestRelief(w, check.id);
+    return;
+  }
   const event = w.queue.shift();
   if (!event) return;
   const { subject: id, type, at, version } = event;
@@ -321,6 +336,7 @@ export function step(w) {
   settleMarkets(w, at);
   settleTraveler(w.traveler, at);
   w.time = at;
+  if (w.supply?.traction) advanceSupply(w.plan, w.supply, at);
   sync(w, p);
   if (type === 'plan') {
     stow(w, id);
@@ -443,7 +459,8 @@ export function step(w) {
 export function advance(w, target) {
   if (!Number.isSafeInteger(target) || target < w.time || target > Number.MAX_SAFE_INTEGER - 2 * day)
     throw Error('Invalid target time');
-  while (w.queue[0]?.at <= target || w.civic?.next <= target) step(w);
+  while (w.queue[0]?.at <= target || w.civic?.next <= target || nextDraw(w.supply)?.at <= target) step(w);
+  if (w.supply?.traction) advanceSupply(w.plan, w.supply, target);
   settleWild(w, target);
   settleMarkets(w, target);
   settleTraveler(w.traveler, target);

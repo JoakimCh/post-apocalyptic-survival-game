@@ -123,16 +123,27 @@ export function shipments(view, focus, scale, paths) {
   if (!view.markets) return '';
   let html = '';
   for (const [hub, m] of Object.entries(view.markets)) {
-    for (const c of m.cargo) {
+    const pump = view.supply?.hubs[hub];
+    const truck = pump?.truck;
+    const loads = truck ? [...m.cargo, truck] : m.cargo;
+    for (const c of loads) {
+      const tanker = c === truck;
+      const start = tanker ? c.at + 300 : c.start;
       const { legs, length } = path(view.plan, c.nodes);
-      let remaining = ((view.time - c.start) / (c.eta - c.start)) * length;
-      if (paths && (focus === hub || focus === c.farm))
+      let remaining = (Math.max(0, view.time - start) / (c.eta - start)) * length;
+      if (
+        paths &&
+        (focus === hub || (tanker ? focus === pump.pump || focus === pump.source : focus === c.farm))
+      )
         html += `<polyline fill="none" points="${c.nodes.map((id) => view.plan.records[id].x + ',' + view.plan.records[id].y).join(' ')}" stroke="#ad550d" stroke-width="3" vector-effect="non-scaling-stroke" stroke-dasharray="5 3" pointer-events="none"/>`;
       for (const { a, b, metres } of legs) {
         if (metres && remaining <= metres) {
           const x = a.x + ((b.x - a.x) * remaining) / metres,
             y = a.y + ((b.y - a.y) * remaining) / metres;
-          html += `<g class="cargo" data-id="${hub}" transform="translate(${x} ${y}) scale(${1 / scale})"><title>${c.units} crops to ${view.plan.records[hub].name}</title><rect x="-7" y="-7" width="14" height="14" fill="#b05210" stroke="white" stroke-width="2"/><path d="M-4 -4L4 4M4 -4L-4 4" stroke="white"/></g>`;
+          if (tanker)
+            html += `<g class="tanker" data-id="${pump.pump}" transform="translate(${x} ${y}) scale(${1 / scale})"><title>${c.units} fuel to ${view.plan.records[hub].name}</title><rect x="-11" y="-6" width="15" height="11" rx="4" fill="#276758" stroke="white" stroke-width="1.5"/><path d="M5 -4H10L13 0V5H5Z" fill="#db872a" stroke="white"/><circle cx="-6" cy="6" r="3" fill="#263b3b"/><circle cx="8" cy="6" r="3" fill="#263b3b"/></g>`;
+          else
+            html += `<g class="cargo"  data-id="${hub}" transform="translate(${x} ${y}) scale(${1 / scale})"><title>${c.units} crops to ${view.plan.records[hub].name}</title><rect x="-7" y="-7" width="14" height="14" fill="#b05210" stroke="white" stroke-width="2"/><path d="M-4 -4L4 4M4 -4L-4 4" stroke="white"/></g>`;
           break;
         }
         remaining -= metres;

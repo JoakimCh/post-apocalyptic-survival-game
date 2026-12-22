@@ -1,3 +1,4 @@
+import { nextDraw, scheduleDraw, draw, relief, retry, canDraw } from './traction.js';
 import { dispatchRepair } from './repair.js';
 import { start, day } from './geography.js';
 import { itinerary, lines, reserve, train } from './rail.js';
@@ -60,20 +61,30 @@ export function openingSupply(plan) {
     cans: {},
     journal: [],
   };
+  if (plan.generation >= 11) {
+    supply.traction = {};
+    for (const line of lines(plan)) {
+      supply.traction[line.id] = { paid: 0, missed: 0, streak: 0 };
+      scheduleDraw(line, supply);
+    }
+    for (const t of Object.values(hubs))
+      Object.assign(t, { rail: 0, relief: 0, truck: null, automatic: true });
+    for (const f of Object.values(works)) Object.assign(f, { transport: 0, ready: 0 });
+  }
   advanceSupply(plan, supply, start);
   return supply;
 }
-function pathFor(plan, supply, order) {
+function pathFor(plan, supply, order, accepts) {
   const a = plan.records[supply.works[order.source].town].station;
   const b = plan.records[order.town].station;
   if (a === b) return { eta: order.at + 600, legs: [] };
-  const t = itinerary(plan, a, b, order.at + 60, [], supply);
+  const t = itinerary(plan, a, b, order.at + 60, [], supply, accepts);
   return t && { eta: t.eta, legs: t.rail.legs };
 }
 
 function dispatch(plan, s, t, at) {
   const works = s.works[t.source];
-  const units = Math.min(16, works.tank, 28 - t.stock);
+  const units = Math.min(16, works.tank, 28 - t.stock - (t.truck?.units ?? 0));
   if (!units || t.order !== null || t.stock >= 18 || t.cash < wage) return;
   const order = {
     number: s.orders.length + 1,
@@ -108,15 +119,30 @@ function dispatch(plan, s, t, at) {
 function offer(s, t) {
   return s.orders[t.order];
 }
+function unloadTrucks(s, time) {
+  if (!s.traction) return;
+  for (const t of Object.values(s.hubs)) {
+    if (t.truck?.eta <= time) {
+      t.stock += t.truck.units;
+      t.relief += t.truck.units;
+      t.truck = null;
+    }
+  }
+}
 export function advanceSupply(plan, s, time) {
   while (s.next <= time) {
     const at = s.next;
     s.next += hour;
+    unloadTrucks(s, at);
     for (const w of Object.values(s.works)) {
       const buyers = Object.values(s.hubs).filter((t) => t.source === w.id).length;
       const draw = !w.online
         ? 0
-        : Math.min(at === start ? 24 * buyers : 6 * buyers, 3600 - w.extracted, 120 - w.crude);
+        : Math.min(
+            at === start ? 24 * buyers : (s.traction ? 12 : 6) * buyers,
+            3600 - w.extracted,
+            120 - w.crude,
+          );
       w.extracted += draw;
       w.crude += draw;
       const batches = Math.max(0, Math.min(Math.floor(w.crude / 3), Math.floor((160 - w.tank) / 2)));
@@ -149,9 +175,10 @@ export function advanceSupply(plan, s, time) {
         outageHours: hubs.reduce((n, t) => n + t.prices.filter((p) => !p.level).length, 0),
       });
     }
-    if ((at - start) % (4 * hour) === 0)
+    if ((at - start) % ((s.traction ? 2 : 4) * hour) === 0)
       for (const t of Object.values(s.hubs).sort((a, b) => a.stock - b.stock)) dispatch(plan, s, t, at);
   }
+  unloadTrucks(s, time);
 }
 export function stateOf(o, time) {
   if (o.cancelled) return 'Returned to refinery';
@@ -170,12 +197,31 @@ function requireThat(value) {
 }
 function apply(plan, s, e) {
   const { at, kind, id } = e;
-  if (Object.hasOwn(disruptions, kind) || kind === 'Reopen' || kind === 'Dispatch') {
+  if (kind === 'Tanker') {
+    const reason = relief(plan, s, e);
+    if (reason) throw Error(reason);
+  } else if (kind === 'Pause relief' || kind === 'Resume relief') {
+    const pump = s.hubs[id];
+    requireThat(s.traction && pump?.automatic === (kind === 'Pause relief'));
+    pump.automatic = kind === 'Resume relief';
+  } else if (kind === 'Draw' && draw(plan, s, e)) {
+    s.journal.push(e);
+    return;
+  } else if (
+    kind === 'Draw' ||
+    Object.hasOwn(disruptions, kind) ||
+    kind === 'Reopen' ||
+    kind === 'Dispatch'
+  ) {
     const list = s.holds[id];
     requireThat(Array.isArray(list));
     const last = list.at(-1);
-    if (kind === 'Reopen') {
-      requireThat(last?.until > at && !last.repair);
+    if (kind === 'Draw') {
+      requireThat(!last || last.until <= at);
+      list.push({ at, until: at + retry, kind: 'No fuel' });
+      e.delay = retry;
+    } else if (kind === 'Reopen') {
+      requireThat(last?.until > at && !last.repair && last.kind !== 'No fuel');
       last.until = at;
     } else {
       const retry = kind === 'Dispatch';
@@ -198,11 +244,24 @@ function apply(plan, s, e) {
         e.until = until;
       } else list.push({ at, until: at + (kind === 'Cancel' ? 2 * line.interval : disruptions[kind]), kind });
     }
+    scheduleDraw(
+      lines(plan).find((l) => l.id === id),
+      s,
+    );
     const manifests = new Map();
-    for (const o of s.orders) {
-      if (o.cancelled || o.eta <= at) continue;
-      if (o.legs.some((l) => l.line === id)) {
-        const trip = pathFor(plan, s, o);
+    // Keep unaffected bookings. A late transfer can miss its connection
+    // or find the next wagon full. Never move a load onto a past train.
+    const active = s.orders.filter((o) => !o.cancelled && o.eta > at);
+    const affected = (o) => o.legs.some((l) => l.line === id);
+    if (s.traction) active.sort((a, b) => Number(affected(a)) - Number(affected(b)));
+    for (const o of active) {
+      if (affected(o)) {
+        const accepts = (leg, index) => {
+          const old = o.legs[index];
+          if (old.depart <= at) return leg.depart === old.depart;
+          return leg.depart > at && (manifests.get(leg.line + '@' + leg.depart) ?? 0) + o.units <= 48;
+        };
+        const trip = pathFor(plan, s, o, s.traction ? accepts : undefined);
         requireThat(trip);
         Object.assign(o, trip);
       }
@@ -293,6 +352,7 @@ export function calendarAt(plan, s, cursor) {
             (e.kind === 'Cancel' ? 2 * lines(plan).find((l) => l.id === e.id).interval : disruptions[e.kind]),
         kind: e.kind,
       });
+    if (e.kind === 'Draw' && e.delay) holds[e.id].push({ at: e.at, until: e.at + retry, kind: 'No fuel' });
     if (e.kind === 'Reopen') holds[e.id].at(-1).until = e.at;
     if (e.kind === 'Dispatch') holds[e.id].at(-1).until = e.until;
   }
@@ -317,7 +377,10 @@ export function validateSupply(plan, state, base, check, matches) {
       Object.keys(e).length ===
         (e.kind === 'Dispatch' || (e.kind === 'Breakdown' && e.closed)
           ? 5
-          : e.id === 'traveler' || ['Refuel', 'Fill tank'].includes(e.kind)
+          : e.kind === 'Tanker' ||
+              (e.kind === 'Draw' && e.delay) ||
+              e.id === 'traveler' ||
+              ['Refuel', 'Fill tank'].includes(e.kind)
             ? 4
             : 3),
     );
@@ -330,22 +393,38 @@ export function validateSupply(plan, state, base, check, matches) {
     );
     at = e.at;
     advanceSupply(plan, base, at);
-    apply(plan, base, { ...e });
+    const input = { ...e };
+    if (e.kind === 'Draw') delete input.delay;
+    const due = nextDraw(base);
+    check(!due || due.at >= at);
+    apply(plan, base, input);
   }
   advanceSupply(plan, base, state.time);
   for (const holds of Object.values(base.holds)) {
     const last = holds.at(-1);
     if (last?.repair?.waiting) check(last.until > state.time);
   }
+  const pending = nextDraw(base);
+  check(!pending || pending.at >= state.time);
   check(matches(base, s));
 }
-export function changeSupply(w, { kind, id }) {
+export function changeSupply(w, { kind, id }, automatic = false) {
   requireThat(
     w.supply &&
       typeof id === 'string' &&
       typeof kind === 'string' &&
-      (Object.hasOwn(disruptions, kind) ||
-        ['Reopen', 'Dispatch', 'Recall', 'Shut down', 'Restart'].includes(kind)),
+      ((automatic && kind === 'Draw') ||
+        Object.hasOwn(disruptions, kind) ||
+        [
+          'Tanker',
+          'Pause relief',
+          'Resume relief',
+          'Reopen',
+          'Dispatch',
+          'Recall',
+          'Shut down',
+          'Restart',
+        ].includes(kind)),
   );
   // A repeated access check must not rebook the entire network or grow
   // the journal when the same obstruction still prevents departure.
@@ -359,12 +438,18 @@ export function changeSupply(w, { kind, id }) {
       if (check.waiting === last.repair.waiting) return [];
     }
   }
+  // Successful draws leave all timetables unchanged. Avoid copying the
+  // entire order history or rerouting passengers for a routine departure.
+  if (automatic && kind === 'Draw' && canDraw(w.plan, w.supply, id)) {
+    apply(w.plan, w.supply, { at: w.time, kind, id });
+    return [];
+  }
   const s = structuredClone(w.supply);
   apply(w.plan, s, {
     at: w.time,
     kind,
     id,
-    ...(kind === 'Breakdown' || kind === 'Dispatch' ? { closed: [...w.closed] } : {}),
+    ...(kind === 'Tanker' || kind === 'Breakdown' || kind === 'Dispatch' ? { closed: [...w.closed] } : {}),
   });
   const counts = new Map(),
     updates = [];

@@ -26,7 +26,7 @@ export function lines(plan) {
         interval,
         seats,
         cost,
-        limit: Math.min(1200, Math.floor(tank / cost)),
+        limit: plan.generation >= 11 ? 1200 : Math.min(1200, Math.floor(tank / cost)),
       };
     });
     fleet.set(plan, list);
@@ -45,7 +45,7 @@ function wall(holds, time) {
   for (const h of holds) if (time > h.at) time += h.until - h.at;
   return time;
 }
-function run(line, n, holds = []) {
+export function run(line, n, holds = []) {
   const startTime = first + n * line.interval;
   const depart = wall(holds, startTime),
     arrive = wall(holds, startTime + line.duration);
@@ -82,7 +82,9 @@ export function train(w, line) {
     moving,
     hold: holds.find((h) => h.at <= w.time && h.until > w.time),
     exhausted,
-    fuel: tank - (n + 1) * line.cost,
+    fuel: w.supply?.traction
+      ? (w.supply.traction[line.id].paid - n - 1) * line.cost
+      : tank - (n + 1) * line.cost,
     condition: 100 - Math.floor((n + 1) / 12),
   };
 }
@@ -98,7 +100,7 @@ function chain(plan, origin, target) {
     }
   }
 }
-export function itinerary(plan, from, to, time, closed, supply) {
+export function itinerary(plan, from, to, time, closed, supply, accepts) {
   if (!(plan.generation >= 9)) return;
   const r = plan.records;
   const origin = r[r[from]?.town]?.station,
@@ -117,6 +119,7 @@ export function itinerary(plan, from, to, time, closed, supply) {
     let n = Math.max(0, Math.ceil((clock(holds, ready) - first) / line.interval));
     if (n % 2 !== i) n++;
     if (run(line, n, holds).depart < ready) n += 2;
+    if (accepts) while (n < line.limit && !accepts(run(line, n, holds), legs.length)) n += 2;
     if (n >= line.limit) return;
     const leg = run(line, n, holds);
     legs.push(leg);

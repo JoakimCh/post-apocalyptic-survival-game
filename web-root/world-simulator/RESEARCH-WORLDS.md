@@ -12,7 +12,7 @@ A research world starts with a question. Give it a name, a reproducible starting
 
 ## Catalog
 
-All 28 studies start at 07:00 on day one. Six [transport and energy studies](#transport-and-energy-studies) use generation 10. Two [passenger studies](#passenger-studies) use generation 9. Eight [public safety studies](#public-safety-studies) use generation 8. Of the twelve earlier studies, the first five use [Living wilderness](README.md#living-wilderness). The earlier seven preserve the generator and movement rules of their reference runs. For a week ending at midnight, enter **+7 d** and **00:00** from the opening save. Recreate the same recipe and change only the indicated setting to run a control.
+All 29 studies start at 07:00 on day one. The [transport and energy studies](#transport-and-energy-studies) include one generation 11 depot experiment and six generation 10 controls. Two [passenger studies](#passenger-studies) use generation 9. Eight [public safety studies](#public-safety-studies) use generation 8. Of the twelve earlier studies, the first five use [Living wilderness](README.md#living-wilderness). The earlier seven preserve the generator and movement rules of their reference runs. For a week ending at midnight, enter **+7 d** and **00:00** from the opening save. Recreate the same recipe and change only the indicated setting to run a control.
 
 | World and ID | Procedure | Expected observation in revision 1 |
 | --- | --- | --- |
@@ -39,6 +39,7 @@ Use [Supply](README.md#fuel-and-freight) for line controls, service levels and r
 
 | World and ID | Procedure | Expected observation in revision 1 |
 | --- | --- | --- |
+| The last departure · `depot` | At 07:00 return load #2 at Dry Hill. Save at 08:00. Compare **Send road tanker**, no intervention and **Pause relief**. | The first train leaves Wolf Valley at 08:10 after two failed checks. The early tanker brings eight units, enabling the 08:40 return and full power at 10:00. Without intervention Dry Hill blacks out at 10:00, then automatic relief restores full power by 11:30. With relief paused the return passenger is still waiting then. |
 | One car, two shifts · `carpool` | Select Leo Moss and Cole Ford in Wolf Valley at 07:05. Interrupt the driver and reopen mid-trip. Compare with Solo staffing. | The pair share one car. Both reach work with one fuel charge. |
 | Wait at the crossing · `crossing` | Seed 3. Follow Sam Cole at 07:10:20 and inspect `road:grid:-2,0:E`. Repeat with R2 blocked at 07:00. | The normal drive includes a 31-second stop. Delaying R2 before departure removes it. |
 | The late fuel train · `blackout` | Block R1 at 07:05. Inspect Dry Hill hourly. Clear at 10:00 and run to 11:00. | Clinic only at 09:00, blackout at 10:00, then 16 units received, one payment and all services back. |

@@ -96,6 +96,7 @@ const labels = {
   service: 'Passenger service',
   energy: 'Energy supply',
   crews: 'Dispatch staffing',
+  traction: 'Train fuel',
   walking: 'Walking tolerance',
   motoring: 'Household vehicles',
   pressure: 'Ecology',
@@ -117,7 +118,7 @@ export function creator(start, library) {
   const sections = [
     ['Geography', 'size states cities spacing density terrain'],
     ['Settlements', 'population household recovery resources frontier industry'],
-    ['Travel and energy', 'roads wilderness walking motoring service fuel energy crews'],
+    ['Travel and energy', 'roads wilderness walking motoring service fuel energy traction crews'],
     [
       'Wildlife and frontier',
       'wildlife pressure underground vaultLife mineSize mineLife raiders raiderStyle',
@@ -169,6 +170,7 @@ export function creator(start, library) {
     f.service.disabled = !config.rail || f.walking.disabled || config.government === 'Legacy';
     f.energy.disabled = f.service.disabled || config.service === 'Off' || config.fuel === 'Off';
     f.crews.disabled = f.energy.disabled || config.energy === 'Off';
+    f.traction.disabled = f.crews.disabled;
     draft = region(f.seed.valueAsNumber, config);
     const { states, towns, population, bounds, roads } = draft;
     if (f.states.disabled) f.states.value = states.length;
@@ -227,7 +229,7 @@ export function creator(start, library) {
       start(
         draft.seed,
         draft.tiles
-          ? { energy: 'Off', service: 'Off', government: 'Legacy', ...draft.config }
+          ? { traction: 'Independent', energy: 'Off', service: 'Off', government: 'Legacy', ...draft.config }
           : { ...draft.config, wilderness: 'Legacy' },
       );
     }
@@ -245,6 +247,7 @@ export function creator(start, library) {
         government: 'Legacy',
         service: 'Off',
         energy: 'Off',
+        traction: 'Independent',
         wilderness: world.area.tiles ? 'Living' : 'Legacy',
         ...world.area.config,
       });

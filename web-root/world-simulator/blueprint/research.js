@@ -13,6 +13,7 @@ function recipe(id, title, question, seed, options = {}) {
     config: {
       ...defaults,
       energy: 'Off',
+      traction: 'Independent',
       service: 'Off',
       government: 'Legacy',
       roads: 'Connected',
@@ -24,11 +25,25 @@ function recipe(id, title, question, seed, options = {}) {
 
 export const studies = [
   recipe(
+    'depot',
+    'The last departure',
+    'Return Dry Hill’s load at 07:00. Save at 08:00. Compare 10:00 with and without sending a road tanker to Dry Hill from Supply.',
+    classic,
+    {
+      ...defaults,
+      size: 'Custom',
+      states: 2,
+      energy: 'Low reserves',
+      motoring: 'No vehicles',
+      crime: 'Off',
+    },
+  ),
+  recipe(
     'trailhead',
     'Park and hike',
     'Follow Bea Moon at 17:52. Watch her leave the car at the junction, pick prickly pears and bring them back.',
     classic,
-    defaults,
+    { ...defaults, traction: 'Independent' },
   ),
   recipe(
     'carpool',
