@@ -11,7 +11,7 @@
 
 ## Fuel and freight
 
-Start with **New world → The late fuel train**. Pause at 07:05, open **Supply** and block R1. Compare the fuel station in Dry Hill at 09:00 and 10:00. Clear the line and advance to 11:00. Follow the paid worker from the station receipt. [Ten transport studies](RESEARCH-WORLDS.md#transport-and-energy-studies) include a second branch where you take the job yourself.
+Start with **New world → The late fuel train**. Pause at 07:05, open **Supply** and block R1. Compare the fuel station in Dry Hill at 09:00 and 10:00. Clear the line and advance to 11:00. Follow the paid worker from the station receipt. [Eleven transport studies](RESEARCH-WORLDS.md#transport-and-energy-studies) include a second branch where you take the job yourself.
 
 Under **Travel and energy**, use Living wilderness, Mosaic roads, non-legacy government, connected hubs, passenger service and oil sites. **Regional** starts each supplied hub with 12 units and **Low reserves** starts with four. With **Train fuel → Depot** (default), both use generation 11 and save format 16. **Independent** preserves generation 10 and format 15 for earlier experiments. **Energy supply → Off** keeps the passenger-only rules. The [supply ledger](core/supply.js) replays commands and hourly production on restore and checks cargo, payment, price history, driver purchases and matching traveler receipts.
 
@@ -31,7 +31,18 @@ Open **Who takes the job?** At 08:00 in **Public safety**, stage a shooting in W
 
 In Depot mode residents weigh local reports of shootings and murders when considering unclaimed fuel loads. Only reports already received by the candidate count. A victim or direct witness, including someone who heard the shot, avoids the work for four hours from the incident. Relayed warnings last three hours from the incident. These provisional windows keep old reports from renewing a warning indefinitely.
 
-A refusal takes a minute and leaves the job open. It moves no cargo, reserves no wage and does not count as a claim. The offer can come up again at a later decision if it is still open. The station shows refusals for the current and last completed order. This first experiment covers residents considering local deliveries. It leaves traveler choices, jobs already in progress, employer callbacks and wilderness expeditions separate.
+A refusal takes a minute and leaves the job open. It moves no cargo, reserves no wage and does not count as a claim. The offer can come up again at a later decision if it is still open. The station shows refusals for the current and last completed order. In Depot mode the station checks unclaimed loads hourly from 06:00 through 20:00. It calls back one local resident who previously declined, has no current warning and has been resting the longest. The call prompts a new decision and increases the priority of that offer. It neither books a worker nor interrupts travel. Try seed 1 at noon. Mo Wells accepts the callback. Interrupt Mo before collection to allow another worker to earn the wage.
+
+## Oil field expeditions
+
+Open **The silent pump** at 07:00. Under **Supply → Production**, choose **Pump failure**. Follow the worker link at 07:15. Check the refinery again at 07:30 and 07:45. Repeat with seed 17 and select the pack in the retreat notice. **Stop extraction** remains a manual control for experiments that require a prolonged shutdown.
+
+- A pump failure stops extraction and posts a job backed by 12 coins from the local fuel station. The repair deadline falls three hours after the posting time rounded up to the next whole hour. The station keeps four coins available for delivery work.
+- A single local resident with at least 50 health can accept between 06:00 and 19:00. The initial check estimates travel and a 20-minute repair, then checks the route home with remaining fuel and vehicle condition. Road closures and crossing waits can still disrupt the trip.
+- Cautious candidates avoid a field with a predator pack within 350 metres. All workers check for wolves, feral dogs, mutant stalkers and burrowers when finishing the repair. If a pack is present the worker retreats. The field stays offline and the station recovers its money.
+- An on-time repair restores extraction. Payment follows a two-minute report at the home station. If access is blocked the worker waits and retries. The deadline applies to the repair, so a late return after an on-time repair still earns the fee. A missed deadline releases the money. Once the offer expires unclaimed or the unsuccessful worker returns, **Post repair** can issue another offer.
+
+These provisional rules cover one resident and an observer-triggered breakdown. The pack check uses simulated positions directly. Scouting, combat, group expeditions and automatic pump wear remain open.
 
 ## Staggered household pickups
 

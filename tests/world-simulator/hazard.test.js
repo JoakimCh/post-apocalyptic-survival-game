@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { studies } from '../../web-root/world-simulator/blueprint/research.js';
-import { createWorld, advance, stage } from '../../web-root/world-simulator/core/world.js';
+import { createWorld, advance, interrupt, stage } from '../../web-root/world-simulator/core/world.js';
 import { checkpoint, restore } from '../../web-root/world-simulator/core/archive.js';
 const study = studies.find((s) => s.id === 'hazard');
 const reload = (w) => restore(JSON.parse(JSON.stringify(checkpoint(w, 1))));
@@ -70,4 +70,28 @@ test('A later shot in the same second cannot rewrite a refusal already made', ()
   const second = stage(w, { town: 'state-1-city-0', kind: 'Shooting' });
   assert.equal(second.reports[id].at, w.time);
   assert.equal(reload(w).supply.orders[2].refusals[id].number, 1);
+});
+
+test('A station callback wakes a resting volunteer and another worker can take over a withdrawn claim', () => {
+  let w = morning(1);
+  advance(w, 43199);
+  const id = 'state-1-city-0:resident:3';
+  assert.equal(w.people[id].activity.kind, 'Rest');
+  assert.ok(!w.supply.orders[2].callback);
+  w = reload(w);
+  advance(w, 43200);
+  const order = w.supply.orders[2];
+  assert.deepEqual(order.callback, { id, at: 43200 });
+  assert.equal(order.worker, id);
+  assert.equal(order.claimed, 43200);
+  assert.match(w.people[id].activity.reason, /called back/);
+  w = reload(w);
+  interrupt(w, id);
+  advance(w, 46800);
+  const paid = w.supply.orders[2];
+  assert.notEqual(paid.worker, id);
+  assert.ok(paid.paid);
+  assert.equal(paid.attempts, 2);
+  assert.equal(w.supply.journal.filter((e) => e.kind === 'Callback' && e.id === id).length, 1);
+  reload(w);
 });

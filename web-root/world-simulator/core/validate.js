@@ -1,3 +1,4 @@
+import { employer, activeJob } from './expedition.js';
 import { validateSupply, calendarAt } from './supply.js';
 import { itinerary, reserve, roadDelay, platformReview } from './rail.js';
 import { validConditions } from './incident.js';
@@ -305,6 +306,12 @@ export function validateState(seed, s, matches, config, generation) {
       check(s.supply?.traction && a.to === r.home + '/door/front' && (!t || t.vehicle === r.parent));
     if (a.kind === 'Decline delivery')
       check(!t && s.supply?.orders.some((o) => o.refusals?.[id]?.at === a.start));
+    if (a.kind === 'Repair pump' || a.kind === 'Return report') {
+      const f = employer(plan, s.supply, id);
+      check(activeJob(f) && f.job.worker === id);
+      if (a.kind === 'Repair pump') check(!f.job.fixed && a.to === f.field);
+      else check((f.job.fixed || f.job.failed) && a.to === plan.records[f.town].station);
+    }
     if (a.kind === 'Fill tank')
       check(s.supply?.cans[id] && [r.home + '/door/front', s.supply.hubs[r.town]?.pump].includes(a.to));
     if (['Collect fuel', 'Deliver fuel', 'Refuel'].includes(a.kind)) {

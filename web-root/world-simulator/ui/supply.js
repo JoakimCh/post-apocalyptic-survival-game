@@ -1,3 +1,4 @@
+import { employer, activeJob, fee, fieldStatus } from '../core/expedition.js';
 import { phase, workshop } from '../core/repair.js';
 import { reserveStock } from '../core/traction.js';
 import { awaitingRepair, lines, train } from '../core/rail.js';
@@ -13,7 +14,15 @@ export function workNote(w, id) {
   const o = w.supply.orders[t?.order];
   const balance = w.supply.accounts[id];
   const refusal = o?.refusals?.[id];
+  const works = employer(w.plan, w.supply, id);
+  const mission = activeJob(works) && works.job.worker === id ? works.job : null;
   return (
+    (mission
+      ? `<p>Oil field · ${mission.failed ?? (mission.fixed ? 'Return to the station for ' + fee : 'Repair before ' + clock(mission.deadline) + ' · ' + fee + ' on return')}</p>`
+      : '') +
+    (o?.callback?.id === id
+      ? '<p>Station callback · load #' + o.number + ' · ' + clock(o.callback.at) + '</p>'
+      : '') +
     (refusal && !o.worker
       ? `<p>Declined load #${o.number} · case #${refusal.number} · ${refusal.until > w.time ? 'reconsider after ' + clock(refusal.until) : 'available again'}</p>`
       : '') +
@@ -21,7 +30,7 @@ export function workNote(w, id) {
     (o?.worker === id
       ? `<p>Load #${o.number} · ${o.units} fuel · ${stateOf(o, w.time)} · 4 on delivery</p>`
       : '') +
-    (balance ? `<p>Fuel purchases and hauling · net ${balance}</p>` : '')
+    (balance ? `<p>Fuel purchases and contracts · net ${balance}</p>` : '')
   );
 }
 export function supplyPanel(send, date, select) {
@@ -148,10 +157,28 @@ export function supplyPanel(send, date, select) {
       .join('');
     const stats = s.daily.at(-1);
     const works = Object.values(s.works)
-      .map(
-        (f) =>
-          `<article>${link(f.field)} → ${link(f.id)}<p>${f.extracted} of 3,600 extracted · ${f.crude} unprocessed · ${f.refined} refined · ${f.tank} in storage${s.traction ? ' · ' + f.transport + ' used by tankers' : ''}</p>${f.ready > w.time ? '<p>Tanker returns ' + date(f.ready) + '</p>' : ''}${button(f.online ? 'Shut down' : 'Restart', f.id, f.online ? 'Stop extraction' : 'Restart extraction')}</article>`,
-      )
+      .map((f) => {
+        const j = f.job,
+          active = activeJob(f);
+        const controls = active
+          ? ''
+          : button(
+              f.online ? 'Shut down' : 'Restart',
+              f.id,
+              f.online ? 'Stop extraction' : 'Restart extraction',
+            ) +
+            (s.traction && s.hubs[f.town]?.source === f.id && f.extracted < 3600
+              ? button('Pump failure', f.id, f.online ? 'Pump failure' : 'Post repair')
+              : '');
+        let job = '';
+        if (j) {
+          const state = fieldStatus(j);
+          job = `<div class="workOrder"><strong>${state}</strong>${j.worker ? ' · ' + link(j.worker) : ''}
+        <p>${j.failed ?? (j.fixed ? 'Pump restored ' + date(j.fixed) : 'Repair before ' + date(j.deadline))}${j.pack ? ' · ' + link(j.pack) : ''}${j.closed ? ' · closed ' + date(j.closed) : ''}</p>
+        ${active && !j.failed ? '<p>' + fee + ' reserved · paid at ' + link(r[f.town].station) + ' on return. Retreat if predators are nearby.</p>' : ''}</div>`;
+        }
+        return `<article data-works="${f.id}">${link(f.field)} → ${link(f.id)}<p>${f.online ? 'Online' : 'Offline'} · ${f.extracted} of 3,600 extracted · ${f.crude} unprocessed · ${f.refined} refined · ${f.tank} in storage${s.traction ? ' · ' + f.transport + ' used by tankers' : ''}</p>${f.ready > w.time ? '<p>Tanker returns ' + date(f.ready) + '</p>' : ''}${job}<div class="actions">${controls}</div></article>`;
+      })
       .join('');
     const responses = (order) => {
       if (!order?.refusals) return '';
@@ -165,7 +192,7 @@ export function supplyPanel(send, date, select) {
               : 'declined';
         return `${link(id)} · ${incident.kind} #${entry.number} · ${incident.reports[id].channel} · ${result}`;
       });
-      return `<p><b>Load #${order.number} · ${rows.length} declined</b><br>${rows.join('<br>')}</p>`;
+      return `<p><b>Load #${order.number} · ${rows.length} declined</b><br>${rows.join('<br>')}${order.callback ? '<br>Station callback · ' + link(order.callback.id) + ' · ' + date(order.callback.at) : ''}</p>`;
     };
     const hubs = Object.values(s.hubs)
       .map((t) => {

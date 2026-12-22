@@ -1,3 +1,4 @@
+import { fieldEvent, fieldGoals, employer, activeJob, closeExpired, fee, predators } from './expedition.js';
 import { nextDraw, scheduleDraw, draw, relief, retry, canDraw } from './traction.js';
 import { dispatchRepair } from './repair.js';
 import { start, day } from './geography.js';
@@ -134,6 +135,7 @@ export function advanceSupply(plan, s, time) {
     const at = s.next;
     s.next += hour;
     unloadTrucks(s, at);
+    if (s.traction) closeExpired(s, at);
     for (const w of Object.values(s.works)) {
       const buyers = Object.values(s.hubs).filter((t) => t.source === w.id).length;
       const draw = !w.online
@@ -197,7 +199,27 @@ function requireThat(value) {
 }
 function apply(plan, s, e) {
   const { at, kind, id } = e;
-  if (kind === 'Tanker') {
+  if (
+    ['Pump failure', 'Take repair', 'Restore pump', 'Retreat', 'Report back', 'Worker lost'].includes(kind)
+  ) {
+    fieldEvent(plan, s, e);
+  } else if (kind === 'Callback') {
+    const t = s.hubs[plan.records[id]?.town],
+      o = t && offer(s, t);
+    requireThat(
+      s.traction &&
+        o &&
+        o.eta <= at &&
+        at % day >= 6 * hour &&
+        at % day < 21 * hour &&
+        !o.worker &&
+        !o.callback &&
+        o.refusals?.[id]?.until <= at &&
+        at % hour === 0 &&
+        o.declined !== id,
+    );
+    o.callback = { id, at };
+  } else if (kind === 'Tanker') {
     const reason = relief(plan, s, e);
     if (reason) throw Error(reason);
   } else if (kind === 'Pause relief' || kind === 'Resume relief') {
@@ -281,7 +303,7 @@ function apply(plan, s, e) {
     }
   } else if (kind === 'Shut down' || kind === 'Restart') {
     const works = s.works[id];
-    requireThat(works?.id === id && works.online === (kind === 'Shut down'));
+    requireThat(works?.id === id && !activeJob(works) && works.online === (kind === 'Shut down'));
     works.online = !works.online;
   } else if (kind === 'Recall') {
     const t = s.hubs[id],
@@ -397,7 +419,8 @@ export function validateSupply(plan, state, base, check, matches) {
       Object.keys(e).length ===
         (e.kind === 'Decline' || e.kind === 'Dispatch' || (['Breakdown', 'Shot'].includes(e.kind) && e.closed)
           ? 5
-          : e.kind === 'Tanker' ||
+          : e.kind === 'Retreat' ||
+              e.kind === 'Tanker' ||
               (e.kind === 'Draw' && e.delay) ||
               e.id === 'traveler' ||
               ['Refuel', 'Fill tank'].includes(e.kind)
@@ -412,6 +435,8 @@ export function validateSupply(plan, state, base, check, matches) {
         typeof e.kind === 'string',
     );
     at = e.at;
+    if (e.kind === 'Worker lost') check(state.civic.people[e.id]?.dead);
+    if (e.kind === 'Callback') check(!deliveryRisk(state.civic, plan.records[e.id].town, e.id, at, -1));
     if (e.kind === 'Decline') {
       const risk = deliveryRisk(state.civic, plan.records[e.id].town, e.id, at, e.number);
       check(risk && risk.number === e.number && risk.until === e.until);
@@ -446,6 +471,7 @@ export function changeSupply(w, { kind, id }, automatic = false) {
           'Reopen',
           'Dispatch',
           'Recall',
+          'Pump failure',
           'Shut down',
           'Restart',
         ].includes(kind)),
@@ -529,6 +555,47 @@ export function declineDelivery(w, id) {
   apply(w.plan, w.supply, { kind: 'Decline', id, at: w.time, ...risk });
 }
 
+export function callbacks(w, notify) {
+  if (!w.supply?.traction) return;
+  for (const t of Object.values(w.supply.hubs)) {
+    const o = offer(w.supply, t);
+    if (
+      w.time % day < 6 * hour ||
+      w.time % day >= 21 * hour ||
+      !o?.refusals ||
+      o.worker ||
+      o.callback ||
+      o.eta > w.time
+    )
+      continue;
+    const candidates = Object.keys(o.refusals).filter((id) => {
+      const p = w.people[id];
+      return (
+        o.refusals[id].until <= w.time &&
+        o.declined !== id &&
+        !w.civic.people[id].dead &&
+        !p.trip &&
+        p.activity?.kind === 'Rest' &&
+        w.plan.records[p.location].town === t.town &&
+        !deliveryRisk(w.civic, t.town, id, w.time)
+      );
+    });
+    const id = candidates.sort((a, b) => w.people[a].activity.start - w.people[b].activity.start)[0];
+    if (id) {
+      apply(w.plan, w.supply, { kind: 'Callback', id, at: w.time });
+      notify(id, o.number);
+    }
+  }
+}
+export function loseWorker(w, id) {
+  if (!w.supply?.traction) return;
+  const f = employer(w.plan, w.supply, id);
+  if (activeJob(f) && f.job.worker === id) apply(w.plan, w.supply, { kind: 'Worker lost', id, at: w.time });
+}
+export function takeRepair(w, id) {
+  if (!employer(w.plan, w.supply, id).job.worker)
+    apply(w.plan, w.supply, { kind: 'Take repair', id, at: w.time });
+}
 export function supplyGoals(w, id, add) {
   if (!w.supply) return;
   const r = w.plan.records[id],
@@ -537,6 +604,7 @@ export function supplyGoals(w, id, add) {
   const o = offer(w.supply, t),
     hub = w.plan.records[t.town],
     car = garage(w, id);
+  if (w.supply.traction && o?.worker !== id) fieldGoals(w, id, add);
   const site = w.plan.records[w.people[id].location];
   const local = (site?.town ?? site?.anchor) === t.town;
   const can = w.supply.cans[id];
@@ -585,8 +653,16 @@ export function supplyGoals(w, id, add) {
         add(
           'Collect fuel',
           hub.station,
-          103,
-          (previous ? 'Reconsider load ' : 'Claim load ') + o.number + ' · ' + wage + ' on delivery',
+          o.callback?.id === id ? 116 : 103,
+          (o.callback?.id === id
+            ? 'Station called back · load '
+            : previous
+              ? 'Reconsider load '
+              : 'Claim load ') +
+            o.number +
+            ' · ' +
+            wage +
+            ' on delivery',
         );
     }
   }
@@ -617,6 +693,24 @@ export function finishSupply(w, id, task) {
     t = w.supply.hubs[w.plan.records[id].town];
   if (!t) return;
   const o = offer(w.supply, t);
+  if (task.kind === 'Repair pump' || task.kind === 'Return report') {
+    const f = employer(w.plan, w.supply, id),
+      j = f.job;
+    if (task.kind === 'Repair pump') {
+      if (j.failed) return j.failed;
+      const pack = predators(w, f);
+      apply(w.plan, w.supply, {
+        id,
+        at: w.time,
+        ...(pack ? { kind: 'Retreat', pack } : { kind: 'Restore pump' }),
+      });
+      return j.failed ?? 'Pump repaired · report to station';
+    }
+    apply(w.plan, w.supply, { kind: 'Report back', id, at: w.time });
+    if (!j.fixed) return 'Returned · ' + j.failed;
+    p.funds += fee;
+    return 'Repair confirmed · earned ' + fee;
+  }
   if (task.kind === 'Collect fuel') {
     if (o?.worker !== id || o.picked) return 'Contract expired';
     apply(w.plan, w.supply, { at: w.time, kind: 'Collect', id });

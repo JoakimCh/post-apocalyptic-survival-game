@@ -25,6 +25,13 @@ function recipe(id, title, question, seed, options = {}) {
 
 export const studies = [
   recipe(
+    'fieldwork',
+    'The silent pump',
+    'At 07:00 open Supply → Production and trigger Pump failure. Follow Ivy Cross to the field and back. Repeat on seed 17 for a predator encounter.',
+    classic,
+    { ...defaults, size: 'Custom', states: 2, crime: 'Off' },
+  ),
+  recipe(
     'hazard',
     'Who takes the job?',
     'At 08:00 stage a shooting in Wolf Valley. Inspect load #3 in Supply at 11:20 and 11:45. Repeat with seed 1 in Eagle Junction and check at 12:30.',

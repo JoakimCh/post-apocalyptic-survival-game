@@ -1,3 +1,4 @@
+import { repairTime, reportTime } from './expedition.js';
 import { supplyGoals, powerBlock, finishSupply } from './supply.js';
 import { safetyGoals, settleSafety, confined, boycotted } from './society.js';
 import { journeyFor, roadDelay } from './rail.js';
@@ -23,6 +24,8 @@ export const durations = {
   'Retrieve car': 120,
   'Drive home': 60,
   'Decline delivery': 60,
+  'Repair pump': repairTime,
+  'Return report': reportTime,
   'Collect fuel': 180,
   'Deliver fuel': 180,
   Refuel: 120,

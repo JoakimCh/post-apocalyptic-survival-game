@@ -1,3 +1,4 @@
+import { loseWorker } from './supply.js';
 import { sample } from './decisions.js';
 import { garage } from './mobility.js';
 import { day, start } from './geography.js';
@@ -283,6 +284,7 @@ function stop(w, id, interrupt, reason) {
 function death(w, id, interrupt) {
   stop(w, id, interrupt, 'Death');
   profile(w, id).dead = true;
+  loseWorker(w, id);
   w.people[id].health = 0;
 }
 export function incident(w, { town, kind, automatic = false }, position, interrupt) {
