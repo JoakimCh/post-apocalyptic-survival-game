@@ -1,6 +1,6 @@
 import { supplyPanel, workNote } from './supply.js';
 import { pooled } from '../core/mobility.js';
-import { roadDistance, railPhase, railDistance, waitingAt } from '../core/rail.js';
+import { awaitingRepair, roadDistance, railPhase, railDistance, waitingAt } from '../core/rail.js';
 import { ticket, board } from './rail.js';
 import { society, safetyPanel } from './society.js';
 import { bindSurvey } from './survey.js';
@@ -227,7 +227,7 @@ function livePanel(panel, p) {
     <p>${a?.reason ?? 'Ready to decide'}</p>
     ${a?.rejected.map((reason) => '<p>Skipped ' + reason + '</p>').join('') ?? ''}
     <dl><dt>${t ? 'Destination' : 'Here now'}</dt><dd>${link(site.id)} ${site.id !== place ? link(place) : ''}</dd>
-    ${until ? `<dt>${t?.eta ? 'Arrival' : paused ? 'Resume' : 'Review'}</dt><dd>${date(until)}</dd>` : ''}
+    ${until ? `<dt>${t?.eta ? 'Arrival' : paused ? 'Resume' : 'Review'}</dt><dd>${awaitingRepair(view, t?.rail?.legs) ? 'Awaiting repair' : date(until)}</dd>` : ''}
     ${t ? `<dt>Remaining</dt><dd>${Math.max(0, Math.ceil(t.length - (t.rail ? railDistance(plan, t, time) : roadDistance(t, time))))} m</dd>` : ''}
     <dt>Home</dt><dd>${link(r.home)}</dd>
     ${r.town ? `<dt>Works in</dt><dd>${link(plan.records[p.job].town)}</dd>` : ''}

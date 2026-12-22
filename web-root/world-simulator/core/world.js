@@ -303,6 +303,10 @@ function civicHour(w) {
   settleMarkets(w, at);
   settleTraveler(w.traveler, at);
   w.time = at;
+  if (w.supply)
+    for (const [id, list] of Object.entries(w.supply.holds)) {
+      if (list.at(-1)?.repair?.waiting) disrupt(w, { kind: 'Dispatch', id });
+    }
   tick(w, position, interrupt);
 }
 export function step(w) {
@@ -338,6 +342,7 @@ export function step(w) {
       record(w, id, 'choice', to, rules[rule.key].title + ' · ' + rule.chance + '% · ' + note + ' → ' + kind);
     }
     p.activity = { kind, to, reason, rejected, start: at, duration: durations[kind] };
+    if (kind === 'Park for hike') p.activity.trail = option.trail;
     if (kind === 'Collect fuel') claim(w, id);
     if (p.location === to) return begin(w, id);
     const mode = journey.rail || journey.ride ? journey : mobility(w, id, journey);
@@ -377,6 +382,36 @@ export function step(w) {
     park(w, id);
     p.trip = null;
     record(w, id, 'arrive', p.location, p.activity.kind);
+    if (p.activity.kind === 'Park for hike') {
+      const to = p.activity.trail,
+        from = p.location;
+      const trail = path(w.plan, [from, to]);
+      const { speed, blocked } = mobility(w, id, trail);
+      if (blocked) throw Error('Invalid trail transfer');
+      const eta = at + Math.ceil(trail.length / speed);
+      p.activity = {
+        kind: 'Gather',
+        to,
+        start: at,
+        duration: durations.Gather,
+        reason: 'On foot from ' + w.plan.records[from].name,
+        rejected: [],
+      };
+      p.trip = {
+        from,
+        to,
+        nodes: trail.nodes,
+        length: trail.length,
+        speed,
+        start: at,
+        eta,
+        closed: [...w.closed],
+      };
+      p.location = null;
+      schedule(w, id, eta, 'arrive');
+      record(w, id, 'depart', to, 'Parked · walk to gathering site');
+      return;
+    }
     if (!['Interrupted', 'Walk'].includes(p.activity.kind)) return begin(w, id);
     release(w, id);
     schedule(w, id, at, 'plan');

@@ -1,3 +1,4 @@
+import { dispatchRepair } from './repair.js';
 import { start, day } from './geography.js';
 import { itinerary, lines, reserve, train } from './rail.js';
 import { garage } from './mobility.js';
@@ -169,19 +170,33 @@ function requireThat(value) {
 }
 function apply(plan, s, e) {
   const { at, kind, id } = e;
-  if (Object.hasOwn(disruptions, kind) || kind === 'Reopen') {
+  if (Object.hasOwn(disruptions, kind) || kind === 'Reopen' || kind === 'Dispatch') {
     const list = s.holds[id];
     requireThat(Array.isArray(list));
     const last = list.at(-1);
     if (kind === 'Reopen') {
-      requireThat(last?.until > at);
+      requireThat(last?.until > at && !last.repair);
       last.until = at;
     } else {
-      requireThat(!last || last.until <= at);
+      const retry = kind === 'Dispatch';
+      requireThat(retry ? last?.repair?.waiting && last.until > at : !last || last.until <= at);
       const line = lines(plan).find((l) => l.id === id);
       const service = train({ plan, supply: s, time: at, people: {} }, line);
       requireThat(!service.exhausted && !(kind === 'Cancel' && service.moving));
-      list.push({ at, until: at + (kind === 'Cancel' ? 2 * line.interval : disruptions[kind]), kind });
+      // Older format-15 journals contain timed breakdowns without an access snapshot.
+      if (retry || (kind === 'Breakdown' && e.closed)) {
+        requireThat(
+          Array.isArray(e.closed) &&
+            new Set(e.closed).size === e.closed.length &&
+            e.closed.every((key) => plan.area.roads.some((r) => r.id === key)),
+        );
+        const repair = dispatchRepair(plan, line, list, service, at, e.closed);
+        // A blocked line publishes a provisional delay, renewed before it can expire.
+        const until = repair.done ?? at + day;
+        if (retry) Object.assign(last, { repair, until });
+        else list.push({ at, kind, repair, until });
+        e.until = until;
+      } else list.push({ at, until: at + (kind === 'Cancel' ? 2 * line.interval : disruptions[kind]), kind });
     }
     const manifests = new Map();
     for (const o of s.orders) {
@@ -273,11 +288,13 @@ export function calendarAt(plan, s, cursor) {
       holds[e.id].push({
         at: e.at,
         until:
+          e.until ??
           e.at +
-          (e.kind === 'Cancel' ? 2 * lines(plan).find((l) => l.id === e.id).interval : disruptions[e.kind]),
+            (e.kind === 'Cancel' ? 2 * lines(plan).find((l) => l.id === e.id).interval : disruptions[e.kind]),
         kind: e.kind,
       });
     if (e.kind === 'Reopen') holds[e.id].at(-1).until = e.at;
+    if (e.kind === 'Dispatch') holds[e.id].at(-1).until = e.until;
   }
   return holds;
 }
@@ -297,7 +314,12 @@ export function validateSupply(plan, state, base, check, matches) {
   let at = start;
   for (const e of s.journal) {
     check(
-      Object.keys(e).length === (e.id === 'traveler' || ['Refuel', 'Fill tank'].includes(e.kind) ? 4 : 3),
+      Object.keys(e).length ===
+        (e.kind === 'Dispatch' || (e.kind === 'Breakdown' && e.closed)
+          ? 5
+          : e.id === 'traveler' || ['Refuel', 'Fill tank'].includes(e.kind)
+            ? 4
+            : 3),
     );
     check(
       Number.isSafeInteger(e.at) &&
@@ -308,9 +330,13 @@ export function validateSupply(plan, state, base, check, matches) {
     );
     at = e.at;
     advanceSupply(plan, base, at);
-    apply(plan, base, e);
+    apply(plan, base, { ...e });
   }
   advanceSupply(plan, base, state.time);
+  for (const holds of Object.values(base.holds)) {
+    const last = holds.at(-1);
+    if (last?.repair?.waiting) check(last.until > state.time);
+  }
   check(matches(base, s));
 }
 export function changeSupply(w, { kind, id }) {
@@ -318,10 +344,28 @@ export function changeSupply(w, { kind, id }) {
     w.supply &&
       typeof id === 'string' &&
       typeof kind === 'string' &&
-      (Object.hasOwn(disruptions, kind) || ['Reopen', 'Recall', 'Shut down', 'Restart'].includes(kind)),
+      (Object.hasOwn(disruptions, kind) ||
+        ['Reopen', 'Dispatch', 'Recall', 'Shut down', 'Restart'].includes(kind)),
   );
+  // A repeated access check must not rebook the entire network or grow
+  // the journal when the same obstruction still prevents departure.
+  if (kind === 'Dispatch') {
+    const holds = w.supply.holds[id];
+    requireThat(Array.isArray(holds));
+    const last = holds.at(-1);
+    if (last?.repair?.waiting && last.until > w.time + hour) {
+      const line = lines(w.plan).find((l) => l.id === id);
+      const check = dispatchRepair(w.plan, line, holds, last.repair, w.time, w.closed);
+      if (check.waiting === last.repair.waiting) return [];
+    }
+  }
   const s = structuredClone(w.supply);
-  apply(w.plan, s, { at: w.time, kind, id });
+  apply(w.plan, s, {
+    at: w.time,
+    kind,
+    id,
+    ...(kind === 'Breakdown' || kind === 'Dispatch' ? { closed: [...w.closed] } : {}),
+  });
   const counts = new Map(),
     updates = [];
   for (const [person, p] of Object.entries(w.people)) {

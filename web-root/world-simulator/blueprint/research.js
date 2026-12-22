@@ -24,6 +24,13 @@ function recipe(id, title, question, seed, options = {}) {
 
 export const studies = [
   recipe(
+    'trailhead',
+    'Park and hike',
+    'Follow Bea Moon at 17:52. Watch her leave the car at the junction, pick prickly pears and bring them back.',
+    classic,
+    defaults,
+  ),
+  recipe(
     'carpool',
     'One car, two shifts',
     'Check the two dispatchers in Wolf Valley’s last household at 07:05. Compare the seat and tank records with Solo staffing.',
@@ -64,7 +71,7 @@ export const studies = [
     [
       'repair',
       'Stranded on R1',
-      'At 07:15 damage R1. Follow Leo Moss and the tanker together through recovery.',
+      'At 07:15 trigger Breakdown on R1. Follow the mechanic, Leo Moss and the tanker. Repeat with East from 4, 0 closed.',
       { motoring: 'No vehicles' },
     ],
     [

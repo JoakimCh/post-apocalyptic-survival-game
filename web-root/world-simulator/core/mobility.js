@@ -1,5 +1,5 @@
 import { distance, roll, costs } from '../blueprint/wilderness.js';
-import { pace } from './geography.js';
+import { pace, route } from './geography.js';
 
 export function vehicles(plan) {
   const cars = {};
@@ -63,7 +63,8 @@ export function mobility(w, id, path) {
   const terrain = offroad ? costs[r[offroad.cell].terrain] : [1, 1, 1];
   const effort = distanceM + (offroad ? distance(offroad, r[offroad.gate]) * (terrain[0] - 1) : 0);
   foot.speed = distanceM ? (pace * distanceM) / effort : pace;
-  if (!distanceM || (effort < 2000 && !(a.cell && car?.location === a.id))) return foot;
+  const returning = w.plan.generation >= 10 && a.kind === 'crossing' && !b.cell;
+  if (!distanceM || (effort < 2000 && !((a.cell || returning) && car?.location === a.id))) return foot;
   const fuel = Math.ceil(distanceM / (car?.type === 'Buggy' ? 8500 : 11000));
   const town = a.town ?? a.id;
   const reason = !car
@@ -129,4 +130,23 @@ export function unload(w, id) {
     car.cargo++;
   }
   delete w.wild.carry[id];
+}
+
+// Only split a gathering trip if the road leg merits a vehicle and the
+// remaining trail fits the resident's own walking limit in both directions.
+export function trailhead(w, id, site) {
+  if (!w.supply) return;
+  const car = garage(w, id),
+    r = w.plan.records;
+  if (!car || car.driver || !site.gate || !site.cell) return;
+  const terrain = costs[r[site.cell].terrain];
+  if (terrain[car.type === 'Buggy' ? 1 : 2] || !terrain[0]) return;
+  const from = w.people[id].location;
+  const path = route(w.plan, from, site.gate, w.closed);
+  if (!path || path.length < 2000) return;
+  const mode = mobility(w, id, path);
+  if (!mode.owner || car.fuel < 2 * mode.fuel || car.condition <= 2) return;
+  const trail = route(w.plan, site.gate, site.id, w.closed);
+  if (!trail || mobility(w, id, trail).blocked) return;
+  return site.gate;
 }

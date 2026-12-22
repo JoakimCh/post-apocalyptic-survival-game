@@ -219,7 +219,19 @@ export function validateState(seed, s, matches, config, generation) {
         a.duration === duration &&
         a.start === p.updated,
     );
-    fields(a, ['kind', 'to', 'duration', 'start', 'reason', 'rejected']);
+    fields(a, [
+      'kind',
+      'to',
+      'duration',
+      'start',
+      'reason',
+      'rejected',
+      ...(a.kind === 'Park for hike' ? ['trail'] : []),
+    ]);
+    if (a.kind === 'Park for hike')
+      check(s.supply && t?.vehicle && s.wild.stock[a.trail] && plan.records[a.trail].gate === a.to);
+    if (a.kind === 'Return to car')
+      check(s.supply && plan.records[a.to].kind === 'crossing' && (!t || plan.records[t.from].gate === a.to));
     if (a.kind === 'Interrupted') check(p.lastInterruption?.to === a.to);
     label(a.reason);
     check(Array.isArray(a.rejected) && a.rejected.length <= (initial.supply ? 15 : 12));

@@ -159,6 +159,10 @@ export function journeyFor(w, id, to, walk) {
   return reserve(counts, trip.rail) ? trip : walk;
 }
 
+export function awaitingRepair(w, legs) {
+  return legs?.some((leg) => leg.arrive > w.time && w.supply?.holds[leg.line].at(-1)?.repair?.waiting);
+}
+
 export function waitingAt(t, at) {
   if (!t?.rail || at < t.rail.platform) return null;
   for (const leg of t.rail.legs) {

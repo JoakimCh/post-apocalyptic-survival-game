@@ -5,6 +5,7 @@ import { studies } from '../../web-root/world-simulator/blueprint/research.js';
 import {
   createWorld,
   configure,
+  toggleRoad,
   step,
   advance,
   disrupt,
@@ -77,29 +78,28 @@ test('a loaded train can be blocked, saved and cleared, restoring services with 
   save(w);
 });
 test('mid-run damage freezes rider, train and tanker together and replaces the arrival', () => {
-  for (const kind of ['Shot', 'Breakdown']) {
-    const w = load('repair');
-    advance(w, start + 900);
-    const before = position(w, leo),
-      eta = w.people[leo].trip.eta;
-    control(w, kind);
-    const stopped = save(w);
-    advance(stopped, start + 1800);
-    assert.deepEqual(position(stopped, leo), before);
-    const shuttle = train(stopped, lines(stopped.plan)[0]);
-    assert.equal(shuttle.hold.kind, kind);
-    assert.ok(Math.abs(shuttle.x - before.x) < 1e-6);
-    assert.equal(stateOf(stopped.supply.orders[1], stopped.time), 'Aboard R1');
-    assert.equal(stopped.supply.hubs[dry].received, 0);
-    assert.throws(() => control(stopped, 'Block'));
-    control(stopped, 'Reopen');
-    assert.equal(stopped.people[leo].trip.eta, eta + 900);
-    assert.equal(stopped.queue.filter((e) => e.subject === leo).length, 1);
-    advance(stopped, eta + 900);
-    assert.equal(stopped.people[leo].location, stopped.people[leo].job);
-    save(stopped);
-    balance(stopped);
-  }
+  const kind = 'Shot';
+  const w = load('repair');
+  advance(w, start + 900);
+  const before = position(w, leo),
+    eta = w.people[leo].trip.eta;
+  control(w, kind);
+  const stopped = save(w);
+  advance(stopped, start + 1800);
+  assert.deepEqual(position(stopped, leo), before);
+  const shuttle = train(stopped, lines(stopped.plan)[0]);
+  assert.equal(shuttle.hold.kind, kind);
+  assert.ok(Math.abs(shuttle.x - before.x) < 1e-6);
+  assert.equal(stateOf(stopped.supply.orders[1], stopped.time), 'Aboard R1');
+  assert.equal(stopped.supply.hubs[dry].received, 0);
+  assert.throws(() => control(stopped, 'Block'));
+  control(stopped, 'Reopen');
+  assert.equal(stopped.people[leo].trip.eta, eta + 900);
+  assert.equal(stopped.queue.filter((e) => e.subject === leo).length, 1);
+  advance(stopped, eta + 900);
+  assert.equal(stopped.people[leo].location, stopped.people[leo].job);
+  save(stopped);
+  balance(stopped);
 });
 test('cancellation returns a load only before departure, and closing a field stops extraction', () => {
   const w = load('courier');
@@ -308,4 +308,148 @@ test('a commuter with a car chooses the road after reopening a save with a block
   const copy = save(other);
   advance(copy, trip.eta);
   assert.equal(copy.people[leo].location, trip.to);
+});
+const atFault = () => {
+  const w = load('repair');
+  advance(w, start + 900);
+  return w;
+};
+const fault = (w) => w.supply.holds.R1.at(-1);
+test('a workshop mechanic travels to the breakdown, installs one kit and returns after service resumes', () => {
+  const w = atFault();
+  const before = position(w, leo),
+    eta = w.people[leo].trip.eta;
+  control(w, 'Breakdown');
+  const job = fault(w).repair;
+  assert.equal(job.access, 'road:grid:4,0:E');
+  assert.equal(job.kit, 0);
+  assert.equal(job.depart, w.time);
+  assert.equal(job.done - job.arrive, 1200);
+  assert.throws(() => control(w, 'Reopen'));
+  assert.throws(() => control(w, 'Dispatch'));
+  const copy = save(w);
+  advance(copy, job.done - 1);
+  assert.deepEqual(position(copy, leo), before);
+  assert.equal(stateOf(copy.supply.orders[1], copy.time), 'Aboard R1');
+  const resumed = save(copy);
+  advance(resumed, job.done + 1);
+  assert.notDeepEqual(position(resumed, leo), before);
+  assert.equal(resumed.people[leo].trip.eta, eta + job.done - job.depart);
+  assert.equal(resumed.queue.filter((e) => e.subject === leo).length, 1);
+  advance(resumed, 11 * hour);
+  assert.equal(resumed.supply.orders[1].units, 16);
+  assert.ok(resumed.supply.orders[1].paid);
+  balance(resumed);
+  save(resumed);
+  for (const mutate of [
+    (s) => s.holds.R1[0].repair.kit++,
+    (s) => s.journal[0].until++,
+    (s) => s.holds.R1[0].repair.home--,
+  ]) {
+    const a = checkpoint(copy, 1);
+    mutate(a.state.supply);
+    assert.throws(() => restore(a));
+  }
+});
+test('blocked access keeps the train stopped through reload and retries automatically after reopening', () => {
+  const w = atFault(),
+    road = 'road:grid:4,0:E';
+  toggleRoad(w, road);
+  control(w, 'Breakdown');
+  const copy = save(w);
+  assert.equal(fault(copy).repair.waiting, 'Access blocked');
+  advance(copy, 10 * hour);
+  assert.deepEqual(position(copy, leo), position(w, leo));
+  assert.equal(copy.supply.orders[1].paid, null);
+  toggleRoad(copy, road);
+  const branch = save(copy);
+  advance(branch, 11 * hour);
+  const j = fault(branch).repair;
+  assert.equal(j.depart, 11 * hour);
+  assert.equal(j.kit, 0);
+  advance(branch, j.done + 2 * hour);
+  assert.ok(branch.supply.orders[1].paid);
+  balance(branch);
+  save(branch);
+});
+test('a second failure waits for the returning mechanic and a third waits for a rebuilt kit', () => {
+  const w = atFault();
+  control(w, 'Breakdown');
+  const first = fault(w).repair;
+  advance(w, first.done);
+  control(w, 'Breakdown');
+  assert.equal(fault(w).repair.waiting, 'Mechanic returning');
+  advance(w, first.home);
+  control(w, 'Dispatch');
+  const second = fault(w).repair;
+  assert.equal(second.kit, 1);
+  advance(w, second.home);
+  control(w, 'Breakdown');
+  assert.equal(fault(w).repair.waiting, 'Kits in workshop');
+  const branch = save(w);
+  advance(branch, first.home + 5 * hour);
+  assert.equal(fault(branch).repair.kit, 0);
+  assert.ok(fault(branch).repair.depart >= first.home + 4 * hour);
+  save(branch);
+});
+test('a gatherer parks before rough terrain, walks both ways and pays fuel only on road legs', () => {
+  let w = load('trailhead');
+  const id = 'state-3-town-2:resident:1',
+    owner = w.plan.records[id].parent;
+  const person = () => w.people[id],
+    car = () => w.wild.cars[owner];
+  advance(w, 64300);
+  assert.equal(person().activity.kind, 'Park for hike');
+  const gate = person().trip.to,
+    site = person().activity.trail;
+  const fuel = car().fuel,
+    food = person().food;
+  const damaged = checkpoint(w, 1);
+  damaged.state.people[id].activity.trail = 'wild:plant:1';
+  assert.throws(() => restore(damaged));
+  w = save(w);
+  advance(w, person().trip.eta);
+  assert.equal(car().location, gate);
+  assert.equal(person().trip.to, site);
+  assert.ok(!person().trip.vehicle);
+  w = save(w);
+  advance(w, person().trip.eta + 900);
+  assert.equal(person().food, food + 1);
+  assert.equal(person().activity.kind, 'Return to car');
+  assert.equal(person().trip.to, gate);
+  assert.equal(car().fuel, fuel);
+  const delayed = save(w);
+  interrupt(delayed, id);
+  const branch = save(delayed);
+  assert.equal(branch.wild.cars[owner].location, gate);
+  advance(branch, person().trip.eta + 3599);
+  while (branch.people[id].trip?.to === gate) step(branch);
+  assert.equal(branch.people[id].location, gate);
+  advance(w, person().trip.eta + 60);
+  assert.equal(person().trip.vehicle, owner);
+  assert.equal(car().fuel, fuel - 1);
+  advance(w, person().trip.eta);
+  assert.equal(car().location, w.plan.records[id].town);
+  save(w);
+});
+test('closing a grid segment detours the mechanic without changing the designated track access', () => {
+  const direct = atFault(),
+    branch = atFault(),
+    road = 'road:grid:0,0:E';
+  control(direct, 'Breakdown');
+  toggleRoad(branch, road);
+  control(branch, 'Breakdown');
+  const a = fault(direct).repair,
+    b = fault(branch).repair;
+  assert.equal(a.access, b.access);
+  assert.ok(a.nodes.includes(road));
+  assert.ok(!b.nodes.includes(road));
+  assert.ok(b.metres > a.metres && b.done > a.done);
+  const copy = save(branch);
+  toggleRoad(copy, road);
+  advance(copy, a.done);
+  assert.equal(train(copy, lines(copy.plan)[0]).hold.kind, 'Breakdown');
+  advance(copy, b.done);
+  assert.equal(train(copy, lines(copy.plan)[0]).hold, undefined);
+  save(copy);
 });

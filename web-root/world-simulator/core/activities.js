@@ -1,7 +1,7 @@
 import { supplyGoals, powerBlock, finishSupply } from './supply.js';
 import { safetyGoals, settleSafety, confined, boycotted } from './society.js';
 import { journeyFor, roadDelay } from './rail.js';
-import { sharedRide, mobility } from './mobility.js';
+import { sharedRide, mobility, garage, trailhead } from './mobility.js';
 import { forage, collect } from './ecology.js';
 import { completeShift, mealRefusal, purchase, localMarket } from './market.js';
 import { decide, preferences } from './decisions.js';
@@ -42,6 +42,8 @@ export const durations = {
   Wait: 900,
   Interrupted: hour,
   Gather: 900,
+  'Park for hike': 0,
+  'Return to car': 60,
 };
 
 // Integrate on fixed clock boundaries. Reading a profile or stopping between events costs no ticks.
@@ -120,6 +122,10 @@ export function goals(w, id) {
   const saving = safetyGoals(w, id, add);
   if (confined(w, id)) return options;
   supplyGoals(w, id, add);
+  const parked = w.supply && garage(w, id)?.location;
+  const here = w.plan.records[p.location];
+  if (here.cell && parked && here.gate === parked)
+    add('Return to car', parked, 155, 'Walk back to the parked vehicle');
   const request = p.memories[0];
   const sibling = p.siblings[0];
   const other = w.people[sibling];
@@ -169,7 +175,19 @@ export function goals(w, id) {
     );
   if (w.wild && now >= 16 * hour && now < 20 * hour && w.wild.collected[id] !== today) {
     const site = forage(w, id);
-    if (site) add('Gather', site.id, 55, 'Collect ' + w.wild.stock[site.id].item + ' · ' + site.name);
+    if (site) {
+      const gate = trailhead(w, id, site);
+      const reason = 'Collect ' + w.wild.stock[site.id].item + ' · ' + site.name;
+      if (gate)
+        options.push({
+          kind: 'Park for hike',
+          to: gate,
+          trail: site.id,
+          score: 55,
+          reason: 'Drive then walk · ' + reason,
+        });
+      else add('Gather', site.id, 55, reason);
+    }
   }
   if (p.cleaned !== today && now >= 6 * hour && now < 21 * hour)
     add('Clean', home + '/door/front', 40, 'Household chores');

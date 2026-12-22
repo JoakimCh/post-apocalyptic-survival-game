@@ -538,3 +538,10 @@
 }
 #supply.alert {background:#fbe0ce;color:#873d29;border-color:#c57954}
 #journey .ticket button {margin:3px}
+#dispatch .workOrder {
+  border-left: 3px solid #ac7126;
+  background: #fffaf0;
+  padding: 8px 12px;
+  margin: 8px 0;
+  font-variant-numeric: tabular-nums;
+}

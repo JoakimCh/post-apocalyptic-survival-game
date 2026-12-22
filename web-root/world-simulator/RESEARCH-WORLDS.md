@@ -12,7 +12,7 @@ A research world starts with a question. Give it a name, a reproducible starting
 
 ## Catalog
 
-All 27 studies start at 07:00 on day one. Five [transport and energy studies](#transport-and-energy-studies) use generation 10. Two [passenger studies](#passenger-studies) use generation 9. Eight [public safety studies](#public-safety-studies) use generation 8. Of the twelve earlier studies, the first five use [Living wilderness](README.md#living-wilderness). The earlier seven preserve the generator and movement rules of their reference runs. For a week ending at midnight, enter **+7 d** and **00:00** from the opening save. Recreate the same recipe and change only the indicated setting to run a control.
+All 28 studies start at 07:00 on day one. Six [transport and energy studies](#transport-and-energy-studies) use generation 10. Two [passenger studies](#passenger-studies) use generation 9. Eight [public safety studies](#public-safety-studies) use generation 8. Of the twelve earlier studies, the first five use [Living wilderness](README.md#living-wilderness). The earlier seven preserve the generator and movement rules of their reference runs. For a week ending at midnight, enter **+7 d** and **00:00** from the opening save. Recreate the same recipe and change only the indicated setting to run a control.
 
 | World and ID | Procedure | Expected observation in revision 1 |
 | --- | --- | --- |
@@ -42,7 +42,8 @@ Use [Supply](README.md#fuel-and-freight) for line controls, service levels and r
 | One car, two shifts · `carpool` | Select Leo Moss and Cole Ford in Wolf Valley at 07:05. Interrupt the driver and reopen mid-trip. Compare with Solo staffing. | The pair share one car. Both reach work with one fuel charge. |
 | Wait at the crossing · `crossing` | Seed 3. Follow Sam Cole at 07:10:20 and inspect `road:grid:-2,0:E`. Repeat with R2 blocked at 07:00. | The normal drive includes a 31-second stop. Delaying R2 before departure removes it. |
 | The late fuel train · `blackout` | Block R1 at 07:05. Inspect Dry Hill hourly. Clear at 10:00 and run to 11:00. | Clinic only at 09:00, blackout at 10:00, then 16 units received, one payment and all services back. |
-| Stranded on R1 · `repair` | Select Shot or Breakdown at 07:15. Save, reopen and clear at 07:30. | Leo and his train stay together. The tanker stays aboard and the passenger arrival moves by 15 minutes. |
+| Stranded on R1 · `repair` | Choose **Breakdown** at 07:15. Reopen a save during the repair. Compare with `road:grid:4,0:E` closed before dispatch. For the timed branch select **Shot** at 07:15 and clear at 07:30. | A mechanic reaches the train at 07:32:13 and restores service at 07:52:13. Without access Leo and the load wait until the crew can get through and finish work. The shot branch delays Leo by 15 minutes. |
+| Park and hike · `trailhead` | Follow Bea Moon (`state-3-town-2:resident:1`) at 17:52, 18:00, 18:36 and 18:58. Interrupt the return walk in a second run. | Bea parks at Junction 2, 10, walks to Prickly pear 7, collects one fruit and returns to the car. The walk spends no fuel. |
 | The last mile · `courier` | Watch Dry Hill load #2. Repeat from 07:00 with **Traveler → Dry Hill → Claim delivery**. Walk to the rail station, wait at the depot, collect, walk to the fuel station and deliver. | Normally the train arrives at 07:19:44 and a local delivers at 07:47:04. Delivering yourself raises your 20 coins to 24. Release the job or leave it untouched after claiming until 08:00 to see another worker take it. |
 
 ## Passenger studies

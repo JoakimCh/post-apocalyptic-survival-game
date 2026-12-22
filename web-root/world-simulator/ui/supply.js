@@ -1,4 +1,5 @@
-import { lines, train } from '../core/rail.js';
+import { phase, workshop } from '../core/repair.js';
+import { awaitingRepair, lines, train } from '../core/rail.js';
 import { stateOf, price, open, expires } from '../core/supply.js';
 
 const $ = (id) => document.getElementById(id);
@@ -78,12 +79,31 @@ export function supplyPanel(send, date, select) {
     const routes = lines(w.plan)
       .map((l) => {
         const t = train(w, l);
-        const controls = t.hold
-          ? button('Reopen', l.id, 'Clear now')
-          : button('Block', l.id, 'Block 4h') +
-            button('Breakdown', l.id, 'Breakdown 2h') +
-            button('Shot', l.id, 'Shot 1h') +
-            (t.moving ? '' : button('Cancel', l.id, 'Cancel cycle'));
+        const holds = s.holds[l.id];
+        const last = holds.findLast((h) => h.repair)?.repair;
+        const depot = workshop(holds, w.time);
+        const parts = depot.kits.filter((at) => at <= w.time).length;
+        const crew = last
+          ? `<div class="workOrder"><strong>Mechanic ${l.id} · ${phase(last, w.time)}</strong>
+        <p>${r[r[last.base].town].name} workshop · ${parts}/2 kits ready<br>Access · ${link(last.access)}</p>
+        ${
+          last.waiting
+            ? '<p>Train stopped. Retrying hourly. ' +
+              (parts ? '' : 'Next kit ready ' + date(Math.min(...depot.kits))) +
+              '</p>'
+            : `<p>Kit ${last.kit + 1} · ${(last.metres / 1000).toFixed(1)} km by truck · ${last.trail} m on foot<br>On site ${date(last.arrive)}<br>${w.time < last.done ? 'Service resumes' : 'Repaired'} ${date(last.done)}<br>Return ${date(last.home)}</p>`
+        }</div>`
+          : '';
+        const controls = t.hold?.repair
+          ? last.waiting
+            ? button('Dispatch', l.id, 'Retry dispatch')
+            : ''
+          : t.hold
+            ? button('Reopen', l.id, 'Clear now')
+            : button('Block', l.id, 'Block 4h') +
+              button('Breakdown', l.id, 'Breakdown') +
+              button('Shot', l.id, 'Shot 1h') +
+              (t.moving ? '' : button('Cancel', l.id, 'Cancel cycle'));
         const cargo = s.orders.filter(
           (o) =>
             !o.cancelled &&
@@ -91,9 +111,9 @@ export function supplyPanel(send, date, select) {
             o.legs.some((leg) => leg.line === l.id && leg.depart === t.depart),
         );
         return `<article data-line="${l.id}" ${t.hold ? 'data-held' : ''}><b>${l.id} · ${r[r[t.from].town].name} → ${r[r[t.to].town].name}</b>
- <p>${t.exhausted ? 'Out of service' : t.hold ? t.hold.kind + ' until ' + date(t.hold.until) : t.moving ? 'Arrives ' + date(t.arrive) : 'Departs ' + date(t.depart)}<br>${t.passengers.length} passengers · ${cargo.reduce((n, o) => n + o.units, 0)}/48 fuel cargo · ${t.condition}% condition</p>
+ <p>${t.exhausted ? 'Out of service' : t.hold?.repair?.waiting ? 'Awaiting repair' : t.hold ? t.hold.kind + ' until ' + date(t.hold.until) : t.moving ? 'Arrives ' + date(t.arrive) : 'Departs ' + date(t.depart)}<br>${t.passengers.length} passengers · ${cargo.reduce((n, o) => n + o.units, 0)}/48 fuel cargo · ${t.condition}% condition</p>
  ${cargo.length ? '<p>' + cargo.map((o) => '#' + o.number + ' → ' + r[o.town].name + ' · ' + o.units + ' units').join('<br>') + '</p>' : ''}
- <div class="actions">${t.exhausted ? '' : controls}</div></article>`;
+ ${crew}<div class="actions">${t.exhausted ? '' : controls}</div></article>`;
       })
       .join('');
     const stats = s.daily.at(-1);
@@ -108,7 +128,7 @@ export function supplyPanel(send, date, select) {
         const o = s.orders[t.order];
         const recent = s.orders.filter((a) => a.town === t.town && (a.paid || a.cancelled)).at(-1);
         const job = o
-          ? `<p><b>#${o.number} · ${o.units} fuel · ${stateOf(o, w.time)}</b><br>Depot ${date(o.eta)} · ${o.worker ? link(o.worker) : '4 coins on delivery'}${o.attempts ? ' · claims ' + o.attempts : ''}${o.claimed && !o.picked ? '<br>Collect before ' + date(expires(o.claimed)) : ''}</p>${!o.worker && w.time < (o.legs[0]?.depart ?? o.at + 60) ? button('Recall', t.town, 'Return load') : ''}`
+          ? `<p><b>#${o.number} · ${o.units} fuel · ${stateOf(o, w.time)}</b><br>Depot ${awaitingRepair(w, o.legs) ? 'awaiting repair' : date(o.eta)} · ${o.worker ? link(o.worker) : '4 coins on delivery'}${o.attempts ? ' · claims ' + o.attempts : ''}${o.claimed && !o.picked ? '<br>Collect before ' + date(expires(o.claimed)) : ''}</p>${!o.worker && w.time < (o.legs[0]?.depart ?? o.at + 60) ? button('Recall', t.town, 'Return load') : ''}`
           : '';
         const last = recent
           ? `<p>Last load #${recent.number} · ${recent.units} · ${recent.paid ? 'paid 4 to ' + link(recent.worker) : 'returned'} · ${date(recent.paid ?? recent.cancelled)}</p>`
